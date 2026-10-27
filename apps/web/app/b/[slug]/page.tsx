@@ -2,14 +2,13 @@ import { SharedBookSchema, type SharedBook } from '@storvify/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-
-const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
+import { ENV } from 'varlock/env';
 
 // Server-renderet (ikke SSG), så link-previews altid viser den aktuelle bog.
 export const dynamic = 'force-dynamic';
 
 const getSharedBook = cache(async (slug: string): Promise<SharedBook | null> => {
-  const res = await fetch(`${apiUrl}/shared/${encodeURIComponent(slug)}`, {
+  const res = await fetch(`${ENV.API_URL}/shared/${encodeURIComponent(slug)}`, {
     cache: 'no-store',
   }).catch(() => null);
   if (!res?.ok) return null;

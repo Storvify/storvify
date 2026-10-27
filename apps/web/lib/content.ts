@@ -1,8 +1,9 @@
 import type { Locale } from '@storvify/shared';
+import { ENV } from 'varlock/env';
 
 export const siteUrl: Record<Locale, string> = {
-  da: 'https://storvify.dk',
-  en: 'https://storvify.com',
+  da: ENV.WEB_URL_DA,
+  en: ENV.WEB_URL_EN,
 };
 
 export const content = {

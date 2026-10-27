@@ -1,7 +1,6 @@
 import { LocaleSchema } from '@storvify/shared';
 import { content } from '@/lib/content';
-
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://my.storvify.com';
+import { ENV } from 'varlock/env';
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const locale = LocaleSchema.parse((await params).locale);
@@ -13,7 +12,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{t.hero.heading}</h1>
         <p className="mx-auto mt-4 max-w-xl text-lg text-stone-600">{t.description}</p>
         <a
-          href={`${appUrl}/onboarding`}
+          href={`${ENV.APP_URL}/onboarding`}
           className="mt-8 inline-block rounded-full bg-stone-900 px-6 py-3 text-white"
         >
           {t.hero.cta}

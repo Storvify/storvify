@@ -18,7 +18,6 @@ Kommer senere: `apps/admin` (indtil da Supabase Studio + Bull Board) og `apps/mo
 
 ```bash
 pnpm install
-cp .env.example .env
 docker compose up -d   # Redis til BullMQ
 pnpm dev
 ```
@@ -30,3 +29,18 @@ pnpm dev
 | api | http://localhost:4000 |
 
 Web vælger sprog ud fra domænet. Lokalt er standarden dansk; den engelske side ligger på http://localhost:3000/en.
+
+## Miljøvariabler (Varlock)
+
+Variablerne er beskrevet og valideret med [Varlock](https://varlock.dev):
+
+- `.env.schema` i roden definerer alle fælles variabler med typer, standardværdier og hvad der er hemmeligt.
+- `apps/*/.env.schema` importerer kun de nøgler den enkelte app bruger. Alt i `apps/app` bliver bundlet i klienten.
+- Lokale værdier og hemmeligheder lægges i `.env.local` i roden (gitignored).
+- `.env.production` indeholder ikke-hemmelige production-værdier. Hemmeligheder sættes i hosting-miljøet.
+
+I koden læses værdier med `import { ENV } from 'varlock/env'`. Se hvad en app får med:
+
+```bash
+pnpm --filter @storvify/api exec varlock load
+```

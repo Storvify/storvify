@@ -5,6 +5,11 @@ dist
 *.tsbuildinfo
 .env
 .env.*
-!.env.example
+!.env.schema
+!.env.staging
+!.env.production
 .DS_Store
 coverage
+
+# Varlock: genererede typer
+apps/*/env.d.ts

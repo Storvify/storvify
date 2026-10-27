@@ -7,3 +7,7 @@ onlyBuiltDependencies:
   - esbuild
   - msgpackr-extract
   - sharp
+
+# Next.js indlæser .env via @next/env – Varlock overtager det, så web bruger samme schema.
+overrides:
+  "@next/env": "npm:@varlock/nextjs-integration"

@@ -6,13 +6,15 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "varlock codegen && tsc --noEmit"
   },
   "dependencies": {
     "@storvify/shared": "workspace:*",
+    "@varlock/nextjs-integration": "^1.2.5",
     "next": "^15.5.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "varlock": "^1.23.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",

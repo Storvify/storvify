@@ -1,7 +1,8 @@
 import { createApiClient } from '@storvify/api-client';
+import { ENV } from 'varlock/env';
 
 export const api = createApiClient({
-  baseUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:4000',
+  baseUrl: ENV.API_URL,
   // TODO: Returnér Supabase access token når auth er sat op.
   getToken: () => null,
 });
