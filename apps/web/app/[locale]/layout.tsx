@@ -1,0 +1,44 @@
+import { LocaleSchema, type Locale } from '@storvify/shared';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { content, siteUrl } from '@/lib/content';
+import '../globals.css';
+
+export const dynamicParams = false;
+
+export function generateStaticParams(): { locale: Locale }[] {
+  return LocaleSchema.options.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const locale = LocaleSchema.parse((await params).locale);
+  const t = content[locale];
+  return {
+    title: t.title,
+    description: t.description,
+    metadataBase: new URL(siteUrl[locale]),
+    alternates: { languages: { da: siteUrl.da, en: siteUrl.en } },
+  };
+}
+
+export default async function LocaleLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const parsed = LocaleSchema.safeParse((await params).locale);
+  if (!parsed.success) notFound();
+
+  return (
+    <html lang={parsed.data}>
+      <body className="bg-stone-50 text-stone-900 antialiased">{children}</body>
+    </html>
+  );
+}

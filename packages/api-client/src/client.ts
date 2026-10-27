@@ -1,0 +1,60 @@
+import {
+  BookSchema,
+  HealthSchema,
+  SharedBookSchema,
+  type Book,
+  type CreateBook,
+  type Health,
+  type SharedBook,
+} from '@storvify/shared';
+import { z } from 'zod';
+
+export interface ApiClientOptions {
+  baseUrl: string;
+  /** Returnerer access token (Supabase-session). Kaldes før hvert request. */
+  getToken?: () => Promise<string | null | undefined> | string | null | undefined;
+  fetch?: typeof fetch;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly body: unknown,
+  ) {
+    super(`API request failed with status ${status}`);
+    this.name = 'ApiError';
+  }
+}
+
+export function createApiClient(options: ApiClientOptions) {
+  const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+
+  async function request<T>(schema: z.ZodType<T>, path: string, init: RequestInit = {}): Promise<T> {
+    const token = await options.getToken?.();
+    const headers = new Headers(init.headers);
+    headers.set('Accept', 'application/json');
+    if (init.body) headers.set('Content-Type', 'application/json');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+
+    const res = await doFetch(`${options.baseUrl}${path}`, { ...init, headers });
+    const body = res.status === 204 ? undefined : await res.json().catch(() => undefined);
+    if (!res.ok) throw new ApiError(res.status, body);
+    return schema.parse(body);
+  }
+
+  return {
+    health: (): Promise<Health> => request(HealthSchema, '/health'),
+    books: {
+      list: (): Promise<Book[]> => request(z.array(BookSchema), '/books'),
+      get: (id: string): Promise<Book> => request(BookSchema, `/books/${id}`),
+      create: (input: CreateBook): Promise<Book> =>
+        request(BookSchema, '/books', { method: 'POST', body: JSON.stringify(input) }),
+    },
+    shared: {
+      get: (slug: string): Promise<SharedBook> =>
+        request(SharedBookSchema, `/shared/${encodeURIComponent(slug)}`),
+    },
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

@@ -1,0 +1,6 @@
+# Lokal infrastruktur til udvikling. Database/Auth/Storage kører i Supabase (`supabase start`).
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
