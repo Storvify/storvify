@@ -18,6 +18,5 @@
     },
     "lint": {}
   },
-  "globalEnv": ["APP_ENV"],
   "globalDependencies": [".env.schema", ".env.*"]
 }

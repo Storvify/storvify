@@ -32,12 +32,21 @@ Web vælger sprog ud fra domænet. Lokalt er standarden dansk; den engelske side
 
 ## Miljøvariabler (Varlock)
 
-Variablerne er beskrevet og valideret med [Varlock](https://varlock.dev):
+Variablerne er beskrevet og valideret med [Varlock](https://varlock.dev), og alle værdier ligger i [Infisical](https://eu.infisical.com) (projektet "Storvify"): miljøet `dev` lokalt og `prod` på serveren.
 
-- `.env.schema` i roden definerer alle fælles variabler med typer, standardværdier og hvad der er hemmeligt.
+- `.env.schema` i roden definerer alle variabler med typer og hvad der er hemmeligt. Den har ingen værdier.
 - `apps/*/.env.schema` importerer kun de nøgler den enkelte app bruger. Alt i `apps/app` bliver bundlet i klienten.
-- Lokale værdier og hemmeligheder lægges i `.env.local` i roden (gitignored).
-- `.env.production` indeholder ikke-hemmelige production-værdier. Hemmeligheder sættes i hosting-miljøet.
+- Lokalt skal rodens `.env.local` (gitignored) kun have de fire bootstrap-nøgler til Infisical:
+
+  ```bash
+  INFISICAL_PROJECT_ID=...
+  INFISICAL_ENVIRONMENT=dev
+  INFISICAL_CLIENT_ID=...
+  INFISICAL_CLIENT_SECRET=...
+  ```
+
+- I Coolify sættes de samme fire som env vars på hver app, med `INFISICAL_ENVIRONMENT=prod`.
+- En ny variabel tilføjes i `.env.schema` med `=infisical()` og lægges i Infisical i både `dev` og `prod`.
 
 I koden læses værdier med `import { ENV } from 'varlock/env'`. Se hvad en app får med:
 

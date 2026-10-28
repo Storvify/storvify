@@ -17,5 +17,8 @@
     "turbo": "^2.5.0",
     "typescript": "~5.9.0",
     "varlock": "^1.23.0"
+  },
+  "dependencies": {
+    "@varlock/infisical-plugin": "^2.1.3"
   }
 }

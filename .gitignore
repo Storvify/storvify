@@ -6,8 +6,6 @@ dist
 .env
 .env.*
 !.env.schema
-!.env.staging
-!.env.production
 .DS_Store
 coverage
 
