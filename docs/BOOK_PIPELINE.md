@@ -1,0 +1,172 @@
+# Bogkonstruktion
+
+Hvordan en bog bygges, fra brugerens svar (mest lyd) til færdig, låst tekst.
+Forslag, ikke bygget endnu. Udspringer af issue #2, #14, #16 og #17.
+
+## Modeller
+
+| Værktøj | Bruges til | Pris |
+| --- | --- | --- |
+| Claude Opus 5.5 (`claude-opus-5-5`) | Story bible, disposition, kapitler, omskrivninger, gennemlæsning | $4 ind / $20 ud pr. mio. tokens, cached input $0,20 |
+| Claude Haiku 5.5 (`claude-haiku-5-5`) | Små tekstopgaver: formulerer interviewspørgsmål | $0,10 ind / $0,50 ud pr. mio. tokens |
+| Jev (TypeSafe, `@typesafe-ai/sdk`) | Beslutninger: vælger, scorer, tjekker | $0,042 pr. mio. input-tokens, output gratis |
+| ElevenLabs Scribe | Tale til tekst | ca. $0,22 pr. time lyd |
+| ElevenLabs Instant Voice Cloning + TTS | Oplæsning med brugerens stemme, med timestamps | pr. tegn, ca. $3-4 pr. 10-siders bog |
+
+Claude kaldes via Vercel AI SDK i Nest med structured output i zod. Budget ca.
+40 kr. pr. bog, hvor lyd er 70-75 %. Hårdt loft pr. bog i `ai_usage` (fx $15):
+stop AI-kald og giv besked.
+
+**Regel:** skal der træffes en beslutning (vælg, vurder, tjek), bruges Jev.
+Skal der skrives ny tekst, bruges Haiku eller Opus. Koden styrer flowet, Jev
+leverer dømmekraften.
+
+## Grundregler for Jev
+
+- Jev får kun korte, lukkede spørgsmål: et valg fra en fast liste, ja/nej eller
+  en score på et kort stykke tekst.
+- Helhedsvurderinger (er interviewet færdigt, er dispositionen god) deles op i
+  mange små Jev-spørgsmål, som koden lægger sammen. Eller de gives til
+  brugeren eller Opus.
+- Hvert Jev-svar har en sandsynlighed. Under en tærskel: fald tilbage til
+  Haiku/Opus eller spørg brugeren. Aldrig gæt.
+- Hvert kald logges i `ai_usage` med trin, model, tokens og sandsynlighed.
+- **Sporbarhed hele vejen:** hvert faktum peger på det svar, det kom fra, og
+  hvert afsnit i bogen peger på de fakta, det bygger på. Det er det, der gør
+  faktatjek med Jev muligt.
+
+## Overblik
+
+| Fase | Hvad sker der | Hvem | Kører i |
+| --- | --- | --- | --- |
+| 1. Indsamling | Spørgsmål, svar på lyd, transskription | Jev + Haiku + Scribe | api |
+| 2. Fakta | Story bible med kilder, brugeren godkender | Opus + Jev + bruger | worker |
+| 3. Disposition | 2-3 forslag, brugeren vælger | Opus + kode + bruger | worker |
+| 4. Skrivning | Kapitel for kapitel med kildehenvisninger | Opus | worker |
+| 5. Kontrol | Faktatjek pr. påstand, ret kun det der fejler | Jev + Opus | worker |
+| 6. Sammenhæng og lås | Hele bogen læses igennem og låses før lyd | Opus | worker |
+
+Hver fase i worker er et BullMQ-job, idempotent og genstartbart.
+
+## 1. Indsamling
+
+Brugeren svarer helst med stemmen. Hvert svar er en `interview_messages`-række
+med `audio_url` og transskription. Interviewet streames over SSE.
+
+For hvert svar:
+
+1. Lyden uploades til Storage, og Scribe transskriberer. Den rå transskription
+   gemmes uændret.
+2. **Moderation (Jev, ja/nej):** indeholder svaret følsomme oplysninger (CPR,
+   andres helbred) eller upassende indhold? Ja: marker, spørg evt. om det skal
+   med.
+3. **Dækning (Jev, ja/nej pr. emne):** skabelonen har en fast emneliste
+   (barndom, arbejde, kærlighed ...). For hvert emne, svaret berører: "Er
+   emnet nu dækket med mindst én konkret historie?" Koden fører et dækningskort
+   i `interview_sessions.coverage`.
+4. **Opfølgning (Jev, score):** er svaret konkret (navne, steder, episoder)
+   eller generelt ("det var en god tid")? Lav score: Haiku skriver et
+   opfølgende spørgsmål til samme emne.
+5. **Næste emne (Jev, valg):** blandt de udækkede emner, hvilket hænger bedst
+   sammen med det, brugeren lige fortalte? Haiku formulerer spørgsmålet.
+
+Interviewet er færdigt, når koden ser, at alle påkrævede emner er dækket. Jev
+afgør det ikke i én helhedsvurdering. `completeness` = andel dækkede emner.
+
+Navne staves ofte forkert i transskriptionen. Vi retter ikke i den, men samler
+navne, steder og årstal i en liste i fase 2, som brugeren retter én gang.
+
+## 2. Fakta (story bible)
+
+1. Opus læser hele interviewet og udtrækker strukturerede fakta: personer,
+   steder, årstal, begivenheder, ordrette citater, tone. Hvert faktum får `id`
+   og `source_message_ids`.
+2. **Jev pr. faktum (ja/nej):** "Står det her faktisk i det citerede svar?"
+   Fanger, når Opus digter eller blander to historier. Nej: faktum markeres til
+   brugeren.
+3. Brugeren ser navne og stavning, årstal og markerede fakta, retter og
+   godkender. Herefter er story bible eneste sandhed.
+
+## 3. Disposition
+
+1. Opus laver 2-3 dispositioner (kronologisk, tematisk, vendepunkt som ramme).
+   Hvert kapitel lister de fakta-id'er, det skal bruge.
+2. Koden tjekker dækning: kommer de vigtige fakta og alle citater med et sted?
+   Mangler noget, bedes Opus placere dem.
+3. Brugeren vælger. Fortællebue og "passer til modtageren" er smag, og det er
+   brugerens bog. Jev scorer ikke helheden.
+
+## 4. Skrivning
+
+Opus kapitel for kapitel. Story bible og disposition ligger først i prompten og
+caches. Hvert kald får et kort resumé af tidligere kapitler og kun kapitlets
+egne fakta. Instruktioner: brug personens egne ord og citater, konkrete
+detaljer frem for generelle vendinger, intet opdigtet. Mangler noget, springes
+det over eller markeres.
+
+Output er struktureret: hvert afsnit lister de fakta-id'er, det bygger på.
+Afsnit uden fakta (overgange, stemning) markeres som sådan. Effort `high` kun
+til kapitler.
+
+## 5. Kontrol
+
+1. Koden deler hvert afsnit op i påstande (sætninger med navne, årstal, steder,
+   begivenheder).
+2. **Jev pr. påstand (ja/nej):** "Støttes denne påstand af disse fakta?" Får
+   kun de fakta, afsnittet henviser til. Kort input og lukket spørgsmål er der,
+   hvor Jev er stærkest.
+3. Fejler en påstand, omskriver Opus kun det afsnit med besked om, hvad der
+   ikke holder. Maks 2 forsøg, derefter markeres afsnittet til brugeren.
+4. **Gentagelse (Jev, ja/nej):** "Fortæller dette afsnit samme episode som
+   afsnit X?" Kun mod afsnit med samme fakta-id'er. Koden finder kandidaterne,
+   Jev afgør.
+
+Tone og læsbarhed scores ikke af Jev i første version. Det er smag om lange
+tekster. Opus håndterer det i fase 6, og brugeren læser bogen.
+
+## 6. Sammenhæng og lås
+
+Opus læser hele bogen (1M kontekst): overgange, navne stavet forskelligt,
+gentagelser. Ændrede afsnit går gennem fase 5 igen. Brugeren godkender, og
+teksten låses (`locked_at`). Først derefter laves lyd.
+
+## Redigering efter låsen
+
+- **Jev (valg):** "gør kapitel 3 kortere" → handling (forkort, uddyb, ret tone,
+  ret fakta) og hvilket kapitel eller afsnit.
+- Opus udfører, og fase 5 kører på det ændrede afsnit.
+- Ændrer det tekst, der allerede har lyd, tæller det som genindspilning.
+
+## Hvor Jev bruges
+
+| Opgave | Type | Forventning |
+| --- | --- | --- |
+| Routing af ønsker i editoren | Valg | Stærk |
+| Faktatjek pr. påstand | Ja/nej | Stærk |
+| Tjek af udtrukne fakta mod svar | Ja/nej | Stærk |
+| Moderation | Ja/nej | Stærk |
+| Emne dækket | Ja/nej | God, test på dansk |
+| Svar konkret nok | Score | God, test på dansk |
+| Næste emne | Valg | God, test på dansk |
+| Gentagelse mellem afsnit | Ja/nej | God |
+| Tone, fortællebue, helhed | Score | Ikke Jev: Opus eller brugeren |
+
+## Før vi bygger på Jev: dansk-test
+
+Jev er bedst på engelsk. I Bravy ramte den 98,5 % på engelsk og 71 % på dansk.
+
+1. Tag ét rigtigt dansk interview, optaget og transskriberet med Scribe.
+2. Lav 50-100 påstande med kendt svar: halvdelen sande, halvdelen forkerte
+   (forkert årstal, forkert person, opdigtet episode).
+3. Mål Jev på faktatjek og på "emne dækket". Prøv både dansk input og input
+   oversat til engelsk først.
+4. Under ca. 95 % på faktatjek: Haiku tager de opgaver i stedet.
+
+Afklar også med TypeSafe: databehandleraftale og hvor data behandles
+(interviews er personlige historier).
+
+## Nøgler
+
+Én `TYPESAFE_API_KEY` pr. miljø i Infisical. Fordelingen pr. trin kommer fra
+`ai_usage`, ikke fra separate nøgler. Nøglen tilføjes i `.env.schema` i samme
+ændring som det første Jev-kald.

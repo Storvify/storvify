@@ -1,0 +1,64 @@
+# PROJECT.md
+
+Repo-specifikke regler for Storvify. Læses i hver session.
+
+## Domæne
+
+Storvify laver personlige bøger om et menneskes liv. Brugeren bliver
+interviewet (mest med stemmen), AI skriver bogen ud fra svarene, og bogen kan
+læses op med brugerens egen klonede stemme. Bøger købes og gives som gave via
+et gavebevis. Statusser, betaling, gavekort og abonnement → `docs/DOMAIN.md`.
+
+## Projektets egne referencer
+
+Supplerer tabellen i `CLAUDE.md`. Læs kun når udløseren passer.
+
+| Fil | Læs før du |
+|------|----------------|
+| `docs/BOOK_PIPELINE.md` | Rører interview, story bible, disposition, kapitelskrivning, faktatjek, prompts eller et AI-kald (Claude, Jev, ElevenLabs) |
+| `docs/DEPLOYMENT.md` | Rører env-variabler, Dockerfiles, GitHub Actions, Coolify eller serveren |
+
+`docs/STYLEGUIDE.md`, `docs/RETENTION.md` og `docs/BACKLOG.md` findes ikke
+endnu. Backloggen er GitHub-issues (M1-M6 med sub-issues) i
+`Storvify/storvify`.
+
+## Kilde til sandhed
+
+Repoet er sandheden for det, der er besluttet og bygget. Notion (siden
+"Storvify") er til idéer, forretning og brugerrejse. Siger de to noget
+forskelligt om teknik, vinder repoet, og Notion rettes.
+
+## Tests
+
+Test det, en bruger eller kalder kan observere, ikke hvordan koden gør det. Én
+test pr. regel eller fejl, ikke én pr. funktion, og ingen test der brækker når
+internals ændres uden at adfærden gør. Spring tests over for kode uden logik
+(pass-through, ren markup, config, typer); typecheck og build dækker dem. En
+fejlrettelse får én regressionstest, der fejler før rettelsen. Det her vinder
+over skills, der presser på for flere tests, TDD-skills inklusive.
+
+## Faldgruber
+
+- **Bliv på `main`. Ingen worktrees eller spekulative branches.** Én udvikler,
+  ingen reviewer. Parker aldrig arbejde i en stash, commit det.
+- **Ingen værdier i env-filer.** Alle værdier ligger i Infisical (projekt
+  "Storvify", EU). `.env.schema` beskriver kun nøglerne, og `.env.local` har kun
+  de fire `INFISICAL_*`-bootstrapnøgler. En ny nøgle tilføjes med `=infisical()`
+  i rodens `.env.schema`, i pick-listen i hver app der bruger den, og i
+  Infisical under både Development og Production. Detaljer og varlock-fælder →
+  `docs/DEPLOYMENT.md`.
+- **En nøgle i schemaet er påkrævet.** Tilføj den først i samme ændring som
+  koden, der bruger den, ellers kan api'en ikke starte uden en værdi ingen
+  bruger.
+- **web og app bundler alt, de importerer.** En hemmelig nøgle (Supabase
+  secret, Anthropic, TypeSafe, ElevenLabs, Stripe) må kun stå i pick-listen for
+  `apps/api` eller `apps/worker`.
+- **Al forretningslogik går gennem `apps/api`.** Next (`apps/web`) laver ingen
+  AI-kald og ingen skrivning til databasen. RLS er et ekstra lag, ikke
+  adgangskontrollen.
+- **Skemaændringer udvides og trækkes sammen i separate migrationer, ét deploy
+  fra hinanden.** Tilføj kolonnen, ship kode der skriver begge, fjern den gamle
+  i en senere migration. Browsere holder gamle bundles, og App Store-builds
+  lever i måneder.
+- **Tekst er dansk.** Kommentarer, commit-beskeder og docs skrives på dansk.
+  UI-tekst ligger i oversættelsesfiler (da/en), aldrig hardcoded.
