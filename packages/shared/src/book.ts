@@ -13,6 +13,10 @@ export const BookSchema = z.object({
 });
 export type Book = z.infer<typeof BookSchema>;
 
+/** Brugerens forhold til en bog i `book_access`. */
+export const BookRoleSchema = z.enum(['creator', 'recipient']);
+export type BookRole = z.infer<typeof BookRoleSchema>;
+
 export const CreateBookSchema = BookSchema.pick({ title: true, locale: true, templateId: true });
 export type CreateBook = z.infer<typeof CreateBookSchema>;
 

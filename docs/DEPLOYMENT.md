@@ -39,11 +39,14 @@ serveren. Ingen værdier i filer.
 ## api: GitHub Actions → GHCR → Coolify
 
 `.github/workflows/deploy-api.yml` kører ved push til `main`, når api, shared,
-prompts, lockfilen eller rodens schema ændres:
+prompts, db, lockfilen eller rodens schema ændres:
 
-1. Bygger `apps/api/Dockerfile` (turbo prune → install → build → prod-install).
-2. Pusher `ghcr.io/storvify/storvify-api:latest` og `:<sha>`.
-3. Kalder Coolifys deploy-webhook med `COOLIFY_TOKEN` og
+1. Kører migrations i `packages/db` mod prod. varlock henter `DATABASE_URL`
+   fra Infisical med GitHub-secrets `INFISICAL_PROJECT_ID`,
+   `INFISICAL_CLIENT_ID` og `INFISICAL_CLIENT_SECRET`. Deploy venter på den.
+2. Bygger `apps/api/Dockerfile` (turbo prune → install → build → prod-install).
+3. Pusher `ghcr.io/storvify/storvify-api:latest` og `:<sha>`.
+4. Kalder Coolifys deploy-webhook med `COOLIFY_TOKEN` og
    `COOLIFY_API_DEPLOY_WEBHOOK` (GitHub-secrets).
 
 Serveren bygger ikke selv, så den ikke løber tør for RAM under build. Imaget

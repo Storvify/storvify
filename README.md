@@ -9,6 +9,7 @@ Monorepo (pnpm workspaces + Turborepo).
 | `apps/api` | NestJS REST API, eneste indgang til forretningslogik |
 | `apps/worker` | NestJS worker (BullMQ) til AI-skrivning og lyd |
 | `packages/shared` | zod-skemaer, typer, statusser, kønavne |
+| `packages/db` | Drizzle-skema, migrations og seed (Supabase Postgres) |
 | `packages/api-client` | Typet klient + TanStack Query hooks |
 | `packages/prompts` | Versionerede prompts og bogskabeloner |
 

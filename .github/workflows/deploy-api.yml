@@ -1,5 +1,7 @@
-# Bygger api-imaget, lægger det på GHCR og beder Coolify om at deploye det.
-# Serveren bygger ikke selv, så den ikke løber tør for RAM under build.
+# Kører databasemigrations, bygger api-imaget, lægger det på GHCR og beder
+# Coolify om at deploye det. Serveren bygger ikke selv, så den ikke løber tør
+# for RAM under build. Migrations kører før deploy, så ny kode altid møder et
+# skema, den kender (expand/contract, se PROJECT.md).
 name: Deploy api
 
 on:
@@ -8,6 +10,7 @@ on:
     paths:
       - apps/api/**
       - packages/shared/**
+      - packages/db/**
       - packages/prompts/**
       - package.json
       - pnpm-lock.yaml
@@ -24,7 +27,35 @@ env:
   IMAGE: ghcr.io/storvify/storvify-api
 
 jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --filter @storvify/db...
+
+      - run: pnpm --filter @storvify/shared build
+
+      # DATABASE_URL hentes fra Infisical (prod) af varlock.
+      - name: Migrer databasen
+        run: pnpm --filter @storvify/db migrate
+        env:
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ENVIRONMENT: prod
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
   deploy:
+    needs: migrate
     runs-on: ubuntu-latest
     permissions:
       contents: read

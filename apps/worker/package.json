@@ -12,6 +12,7 @@
     "@nestjs/bullmq": "^11.0.0",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
+    "@storvify/db": "workspace:*",
     "@storvify/prompts": "workspace:*",
     "@storvify/shared": "workspace:*",
     "bullmq": "^5.56.0",

@@ -12,6 +12,7 @@ senere. Node 22.
 | `apps/api` | NestJS REST API. Eneste indgang til forretningslogik | api.storvify.com |
 | `apps/worker` | NestJS worker (BullMQ). AI-skrivning og lyd som jobs | ingen |
 | `packages/shared` | zod-skemaer, typer, statusser, kønavne | |
+| `packages/db` | Drizzle-skema, migrations og seed. Bruges af api og worker | |
 | `packages/api-client` | Typet klient + TanStack Query hooks (web og senere mobil) | |
 | `packages/prompts` | Versionerede prompts og bogskabeloner | |
 
@@ -36,7 +37,7 @@ Senere: `apps/admin` (React + Vite; indtil da Supabase Studio + Bull Board) og
   hreflang.
 - **App:** React, Vite, TanStack Router, TanStack Query, Tailwind + daisyUI,
   i18n fra dag ét (da.json / en.json).
-- **API:** NestJS, Drizzle ORM mod Supabase Postgres (planlagt, #10),
+- **API:** NestJS, Drizzle ORM mod Supabase Postgres (`packages/db`),
   zod-validering.
 - **Supabase:** Postgres, Auth (Apple / Google / magic link, virker også i
   Expo), Storage. Projekt "Storvify", ref `cnkgkbljteanknouqfhj`, region

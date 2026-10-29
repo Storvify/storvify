@@ -1,0 +1,87 @@
+import {
+  BookRoleSchema,
+  BookStatusSchema,
+  LocaleSchema,
+  type BookRole,
+  type BookStatus,
+  type Locale,
+} from '@storvify/shared';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  jsonb,
+  pgPolicy,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { authenticatedRole, authUid } from 'drizzle-orm/supabase';
+import { createdAt, oneOf, updatedAt } from './columns';
+import { profiles } from './profiles';
+
+export const books = pgTable(
+  'books',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    creatorId: uuid()
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    template: text().notNull(),
+    // Formen fastlægges med opsætningsflowet (#13).
+    recipientInfo: jsonb(),
+    status: text().$type<BookStatus>().notNull().default('draft'),
+    // Bogens sprog, sendes med i AI-prompten. Uafhængigt af profiles.locale.
+    language: text().$type<Locale>().notNull(),
+    // Sættes når skrivningen starter, så bogen kan genskabes med samme prompts.
+    promptVersion: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('books_creator_id_idx').on(t.creatorId),
+    check('books_status_check', oneOf('status', BookStatusSchema.options)),
+    check('books_language_check', oneOf('language', LocaleSchema.options)),
+    // book_access skrives som rå SQL, fordi tabellen refererer books, og en
+    // reference tilbage giver en cirkulær type.
+    pgPolicy('books_select_with_access', {
+      for: 'select',
+      to: authenticatedRole,
+      using: sql`exists (select 1 from book_access ba where ba.book_id = ${t.id} and ba.user_id = ${authUid})`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Hvem har en bog i sit bibliotek. Styrer RLS på bøger og bibliotekstællingen
+ * i `can_hold_more_books()`.
+ */
+export const bookAccess = pgTable(
+  'book_access',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    role: text().$type<BookRole>().notNull(),
+    // Sat når abonnementet ophører og bogen er over den gratis grænse.
+    archivedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('book_access_book_id_user_id_key').on(t.bookId, t.userId),
+    index('book_access_user_id_idx').on(t.userId),
+    check('book_access_role_check', oneOf('role', BookRoleSchema.options)),
+    pgPolicy('book_access_select_own', {
+      for: 'select',
+      to: authenticatedRole,
+      using: sql`${t.userId} = ${authUid}`,
+    }),
+  ],
+).enableRLS();

@@ -60,7 +60,11 @@ sandheden for typerne. Ret begge steder i samme ændring.
 Privat (standard), kun med link, eller offentlig. Vises på
 `storvify.com/b/{slug}`.
 
-## Datamodel (planlagt, #10)
+## Datamodel
+
+Bygget (#10): `profiles`, `books`, `book_access`, `generation_jobs`, `ai_usage`
+og `can_hold_more_books()`. Skemaet i `packages/db` er sandheden. Resten
+oprettes med den feature, der bruger dem.
 
 | Tabel | Felter |
 | --- | --- |
