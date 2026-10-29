@@ -25,6 +25,7 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "generate": "drizzle-kit generate",
     "migrate": "varlock run -- tsx src/migrate.ts",
     "seed": "varlock run -- tsx src/seed.ts"

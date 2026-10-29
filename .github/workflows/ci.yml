@@ -1,0 +1,45 @@
+# Lint, typecheck og build ved hvert push til main og på pull requests.
+# web og app bygges ikke her: Next og Vite bager env-værdier ind ved build og
+# kan ikke bygge uden Infisical-credentials. Typecheck dækker dem.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      - run: pnpm turbo run build --filter='!@storvify/web' --filter='!@storvify/app'
+
+      # Skemaet i packages/db skal have en migration for hver ændring.
+      - name: Tjek at Drizzle-skema og migrations er i sync
+        run: |
+          pnpm --filter @storvify/db exec drizzle-kit generate
+          if [ -n "$(git status --porcelain packages/db/drizzle)" ]; then
+            echo "::error::Skemaet er ændret uden migration. Kør pnpm --filter @storvify/db generate."
+            exit 1
+          fi

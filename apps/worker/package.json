@@ -6,7 +6,8 @@
     "dev": "varlock run -- nest start --watch",
     "build": "varlock codegen && nest build",
     "start": "varlock run -- node dist/main.js",
-    "typecheck": "varlock codegen && tsc --noEmit"
+    "typecheck": "varlock codegen && tsc --noEmit",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@nestjs/bullmq": "^11.0.0",

@@ -1,0 +1,48 @@
+// Fælles ESLint-config for hele monorepoet. Hver app og pakke kører `eslint .`,
+// som finder denne fil. Formatering klares af Prettier, ikke ESLint.
+import js from '@eslint/js';
+import nextPlugin from '@next/eslint-plugin-next';
+import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/.next/**',
+      '**/.turbo/**',
+      '**/coverage/**',
+      '**/env.d.ts',
+      '**/next-env.d.ts',
+      'packages/db/drizzle/**',
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    files: [
+      'apps/app/**/*.{ts,tsx}',
+      'apps/web/**/*.{ts,tsx}',
+      'packages/api-client/**/*.{ts,tsx}',
+    ],
+    languageOptions: { globals: { ...globals.browser } },
+    plugins: { 'react-hooks': reactHooks },
+    rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    plugins: { '@next/next': nextPlugin },
+    rules: {
+      ...nextPlugin.configs.recommended.rules,
+      ...nextPlugin.configs['core-web-vitals'].rules,
+      // Kun til Pages Router. web bruger App Router og har ingen pages/.
+      '@next/next/no-html-link-for-pages': 'off',
+    },
+  },
+  prettier,
+);
