@@ -1,7 +1,7 @@
 # Bygger api-imaget, lægger det på GHCR og beder Coolify om at deploye det.
 # Serveren bygger ikke selv, så den ikke løber tør for RAM under build.
 # Migrations kører i containeren på serveren, ikke her (se apps/api/Dockerfile).
-name: Deploy api
+name: Deploy API
 
 on:
   push:
