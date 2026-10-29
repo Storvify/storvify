@@ -82,7 +82,8 @@ Senere: `apps/admin` (React + Vite; indtil da Supabase Studio + Bull Board) og
   andet til `apps/web`. Sproget i appen styres af `profiles.locale`, ikke af
   domænet.
 - `api.storvify.com`: API.
-- `my.storvify.com` og `app.storvify.com` redirecter til `storvify.dk/app`.
+- `my.storvify.com`, `app.storvify.com` og `storvify.app` redirecter til
+  `storvify.dk/app`.
 
 ### Hvorfor appen ligger på samme domæne som landingen
 
