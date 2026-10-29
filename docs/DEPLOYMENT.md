@@ -41,17 +41,19 @@ serveren. Ingen værdier i filer.
 `.github/workflows/deploy-api.yml` kører ved push til `main`, når api, shared,
 prompts, db, lockfilen eller rodens schema ændres:
 
-1. Kører migrations i `packages/db` mod prod. varlock henter `DATABASE_URL`
-   fra Infisical med GitHub-secrets `INFISICAL_PROJECT_ID`,
-   `INFISICAL_CLIENT_ID` og `INFISICAL_CLIENT_SECRET`. Deploy venter på den.
-2. Bygger `apps/api/Dockerfile` (turbo prune → install → build → prod-install).
-3. Pusher `ghcr.io/storvify/storvify-api:latest` og `:<sha>`.
-4. Kalder Coolifys deploy-webhook med `COOLIFY_TOKEN` og
+1. Bygger `apps/api/Dockerfile` (turbo prune → install → build → prod-install).
+2. Pusher `ghcr.io/storvify/storvify-api:latest` og `:<sha>`.
+3. Kalder Coolifys deploy-webhook med `COOLIFY_TOKEN` og
    `COOLIFY_API_DEPLOY_WEBHOOK` (GitHub-secrets).
 
 Serveren bygger ikke selv, så den ikke løber tør for RAM under build. Imaget
-starter med `varlock run -- node dist/main.js` og har healthcheck på
-`/health` (port 4000).
+kører først databasemigrations (`dist/migrate.js`) og starter derefter
+`dist/main.js`, begge via `varlock run`. Healthcheck på `/health` (port 4000).
+Fejler migrationen, starter api'en ikke, og Coolify beholder den gamle
+container. Det kræver rolling updates i Coolify: healthcheck slået til og intet
+fast containernavn eller host-port. Database-adgangen bliver derfor på
+serveren, og GitHub skal kun bruge `COOLIFY_TOKEN` og
+`COOLIFY_API_DEPLOY_WEBHOOK`.
 
 worker, web og app har endnu ingen deploy.
 

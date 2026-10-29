@@ -1,10 +1,5 @@
-// Kører migrations i drizzle/. Bruger createDb() i stedet for `drizzle-kit
-// migrate`, fordi drizzle-kit bruger prepared statements, som transaction
-// pooleren ikke understøtter.
-import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import { createDb } from './index';
+// Lokal kørsel: `pnpm migrate`. I prod migrerer api-containeren selv ved start.
+import { migrateDb } from './migrate-db';
 
-const db = createDb(process.env.DATABASE_URL!);
-await migrate(db, { migrationsFolder: 'drizzle' });
+await migrateDb(process.env.DATABASE_URL!);
 console.log('migrate: færdig');
-await db.$client.end();

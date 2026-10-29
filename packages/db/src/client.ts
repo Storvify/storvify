@@ -7,7 +7,8 @@ import * as schema from './schema';
  * forbindelser mellem klienter, så prepared statements skal slås fra.
  */
 export function createDb(url: string) {
-  const client = postgres(url, { prepare: false, max: 5 });
+  // onnotice: Postgres' NOTICEs (fx "already exists, skipping") skal ikke i loggen.
+  const client = postgres(url, { prepare: false, max: 5, onnotice: () => {} });
   return drizzle(client, { schema, casing: 'snake_case' });
 }
 

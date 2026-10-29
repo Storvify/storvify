@@ -28,5 +28,7 @@ WORKDIR /repo/apps/api
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD wget -qO- http://127.0.0.1:4000/health >/dev/null || exit 1
-# Samme som `pnpm start`, men uden pnpm, som corepack ellers skulle hente ved opstart.
-CMD ["node_modules/.bin/varlock", "run", "--", "node", "dist/main.js"]
+# Migrér databasen, start så api'en. Fejler migrationen, starter api'en ikke, og
+# Coolify beholder den gamle container (rolling update med healthcheck).
+# Uden pnpm, som corepack ellers skulle hente ved opstart.
+CMD ["sh", "-c", "node_modules/.bin/varlock run -- node dist/migrate.js && exec node_modules/.bin/varlock run -- node dist/main.js"]

@@ -6,4 +6,6 @@ export default defineConfig({
   dts: true,
   clean: true,
   sourcemap: true,
+  // import.meta.url i migrate-db.ts skal også virke i CJS-buildet, som api bruger.
+  shims: true,
 });

@@ -9,8 +9,8 @@ Drizzle-skema, migrations og seed for Supabase Postgres.
   Supabase Studio eller i en genereret migration.
 - **Migrations genereres, men gennemgås før de køres.** SQL'en laves med
   `pnpm generate --name=<navn>` i `drizzle/`. Vis SQL'en til brugeren og få et ja,
-  før `pnpm migrate` køres eller ændringen pushes til `main` (CI migrerer
-  prod ved push). Ret aldrig i en migration, der allerede er kørt. Lav en ny.
+  før `pnpm migrate` køres eller ændringen pushes til `main` (api-containeren
+  migrerer prod ved deploy). Ret aldrig i en migration, der allerede er kørt. Lav en ny.
 - **Drizzle håndterer ikke Supabase RLS af sig selv.** Drizzle skriver kun det,
   der står eksplicit i skemaet: `.enableRLS()` og hver `pgPolicy(...)`. En ny
   tabel uden dem har RLS slået fra og er åben for `anon` og `authenticated`
@@ -24,5 +24,5 @@ Drizzle-skema, migrations og seed for Supabase Postgres.
 - Statusser gemmes som `text` med en check-constraint fra zod-enums i
   `@storvify/shared`, ikke som Postgres-enum.
 - Forbindelsen går gennem transaction pooleren (port 6543), så prepared
-  statements er slået fra. Derfor migrerer `src/migrate.ts` med `createDb()`
+  statements er slået fra. Derfor migrerer `migrateDb()` med `createDb()`
   i stedet for `drizzle-kit migrate`.
