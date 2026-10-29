@@ -48,6 +48,38 @@ leverer dømmekraften.
 
 Hver fase i worker er et BullMQ-job, idempotent og genstartbart.
 
+## Smagsprøve
+
+Regler og grænser står i `docs/DOMAIN.md`. Smagsprøven kører de samme faser i
+lille skala, med samme modeller og prompts:
+
+1. **Indsamling** som fase 1, men dækningskortet har kun ét emne. Blokken er
+   færdig, når emnet er dækket, eller når loftet over svar eller minutter er
+   nået.
+2. **Lille story bible** som fase 2, men kun over blokkens svar. Brugeren
+   godkender navne og årstal som normalt.
+3. **Ingen disposition.** Kapitel 1 handler om blokkens emne.
+4. **Kapitel 1** som fase 4 og 5.
+5. **Stemmeteaser:** voice cloning ud fra interviewets lydsvar, hvis brugeren
+   har givet samtykke og lyden er god nok. Ellers en kort optagelse. TTS kun på
+   kapitlets første 500-1000 tegn.
+
+Efter betaling fortsætter interviewet med de resterende emner. Den fulde story
+bible bygges ovenpå den lille, så intet udtrækkes to gange.
+
+Overslag pr. smagsprøve:
+
+| Trin | Pris |
+| --- | --- |
+| Scribe, Haiku og Jev i interviewet | ca. $0,10 |
+| Lille story bible og kapitel 1 (Opus) | ca. $0,15-0,25 |
+| Faktatjek (Jev) | ca. $0 |
+| Stemmeteaser (ElevenLabs) | ca. $0,30-0,50 |
+| **I alt** | **ca. $0,60-0,85** |
+
+Trinnene logges i `ai_usage` med et `preview_`-præfiks, så prisen pr.
+smagsprøve og konverteringsraten kan følges.
+
 ## 1. Indsamling
 
 Brugeren svarer helst med stemmen. Hvert svar er en `interview_messages`-række

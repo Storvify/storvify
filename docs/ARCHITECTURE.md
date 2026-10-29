@@ -8,7 +8,7 @@ senere. Node 22.
 | Workspace | Hvad | Domæne |
 | --- | --- | --- |
 | `apps/web` | Next.js landingpage (SSG, SEO, priser, FAQ). Gave-URL'er `/g/{code}` sendes videre til app. Delte bøger `/b/{slug}` server-renderes for link-preview | storvify.dk (da), storvify.com (en) |
-| `apps/app` | React + Vite SPA: onboarding, bibliotek, interview, editor, læser, afspiller | my.storvify.com |
+| `apps/app` | React + Vite SPA: onboarding, bibliotek, interview, editor, læser, afspiller | storvify.dk/app, storvify.com/app |
 | `apps/api` | NestJS REST API. Eneste indgang til forretningslogik | api.storvify.com |
 | `apps/worker` | NestJS worker (BullMQ). AI-skrivning og lyd som jobs | ingen |
 | `packages/shared` | zod-skemaer, typer, statusser, kønavne | |
@@ -39,8 +39,8 @@ Senere: `apps/admin` (React + Vite; indtil da Supabase Studio + Bull Board) og
   i18n fra dag ét (da.json / en.json).
 - **API:** NestJS, Drizzle ORM mod Supabase Postgres (`packages/db`),
   zod-validering.
-- **Supabase:** Postgres, Auth (Apple / Google / magic link, virker også i
-  Expo), Storage. Projekt "Storvify", ref `cnkgkbljteanknouqfhj`, region
+- **Supabase:** Postgres, Auth (Apple / Google / mail og adgangskode / anonym
+  til smagsprøven, virker også i Expo), Storage. Projekt "Storvify", ref `cnkgkbljteanknouqfhj`, region
   eu-north-1 (Stockholm). RLS som ekstra lag, men al skrivning går gennem api.
 - **Kø:** BullMQ + Redis (Redis i Coolify på VPS'en). Hvert produktionstrin er
   et job, idempotent og genstartbart.
@@ -78,12 +78,28 @@ Senere: `apps/admin` (React + Vite; indtil da Supabase Studio + Bull Board) og
 - `storvify.dk`: landing på dansk (DKK).
 - `storvify.com`: landing på engelsk (EUR/USD). Delte bøger på
   `storvify.com/b/{slug}`.
-- `my.storvify.com`: appen, fælles for alle sprog. Sproget styres af brugerens
-  indstilling (`profiles.locale`), ikke af domænet.
+- `/app` på begge domæner: appen. Traefik sender `/app/*` til `apps/app`, alt
+  andet til `apps/web`. Sproget i appen styres af `profiles.locale`, ikke af
+  domænet.
 - `api.storvify.com`: API.
-- `app.storvify.com` reserveres som redirect til `my.`.
-- Kun ét app-domæne, så login-cookies, Supabase-redirects, OAuth, mail-links og
-  universal links kun skal sættes op ét sted.
+- `my.storvify.com` og `app.storvify.com` redirecter til `storvify.dk/app`.
+
+### Hvorfor appen ligger på samme domæne som landingen
+
+Betalingen ligger efter interview og preview, så kunden skal vende tilbage
+flere gange, før der kommer penge. Forsiden skal kunne se, at brugeren er
+logget ind, og tilbyde "Fortsæt din bog". Login-modalen på landingen skal kunne
+logge ind med adgangskode uden overdragelse mellem domæner. Begge dele kræver
+samme origin. SEO påvirkes ikke: Next ejer stadig alle offentlige sider, og
+`/app` er `noindex`.
+
+Prisen:
+
+- Sessionen ligger i en httpOnly-cookie sat af `apps/api`, aldrig i
+  localStorage. Scripts på landingen kan dermed ikke læse den.
+- OAuth-redirects, Supabase-redirect-URLs og mail-links sættes op for begge
+  domæner. Mails linker til domænet for brugerens `profiles.locale`.
+- En session gælder kun på det domæne, brugeren loggede ind på.
 
 Lokalt kører web på `localhost:3000` med dansk som standard og engelsk på
 `/en`, fordi der kun er ét domæne.

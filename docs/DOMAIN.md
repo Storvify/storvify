@@ -8,9 +8,12 @@ Forretningsregler for bøger, betaling, gaver og abonnement. AI-pipelinen står 
 Målflowet for `books.status`:
 
 ```
-draft → interviewing → facts_review → outline_review → preview
-      → awaiting_payment → writing → text_review → voice_setup → voicing → ready
+draft → preview_interview → preview_writing → preview_ready → awaiting_payment
+      → interviewing → facts_review → outline_review → writing → text_review
+      → voice_setup → voicing → ready
 ```
+
+Alt før `awaiting_payment` er smagsprøven (se nedenfor).
 
 `packages/shared/src/status.ts` har i dag en forenklet stillads-version
 (`draft, interviewing, writing, editing, generating_audio, ready, failed`). Den
@@ -20,8 +23,8 @@ sandheden for typerne. Ret begge steder i samme ændring.
 ## Regler
 
 - **Stripe-webhooks er eneste sandhed for betaling**, aldrig frontend.
-- **Før betaling:** kun interview, disposition og første kapitel som preview.
-  Resten genereres efter betaling.
+- **Før betaling:** kun smagsprøven. Resten af interviewet, story bible,
+  disposition og øvrige kapitler kommer efter betaling.
 - **AI må kun skrive ud fra den godkendte story bible.** Ingen opdigtede fakta
   om rigtige personer.
 - **Tekst låses før lyd.** Lyd er dyr og langsom og må ikke genereres om ved
@@ -36,6 +39,43 @@ sandheden for typerne. Ret begge steder i samme ændring.
 - **RLS på `books` og `book_assets` styres via `book_access`.**
 - **Én Postgres-funktion `can_hold_more_books(user_id)`** bruges overalt: ved
   køb, aktivering og visning.
+
+## Smagsprøve
+
+Brugeren skal opleve produktet, før de betaler, men gratis brugere må koste
+mindst muligt. Vi sparer på omfanget, ikke på kvaliteten: smagsprøven bruger
+samme modeller og prompts som en betalt bog, ellers viser den ikke det, kunden
+køber.
+
+Indhold:
+
+1. En interviewblok om ét emne (fx barndom), ca. 15-20 minutter.
+2. Kapitel 1, skrevet ud fra en lille story bible, der kun dækker blokken.
+   Faktatjekket kører som normalt.
+3. 30-60 sekunders oplæsning af kapitlets begyndelse med brugerens egen stemme.
+
+Regler:
+
+- **Start uden konto.** Brugeren starter som anonym Supabase-bruger med
+  Cloudflare Turnstile. Konto kræves, før kapitel 1 skrives ("Hvor skal vi
+  sende dit kapitel?"). Den anonyme bruger knyttes til kontoen, så svarene
+  følger med.
+- **Anonyme brugere, der ikke opretter konto, slettes med deres data efter 30
+  dage.**
+- **Én smagsprøve pr. konto.** En gavemodtager har en betalt bog og springer
+  smagsprøvens grænser over.
+- **Loft over interviewblokken:** maks antal svar og minutter lyd.
+- **Hårdt loft i `ai_usage` pr. smagsprøve** (fx $1,50). Rammes det, stopper
+  AI-kaldene.
+- **Kapitlet kan læses, ikke laves om.** Ingen PDF eller download før betaling.
+- **Stemmen kræver eksplicit samtykke**, også i smagsprøven. Køber brugeren
+  ikke inden for 30 dage, slettes stemmen hos ElevenLabs.
+- **Intet smides væk ved køb.** Interviewblokken, kapitel 1 og stemmen genbruges
+  i den betalte bog. Kapitel 1 skrives kun om, hvis den valgte disposition ikke
+  starter med blokkens emne.
+
+Forventet pris pr. smagsprøve ca. $0,60-0,85 (4-6 kr.), hvoraf stemmen er
+halvdelen. Udregning i `docs/BOOK_PIPELINE.md`.
 
 ## Bibliotek og abonnement
 
