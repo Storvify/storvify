@@ -43,8 +43,9 @@ prompts, db, lockfilen eller rodens schema ændres:
 
 1. Bygger `apps/api/Dockerfile` (turbo prune → install → build → prod-install).
 2. Pusher `ghcr.io/storvify/storvify-api:latest` og `:<sha>`.
-3. Kalder Coolifys deploy-webhook med `COOLIFY_TOKEN` og
-   `COOLIFY_API_DEPLOY_WEBHOOK` (GitHub-secrets).
+3. Kalder Coolifys deploy-endpoint (`POST /api/v1/deploy?uuid=…`) med
+   `COOLIFY_TOKEN` og `COOLIFY_API_DEPLOY_WEBHOOK` (GitHub-secrets). Tokenet
+   har kun deploy-rettighed, og API-adgang er slået til i Coolify.
 
 Serveren bygger ikke selv, så den ikke løber tør for RAM under build. Imaget
 kører først databasemigrations (`dist/migrate.js`) og starter derefter
@@ -55,6 +56,13 @@ fast containernavn eller host-port. Database-adgangen bliver derfor på
 serveren, og GitHub skal kun bruge `COOLIFY_TOKEN` og
 `COOLIFY_API_DEPLOY_WEBHOOK`.
 
+I Coolify er api en Docker Image-app (`ghcr.io/storvify/storvify-api:latest`)
+i projektet Storvify / production: domæne `https://api.storvify.com` (noindex),
+exposed port 4000, ingen port mappings og ingen deployment commands. Env vars
+er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
+(`INFISICAL_CLIENT_SECRET` som literal). Serveren henter imaget, fordi root er
+logget ind på GHCR med et classic token med kun `read:packages`.
+
 worker, web og app har endnu ingen deploy.
 
 ## Server
@@ -63,7 +71,8 @@ worker, web og app har endnu ingen deploy.
 - **SSH:** `ssh storvify` (bruger `deploy`, sudo kræver password).
 - **Coolify:** https://server.storvify.com. Port 8000/6001/6002/8080 er
   blokeret udefra af `coolify-port-guard.service`.
-- **Redis:** i Coolify, kun internt netværk.
+- **Redis:** i Coolify, kun internt netværk, med `maxmemory-policy noeviction`
+  (krav fra BullMQ) og `appendonly yes`.
 - **DNS:** Cloudflare, wildcard `*` → VPS. Domænet er registreret hos Simply.
 - **Backups:** Coolify-backup hver nat kl. 3 til R2 `storvify-backups` (EU,
   30 dages lifecycle). Medier i R2 `storvify-media`.
