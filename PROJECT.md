@@ -19,7 +19,7 @@ Supplerer tabellen i `CLAUDE.md`. Læs kun når udløseren passer.
 | `docs/DEPLOYMENT.md` | Rører env-variabler, Dockerfiles, GitHub Actions, Coolify eller serveren |
 
 `docs/STYLEGUIDE.md`, `docs/RETENTION.md` og `docs/BACKLOG.md` findes ikke
-endnu. Backloggen er GitHub-issues (M1-M6 med sub-issues) i
+endnu. Backloggen er GitHub-issues (M1-M8 med sub-issues) i
 `Storvify/storvify`.
 
 ## Kilde til sandhed
