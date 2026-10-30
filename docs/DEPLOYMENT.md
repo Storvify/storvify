@@ -136,14 +136,14 @@ hver app: + New → Docker image (image uden tag, tag `latest`), som api.
 Domæner tilføjes ét ad gangen under **Domains** (kun hostnavn, protokol og port
 i egne felter); slet det autogenererede sslip.io-domæne, det peger på port 80.
 
-|               | web                                                                  | app                                                                       |
-| ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Image         | `ghcr.io/storvify/storvify-web:latest`                               | `ghcr.io/storvify/storvify-app:latest`                                    |
-| Domæner       | `storvify.dk`, `www.storvify.dk`, `storvify.com`, `www.storvify.com` | `my.storvify.com`, `app.storvify.com`, `storvify.app`, `www.storvify.app` |
-| Port (domæne) | 3000                                                                 | 80                                                                        |
-| Ports exposes | 3000                                                                 | 80                                                                        |
-| Env vars      | `_VARLOCK_ENV_KEY` (samme som GitHub-secret `VARLOCK_ENV_KEY_WEB`)   | ingen                                                                     |
-| noindex       | fra                                                                  | til                                                                       |
+|               | web                                                                  | app                                                                   |
+| ------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Image         | `ghcr.io/storvify/storvify-web:latest`                               | `ghcr.io/storvify/storvify-app:latest`                                |
+| Domæner       | `storvify.dk`, `www.storvify.dk`, `storvify.com`, `www.storvify.com` | `my.storvify.com`, `app.storvify.com` (+ `storvify.app`, se nedenfor) |
+| Port (domæne) | 3000                                                                 | 80                                                                    |
+| Ports exposes | 3000                                                                 | 80                                                                    |
+| Env vars      | `_VARLOCK_ENV_KEY` (samme som GitHub-secret `VARLOCK_ENV_KEY_WEB`)   | ingen                                                                 |
+| noindex       | fra                                                                  | til                                                                   |
 
 Ingen port mappings og ingen deployment commands. Healthcheck slået til
 (imagerne har et `HEALTHCHECK`), så Coolify laver rolling update og beholder
@@ -152,22 +152,29 @@ den gamle container, hvis den nye ikke bliver sund.
 Redirects: Under Domains → Redirects sættes **Redirect type** til Permanent.
 www → apex laves med Coolifys indbyggede **www redirect** ("Redirect to
 non-www") på hvert domænepar; det kræver, at begge varianter står i listen og
-DNS svarer. `app.storvify.com` og `storvify.app` → `my.storvify.com` er ikke en
-www-redirect, så den laves med Traefik-labels på app under Advanced → Custom
-Docker Labels (Coolify genererer selve routerne, labels tilføjes under dem):
+DNS svarer. `app.storvify.com` → `my.storvify.com` er ikke en www-redirect, så
+den laves med Traefik-labels på app under Advanced → Custom Docker Labels
+(Coolify genererer selve routerne, labels tilføjes under dem):
 
 ```
-traefik.http.middlewares.app-canonical.redirectregex.regex=^https?://(app\.storvify\.com|(www\.)?storvify\.app)(.*)
-traefik.http.middlewares.app-canonical.redirectregex.replacement=https://my.storvify.com${3}
+traefik.http.middlewares.app-canonical.redirectregex.regex=^https?://app\.storvify\.com(.*)
+traefik.http.middlewares.app-canonical.redirectregex.replacement=https://my.storvify.com${1}
 traefik.http.middlewares.app-canonical.redirectregex.permanent=true
 traefik.http.routers.<router-navn>.middlewares=app-canonical
 ```
 
-Router-navnene står i de labels, Coolify selv har genereret (`https-N-<uuid>`,
-ét pr. domæne). Sæt middleware-labelen på routerne for de tre domæner, der
-ikke er `my.storvify.com`; har en router allerede `.middlewares=`, tilføjes
-`app-canonical` komma-separeret dér. Alternativet er en lille
-Redirect-ressource i Coolify for de to domæner.
+Router-navnet står i de labels, Coolify selv har genereret (`https-N-<uuid>`,
+ét pr. domæne); brug den for `app.storvify.com`. Har routeren allerede
+`.middlewares=`, tilføjes `app-canonical` komma-separeret dér. Alternativet er
+en lille Redirect-ressource i Coolify.
+
+**storvify.app senere.** Domænet ligger endnu ikke i Cloudflare, så det er
+ikke sat på app-appen; et domæne uden DNS giver fejl fra Let's Encrypt ved
+hvert forsøg. Når zonen er flyttet (A-records på `@` og `www` → VPS'en, grå
+sky): tilføj `storvify.app` og `www.storvify.app` på app-appen (https, port
+80, ikke indexable) og udvid regex'en til
+`^https?://(app\.storvify\.com|(www\.)?storvify\.app)(.*)` med replacement
+`https://my.storvify.com${3}`, og sæt middleware-labelen på de to nye routere.
 
 Første deploy: kør `Deploy Web` og `Deploy App` manuelt (workflow_dispatch) i
 GitHub Actions, når secrets og Coolify-apps er på plads. Imaget skal findes på
@@ -179,8 +186,7 @@ storvify.dk og storvify.com. Tilføj eksplicit:
 
 - `storvify.dk` og `storvify.com` apex: A-record → VPS'ens IP (DNS only, ikke
   proxied, så Coolifys Let's Encrypt-udstedelse virker).
-- `storvify.app`: A-record for apex og `www` → VPS'ens IP. Zonen skal ligge i
-  Cloudflare (eller hos Simply) med domænet peget mod serveren.
+- `storvify.app`: først når zonen er flyttet til Cloudflare (se ovenfor).
 
 Når DNS svarer, udsteder Coolify certifikater automatisk ved første request.
 Tjek med `curl -I https://www.storvify.dk` (301 til apex), `curl -I
