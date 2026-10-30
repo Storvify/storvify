@@ -1,6 +1,14 @@
-import { NavLink, Outlet } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { supabase } from '../lib/supabase';
+import { useSession } from '../lib/use-session';
 
 export function AppLayout() {
+  const session = useSession();
+  const location = useLocation();
+
+  if (session === undefined) return null;
+  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+
   return (
     <div className="min-h-dvh bg-stone-50 text-stone-900">
       <header className="border-b border-stone-200 bg-white">
@@ -9,6 +17,13 @@ export function AppLayout() {
           <NavLink to="/library" className="text-sm text-stone-600 aria-[current=page]:text-stone-900">
             Bibliotek
           </NavLink>
+          <button
+            type="button"
+            onClick={() => supabase.auth.signOut()}
+            className="ml-auto text-sm text-stone-600"
+          >
+            Log ud
+          </button>
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-8">

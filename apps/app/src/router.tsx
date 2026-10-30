@@ -4,10 +4,12 @@ import { BookPage } from './routes/book-page';
 import { CreateBook } from './routes/create-book';
 import { GiftRedeem } from './routes/gift-redeem';
 import { Library } from './routes/library';
+import { Login } from './routes/login';
 import { Onboarding } from './routes/onboarding';
 import { Start } from './routes/start';
 
 export const router = createBrowserRouter([
+  { path: '/login', element: <Login /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
   { path: '/onboarding', element: <Onboarding /> },
   {

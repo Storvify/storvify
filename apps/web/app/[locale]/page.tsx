@@ -8,11 +8,17 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
   return (
     <main className="mx-auto max-w-4xl px-4">
+      <header className="flex items-center justify-between py-4">
+        <span className="font-semibold">Storvify</span>
+        <a href={`${ENV.APP_URL}/login`} className="text-sm text-stone-600">
+          {t.login}
+        </a>
+      </header>
       <section className="py-24 text-center">
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{t.hero.heading}</h1>
         <p className="mx-auto mt-4 max-w-xl text-lg text-stone-600">{t.description}</p>
         <a
-          href={`${ENV.APP_URL}/onboarding`}
+          href={ENV.APP_URL}
           className="mt-8 inline-block rounded-full bg-stone-900 px-6 py-3 text-white"
         >
           {t.hero.cta}

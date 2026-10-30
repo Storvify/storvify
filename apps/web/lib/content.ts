@@ -10,6 +10,7 @@ export const content = {
   da: {
     title: 'Storvify – Bevar livshistorier som bog og lydbog',
     description: 'Fortæl din historie i et interview, og få den skrevet som en smuk bog med lyd.',
+    login: 'Log ind',
     hero: { heading: 'Hver historie fortjener en bog', cta: 'Kom i gang' },
     pricing: {
       heading: 'Priser',
@@ -23,6 +24,7 @@ export const content = {
   en: {
     title: 'Storvify – Preserve life stories as books and audiobooks',
     description: 'Tell your story in an interview and get it written as a beautiful book with audio.',
+    login: 'Log in',
     hero: { heading: 'Every story deserves a book', cta: 'Get started' },
     pricing: {
       heading: 'Pricing',
