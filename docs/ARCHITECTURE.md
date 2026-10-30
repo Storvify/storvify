@@ -8,7 +8,7 @@ senere. Node 22.
 | Workspace | Hvad | Domæne |
 | --- | --- | --- |
 | `apps/web` | Next.js landingpage (SSG, SEO, priser, FAQ). Gave-URL'er `/g/{code}` sendes videre til app. Delte bøger `/b/{slug}` server-renderes for link-preview | storvify.dk (da), storvify.com (en) |
-| `apps/app` | React + Vite SPA: onboarding, bibliotek, interview, editor, læser, afspiller | storvify.dk/app, storvify.com/app |
+| `apps/app` | React + Vite SPA: onboarding, bibliotek, interview, editor, læser, afspiller | my.storvify.com |
 | `apps/api` | NestJS REST API. Eneste indgang til forretningslogik | api.storvify.com |
 | `apps/worker` | NestJS worker (BullMQ). AI-skrivning og lyd som jobs | ingen |
 | `packages/shared` | zod-skemaer, typer, statusser, kønavne | |
