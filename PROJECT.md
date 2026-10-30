@@ -60,9 +60,8 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
   fra hinanden.** Tilføj kolonnen, ship kode der skriver begge, fjern den gamle
   i en senere migration. Browsere holder gamle bundles, og App Store-builds
   lever i måneder.
-- **Ingen tredjepartsscripts før samtykke, og aldrig på sider med login.**
-  Appen deler origin med landingen (`/app`), så et script på landingen kører
-  side om side med brugerens login. Konverteringer måles server-side, hvor det
-  kan lade sig gøre.
+- **Ingen tredjepartsscripts før samtykke, og ingen i appen.** Login findes
+  kun på `my.storvify.com`, og der kører ingen scripts ved siden af brugerens
+  session. Konverteringer måles server-side, hvor det kan lade sig gøre.
 - **Tekst er dansk.** Kommentarer, commit-beskeder og docs skrives på dansk.
   UI-tekst ligger i oversættelsesfiler (da/en), aldrig hardcoded.

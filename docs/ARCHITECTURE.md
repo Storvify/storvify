@@ -78,32 +78,24 @@ Senere: `apps/admin` (React + Vite; indtil da Supabase Studio + Bull Board) og
 - `storvify.dk`: landing på dansk (DKK).
 - `storvify.com`: landing på engelsk (EUR/USD). Delte bøger på
   `storvify.com/b/{slug}`.
-- `/app` på begge domæner: appen. Traefik sender `/app/*` til `apps/app`, alt
-  andet til `apps/web`. Sproget i appen styres af `profiles.locale`, ikke af
+- `my.storvify.com`: appen (`apps/app`). Login, smagsprøve, story flow og
+  indløsning af gave. Sproget i appen styres af `profiles.locale`, ikke af
   domænet.
 - `api.storvify.com`: API.
-- `my.storvify.com`, `app.storvify.com` og `storvify.app` redirecter til
-  `storvify.dk/app`.
+- `app.storvify.com` og `storvify.app` redirecter til `my.storvify.com`.
 
-### Hvorfor appen ligger på samme domæne som landingen
+### Hvorfor appen ligger på sit eget subdomæne
 
-Betalingen ligger efter interview og preview, så kunden skal vende tilbage
-flere gange, før der kommer penge. Forsiden skal kunne se, at brugeren er
-logget ind, og tilbyde "Fortsæt din bog". Login-modalen på landingen skal kunne
-logge ind med adgangskode uden overdragelse mellem domæner. Begge dele kræver
-samme origin. SEO påvirkes ikke: Next ejer stadig alle offentlige sider, og
-`/app` er `noindex`.
+Landingen er marketing, appen er produktet. Login findes kun på
+`my.storvify.com`, så landingen har ingen sider med login, og et script på
+landingen kan ikke nå brugerens session. OAuth-redirects, Supabase-redirect-URLs
+og Universal Links til mobilappen sættes op for ét domæne. "Log ind" og "Start
+din bog" på landingen er almindelige links til `my.storvify.com`, som selv
+sender brugeren videre til der, hvor de slap.
 
-Prisen:
-
-- Sessionen ligger i en httpOnly-cookie sat af `apps/api`, aldrig i
-  localStorage. Scripts på landingen kan dermed ikke læse den.
-- OAuth-redirects, Supabase-redirect-URLs og mail-links sættes op for begge
-  domæner. Mails linker til domænet for brugerens `profiles.locale`.
-- En session gælder kun på det domæne, brugeren loggede ind på.
-
-Lokalt kører web på `localhost:3000` med dansk som standard og engelsk på
-`/en`, fordi der kun er ét domæne.
+Begge landingsdomæner serveres af én Next-deploy (`apps/web`), hvor hostnavnet
+afgør sproget. Ikke to builds. Lokalt kører web på `localhost:3000` med dansk
+som standard og engelsk på `/en`, fordi der kun er ét domæne.
 
 ### i18n-regler
 
