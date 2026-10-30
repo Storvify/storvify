@@ -11,8 +11,8 @@ serveren. Ingen værdier i filer.
 - Lokalt har rodens `.env.local` (gitignored) kun de fire bootstrapnøgler:
   `INFISICAL_PROJECT_ID`, `INFISICAL_ENVIRONMENT=dev`, `INFISICAL_CLIENT_ID`,
   `INFISICAL_CLIENT_SECRET`.
-- I Coolify sættes de samme fire som env vars på hver app med
-  `INFISICAL_ENVIRONMENT=prod`.
+- I Coolify sættes de samme fire som env vars på api og worker med
+  `INFISICAL_ENVIRONMENT=prod`. web og app får dem kun ved build (se nedenfor).
 - Dev bruger samme Supabase-projekt som prod indtil der er rigtige brugere.
   Lokal Supabase (`supabase start`) kan sættes op senere.
 
@@ -34,9 +34,28 @@ serveren. Ingen værdier i filer.
 - Lavt-entropi værdier som `prod` må ikke være `@sensitive`, ellers giver
   leak-scanneren falske positiver.
 - web og app kan ikke bygge uden Infisical-credentials, fordi Next og Vite
-  bager værdierne ind ved build.
+  bager værdierne ind ved build. I Docker gives de tre ufarlige nøgler som
+  build-args og `INFISICAL_CLIENT_SECRET` som BuildKit-secret
+  (`--secret id=INFISICAL_CLIENT_SECRET,env=INFISICAL_CLIENT_SECRET`), så den
+  ikke havner i lag-metadata eller GitHub Actions' build-cache.
+- turbo kører i strict env mode og skjuler env vars, der ikke er deklareret.
+  `globalPassThroughEnv` i `turbo.json` slipper `INFISICAL_*` og
+  `_VARLOCK_ENV_KEY` igennem; uden den fejler Docker-buildet med "Project ID
+  and environment must be configured", selvom variablerne er sat.
+- `@next/env` er overridet til `@varlock/nextjs-integration` i
+  `pnpm-workspace.yaml`, og overriden følger altid nyeste version. Når den
+  kræver en nyere varlock end resten af repoet, fejler `next build` med
+  `Unknown flag`. Hold `varlock` på samme version i roden, alle apps og
+  `packages/db`, og bump `@varlock/nextjs-integration` sammen med den.
 
-## api: GitHub Actions → GHCR → Coolify
+## GitHub Actions → GHCR → Coolify
+
+Alle tre apps deployes ens: GitHub Actions bygger imaget, pusher til GHCR og
+kalder Coolifys deploy-endpoint. Serveren bygger ikke selv, så den ikke løber
+tør for RAM under build. Hver app har sit eget workflow med path-filtre, så kun
+den app, der er ændret, bygges.
+
+### api
 
 `.github/workflows/deploy-api.yml` kører ved push til `main`, når api, shared,
 prompts, db, lockfilen eller rodens schema ændres:
@@ -63,7 +82,107 @@ er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
 (`INFISICAL_CLIENT_SECRET` som literal). Serveren henter imaget, fordi root er
 logget ind på GHCR med et classic token med kun `read:packages`.
 
-worker, web og app har endnu ingen deploy.
+### web (storvify.dk og storvify.com)
+
+`.github/workflows/deploy-web.yml` kører ved push til `main`, når web, shared,
+lockfilen eller rodens schema ændres. Det bygger `apps/web/Dockerfile` (turbo
+prune → install → `next build` med standalone output) og pusher
+`ghcr.io/storvify/storvify-web:latest` og `:<sha>`. Imaget kører
+`node apps/web/server.js` på port 3000 med healthcheck på `/da`.
+
+Next bager `ENV.*` ind ved build, så workflowet giver Infisical-bootstrap med
+som build-args og secret (miljøet `prod`). Standalone-serveren har hverken
+varlock-CLI eller `.env`-filer, så `next.config.ts` sætter `freezeIntoBundle`,
+når `_VARLOCK_ENV_KEY` er sat: env'en resolves under build og fryses
+krypteret ind i serverfilerne. Nøglen (lav én med
+`pnpm exec varlock generate-key`) skal være ens ved build (GitHub-secret
+`VARLOCK_ENV_KEY_WEB`) og runtime (env var i Coolify). Runtime har derfor
+ingen Infisical-adgang; en ny værdi i Infisical kræver et nyt build. Lokalt,
+uden nøgle, resolves env ved opstart som før, så `pnpm build` virker uændret.
+
+Én Coolify-app serverer begge domæner. `apps/web/middleware.ts` vælger sprog
+ud fra hostnavnet, så der er ingen sprog-konfiguration i Coolify.
+
+### app (my.storvify.com)
+
+`.github/workflows/deploy-app.yml` kører ved push til `main`, når app, shared,
+api-client, lockfilen eller rodens schema ændres. Det bygger
+`apps/app/Dockerfile` (turbo prune → install → `vite build`) og pusher
+`ghcr.io/storvify/storvify-app:latest` og `:<sha>`. Runtime er Caddy
+(`apps/app/Caddyfile`), der serverer `dist/` på port 80 med SPA-fallback til
+`index.html`, så react-router tager alle stier. Vite bager `ENV.*` ind ved
+build, så imaget skal ikke have env vars i Coolify.
+
+### Opsætning af web og app (gøres af Marc, kræver login)
+
+**GitHub-secrets** (`Storvify/storvify` → Settings → Secrets → Actions). Ud over
+de eksisterende `COOLIFY_TOKEN` og `COOLIFY_API_DEPLOY_WEBHOOK`:
+
+- `INFISICAL_PROJECT_ID`, `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`:
+  machine identity med læseadgang til miljøet Production i Infisical-projektet
+  Storvify. `INFISICAL_ENVIRONMENT=prod` står som literal i workflowet.
+- `VARLOCK_ENV_KEY_WEB`: output af `pnpm exec varlock generate-key --plain`.
+  Samme værdi sættes som `_VARLOCK_ENV_KEY` på web-appen i Coolify.
+- `COOLIFY_WEB_DEPLOY_WEBHOOK` og `COOLIFY_APP_DEPLOY_WEBHOOK`: deploy-URL'en
+  fra hver Coolify-app (Webhooks → "Deploy Webhook (with secret)" eller
+  `https://server.storvify.com/api/v1/deploy?uuid=<app-uuid>&force=false`).
+
+**Coolify** (https://server.storvify.com, projekt Storvify / production). For
+hver app: + New → Docker Image, som api:
+
+|               | web                                                                                         | app                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Image         | `ghcr.io/storvify/storvify-web:latest`                                                      | `ghcr.io/storvify/storvify-app:latest`                                                           |
+| Domæner       | `https://storvify.dk,https://www.storvify.dk,https://storvify.com,https://www.storvify.com` | `https://my.storvify.com,https://app.storvify.com,https://storvify.app,https://www.storvify.app` |
+| Ports exposes | 3000                                                                                        | 80                                                                                               |
+| Env vars      | `_VARLOCK_ENV_KEY` (samme som GitHub-secret `VARLOCK_ENV_KEY_WEB`)                          | ingen                                                                                            |
+
+Ingen port mappings og ingen deployment commands. Healthcheck slået til
+(imagerne har et `HEALTHCHECK`), så Coolify laver rolling update og beholder
+den gamle container, hvis den nye ikke bliver sund. Slå "noindex" fra på web
+(den skal indekseres) og til på app.
+
+Redirects til kanoniske domæner er en Traefik-label pr. app under Advanced →
+Custom Labels (Coolify genererer selve routeren, labels tilføjes under den):
+
+```
+# web: www → apex
+traefik.http.middlewares.web-www.redirectregex.regex=^https?://www\.(storvify\.(dk|com))(.*)
+traefik.http.middlewares.web-www.redirectregex.replacement=https://${1}${3}
+traefik.http.middlewares.web-www.redirectregex.permanent=true
+traefik.http.routers.<web-router-navn>.middlewares=web-www
+
+# app: app.storvify.com og storvify.app → my.storvify.com
+traefik.http.middlewares.app-canonical.redirectregex.regex=^https?://(app\.storvify\.com|(www\.)?storvify\.app)(.*)
+traefik.http.middlewares.app-canonical.redirectregex.replacement=https://my.storvify.com${3}
+traefik.http.middlewares.app-canonical.redirectregex.permanent=true
+traefik.http.routers.<app-router-navn>.middlewares=app-canonical
+```
+
+Router-navnet står i de labels, Coolify selv har genereret (`https-0-<uuid>`
+eller lignende). Sæt middleware-labelen på hver https-router, appen har.
+Alternativet er at lave to små "Redirect"-apps i Coolify, men labels holder det
+til én app pr. domænegruppe.
+
+Første deploy: kør `Deploy Web` og `Deploy App` manuelt (workflow_dispatch) i
+GitHub Actions, når secrets og Coolify-apps er på plads. Imaget skal findes på
+GHCR, før Coolify kan hente det. Serveren er allerede logget ind på GHCR (se
+api).
+
+**DNS** (Cloudflare). Wildcard `*` → VPS dækker `my`, `app` og `www` under
+storvify.dk og storvify.com. Tilføj eksplicit:
+
+- `storvify.dk` og `storvify.com` apex: A-record → VPS'ens IP (DNS only, ikke
+  proxied, så Coolifys Let's Encrypt-udstedelse virker).
+- `storvify.app`: A-record for apex og `www` → VPS'ens IP. Zonen skal ligge i
+  Cloudflare (eller hos Simply) med domænet peget mod serveren.
+
+Når DNS svarer, udsteder Coolify certifikater automatisk ved første request.
+Tjek med `curl -I https://www.storvify.dk` (301 til apex), `curl -I
+https://app.storvify.com` (301 til my) og `curl https://storvify.com` (engelsk
+side).
+
+worker har endnu ingen deploy.
 
 ## Server
 

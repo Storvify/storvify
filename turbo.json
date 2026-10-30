@@ -18,5 +18,6 @@
     },
     "lint": {}
   },
-  "globalDependencies": [".env.schema", ".env.*"]
+  "globalDependencies": [".env.schema", ".env.*"],
+  "globalPassThroughEnv": ["INFISICAL_*", "_VARLOCK_ENV_KEY"]
 }
