@@ -54,7 +54,7 @@ serveren. Ingen værdier i filer.
 
 ## GitHub Actions → GHCR → Coolify
 
-Alle tre apps deployes ens: GitHub Actions bygger imaget, pusher til GHCR og
+Alle fire apps deployes ens: GitHub Actions bygger imaget, pusher til GHCR og
 kalder Coolifys deploy-endpoint. Serveren bygger ikke selv, så den ikke løber
 tør for RAM under build. Hver app har sit eget workflow med path-filtre, så kun
 den app, der er ændret, bygges.
@@ -85,6 +85,22 @@ exposed port 4000, ingen port mappings og ingen deployment commands. Env vars
 er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
 (`INFISICAL_CLIENT_SECRET` som literal). Serveren henter imaget, fordi root er
 logget ind på GHCR med et classic token med kun `read:packages`.
+
+### worker
+
+`.github/workflows/deploy-worker.yml` kører ved push til `main`, når worker,
+shared, prompts, db, lockfilen eller rodens schema ændres. Det bygger
+`apps/worker/Dockerfile` (samme stadier som api) og pusher
+`ghcr.io/storvify/storvify-worker:latest` og `:<sha>`. Imaget starter
+`dist/main.js` via `varlock run` og henter værdier fra Infisical ved opstart
+som api. Workeren har ingen HTTP-server, så imaget har ingen healthcheck og
+ingen port. Migrationer kører kun i api'en.
+
+I Coolify er worker en Docker Image-app (`ghcr.io/storvify/storvify-worker`,
+tag `latest`) i Storvify / production, sat op som api, men uden domæne, uden
+exposed port og med healthcheck slået fra. Env vars er de samme fire
+`INFISICAL_*` som på api. Den skal ligge i samme projekt og netværk som Redis.
+GitHub-secret: `COOLIFY_WORKER_DEPLOY_WEBHOOK` (deploy-URL'en fra appen).
 
 ### web (storvify.dk og storvify.com)
 
@@ -188,8 +204,6 @@ storvify.dk og storvify.com. Tilføj eksplicit:
 Når DNS svarer, udsteder Coolify certifikater automatisk ved første request.
 Tjek med `curl -I https://www.storvify.dk` (301 til apex), `curl -I
 https://my.storvify.com` (200) og `curl https://storvify.com` (engelsk side).
-
-worker har endnu ingen deploy.
 
 ## Server
 
