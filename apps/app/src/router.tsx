@@ -6,10 +6,12 @@ import { GiftRedeem } from './routes/gift-redeem';
 import { Library } from './routes/library';
 import { Login } from './routes/login';
 import { Onboarding } from './routes/onboarding';
+import { Signup } from './routes/signup';
 import { Start } from './routes/start';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
+  { path: '/signup', element: <Signup /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
   { path: '/onboarding', element: <Onboarding /> },
   {

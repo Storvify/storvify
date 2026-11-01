@@ -1,6 +1,6 @@
 import type { Provider } from '@supabase/supabase-js';
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import logo from '../assets/logo.png';
 import { AppleIcon, GoogleIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
@@ -9,8 +9,8 @@ import { useSession } from '../lib/use-session';
 
 type Pending = 'google' | 'apple' | 'email' | null;
 
-// Login med Google, Apple og mail/adgangskode (#11). Opret konto, glemt
-// adgangskode og anonym smagsprøve kommer i hver sin ændring.
+// Login med Google, Apple og mail/adgangskode (#11). Opret konto ligger i
+// signup.tsx; glemt adgangskode og anonym smagsprøve kommer i hver sin ændring.
 export function Login() {
   const session = useSession();
   const location = useLocation();
@@ -119,6 +119,13 @@ export function Login() {
             {pending === 'email' ? t('login.submitting') : t('login.submit')}
           </button>
         </form>
+
+        <p className="mt-6 sv-muted">
+          {t('login.noAccount')}{' '}
+          <Link to="/signup" className="link">
+            {t('login.toSignup')}
+          </Link>
+        </p>
 
         {/* Statusfarver er ikke besluttet i designsystemet, så fejlen er almindelig tekst. */}
         {error && (
