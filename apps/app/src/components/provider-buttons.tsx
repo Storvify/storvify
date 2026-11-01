@@ -1,0 +1,71 @@
+import type { Provider } from '@supabase/supabase-js';
+import { useState } from 'react';
+import { useI18n } from '../i18n/i18n';
+import { supabase } from '../lib/supabase';
+import { AppleIcon, GoogleIcon } from './icons';
+
+type OAuthProvider = Extract<Provider, 'google' | 'apple'>;
+
+// Google og Apple på både login og opret konto. Hos udbyderen er der ingen
+// forskel: findes kontoen ikke, oprettes den.
+export function ProviderButtons({
+  redirectTo,
+  disabled,
+  onStart,
+  onError,
+}: {
+  redirectTo: string;
+  disabled: boolean;
+  onStart: () => void;
+  onError: () => void;
+}) {
+  const { t } = useI18n();
+  const [pending, setPending] = useState<OAuthProvider | null>(null);
+
+  async function login(provider: OAuthProvider) {
+    onStart();
+    setPending(provider);
+    // Supabase sender brugeren tilbage hertil; URL'en skal stå under Redirect URLs.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${window.location.origin}${redirectTo}` },
+    });
+    if (error) {
+      setPending(null);
+      onError();
+    }
+  }
+
+  const busy = disabled || pending !== null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        className="btn btn-outline btn-primary btn-lg w-full"
+        disabled={busy}
+        onClick={() => login('google')}
+      >
+        {pending === 'google' ? (
+          <span className="loading loading-spinner loading-sm" />
+        ) : (
+          <GoogleIcon className="size-[18px] shrink-0 -translate-y-px" />
+        )}
+        {pending === 'google' ? t('login.redirecting') : t('login.google')}
+      </button>
+      <button
+        type="button"
+        className="btn btn-outline btn-primary btn-lg w-full"
+        disabled={busy}
+        onClick={() => login('apple')}
+      >
+        {pending === 'apple' ? (
+          <span className="loading loading-spinner loading-sm" />
+        ) : (
+          <AppleIcon className="size-5 shrink-0 -translate-y-px" />
+        )}
+        {pending === 'apple' ? t('login.redirecting') : t('login.apple')}
+      </button>
+    </div>
+  );
+}
