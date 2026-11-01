@@ -6,6 +6,7 @@ import { GiftRedeem } from './routes/gift-redeem';
 import { Library } from './routes/library';
 import { Login } from './routes/login';
 import { Onboarding } from './routes/onboarding';
+import { PlaceholderPage } from './routes/placeholder-page';
 import { Start } from './routes/start';
 
 export const router = createBrowserRouter([
@@ -17,6 +18,9 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Start /> },
       { path: '/library', element: <Library /> },
+      { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
+      { path: '/help', element: <PlaceholderPage title="nav.help" /> },
+      { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
       { path: '/books/create', element: <CreateBook /> },
       { path: '/books/:id/interview', element: <BookPage section="interview" /> },
       { path: '/books/:id/edit', element: <BookPage section="editor" /> },

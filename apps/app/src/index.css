@@ -1,1 +1,63 @@
 @import 'tailwindcss';
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* Temaet "storvify" fra designsystemet (tokens.json). Kun lyst tema. */
+@plugin "daisyui/theme" {
+  name: 'storvify';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #fff3f0;
+  --color-base-200: #fce7e2;
+  --color-base-300: #f2d6d2;
+  --color-base-content: #45062a;
+  --color-primary: #45062a;
+  --color-primary-content: #fff3f0;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #45062a;
+  --color-accent: #18d8b6;
+  --color-accent-content: #45062a;
+  --color-neutral: #431521;
+  --color-neutral-content: #fff3f0;
+  --radius-selector: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
+}
+
+/* Storvify-tillæg fra designsystemets bundle.css. */
+html {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+}
+
+/* Nunito 700 bruges kun til logo og H1 */
+.sv-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Dæmpet tekst: base-content med lavere opacitet (ingen egen farve) */
+.sv-muted {
+  color: color-mix(in oklab, currentColor 72%, transparent);
+}
+
+.sv-eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, currentColor 72%, transparent);
+}
