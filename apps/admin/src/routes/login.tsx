@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Navigate } from 'react-router';
 import logoHvid from '../assets/logo-hvid.png';
 import logo from '../assets/logo.png';
+import { GoogleIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/use-session';
 
-// Pladsholder som i appen: anonymt testlogin, indtil admin får login med
-// admin-rolle i Supabase, som api'en tjekker.
+// Login med Google. Alle med en Google-konto kan logge ind, indtil admin får
+// en admin-rolle i Supabase, som api'en tjekker.
 export function Login() {
   const session = useSession();
   const { t } = useI18n();
@@ -17,7 +18,11 @@ export function Login() {
   if (session) return <Navigate to="/" replace />;
 
   async function login() {
-    const { error } = await supabase.auth.signInAnonymously();
+    // Supabase sender brugeren tilbage hertil; URL'en skal stå under Redirect URLs.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
     if (error) setError(error.message);
   }
 
@@ -33,8 +38,9 @@ export function Login() {
         <button
           type="button"
           onClick={login}
-          className="mt-6 w-full rounded-full bg-stone-900 px-6 py-3 text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-full bg-stone-900 px-6 py-3 text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
         >
+          <GoogleIcon className="size-5 shrink-0 rounded-full bg-white p-0.5" />
           {t('login.button')}
         </button>
         {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
