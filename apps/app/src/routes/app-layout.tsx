@@ -1,4 +1,5 @@
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import logo from '../assets/logo.png';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/use-session';
 
@@ -13,7 +14,7 @@ export function AppLayout() {
     <div className="min-h-dvh bg-stone-50 text-stone-900">
       <header className="border-b border-stone-200 bg-white">
         <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
-          <span className="font-semibold">Storvify</span>
+          <img src={logo} alt="Storvify" className="h-6" />
           <NavLink to="/library" className="text-sm text-stone-600 aria-[current=page]:text-stone-900">
             Bibliotek
           </NavLink>

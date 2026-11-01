@@ -1,6 +1,8 @@
 import { LocaleSchema } from '@storvify/shared';
 import { content } from '@/lib/content';
+import Image from 'next/image';
 import { ENV } from 'varlock/env';
+import logo from '../assets/logo.png';
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const locale = LocaleSchema.parse((await params).locale);
@@ -9,7 +11,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   return (
     <main className="mx-auto max-w-4xl px-4">
       <header className="flex items-center justify-between py-4">
-        <span className="font-semibold">Storvify</span>
+        <Image src={logo} alt="Storvify" className="h-7 w-auto" priority />
         <a href={`${ENV.APP_URL}/login`} className="text-sm text-stone-600">
           {t.login}
         </a>
