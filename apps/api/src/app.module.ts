@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ENV } from 'varlock/env';
+import { AssetsModule } from './assets/assets.module';
 import { BooksModule } from './books/books.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
@@ -10,6 +11,7 @@ import { HealthModule } from './health/health.module';
     BullModule.forRoot({
       connection: { url: ENV.REDIS_URL },
     }),
+    AssetsModule,
     DbModule,
     HealthModule,
     BooksModule,
