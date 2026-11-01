@@ -6,6 +6,19 @@
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>Storvify Admin</title>
+    <script>
+      // Sæt temaet før første tegning, så siden ikke blinker hvid i mørkt tema.
+      // Samme nøgle som src/lib/use-theme.ts.
+      try {
+        var theme = localStorage.getItem('storvify-admin-theme');
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

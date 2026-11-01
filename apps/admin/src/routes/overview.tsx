@@ -37,11 +37,14 @@ export function Overview() {
       </div>
 
       {metrics.sample && (
-        <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-900/10 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-100/10">
-          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium dark:bg-amber-900/60">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-stone-900/5 dark:bg-stone-900 dark:ring-white/10">
+          <span className="inline-flex items-center gap-2 font-medium text-stone-900 dark:text-stone-100">
+            <span aria-hidden className="size-2 rounded-full bg-amber-500 dark:bg-amber-400" />
             {t('sample.badge')}
           </span>
-          <p className="min-w-0 flex-1">{t('sample.note')}</p>
+          <p className="min-w-0 basis-full text-stone-500 sm:flex-1 sm:basis-0 dark:text-stone-400">
+            {t('sample.note')}
+          </p>
         </div>
       )}
 
