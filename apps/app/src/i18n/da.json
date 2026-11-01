@@ -1,0 +1,15 @@
+{
+  "login.title": "Log ind",
+  "login.lead": "Fortsæt din historie, hvor du slap.",
+  "login.google": "Fortsæt med Google",
+  "login.apple": "Fortsæt med Apple",
+  "login.or": "eller med mail",
+  "login.email": "Din mail",
+  "login.emailPlaceholder": "Fx karen@mail.dk",
+  "login.password": "Din adgangskode",
+  "login.submit": "Log ind",
+  "login.submitting": "Logger ind",
+  "login.redirecting": "Sender dig videre",
+  "login.errorCredentials": "Mail eller adgangskode passer ikke. Prøv igen.",
+  "login.errorGeneric": "Vi kunne ikke logge dig ind lige nu. Prøv igen om lidt."
+}

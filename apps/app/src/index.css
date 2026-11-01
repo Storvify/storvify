@@ -1,1 +1,87 @@
 @import 'tailwindcss';
+/* Skrifterne ligger lokalt, så appen ikke henter noget fra tredjepart. */
+@import '@fontsource/dm-sans/400.css';
+@import '@fontsource/dm-sans/500.css';
+@import '@fontsource/dm-sans/700.css';
+@import '@fontsource/nunito/700.css';
+
+/* Temaet er designsystemet "Storvify - Designsystem" (tokens.json). Ret værdierne der først. */
+@plugin 'daisyui' {
+  themes: false;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'storvify';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #fff3f0;
+  --color-base-200: #fce7e2;
+  --color-base-300: #f2d6d2;
+  --color-base-content: #45062a;
+  --color-primary: #45062a;
+  --color-primary-content: #fff3f0;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #45062a;
+  --color-accent: #18d8b6;
+  --color-accent-content: #45062a;
+  --color-neutral: #431521;
+  --color-neutral-content: #fff3f0;
+  --radius-selector: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
+}
+
+/* Storvify-tillæg til daisyUI, taget fra designsystemets bundle.css. */
+:root {
+  --radius-input: 0.75rem;
+}
+
+html {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+}
+
+/* Nunito 700 bruges kun til logo og H1 */
+.sv-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Dæmpet tekst: base-content med lavere opacitet (ingen egen farve) */
+.sv-muted {
+  color: color-mix(in oklab, currentColor 72%, transparent);
+}
+
+/* Storvify-brugere er ofte ældre: daisyUI's fieldset er 12px, vi løfter den */
+.fieldset {
+  font-size: 1rem;
+}
+.fieldset-legend {
+  font-size: 15px;
+}
+.fieldset .label {
+  font-size: 14px;
+}
+
+/* Felter er blødt afrundede (radius-input), knapper er piller (radius-field) */
+.input,
+.select,
+.textarea,
+.file-input {
+  border-radius: var(--radius-input);
+}
+.textarea {
+  resize: none;
+}
