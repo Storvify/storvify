@@ -1,5 +1,5 @@
 import type { Provider } from '@supabase/supabase-js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { AppleIcon, GoogleIcon } from './icons';
@@ -21,6 +21,16 @@ export function ProviderButtons({
 }) {
   const { t } = useI18n();
   const [pending, setPending] = useState<OAuthProvider | null>(null);
+
+  // Går brugeren tilbage fra Google eller Apple, viser browseren siden fra sin
+  // cache, stadig i "Sender dig videre". Så låses knapperne op igen.
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) setPending(null);
+    }
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   async function login(provider: OAuthProvider) {
     onStart();

@@ -6,9 +6,10 @@ import { useI18n } from '../i18n/i18n';
 // Rammen om login, opret konto og kodetrinnet. På mobil står formularen i et
 // kort midt på siden. På desktop står den i venstre kolonne, og billedet fylder
 // højre side; billedet hentes kun, når det vises (public/auth.jpg).
-// Logoet og linket øverst fører tilbage til landingen på brugerens sprog.
+// Logoet og linket øverst fører tilbage til landingen på brugerens sprog, og
+// bunden linker til privatliv og vilkår dér.
 export function AuthShell({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
-  const { locale, t } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const landing = locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA;
 
   return (
@@ -16,7 +17,7 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
       <main className="flex min-h-dvh flex-col px-4 py-12 lg:px-12 lg:py-10 xl:px-20">
         <header className="flex items-center justify-between gap-4">
           <a href={landing} aria-label={t('auth.toLanding')}>
-            <img src={logo} alt="Storvify" className="h-8" />
+            <img src={logo} alt="Storvify" className="h-9 lg:h-11" />
           </a>
           <a href={landing} className="link link-hover sv-muted">
             {t('auth.toLanding')}
@@ -26,8 +27,25 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
           <section className="w-full max-w-md rounded-box border border-base-300 bg-base-200 p-6 sm:p-8 lg:border-0 lg:bg-transparent lg:p-0">
             {children}
           </section>
-          {footer && <p className="mt-6 w-full max-w-md text-center text-lg sv-muted lg:mt-8 lg:text-left">{footer}</p>}
+          {footer && <p className="mt-6 w-full max-w-md text-center text-lg sv-muted lg:mt-8">{footer}</p>}
         </div>
+        <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm sv-muted">
+          <span>© {new Date().getFullYear()} Storvify</span>
+          <a href={`${landing}${t('auth.privacyPath')}`} className="link link-hover">
+            {t('auth.privacy')}
+          </a>
+          <a href={`${landing}${t('auth.termsPath')}`} className="link link-hover">
+            {t('auth.terms')}
+          </a>
+          <button
+            type="button"
+            className="link link-hover"
+            lang={locale === 'da' ? 'en' : 'da'}
+            onClick={() => setLocale(locale === 'da' ? 'en' : 'da')}
+          >
+            {t('auth.switchLocale')}
+          </button>
+        </footer>
       </main>
       <div className="sticky top-0 hidden h-dvh p-3 lg:block">
         <picture>

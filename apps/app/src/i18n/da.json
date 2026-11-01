@@ -35,5 +35,10 @@
   "verify.resent": "Vi har sendt en ny kode.",
   "verify.errorCode": "Koden er forkert eller udløbet. Prøv igen, eller få en ny.",
   "verify.errorGeneric": "Det lykkedes ikke lige nu. Prøv igen om lidt.",
-  "auth.toLanding": "Til forsiden"
+  "auth.toLanding": "Til forsiden",
+  "auth.privacy": "Privatliv",
+  "auth.privacyPath": "/privatliv",
+  "auth.terms": "Vilkår",
+  "auth.termsPath": "/vilkaar",
+  "auth.switchLocale": "English"
 }

@@ -35,5 +35,10 @@
   "verify.resent": "We sent you a new code.",
   "verify.errorCode": "The code is wrong or has expired. Try again or get a new one.",
   "verify.errorGeneric": "That did not work right now. Try again in a moment.",
-  "auth.toLanding": "Back to home"
+  "auth.toLanding": "Back to home",
+  "auth.privacy": "Privacy",
+  "auth.privacyPath": "/privacy",
+  "auth.terms": "Terms",
+  "auth.termsPath": "/terms",
+  "auth.switchLocale": "Dansk"
 }
