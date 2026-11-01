@@ -2,10 +2,10 @@ import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import logo from '../assets/logo.png';
 import { BookOpenIcon, GiftIcon, PlusIcon, UserIcon } from '../components/icons';
+import { ProfileMenu } from '../components/profile-menu';
 import { t } from '../i18n/i18n';
-import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/use-session';
-import { displayName, initials } from '../lib/user';
+import { displayName } from '../lib/user';
 
 type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'nav.profile';
 
@@ -27,8 +27,6 @@ export function AppLayout() {
 
   if (session === undefined) return null;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-
-  const name = displayName(session.user);
 
   return (
     <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
@@ -53,22 +51,7 @@ export function AppLayout() {
               <PlusIcon className="size-5" />
               {t('newBook')}
             </Link>
-            <div className="dropdown dropdown-end">
-              <button
-                type="button"
-                aria-label={t('account.menu')}
-                className="btn btn-circle btn-secondary size-11 border-0 text-[15px] md:size-12 md:text-base"
-              >
-                {name ? initials(name) : <UserIcon className="size-5" />}
-              </button>
-              <ul tabIndex={0} className="menu dropdown-content z-10 mt-2 w-48 rounded-box border border-base-300 bg-base-100 p-2">
-                <li>
-                  <button type="button" onClick={() => supabase.auth.signOut()}>
-                    {t('logout')}
-                  </button>
-                </li>
-              </ul>
-            </div>
+            <ProfileMenu name={displayName(session.user)} email={session.user.email ?? null} />
           </div>
         </div>
       </header>
