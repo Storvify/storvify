@@ -71,7 +71,7 @@ export function Login() {
             {pending === 'google' ? (
               <span className="loading loading-spinner loading-sm" />
             ) : (
-              <GoogleIcon className="size-5 shrink-0" />
+              <GoogleIcon className="size-[18px] shrink-0 -translate-y-px" />
             )}
             {pending === 'google' ? t('login.redirecting') : t('login.google')}
           </button>
@@ -84,7 +84,7 @@ export function Login() {
             {pending === 'apple' ? (
               <span className="loading loading-spinner loading-sm" />
             ) : (
-              <AppleIcon className="size-5 shrink-0" />
+              <AppleIcon className="size-5 shrink-0 -translate-y-px" />
             )}
             {pending === 'apple' ? t('login.redirecting') : t('login.apple')}
           </button>
