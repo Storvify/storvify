@@ -11,17 +11,18 @@ senere. Node 22.
 | `apps/app` | React + Vite SPA: onboarding, bibliotek, interview, editor, læser, afspiller | my.storvify.com |
 | `apps/api` | NestJS REST API. Eneste indgang til forretningslogik | api.storvify.com |
 | `apps/worker` | NestJS worker (BullMQ). AI-skrivning og lyd som jobs | ingen |
+| `apps/admin` | React + Vite SPA til os selv: besøgende, signups og betalende kunder | admin.storvify.com |
 | `packages/shared` | zod-skemaer, typer, statusser, kønavne | |
 | `packages/db` | Drizzle-skema, migrations og seed. Bruges af api og worker | |
 | `packages/api-client` | Typet klient + TanStack Query hooks (web og senere mobil) | |
 | `packages/prompts` | Versionerede prompts og bogskabeloner | |
 
-Senere: `apps/admin` (React + Vite; indtil da Supabase Studio + Bull Board) og
-`apps/mobile` (Expo).
+Senere: `apps/mobile` (Expo). Indtil admin kan mere end overblikket, bruges
+Supabase Studio og Bull Board til drift.
 
 ## Hvem må kalde hvem
 
-- `app` og senere `mobile` → `api` via `packages/api-client`. Aldrig direkte
+- `app`, `admin` og senere `mobile` → `api` via `packages/api-client`. Aldrig direkte
   skrivning til Supabase-tabeller.
 - `web` → `api` kun for offentlige data (delte bøger). Ingen AI-kald, ingen
   forretningslogik.
@@ -82,6 +83,7 @@ Senere: `apps/admin` (React + Vite; indtil da Supabase Studio + Bull Board) og
   indløsning af gave. Sproget i appen styres af `profiles.locale`, ikke af
   domænet.
 - `api.storvify.com`: API.
+- `admin.storvify.com`: admin (`apps/admin`), noindex.
 - `app.storvify.com` og `storvify.app` redirecter til `my.storvify.com`.
 
 ### Hvorfor appen ligger på sit eget subdomæne
@@ -103,6 +105,21 @@ som standard og engelsk på `/en`, fordi der kun er ét domæne.
 - UI-sprog og bogsprog er adskilt. `books.language` sendes med i AI-prompten.
 - Datoer, tal og valuta formateres efter locale.
 - Alle mails findes på dansk og engelsk.
+
+## Admin og statistik
+
+`apps/admin` viser besøgende, signups, betalende kunder og konvertering. Indtil
+videre er tallene eksempeldata med et tydeligt mærkat, og `useMetrics` i
+`apps/admin/src/lib/metrics.ts` er det eneste sted, der skal skiftes til et
+api-kald. Login er det samme anonyme testlogin som i appen; rigtig adgang med
+en admin-rolle i Supabase, som api'en tjekker, kommer senere.
+
+- **Besøgende:** Umami (selvhostet i Coolify). Umamis API-nøgle er hemmelig og
+  ligger kun i `apps/api`, som henter tallene og giver dem videre til admin.
+  Umami sætter ingen cookies, men tracking-scriptet på landingen følger stadig
+  reglen om ingen tredjepartsscripts før samtykke, og der kommer ingen i appen.
+- **Signups og betalende kunder:** fra databasen (profiler og Stripe-ordrer)
+  via et admin-endpoint i `apps/api`.
 
 ## Bogen som data
 

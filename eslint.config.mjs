@@ -26,6 +26,7 @@ export default tseslint.config(
   },
   {
     files: [
+      'apps/admin/**/*.{ts,tsx}',
       'apps/app/**/*.{ts,tsx}',
       'apps/web/**/*.{ts,tsx}',
       'packages/api-client/**/*.{ts,tsx}',

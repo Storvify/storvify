@@ -54,7 +54,7 @@ serveren. Ingen værdier i filer.
 
 ## GitHub Actions → GHCR → Coolify
 
-Alle fire apps deployes ens: GitHub Actions bygger imaget, pusher til GHCR og
+Alle fem apps deployes ens: GitHub Actions bygger imaget, pusher til GHCR og
 kalder Coolifys deploy-endpoint. Serveren bygger ikke selv, så den ikke løber
 tør for RAM under build. Hver app har sit eget workflow med path-filtre, så kun
 den app, der er ændret, bygges.
@@ -132,6 +132,17 @@ api-client, lockfilen eller rodens schema ændres. Det bygger
 (`apps/app/Caddyfile`), der serverer `dist/` på port 80 med SPA-fallback til
 `index.html`, så react-router tager alle stier. Vite bager `ENV.*` ind ved
 build, så imaget skal ikke have env vars i Coolify.
+
+### admin (admin.storvify.com)
+
+`.github/workflows/deploy-admin.yml` kører ved push til `main`, når admin,
+lockfilen eller rodens schema ændres. Det er en kopi af app: samme
+Dockerfile-stadier, Caddy på port 80 og ingen env vars i Coolify. Imaget er
+`ghcr.io/storvify/storvify-admin`, og GitHub-secret
+`COOLIFY_ADMIN_DEPLOY_WEBHOOK` er deploy-URL'en fra admin-appen i Coolify.
+Opsæt den i Coolify som app-kolonnen herunder, med domænet `admin.storvify.com`
+(port 80, noindex til). DNS dækkes af wildcard-recorden. Kør derefter
+`Deploy Admin` manuelt første gang.
 
 ### Opsætning af web og app (gøres af Marc, kræver login)
 

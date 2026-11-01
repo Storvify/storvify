@@ -1,5 +1,5 @@
 # Lint, typecheck og build ved hvert push til main og på pull requests.
-# web og app bygges ikke her: Next og Vite bager env-værdier ind ved build og
+# web, app og admin bygges ikke her: Next og Vite bager env-værdier ind ved build og
 # kan ikke bygge uden Infisical-credentials. Typecheck dækker dem.
 name: CI
 
@@ -33,7 +33,7 @@ jobs:
 
       - run: pnpm typecheck
 
-      - run: pnpm turbo run build --filter='!@storvify/web' --filter='!@storvify/app'
+      - run: pnpm turbo run build --filter='!@storvify/web' --filter='!@storvify/app' --filter='!@storvify/admin'
 
       # Skemaet i packages/db skal have en migration for hver ændring.
       - name: Tjek at Drizzle-skema og migrations er i sync

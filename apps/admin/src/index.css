@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+/* Farver til graferne. Én serie i blåt, resten er rolige gråtoner. */
+:root {
+  color-scheme: light;
+  --chart-series: #2a78d6;
+  --chart-grid: #e1e0d9;
+  --chart-axis: #c3c2b7;
+  --chart-muted: #898781;
+  --chart-surface: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --chart-series: #3987e5;
+    --chart-grid: #2c2c2a;
+    --chart-axis: #383835;
+    --chart-surface: #1c1917;
+  }
+}

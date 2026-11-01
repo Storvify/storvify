@@ -1,0 +1,13 @@
+# Serverer Vite-buildet. TLS termineres af Coolifys proxy, så kun HTTP her.
+:80 {
+	root * /srv
+	encode gzip
+	# Hashede assets kan caches for evigt, index.html aldrig.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@other not path /assets/*
+	header @other Cache-Control "no-cache"
+	# SPA: ukendte stier falder tilbage til index.html, så react-router tager over.
+	try_files {path} /index.html
+	file_server
+}

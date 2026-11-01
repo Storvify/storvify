@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { niceMax, Tooltip } from './line-chart';
+import { useWidth } from './use-width';
+
+type Bar = { label: string; tooltipLabel: string; value: number };
+type Props = { bars: Bar[]; format: (n: number) => string; ariaLabel: string };
+
+const HEIGHT = 220;
+const PAD = { top: 12, right: 12, bottom: 28, left: 40 };
+const MAX_BAR = 24;
+const RADIUS = 4;
+
+export function BarChart({ bars, format, ariaLabel }: Props) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+
+  const max = niceMax(Math.max(...bars.map((b) => b.value)));
+  const innerW = Math.max(width - PAD.left - PAD.right, 0);
+  const innerH = HEIGHT - PAD.top - PAD.bottom;
+  const band = innerW / bars.length;
+  const barW = Math.min(MAX_BAR, band - 2);
+  const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
+  const cx = (i: number) => PAD.left + band * i + band / 2;
+  const active = hover === null ? null : bars[hover];
+
+  return (
+    <div ref={ref} className="relative">
+      {width > 0 && (
+        <svg width={width} height={HEIGHT} role="img" aria-label={ariaLabel} className="block">
+          {[0, max / 2, max].map((tick) => (
+            <g key={tick}>
+              <line
+                x1={PAD.left}
+                x2={width - PAD.right}
+                y1={y(tick)}
+                y2={y(tick)}
+                stroke={tick === 0 ? 'var(--chart-axis)' : 'var(--chart-grid)'}
+              />
+              <text
+                x={PAD.left - 8}
+                y={y(tick)}
+                dy="0.32em"
+                textAnchor="end"
+                className="fill-[var(--chart-muted)] text-[11px] tabular-nums"
+              >
+                {format(tick)}
+              </text>
+            </g>
+          ))}
+          {bars.map((bar, i) => (
+            <g
+              key={bar.label}
+              onPointerEnter={() => setHover(i)}
+              onPointerLeave={() => setHover(null)}
+            >
+              {/* Usynligt felt over hele båndet, så hover rammer let. */}
+              <rect
+                x={PAD.left + band * i}
+                y={PAD.top}
+                width={band}
+                height={innerH}
+                fill="transparent"
+              />
+              <path
+                d={columnPath(cx(i) - barW / 2, y(bar.value), barW, y(0) - y(bar.value))}
+                fill="var(--chart-series)"
+                opacity={hover === null || hover === i ? 1 : 0.55}
+              />
+              {(i === 0 || i === bars.length - 1 || i % 3 === 0) && (
+                <text
+                  x={cx(i)}
+                  y={HEIGHT - 8}
+                  textAnchor="middle"
+                  className="fill-[var(--chart-muted)] text-[11px]"
+                >
+                  {bar.label}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+      )}
+      {active && hover !== null && (
+        <Tooltip
+          left={cx(hover)}
+          top={y(active.value)}
+          width={width}
+          label={active.tooltipLabel}
+          value={format(active.value)}
+        />
+      )}
+    </div>
+  );
+}
+
+// Søjle med runde hjørner i toppen og flad bund mod grundlinjen.
+function columnPath(x: number, y: number, w: number, h: number) {
+  const r = Math.min(RADIUS, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
