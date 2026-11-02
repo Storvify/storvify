@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "turbo run dev --filter=!@storvify/worker",
+    "dev:host": "node scripts/dev-host.mjs",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",

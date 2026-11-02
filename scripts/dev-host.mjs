@@ -1,0 +1,28 @@
+// pnpm dev:host: som pnpm dev, men tilgængelig fra andre enheder på netværket
+// (fx en telefon). Finder maskinens LAN-IP og overskriver de offentlige URL'er,
+// så links og api-kald peger på IP'en i stedet for localhost. varlock lader en
+// variabel i processen vinde over Infisical.
+import { spawn } from 'node:child_process';
+import { networkInterfaces } from 'node:os';
+
+const ip = Object.values(networkInterfaces())
+  .flat()
+  .find((net) => net?.family === 'IPv4' && !net.internal)?.address;
+
+if (!ip) {
+  console.error('Fandt ingen netværks-IP. Er maskinen på wifi?');
+  process.exit(1);
+}
+
+const env = {
+  ...process.env,
+  WEB_URL_DA: `http://${ip}:3000`,
+  WEB_URL_EN: `http://${ip}:3000/en`,
+  APP_URL: `http://${ip}:5173`,
+  API_URL: `http://${ip}:4000`,
+};
+
+console.log(`\n  Landing  ${env.WEB_URL_DA}\n  App      ${env.APP_URL}\n  Admin    http://${ip}:5174\n  API      ${env.API_URL}\n`);
+
+const turbo = spawn('turbo', ['run', 'dev:host', '--filter=!@storvify/worker'], { env, stdio: 'inherit' });
+turbo.on('exit', (code) => process.exit(code ?? 0));
