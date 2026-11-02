@@ -19,7 +19,7 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-4 sm:py-12 lg:px-12 lg:py-10 xl:px-20">
+      <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 xl:px-20">
         <header className="flex items-center justify-between gap-4">
           <a href={landing} aria-label={t('auth.toLanding')}>
             <img src={logo} alt="Storvify" className="block h-7 sm:h-9 2xl:h-11" />
