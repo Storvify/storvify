@@ -52,5 +52,15 @@
   "auth.terms": "Terms",
   "auth.switchLocale": "Dansk",
   "legal.close": "Close",
-  "legal.done": "Close"
+  "legal.done": "Close",
+  "flow.back": "Back",
+  "flow.progress": "{current} of {total}",
+  "flow.next": "Continue",
+  "flow.start": "Begin your story",
+  "flow.about.title": "Let's get to know you a little",
+  "flow.about.lead": "Then we can ask questions that fit your life.",
+  "flow.type.title": "What book do you want to create?",
+  "flow.type.lead": "You can always tell us more along the way.",
+  "flow.voice.title": "Should the book be read aloud in your voice?",
+  "flow.voice.lead": "Your family can hear the book told by you."
 }

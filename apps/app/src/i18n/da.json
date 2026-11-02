@@ -52,5 +52,15 @@
   "auth.terms": "Vilkår",
   "auth.switchLocale": "English",
   "legal.close": "Luk",
-  "legal.done": "Luk"
+  "legal.done": "Luk",
+  "flow.back": "Tilbage",
+  "flow.progress": "{current} af {total}",
+  "flow.next": "Fortsæt",
+  "flow.start": "Begynd din historie",
+  "flow.about.title": "Lad os lære dig lidt at kende",
+  "flow.about.lead": "Så kan vi stille spørgsmål, der passer til dit liv.",
+  "flow.type.title": "Hvilken bog vil du skabe?",
+  "flow.type.lead": "Du kan altid fortælle om mere undervejs.",
+  "flow.voice.title": "Skal bogen læses op med din stemme?",
+  "flow.voice.lead": "Familien kan høre bogen fortalt af dig."
 }

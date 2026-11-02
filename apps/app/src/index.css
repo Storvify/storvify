@@ -104,3 +104,19 @@ html {
 .sv-scroll::-webkit-scrollbar-thumb:hover {
   background: color-mix(in oklab, var(--color-base-content) 50%, transparent);
 }
+
+/* Et trin i story flowet glider blidt ind, når man går videre */
+@keyframes sv-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.sv-step-in {
+  animation: sv-step-in 300ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-step-in {
+    animation: none;
+  }
+}
