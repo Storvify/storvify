@@ -3,5 +3,7 @@ export * from './status';
 export * from './book';
 export * from './gift';
 export * from './profile';
+export * from './setup';
+export * from './progress';
 export * from './health';
 export * from './queues';

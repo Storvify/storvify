@@ -159,5 +159,11 @@
   "welcome.year": "Year",
   "welcome.errorTooYoung": "You must be at least {age} to use Storvify.",
   "welcome.signedInAs": "Signed in as {email}.",
-  "welcome.signOut": "Sign out"
+  "welcome.signOut": "Sign out",
+  "flow.error": "We couldn't save right now. Try again in a moment.",
+  "progress.label": "How far the book is",
+  "progress.percent": "{percent}%",
+  "progress.stage.setup": "Setup",
+  "progress.actor.user": "Your turn",
+  "progress.actor.storvify": "We're on it"
 }

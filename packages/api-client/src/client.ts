@@ -4,6 +4,7 @@ import {
   ProfileSchema,
   SharedBookSchema,
   type Book,
+  type CompleteSetupStep,
   type CreateBook,
   type Health,
   type Profile,
@@ -57,6 +58,8 @@ export function createApiClient(options: ApiClientOptions) {
       get: (id: string): Promise<Book> => request(BookSchema, `/books/${id}`),
       create: (input: CreateBook): Promise<Book> =>
         request(BookSchema, '/books', { method: 'POST', body: JSON.stringify(input) }),
+      completeSetupStep: (id: string, input: CompleteSetupStep): Promise<Book> =>
+        request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
     },
     shared: {
       get: (slug: string): Promise<SharedBook> =>

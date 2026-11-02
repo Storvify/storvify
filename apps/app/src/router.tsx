@@ -19,7 +19,8 @@ export const router = createBrowserRouter([
   {
     element: <RequireProfile />,
     children: [
-      { path: '/books/create/:step?', element: <StoryFlow /> },
+      { path: '/books/create', element: <StoryFlow /> },
+      { path: '/books/:id/setup/:step', element: <StoryFlow /> },
       {
         element: <AppLayout />,
         children: [

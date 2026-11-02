@@ -159,5 +159,11 @@
   "welcome.year": "År",
   "welcome.errorTooYoung": "Du skal være mindst {age} år for at bruge Storvify.",
   "welcome.signedInAs": "Logget ind som {email}.",
-  "welcome.signOut": "Log ud"
+  "welcome.signOut": "Log ud",
+  "flow.error": "Vi kunne ikke gemme lige nu. Prøv igen om lidt.",
+  "progress.label": "Hvor langt bogen er",
+  "progress.percent": "{percent} %",
+  "progress.stage.setup": "Opsætning",
+  "progress.actor.user": "Din tur",
+  "progress.actor.storvify": "Vi arbejder på det"
 }
