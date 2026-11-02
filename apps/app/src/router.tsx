@@ -4,18 +4,18 @@ import { BookPage } from './routes/book-page';
 import { GiftRedeem } from './routes/gift-redeem';
 import { Library } from './routes/library';
 import { Login } from './routes/login';
-import { Onboarding } from './routes/onboarding';
 import { PlaceholderPage } from './routes/placeholder-page';
 import { RequireProfile } from './routes/require-profile';
 import { Settings, SettingsDetail } from './routes/settings';
 import { Signup } from './routes/signup';
 import { StoryFlow } from './routes/story-flow';
+import { Welcome } from './routes/welcome';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
-  { path: '/onboarding', element: <Onboarding /> },
+  { path: '/welcome', element: <Welcome /> },
   {
     element: <RequireProfile />,
     children: [

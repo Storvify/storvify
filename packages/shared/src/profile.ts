@@ -9,12 +9,23 @@ export const ProfileSchema = z.object({
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
-// Fødselsdagen kan ikke ligge i fremtiden eller urealistisk langt tilbage.
+/** Yngste alder for at bruge Storvify. */
+export const MIN_AGE = 13;
+
+/** Den seneste fødselsdag, der giver mindst MIN_AGE år i dag (ISO-dato). */
+export function latestBirthDate(today = new Date()): string {
+  return new Date(
+    Date.UTC(today.getUTCFullYear() - MIN_AGE, today.getUTCMonth(), today.getUTCDate()),
+  )
+    .toISOString()
+    .slice(0, 10);
+}
+
+// Brugeren skal være mindst MIN_AGE år, og fødselsdagen kan ikke ligge
+// urealistisk langt tilbage.
 export const UpdateProfileSchema = z.object({
   name: z.string().trim().min(1).max(100),
-  birthDate: z.iso
-    .date()
-    .refine((d) => d >= '1900-01-01' && d <= new Date().toISOString().slice(0, 10)),
+  birthDate: z.iso.date().refine((d) => d >= '1900-01-01' && d <= latestBirthDate()),
 });
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 

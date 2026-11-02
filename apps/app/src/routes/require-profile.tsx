@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
 
 // Navn og fødselsdag er påkrævet. Indtil de er udfyldt, kommer brugeren kun til
-// /onboarding, uanset hvilken adresse der åbnes.
+// /welcome, uanset hvilken adresse der åbnes.
 export function RequireProfile() {
   const session = useSession();
   const location = useLocation();
@@ -21,6 +21,6 @@ function ProfileGate({ userId }: { userId: string }) {
 
   if (isPending) return null;
   if (error) return <p className="p-6">{t('profile.error')}</p>;
-  if (!isProfileComplete(profile)) return <Navigate to="/onboarding" replace />;
+  if (!isProfileComplete(profile)) return <Navigate to="/welcome" replace />;
   return <Outlet />;
 }

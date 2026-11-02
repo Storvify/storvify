@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/i18n';
 // Trinene før interviewet, i fuld skærm uden header (designet "Storvify -
 // Start/StoryFlow"). Trinnet står i URL'en, så telefonens tilbage-knap går et
 // trin tilbage. Første trin har ingen tilbagepil. Navn og fødselsdag ligger
-// før flowet på /onboarding. Indholdet i trinene kommer senere.
+// før flowet på /welcome. Indholdet i trinene kommer senere.
 const STEPS = ['type', 'voice'] as const;
 type Step = (typeof STEPS)[number];
 
@@ -20,7 +20,7 @@ export function StoryFlow() {
 
   // Interviewet findes ikke endnu, så sidste trin ender på overblikket.
   function next() {
-    if (last) navigate('/', { state: { fromFlow: true } });
+    if (last) navigate('/');
     else navigate(`/books/create/${STEPS[index + 1]}`);
   }
 

@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks } from '@storvify/api-client';
 import type { Book, BookStatus } from '@storvify/shared';
-import { Link, Navigate, useLocation, useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { GiftIcon, MicIcon, PlusIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { displayName, initials } from '../lib/user';
@@ -39,16 +39,11 @@ function sinceDays(iso: string, locale: string): string {
 export function Library() {
   const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
-  const location = useLocation();
   const { data: books, isPending, error } = useBooks();
   const name = displayName(session.user);
 
   if (isPending) return <p className="sv-muted">{t('library.loading')}</p>;
   if (error) return <p>{t('library.error')}</p>;
-  // Første gang (ingen bøger) går brugeren direkte i story flowet. Kommer man
-  // tilbage fra flowet, bliver man her og ser det tomme overblik.
-  const fromFlow = (location.state as { fromFlow?: boolean } | null)?.fromFlow;
-  if (books.length === 0 && !fromFlow) return <Navigate to="/books/create" replace />;
 
   const current = books
     .filter((book) => inProgress.includes(book.status))
