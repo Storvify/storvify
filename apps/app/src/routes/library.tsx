@@ -1,25 +1,183 @@
+import type { Session } from '@supabase/supabase-js';
 import { useBooks } from '@storvify/api-client';
-import { Link } from 'react-router';
+import type { Book, BookStatus } from '@storvify/shared';
+import { Link, useOutletContext } from 'react-router';
+import { GiftIcon, MicIcon, PlusIcon } from '../components/icons';
+import { useI18n } from '../i18n/i18n';
+import { displayName, initials } from '../lib/user';
+
+// Mærker efter designsystemets Badge-regler. Koral og turkis er altid fyldte.
+const statusBadge: Record<BookStatus, string> = {
+  draft: 'badge-ghost',
+  interviewing: 'badge-accent',
+  writing: 'badge-soft badge-neutral',
+  editing: 'badge-secondary',
+  generating_audio: 'badge-accent',
+  ready: 'badge-primary',
+  failed: 'badge-outline',
+};
+
+// De tre omslag fra canvasset, skiftevis efter placering.
+const covers = [
+  { book: 'bg-primary text-primary-content border-black/35', dots: ['bg-secondary', 'bg-primary-content'] },
+  { book: 'bg-secondary text-secondary-content border-black/15', dots: ['bg-primary', 'bg-base-100'] },
+  { book: 'bg-base-100 text-base-content border-base-300 outline outline-base-300', dots: ['bg-secondary', 'bg-primary'] },
+];
+
+const inProgress: BookStatus[] = ['draft', 'interviewing'];
+
+function bookLink(book: Book): string {
+  if (inProgress.includes(book.status)) return `/books/${book.id}/interview`;
+  if (book.status === 'editing') return `/books/${book.id}/edit`;
+  return `/books/${book.id}/read`;
+}
+
+function sinceDays(iso: string, locale: string): string {
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
+}
 
 export function Library() {
+  const { t, locale } = useI18n();
+  const session = useOutletContext<Session>();
   const { data: books, isPending, error } = useBooks();
+  const name = displayName(session.user);
+
+  if (isPending) return <p className="sv-muted">{t('library.loading')}</p>;
+  if (error) return <p>{t('library.error')}</p>;
+
+  const current = books
+    .filter((book) => inProgress.includes(book.status))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  const bookCount = t(books.length === 1 ? 'library.bookCount.one' : 'library.bookCount.other', {
+    count: books.length,
+  });
 
   return (
-    <section>
-      <h1 className="mb-6 text-2xl font-semibold">Mit bibliotek</h1>
-      {isPending && <p className="text-stone-500">Henter bøger…</p>}
-      {error && <p className="text-red-600">Kunne ikke hente bøger.</p>}
-      {books?.length === 0 && <p className="text-stone-500">Du har ingen bøger endnu.</p>}
-      <ul className="grid gap-3">
-        {books?.map((book) => (
-          <li key={book.id} className="rounded-lg border border-stone-200 bg-white p-4">
-            <Link to={`/books/${book.id}/read`} className="font-medium">
-              {book.title}
+    <div className="flex flex-1 flex-col gap-9 text-[17px] leading-relaxed md:gap-14 md:text-lg">
+      <section className="flex items-center gap-8">
+        {name && (
+          <div className="hidden size-28 shrink-0 items-center justify-center rounded-full bg-secondary text-[38px] font-bold text-secondary-content md:flex">
+            {initials(name)}
+          </div>
+        )}
+        <div className="flex flex-col gap-1 md:gap-1.5">
+          <h1 className="sv-display text-[34px] leading-tight md:text-5xl">
+            {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}
+          </h1>
+          <p className="text-base md:text-lg">{bookCount}</p>
+        </div>
+      </section>
+
+      {current && (
+        <section
+          aria-labelledby="fortsaet"
+          className="grid gap-5 rounded-box bg-primary p-6 text-primary-content md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-x-14 md:px-14 md:py-12"
+        >
+          <div className="flex flex-col gap-4 md:gap-5">
+            <span className="sv-eyebrow">{t('continue.eyebrow')}</span>
+            <div className="flex flex-col gap-0.5 md:gap-1.5">
+              <h2 id="fortsaet" className="text-2xl font-bold leading-tight md:text-[34px]">
+                {current.title}
+              </h2>
+              <p className="text-[15px] text-primary-content/80 md:text-lg">
+                {t('continue.lastActive', { when: sinceDays(current.updatedAt, locale) })}
+              </p>
+            </div>
+          </div>
+          <div className="relative flex h-28 items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-[260px]">
+            <svg
+              viewBox="0 0 520 260"
+              preserveAspectRatio="none"
+              fill="none"
+              strokeLinecap="round"
+              aria-hidden
+              className="absolute inset-0 size-full"
+            >
+              <path d="M0 130 C 60 70, 110 70, 170 130 S 280 190, 340 130 S 450 70, 520 130" stroke="#FCE7E2" strokeOpacity="0.55" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+              <path d="M0 130 C 50 100, 100 160, 160 130 S 270 80, 330 130 S 440 170, 520 130" stroke="#FF665E" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+              <path d="M0 130 C 70 160, 120 90, 190 130 S 300 170, 360 130 S 460 95, 520 130" stroke="#18D8B6" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <Link
+              to={bookLink(current)}
+              aria-label={t('continue.record')}
+              className="relative box-content flex size-20 items-center justify-center rounded-full border-8 border-primary bg-accent text-accent-content md:size-28 md:border-[10px]"
+            >
+              <MicIcon className="size-8 md:size-10" />
             </Link>
-            <span className="ml-2 text-sm text-stone-500">{book.status}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+          </div>
+          <div className="flex">
+            <Link
+              to={bookLink(current)}
+              className="btn h-[52px] w-full border-0 bg-primary-content px-7 text-[17px] font-bold text-primary md:h-14 md:w-auto"
+            >
+              <MicIcon className="size-5" />
+              {t('continue.button')}
+            </Link>
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="boeger" className="flex flex-col gap-[18px] md:gap-6">
+        <div className="flex items-baseline justify-between">
+          <h2 id="boeger" className="text-[22px] font-bold leading-tight md:text-[28px]">
+            {t('books.title')}
+          </h2>
+          <span className="sv-muted text-[15px]">{bookCount}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
+          {books.map((book, index) => {
+            const cover = covers[index % covers.length]!;
+            return (
+              <Link key={book.id} to={bookLink(book)} className="flex flex-col gap-2.5 md:gap-4">
+                <div className="flex h-[196px] items-center justify-center rounded-[20px] bg-base-200 md:h-[264px] md:rounded-box">
+                  <div
+                    className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
+                  >
+                    <span className="sv-display text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
+                    <span className="flex gap-[3px]" aria-hidden>
+                      {cover.dots.map((dot) => (
+                        <span key={dot} className={`size-[5px] rounded-full md:size-1.5 ${dot}`} />
+                      ))}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-0.5 md:gap-1">
+                  <span className="text-base font-bold leading-snug md:text-lg">{book.title}</span>
+                  <span className={`badge mt-1.5 self-start text-[13px] font-medium ${statusBadge[book.status]}`}>
+                    {book.status === 'interviewing' &&<MicIcon className="size-3.5" />}
+                    {t(`status.${book.status}`)}
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+          <Link to="/books/create" className="flex flex-col gap-2.5 md:gap-4">
+            <div className="flex h-[196px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center md:h-[264px] md:gap-3.5 md:rounded-box">
+              <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
+                <PlusIcon className="size-[22px] md:size-6" />
+              </span>
+              <span className="text-base font-bold leading-snug md:text-[17px]">{t('books.new')}</span>
+            </div>
+            <span className="sv-muted hidden text-[15px] md:block">{t('books.newHint')}</span>
+          </Link>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="gave"
+        className="flex flex-col gap-4 rounded-box bg-base-200 p-6 md:-mx-6 md:-mb-16 md:mt-auto md:flex-row md:items-center md:gap-10 md:rounded-none md:px-6 md:py-14 lg:-mx-12 lg:px-12 xl:-mx-24 xl:px-24"
+      >
+        <div className="flex max-w-[640px] flex-col gap-1 md:gap-1.5">
+          <h2 id="gave" className="text-[21px] font-bold leading-tight md:text-[26px]">
+            {t('gift.title')}
+          </h2>
+          <p className="sv-muted text-base md:text-lg">{t('gift.text')}</p>
+        </div>
+        <Link to="/gifts" className="btn btn-secondary h-[52px] shrink-0 px-7 text-[17px] font-bold md:ml-auto md:h-14">
+          <GiftIcon className="size-5" />
+          {t('gift.button')}
+        </Link>
+      </section>
+    </div>
   );
 }

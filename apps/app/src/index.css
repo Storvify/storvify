@@ -64,6 +64,14 @@ html {
   color: color-mix(in oklab, currentColor 72%, transparent);
 }
 
+.sv-eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, currentColor 72%, transparent);
+}
+
 /* Storvify-brugere er ofte ældre: daisyUI's fieldset er 12px, vi løfter den */
 .fieldset {
   font-size: 1rem;
