@@ -6,9 +6,11 @@ import { RouterProvider } from 'react-router';
 import { I18nProvider } from './i18n/i18n';
 import './index.css';
 import { api } from './lib/api';
+import { syncSignedInHint } from './lib/signed-in-hint';
 import { router } from './router';
 
 const queryClient = new QueryClient();
+syncSignedInHint();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

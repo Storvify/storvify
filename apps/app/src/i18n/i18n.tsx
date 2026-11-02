@@ -18,9 +18,20 @@ const I18nContext = createContext<I18n | null>(null);
 
 const STORAGE_KEY = 'storvify.locale';
 
-// Før login kender vi ikke profiles.locale. Et valg i sprogskiftet vinder,
-// ellers afgør browserens sprog det. Lageret kan være spærret (privat vindue).
+// Før login kender vi ikke profiles.locale. Kommer brugeren fra landingen,
+// sender den sproget med som ?lang=, og det gemmes som et valg. Ellers vinder
+// et tidligere valg i sprogskiftet, og til sidst browserens sprog. Lageret kan
+// være spærret (privat vindue).
 function initialLocale(): Locale {
+  const fromLanding = new URLSearchParams(window.location.search).get('lang');
+  if (fromLanding === 'da' || fromLanding === 'en') {
+    try {
+      localStorage.setItem(STORAGE_KEY, fromLanding);
+    } catch {
+      // Valget gælder så kun, til siden lukkes.
+    }
+    return fromLanding;
+  }
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'da' || saved === 'en') return saved;
