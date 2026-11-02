@@ -7,6 +7,7 @@ import { Library } from './routes/library';
 import { Login } from './routes/login';
 import { Onboarding } from './routes/onboarding';
 import { PlaceholderPage } from './routes/placeholder-page';
+import { Settings, SettingsDetail } from './routes/settings';
 import { Start } from './routes/start';
 
 export const router = createBrowserRouter([
@@ -23,7 +24,9 @@ export const router = createBrowserRouter([
       { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
       { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
       { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
-      { path: '/settings', element: <PlaceholderPage title="account.settings" /> },
+      { path: '/settings', element: <Settings /> },
+      { path: '/settings/account', element: <SettingsDetail section="account" /> },
+      { path: '/settings/display', element: <SettingsDetail section="display" /> },
       { path: '/family', element: <PlaceholderPage title="account.family" /> },
       { path: '/books/create', element: <CreateBook /> },
       { path: '/books/:id/interview', element: <BookPage section="interview" /> },
