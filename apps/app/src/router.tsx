@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from './routes/app-layout';
 import { BookPage } from './routes/book-page';
 import { GiftRedeem } from './routes/gift-redeem';
@@ -7,7 +7,6 @@ import { Login } from './routes/login';
 import { PlaceholderPage } from './routes/placeholder-page';
 import { Settings, SettingsDetail } from './routes/settings';
 import { Signup } from './routes/signup';
-import { Start } from './routes/start';
 import { StoryFlow } from './routes/story-flow';
 
 export const router = createBrowserRouter([
@@ -18,8 +17,7 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { index: true, element: <Start /> },
-      { path: '/library', element: <Library /> },
+      { index: true, element: <Library /> },
       { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
       { path: '/help', element: <PlaceholderPage title="nav.help" /> },
       { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
@@ -35,4 +33,6 @@ export const router = createBrowserRouter([
       { path: '/books/:id/listen', element: <BookPage section="player" /> },
     ],
   },
+  // Ukendte adresser, også det gamle /library, ender på overblikket.
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);

@@ -25,13 +25,14 @@ export function StoryFlow() {
   const last = index === STEPS.length - 1;
 
   function back() {
-    if (index === 0) navigate('/library');
+    if (index === 0) navigate('/', { state: { fromFlow: true } });
     else navigate(-1);
   }
 
-  // Interviewet findes ikke endnu, så sidste trin ender i biblioteket.
+  // Interviewet findes ikke endnu, så sidste trin ender på overblikket.
   function next() {
-    navigate(last ? '/library' : `/books/create/${STEPS[index + 1]}`);
+    if (last) navigate('/', { state: { fromFlow: true } });
+    else navigate(`/books/create/${STEPS[index + 1]}`);
   }
 
   return (

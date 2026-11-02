@@ -11,12 +11,12 @@ type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'nav.profile';
 
 // Topmenuen fra md og op; bundmenuen med ikoner på mobil.
 const topNav: { to: string; label: NavLabel }[] = [
-  { to: '/library', label: 'nav.library' },
+  { to: '/', label: 'nav.library' },
   { to: '/gifts', label: 'nav.gifts' },
   { to: '/help', label: 'nav.help' },
 ];
 const bottomNav: { to: string; label: NavLabel; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { to: '/library', label: 'nav.library', icon: BookOpenIcon },
+  { to: '/', label: 'nav.library', icon: BookOpenIcon },
   { to: '/gifts', label: 'nav.gifts', icon: GiftIcon },
   { to: '/profile', label: 'nav.profile', icon: UserIcon },
 ];
@@ -33,7 +33,7 @@ export function AppLayout() {
     <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
       <header className="border-b border-base-300">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
-          <Link to="/library" className="shrink-0">
+          <Link to="/" className="shrink-0">
             <img src={logo} alt="Storvify" className="h-6 md:h-7" />
           </Link>
           <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
