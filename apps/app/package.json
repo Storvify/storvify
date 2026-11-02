@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:host": "vite --host",
     "build": "varlock codegen && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "varlock codegen && tsc --noEmit",
@@ -28,7 +29,7 @@
     "@types/react-dom": "^19.1.0",
     "@varlock/vite-integration": "^1.5.5",
     "@vitejs/plugin-react": "^5.0.0",
-    "daisyui": "^5.7.50",
+    "daisyui": "5.7.40",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.0",
     "vite": "^7.1.0"

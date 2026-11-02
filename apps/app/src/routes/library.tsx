@@ -3,7 +3,7 @@ import { useBooks } from '@storvify/api-client';
 import type { Book, BookStatus } from '@storvify/shared';
 import { Link, useOutletContext } from 'react-router';
 import { GiftIcon, MicIcon, PlusIcon } from '../components/icons';
-import { locale, t } from '../i18n/i18n';
+import { useI18n } from '../i18n/i18n';
 import { displayName, initials } from '../lib/user';
 
 // Mærker efter designsystemets Badge-regler. Koral og turkis er altid fyldte.
@@ -32,13 +32,12 @@ function bookLink(book: Book): string {
   return `/books/${book.id}/read`;
 }
 
-const relativeTime = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-
-function sinceDays(iso: string): string {
-  return relativeTime.format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
+function sinceDays(iso: string, locale: string): string {
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
 }
 
 export function Library() {
+  const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
   const { data: books, isPending, error } = useBooks();
   const name = displayName(session.user);
@@ -81,7 +80,7 @@ export function Library() {
                 {current.title}
               </h2>
               <p className="text-[15px] text-primary-content/80 md:text-lg">
-                {t('continue.lastActive', { when: sinceDays(current.updatedAt) })}
+                {t('continue.lastActive', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
           </div>

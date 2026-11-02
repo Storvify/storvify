@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import logo from '../assets/logo.png';
 import { BookOpenIcon, GiftIcon, PlusIcon, UserIcon } from '../components/icons';
 import { ProfileMenu } from '../components/profile-menu';
-import { t } from '../i18n/i18n';
+import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
 import { displayName } from '../lib/user';
 
@@ -22,6 +22,7 @@ const bottomNav: { to: string; label: NavLabel; icon: ComponentType<SVGProps<SVG
 ];
 
 export function AppLayout() {
+  const { t } = useI18n();
   const session = useSession();
   const location = useLocation();
 

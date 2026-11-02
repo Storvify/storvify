@@ -8,10 +8,12 @@ import { Login } from './routes/login';
 import { Onboarding } from './routes/onboarding';
 import { PlaceholderPage } from './routes/placeholder-page';
 import { Settings, SettingsDetail } from './routes/settings';
+import { Signup } from './routes/signup';
 import { Start } from './routes/start';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
+  { path: '/signup', element: <Signup /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
   { path: '/onboarding', element: <Onboarding /> },
   {

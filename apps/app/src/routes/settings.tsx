@@ -2,7 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LogOutIcon, TypeIcon, UserIcon } from '../components/icons';
-import { t } from '../i18n/i18n';
+import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { displayName, initials } from '../lib/user';
 
@@ -16,6 +16,7 @@ const sections: { key: SectionKey; icon: ComponentType<SVGProps<SVGSVGElement>> 
 ];
 
 function Card({ id, children }: { id?: SectionKey; children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <section
       id={id}
@@ -48,6 +49,7 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
 }
 
 function RowButton({ label }: { label: 'settings.edit' | 'settings.add' | 'settings.change' }) {
+  const { t } = useI18n();
   return (
     <button type="button" className="btn h-11 shrink-0 border-base-300 bg-transparent px-5 text-[15px] font-bold">
       {t(label)}
@@ -78,6 +80,7 @@ function Switch({ label, on }: { label: string; on: boolean }) {
 }
 
 function AccountRows({ session }: { session: Session }) {
+  const { t } = useI18n();
   return (
     <>
       <Row label={t('settings.name')} hint={displayName(session.user) ?? t('settings.notSet')}>
@@ -106,6 +109,7 @@ const textSizes = [
 ] as const;
 
 function DisplayRows({ name }: { name: string }) {
+  const { t } = useI18n();
   return (
     <>
       <div className="flex flex-col gap-3 border-t border-base-300 py-[18px] md:flex-row md:items-center md:gap-6 md:py-5">
@@ -146,6 +150,7 @@ function DisplayRows({ name }: { name: string }) {
 
 // Desktop og tablet: alle sektioner på én side. Mobil: oversigt med undersider.
 export function Settings() {
+  const { t } = useI18n();
   const session = useOutletContext<Session>();
   const name = displayName(session.user);
 
@@ -226,6 +231,7 @@ export function Settings() {
 
 // Mobilens underside for én sektion. Fra md og op vises hele indstillingssiden.
 export function SettingsDetail({ section }: { section: SectionKey }) {
+  const { t } = useI18n();
   const session = useOutletContext<Session>();
 
   return (

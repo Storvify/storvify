@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { Link, useLocation } from 'react-router';
-import { t } from '../i18n/i18n';
+import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { initials } from '../lib/user';
 import { CardIcon, ChevronRightIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserIcon, UserPlusIcon } from './icons';
@@ -33,6 +33,7 @@ function Avatar({ name, className }: { name: string | null; className: string })
 
 // Dropdown fra md og op, bottom sheet på mobil. Lukker ved klik udenfor, Escape og sideskift.
 export function ProfileMenu({ name, email }: { name: string | null; email: string | null }) {
+  const { t } = useI18n();
   const { pathname } = useLocation();
   // Menuen hører til den side, den blev åbnet på, så den lukker selv ved sideskift.
   const [openOn, setOpenOn] = useState<string | null>(null);

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:host": "vite --host",
     "build": "varlock codegen && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "varlock codegen && tsc --noEmit",
