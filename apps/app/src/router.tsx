@@ -4,7 +4,9 @@ import { BookPage } from './routes/book-page';
 import { GiftRedeem } from './routes/gift-redeem';
 import { Library } from './routes/library';
 import { Login } from './routes/login';
+import { Onboarding } from './routes/onboarding';
 import { PlaceholderPage } from './routes/placeholder-page';
+import { RequireProfile } from './routes/require-profile';
 import { Settings, SettingsDetail } from './routes/settings';
 import { Signup } from './routes/signup';
 import { StoryFlow } from './routes/story-flow';
@@ -13,24 +15,30 @@ export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
-  { path: '/books/create/:step?', element: <StoryFlow /> },
+  { path: '/onboarding', element: <Onboarding /> },
   {
-    element: <AppLayout />,
+    element: <RequireProfile />,
     children: [
-      { index: true, element: <Library /> },
-      { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
-      { path: '/help', element: <PlaceholderPage title="nav.help" /> },
-      { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
-      { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
-      { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
-      { path: '/settings', element: <Settings /> },
-      { path: '/settings/account', element: <SettingsDetail section="account" /> },
-      { path: '/settings/display', element: <SettingsDetail section="display" /> },
-      { path: '/family', element: <PlaceholderPage title="account.family" /> },
-      { path: '/books/:id/interview', element: <BookPage section="interview" /> },
-      { path: '/books/:id/edit', element: <BookPage section="editor" /> },
-      { path: '/books/:id/read', element: <BookPage section="reader" /> },
-      { path: '/books/:id/listen', element: <BookPage section="player" /> },
+      { path: '/books/create/:step?', element: <StoryFlow /> },
+      {
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <Library /> },
+          { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
+          { path: '/help', element: <PlaceholderPage title="nav.help" /> },
+          { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
+          { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
+          { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
+          { path: '/settings', element: <Settings /> },
+          { path: '/settings/account', element: <SettingsDetail section="account" /> },
+          { path: '/settings/display', element: <SettingsDetail section="display" /> },
+          { path: '/family', element: <PlaceholderPage title="account.family" /> },
+          { path: '/books/:id/interview', element: <BookPage section="interview" /> },
+          { path: '/books/:id/edit', element: <BookPage section="editor" /> },
+          { path: '/books/:id/read', element: <BookPage section="reader" /> },
+          { path: '/books/:id/listen', element: <BookPage section="player" /> },
+        ],
+      },
     ],
   },
   // Ukendte adresser, også det gamle /library, ender på overblikket.

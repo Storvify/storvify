@@ -133,8 +133,6 @@
   "flow.progress": "{current} of {total}",
   "flow.next": "Continue",
   "flow.start": "Begin your story",
-  "flow.about.title": "Let's get to know you a little",
-  "flow.about.lead": "Then we can ask questions that fit your life.",
   "flow.type.title": "What book do you want to create?",
   "flow.type.lead": "You can always tell us more along the way.",
   "flow.voice.title": "Should the book be read aloud in your voice?",
@@ -145,5 +143,18 @@
   "book.player": "Listen to the book",
   "giftRedeem.title": "You've received a gift",
   "giftRedeem.code": "Gift code: {code}",
-  "giftRedeem.invalid": "Invalid gift code"
+  "giftRedeem.invalid": "Invalid gift code",
+  "onboarding.title": "Let's get to know you a little",
+  "onboarding.lead": "Then we can ask questions that fit your life.",
+  "onboarding.name": "What should we call you?",
+  "onboarding.birthDate": "When were you born?",
+  "onboarding.note": "We only use it to ask the right questions. It won't be in the book unless you tell it yourself.",
+  "onboarding.submit": "Continue",
+  "onboarding.submitting": "Saving",
+  "onboarding.errorInvalid": "Enter your name and a valid date of birth.",
+  "onboarding.errorGeneric": "We couldn't save right now. Try again in a moment.",
+  "profile.error": "We couldn't load your profile. Try again in a moment.",
+  "onboarding.day": "Day",
+  "onboarding.month": "Month",
+  "onboarding.year": "Year"
 }

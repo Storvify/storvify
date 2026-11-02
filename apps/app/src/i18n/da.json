@@ -133,8 +133,6 @@
   "flow.progress": "{current} af {total}",
   "flow.next": "Fortsæt",
   "flow.start": "Begynd din historie",
-  "flow.about.title": "Lad os lære dig lidt at kende",
-  "flow.about.lead": "Så kan vi stille spørgsmål, der passer til dit liv.",
   "flow.type.title": "Hvilken bog vil du skabe?",
   "flow.type.lead": "Du kan altid fortælle om mere undervejs.",
   "flow.voice.title": "Skal bogen læses op med din stemme?",
@@ -145,5 +143,18 @@
   "book.player": "Lyt til bogen",
   "giftRedeem.title": "Du har fået en gave",
   "giftRedeem.code": "Gavekode: {code}",
-  "giftRedeem.invalid": "Ugyldig gavekode"
+  "giftRedeem.invalid": "Ugyldig gavekode",
+  "onboarding.title": "Lad os lære dig lidt at kende",
+  "onboarding.lead": "Så kan vi stille spørgsmål, der passer til dit liv.",
+  "onboarding.name": "Hvad skal vi kalde dig?",
+  "onboarding.birthDate": "Hvornår er du født?",
+  "onboarding.note": "Vi bruger det kun til at stille de rigtige spørgsmål. Det står ikke i bogen, medmindre du selv fortæller det.",
+  "onboarding.submit": "Fortsæt",
+  "onboarding.submitting": "Gemmer",
+  "onboarding.errorInvalid": "Skriv dit navn og en gyldig fødselsdag.",
+  "onboarding.errorGeneric": "Vi kunne ikke gemme lige nu. Prøv igen om lidt.",
+  "profile.error": "Vi kunne ikke hente din profil. Prøv igen om lidt.",
+  "onboarding.day": "Dag",
+  "onboarding.month": "Måned",
+  "onboarding.year": "År"
 }

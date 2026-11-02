@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateBook } from '@storvify/shared';
+import type { CreateBook, UpdateProfile } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
 import { queryKeys } from './query-keys';
@@ -19,6 +19,20 @@ export function useApiClient(): ApiClient {
 export function useHealth() {
   const api = useApiClient();
   return useQuery({ queryKey: queryKeys.health, queryFn: () => api.health() });
+}
+
+export function useProfile(userId: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.me(userId), queryFn: () => api.me.get() });
+}
+
+export function useUpdateProfile(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateProfile) => api.me.update(input),
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
 }
 
 export function useBooks() {

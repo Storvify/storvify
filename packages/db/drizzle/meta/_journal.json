@@ -15,6 +15,13 @@
       "when": 1793280250440,
       "tag": "0001_functions_and_buckets",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793655008793,
+      "tag": "0002_profile_name_birth_date",
+      "breakpoints": true
     }
   ]
 }

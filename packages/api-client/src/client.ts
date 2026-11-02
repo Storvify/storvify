@@ -1,11 +1,14 @@
 import {
   BookSchema,
   HealthSchema,
+  ProfileSchema,
   SharedBookSchema,
   type Book,
   type CreateBook,
   type Health,
+  type Profile,
   type SharedBook,
+  type UpdateProfile,
 } from '@storvify/shared';
 import { z } from 'zod';
 
@@ -44,6 +47,11 @@ export function createApiClient(options: ApiClientOptions) {
 
   return {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
+    me: {
+      get: (): Promise<Profile> => request(ProfileSchema, '/me'),
+      update: (input: UpdateProfile): Promise<Profile> =>
+        request(ProfileSchema, '/me', { method: 'PATCH', body: JSON.stringify(input) }),
+    },
     books: {
       list: (): Promise<Book[]> => request(z.array(BookSchema), '/books'),
       get: (id: string): Promise<Book> => request(BookSchema, `/books/${id}`),
