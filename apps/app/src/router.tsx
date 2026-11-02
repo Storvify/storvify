@@ -4,6 +4,8 @@ import { BookPage } from './routes/book-page';
 import { GiftRedeem } from './routes/gift-redeem';
 import { Library } from './routes/library';
 import { Login } from './routes/login';
+import { PlaceholderPage } from './routes/placeholder-page';
+import { Settings, SettingsDetail } from './routes/settings';
 import { Signup } from './routes/signup';
 import { Start } from './routes/start';
 import { StoryFlow } from './routes/story-flow';
@@ -18,6 +20,15 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Start /> },
       { path: '/library', element: <Library /> },
+      { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
+      { path: '/help', element: <PlaceholderPage title="nav.help" /> },
+      { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
+      { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
+      { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
+      { path: '/settings', element: <Settings /> },
+      { path: '/settings/account', element: <SettingsDetail section="account" /> },
+      { path: '/settings/display', element: <SettingsDetail section="display" /> },
+      { path: '/family', element: <PlaceholderPage title="account.family" /> },
       { path: '/books/:id/interview', element: <BookPage section="interview" /> },
       { path: '/books/:id/edit', element: <BookPage section="editor" /> },
       { path: '/books/:id/read', element: <BookPage section="reader" /> },
