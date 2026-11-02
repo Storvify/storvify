@@ -1,45 +1,50 @@
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ENV } from 'varlock/env';
 import logo from '../assets/logo.png';
 import { useI18n } from '../i18n/i18n';
+import type { LegalDoc } from '../i18n/legal';
+import { LegalModal } from './legal-modal';
 
-// Rammen om login, opret konto og kodetrinnet. På mobil står formularen i et
-// kort midt på siden. På desktop står den i venstre kolonne, og billedet fylder
+// Rammen om login, opret konto og kodetrinnet. På mobil står formularen
+// direkte på siden uden kort, så det hele kan ses uden at scrolle; fra sm står
+// den i et kort. På desktop står den i venstre kolonne, og billedet fylder
 // højre side; billedet hentes kun, når det vises (public/auth.jpg).
 // Logoet og linket øverst fører tilbage til landingen på brugerens sprog, og
-// bunden linker til privatliv og vilkår dér.
+// bunden åbner privatliv og vilkår i en modal.
 export function AuthShell({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const { locale, setLocale, t } = useI18n();
   const landing = locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA;
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
+  const closeLegal = useCallback(() => setLegalDoc(null), []);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <main className="flex min-h-dvh flex-col px-4 py-12 lg:px-12 lg:py-10 xl:px-20">
+      <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-4 sm:py-12 lg:px-12 lg:py-10 xl:px-20">
         <header className="flex items-center justify-between gap-4">
           <a href={landing} aria-label={t('auth.toLanding')}>
-            <img src={logo} alt="Storvify" className="h-9 lg:h-11" />
+            <img src={logo} alt="Storvify" className="block h-7 sm:h-9 2xl:h-11" />
           </a>
-          <a href={landing} className="link link-hover inline-flex items-center gap-1.5 sv-muted">
+          <a href={landing} className="link link-hover inline-flex items-center gap-1.5 text-[15px] sv-muted sm:text-base">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4">
               <path d="m15 18-6-6 6-6" />
             </svg>
             {t('auth.toLanding')}
           </a>
         </header>
-        <div className="flex flex-1 flex-col items-center justify-center py-10">
-          <section className="w-full max-w-md rounded-box border border-base-300 bg-base-200 p-6 sm:p-8 lg:border-0 lg:bg-transparent lg:p-0">
+        <div className="flex flex-1 flex-col items-center justify-center py-8 sm:py-10">
+          <section className="w-full max-w-md lg:max-w-sm 2xl:max-w-md sm:rounded-box sm:border sm:border-base-300 sm:bg-base-200 sm:p-8 lg:border-0 lg:bg-transparent lg:p-0">
             {children}
           </section>
-          {footer && <p className="mt-6 w-full max-w-md text-center text-lg sv-muted lg:mt-8">{footer}</p>}
+          {footer && <p className="mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:max-w-sm lg:text-base 2xl:max-w-md 2xl:text-lg">{footer}</p>}
         </div>
         <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm sv-muted">
           <span>© {new Date().getFullYear()} Storvify</span>
-          <a href={`${landing}${t('auth.privacyPath')}`} className="link link-hover">
+          <button type="button" className="link link-hover" onClick={() => setLegalDoc('privacy')}>
             {t('auth.privacy')}
-          </a>
-          <a href={`${landing}${t('auth.termsPath')}`} className="link link-hover">
+          </button>
+          <button type="button" className="link link-hover" onClick={() => setLegalDoc('terms')}>
             {t('auth.terms')}
-          </a>
+          </button>
           <button
             type="button"
             className="link link-hover"
@@ -49,6 +54,7 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
             {t('auth.switchLocale')}
           </button>
         </footer>
+        {legalDoc && <LegalModal doc={legalDoc} onClose={closeLegal} />}
       </main>
       <div className="sticky top-0 hidden h-dvh p-3 lg:block">
         <picture>

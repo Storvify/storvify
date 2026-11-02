@@ -67,9 +67,9 @@ export function VerifyCode({ email, onBack }: { email: string; onBack: () => voi
 
   return (
     <>
-      <h1 className="sv-display text-4xl">{t('verify.title')}</h1>
-      <p className="mt-2 text-lg sv-muted">{t('verify.lead', { length: OTP_LENGTH })}</p>
-      <p className="mt-1 text-lg font-medium break-all">{email}</p>
+      <h1 className="sv-display text-4xl lg:text-3xl 2xl:text-4xl">{t('verify.title')}</h1>
+      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('verify.lead', { length: OTP_LENGTH })}</p>
+      <p className="mt-1 text-lg font-medium lg:text-base 2xl:text-lg break-all">{email}</p>
 
       <form onSubmit={onSubmit} className="mt-8 flex flex-col items-center gap-6 lg:items-start">
         {/* daisyUI tæller felterne ud fra antallet af span'er, så der må ikke stå andre. */}
@@ -97,7 +97,7 @@ export function VerifyCode({ email, onBack }: { email: string; onBack: () => voi
         {error && <FormError>{error}</FormError>}
         {notice && !error && <p className="text-center">{notice}</p>}
 
-        <button type="submit" className="btn btn-primary btn-lg w-full" disabled={busy || code.length < OTP_LENGTH}>
+        <button type="submit" className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full" disabled={busy || code.length < OTP_LENGTH}>
           {pending === 'verify' && <span className="loading loading-spinner loading-sm" />}
           {pending === 'verify' ? t('verify.verifying') : t('verify.submit')}
         </button>

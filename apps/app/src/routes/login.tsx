@@ -63,10 +63,10 @@ export function Login() {
         </>
       }
     >
-      <h1 className="sv-display text-4xl">{t('login.title')}</h1>
-      <p className="mt-2 text-lg sv-muted">{t('login.lead')}</p>
+      <h1 className="sv-display text-4xl lg:text-3xl 2xl:text-4xl">{t('login.title')}</h1>
+      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('login.lead')}</p>
 
-      <div className="mt-8">
+      <div className="mt-6 sm:mt-8">
         <ProviderButtons
           redirectTo={from}
           disabled={pending}
@@ -75,7 +75,7 @@ export function Login() {
         />
       </div>
 
-      <div className="divider my-6 text-sm sv-muted">{t('login.or')}</div>
+      <div className="divider my-4 text-sm sv-muted sm:my-6">{t('login.or')}</div>
 
       <form onSubmit={loginWithEmail} className="flex flex-col gap-2">
         <label className="fieldset">
@@ -85,20 +85,20 @@ export function Login() {
             type="email"
             autoComplete="email"
             required
-            className="input input-lg w-full"
+            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
         </label>
         <label className="fieldset">
           <span className="fieldset-legend">{t('login.password')}</span>
-          <input name="password" type="password" autoComplete="current-password" required className="input input-lg w-full" />
+          <input name="password" type="password" autoComplete="current-password" required className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full" />
         </label>
         {error && (
           <div className="mt-2">
             <FormError>{error}</FormError>
           </div>
         )}
-        <button type="submit" className="btn btn-primary btn-lg mt-4 w-full" disabled={pending}>
+        <button type="submit" className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-4 w-full" disabled={pending}>
           {pending && <span className="loading loading-spinner loading-sm" />}
           {pending ? t('login.submitting') : t('login.submit')}
         </button>

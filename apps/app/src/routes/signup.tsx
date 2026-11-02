@@ -58,10 +58,10 @@ export function Signup() {
         </>
       }
     >
-      <h1 className="sv-display text-4xl">{t('signup.title')}</h1>
-      <p className="mt-2 text-lg sv-muted">{t('signup.lead')}</p>
+      <h1 className="sv-display text-3xl sm:text-4xl lg:text-3xl 2xl:text-4xl">{t('signup.title')}</h1>
+      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('signup.lead')}</p>
 
-      <div className="mt-8">
+      <div className="mt-6 sm:mt-8">
         <ProviderButtons
           redirectTo="/"
           disabled={pending}
@@ -70,7 +70,7 @@ export function Signup() {
         />
       </div>
 
-      <div className="divider my-6 text-sm sv-muted">{t('login.or')}</div>
+      <div className="divider my-4 text-sm sv-muted sm:my-6">{t('login.or')}</div>
 
       <form onSubmit={signUp} className="flex flex-col gap-2">
         <label className="fieldset">
@@ -80,7 +80,7 @@ export function Signup() {
             type="email"
             autoComplete="email"
             required
-            className="input input-lg w-full"
+            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
         </label>
@@ -92,7 +92,7 @@ export function Signup() {
             autoComplete="new-password"
             minLength={6}
             required
-            className="input input-lg w-full"
+            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
           />
           <span className="label">{t('signup.passwordHint')}</span>
         </label>
@@ -101,7 +101,7 @@ export function Signup() {
             <FormError>{error}</FormError>
           </div>
         )}
-        <button type="submit" className="btn btn-primary btn-lg mt-4 w-full" disabled={pending}>
+        <button type="submit" className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-4 w-full" disabled={pending}>
           {pending && <span className="loading loading-spinner loading-sm" />}
           {pending ? t('signup.submitting') : t('signup.submit')}
         </button>

@@ -15,7 +15,7 @@
   "login.noAccount": "Ny hos Storvify?",
   "login.toSignup": "Opret en konto",
   "signup.title": "Opret konto",
-  "signup.lead": "Vælg Google, Apple eller din mail. Det tager et minut.",
+  "signup.lead": "Vælg Google, Apple eller din mail.",
   "signup.password": "Vælg en adgangskode",
   "signup.passwordHint": "Mindst 6 tegn.",
   "signup.submit": "Opret konto",
@@ -37,8 +37,8 @@
   "verify.errorGeneric": "Det lykkedes ikke lige nu. Prøv igen om lidt.",
   "auth.toLanding": "Til forsiden",
   "auth.privacy": "Privatliv",
-  "auth.privacyPath": "/privatliv",
   "auth.terms": "Vilkår",
-  "auth.termsPath": "/vilkaar",
-  "auth.switchLocale": "English"
+  "auth.switchLocale": "English",
+  "legal.close": "Luk",
+  "legal.done": "Luk"
 }
