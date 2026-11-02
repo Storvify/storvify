@@ -2,30 +2,72 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthShell, FormError } from '../components/auth-shell';
 import { ProviderButtons } from '../components/provider-buttons';
-import { VerifyCode } from '../components/verify-code';
+import { ForgotPassword, NewPassword } from '../components/reset-password';
+import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../components/verify-code';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/use-session';
 
+const RESET_EMAIL_KEY = 'storvify.resetEmail';
+
 // Login med Google, Apple og mail/adgangskode (#11). Er mailen ikke bekræftet,
-// sendes en ny kode, og kodetrinnet vises. Glemt adgangskode og anonym
-// smagsprøve kommer i hver sin ændring.
+// sendes en ny kode, og kodetrinnet vises. Glemt adgangskode skifter visning
+// på samme side: mail, kode, ny adgangskode. Anonym smagsprøve kommer i sin
+// egen ændring.
 export function Login() {
   const session = useSession();
   const location = useLocation();
   const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = usePendingEmail(SIGNUP_EMAIL_KEY);
+  const [forgot, setForgot] = useState(false);
+  const [resetEmail, setResetEmail] = usePendingEmail(RESET_EMAIL_KEY);
   const from = (location.state as { from?: string } | null)?.from ?? '/';
 
   if (session === undefined) return null;
+
+  // Koden til nulstilling giver en session, men brugeren skal først vælge en
+  // ny adgangskode; derfor kommer dette trin før omdirigeringen.
+  if (resetEmail) {
+    return (
+      <AuthShell>
+        {session ? (
+          <NewPassword onDone={() => setResetEmail(null)} />
+        ) : (
+          <VerifyCode
+            email={resetEmail}
+            type="recovery"
+            onBack={() => {
+              setResetEmail(null);
+              setForgot(true);
+            }}
+          />
+        )}
+      </AuthShell>
+    );
+  }
+
   if (session) return <Navigate to={from} replace />;
 
   if (unconfirmed) {
     return (
       <AuthShell>
-        <VerifyCode email={unconfirmed} onBack={() => setUnconfirmed(null)} />
+        <VerifyCode email={unconfirmed} type="signup" onBack={() => setUnconfirmed(null)} onVerified={() => setUnconfirmed(null)} />
+      </AuthShell>
+    );
+  }
+
+  if (forgot) {
+    return (
+      <AuthShell>
+        <ForgotPassword
+          onBack={() => setForgot(false)}
+          onSent={(email) => {
+            setForgot(false);
+            setResetEmail(email);
+          }}
+        />
       </AuthShell>
     );
   }
@@ -78,9 +120,12 @@ export function Login() {
       <div className="divider my-4 text-sm sv-muted sm:my-6">{t('login.or')}</div>
 
       <form onSubmit={loginWithEmail} className="flex flex-col gap-2">
-        <label className="fieldset">
-          <span className="fieldset-legend">{t('login.email')}</span>
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">
+            <label htmlFor="login-email">{t('login.email')}</label>
+          </legend>
           <input
+            id="login-email"
             name="email"
             type="email"
             autoComplete="email"
@@ -88,11 +133,23 @@ export function Login() {
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
-        </label>
-        <label className="fieldset">
-          <span className="fieldset-legend">{t('login.password')}</span>
-          <input name="password" type="password" autoComplete="current-password" required className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full" />
-        </label>
+        </fieldset>
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">
+            <label htmlFor="login-password">{t('login.password')}</label>
+          </legend>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+          />
+          <button type="button" className="link link-hover label justify-self-end" disabled={pending} onClick={() => setForgot(true)}>
+            {t('login.forgot')}
+          </button>
+        </fieldset>
         {error && (
           <div className="mt-2">
             <FormError>{error}</FormError>

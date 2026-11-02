@@ -7,10 +7,49 @@ import { FormError } from './auth-shell';
 const OTP_LENGTH = 6;
 // Supabase afviser en ny kode til samme mail inden for 60 sekunder.
 const RESEND_SECONDS = 60;
+// Login og opret konto deler kodetrinnet for en ubekræftet mail.
+export const SIGNUP_EMAIL_KEY = 'storvify.verifyEmail';
 
-// Kodetrinnet efter opret konto, og efter login med en mail, der ikke er
-// bekræftet endnu. Koden er lige sendt, når trinnet vises.
-export function VerifyCode({ email, onBack }: { email: string; onBack: () => void }) {
+// Mailen, der venter på en kode. Den gemmes i sessionStorage under key, fordi
+// mobilen ofte genindlæser fanen, når brugeren har været i mailappen efter
+// koden, og så skal kodetrinnet stadig stå der. Lageret kan være spærret
+// (privat vindue).
+export function usePendingEmail(key: string) {
+  const [email, setEmailState] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  });
+
+  function setEmail(next: string | null) {
+    setEmailState(next);
+    try {
+      if (next) sessionStorage.setItem(key, next);
+      else sessionStorage.removeItem(key);
+    } catch {
+      // Kodetrinnet overlever så ikke en genindlæsning.
+    }
+  }
+
+  return [email, setEmail] as const;
+}
+
+// Kodetrinnet efter opret konto, efter login med en mail, der ikke er bekræftet
+// endnu (signup), og når adgangskoden er glemt (recovery). Koden er lige sendt,
+// når trinnet vises. Begge typer giver en session, når koden passer.
+export function VerifyCode({
+  email,
+  type,
+  onBack,
+  onVerified,
+}: {
+  email: string;
+  type: 'signup' | 'recovery';
+  onBack: () => void;
+  onVerified?: () => void;
+}) {
   const { t } = useI18n();
   const [code, setCode] = useState('');
   const [pending, setPending] = useState<'verify' | 'resend' | null>(null);
@@ -28,13 +67,15 @@ export function VerifyCode({ email, onBack }: { email: string; onBack: () => voi
     setError(null);
     setNotice(null);
     setPending('verify');
-    const { error } = await supabase.auth.verifyOtp({ email, token, type: 'signup' });
+    const { error } = await supabase.auth.verifyOtp({ email, token, type });
     // Ved succes sender useSession brugeren videre; knappen forbliver optaget.
     if (error) {
       setError(t(error.code === 'otp_expired' ? 'verify.errorCode' : 'verify.errorGeneric'));
       setCode('');
       setPending(null);
+      return;
     }
+    onVerified?.();
   }
 
   function onChange(value: string) {
@@ -53,7 +94,11 @@ export function VerifyCode({ email, onBack }: { email: string; onBack: () => voi
     setError(null);
     setNotice(null);
     setPending('resend');
-    const { error } = await supabase.auth.resend({ type: 'signup', email });
+    // resend kender ikke recovery; en ny nulstilling sender en ny kode.
+    const { error } =
+      type === 'signup'
+        ? await supabase.auth.resend({ type, email })
+        : await supabase.auth.resetPasswordForEmail(email);
     setPending(null);
     if (error) {
       setError(t('verify.errorGeneric'));
