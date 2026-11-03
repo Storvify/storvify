@@ -1,3 +1,4 @@
+import type { User } from '@supabase/supabase-js';
 import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import logo from '../assets/logo.png';
@@ -5,7 +6,7 @@ import { BookOpenIcon, GiftIcon, PlusIcon, UserIcon } from '../components/icons'
 import { ProfileMenu } from '../components/profile-menu';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
-import { displayName } from '../lib/user';
+import { useDisplayName } from '../lib/user';
 
 type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'nav.profile';
 
@@ -52,7 +53,7 @@ export function AppLayout() {
               <PlusIcon className="size-5" />
               {t('newBook')}
             </Link>
-            <ProfileMenu name={displayName(session.user)} email={session.user.email ?? null} />
+            <AccountMenu user={session.user} />
           </div>
         </div>
       </header>
@@ -78,4 +79,8 @@ export function AppLayout() {
       </nav>
     </div>
   );
+}
+
+function AccountMenu({ user }: { user: User }) {
+  return <ProfileMenu name={useDisplayName(user)} email={user.email ?? null} />;
 }

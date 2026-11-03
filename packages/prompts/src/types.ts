@@ -1,4 +1,4 @@
-import type { Locale } from '@storvify/shared';
+import type { BookTemplateId, Locale } from '@storvify/shared';
 
 /**
  * En versioneret prompt. Ændringer i teksten skal altid give en ny version,
@@ -13,7 +13,7 @@ export interface PromptDefinition<Vars extends Record<string, string> = Record<s
 }
 
 export interface BookTemplate {
-  id: string;
+  id: BookTemplateId;
   version: number;
   name: Record<Locale, string>;
   chapters: { key: string; title: Record<Locale, string> }[];

@@ -4,7 +4,7 @@ import type { Book, BookStatus } from '@storvify/shared';
 import { Link, useOutletContext } from 'react-router';
 import { GiftIcon, MicIcon, PlusIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
-import { displayName, initials } from '../lib/user';
+import { initials, useDisplayName } from '../lib/user';
 
 // Mærker efter designsystemets Badge-regler. Koral og turkis er altid fyldte.
 const statusBadge: Record<BookStatus, string> = {
@@ -28,7 +28,7 @@ const inProgress: BookStatus[] = ['draft', 'interviewing'];
 
 function bookLink(book: Book): string {
   if (book.setupStep) return `/books/${book.id}/setup/${book.setupStep}`;
-  if (inProgress.includes(book.status)) return `/books/${book.id}/interview`;
+  if (inProgress.includes(book.status)) return `/books/${book.id}/story`;
   if (book.status === 'editing') return `/books/${book.id}/edit`;
   return `/books/${book.id}/read`;
 }
@@ -41,7 +41,7 @@ export function Library() {
   const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
   const { data: books, isPending, error } = useBooks();
-  const name = displayName(session.user);
+  const name = useDisplayName(session.user);
 
   if (isPending) return <p className="sv-muted">{t('library.loading')}</p>;
   if (error) return <p>{t('library.error')}</p>;

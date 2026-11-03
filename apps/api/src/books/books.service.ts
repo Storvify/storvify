@@ -1,31 +1,38 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { bookAccess, books, profiles, type Db } from '@storvify/db';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { bookAccess, books, bookSetupSteps, profiles, type Db } from '@storvify/db';
 import { getTemplate } from '@storvify/prompts';
 import {
+  BookSetupSchema,
   bookProgress,
   nextSetupStep,
   QUEUES,
+  SETUP_STEPS,
   type Book,
+  type BookSetup,
+  type BookStory,
   type CreateBook,
+  type SaveSetupStep,
   type SetupStep,
   type WriteChapterJob,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
 
-function toBook(row: BookRow): Book {
+// Næste trin udledes af de klarede trin i book_setup_steps.
+function toBook(row: BookRow, completed: SetupStep[]): Book {
+  const setupStep = nextSetupStep(completed);
   return {
     id: row.id,
     title: row.title,
     locale: row.language,
     status: row.status,
     templateId: row.template,
-    setupStep: row.setupStep,
-    progress: bookProgress(row),
+    setupStep,
+    progress: bookProgress({ setupStep }),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -46,13 +53,26 @@ export class BooksService {
     @InjectQueue(QUEUES.writing) private readonly writingQueue: Queue<WriteChapterJob>,
   ) {}
 
+  private async completedSteps(bookIds: string[]): Promise<Map<string, SetupStep[]>> {
+    const completed = new Map<string, SetupStep[]>();
+    if (bookIds.length === 0) return completed;
+    const rows = await this.db
+      .select({ bookId: bookSetupSteps.bookId, step: bookSetupSteps.step })
+      .from(bookSetupSteps)
+      .where(and(inArray(bookSetupSteps.bookId, bookIds), isNotNull(bookSetupSteps.completedAt)));
+    for (const { bookId, step } of rows)
+      completed.set(bookId, [...(completed.get(bookId) ?? []), step]);
+    return completed;
+  }
+
   async list(userId: string): Promise<Book[]> {
     const rows = await this.db
       .select({ book: books })
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
       .orderBy(desc(books.updatedAt));
-    return rows.map((r) => toBook(r.book));
+    const completed = await this.completedSteps(rows.map((r) => r.book.id));
+    return rows.map((r) => toBook(r.book, completed.get(r.book.id) ?? []));
   }
 
   async get(userId: string, id: string): Promise<Book> {
@@ -62,14 +82,41 @@ export class BooksService {
       .innerJoin(bookAccess, hasAccess(userId))
       .where(eq(books.id, id));
     if (!row) throw new NotFoundException(`Book ${id} not found`);
-    return toBook(row.book);
+    const completed = await this.completedSteps([id]);
+    return toBook(row.book, completed.get(id) ?? []);
   }
 
-  // Bogen oprettes, når brugeren har valgt bogtype, så første trin er klaret.
-  // Titlen er skabelonens navn på brugerens sprog, indtil den kan ændres.
+  /** Svarene fra de klarede trin, så flowet kan vise dem igen. */
+  async getSetup(userId: string, id: string): Promise<BookSetup> {
+    await this.get(userId, id);
+    const rows = await this.db
+      .select({ step: bookSetupSteps.step, answers: bookSetupSteps.answers })
+      .from(bookSetupSteps)
+      .where(and(eq(bookSetupSteps.bookId, id), isNotNull(bookSetupSteps.completedAt)));
+    return BookSetupSchema.parse(Object.fromEntries(rows.map((r) => [r.step, r.answers])));
+  }
+
+  /** Oversigten "Din historie": emnerne fra bogens skabelon på bogens sprog. */
+  async getStory(userId: string, id: string): Promise<BookStory> {
+    const book = await this.get(userId, id);
+    const template = getTemplate(book.templateId);
+    // Emnernes status og antal svar kommer fra interviewet, når det bygges.
+    return {
+      topics: template.chapters.map((chapter) => ({
+        key: chapter.key,
+        title: chapter.title[book.locale],
+        status: 'todo',
+      })),
+      answerCount: 0,
+    };
+  }
+
+  // Bogen oprettes, når brugeren har valgt bogtype, så det trin er klaret med
+  // det samme. Titlen er skabelonens navn på brugerens sprog, indtil den kan
+  // ændres.
   async create(userId: string, input: CreateBook): Promise<Book> {
     const template = getTemplate(input.templateId);
-    return this.db.transaction(async (tx) => {
+    const id = await this.db.transaction(async (tx) => {
       const [profile] = await tx
         .select({ locale: profiles.locale })
         .from(profiles)
@@ -82,25 +129,50 @@ export class BooksService {
           title: template.name[profile.locale],
           template: template.id,
           language: profile.locale,
-          setupStep: nextSetupStep('type'),
         })
-        .returning();
+        .returning({ id: books.id });
       await tx.insert(bookAccess).values({ bookId: book!.id, userId, role: 'creator' });
-      return toBook(book!);
+      await tx.insert(bookSetupSteps).values({
+        bookId: book!.id,
+        step: 'type',
+        answers: { templateId: template.id },
+        completedAt: new Date(),
+      });
+      return book!.id;
     });
+    return this.get(userId, id);
   }
 
-  // Idempotent: et trin, der allerede er klaret, ændrer ikke noget, så
-  // tilbage-knappen og dobbeltklik er ufarlige.
-  async completeSetupStep(userId: string, id: string, step: SetupStep): Promise<Book> {
+  // Gemmer svarene og markerer trinnet som klaret. Man kan gemme et trin, man
+  // har nået, også et tidligere, men ikke springe frem eller ændre opsætningen,
+  // når den er færdig. Bogtypen er også bogens skabelon, så den skrives begge
+  // steder: svaret til AI'en, skabelonen til skrivningen.
+  async saveSetupStep(userId: string, id: string, input: SaveSetupStep): Promise<Book> {
     const book = await this.get(userId, id);
-    if (book.setupStep !== step) return book;
-    const [row] = await this.db
-      .update(books)
-      .set({ setupStep: nextSetupStep(step) })
-      .where(eq(books.id, id))
-      .returning();
-    return toBook(row!);
+    if (book.setupStep === null) throw new ConflictException('Setup is already complete');
+    if (SETUP_STEPS.indexOf(input.step) > SETUP_STEPS.indexOf(book.setupStep)) {
+      throw new ConflictException(`Step ${input.step} is not reached yet`);
+    }
+    await this.db.transaction(async (tx) => {
+      const now = new Date();
+      await tx
+        .insert(bookSetupSteps)
+        .values({ bookId: id, step: input.step, answers: input.answers, completedAt: now })
+        .onConflictDoUpdate({
+          target: [bookSetupSteps.bookId, bookSetupSteps.step],
+          set: { answers: input.answers, completedAt: now },
+        });
+      const template = input.step === 'type' ? getTemplate(input.answers.templateId) : null;
+      await tx
+        .update(books)
+        .set(
+          template && template.id !== book.templateId
+            ? { template: template.id, title: template.name[book.locale] }
+            : { updatedAt: now },
+        )
+        .where(eq(books.id, id));
+    });
+    return this.get(userId, id);
   }
 
   async enqueueWriting(userId: string, id: string): Promise<void> {

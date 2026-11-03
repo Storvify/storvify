@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CompleteSetupStep, CreateBook, UpdateProfile } from '@storvify/shared';
+import type { CreateBook, SaveSetupStep, UpdateProfile } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
 import { queryKeys } from './query-keys';
@@ -54,11 +54,22 @@ export function useCreateBook() {
   });
 }
 
-export function useCompleteSetupStep(id: string) {
+export function useBookSetup(id: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.books.setup(id), queryFn: () => api.books.setup(id) });
+}
+
+export function useBookStory(id: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.books.story(id), queryFn: () => api.books.story(id) });
+}
+
+// Bogens detaljer, svar og listen genhentes, så overblikket viser det nye trin.
+export function useSaveSetupStep(id: string) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CompleteSetupStep) => api.books.completeSetupStep(id, input),
+    mutationFn: (input: SaveSetupStep) => api.books.saveSetupStep(id, input),
     onSuccess: (book) => {
       queryClient.setQueryData(queryKeys.books.detail(id), book);
       return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });

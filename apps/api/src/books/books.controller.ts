@@ -9,11 +9,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  CompleteSetupStepSchema,
   CreateBookSchema,
+  SaveSetupStepSchema,
   type Book,
-  type CompleteSetupStep,
+  type BookSetup,
+  type BookStory,
   type CreateBook,
+  type SaveSetupStep,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -42,14 +44,24 @@ export class BooksController {
     return this.books.create(userId, input);
   }
 
+  @Get(':id/story')
+  getStory(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookStory> {
+    return this.books.getStory(userId, id);
+  }
+
+  @Get(':id/setup')
+  getSetup(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookSetup> {
+    return this.books.getSetup(userId, id);
+  }
+
   @Post(':id/setup')
   @HttpCode(200)
-  completeSetupStep(
+  saveSetupStep(
     @UserId() userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(CompleteSetupStepSchema)) input: CompleteSetupStep,
+    @Body(new ZodValidationPipe(SaveSetupStepSchema)) input: SaveSetupStep,
   ): Promise<Book> {
-    return this.books.completeSetupStep(userId, id, input.step);
+    return this.books.saveSetupStep(userId, id, input);
   }
 
   @Post(':id/write')

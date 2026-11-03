@@ -7,7 +7,7 @@ import { AuthShell, FormError } from '../components/auth-shell';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/use-session';
-import { displayName } from '../lib/user';
+import { providerName } from '../lib/user';
 
 // Første skærm efter login: navn og fødselsdag, i samme ramme som login og opret
 // konto, så det føles som sidste trin af tilmeldingen. Der er ingen vej udenom
@@ -43,7 +43,7 @@ function WelcomeForm({ user }: { user: User }) {
 
   const [year, month, day] = profile?.birthDate?.split('-') ?? [];
   const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
-  const name = profile?.name ?? displayName(user)?.split(/\s+/)[0] ?? '';
+  const name = profile?.name ?? providerName(user)?.split(/\s+/)[0] ?? '';
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

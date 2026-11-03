@@ -1,3 +1,4 @@
 export * from './profiles';
 export * from './books';
+export * from './setup';
 export * from './jobs';

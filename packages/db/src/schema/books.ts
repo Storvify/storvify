@@ -36,7 +36,8 @@ export const books = pgTable(
     // Formen fastlægges med opsætningsflowet (#13).
     recipientInfo: jsonb(),
     status: text().$type<BookStatus>().notNull().default('draft'),
-    // Næste trin i opsætningen (docs/STORY_FLOW.md), null når den er færdig.
+    // Udfases: næste trin udledes nu af book_setup_steps. Læses og skrives ikke
+    // længere og fjernes i en senere migration.
     setupStep: text().$type<SetupStep>(),
     // Bogens sprog, sendes med i AI-prompten. Uafhængigt af profiles.locale.
     language: text().$type<Locale>().notNull(),
