@@ -1,0 +1,24 @@
+import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { UpdateProfileSchema, type Profile, type UpdateProfile } from '@storvify/shared';
+import { AuthGuard, UserId } from '../common/auth.guard';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { ProfilesService } from './profiles.service';
+
+@Controller('me')
+@UseGuards(AuthGuard)
+export class ProfilesController {
+  constructor(private readonly profiles: ProfilesService) {}
+
+  @Get()
+  get(@UserId() userId: string): Promise<Profile> {
+    return this.profiles.get(userId);
+  }
+
+  @Patch()
+  update(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(UpdateProfileSchema)) input: UpdateProfile,
+  ): Promise<Profile> {
+    return this.profiles.update(userId, input);
+  }
+}

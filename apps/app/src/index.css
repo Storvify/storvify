@@ -14,18 +14,18 @@
   name: 'storvify';
   default: true;
   color-scheme: light;
-  --color-base-100: #fff3f0;
-  --color-base-200: #fce7e2;
-  --color-base-300: #f2d6d2;
+  --color-base-100: #fcf6ea;
+  --color-base-200: #f5ecdc;
+  --color-base-300: #e9dcc6;
   --color-base-content: #45062a;
   --color-primary: #45062a;
-  --color-primary-content: #fff3f0;
+  --color-primary-content: #fcf6ea;
   --color-secondary: #ff665e;
   --color-secondary-content: #45062a;
   --color-accent: #18d8b6;
   --color-accent-content: #45062a;
   --color-neutral: #431521;
-  --color-neutral-content: #fff3f0;
+  --color-neutral-content: #fcf6ea;
   --radius-selector: 1rem;
   --radius-field: 2rem;
   --radius-box: 1.5rem;
@@ -111,4 +111,20 @@ html {
 }
 .sv-scroll::-webkit-scrollbar-thumb:hover {
   background: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+
+/* Et trin i story flowet glider blidt ind, når man går videre */
+@keyframes sv-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.sv-step-in {
+  animation: sv-step-in 300ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-step-in {
+    animation: none;
+  }
 }

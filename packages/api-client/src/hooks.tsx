@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateBook } from '@storvify/shared';
+import type { CreateBook, SaveSetupStep, UpdateProfile } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
 import { queryKeys } from './query-keys';
@@ -21,6 +21,20 @@ export function useHealth() {
   return useQuery({ queryKey: queryKeys.health, queryFn: () => api.health() });
 }
 
+export function useProfile(userId: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.me(userId), queryFn: () => api.me.get() });
+}
+
+export function useUpdateProfile(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateProfile) => api.me.update(input),
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
 export function useBooks() {
   const api = useApiClient();
   return useQuery({ queryKey: queryKeys.books.all, queryFn: () => api.books.list() });
@@ -37,5 +51,28 @@ export function useCreateBook() {
   return useMutation({
     mutationFn: (input: CreateBook) => api.books.create(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.all }),
+  });
+}
+
+export function useBookSetup(id: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.books.setup(id), queryFn: () => api.books.setup(id) });
+}
+
+export function useBookStory(id: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.books.story(id), queryFn: () => api.books.story(id) });
+}
+
+// Bogens detaljer, svar og listen genhentes, så overblikket viser det nye trin.
+export function useSaveSetupStep(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveSetupStep) => api.books.saveSetupStep(id, input),
+    onSuccess: (book) => {
+      queryClient.setQueryData(queryKeys.books.detail(id), book);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });
+    },
   });
 }

@@ -115,9 +115,15 @@ importers:
       '@storvify/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@supabase/supabase-js':
+        specifier: ^2.118.0
+        version: 2.118.0
       bullmq:
         specifier: ^5.56.0
         version: 5.81.5
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(postgres@3.4.9)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

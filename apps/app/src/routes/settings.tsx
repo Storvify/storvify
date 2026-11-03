@@ -4,7 +4,7 @@ import { Link, useOutletContext } from 'react-router';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LogOutIcon, TypeIcon, UserIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
-import { displayName, initials } from '../lib/user';
+import { initials, useDisplayName } from '../lib/user';
 
 // Kun design indtil videre: knapper og kontakter gør ingenting endnu.
 
@@ -81,9 +81,10 @@ function Switch({ label, on }: { label: string; on: boolean }) {
 
 function AccountRows({ session }: { session: Session }) {
   const { t } = useI18n();
+  const name = useDisplayName(session.user);
   return (
     <>
-      <Row label={t('settings.name')} hint={displayName(session.user) ?? t('settings.notSet')}>
+      <Row label={t('settings.name')} hint={name ?? t('settings.notSet')}>
         <RowButton label="settings.edit" />
       </Row>
       <Row label={t('settings.email')} hint={session.user.email ?? t('settings.notSet')}>
@@ -152,7 +153,7 @@ function DisplayRows({ name }: { name: string }) {
 export function Settings() {
   const { t } = useI18n();
   const session = useOutletContext<Session>();
-  const name = displayName(session.user);
+  const name = useDisplayName(session.user);
 
   return (
     <>

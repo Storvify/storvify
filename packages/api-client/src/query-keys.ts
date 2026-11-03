@@ -1,8 +1,12 @@
 export const queryKeys = {
   health: ['health'] as const,
+  // Pr. bruger, så et nyt login ikke ser den forriges profil fra cachen.
+  me: (userId: string) => ['me', userId] as const,
   books: {
     all: ['books'] as const,
     detail: (id: string) => ['books', id] as const,
+    setup: (id: string) => ['books', id, 'setup'] as const,
+    story: (id: string) => ['books', id, 'story'] as const,
   },
   shared: (slug: string) => ['shared', slug] as const,
 };

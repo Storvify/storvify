@@ -1,7 +1,13 @@
+import { useProfile } from '@storvify/api-client';
 import type { User } from '@supabase/supabase-js';
 
-// Navnet kommer fra Google- eller Apple-login. Anonyme brugere har intet navn.
-export function displayName(user: User): string | null {
+// Navnet, brugeren har valgt på /welcome. Det er det, der vises overalt.
+export function useDisplayName(user: User): string | null {
+  return useProfile(user.id).data?.name ?? null;
+}
+
+// Navnet fra Google- eller Apple-login. Bruges kun som forslag på /welcome.
+export function providerName(user: User): string | null {
   const meta = user.user_metadata as { full_name?: string; name?: string };
   return (meta.full_name ?? meta.name)?.trim() || null;
 }

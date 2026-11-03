@@ -2,9 +2,11 @@ import {
   BookRoleSchema,
   BookStatusSchema,
   LocaleSchema,
+  SetupStepSchema,
   type BookRole,
   type BookStatus,
   type Locale,
+  type SetupStep,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -34,6 +36,9 @@ export const books = pgTable(
     // Formen fastlægges med opsætningsflowet (#13).
     recipientInfo: jsonb(),
     status: text().$type<BookStatus>().notNull().default('draft'),
+    // Udfases: næste trin udledes nu af book_setup_steps. Læses og skrives ikke
+    // længere og fjernes i en senere migration.
+    setupStep: text().$type<SetupStep>(),
     // Bogens sprog, sendes med i AI-prompten. Uafhængigt af profiles.locale.
     language: text().$type<Locale>().notNull(),
     // Sættes når skrivningen starter, så bogen kan genskabes med samme prompts.
@@ -45,6 +50,7 @@ export const books = pgTable(
     index('books_creator_id_idx').on(t.creatorId),
     check('books_status_check', oneOf('status', BookStatusSchema.options)),
     check('books_language_check', oneOf('language', LocaleSchema.options)),
+    check('books_setup_step_check', oneOf('setup_step', SetupStepSchema.options)),
     // book_access skrives som rå SQL, fordi tabellen refererer books, og en
     // reference tilbage giver en cirkulær type.
     pgPolicy('books_select_with_access', {

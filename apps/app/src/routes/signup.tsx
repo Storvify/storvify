@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { AuthShell, FormError } from '../components/auth-shell';
 import { ProviderButtons } from '../components/provider-buttons';
-import { VerifyCode } from '../components/verify-code';
+import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../components/verify-code';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/use-session';
@@ -15,7 +15,7 @@ export function Signup() {
   const { locale, t } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
+  const [email, setEmail] = usePendingEmail(SIGNUP_EMAIL_KEY);
 
   if (session === undefined) return null;
   if (session) return <Navigate to="/" replace />;
@@ -23,7 +23,7 @@ export function Signup() {
   if (email) {
     return (
       <AuthShell>
-        <VerifyCode email={email} onBack={() => setEmail(null)} />
+        <VerifyCode email={email} type="signup" onBack={() => setEmail(null)} onVerified={() => setEmail(null)} />
       </AuthShell>
     );
   }
@@ -73,9 +73,12 @@ export function Signup() {
       <div className="divider my-4 text-sm sv-muted sm:my-6">{t('login.or')}</div>
 
       <form onSubmit={signUp} className="flex flex-col gap-2">
-        <label className="fieldset">
-          <span className="fieldset-legend">{t('login.email')}</span>
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">
+            <label htmlFor="signup-email">{t('login.email')}</label>
+          </legend>
           <input
+            id="signup-email"
             name="email"
             type="email"
             autoComplete="email"
@@ -83,10 +86,13 @@ export function Signup() {
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
-        </label>
-        <label className="fieldset">
-          <span className="fieldset-legend">{t('signup.password')}</span>
+        </fieldset>
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">
+            <label htmlFor="signup-password">{t('signup.password')}</label>
+          </legend>
           <input
+            id="signup-password"
             name="password"
             type="password"
             autoComplete="new-password"
@@ -94,8 +100,8 @@ export function Signup() {
             required
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
           />
-          <span className="label">{t('signup.passwordHint')}</span>
-        </label>
+          <p className="label">{t('signup.passwordHint')}</p>
+        </fieldset>
         {error && (
           <div className="mt-2">
             <FormError>{error}</FormError>

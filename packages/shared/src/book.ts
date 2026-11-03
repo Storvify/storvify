@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { LocaleSchema } from './locale';
+import { BookProgressSchema } from './progress';
+import { SetupStepSchema } from './setup';
 import { BookStatusSchema } from './status';
+import { BookTemplateIdSchema } from './template';
 
 export const BookSchema = z.object({
   id: z.uuid(),
@@ -8,6 +11,9 @@ export const BookSchema = z.object({
   locale: LocaleSchema,
   status: BookStatusSchema,
   templateId: z.string(),
+  // Næste trin i opsætningen, eller null når den er færdig.
+  setupStep: SetupStepSchema.nullable(),
+  progress: BookProgressSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -17,7 +23,8 @@ export type Book = z.infer<typeof BookSchema>;
 export const BookRoleSchema = z.enum(['creator', 'recipient']);
 export type BookRole = z.infer<typeof BookRoleSchema>;
 
-export const CreateBookSchema = BookSchema.pick({ title: true, locale: true, templateId: true });
+// Titel og sprog sætter api'en ud fra skabelonen og brugerens profil.
+export const CreateBookSchema = z.object({ templateId: BookTemplateIdSchema });
 export type CreateBook = z.infer<typeof CreateBookSchema>;
 
 /** Offentlig visning af en delt bog (storvify.com/b/{slug}). */

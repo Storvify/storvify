@@ -4,7 +4,7 @@ import type { Book, BookStatus } from '@storvify/shared';
 import { Link, useOutletContext } from 'react-router';
 import { GiftIcon, MicIcon, PlusIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
-import { displayName, initials } from '../lib/user';
+import { initials, useDisplayName } from '../lib/user';
 
 // Mærker efter designsystemets Badge-regler. Koral og turkis er altid fyldte.
 const statusBadge: Record<BookStatus, string> = {
@@ -27,7 +27,8 @@ const covers = [
 const inProgress: BookStatus[] = ['draft', 'interviewing'];
 
 function bookLink(book: Book): string {
-  if (inProgress.includes(book.status)) return `/books/${book.id}/interview`;
+  if (book.setupStep) return `/books/${book.id}/setup/${book.setupStep}`;
+  if (inProgress.includes(book.status)) return `/books/${book.id}/story`;
   if (book.status === 'editing') return `/books/${book.id}/edit`;
   return `/books/${book.id}/read`;
 }
@@ -40,7 +41,7 @@ export function Library() {
   const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
   const { data: books, isPending, error } = useBooks();
-  const name = displayName(session.user);
+  const name = useDisplayName(session.user);
 
   if (isPending) return <p className="sv-muted">{t('library.loading')}</p>;
   if (error) return <p>{t('library.error')}</p>;
@@ -82,6 +83,20 @@ export function Library() {
               <p className="text-[15px] text-primary-content/80 md:text-lg">
                 {t('continue.lastActive', { when: sinceDays(current.updatedAt, locale) })}
               </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <div className="flex justify-between text-[15px] text-primary-content/80 md:text-base">
+                <span>
+                  {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
+                </span>
+                <span>{t('progress.percent', { percent: current.progress.percent })}</span>
+              </div>
+              <progress
+                className="progress progress-accent h-2 w-full"
+                value={current.progress.percent}
+                max={100}
+                aria-label={t('progress.label')}
+              />
             </div>
           </div>
           <div className="relative flex h-28 items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-[260px]">

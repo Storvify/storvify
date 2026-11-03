@@ -1,6 +1,6 @@
 import { DEFAULT_LOCALE, LocaleSchema, type Locale } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { check, pgPolicy, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { check, date, pgPolicy, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { authenticatedRole, authUid, authUsers } from 'drizzle-orm/supabase';
 import { createdAt, oneOf, updatedAt } from './columns';
 
@@ -13,6 +13,9 @@ export const profiles = pgTable(
       .references(() => authUsers.id, { onDelete: 'cascade' }),
     // Styrer UI, mails og fakturaer. Bogens sprog står på books.language.
     locale: text().$type<Locale>().notNull().default(DEFAULT_LOCALE),
+    // Udfyldes ved første login, før brugeren kommer videre i appen.
+    name: text(),
+    birthDate: date(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

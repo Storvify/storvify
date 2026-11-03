@@ -1,0 +1,167 @@
+import { useProfile, useUpdateProfile } from '@storvify/api-client';
+import { isProfileComplete, latestBirthDate, MIN_AGE, UpdateProfileSchema } from '@storvify/shared';
+import type { User } from '@supabase/supabase-js';
+import { useState, type FormEvent } from 'react';
+import { Navigate, useNavigate } from 'react-router';
+import { AuthShell, FormError } from '../components/auth-shell';
+import { useI18n } from '../i18n/i18n';
+import { supabase } from '../lib/supabase';
+import { useSession } from '../lib/use-session';
+import { providerName } from '../lib/user';
+
+// Første skærm efter login: navn og fødselsdag, i samme ramme som login og opret
+// konto, så det føles som sidste trin af tilmeldingen. Der er ingen vej udenom
+// (RequireProfile sender hertil), kun at logge ud, og bagefter går man direkte
+// til ny bog. Kommer brugeren fra Google eller Apple, er fornavnet udfyldt.
+// Fødselsdagen vælges i tre lister som i en app; umulige datoer som 31. april
+// afvises af UpdateProfileSchema.
+const pad = (n: number) => String(n).padStart(2, '0');
+const DAYS = Array.from({ length: 31 }, (_, i) => pad(i + 1));
+const MONTHS = Array.from({ length: 12 }, (_, i) => pad(i + 1));
+// Årene starter ved den yngste årgang, der kan være MIN_AGE år.
+const newestYear = new Date().getFullYear() - MIN_AGE;
+const YEARS = Array.from({ length: newestYear - 1900 + 1 }, (_, i) => String(newestYear - i));
+
+export function Welcome() {
+  const session = useSession();
+
+  if (session === undefined) return null;
+  if (!session) return <Navigate to="/login" replace />;
+  return <WelcomeForm user={session.user} />;
+}
+
+function WelcomeForm({ user }: { user: User }) {
+  const userId = user.id;
+  const { t, locale } = useI18n();
+  const navigate = useNavigate();
+  const { data: profile, isPending } = useProfile(userId);
+  const update = useUpdateProfile(userId);
+  const [error, setError] = useState<string | null>(null);
+
+  if (isPending) return null;
+  if (profile && isProfileComplete(profile)) return <Navigate to="/" replace />;
+
+  const [year, month, day] = profile?.birthDate?.split('-') ?? [];
+  const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
+  const name = profile?.name ?? providerName(user)?.split(/\s+/)[0] ?? '';
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const birthDate = `${form.get('year')}-${form.get('month')}-${form.get('day')}`;
+    const input = UpdateProfileSchema.safeParse({ name: form.get('name'), birthDate });
+    if (!input.success) {
+      const tooYoung = birthDate > latestBirthDate();
+      setError(tooYoung ? t('welcome.errorTooYoung', { age: MIN_AGE }) : t('welcome.errorInvalid'));
+      return;
+    }
+    setError(null);
+    update.mutate(input.data, {
+      onSuccess: () => navigate('/books/create', { replace: true }),
+      onError: () => setError(t('welcome.errorGeneric')),
+    });
+  }
+
+  return (
+    <AuthShell
+      footer={
+        <>
+          {t('welcome.signedInAs', { email: user.email ?? '' })}{' '}
+          <button
+            type="button"
+            onClick={() => supabase.auth.signOut()}
+            className="link font-medium text-base-content"
+          >
+            {t('welcome.signOut')}
+          </button>
+        </>
+      }
+    >
+      <h1 className="sv-display text-4xl lg:text-3xl 2xl:text-4xl">{t('welcome.title')}</h1>
+      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('welcome.lead')}</p>
+
+      <form onSubmit={submit} className="mt-6 flex flex-col gap-2 sm:mt-8">
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">
+            <label htmlFor="welcome-name">{t('welcome.name')}</label>
+          </legend>
+          <input
+            id="welcome-name"
+            name="name"
+            autoComplete="given-name"
+            required
+            maxLength={100}
+            defaultValue={name}
+            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+          />
+        </fieldset>
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">{t('welcome.birthDate')}</legend>
+          <div className="grid grid-cols-[1fr_2fr_1.4fr] gap-2">
+            <select
+              name="day"
+              aria-label={t('welcome.day')}
+              autoComplete="bday-day"
+              required
+              defaultValue={day ?? ''}
+              className="select select-lg lg:select-md lg:text-base 2xl:select-lg 2xl:text-lg w-full"
+            >
+              <option value="" disabled>
+                {t('welcome.day')}
+              </option>
+              {DAYS.map((d) => (
+                <option key={d} value={d}>
+                  {Number(d)}
+                </option>
+              ))}
+            </select>
+            <select
+              name="month"
+              aria-label={t('welcome.month')}
+              autoComplete="bday-month"
+              required
+              defaultValue={month ?? ''}
+              className="select select-lg lg:select-md lg:text-base 2xl:select-lg 2xl:text-lg w-full"
+            >
+              <option value="" disabled>
+                {t('welcome.month')}
+              </option>
+              {MONTHS.map((m) => (
+                <option key={m} value={m}>
+                  {monthName.format(new Date(2000, Number(m) - 1, 1))}
+                </option>
+              ))}
+            </select>
+            <select
+              name="year"
+              aria-label={t('welcome.year')}
+              autoComplete="bday-year"
+              required
+              defaultValue={year ?? ''}
+              className="select select-lg lg:select-md lg:text-base 2xl:select-lg 2xl:text-lg w-full"
+            >
+              <option value="" disabled>
+                {t('welcome.year')}
+              </option>
+              {YEARS.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+        </fieldset>
+        <p className="text-[15px] leading-normal sv-muted">{t('welcome.note')}</p>
+
+        {error && <FormError>{error}</FormError>}
+        <button
+          type="submit"
+          className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-4 w-full"
+          disabled={update.isPending}
+        >
+          {t(update.isPending ? 'welcome.submitting' : 'welcome.submit')}
+        </button>
+      </form>
+    </AuthShell>
+  );
+}

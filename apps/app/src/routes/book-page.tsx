@@ -1,19 +1,13 @@
-import { useParams } from 'react-router';
+import { PlaceholderPage } from './placeholder-page';
 
 const titles = {
-  interview: 'Interview',
-  editor: 'Editor',
-  reader: 'Læser',
-  player: 'Afspiller',
+  interview: 'book.interview',
+  editor: 'book.editor',
+  reader: 'book.reader',
+  player: 'book.player',
 } as const;
 
 // Pladsholder indtil de enkelte sektioner bygges.
 export function BookPage({ section }: { section: keyof typeof titles }) {
-  const { id } = useParams();
-  return (
-    <section>
-      <h1 className="text-2xl font-semibold">{titles[section]}</h1>
-      <p className="mt-2 text-stone-500">Bog {id}</p>
-    </section>
-  );
+  return <PlaceholderPage title={titles[section]} />;
 }

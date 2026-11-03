@@ -38,7 +38,7 @@ export default async function LocaleLayout({
 
   return (
     <html lang={parsed.data}>
-      <body className="bg-base-100 text-base-content antialiased">{children}</body>
+      <body className="bg-[#fcf6ea] text-stone-900 antialiased">{children}</body>
     </html>
   );
 }
