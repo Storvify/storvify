@@ -79,7 +79,7 @@ function SetupScreen({
 
   return (
     <div className="min-h-dvh">
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3 pb-8">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3">
         <div className="flex items-center gap-3">
           {index === 0 || !book ? (
             <span className="-ml-2.5 size-11" aria-hidden />
@@ -126,7 +126,8 @@ function SetupScreen({
           {step === 'type' && <BookTypePicker value={templateId} onChange={setTemplateId} />}
         </section>
 
-        <div className="mt-8 flex flex-col gap-4">
+        {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre. */}
+        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 border-t border-base-300 bg-base-100 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
           {error && <FormError>{t('flow.error')}</FormError>}
           {step === 'type' && (
             <button

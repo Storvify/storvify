@@ -42,7 +42,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
   return (
     <div className="min-h-dvh">
-      <main className="mx-auto grid min-h-dvh max-w-5xl gap-10 px-4 pt-5 pb-8 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-14">
+      <main className="mx-auto grid min-h-dvh max-w-5xl gap-10 px-4 pt-5 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-14">
         <div className="flex flex-col lg:sticky lg:top-14 lg:self-start">
           <Link
             to="/"
@@ -96,7 +96,8 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           <Journey current={book.progress.stage} topics={topics} />
         </section>
 
-        <div className="flex flex-col gap-2.5 lg:hidden">
+        {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
+        <div className="sticky bottom-0 -mx-4 flex flex-col gap-2.5 border-t border-base-300 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden">
           <StartButton id={id} answerCount={answerCount} />
         </div>
       </main>

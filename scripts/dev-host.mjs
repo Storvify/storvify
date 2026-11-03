@@ -1,18 +1,15 @@
-// pnpm dev:host: som pnpm dev, men tilgængelig fra andre enheder på netværket
-// (fx en telefon). Finder maskinens LAN-IP og overskriver de offentlige URL'er,
-// så links og api-kald peger på IP'en i stedet for localhost. varlock lader en
-// variabel i processen vinde over Infisical.
+// pnpm dev: starter landing, app, admin og api, så de kan åbnes både på
+// localhost og fra andre enheder på netværket (fx en telefon). Finder
+// maskinens LAN-IP og overskriver de offentlige URL'er, så links og api-kald
+// peger på IP'en; api'en tillader også localhost i dev. Uden netværk bruges
+// localhost. varlock lader en variabel i processen vinde over Infisical.
 import { spawn } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 
-const ip = Object.values(networkInterfaces())
-  .flat()
-  .find((net) => net?.family === 'IPv4' && !net.internal)?.address;
-
-if (!ip) {
-  console.error('Fandt ingen netværks-IP. Er maskinen på wifi?');
-  process.exit(1);
-}
+const ip =
+  Object.values(networkInterfaces())
+    .flat()
+    .find((net) => net?.family === 'IPv4' && !net.internal)?.address ?? 'localhost';
 
 const env = {
   ...process.env,
