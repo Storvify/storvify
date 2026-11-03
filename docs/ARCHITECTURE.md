@@ -111,8 +111,15 @@ som standard og engelsk på `/en`, fordi der kun er ét domæne.
 `apps/admin` viser besøgende, signups, betalende kunder og konvertering. Indtil
 videre er tallene eksempeldata med et tydeligt mærkat, og `useMetrics` i
 `apps/admin/src/lib/metrics.ts` er det eneste sted, der skal skiftes til et
-api-kald. Login er det samme anonyme testlogin som i appen; rigtig adgang med
-en admin-rolle i Supabase, som api'en tjekker, kommer senere.
+api-kald. Admin har også spørgsmålsbanken (docs/BOOK_PIPELINE.md).
+
+Login er Google, og alle kan logge ind i admin. Data bag admin kræver en rolle:
+api'en tjekker `app_metadata.role` i Supabase-tokenet (`StaffGuard`), og
+rollerne er `admin` og `developer` (`StaffRoleSchema` i `@storvify/shared`).
+Kun serveren og Supabase-dashboardet kan sætte `app_metadata`, så en bruger
+kan ikke give sig selv rollen. En ny rolle får man ved at sætte den i
+dashboardet (Authentication → Users) eller med SQL på `auth.users`, og den
+gælder fra næste login. At begrænse selve login til os kommer senere.
 
 - **Besøgende:** Umami (selvhostet i Coolify). Umamis API-nøgle er hemmelig og
   ligger kun i `apps/api`, som henter tallene og giver dem videre til admin.

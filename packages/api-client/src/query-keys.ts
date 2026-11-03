@@ -9,4 +9,7 @@ export const queryKeys = {
     story: (id: string) => ['books', id, 'story'] as const,
   },
   shared: (slug: string) => ['shared', slug] as const,
+  admin: {
+    questions: ['admin', 'questions'] as const,
+  },
 };

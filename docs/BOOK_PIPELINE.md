@@ -82,6 +82,29 @@ smagsprøve og konverteringsraten kan følges.
 
 ## 1. Indsamling
 
+### Spørgsmålsbanken
+
+Spørgsmålene ligger i `questions` og opfølgningerne i `follow_ups`. Første
+version kom fra Notion-siden "Spørgsmål og interview" (`source = 'notion-v1'`).
+Nu rettes banken i admin under "Spørgsmålsbank" (`/admin/questions` i api'en),
+og Notion er ikke længere kilden.
+
+- Hvert spørgsmål har en **kategori** (livsområde, fx barndom eller arbejde), en
+  **type** (hvad det skal få frem, fx episode eller sanser) og en
+  **fortæller** (`self`, `other` eller `both`). Listerne står i
+  `packages/shared/src/question.ts`.
+- Variablerne `{navn}`, `{sted}`, `{modtager}` og `{år}` udfyldes af
+  interviewet. Api'en afviser andre.
+- Spørgsmål arkiveres i stedet for at blive slettet, fordi interviews senere
+  peger på dem.
+- Opfølgningerne har et trin på opfølgningsstigen (1 konkret, 2 hvem, 3 sanser,
+  4 tanker, 5 betydning).
+
+Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
+længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
+
+### Svarene
+
 Brugeren svarer helst med stemmen. Hvert svar er en `interview_messages`-række
 med `audio_url` og transskription. Interviewet streames over SSE.
 

@@ -1,17 +1,20 @@
 import type { ComponentType, SVGProps } from 'react';
 import { NavLink } from 'react-router';
 import { useI18n } from '../i18n/i18n';
-import { OverviewIcon } from './icons';
+import { OverviewIcon, QuestionsIcon } from './icons';
 
 type NavItem = {
   to: string;
-  label: 'nav.overview';
+  label: 'nav.overview' | 'nav.questions';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
 };
 
 // Nye sider i admin tilføjes her og i router.tsx.
-const navItems: NavItem[] = [{ to: '/', label: 'nav.overview', icon: OverviewIcon, end: true }];
+const navItems: NavItem[] = [
+  { to: '/', label: 'nav.overview', icon: OverviewIcon, end: true },
+  { to: '/questions', label: 'nav.questions', icon: QuestionsIcon },
+];
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();

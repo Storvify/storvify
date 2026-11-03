@@ -9,3 +9,5 @@ export * from './progress';
 export * from './story';
 export * from './health';
 export * from './queues';
+export * from './question';
+export * from './role';

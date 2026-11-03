@@ -51,9 +51,18 @@ importers:
 
   apps/admin:
     dependencies:
+      '@storvify/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@storvify/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@supabase/supabase-js':
         specifier: ^2.118.0
         version: 2.118.0
+      '@tanstack/react-query':
+        specifier: ^5.90.0
+        version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
       react:
         specifier: ^19.1.0
         version: 19.3.1

@@ -4,16 +4,22 @@ import {
   BookStorySchema,
   HealthSchema,
   ProfileSchema,
+  QuestionBankSchema,
+  QuestionSchema,
   SharedBookSchema,
   type Book,
   type BookSetup,
   type BookStory,
   type CreateBook,
+  type CreateQuestion,
   type Health,
   type Profile,
+  type Question,
+  type QuestionBank,
   type SharedBook,
   type SaveSetupStep,
   type UpdateProfile,
+  type UpdateQuestion,
 } from '@storvify/shared';
 import { z } from 'zod';
 
@@ -37,7 +43,11 @@ export class ApiError extends Error {
 export function createApiClient(options: ApiClientOptions) {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
 
-  async function request<T>(schema: z.ZodType<T>, path: string, init: RequestInit = {}): Promise<T> {
+  async function request<T>(
+    schema: z.ZodType<T>,
+    path: string,
+    init: RequestInit = {},
+  ): Promise<T> {
     const token = await options.getToken?.();
     const headers = new Headers(init.headers);
     headers.set('Accept', 'application/json');
@@ -66,6 +76,22 @@ export function createApiClient(options: ApiClientOptions) {
       story: (id: string): Promise<BookStory> => request(BookStorySchema, `/books/${id}/story`),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
+    },
+    // Kun for os; api'en kræver en StaffRole.
+    admin: {
+      questions: {
+        bank: (): Promise<QuestionBank> => request(QuestionBankSchema, '/admin/questions'),
+        create: (input: CreateQuestion): Promise<Question> =>
+          request(QuestionSchema, '/admin/questions', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+        update: (id: string, input: UpdateQuestion): Promise<Question> =>
+          request(QuestionSchema, `/admin/questions/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(input),
+          }),
+      },
     },
     shared: {
       get: (slug: string): Promise<SharedBook> =>

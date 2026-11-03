@@ -1,15 +1,17 @@
 import {
   createParamDecorator,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
+import { StaffRoleSchema } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Request } from 'express';
 import { ENV } from 'varlock/env';
 
-type AuthedRequest = Request & { userId?: string };
+type AuthedRequest = Request & { userId?: string; role?: unknown };
 
 /**
  * Kræver et gyldigt Supabase access token i `Authorization: Bearer`. getClaims
@@ -29,6 +31,20 @@ export class AuthGuard implements CanActivate {
     const { data, error } = await this.supabase.auth.getClaims(token);
     if (error || !data) throw new UnauthorizedException();
     req.userId = data.claims.sub;
+    req.role = data.claims.app_metadata?.role;
+    return true;
+  }
+}
+
+/**
+ * Kræver en StaffRole i app_metadata.role. Bruges efter AuthGuard:
+ * `@UseGuards(AuthGuard, StaffGuard)`.
+ */
+@Injectable()
+export class StaffGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<AuthedRequest>();
+    if (!StaffRoleSchema.safeParse(req.role).success) throw new ForbiddenException();
     return true;
   }
 }

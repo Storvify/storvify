@@ -16,10 +16,11 @@ const env = {
   WEB_URL_DA: `http://${ip}:3000`,
   WEB_URL_EN: `http://${ip}:3000/en`,
   APP_URL: `http://${ip}:5173`,
+  ADMIN_URL: `http://${ip}:5174`,
   API_URL: `http://${ip}:4000`,
 };
 
-console.log(`\n  Landing  ${env.WEB_URL_DA}\n  App      ${env.APP_URL}\n  Admin    http://${ip}:5174\n  API      ${env.API_URL}\n`);
+console.log(`\n  Landing  ${env.WEB_URL_DA}\n  App      ${env.APP_URL}\n  Admin    ${env.ADMIN_URL}\n  API      ${env.API_URL}\n`);
 
 const turbo = spawn('turbo', ['run', 'dev:host', '--filter=!@storvify/worker'], { env, stdio: 'inherit' });
 turbo.on('exit', (code) => process.exit(code ?? 0));

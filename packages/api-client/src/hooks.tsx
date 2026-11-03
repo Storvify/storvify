@@ -1,12 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateBook, SaveSetupStep, UpdateProfile } from '@storvify/shared';
+import type {
+  CreateBook,
+  CreateQuestion,
+  SaveSetupStep,
+  UpdateProfile,
+  UpdateQuestion,
+} from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
 import { queryKeys } from './query-keys';
 
 const ApiClientContext = createContext<ApiClient | null>(null);
 
-export function ApiClientProvider({ client, children }: { client: ApiClient; children: ReactNode }) {
+export function ApiClientProvider({
+  client,
+  children,
+}: {
+  client: ApiClient;
+  children: ReactNode;
+}) {
   return <ApiClientContext.Provider value={client}>{children}</ApiClientContext.Provider>;
 }
 
@@ -74,5 +86,32 @@ export function useSaveSetupStep(id: string) {
       queryClient.setQueryData(queryKeys.books.detail(id), book);
       return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });
     },
+  });
+}
+
+export function useQuestionBank() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.questions,
+    queryFn: () => api.admin.questions.bank(),
+  });
+}
+
+export function useCreateQuestion() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateQuestion) => api.admin.questions.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.questions }),
+  });
+}
+
+export function useUpdateQuestion() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateQuestion }) =>
+      api.admin.questions.update(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.questions }),
   });
 }
