@@ -264,11 +264,19 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               <StoreBadges className="h-14" alt={t.app} />
             </div>
           </div>
-          <div className="flex flex-[1_1_320px] justify-center">
-            {/* daisyUI's telefon med primary som ramme og neutral skærm. */}
-            <div role="img" aria-label={t.app.phoneLabel} className="mockup-phone w-[300px] border-primary bg-primary">
+          <div className="relative flex flex-[1_1_320px] justify-center">
+            <span
+              aria-hidden="true"
+              className="absolute top-1/2 left-1/2 size-[min(460px,90vw)] -translate-1/2 rounded-full bg-base-200"
+            />
+            {/* daisyUI's telefon: sandfarvet ramme, sort kant og bordeaux skærm. */}
+            <div
+              role="img"
+              aria-label={t.app.phoneLabel}
+              className="mockup-phone relative w-[300px] border-[#d8c4a6] shadow-[0_40px_60px_-30px_rgba(69,6,42,0.45)]"
+            >
               <div className="mockup-phone-camera" />
-              <div className="mockup-phone-display flex flex-col justify-between bg-neutral px-6 pt-16 pb-10 text-neutral-content">
+              <div className="mockup-phone-display flex flex-col justify-between bg-linear-to-b from-primary to-neutral px-6 pt-16 pb-10 text-primary-content">
                 <div className="flex flex-col gap-2.5">
                   <span className="sv-eyebrow sv-muted">{t.app.phoneChapter}</span>
                   <span className="text-2xl leading-snug font-bold">{t.app.phoneQuestion}</span>
