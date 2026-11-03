@@ -16,8 +16,8 @@ import { useDisplayName } from '../lib/user';
 // Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie".
 // Til venstre hvor langt interviewet er og knappen videre; til højre en lodret
 // tidslinje over hele bogens rejse, hvor interviewets emner ligger i det
-// aktuelle trin. På mobil står de under hinanden. Selve interviewet
-// (/books/:id/interview) er stadig en pladsholder.
+// aktuelle trin. På mobil står de under hinanden. Knappen går til interviewet
+// (routes/interview.tsx).
 export function Story() {
   const { id = '' } = useParams();
   const session = useSession();

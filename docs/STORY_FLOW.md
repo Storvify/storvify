@@ -23,7 +23,8 @@ login / opret konto
   → /books/create       opsætning, trin 1: bogtype
   → /books/:id/setup/voice   opsætning, trin 2: stemme
   → /books/:id/story    storyflowet: "Din historie"
-  → /books/:id/interview     interviewet (pladsholder)
+  → /books/:id/interview     interviewet i fuld skærm (kun UI endnu)
+       ?guide=1-3       mini-guiden som modal oven på (kun før første svar)
 ```
 
 - **`/welcome`** ligger i samme ramme som login (`AuthShell`), så den føles som
@@ -41,6 +42,19 @@ login / opret konto
   skabelonen (`GET /books/:id/story`). Indtil interviewet bygges, er alle emner
   `todo`. En bog åbnes altid det rigtige sted: opsætningen, hvis den ikke er
   færdig, ellers storyflowet.
+
+- **Mini-guiden** åbner oven på interviewet, første gang man skal fortælle med
+  stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (sådan
+  fortæller du, gør dig klar, tag den tid du har brug for): i midten på desktop, som et ark fra
+  bunden på mobil. Trinnet står i URL'en (`?guide=1-3`), så den holder ved en
+  genindlæsning. "Spring over" og "Start interviewet" lukker den, og
+  "Sådan virker det" under spørgsmålet åbner den igen. Der gemmes intet om, at
+  guiden er set; den viser sig igen, så længe bogen ikke har svar.
+- **Interviewet** er i fuld skærm uden header ligesom opsætningen: ét emne ad
+  gangen, spørgsmålet stort, en stor optageknap fast nederst og "Skriv i
+  stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Indtil
+  videre er det kun UI: der optages og gemmes intet, spørgsmålet er "Fortæl om
+  <emne>", og "Gem svar" går videre til næste emne.
 
 ### Hvornår bogen oprettes
 
@@ -139,8 +153,7 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Stemme | `voice_setup`, `voicing` | 10 % | Begge | Kapitler indtalt |
 | Klar | `ready` | = 100 % | | |
 
-- **Mini-guide i stedet for smagsprøve.** Efter opsætningen viser en kort guide,
-  hvordan interviewet og bogen bliver til, så brugeren ved, hvad der venter.
+- **Mini-guide i stedet for smagsprøve.** Guiden er bygget (se **Forløb**).
   Smagsprøven fra `docs/DOMAIN.md` er ikke en del af flowet nu. Hvordan og om
   den kommer tilbage, er ikke afklaret.
 - **Statusserne** i `packages/shared/src/status.ts` er stadig stilladset

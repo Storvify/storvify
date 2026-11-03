@@ -1,0 +1,258 @@
+import { useBook, useBookStory } from '@storvify/api-client';
+import type { BookStory } from '@storvify/shared';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { CheckIcon, MicIcon, SquareIcon, XIcon } from '../components/icons';
+import { InterviewGuide } from '../components/interview-guide';
+import { useI18n } from '../i18n/i18n';
+
+// Interviewet i fuld skærm uden header, ligesom opsætningen (docs/STORY_FLOW.md).
+// Ét emne ad gangen: spørgsmålet stort, optageknappen fast nederst og "Skriv i
+// stedet" som andet valg. Før første svar åbner mini-guiden oven på skærmen,
+// og "Sådan virker det" åbner den igen. Fase 1 er kun UI: der optages og gemmes intet endnu,
+// spørgsmålet er bygget af emnets titel, og "Gem svar" går blot videre til næste
+// emne. Lyd, svar og AI-spørgsmål kommer i de næste faser.
+export function Interview() {
+  const { id = '' } = useParams();
+  const { data: book, isPending, error } = useBook(id);
+  const story = useBookStory(id);
+
+  if (isPending || story.isPending) return null;
+  if (error || story.error) return <Navigate to="/" replace />;
+  if (book.setupStep) return <Navigate to={`/books/${id}/setup/${book.setupStep}`} replace />;
+  return (
+    <InterviewScreen id={id} topics={story.data.topics} answerCount={story.data.answerCount} />
+  );
+}
+
+type Mode = 'voice' | 'text';
+type Recording = 'idle' | 'recording' | 'recorded';
+
+function InterviewScreen({
+  id,
+  topics,
+  answerCount,
+}: {
+  id: string;
+  topics: BookStory['topics'];
+  answerCount: number;
+}) {
+  const { t } = useI18n();
+  const [, setParams] = useSearchParams();
+  const firstOpen = topics.findIndex((topic) => topic.status !== 'done');
+  const [index, setIndex] = useState(firstOpen === -1 ? topics.length : firstOpen);
+  const [mode, setMode] = useState<Mode>('voice');
+  const [recording, setRecording] = useState<Recording>('idle');
+  const [seconds, setSeconds] = useState(0);
+  const [text, setText] = useState('');
+
+  useEffect(() => {
+    if (recording !== 'recording') return;
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [recording]);
+
+  // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar).
+  // Kun én gang pr. besøg: setParams skifter identitet ved hvert skift i URL'en,
+  // så uden markeringen ville guiden åbne igen, lige efter den er lukket.
+  const guideShown = useRef(false);
+  useEffect(() => {
+    if (guideShown.current || answerCount > 0) return;
+    guideShown.current = true;
+    setParams({ guide: '1' }, { replace: true });
+  }, [answerCount, setParams]);
+
+  const topic = topics[index];
+
+  function reset() {
+    setRecording('idle');
+    setSeconds(0);
+    setText('');
+  }
+  function save() {
+    reset();
+    setIndex((i) => i + 1);
+  }
+  function switchMode(next: Mode) {
+    reset();
+    setMode(next);
+  }
+
+  return (
+    <div className="min-h-dvh">
+      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-3 sm:px-8">
+        <div className="flex items-center gap-3">
+          <Link
+            to={`/books/${id}/story`}
+            className="btn btn-ghost -ml-3 gap-1.5 px-3 text-[15px] font-medium"
+          >
+            <XIcon className="size-5" />
+            {t('interview.close')}
+          </Link>
+          <div className="flex flex-1 gap-1.5" aria-hidden>
+            {topics.map((item, i) => (
+              <span
+                key={item.key}
+                className={
+                  i < index || item.status === 'done'
+                    ? 'h-1 flex-1 rounded-full bg-primary transition-colors duration-300'
+                    : i === index
+                      ? 'h-1 flex-1 rounded-full bg-primary/40 transition-colors duration-300'
+                      : 'h-1 flex-1 rounded-full bg-base-300 transition-colors duration-300'
+                }
+              />
+            ))}
+          </div>
+        </div>
+
+        {topic ? (
+          <section key={topic.key} className="sv-step-in mt-10 flex flex-1 flex-col lg:mt-16">
+            <p className="text-[15px] sv-muted">
+              {t('interview.topic', { current: index + 1, total: topics.length })} · {topic.title}
+            </p>
+            <h1 className="sv-display mt-2 text-[32px] leading-tight lg:text-5xl">
+              {t('interview.question', { topic: lowerFirst(topic.title) })}
+            </h1>
+            <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('interview.lead')}</p>
+            <button
+              type="button"
+              onClick={() => setParams({ guide: '1' }, { replace: true })}
+              className="link link-hover mt-3 self-start text-[15px] sv-muted"
+            >
+              {t('interview.howItWorks')}
+            </button>
+
+            {mode === 'text' && (
+              <fieldset className="fieldset mt-8">
+                <label className="label text-[15px]" htmlFor="answer">
+                  {t('interview.answerLabel')}
+                </label>
+                <textarea
+                  id="answer"
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                  placeholder={t('interview.answerPlaceholder')}
+                  className="textarea h-48 w-full text-[17px] leading-relaxed"
+                />
+              </fieldset>
+            )}
+          </section>
+        ) : (
+          <section className="sv-step-in mt-16 flex flex-1 flex-col items-center text-center">
+            <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-content">
+              <CheckIcon className="size-8" />
+            </span>
+            <h1 className="sv-display mt-6 text-[32px] leading-tight">{t('interview.done')}</h1>
+            <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('interview.doneLead')}</p>
+          </section>
+        )}
+
+        {/* Handlingerne står fast nederst, så de kan nås, uanset hvor langt svaret er. */}
+        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
+          {!topic && (
+            <Link
+              to={`/books/${id}/story`}
+              className="btn btn-primary btn-lg w-full text-lg font-medium"
+            >
+              {t('interview.toStory')}
+            </Link>
+          )}
+
+          {topic && mode === 'voice' && recording !== 'recorded' && (
+            <>
+              <p className="flex h-6 items-center gap-2 text-[15px]" aria-live="polite">
+                {recording === 'recording' ? (
+                  <>
+                    <span
+                      className="size-2.5 animate-pulse rounded-full bg-secondary"
+                      aria-hidden
+                    />
+                    {t('interview.recording')}
+                    <span className="tabular-nums sv-muted">{formatTime(seconds)}</span>
+                  </>
+                ) : (
+                  <span className="sv-muted">{t('interview.record')}</span>
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRecording(recording === 'recording' ? 'recorded' : 'recording')}
+                aria-label={t(recording === 'recording' ? 'interview.stop' : 'interview.record')}
+                className="btn btn-primary btn-circle size-20"
+              >
+                {recording === 'recording' ? (
+                  <SquareIcon className="size-8" />
+                ) : (
+                  <MicIcon className="size-8" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('text')}
+                disabled={recording === 'recording'}
+                className="btn btn-ghost w-full text-base font-medium"
+              >
+                {t('interview.writeInstead')}
+              </button>
+            </>
+          )}
+
+          {topic && mode === 'voice' && recording === 'recorded' && (
+            <>
+              <p className="text-[15px]" aria-live="polite">
+                {t('interview.recorded')}{' '}
+                <span className="tabular-nums sv-muted">{formatTime(seconds)}</span>
+              </p>
+              <button
+                type="button"
+                onClick={save}
+                className="btn btn-primary btn-lg w-full text-lg font-medium"
+              >
+                {t('interview.save')}
+              </button>
+              <button
+                type="button"
+                onClick={reset}
+                className="btn btn-ghost w-full text-base font-medium"
+              >
+                {t('interview.redo')}
+              </button>
+            </>
+          )}
+
+          {topic && mode === 'text' && (
+            <>
+              <button
+                type="button"
+                onClick={save}
+                disabled={!text.trim()}
+                className="btn btn-primary btn-lg w-full text-lg font-medium"
+              >
+                {t('interview.save')}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('voice')}
+                className="btn btn-ghost w-full text-base font-medium"
+              >
+                {t('interview.speakInstead')}
+              </button>
+            </>
+          )}
+        </div>
+      </main>
+      <InterviewGuide />
+    </div>
+  );
+}
+
+// Emnetitlen står midt i en sætning ("Fortæl om hjemmet").
+function lowerFirst(value: string) {
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+function formatTime(total: number) {
+  const minutes = Math.floor(total / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return `${minutes}:${seconds}`;
+}
