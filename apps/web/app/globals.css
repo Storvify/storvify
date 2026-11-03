@@ -1,1 +1,116 @@
 @import 'tailwindcss';
+/* Skrifterne ligger lokalt, så landingen ikke henter noget fra tredjepart. */
+@import '@fontsource/dm-sans/400.css';
+@import '@fontsource/dm-sans/500.css';
+@import '@fontsource/dm-sans/700.css';
+@import '@fontsource/nunito/700.css';
+
+/* Temaet er designsystemet "Storvify - Designsystem" (tokens.json), som i apps/app. */
+@plugin 'daisyui' {
+  themes: false;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'storvify';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #fcf6ea;
+  --color-base-200: #f5ecdc;
+  --color-base-300: #e9dcc6;
+  --color-base-content: #45062a;
+  --color-primary: #45062a;
+  --color-primary-content: #fcf6ea;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #45062a;
+  --color-accent: #18d8b6;
+  --color-accent-content: #45062a;
+  --color-neutral: #431521;
+  --color-neutral-content: #fcf6ea;
+  --radius-selector: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+}
+
+/* Dæmpet tekst: den omgivende tekstfarve med lavere opacitet */
+.sv-muted {
+  color: color-mix(in oklab, currentColor 75%, transparent);
+}
+
+.sv-eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sv-grad-text {
+  background: linear-gradient(90deg, #ffd0cb 0%, #ff8a80 60%, #ff665e 100%);
+  background-clip: text;
+  color: transparent;
+}
+
+/* Stemmebølgerne i hero'en */
+.sv-wave {
+  animation: sv-drift 14s ease-in-out infinite alternate;
+}
+.sv-voice {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sv-speak 6.4s ease-in-out infinite;
+}
+.sv-voice-2 {
+  animation-duration: 7.2s;
+  animation-delay: -1.6s;
+}
+.sv-voice-3 {
+  animation-duration: 8.1s;
+  animation-delay: -3.2s;
+}
+@keyframes sv-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-60px);
+  }
+}
+@keyframes sv-speak {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+  20% {
+    transform: scaleY(0.95);
+  }
+  40% {
+    transform: scaleY(0.7);
+  }
+  60% {
+    transform: scaleY(1.1);
+  }
+  80% {
+    transform: scaleY(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-wave,
+  .sv-voice {
+    animation: none;
+  }
+}

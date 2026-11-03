@@ -26,7 +26,10 @@ export function AccountLink({
   const signedIn = useSyncExternalStore(subscribe, isSignedIn, () => false);
 
   return (
-    <a href={signedIn ? appHref : loginHref} className="text-sm text-stone-600">
+    <a
+      href={signedIn ? appHref : loginHref}
+      className="btn btn-ghost h-11 border-primary-content/40 px-5 text-base font-medium text-primary-content hover:border-primary-content hover:bg-primary-content/10"
+    >
       {signedIn ? appLabel : loginLabel}
     </a>
   );
