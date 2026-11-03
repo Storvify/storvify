@@ -6,7 +6,7 @@ import { LanguageIcon, LogoutIcon, MenuIcon, MoonIcon, SunIcon } from '../compon
 import { Sidebar } from '../components/sidebar';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
-import { useSession } from '../lib/use-session';
+import { isStaff, useSession } from '../lib/use-session';
 import { useTheme } from '../lib/use-theme';
 
 // Fast topbar, fast sidebar fra md og op, og en skuffe med samme menu på mobil.
@@ -17,7 +17,8 @@ export function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   if (session === undefined) return null;
-  if (!session) return <Navigate to="/login" replace />;
+  // Login logger brugere uden rolle ud og siger hvorfor.
+  if (!session || !isStaff(session)) return <Navigate to="/login" replace />;
 
   const iconButton =
     'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800/60 dark:hover:text-stone-100';

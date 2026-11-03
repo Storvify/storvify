@@ -4,7 +4,7 @@
   "nav.label": "Main menu",
   "nav.toggle": "Open or close the menu",
   "login.title": "Log in",
-  "login.button": "Continue with Google",
+  "login.button": "Log in",
   "logout": "Log out",
   "locale.switch": "Dansk",
   "theme.toDark": "Switch to dark theme",
@@ -115,5 +115,9 @@
   "translation.retranslate": "Translate again",
   "translation.error": "The translation couldn't be saved. Check that the variables match the Danish ones.",
   "locale.da": "Danish",
-  "locale.en": "English"
+  "locale.en": "English",
+  "login.email": "Email",
+  "login.password": "Password",
+  "login.error": "Wrong email or password.",
+  "login.denied": "That user doesn't have access to admin."
 }

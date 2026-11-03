@@ -113,13 +113,15 @@ videre er tallene eksempeldata med et tydeligt mærkat, og `useMetrics` i
 `apps/admin/src/lib/metrics.ts` er det eneste sted, der skal skiftes til et
 api-kald. Admin har også spørgsmålsbanken (docs/BOOK_PIPELINE.md).
 
-Login er Google, og alle kan logge ind i admin. Data bag admin kræver en rolle:
-api'en tjekker `app_metadata.role` i Supabase-tokenet (`StaffGuard`), og
-rollerne er `admin` og `developer` (`StaffRoleSchema` i `@storvify/shared`).
+Login i admin er mail og adgangskode, ikke Google. Kun brugere med en rolle
+kommer ind; andre logges ud igen. Api'en tjekker rollen igen:
+`app_metadata.role` i Supabase-tokenet (`StaffGuard`), og rollerne er `admin`
+og `developer` (`StaffRoleSchema` i `@storvify/shared`).
 Kun serveren og Supabase-dashboardet kan sætte `app_metadata`, så en bruger
 kan ikke give sig selv rollen. En ny rolle får man ved at sætte den i
 dashboardet (Authentication → Users) eller med SQL på `auth.users`, og den
-gælder fra næste login. At begrænse selve login til os kommer senere.
+gælder fra næste login. Adgangskoden sættes med "Glemt adgangskode" i appen,
+fordi admin og app deler Supabase-brugere.
 
 - **Besøgende:** Umami (selvhostet i Coolify). Umamis API-nøgle er hemmelig og
   ligger kun i `apps/api`, som henter tallene og giver dem videre til admin.

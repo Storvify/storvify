@@ -1,3 +1,4 @@
+import { StaffRoleSchema } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
@@ -14,3 +15,7 @@ export function useSession(): Session | null | undefined {
 
   return session;
 }
+
+/** Om brugeren har en StaffRole (admin, developer) i app_metadata. */
+export const isStaff = (session: Session) =>
+  StaffRoleSchema.safeParse(session.user.app_metadata?.role).success;

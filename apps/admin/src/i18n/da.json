@@ -4,7 +4,7 @@
   "nav.label": "Hovedmenu",
   "nav.toggle": "Åbn eller luk menuen",
   "login.title": "Log ind",
-  "login.button": "Fortsæt med Google",
+  "login.button": "Log ind",
   "logout": "Log ud",
   "locale.switch": "English",
   "theme.toDark": "Skift til mørkt tema",
@@ -115,5 +115,9 @@
   "translation.retranslate": "Oversæt igen",
   "translation.error": "Oversættelsen kunne ikke gemmes. Tjek, at variablerne er de samme som på dansk.",
   "locale.da": "Dansk",
-  "locale.en": "Engelsk"
+  "locale.en": "Engelsk",
+  "login.email": "Mail",
+  "login.password": "Adgangskode",
+  "login.error": "Forkert mail eller adgangskode.",
+  "login.denied": "Den bruger har ikke adgang til admin."
 }
