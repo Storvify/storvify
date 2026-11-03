@@ -13,7 +13,24 @@ import {
 } from '@/components/icons';
 import { Wordmark } from '@/components/wordmark';
 import { content, siteUrl } from '@/lib/content';
+import Image from 'next/image';
 import { ENV } from 'varlock/env';
+import appStore from '../assets/app-store.webp';
+import googlePlay from '../assets/google-play.png';
+
+// Kun design indtil appen er i butikkerne: linkene peger ingen steder hen.
+function StoreBadges({ className, alt }: { className: string; alt: { appStore: string; googlePlay: string } }) {
+  return (
+    <>
+      <a href="#" className="inline-flex">
+        <Image src={appStore} alt={alt.appStore} className={`${className} w-auto`} />
+      </a>
+      <a href="#" className="inline-flex">
+        <Image src={googlePlay} alt={alt.googlePlay} className={`${className} w-auto`} />
+      </a>
+    </>
+  );
+}
 
 const stepIcons = [MicIcon, BookIcon, HeartIcon];
 const trustIcons = [ShieldIcon, MicIcon, PenIcon, LockIcon, GlobeIcon, HomeIcon];
@@ -243,6 +260,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             <span className="sv-eyebrow sv-muted">{t.app.eyebrow}</span>
             <h2 className={h2}>{t.app.heading}</h2>
             <p className="sv-muted">{t.app.lead}</p>
+            <div className="flex flex-wrap gap-3">
+              <StoreBadges className="h-14" alt={t.app} />
+            </div>
           </div>
           <div className="flex flex-[1_1_320px] justify-center">
             {/* Telefonens ramme er primary, skærmen neutral. */}
@@ -339,10 +359,22 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         >
           <span>{t.footer.copyright}</span>
           <nav aria-label={t.footer.label} className="flex flex-wrap gap-x-6 gap-y-2">
+            <a href="#" className="link-hover">
+              {t.footer.privacy}
+            </a>
+            <a href="#" className="link-hover">
+              {t.footer.terms}
+            </a>
+            <a href="#" className="link-hover">
+              {t.footer.contact}
+            </a>
             <a href={siteUrl[otherLocale]} lang={otherLocale} className="link-hover">
               {t.footer.otherLanguage}
             </a>
           </nav>
+          <div className="flex flex-wrap gap-2.5">
+            <StoreBadges className="h-11" alt={t.app} />
+          </div>
         </div>
       </footer>
     </div>
