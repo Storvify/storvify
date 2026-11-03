@@ -265,9 +265,10 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             </div>
           </div>
           <div className="flex flex-[1_1_320px] justify-center">
-            {/* Telefonens ramme er primary, skærmen neutral. */}
-            <div role="img" aria-label={t.app.phoneLabel} className="h-[600px] w-[300px] rounded-[44px] bg-primary p-3">
-              <div className="flex h-full flex-col justify-between rounded-[34px] bg-neutral px-6 pt-10 pb-8 text-neutral-content">
+            {/* daisyUI's telefon med primary som ramme og neutral skærm. */}
+            <div role="img" aria-label={t.app.phoneLabel} className="mockup-phone w-[300px] border-primary bg-primary">
+              <div className="mockup-phone-camera" />
+              <div className="mockup-phone-display flex flex-col justify-between bg-neutral px-6 pt-16 pb-10 text-neutral-content">
                 <div className="flex flex-col gap-2.5">
                   <span className="sv-eyebrow sv-muted">{t.app.phoneChapter}</span>
                   <span className="text-2xl leading-snug font-bold">{t.app.phoneQuestion}</span>
