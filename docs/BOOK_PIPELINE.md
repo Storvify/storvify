@@ -99,6 +99,18 @@ og Notion er ikke længere kilden.
   peger på dem.
 - Opfølgningerne har et trin på opfølgningsstigen (1 konkret, 2 hvem, 3 sanser,
   4 tanker, 5 betydning).
+- **Sprog:** spørgsmålene er de samme på alle sprog. Den danske tekst på rækken
+  er kilden, og oversættelserne ligger i `question_translations` og
+  `follow_up_translations`, én række pr. sprog. DeepL laver et udkast
+  (`machine`), når et spørgsmål oprettes eller rettes, og en rettelse i admin
+  gemmes som `reviewed`. `source_text` er kilden, som den så ud ved
+  oversættelsen; afviger den, er oversættelsen forældet. Gennemlæste tekster
+  overskrives aldrig automatisk.
+- Variablerne pakkes i et mærke, som DeepL lader stå, og api'en gemmer kun en
+  oversættelse med præcis de samme variabler som kilden.
+- DeepL bruges kun til vores egne tekster. På Developer-planen må DeepL gemme
+  det, der sendes, så brugernes indhold må aldrig sendes dertil. Det kræver en
+  betalt plan med databehandleraftale.
 
 Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
 længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
@@ -225,3 +237,6 @@ Afklar også med TypeSafe: databehandleraftale og hvor data behandles
 Én `TYPESAFE_API_KEY` pr. miljø i Infisical. Fordelingen pr. trin kommer fra
 `ai_usage`, ikke fra separate nøgler. Nøglen tilføjes i `.env.schema` i samme
 ændring som det første Jev-kald.
+
+`DEEPL_API_KEY` (DeepL Developer-plan på Arzonic ApS) ligger kun i api'ens
+pick-liste. Nøglen har kun rettighederne `translate:text` og `usage:read`.

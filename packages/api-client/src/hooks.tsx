@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CreateBook,
   CreateQuestion,
+  Locale,
   SaveSetupStep,
   UpdateProfile,
   UpdateQuestion,
+  UpdateTranslation,
 } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
@@ -114,4 +116,41 @@ export function useUpdateQuestion() {
       api.admin.questions.update(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.questions }),
   });
+}
+
+export function useTranslationUsage() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.translationUsage,
+    queryFn: () => api.admin.questions.usage(),
+  });
+}
+
+// Alle oversættelseskald ændrer banken og bruger DeepL-tegn, så begge hentes igen.
+function useTranslationMutation<T, R>(mutationFn: (input: T) => Promise<R>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.questions }),
+  });
+}
+
+export function useRetranslateQuestion() {
+  const api = useApiClient();
+  return useTranslationMutation(({ id, locale }: { id: string; locale: Locale }) =>
+    api.admin.questions.retranslate(id, locale),
+  );
+}
+
+export function useUpdateTranslation() {
+  const api = useApiClient();
+  return useTranslationMutation(
+    ({ id, locale, input }: { id: string; locale: Locale; input: UpdateTranslation }) =>
+      api.admin.questions.updateTranslation(id, locale, input),
+  );
+}
+
+export function useTranslateMissing() {
+  const api = useApiClient();
+  return useTranslationMutation(() => api.admin.questions.translateMissing());
 }

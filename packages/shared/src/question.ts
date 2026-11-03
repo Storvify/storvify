@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LocaleSchema } from './locale';
+import { LocaleSchema, type Locale } from './locale';
 
 // Spørgsmålsbanken (docs/BOOK_PIPELINE.md). Første version kom fra Notion-siden
 // "Spørgsmål og interview"; nu er databasen og admin stedet, man retter den.
@@ -62,6 +62,34 @@ const QuestionTextSchema = z
     { message: 'unknown_variable' },
   );
 
+/**
+ * En oversættelse af et spørgsmål. Den danske tekst på spørgsmålet er kilden;
+ * DeepL laver et udkast (`machine`), og et menneske kan læse det igennem
+ * (`reviewed`). `stale` betyder, at kilden er rettet efter oversættelsen.
+ */
+export const TranslationStatusSchema = z.enum(['machine', 'reviewed']);
+export type TranslationStatus = z.infer<typeof TranslationStatusSchema>;
+
+export const TranslationSchema = z.object({
+  locale: LocaleSchema,
+  text: z.string(),
+  status: TranslationStatusSchema,
+  stale: z.boolean(),
+});
+export type Translation = z.infer<typeof TranslationSchema>;
+
+/** Sprogene en tekst på `locale` skal oversættes til: alle de andre. */
+export function translationLocales(locale: Locale): Locale[] {
+  return LocaleSchema.options.filter((other) => other !== locale);
+}
+
+/** Om en oversættelse har præcis de samme variabler som kilden. */
+export function sameVariables(source: string, translation: string): boolean {
+  const a = questionVariables(source).sort();
+  const b = questionVariables(translation).sort();
+  return a.length === b.length && a.every((name, i) => name === b[i]);
+}
+
 export const QuestionSchema = z.object({
   id: z.uuid(),
   text: z.string(),
@@ -71,6 +99,7 @@ export const QuestionSchema = z.object({
   narrator: NarratorSchema,
   // Arkiverede spørgsmål stilles ikke, men bevares, fordi interviews peger på dem.
   archivedAt: z.iso.datetime().nullable(),
+  translations: z.array(TranslationSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -91,12 +120,31 @@ export const UpdateQuestionSchema = CreateQuestionSchema.partial().extend({
 });
 export type UpdateQuestion = z.infer<typeof UpdateQuestionSchema>;
 
+/** En rettet oversættelse; den gemmes som gennemlæst. */
+export const UpdateTranslationSchema = z.object({ text: QuestionTextSchema });
+export type UpdateTranslation = z.infer<typeof UpdateTranslationSchema>;
+
+/** DeepL-forbruget, så admin kan se, hvor meget der er tilbage. */
+export const TranslationUsageSchema = z.object({
+  characterCount: z.number().int(),
+  characterLimit: z.number().int(),
+});
+export type TranslationUsage = z.infer<typeof TranslationUsageSchema>;
+
+/** Hvor mange tekster en samlet oversættelse nåede, og hvor mange der fejlede. */
+export const TranslateMissingResultSchema = z.object({
+  translated: z.number().int(),
+  failed: z.number().int(),
+});
+export type TranslateMissingResult = z.infer<typeof TranslateMissingResultSchema>;
+
 /** Generiske opfølgninger på opfølgningsstigen, trin 1 (konkret) til 5 (mening). */
 export const FollowUpSchema = z.object({
   id: z.uuid(),
   text: z.string(),
   locale: LocaleSchema,
   step: z.number().int().min(1).max(5),
+  translations: z.array(TranslationSchema),
 });
 export type FollowUp = z.infer<typeof FollowUpSchema>;
 

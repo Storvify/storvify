@@ -1,8 +1,15 @@
-import { ApiError, useQuestionBank, useUpdateQuestion } from '@storvify/api-client';
+import {
+  ApiError,
+  useQuestionBank,
+  useTranslateMissing,
+  useTranslationUsage,
+  useUpdateQuestion,
+} from '@storvify/api-client';
 import {
   NarratorSchema,
   QuestionCategorySchema,
   QuestionTypeSchema,
+  translationLocales,
   type FollowUp,
   type Narrator,
   type Question,
@@ -15,12 +22,19 @@ import { PlusIcon, SearchIcon } from '../components/icons';
 import { QuestionEditor, type EditorTarget } from '../components/question-editor';
 import { QuestionText } from '../components/question-text';
 import { useI18n } from '../i18n/i18n';
+import {
+  needsTranslation,
+  stateClass,
+  translationState,
+  type TranslationState,
+} from '../lib/translation-state';
 
 type Filters = {
   search: string;
   category?: QuestionCategory;
   type?: QuestionType;
   narrator?: Narrator;
+  translation?: TranslationState;
   archived: boolean;
 };
 
@@ -51,6 +65,14 @@ export function Questions() {
 
   const { questions, followUps } = bank.data;
   const active = questions.filter((question) => !question.archivedAt);
+  // Panelet viser altid den nyeste udgave, fx efter en ny oversættelse.
+  const target =
+    editor?.mode === 'edit'
+      ? {
+          ...editor,
+          question: questions.find((q) => q.id === editor.question.id) ?? editor.question,
+        }
+      : editor;
 
   return (
     <div className="space-y-6">
@@ -75,6 +97,10 @@ export function Questions() {
         </button>
       </div>
 
+      <TranslationBar
+        missing={active.filter(needsTranslation).length + followUps.filter(needsTranslation).length}
+      />
+
       <CoverageMatrix questions={active} filters={filters} onChange={setFilters} />
 
       <QuestionList
@@ -86,7 +112,60 @@ export function Questions() {
 
       <FollowUpLadder followUps={followUps} />
 
-      {editor && <QuestionEditor target={editor} bank={questions} onClose={closeEditor} />}
+      {target && <QuestionEditor target={target} bank={questions} onClose={closeEditor} />}
+    </div>
+  );
+}
+
+// DeepL-forbruget og en knap, der oversætter alt, der mangler eller er forældet
+// (gennemlæste tekster røres ikke).
+function TranslationBar({ missing }: { missing: number }) {
+  const { t, locale } = useI18n();
+  const usage = useTranslationUsage();
+  const translate = useTranslateMissing();
+  const number = new Intl.NumberFormat(locale);
+  const share = usage.data?.characterLimit
+    ? usage.data.characterCount / usage.data.characterLimit
+    : 0;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-stone-900/5 dark:bg-stone-900 dark:ring-white/10">
+      {usage.data && (
+        <div className="flex min-w-56 flex-1 items-center gap-3">
+          <div
+            className="h-1.5 w-28 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800"
+            aria-hidden
+          >
+            <div
+              className="h-full rounded-full bg-blue-500"
+              style={{ width: `${Math.min(share * 100, 100)}%` }}
+            />
+          </div>
+          <span className="tabular-nums text-stone-600 dark:text-stone-300">
+            {t('translation.usage', {
+              used: number.format(usage.data.characterCount),
+              limit: number.format(usage.data.characterLimit),
+            })}
+          </span>
+        </div>
+      )}
+      {translate.data && (
+        <span className="text-stone-500 dark:text-stone-400" aria-live="polite">
+          {translate.data.failed
+            ? t('translation.resultFailed', translate.data)
+            : t('translation.result', translate.data)}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => translate.mutate(undefined)}
+        disabled={missing === 0 || translate.isPending}
+        className="ml-auto rounded-full px-3 py-1.5 font-medium ring-1 ring-stone-200 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 dark:ring-stone-700 dark:hover:bg-stone-800"
+      >
+        {translate.isPending
+          ? t('translation.translating')
+          : t('translation.translateMissing', { count: missing })}
+      </button>
     </div>
   );
 }
@@ -224,10 +303,19 @@ function QuestionList({
       (!filters.category || question.category === filters.category) &&
       (!filters.type || question.type === filters.type) &&
       (!filters.narrator || question.narrator === filters.narrator) &&
+      (!filters.translation ||
+        translationLocales(question.locale).some(
+          (locale) => translationState(question, locale) === filters.translation,
+        )) &&
       (!search || question.text.toLowerCase().includes(search)),
   );
   const filtered =
-    search || filters.category || filters.type || filters.narrator || filters.archived;
+    search ||
+    filters.category ||
+    filters.type ||
+    filters.narrator ||
+    filters.translation ||
+    filters.archived;
 
   return (
     <Card>
@@ -255,6 +343,24 @@ function QuestionList({
           {NarratorSchema.options.map((option) => (
             <option key={option} value={option}>
               {t(`narrator.${option}`)}
+            </option>
+          ))}
+        </select>
+        <select
+          value={filters.translation ?? ''}
+          onChange={(event) =>
+            onChange({
+              ...filters,
+              translation: (event.target.value || undefined) as TranslationState,
+            })
+          }
+          aria-label={t('translation.section')}
+          className="rounded-full bg-stone-50 px-3 py-2 text-sm ring-1 ring-stone-200 dark:bg-stone-950 dark:ring-stone-700"
+        >
+          <option value="">{t('translation.filter')}</option>
+          {(['missing', 'machine', 'stale', 'reviewed'] as const).map((state) => (
+            <option key={state} value={state}>
+              {t(`translation.state.${state}`)}
             </option>
           ))}
         </select>
@@ -315,8 +421,29 @@ function QuestionList({
                 className="min-w-0 flex-1 basis-72 text-left text-[15px] leading-snug hover:text-stone-600 dark:hover:text-stone-300"
               >
                 <QuestionText text={question.text} />
+                {question.translations.map((translation) => (
+                  <span
+                    key={translation.locale}
+                    lang={translation.locale}
+                    className="mt-1 block text-sm text-stone-500 dark:text-stone-400"
+                  >
+                    <QuestionText text={translation.text} />
+                  </span>
+                ))}
               </button>
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                {translationLocales(question.locale).map((locale) => {
+                  const state = translationState(question, locale);
+                  return (
+                    <span
+                      key={locale}
+                      title={t(`translation.state.${state}`)}
+                      className={`rounded-full px-2 py-0.5 ${stateClass[state]}`}
+                    >
+                      {locale.toUpperCase()} · {t(`translation.state.${state}`)}
+                    </span>
+                  );
+                })}
                 {!filters.category && (
                   <span className="rounded-full px-2 py-0.5 text-stone-500 ring-1 ring-stone-200 dark:text-stone-400 dark:ring-stone-700">
                     {t(`category.${question.category}`)}
@@ -381,7 +508,18 @@ function FollowUpLadder({ followUps }: { followUps: FollowUp[] }) {
               {followUps
                 .filter((followUp) => followUp.step === step)
                 .map((followUp) => (
-                  <li key={followUp.id}>{followUp.text}</li>
+                  <li key={followUp.id}>
+                    {followUp.text}
+                    {followUp.translations.map((translation) => (
+                      <span
+                        key={translation.locale}
+                        lang={translation.locale}
+                        className="block text-xs text-stone-500 dark:text-stone-400"
+                      >
+                        {translation.text}
+                      </span>
+                    ))}
+                  </li>
                 ))}
             </ul>
           </li>

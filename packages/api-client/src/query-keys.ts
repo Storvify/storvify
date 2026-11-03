@@ -11,5 +11,6 @@ export const queryKeys = {
   shared: (slug: string) => ['shared', slug] as const,
   admin: {
     questions: ['admin', 'questions'] as const,
+    translationUsage: ['admin', 'questions', 'usage'] as const,
   },
 };

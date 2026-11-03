@@ -20,6 +20,7 @@
     "@storvify/shared": "workspace:*",
     "@supabase/supabase-js": "^2.118.0",
     "bullmq": "^5.56.0",
+    "deepl-node": "^1.29.0",
     "drizzle-orm": "^0.45.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",

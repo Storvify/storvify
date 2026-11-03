@@ -1,9 +1,17 @@
-import { useCreateQuestion, useUpdateQuestion } from '@storvify/api-client';
+import {
+  useCreateQuestion,
+  useRetranslateQuestion,
+  useUpdateQuestion,
+  useUpdateTranslation,
+} from '@storvify/api-client';
 import {
   NarratorSchema,
   QUESTION_VARIABLES,
   QuestionCategorySchema,
   QuestionTypeSchema,
+  sameVariables,
+  translationLocales,
+  type Locale,
   type Narrator,
   type Question,
   type QuestionCategory,
@@ -12,6 +20,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { questionHints } from '../lib/question-hints';
+import { stateClass, translationState } from '../lib/translation-state';
 import { CloseIcon } from './icons';
 import { QuestionText } from './question-text';
 
@@ -239,6 +248,27 @@ export function QuestionEditor({
               ))}
             </div>
           </fieldset>
+
+          <section>
+            <h3 className="text-sm font-medium">{t('translation.section')}</h3>
+            {editing ? (
+              <div className="mt-2 space-y-3">
+                {translationLocales(editing.locale).map((locale) => (
+                  // Nøglen skifter med teksten, så en ny oversættelse fra serveren
+                  // erstatter feltet.
+                  <TranslationField
+                    key={`${locale}:${editing.translations.find((tr) => tr.locale === locale)?.text}`}
+                    question={editing}
+                    locale={locale}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+                {t('translation.newHint')}
+              </p>
+            )}
+          </section>
         </div>
 
         <footer className="space-y-3 border-t border-stone-200/70 px-5 py-4 dark:border-stone-800">
@@ -257,6 +287,75 @@ export function QuestionEditor({
           </button>
         </footer>
       </aside>
+    </div>
+  );
+}
+
+// Én oversættelse med status. Rettes den, gemmes den som gennemlæst; "Oversæt
+// igen" laver et nyt DeepL-udkast, også over en gennemlæst tekst.
+function TranslationField({ question, locale }: { question: Question; locale: Locale }) {
+  const { t } = useI18n();
+  const current = question.translations.find((translation) => translation.locale === locale);
+  const [text, setText] = useState(current?.text ?? '');
+  const save = useUpdateTranslation();
+  const retranslate = useRetranslateQuestion();
+  const state = translationState(question, locale);
+  const pending = save.isPending || retranslate.isPending;
+  const changed = text.trim() !== (current?.text ?? '');
+  const id = `translation-${locale}`;
+
+  return (
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-stone-900/5 dark:bg-stone-900 dark:ring-white/10">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-sm">
+          {t(`locale.${locale}`)}
+        </label>
+        <span className={`rounded-full px-2 py-0.5 text-xs ${stateClass[state]}`}>
+          {t(`translation.state.${state}`)}
+        </span>
+      </div>
+      {state === 'stale' && (
+        <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
+          {t('translation.staleHint')}
+        </p>
+      )}
+      <textarea
+        id={id}
+        lang={locale}
+        value={text}
+        maxLength={300}
+        rows={2}
+        onChange={(event) => setText(event.target.value)}
+        className={`${field} mt-2 resize-none leading-relaxed`}
+      />
+      {(save.isError || retranslate.isError) && (
+        <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+          {t('translation.error')}
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap justify-end gap-2 text-sm">
+        <button
+          type="button"
+          onClick={() => retranslate.mutate({ id: question.id, locale })}
+          disabled={pending}
+          className="rounded-full px-3 py-1 text-stone-600 hover:bg-stone-100 disabled:opacity-40 dark:text-stone-300 dark:hover:bg-stone-800"
+        >
+          {t('translation.retranslate')}
+        </button>
+        <button
+          type="button"
+          onClick={() => save.mutate({ id: question.id, locale, input: { text: text.trim() } })}
+          disabled={
+            pending ||
+            text.trim().length < 3 ||
+            !sameVariables(question.text, text) ||
+            (!changed && state === 'reviewed')
+          }
+          className="rounded-full bg-stone-900 px-3 py-1 font-medium text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
+        >
+          {t('translation.approve')}
+        </button>
+      </div>
     </div>
   );
 }

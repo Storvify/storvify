@@ -6,6 +6,8 @@ import {
   ProfileSchema,
   QuestionBankSchema,
   QuestionSchema,
+  TranslateMissingResultSchema,
+  TranslationUsageSchema,
   SharedBookSchema,
   type Book,
   type BookSetup,
@@ -13,13 +15,17 @@ import {
   type CreateBook,
   type CreateQuestion,
   type Health,
+  type Locale,
   type Profile,
   type Question,
   type QuestionBank,
   type SharedBook,
   type SaveSetupStep,
+  type TranslateMissingResult,
+  type TranslationUsage,
   type UpdateProfile,
   type UpdateQuestion,
+  type UpdateTranslation,
 } from '@storvify/shared';
 import { z } from 'zod';
 
@@ -91,6 +97,25 @@ export function createApiClient(options: ApiClientOptions) {
             method: 'PATCH',
             body: JSON.stringify(input),
           }),
+        retranslate: (id: string, locale: Locale): Promise<Question> =>
+          request(QuestionSchema, `/admin/questions/${id}/translations/${locale}`, {
+            method: 'POST',
+          }),
+        updateTranslation: (
+          id: string,
+          locale: Locale,
+          input: UpdateTranslation,
+        ): Promise<Question> =>
+          request(QuestionSchema, `/admin/questions/${id}/translations/${locale}`, {
+            method: 'PUT',
+            body: JSON.stringify(input),
+          }),
+        translateMissing: (): Promise<TranslateMissingResult> =>
+          request(TranslateMissingResultSchema, '/admin/questions/translate-missing', {
+            method: 'POST',
+          }),
+        usage: (): Promise<TranslationUsage> =>
+          request(TranslationUsageSchema, '/admin/questions/usage'),
       },
     },
     shared: {

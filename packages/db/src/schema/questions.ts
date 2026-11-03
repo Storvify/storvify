@@ -3,13 +3,24 @@ import {
   NarratorSchema,
   QuestionCategorySchema,
   QuestionTypeSchema,
+  TranslationStatusSchema,
   type Locale,
   type Narrator,
   type QuestionCategory,
   type QuestionType,
+  type TranslationStatus,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { createdAt, oneOf, updatedAt } from './columns';
 
 /**
@@ -56,5 +67,47 @@ export const followUps = pgTable(
   (t) => [
     check('follow_ups_locale_check', oneOf('locale', LocaleSchema.options)),
     check('follow_ups_step_check', sql`${t.step} between 1 and 5`),
+  ],
+).enableRLS();
+
+// Oversættelserne af spørgsmål og opfølgninger, én række pr. sprog. Kilden er
+// teksten på selve rækken; source_text er kilden, som den så ud, da
+// oversættelsen blev lavet, så admin kan se, når den er forældet.
+const translationColumns = () => ({
+  locale: text().$type<Locale>().notNull(),
+  text: text().notNull(),
+  status: text().$type<TranslationStatus>().notNull(),
+  sourceText: text().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const questionTranslations = pgTable(
+  'question_translations',
+  {
+    questionId: uuid()
+      .notNull()
+      .references(() => questions.id, { onDelete: 'cascade' }),
+    ...translationColumns(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.questionId, t.locale] }),
+    check('question_translations_locale_check', oneOf('locale', LocaleSchema.options)),
+    check('question_translations_status_check', oneOf('status', TranslationStatusSchema.options)),
+  ],
+).enableRLS();
+
+export const followUpTranslations = pgTable(
+  'follow_up_translations',
+  {
+    followUpId: uuid()
+      .notNull()
+      .references(() => followUps.id, { onDelete: 'cascade' }),
+    ...translationColumns(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.followUpId, t.locale] }),
+    check('follow_up_translations_locale_check', oneOf('locale', LocaleSchema.options)),
+    check('follow_up_translations_status_check', oneOf('status', TranslationStatusSchema.options)),
   ],
 ).enableRLS();
