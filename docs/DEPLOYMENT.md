@@ -144,6 +144,14 @@ Opsæt den i Coolify som app-kolonnen herunder, med domænet `admin.storvify.com
 (port 80, noindex til). DNS dækkes af wildcard-recorden. Kør derefter
 `Deploy Admin` manuelt første gang.
 
+**Admin er altid bag Cloudflare Zero Trust (Access).** Det er permanent, ikke
+en midlertidig lås. Access-appen dækker `admin.storvify.com`, og kun vores
+egne mails slipper igennem (one-time PIN eller Google). Først derefter kommer
+admins eget login (mail og adgangskode) og api'ens rolletjek (`StaffGuard`).
+Api'en (`api.storvify.com`) er ikke bag Access, fordi appen også bruger den;
+dens `/admin`-ruter er beskyttet af rollen alene. Fjernes Access fra admin,
+er det en fejl.
+
 ### Opsætning af web og app (gøres af Marc, kræver login)
 
 **GitHub-secrets** (`Storvify/storvify` → Settings → Secrets → Actions). Ud over

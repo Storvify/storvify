@@ -337,7 +337,7 @@ function QuestionList({
             onChange({ ...filters, narrator: (event.target.value || undefined) as Narrator })
           }
           aria-label={t('editor.narrator')}
-          className="rounded-full bg-stone-50 px-3 py-2 text-sm ring-1 ring-stone-200 dark:bg-stone-950 dark:ring-stone-700"
+          className="select w-48 shrink-0 rounded-full"
         >
           <option value="">{t('questions.narratorAll')}</option>
           {NarratorSchema.options.map((option) => (
@@ -347,6 +347,8 @@ function QuestionList({
           ))}
         </select>
         <select
+          aria-label={t('translation.section')}
+          className="select w-48 shrink-0 rounded-full"
           value={filters.translation ?? ''}
           onChange={(event) =>
             onChange({
@@ -354,8 +356,6 @@ function QuestionList({
               translation: (event.target.value || undefined) as TranslationState,
             })
           }
-          aria-label={t('translation.section')}
-          className="rounded-full bg-stone-50 px-3 py-2 text-sm ring-1 ring-stone-200 dark:bg-stone-950 dark:ring-stone-700"
         >
           <option value="">{t('translation.filter')}</option>
           {(['missing', 'machine', 'stale', 'reviewed'] as const).map((state) => (

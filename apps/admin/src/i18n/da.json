@@ -119,5 +119,12 @@
   "login.email": "Mail",
   "login.password": "Adgangskode",
   "login.error": "Forkert mail eller adgangskode.",
-  "login.denied": "Den bruger har ikke adgang til admin."
+  "login.denied": "Den bruger har ikke adgang til admin.",
+  "login.heading": "Værkstedet bag bøgerne",
+  "login.lead": "Her passer vi spørgsmålsbanken og følger med i, hvordan Storvify går.",
+  "login.subtitle": "Kun for Storvify-teamet.",
+  "login.showPassword": "Vis adgangskode",
+  "login.hidePassword": "Skjul adgangskode",
+  "login.pending": "Logger ind …",
+  "login.protected": "Beskyttet af Cloudflare Access og en admin-rolle"
 }

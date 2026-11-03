@@ -195,7 +195,7 @@ export function QuestionEditor({
               id="question-category"
               value={category}
               onChange={(event) => setCategory(event.target.value as QuestionCategory)}
-              className={`${field} mt-2`}
+              className="select mt-2 w-full rounded-xl"
             >
               {QuestionCategorySchema.options.map((option) => (
                 <option key={option} value={option}>

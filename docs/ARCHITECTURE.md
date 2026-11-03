@@ -113,7 +113,8 @@ videre er tallene eksempeldata med et tydeligt mærkat, og `useMetrics` i
 `apps/admin/src/lib/metrics.ts` er det eneste sted, der skal skiftes til et
 api-kald. Admin har også spørgsmålsbanken (docs/BOOK_PIPELINE.md).
 
-Login i admin er mail og adgangskode, ikke Google. Kun brugere med en rolle
+Admin ligger altid bag Cloudflare Zero Trust (docs/DEPLOYMENT.md). Login i
+admin er mail og adgangskode, ikke Google. Kun brugere med en rolle
 kommer ind; andre logges ud igen. Api'en tjekker rollen igen:
 `app_metadata.role` i Supabase-tokenet (`StaffGuard`), og rollerne er `admin`
 og `developer` (`StaffRoleSchema` i `@storvify/shared`).

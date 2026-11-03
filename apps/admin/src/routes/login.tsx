@@ -2,21 +2,29 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import logoHvid from '../assets/logo-hvid.png';
 import logo from '../assets/logo.png';
+import {
+  AlertIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+  MailIcon,
+  ShieldIcon,
+} from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { isStaff, useSession } from '../lib/use-session';
 
-const field =
-  'mt-1.5 w-full rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-stone-200 focus:outline-none focus:ring-2 focus:ring-stone-900 dark:bg-stone-950 dark:ring-stone-700 dark:focus:ring-stone-100';
-
-// Login med mail og adgangskode, kun for os. Kun brugere med en StaffRole i
-// app_metadata kommer ind; andre logges ud igen med det samme. Api'en tjekker
-// rollen igen (StaffGuard), så dette er ikke det eneste lag.
+// Login med mail og adgangskode, kun for os. Siden ligger bag Cloudflare Access
+// (docs/DEPLOYMENT.md), og kun brugere med en StaffRole i app_metadata kommer
+// ind; andre logges ud igen med det samme. Api'en tjekker rollen igen.
+// På store skærme står et roligt panel med linjer som i en notesbog ved siden
+// af formularen; på mobil er det kun formularen.
 export function Login() {
   const session = useSession();
   const { t } = useI18n();
   const [error, setError] = useState<'login.error' | 'login.denied' | null>(null);
   const [pending, setPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (session && !isStaff(session)) {
@@ -41,55 +49,117 @@ export function Login() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-stone-50 px-4 dark:bg-stone-950">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-8 ring-1 ring-stone-900/5 dark:bg-stone-900 dark:ring-white/10">
-        <img src={logo} alt="" className="mb-6 h-8 dark:hidden" />
-        <img src={logoHvid} alt="" className="mb-6 hidden h-8 dark:block" />
-        <p className="text-sm text-stone-500 dark:text-stone-400">{t('brand')}</p>
-        <h1 className="mt-1 text-2xl font-semibold text-stone-900 dark:text-stone-50">
-          {t('login.title')}
-        </h1>
-        <form onSubmit={login} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="email" className="text-sm font-medium">
-              {t('login.email')}
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              required
-              className={field}
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="text-sm font-medium">
-              {t('login.password')}
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              className={field}
-            />
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {t(error)}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full rounded-full bg-stone-900 px-6 py-3 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
-          >
-            {t('login.button')}
-          </button>
-        </form>
-      </div>
+    <main className="grid min-h-dvh bg-base-100 text-base-content lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <section className="relative hidden flex-col justify-between overflow-hidden border-r border-base-300 bg-base-200 p-12 lg:flex">
+        {/* Linjerne som i en notesbog: bøgerne begynder som noter. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_31px,color-mix(in_oklab,var(--color-base-content)_7%,transparent)_31px,color-mix(in_oklab,var(--color-base-content)_7%,transparent)_32px)]"
+        />
+        <div className="relative">
+          <img src={logo} alt="Storvify" className="h-8 w-auto object-contain dark:hidden" />
+          <img
+            src={logoHvid}
+            alt="Storvify"
+            className="hidden h-8 w-auto object-contain dark:block"
+          />
+        </div>
+        <div className="relative max-w-md">
+          <h2 className="text-4xl font-semibold leading-tight tracking-tight">
+            {t('login.heading')}
+          </h2>
+          <p className="mt-4 text-lg leading-relaxed text-base-content/70">{t('login.lead')}</p>
+        </div>
+        <p className="relative flex items-center gap-2 text-sm text-base-content/60">
+          <ShieldIcon className="size-4" />
+          {t('login.protected')}
+        </p>
+      </section>
+
+      <section className="flex items-center justify-center px-4 py-12 sm:px-8">
+        <div className="w-full max-w-sm">
+          <img
+            src={logo}
+            alt="Storvify"
+            className="mb-10 h-7 w-auto object-contain lg:hidden dark:hidden"
+          />
+          <img
+            src={logoHvid}
+            alt="Storvify"
+            className="mb-10 hidden h-7 w-auto object-contain dark:block lg:dark:hidden"
+          />
+          <h1 className="text-3xl font-semibold tracking-tight">{t('login.title')}</h1>
+          <p className="mt-2 text-base-content/70">{t('login.subtitle')}</p>
+
+          <form onSubmit={login} className="mt-8">
+            <fieldset className="fieldset gap-4" disabled={pending}>
+              <div>
+                <label className="label mb-1.5 text-sm text-base-content" htmlFor="email">
+                  {t('login.email')}
+                </label>
+                <label className="input input-lg w-full">
+                  <MailIcon className="size-5 opacity-50" />
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    required
+                    autoFocus
+                    className="grow"
+                  />
+                </label>
+              </div>
+              <div>
+                <label className="label mb-1.5 text-sm text-base-content" htmlFor="password">
+                  {t('login.password')}
+                </label>
+                <label className="input input-lg w-full pr-1">
+                  <LockIcon className="size-5 opacity-50" />
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    className="grow"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((shown) => !shown)}
+                    aria-label={t(showPassword ? 'login.hidePassword' : 'login.showPassword')}
+                    aria-pressed={showPassword}
+                    className="btn btn-ghost btn-sm btn-circle"
+                  >
+                    {showPassword ? (
+                      <EyeOffIcon className="size-5" />
+                    ) : (
+                      <EyeIcon className="size-5" />
+                    )}
+                  </button>
+                </label>
+              </div>
+
+              {error && (
+                <div role="alert" className="alert alert-error alert-soft">
+                  <AlertIcon className="size-5 shrink-0" />
+                  <span>{t(error)}</span>
+                </div>
+              )}
+
+              <button type="submit" className="btn btn-neutral btn-lg btn-block mt-2">
+                {pending && <span className="loading loading-spinner loading-sm" />}
+                {t(pending ? 'login.pending' : 'login.button')}
+              </button>
+            </fieldset>
+          </form>
+
+          <p className="mt-10 flex items-center gap-2 text-sm text-base-content/60 lg:hidden">
+            <ShieldIcon className="size-4" />
+            {t('login.protected')}
+          </p>
+        </div>
+      </section>
     </main>
   );
 }

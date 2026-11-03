@@ -119,5 +119,12 @@
   "login.email": "Email",
   "login.password": "Password",
   "login.error": "Wrong email or password.",
-  "login.denied": "That user doesn't have access to admin."
+  "login.denied": "That user doesn't have access to admin.",
+  "login.heading": "The workshop behind the books",
+  "login.lead": "This is where we look after the question bank and keep an eye on how Storvify is doing.",
+  "login.subtitle": "For the Storvify team only.",
+  "login.showPassword": "Show password",
+  "login.hidePassword": "Hide password",
+  "login.pending": "Logging in …",
+  "login.protected": "Protected by Cloudflare Access and an admin role"
 }
