@@ -22,5 +22,10 @@ const env = {
 
 console.log(`\n  Landing  ${env.WEB_URL_DA}\n  App      ${env.APP_URL}\n  Admin    ${env.ADMIN_URL}\n  API      ${env.API_URL}\n`);
 
-const turbo = spawn('turbo', ['run', 'dev:host', '--filter=!@storvify/worker'], { env, stdio: 'inherit' });
+// På Windows er turbo en .cmd-fil, som kun kan startes gennem en shell.
+const turbo = spawn('turbo', ['run', 'dev:host', '--filter=!@storvify/worker'], {
+  env,
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+});
 turbo.on('exit', (code) => process.exit(code ?? 0));
