@@ -43,8 +43,8 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
   return (
     <div className="flex items-center gap-3 border-t border-base-300 py-[18px] md:gap-6 md:py-5">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[17px] font-bold leading-snug">{label}</span>
-        <span className="sv-muted text-[15px] leading-snug">{hint}</span>
+        <span className="text-17 font-bold leading-snug">{label}</span>
+        <span className="sv-muted text-15 leading-snug">{hint}</span>
       </div>
       {children}
     </div>
@@ -54,7 +54,7 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
 function RowButton({ label }: { label: 'settings.edit' | 'settings.add' | 'settings.change' }) {
   const { t } = useI18n();
   return (
-    <button type="button" className="btn h-11 shrink-0 border-base-300 bg-transparent px-5 text-[15px] font-bold">
+    <button type="button" className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-5 text-15 font-bold">
       {t(label)}
     </button>
   );
@@ -144,7 +144,7 @@ function LanguageRow({ userId }: { userId: string }) {
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-controls="sprogvalg"
-          className="btn h-11 border-base-300 bg-transparent px-5 text-[15px] font-bold"
+          className="btn h-auto min-h-11 border-base-300 bg-transparent px-5 text-15 font-bold"
         >
           {t('settings.change')}
         </button>
@@ -162,7 +162,7 @@ function LanguageRow({ userId }: { userId: string }) {
                   onClick={() => choose(option)}
                   disabled={update.isPending}
                   aria-pressed={option === locale}
-                  className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-[14px] px-3.5 text-left text-base font-medium hover:bg-base-200 focus-visible:bg-base-200 disabled:cursor-wait"
+                  className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[14px] px-3.5 text-left text-base font-medium hover:bg-base-200 focus-visible:bg-base-200 disabled:cursor-wait"
                 >
                   {t(`locale.${option}`)}
                   {option === locale && <CheckIcon className="ml-auto size-5" />}
@@ -177,9 +177,9 @@ function LanguageRow({ userId }: { userId: string }) {
 }
 
 const textSizes = [
-  { value: 'normal', label: 'settings.textNormal', size: 'text-[15px]' },
-  { value: 'large', label: 'settings.textLarge', size: 'text-[17px]' },
-  { value: 'xlarge', label: 'settings.textXl', size: 'text-[17px] md:text-[19px]' },
+  { value: 'normal', label: 'settings.textNormal', size: 'text-15' },
+  { value: 'large', label: 'settings.textLarge', size: 'text-17' },
+  { value: 'xlarge', label: 'settings.textXl', size: 'text-17 md:text-19' },
 ] as const;
 
 // Tekststørrelse og høj kontrast gemmes i profilen med det samme. DisplaySync
@@ -196,22 +196,22 @@ function DisplayRows({ name, userId }: { name: string; userId: string }) {
     <>
       <div className="flex flex-col gap-3 border-t border-base-300 py-[18px] md:flex-row md:items-center md:gap-6 md:py-5">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span id={`${name}-label`} className="text-[17px] font-bold leading-snug">
+          <span id={`${name}-label`} className="text-17 font-bold leading-snug">
             {t('settings.textSize')}
           </span>
-          <span className="sv-muted text-[15px] leading-snug">
+          <span className="sv-muted text-15 leading-snug">
             {failed('textSize') ? t('settings.saveError') : t('settings.textSizeHint')}
           </span>
         </div>
         <div
           role="radiogroup"
           aria-labelledby={`${name}-label`}
-          className="grid shrink-0 grid-cols-3 rounded-field border border-base-300 p-1 md:flex"
+          className="flex shrink-0 rounded-field border border-base-300 p-1"
         >
           {textSizes.map(({ value, label, size }) => (
             <label
               key={value}
-              className={`relative flex h-11 cursor-pointer items-center justify-center rounded-field font-medium has-checked:bg-primary has-checked:font-bold has-checked:text-primary-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary md:h-10 md:px-[18px] ${size}`}
+              className={`relative flex min-h-11 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-field px-2.5 font-medium md:flex-none has-checked:bg-primary has-checked:font-bold has-checked:text-primary-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary md:min-h-10 md:px-[18px] ${size}`}
             >
               <input
                 type="radio"
@@ -224,7 +224,7 @@ function DisplayRows({ name, userId }: { name: string; userId: string }) {
             </label>
           ))}
         </div>
-        <div aria-hidden className="rounded-[14px] bg-base-200 px-4 py-3.5 text-[17px] leading-normal md:hidden">
+        <div aria-hidden className="rounded-[14px] bg-base-200 px-4 py-3.5 text-17 leading-normal md:hidden">
           {t('settings.textPreview')}
         </div>
       </div>
@@ -256,7 +256,7 @@ export function Settings() {
     <>
       <div className="hidden flex-col gap-12 md:flex">
         <div className="flex flex-col gap-1.5">
-          <h1 className="sv-display text-[40px] leading-tight lg:text-5xl">{t('settings.title')}</h1>
+          <h1 className="sv-display text-40 leading-tight lg:text-5xl">{t('settings.title')}</h1>
           <p className="sv-muted text-lg">{t('settings.intro')}</p>
         </div>
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-16">
@@ -269,7 +269,7 @@ export function Settings() {
                 key={key}
                 href={`#${key}`}
                 aria-current={index === 0 ? 'true' : undefined}
-                className="flex h-11 items-center gap-2.5 rounded-field border border-base-300 px-[18px] text-base font-medium aria-[current]:bg-base-200 aria-[current]:font-bold lg:h-12 lg:gap-3.5 lg:rounded-[14px] lg:border-0 lg:px-4"
+                className="flex min-h-11 items-center gap-2.5 rounded-field border border-base-300 px-[18px] text-base font-medium aria-[current]:bg-base-200 aria-[current]:font-bold lg:min-h-12 lg:gap-3.5 lg:rounded-[14px] lg:border-0 lg:px-4"
               >
                 <Icon className="size-5" />
                 {t(`settings.${key}.title`)}
@@ -288,14 +288,14 @@ export function Settings() {
       </div>
 
       <div className="flex flex-col gap-6 md:hidden">
-        <h1 className="sv-display text-[34px] leading-tight">{t('settings.title')}</h1>
+        <h1 className="sv-display text-34 leading-tight">{t('settings.title')}</h1>
         <Link to="/settings/account" className="flex items-center gap-3.5 rounded-[20px] bg-base-200 p-4">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-[19px] font-bold text-secondary-content">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-19 font-bold text-secondary-content">
             {name ? initials(name) : <UserIcon className="size-7" />}
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-lg font-bold leading-snug">{name ?? session.user.email ?? t('account.guest')}</span>
-            <span className="sv-muted truncate text-[15px]">{t('settings.account.summary')}</span>
+            <span className="sv-muted truncate text-15">{t('settings.account.summary')}</span>
           </span>
           <ChevronRightIcon className="size-5 shrink-0" />
         </Link>
@@ -307,7 +307,7 @@ export function Settings() {
                 <TypeIcon className="size-5" />
               </span>
               <span className="flex flex-1 flex-col">
-                <span className="text-[17px] font-bold leading-snug">{t('settings.display.title')}</span>
+                <span className="text-17 font-bold leading-snug">{t('settings.display.title')}</span>
                 <span className="sv-muted text-sm">{t(`settings.display.summary.${textSize}`)}</span>
               </span>
               <ChevronRightIcon className="size-5" />
@@ -317,7 +317,7 @@ export function Settings() {
         <button
           type="button"
           onClick={() => supabase.auth.signOut()}
-          className="btn h-[52px] border-base-300 bg-transparent text-[17px] font-bold"
+          className="btn h-[52px] border-base-300 bg-transparent text-17 font-bold"
         >
           <LogOutIcon className="size-5" />
           {t('logout')}
@@ -338,7 +338,7 @@ export function SettingsDetail({ section }: { section: SectionKey }) {
         <Settings />
       </div>
       <div className="flex flex-col gap-5 md:hidden">
-        <Link to="/settings" className="-ml-1.5 -mt-3 flex h-11 items-center gap-1 self-start text-base font-bold">
+        <Link to="/settings" className="-ml-1.5 -mt-3 flex min-h-11 items-center gap-1 self-start text-base font-bold">
           <ChevronLeftIcon className="size-[22px]" />
           {t('settings.title')}
         </Link>
@@ -347,7 +347,7 @@ export function SettingsDetail({ section }: { section: SectionKey }) {
           <p className="sv-muted text-base">{t(`settings.${section}.description`)}</p>
         </div>
         <Card>{section === 'account' ? <AccountRows session={session} /> : <DisplayRows name="tekst-m" userId={session.user.id} />}</Card>
-        <p role="status" className="sv-muted flex items-center gap-2 self-center text-[15px]">
+        <p role="status" className="sv-muted flex items-center gap-2 self-center text-15">
           <CheckIcon className="size-[18px]" />
           {t('settings.autosave')}
         </p>

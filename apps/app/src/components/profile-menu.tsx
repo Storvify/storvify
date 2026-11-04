@@ -70,7 +70,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="profilmenu"
-        className={`flex size-11 cursor-pointer items-center justify-center rounded-full bg-secondary text-[15px] font-bold text-secondary-content ring-primary ring-offset-2 ring-offset-base-100 hover:ring-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-12 md:text-base ${open ? 'ring-2' : ''}`}
+        className={`flex size-11 cursor-pointer items-center justify-center rounded-full bg-secondary text-15 font-bold text-secondary-content ring-primary ring-offset-2 ring-offset-base-100 hover:ring-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-12 md:text-base ${open ? 'ring-2' : ''}`}
       >
         {name ? initials(name) : <UserIcon className="size-5" />}
       </button>
@@ -91,9 +91,9 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
             className="absolute right-0 top-full z-50 mt-3 hidden w-[360px] flex-col rounded-box border border-base-300 bg-base-100 p-2 text-base shadow-[0_16px_40px_rgba(69,6,42,0.14),0_2px_6px_rgba(69,6,42,0.06)] md:flex"
           >
             <div className="flex items-center gap-3.5 px-3.5 pb-[18px] pt-4">
-              <Avatar name={name} className="size-14 text-[19px]" />
+              <Avatar name={name} className="size-14 text-19" />
               <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="sv-display text-[19px] leading-tight tracking-normal">{heading}</span>
+                <span className="sv-display text-19 leading-tight tracking-normal">{heading}</span>
                 {subline && <span className="sv-muted truncate text-sm">{subline}</span>}
                 <Link to="/profile" className="text-sm font-bold underline underline-offset-[3px]">
                   {t('account.viewProfile')}
@@ -104,7 +104,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               <nav key={section.title} aria-label={t(section.title)} className="flex flex-col border-t border-base-300 py-2">
                 <span className="sv-eyebrow px-3.5 pb-1 pt-1.5 text-xs">{t(section.title)}</span>
                 {section.links.map(({ to, label, icon: Icon }) => (
-                  <Link key={to} to={to} className="flex h-12 items-center gap-3.5 rounded-[14px] px-3.5 font-medium hover:bg-base-200 focus-visible:bg-base-200">
+                  <Link key={to} to={to} className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 font-medium hover:bg-base-200 focus-visible:bg-base-200">
                     <Icon className="size-5" />
                     {t(label)}
                   </Link>
@@ -115,7 +115,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               <button
                 type="button"
                 onClick={logout}
-                className="flex h-12 w-full cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200"
+                className="flex min-h-12 w-full cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200"
               >
                 <LogOutIcon className="size-5" />
                 {t('logout')}
@@ -134,18 +134,18 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               role="dialog"
               aria-modal="true"
               aria-labelledby="sheet-navn"
-              className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[28px] bg-base-100 px-4 pb-6 pt-2.5 text-[17px] shadow-[0_-8px_32px_rgba(43,2,25,0.18)]"
+              className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[28px] bg-base-100 px-4 pb-6 pt-2.5 text-17 shadow-[0_-8px_32px_rgba(43,2,25,0.18)]"
             >
               <span aria-hidden className="mb-3.5 h-[5px] w-10 self-center rounded-full bg-base-300" />
               <div className="flex items-center gap-3.5 px-1 pb-[18px] pt-1">
-                <Avatar name={name} className="size-14 text-[19px]" />
+                <Avatar name={name} className="size-14 text-19" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span id="sheet-navn" className="sv-display text-xl leading-tight tracking-normal">
                     {heading}
                   </span>
-                  {subline && <span className="sv-muted truncate text-[15px]">{subline}</span>}
+                  {subline && <span className="sv-muted truncate text-15">{subline}</span>}
                 </div>
-                <Link to="/profile" className="btn h-11 shrink-0 border-base-300 bg-transparent px-4 text-[15px] font-bold">
+                <Link to="/profile" className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-4 text-15 font-bold">
                   {t('account.viewProfileShort')}
                 </Link>
               </div>
@@ -153,7 +153,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
                 <nav key={section.title} aria-label={t(section.title)} className="flex flex-col border-t border-base-300 py-2">
                   <span className="sv-eyebrow px-1 pb-0.5 pt-1.5 text-xs">{t(section.title)}</span>
                   {section.links.map(({ to, label, icon: Icon }) => (
-                    <Link key={to} to={to} className="flex h-14 items-center gap-4 px-1 font-medium">
+                    <Link key={to} to={to} className="flex min-h-14 items-center gap-4 px-1 font-medium">
                       <Icon className="size-[22px]" />
                       {t(label)}
                       <ChevronRightIcon className="ml-auto size-5 opacity-60" />
@@ -162,7 +162,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
                 </nav>
               ))}
               <div className="border-t border-base-300 pt-2">
-                <button type="button" onClick={logout} className="flex h-14 w-full items-center gap-4 px-1 text-left font-medium">
+                <button type="button" onClick={logout} className="flex min-h-14 w-full items-center gap-4 px-1 text-left font-medium">
                   <LogOutIcon className="size-[22px]" />
                   {t('logout')}
                 </button>
@@ -170,7 +170,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="btn mt-3 h-[52px] border-base-300 bg-transparent text-[17px] font-bold"
+                className="btn mt-3 h-[52px] border-base-300 bg-transparent text-17 font-bold"
               >
                 {t('account.close')}
               </button>

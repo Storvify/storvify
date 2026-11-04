@@ -54,7 +54,7 @@ export function Library() {
   });
 
   return (
-    <div className="flex flex-1 flex-col gap-7 text-[17px] leading-relaxed md:gap-10 md:text-lg">
+    <div className="flex flex-1 flex-col gap-7 text-17 leading-relaxed md:gap-10 md:text-lg">
       <section className="flex items-center gap-4">
         {name && (
           <div className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-xl font-bold text-secondary-content md:flex">
@@ -62,10 +62,10 @@ export function Library() {
           </div>
         )}
         <div className="flex flex-col">
-          <h1 className="sv-display text-[28px] leading-tight md:text-4xl">
+          <h1 className="sv-display text-28 leading-tight md:text-4xl">
             {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}
           </h1>
-          <p className="sv-muted text-[15px] md:text-base">{bookCount}</p>
+          <p className="sv-muted text-15 md:text-base">{bookCount}</p>
         </div>
       </section>
 
@@ -77,15 +77,15 @@ export function Library() {
           <div className="flex flex-col gap-3 md:gap-4">
             <span className="sv-eyebrow">{t('continue.eyebrow')}</span>
             <div className="flex flex-col gap-0.5">
-              <h2 id="fortsaet" className="text-[22px] font-bold leading-tight md:text-[28px]">
+              <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
                 {current.title}
               </h2>
-              <p className="text-[15px] text-primary-content/80 md:text-lg">
+              <p className="text-15 text-primary-content/80 md:text-lg">
                 {t('continue.lastActive', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
             <div className="flex flex-col gap-2">
-              <div className="flex justify-between text-[15px] text-primary-content/80 md:text-base">
+              <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
                 <span>
                   {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
                 </span>
@@ -123,7 +123,7 @@ export function Library() {
           <div className="flex">
             <Link
               to={bookLink(current)}
-              className="btn h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
+              className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
             >
               <MicIcon className="size-5" />
               {t('continue.button')}
@@ -134,10 +134,10 @@ export function Library() {
 
       <section aria-labelledby="boeger" className="flex flex-col gap-[18px] md:gap-6">
         <div className="flex items-baseline justify-between">
-          <h2 id="boeger" className="text-[22px] font-bold leading-tight md:text-[28px]">
+          <h2 id="boeger" className="text-22 font-bold leading-tight md:text-28">
             {t('books.title')}
           </h2>
-          <span className="sv-muted text-[15px]">{bookCount}</span>
+          <span className="sv-muted text-15">{bookCount}</span>
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
           {books.map((book, index) => {
@@ -148,6 +148,7 @@ export function Library() {
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
                   >
+                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen. */}
                     <span className="sv-display text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
                     <span className="flex gap-[3px]" aria-hidden>
                       {cover.dots.map((dot) => (
@@ -158,7 +159,7 @@ export function Library() {
                 </div>
                 <div className="flex flex-col gap-0.5 md:gap-1">
                   <span className="text-base font-bold leading-snug md:text-lg">{book.title}</span>
-                  <span className={`badge mt-1.5 self-start text-[13px] font-medium ${statusBadge[book.status]}`}>
+                  <span className={`badge mt-1.5 self-start text-13 font-medium ${statusBadge[book.status]}`}>
                     {book.status === 'interviewing' &&<MicIcon className="size-3.5" />}
                     {t(`status.${book.status}`)}
                   </span>
@@ -171,9 +172,9 @@ export function Library() {
               <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
                 <PlusIcon className="size-[22px] md:size-6" />
               </span>
-              <span className="text-base font-bold leading-snug md:text-[17px]">{t('books.new')}</span>
+              <span className="text-base font-bold leading-snug md:text-17">{t('books.new')}</span>
             </div>
-            <span className="sv-muted hidden text-[15px] md:block">{t('books.newHint')}</span>
+            <span className="sv-muted hidden text-15 md:block">{t('books.newHint')}</span>
           </Link>
         </div>
       </section>
@@ -183,12 +184,12 @@ export function Library() {
         className="flex flex-col gap-4 rounded-box bg-base-200 p-6 md:-mx-6 md:-mb-16 md:mt-auto md:flex-row md:items-center md:gap-10 md:rounded-none md:px-6 md:py-14 lg:-mx-12 lg:px-12 xl:-mx-24 xl:px-24"
       >
         <div className="flex max-w-[640px] flex-col gap-1 md:gap-1.5">
-          <h2 id="gave" className="text-[21px] font-bold leading-tight md:text-[26px]">
+          <h2 id="gave" className="text-21 font-bold leading-tight md:text-26">
             {t('gift.title')}
           </h2>
           <p className="sv-muted text-base md:text-lg">{t('gift.text')}</p>
         </div>
-        <Link to="/gifts" className="btn btn-secondary h-[52px] shrink-0 px-7 text-[17px] font-bold md:ml-auto md:h-14">
+        <Link to="/gifts" className="btn btn-secondary h-auto min-h-[52px] shrink-0 px-7 text-17 font-bold md:ml-auto md:min-h-14">
           <GiftIcon className="size-5" />
           {t('gift.button')}
         </Link>

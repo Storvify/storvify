@@ -53,7 +53,7 @@ export function AppLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
-            <Link to="/books/create" className="btn btn-primary hidden h-12 px-[22px] text-base md:inline-flex">
+            <Link to="/books/create" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
               <PlusIcon className="size-5" />
               {t('newBook')}
             </Link>
@@ -74,7 +74,7 @@ export function AppLayout() {
           <NavLink
             key={to}
             to={to}
-            className="flex flex-col text-base-content/72 items-center justify-center gap-0.5 text-[13px] font-medium aria-[current=page]:font-bold aria-[current=page]:text-base-content"
+            className="flex flex-col text-base-content/72 items-center justify-center gap-0.5 text-13 font-medium aria-[current=page]:font-bold aria-[current=page]:text-base-content"
           >
             <Icon className="size-6" />
             {t(label)}

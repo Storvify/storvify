@@ -5,7 +5,7 @@ export function PlaceholderPage({ title }: { title: Parameters<ReturnType<typeof
   const { t } = useI18n();
   return (
     <section className="flex flex-col gap-2">
-      <h1 className="sv-display text-[34px] leading-tight md:text-5xl">{t(title)}</h1>
+      <h1 className="sv-display text-34 leading-tight md:text-5xl">{t(title)}</h1>
       <p className="sv-muted">{t('soon')}</p>
     </section>
   );
