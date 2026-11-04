@@ -54,30 +54,30 @@ export function Library() {
   });
 
   return (
-    <div className="flex flex-1 flex-col gap-9 text-[17px] leading-relaxed md:gap-14 md:text-lg">
-      <section className="flex items-center gap-8">
+    <div className="flex flex-1 flex-col gap-7 text-[17px] leading-relaxed md:gap-10 md:text-lg">
+      <section className="flex items-center gap-4">
         {name && (
-          <div className="hidden size-28 shrink-0 items-center justify-center rounded-full bg-secondary text-[38px] font-bold text-secondary-content md:flex">
+          <div className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-xl font-bold text-secondary-content md:flex">
             {initials(name)}
           </div>
         )}
-        <div className="flex flex-col gap-1 md:gap-1.5">
-          <h1 className="sv-display text-[34px] leading-tight md:text-5xl">
+        <div className="flex flex-col">
+          <h1 className="sv-display text-[28px] leading-tight md:text-4xl">
             {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}
           </h1>
-          <p className="text-base md:text-lg">{bookCount}</p>
+          <p className="sv-muted text-[15px] md:text-base">{bookCount}</p>
         </div>
       </section>
 
       {current && (
         <section
           aria-labelledby="fortsaet"
-          className="grid gap-5 rounded-box bg-primary p-6 text-primary-content md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-x-14 md:px-14 md:py-12"
+          className="grid gap-4 rounded-box bg-primary p-5 text-primary-content md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] md:gap-x-10 md:gap-y-5 md:px-10 md:py-8"
         >
-          <div className="flex flex-col gap-4 md:gap-5">
+          <div className="flex flex-col gap-3 md:gap-4">
             <span className="sv-eyebrow">{t('continue.eyebrow')}</span>
-            <div className="flex flex-col gap-0.5 md:gap-1.5">
-              <h2 id="fortsaet" className="text-2xl font-bold leading-tight md:text-[34px]">
+            <div className="flex flex-col gap-0.5">
+              <h2 id="fortsaet" className="text-[22px] font-bold leading-tight md:text-[28px]">
                 {current.title}
               </h2>
               <p className="text-[15px] text-primary-content/80 md:text-lg">
@@ -99,7 +99,7 @@ export function Library() {
               />
             </div>
           </div>
-          <div className="relative flex h-28 items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-[260px]">
+          <div className="relative flex h-20 items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-auto md:min-h-36">
             <svg
               viewBox="0 0 520 260"
               preserveAspectRatio="none"
@@ -115,15 +115,15 @@ export function Library() {
             <Link
               to={bookLink(current)}
               aria-label={t('continue.record')}
-              className="relative box-content flex size-20 items-center justify-center rounded-full border-8 border-primary bg-accent text-accent-content md:size-28 md:border-[10px]"
+              className="relative box-content flex size-14 items-center justify-center rounded-full border-[6px] border-primary bg-accent text-accent-content md:size-20 md:border-8"
             >
-              <MicIcon className="size-8 md:size-10" />
+              <MicIcon className="size-6 md:size-8" />
             </Link>
           </div>
           <div className="flex">
             <Link
               to={bookLink(current)}
-              className="btn h-[52px] w-full border-0 bg-primary-content px-7 text-[17px] font-bold text-primary md:h-14 md:w-auto"
+              className="btn h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
             >
               <MicIcon className="size-5" />
               {t('continue.button')}

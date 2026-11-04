@@ -58,7 +58,7 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-28 pt-7 md:px-6 md:pb-16 md:pt-16 lg:px-12 xl:px-24">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-28 pt-6 md:px-6 md:pb-16 md:pt-10 lg:px-12 xl:px-24">
         <Outlet context={session} />
       </main>
 
