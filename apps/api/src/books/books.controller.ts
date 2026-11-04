@@ -6,15 +6,18 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   CreateBookSchema,
+  LocaleSchema,
   SaveSetupStepSchema,
   type Book,
   type BookSetup,
   type BookStory,
   type CreateBook,
+  type Locale,
   type SaveSetupStep,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
@@ -45,8 +48,12 @@ export class BooksController {
   }
 
   @Get(':id/story')
-  getStory(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookStory> {
-    return this.books.getStory(userId, id);
+  getStory(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
+  ): Promise<BookStory> {
+    return this.books.getStory(userId, id, locale);
   }
 
   @Get(':id/setup')

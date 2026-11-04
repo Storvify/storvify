@@ -73,9 +73,12 @@ export function useBookSetup(id: string) {
   return useQuery({ queryKey: queryKeys.books.setup(id), queryFn: () => api.books.setup(id) });
 }
 
-export function useBookStory(id: string) {
+export function useBookStory(id: string, locale: Locale) {
   const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.books.story(id), queryFn: () => api.books.story(id) });
+  return useQuery({
+    queryKey: queryKeys.books.story(id, locale),
+    queryFn: () => api.books.story(id, locale),
+  });
 }
 
 // Bogens detaljer, svar og listen genhentes, så overblikket viser det nye trin.
