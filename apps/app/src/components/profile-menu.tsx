@@ -34,11 +34,14 @@ function Avatar({ name, className }: { name: string | null; className: string })
 // Dropdown fra md og op, bottom sheet på mobil. Lukker ved klik udenfor, Escape og sideskift.
 export function ProfileMenu({ name, email }: { name: string | null; email: string | null }) {
   const { t } = useI18n();
-  const { pathname } = useLocation();
-  // Menuen hører til den side, den blev åbnet på, så den lukker selv ved sideskift.
+  const { key } = useLocation();
+  // Menuen hører til den navigation, den blev åbnet i. Ved enhver navigation
+  // (også tilbage-knappen) nulstilles den, så den ikke åbner igen, når man
+  // vender tilbage til siden.
   const [openOn, setOpenOn] = useState<string | null>(null);
-  const open = openOn === pathname;
-  const setOpen = (value: boolean) => setOpenOn(value ? pathname : null);
+  if (openOn !== null && openOn !== key) setOpenOn(null);
+  const open = openOn === key;
+  const setOpen = (value: boolean) => setOpenOn(value ? key : null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
