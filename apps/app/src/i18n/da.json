@@ -103,7 +103,6 @@
   "settings.password": "Adgangskode",
   "settings.passwordHint": "Eller log ind med et link på email",
   "settings.language": "Sprog",
-  "settings.languageValue": "Dansk",
   "settings.display.title": "Visning",
   "settings.display.description": "Gør det nemt at læse og se.",
   "settings.display.summary": "Normal tekst",
@@ -236,5 +235,8 @@
   "interview.done": "Du har fortalt om alle emner",
   "interview.doneLead": "Godt gået. Vi viser dig, hvad der sker nu, i Din historie.",
   "interview.toStory": "Til Din historie",
-  "interview.howItWorks": "Sådan virker det"
+  "interview.howItWorks": "Sådan virker det",
+  "locale.da": "Dansk",
+  "locale.en": "English",
+  "settings.languageError": "Vi kunne ikke skifte sprog lige nu. Prøv igen om lidt."
 }

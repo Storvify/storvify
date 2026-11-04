@@ -4,6 +4,7 @@ import type { User } from '@supabase/supabase-js';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { AuthShell, FormError } from '../components/auth-shell';
+import { LocaleSync } from '../components/locale-sync';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/use-session';
@@ -77,6 +78,7 @@ function WelcomeForm({ user }: { user: User }) {
         </>
       }
     >
+      <LocaleSync userId={userId} />
       <h1 className="sv-display text-4xl lg:text-3xl 2xl:text-4xl">{t('welcome.title')}</h1>
       <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('welcome.lead')}</p>
 

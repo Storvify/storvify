@@ -29,6 +29,10 @@ export const UpdateProfileSchema = z.object({
 });
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
+/** Sproget styrer appen, når brugeren er logget ind (profiles.locale). */
+export const UpdateLocaleSchema = z.object({ locale: LocaleSchema });
+export type UpdateLocale = z.infer<typeof UpdateLocaleSchema>;
+
 /** Navn og fødselsdag skal udfyldes, før brugeren kommer videre i appen. */
 export function isProfileComplete(profile: Profile): boolean {
   return profile.name !== null && profile.birthDate !== null;

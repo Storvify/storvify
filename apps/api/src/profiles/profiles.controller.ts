@@ -1,5 +1,11 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
-import { UpdateProfileSchema, type Profile, type UpdateProfile } from '@storvify/shared';
+import {
+  UpdateLocaleSchema,
+  UpdateProfileSchema,
+  type Profile,
+  type UpdateLocale,
+  type UpdateProfile,
+} from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ProfilesService } from './profiles.service';
@@ -18,6 +24,14 @@ export class ProfilesController {
   update(
     @UserId() userId: string,
     @Body(new ZodValidationPipe(UpdateProfileSchema)) input: UpdateProfile,
+  ): Promise<Profile> {
+    return this.profiles.update(userId, input);
+  }
+
+  @Patch('locale')
+  updateLocale(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(UpdateLocaleSchema)) input: UpdateLocale,
   ): Promise<Profile> {
     return this.profiles.update(userId, input);
   }

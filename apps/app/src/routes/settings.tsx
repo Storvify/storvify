@@ -1,12 +1,14 @@
+import { useUpdateLocale } from '@storvify/api-client';
+import { LocaleSchema, type Locale } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
-import type { ComponentType, ReactNode, SVGProps } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LogOutIcon, TypeIcon, UserIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { initials, useDisplayName } from '../lib/user';
 
-// Kun design indtil videre: knapper og kontakter gør ingenting endnu.
+// Kun Sprog virker indtil videre. De øvrige knapper og kontakter er design.
 
 type SectionKey = 'account' | 'display';
 
@@ -96,10 +98,79 @@ function AccountRows({ session }: { session: Session }) {
       <Row label={t('settings.password')} hint={t('settings.passwordHint')}>
         <RowButton label="settings.change" />
       </Row>
-      <Row label={t('settings.language')} hint={t('settings.languageValue')}>
-        <RowButton label="settings.change" />
-      </Row>
+      <LanguageRow userId={session.user.id} />
     </>
+  );
+}
+
+// Sproget gemmes i profilen. LocaleSync i layoutet skifter appen, når profilen er gemt.
+function LanguageRow({ userId }: { userId: string }) {
+  const { t, locale } = useI18n();
+  const update = useUpdateLocale(userId);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  function choose(next: Locale) {
+    if (next === locale) return setOpen(false);
+    update.mutate({ locale: next }, { onSuccess: () => setOpen(false) });
+  }
+
+  return (
+    <Row
+      label={t('settings.language')}
+      hint={update.isError ? t('settings.languageError') : t(`locale.${locale}`)}
+    >
+      <div ref={ref} className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls="sprogvalg"
+          className="btn h-11 border-base-300 bg-transparent px-5 text-[15px] font-bold"
+        >
+          {t('settings.change')}
+        </button>
+        {open && (
+          <ul
+            id="sprogvalg"
+            aria-label={t('settings.language')}
+            className="absolute right-0 top-full z-20 mt-2 flex w-48 flex-col rounded-box border border-base-300 bg-base-100 p-2 shadow-[0_16px_40px_rgba(69,6,42,0.14),0_2px_6px_rgba(69,6,42,0.06)]"
+          >
+            {LocaleSchema.options.map((option) => (
+              <li key={option}>
+                <button
+                  type="button"
+                  lang={option}
+                  onClick={() => choose(option)}
+                  disabled={update.isPending}
+                  aria-pressed={option === locale}
+                  className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-[14px] px-3.5 text-left text-base font-medium hover:bg-base-200 focus-visible:bg-base-200 disabled:cursor-wait"
+                >
+                  {t(`locale.${option}`)}
+                  {option === locale && <CheckIcon className="ml-auto size-5" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Row>
   );
 }
 

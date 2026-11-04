@@ -4,6 +4,7 @@ import type {
   CreateQuestion,
   Locale,
   SaveSetupStep,
+  UpdateLocale,
   UpdateProfile,
   UpdateQuestion,
   UpdateTranslation,
@@ -45,6 +46,15 @@ export function useUpdateProfile(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateProfile) => api.me.update(input),
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
+export function useUpdateLocale(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateLocale) => api.me.updateLocale(input),
     onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
   });
 }

@@ -103,7 +103,6 @@
   "settings.password": "Password",
   "settings.passwordHint": "Or log in with a link sent by email",
   "settings.language": "Language",
-  "settings.languageValue": "English",
   "settings.display.title": "Display",
   "settings.display.description": "Make things easy to read and see.",
   "settings.display.summary": "Normal text",
@@ -236,5 +235,8 @@
   "interview.done": "You've told about every topic",
   "interview.doneLead": "Well done. We'll show you what happens next in Your story.",
   "interview.toStory": "To Your story",
-  "interview.howItWorks": "How it works"
+  "interview.howItWorks": "How it works",
+  "locale.da": "Dansk",
+  "locale.en": "English",
+  "settings.languageError": "We couldn't change the language right now. Try again in a moment."
 }

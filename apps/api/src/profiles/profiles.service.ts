@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { profiles, type Db } from '@storvify/db';
-import type { Profile, UpdateProfile } from '@storvify/shared';
+import type { Profile, UpdateLocale, UpdateProfile } from '@storvify/shared';
 import { eq } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
@@ -23,7 +23,7 @@ export class ProfilesService {
     return profile;
   }
 
-  async update(userId: string, input: UpdateProfile): Promise<Profile> {
+  async update(userId: string, input: UpdateProfile | UpdateLocale): Promise<Profile> {
     const [profile] = await this.db
       .update(profiles)
       .set(input)

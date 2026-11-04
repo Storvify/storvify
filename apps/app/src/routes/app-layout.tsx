@@ -3,6 +3,7 @@ import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import logo from '../assets/logo.png';
 import { BookOpenIcon, GiftIcon, PlusIcon, UserIcon } from '../components/icons';
+import { LocaleSync } from '../components/locale-sync';
 import { ProfileMenu } from '../components/profile-menu';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
@@ -32,6 +33,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
+      <LocaleSync userId={session.user.id} />
       <header className="border-b border-base-300">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
           <Link to="/" className="shrink-0">
