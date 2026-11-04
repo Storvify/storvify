@@ -1,10 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { legal, type LegalDoc } from '../i18n/legal';
+import { legal, legalSlugs, type LegalDoc, type Locale } from '@storvify/shared';
+import { ENV } from 'varlock/env';
+
+// Siden på landingen med samme tekst, på brugerens sprog.
+export function legalPageUrl(locale: Locale, doc: LegalDoc) {
+  const landing = locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA;
+  return `${landing}/${legalSlugs[locale][doc]}`;
+}
 
 // Privatliv eller vilkår oven på login og opret konto. På smalle skærme
 // fylder den hele skærmen; ellers dækker et hvidt lag hele siden, også billedet. Lukkes med krydset, Escape eller et klik
-// udenfor, og fokus går tilbage til knappen, der åbnede den.
+// udenfor, og fokus går tilbage til knappen, der åbnede den. "Se hele siden"
+// åbner landingens side i en ny fane, så man ikke mister det, man var i gang med.
 export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => void }) {
   const { locale, t } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -72,8 +80,16 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
           ))}
         </div>
 
-        <footer className="border-t border-base-300 px-6 py-4 sm:px-8">
-          <button type="button" className="btn btn-primary w-full" onClick={onClose}>
+        <footer className="flex flex-col-reverse gap-2 border-t border-base-300 px-6 py-4 sm:flex-row sm:px-8">
+          <a
+            href={legalPageUrl(locale, doc)}
+            target="_blank"
+            rel="noopener"
+            className="btn btn-ghost border-base-300 sm:flex-1"
+          >
+            {t('legal.fullPage')}
+          </a>
+          <button type="button" className="btn btn-primary sm:flex-1" onClick={onClose}>
             {t('legal.done')}
           </button>
         </footer>

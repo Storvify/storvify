@@ -130,6 +130,15 @@ export const content = {
       contact: 'Kontakt',
       otherLanguage: 'English',
     },
+    legal: {
+      back: 'Til forsiden',
+      highlights: {
+        privacy: ['Efter GDPR', 'Data opbevares i EU', 'Ingen sporing eller annoncer', 'Du kan få alt slettet'],
+        terms: ['Din historie er din', 'Stemme kun med samtykke', 'Stop, når du vil', 'Dansk ret gælder'],
+      },
+      question: 'Har du spørgsmål? Vi svarer gerne.',
+      write: 'Skriv til os',
+    },
   },
   en: {
     title: 'Storvify – Preserve life stories as books and audiobooks',
@@ -252,6 +261,15 @@ export const content = {
       terms: 'Terms',
       contact: 'Contact',
       otherLanguage: 'Dansk',
+    },
+    legal: {
+      back: 'Back to the front page',
+      highlights: {
+        privacy: ['GDPR compliant', 'Data stored in the EU', 'No tracking or ads', 'Have everything deleted'],
+        terms: ['Your story is yours', 'Voice only with consent', 'Stop whenever you like', 'Danish law applies'],
+      },
+      question: 'Any questions? We are happy to help.',
+      write: 'Write to us',
     },
   },
 } satisfies Record<Locale, unknown>;

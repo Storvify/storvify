@@ -24,7 +24,7 @@ login / opret konto
   → /books/:id/setup/voice   opsætning, trin 2: stemme
   → /books/:id/story    storyflowet: "Din historie"
   → /books/:id/interview     interviewet i fuld skærm (kun UI endnu)
-       ?guide=1-3       mini-guiden som modal oven på (kun før første svar)
+       ?guide=1-3       mini-guiden som modal oven på (første gang, eller via ?-knappen)
 ```
 
 - **`/welcome`** ligger i samme ramme som login (`AuthShell`), så den føles som
@@ -47,9 +47,9 @@ login / opret konto
   stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (sådan
   fortæller du, gør dig klar, tag den tid du har brug for): i midten på desktop, som et ark fra
   bunden på mobil. Trinnet står i URL'en (`?guide=1-3`), så den holder ved en
-  genindlæsning. "Spring over" og "Start interviewet" lukker den, og
-  "Sådan virker det" under spørgsmålet åbner den igen. Der gemmes intet om, at
-  guiden er set; den viser sig igen, så længe bogen ikke har svar.
+  genindlæsning. "Spring over", "Start interviewet" og luk lukker den og
+  gemmer i `localStorage`, at den er set, så den ikke åbner af sig selv igen på
+  den enhed. Hjælpeknappen (?) øverst til højre i interviewet åbner den igen.
 - **Interviewet** er i fuld skærm uden header ligesom opsætningen: ét emne ad
   gangen, spørgsmålet stort, en stor optageknap fast nederst og "Skriv i
   stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Indtil

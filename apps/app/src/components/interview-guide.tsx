@@ -10,11 +10,31 @@ const STEPS = [
   { key: 'guide.3', image: '/guide/86d622a0-8872-4b57-a0cd-820f3d5a2684.png' },
 ] as const;
 
+const SEEN_KEY = 'storvify.guideSeen';
+
+// Er guiden lukket én gang på denne enhed, åbner den ikke af sig selv igen.
+// Lageret kan være spærret (privat vindue); så vises den som før.
+export function guideSeen() {
+  try {
+    return localStorage.getItem(SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markGuideSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    // Intet gemt; guiden kan åbne igen næste gang.
+  }
+}
+
 // Mini-guiden oven på interviewet, første gang man skal fortælle med stemmen
 // (docs/STORY_FLOW.md). Trinnet står i URL'en (?guide=1-3), så den holder ved en
 // genindlæsning. Alle skift erstatter posten i historikken, så tilbage fra
-// interviewet altid lander på storyflowet. "Spring over" og "Start interviewet"
-// lukker den, og man står klar ved første spørgsmål.
+// interviewet altid lander på storyflowet. "Spring over", "Start interviewet" og
+// luk markerer den som set, og man står klar ved første spørgsmål.
 export function InterviewGuide() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -34,6 +54,7 @@ export function InterviewGuide() {
   }
   // Ikke navigate(-1): åbnes siden direkte med ?guide=2, ville den forlade siden.
   function close() {
+    markGuideSeen();
     setParams({}, { replace: true });
   }
   const current = STEPS[Math.min(Math.max(step, 1), STEPS.length) - 1] ?? STEPS[0];

@@ -2,14 +2,14 @@ import { useBook, useBookStory } from '@storvify/api-client';
 import type { BookStory } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
-import { CheckIcon, MicIcon, SquareIcon, XIcon } from '../components/icons';
-import { InterviewGuide } from '../components/interview-guide';
+import { CheckIcon, HelpIcon, MicIcon, SquareIcon, XIcon } from '../components/icons';
+import { guideSeen, InterviewGuide } from '../components/interview-guide';
 import { useI18n } from '../i18n/i18n';
 
 // Interviewet i fuld skærm uden header, ligesom opsætningen (docs/STORY_FLOW.md).
 // Ét emne ad gangen: spørgsmålet stort, optageknappen fast nederst og "Skriv i
-// stedet" som andet valg. Før første svar åbner mini-guiden oven på skærmen,
-// og "Sådan virker det" åbner den igen. Fase 1 er kun UI: der optages og gemmes intet endnu,
+// stedet" som andet valg. Første gang åbner mini-guiden oven på skærmen,
+// og hjælpeknappen øverst åbner den igen. Fase 1 er kun UI: der optages og gemmes intet endnu,
 // spørgsmålet er bygget af emnets titel, og "Gem svar" går blot videre til næste
 // emne. Lyd, svar og AI-spørgsmål kommer i de næste faser.
 export function Interview() {
@@ -53,12 +53,12 @@ function InterviewScreen({
     return () => clearInterval(timer);
   }, [recording]);
 
-  // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar).
-  // Kun én gang pr. besøg: setParams skifter identitet ved hvert skift i URL'en,
-  // så uden markeringen ville guiden åbne igen, lige efter den er lukket.
+  // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar og
+  // aldrig lukket på denne enhed). Ref'en holder den til én gang pr. besøg:
+  // setParams skifter identitet ved hvert skift i URL'en.
   const guideShown = useRef(false);
   useEffect(() => {
-    if (guideShown.current || answerCount > 0) return;
+    if (guideShown.current || answerCount > 0 || guideSeen()) return;
     guideShown.current = true;
     setParams({ guide: '1' }, { replace: true });
   }, [answerCount, setParams]);
@@ -104,6 +104,15 @@ function InterviewScreen({
               />
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setParams({ guide: '1' }, { replace: true })}
+            aria-label={t('interview.howItWorks')}
+            title={t('interview.howItWorks')}
+            className="btn btn-ghost btn-circle -mr-2 sv-muted"
+          >
+            <HelpIcon className="size-6" />
+          </button>
         </div>
 
         {topic ? (
@@ -115,13 +124,6 @@ function InterviewScreen({
               {t('interview.question', { topic: lowerFirst(topic.title) })}
             </h1>
             <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('interview.lead')}</p>
-            <button
-              type="button"
-              onClick={() => setParams({ guide: '1' }, { replace: true })}
-              className="link link-hover mt-3 self-start text-[15px] sv-muted"
-            >
-              {t('interview.howItWorks')}
-            </button>
 
             {mode === 'text' && (
               <fieldset className="fieldset mt-8">

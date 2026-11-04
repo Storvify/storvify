@@ -11,3 +11,4 @@ export * from './health';
 export * from './queues';
 export * from './question';
 export * from './role';
+export * from './legal';

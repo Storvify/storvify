@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ENV } from 'varlock/env';
 import logo from '../assets/logo.png';
 import { useI18n } from '../i18n/i18n';
-import type { LegalDoc } from '../i18n/legal';
+import type { LegalDoc } from '@storvify/shared';
 import { LegalModal } from './legal-modal';
 
 // Rammen om login, opret konto og kodetrinnet. På mobil står formularen

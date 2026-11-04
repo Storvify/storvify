@@ -1,4 +1,4 @@
-import { LocaleSchema } from '@storvify/shared';
+import { CONTACT_EMAIL, legalSlugs, LocaleSchema } from '@storvify/shared';
 import { AccountLink } from '@/components/account-link';
 import {
   BookIcon,
@@ -368,13 +368,13 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         >
           <span>{t.footer.copyright}</span>
           <nav aria-label={t.footer.label} className="flex flex-wrap gap-x-6 gap-y-2">
-            <a href="#" className="link-hover">
+            <a href={`${siteUrl[locale]}/${legalSlugs[locale].privacy}`} className="link-hover">
               {t.footer.privacy}
             </a>
-            <a href="#" className="link-hover">
+            <a href={`${siteUrl[locale]}/${legalSlugs[locale].terms}`} className="link-hover">
               {t.footer.terms}
             </a>
-            <a href="#" className="link-hover">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="link-hover">
               {t.footer.contact}
             </a>
             <a href={siteUrl[otherLocale]} lang={otherLocale} className="link-hover">
