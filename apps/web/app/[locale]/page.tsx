@@ -12,9 +12,9 @@ import {
   ShieldIcon,
 } from '@/components/icons';
 import { Wordmark } from '@/components/wordmark';
+import { appUrl } from '@/lib/app-url';
 import { content, siteUrl } from '@/lib/content';
 import Image from 'next/image';
-import { ENV } from 'varlock/env';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
 
@@ -46,8 +46,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const locale = LocaleSchema.parse((await params).locale);
   const t = content[locale];
   const otherLocale = locale === 'da' ? 'en' : 'da';
-  const signupHref = `${ENV.APP_URL}/signup?lang=${locale}`;
-  const giftHref = `${ENV.APP_URL}/gifts?lang=${locale}`;
+  const app = await appUrl();
+  const signupHref = `${app}/signup?lang=${locale}`;
+  const giftHref = `${app}/gifts?lang=${locale}`;
 
   return (
     <div className="overflow-hidden text-lg leading-relaxed">
@@ -70,8 +71,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               {t.nav.price}
             </a>
             <AccountLink
-              loginHref={`${ENV.APP_URL}/login?lang=${locale}`}
-              appHref={`${ENV.APP_URL}/?lang=${locale}`}
+              loginHref={`${app}/login?lang=${locale}`}
+              appHref={`${app}/?lang=${locale}`}
               loginLabel={t.login}
               appLabel={t.toApp}
             />
