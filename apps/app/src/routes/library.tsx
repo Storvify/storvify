@@ -99,7 +99,8 @@ export function Library() {
               />
             </div>
           </div>
-          <div className="relative flex h-20 items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:h-auto md:min-h-36">
+          {/* Kun fra md: på mobil fylder den for meget, og knappen nedenfor gør det samme. */}
+          <div className="relative hidden items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:flex md:min-h-36">
             <svg
               viewBox="0 0 520 260"
               preserveAspectRatio="none"
