@@ -1,8 +1,10 @@
 // pnpm dev: starter landing, app, admin og api, så de kan åbnes både på
 // localhost og fra andre enheder på netværket (fx en telefon). Finder
-// maskinens LAN-IP og overskriver de offentlige URL'er, så links og api-kald
-// peger på IP'en; api'en tillader også localhost i dev. Uden netværk bruges
-// localhost. varlock lader en variabel i processen vinde over Infisical.
+// maskinens LAN-IP og overskriver de offentlige URL'er, så landingens links
+// peger på IP'en. App og admin kalder api'en på den host, siden er åbnet på,
+// og api'en tillader alle lokale hosts i dev (packages/shared/src/dev-host.ts),
+// så localhost og IP'en virker begge, også hvis IP'en skifter. Uden netværk
+// bruges localhost. varlock lader en variabel i processen vinde over Infisical.
 import { spawn } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 

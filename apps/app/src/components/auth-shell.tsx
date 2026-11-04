@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { onPageHost } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 import logo from '../assets/logo.png';
 import { useI18n } from '../i18n/i18n';
@@ -13,7 +14,7 @@ import { LegalModal } from './legal-modal';
 // bunden åbner privatliv og vilkår i en modal.
 export function AuthShell({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const { locale, setLocale, t } = useI18n();
-  const landing = locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA;
+  const landing = onPageHost(locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA);
   const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
   const closeLegal = useCallback(() => setLegalDoc(null), []);
 
@@ -24,8 +25,20 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
           <a href={landing} aria-label={t('auth.toLanding')}>
             <img src={logo} alt="Storvify" className="block h-7 sm:h-9 2xl:h-11" />
           </a>
-          <a href={landing} className="link link-hover inline-flex items-center gap-1.5 text-[15px] sv-muted sm:text-base">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4">
+          <a
+            href={landing}
+            className="link link-hover inline-flex items-center gap-1.5 text-[15px] sv-muted sm:text-base"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+              className="size-4"
+            >
               <path d="m15 18-6-6 6-6" />
             </svg>
             {t('auth.toLanding')}
@@ -35,7 +48,11 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
           <section className="w-full max-w-md lg:max-w-sm 2xl:max-w-md sm:rounded-box sm:border sm:border-base-300 sm:bg-base-200 sm:p-8 lg:border-0 lg:bg-transparent lg:p-0">
             {children}
           </section>
-          {footer && <p className="mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:max-w-sm lg:text-base 2xl:max-w-md 2xl:text-lg">{footer}</p>}
+          {footer && (
+            <p className="mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:max-w-sm lg:text-base 2xl:max-w-md 2xl:text-lg">
+              {footer}
+            </p>
+          )}
         </div>
         <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm sv-muted">
           <span>© {new Date().getFullYear()} Storvify</span>
@@ -75,7 +92,10 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
 // sekundærfarven som kant og står lige over knappen, den hører til.
 export function FormError({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-[var(--radius-input)] border border-secondary bg-base-100 px-4 py-3">
+    <p
+      role="alert"
+      className="rounded-[var(--radius-input)] border border-secondary bg-base-100 px-4 py-3"
+    >
       {children}
     </p>
   );

@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { legal, legalSlugs, type LegalDoc, type Locale } from '@storvify/shared';
+import { legal, legalSlugs, onPageHost, type LegalDoc, type Locale } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 
 // Siden på landingen med samme tekst, på brugerens sprog.
 export function legalPageUrl(locale: Locale, doc: LegalDoc) {
-  const landing = locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA;
+  const landing = onPageHost(locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA);
   return `${landing}/${legalSlugs[locale][doc]}`;
 }
 
@@ -61,7 +61,15 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
             aria-label={t('legal.close')}
             onClick={onClose}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden className="size-5">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+              className="size-5"
+            >
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
