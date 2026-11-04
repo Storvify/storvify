@@ -1,5 +1,5 @@
-import { useUpdateLocale } from '@storvify/api-client';
-import { LocaleSchema, type Locale } from '@storvify/shared';
+import { useProfile, useUpdateDisplay, useUpdateLocale } from '@storvify/api-client';
+import { LocaleSchema, type Locale, type UpdateDisplay } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
@@ -8,7 +8,8 @@ import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { initials, useDisplayName } from '../lib/user';
 
-// Kun Sprog virker indtil videre. De øvrige knapper og kontakter er design.
+// Sprog og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
+// taler" er stadig kun design.
 
 type SectionKey = 'account' | 'display';
 
@@ -59,10 +60,11 @@ function RowButton({ label }: { label: 'settings.edit' | 'settings.add' | 'setti
   );
 }
 
-function Switch({ label, on }: { label: string; on: boolean }) {
+function Switch({ label, on, onClick }: { label: string; on: boolean; onClick?: () => void }) {
   return (
     <button
       type="button"
+      onClick={onClick}
       role="switch"
       aria-checked={on}
       aria-label={label}
@@ -175,13 +177,21 @@ function LanguageRow({ userId }: { userId: string }) {
 }
 
 const textSizes = [
-  { label: 'settings.textNormal', size: 'text-[15px]' },
-  { label: 'settings.textLarge', size: 'text-[17px]' },
-  { label: 'settings.textXl', size: 'text-[17px] md:text-[19px]' },
+  { value: 'normal', label: 'settings.textNormal', size: 'text-[15px]' },
+  { value: 'large', label: 'settings.textLarge', size: 'text-[17px]' },
+  { value: 'xlarge', label: 'settings.textXl', size: 'text-[17px] md:text-[19px]' },
 ] as const;
 
-function DisplayRows({ name }: { name: string }) {
+// Tekststørrelse og høj kontrast gemmes i profilen med det samme. DisplaySync
+// i layoutet anvender dem på hele appen. "Vis teksten, mens jeg taler" venter.
+function DisplayRows({ name, userId }: { name: string; userId: string }) {
   const { t } = useI18n();
+  const { data: profile } = useProfile(userId);
+  const update = useUpdateDisplay(userId);
+  // Mens et valg gemmes, vises det allerede.
+  const display = { textSize: 'normal', highContrast: false, ...profile, ...(update.isPending && update.variables) };
+  const failed = (field: keyof UpdateDisplay) => update.isError && field in (update.variables ?? {});
+
   return (
     <>
       <div className="flex flex-col gap-3 border-t border-base-300 py-[18px] md:flex-row md:items-center md:gap-6 md:py-5">
@@ -189,19 +199,27 @@ function DisplayRows({ name }: { name: string }) {
           <span id={`${name}-label`} className="text-[17px] font-bold leading-snug">
             {t('settings.textSize')}
           </span>
-          <span className="sv-muted text-[15px] leading-snug">{t('settings.textSizeHint')}</span>
+          <span className="sv-muted text-[15px] leading-snug">
+            {failed('textSize') ? t('settings.saveError') : t('settings.textSizeHint')}
+          </span>
         </div>
         <div
           role="radiogroup"
           aria-labelledby={`${name}-label`}
           className="grid shrink-0 grid-cols-3 rounded-field border border-base-300 p-1 md:flex"
         >
-          {textSizes.map(({ label, size }, index) => (
+          {textSizes.map(({ value, label, size }) => (
             <label
-              key={label}
-              className={`relative flex h-11 cursor-pointer items-center justify-center rounded-field font-medium has-checked:bg-primary has-checked:font-bold has-checked:text-primary-content md:h-10 md:px-[18px] ${size}`}
+              key={value}
+              className={`relative flex h-11 cursor-pointer items-center justify-center rounded-field font-medium has-checked:bg-primary has-checked:font-bold has-checked:text-primary-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary md:h-10 md:px-[18px] ${size}`}
             >
-              <input type="radio" name={name} defaultChecked={index === 0} className="absolute size-px opacity-0" />
+              <input
+                type="radio"
+                name={name}
+                checked={display.textSize === value}
+                onChange={() => update.mutate({ textSize: value })}
+                className="absolute size-px opacity-0"
+              />
               {t(label)}
             </label>
           ))}
@@ -213,8 +231,15 @@ function DisplayRows({ name }: { name: string }) {
       <Row label={t('settings.transcript')} hint={t('settings.transcriptHint')}>
         <Switch label={t('settings.transcript')} on />
       </Row>
-      <Row label={t('settings.contrast')} hint={t('settings.contrastHint')}>
-        <Switch label={t('settings.contrast')} on={false} />
+      <Row
+        label={t('settings.contrast')}
+        hint={failed('highContrast') ? t('settings.saveError') : t('settings.contrastHint')}
+      >
+        <Switch
+          label={t('settings.contrast')}
+          on={display.highContrast}
+          onClick={() => update.mutate({ highContrast: !display.highContrast })}
+        />
       </Row>
     </>
   );
@@ -225,6 +250,7 @@ export function Settings() {
   const { t } = useI18n();
   const session = useOutletContext<Session>();
   const name = useDisplayName(session.user);
+  const textSize = useProfile(session.user.id).data?.textSize ?? 'normal';
 
   return (
     <>
@@ -255,7 +281,7 @@ export function Settings() {
               <AccountRows session={session} />
             </Card>
             <Card id="display">
-              <DisplayRows name="tekst" />
+              <DisplayRows name="tekst" userId={session.user.id} />
             </Card>
           </div>
         </div>
@@ -282,7 +308,7 @@ export function Settings() {
               </span>
               <span className="flex flex-1 flex-col">
                 <span className="text-[17px] font-bold leading-snug">{t('settings.display.title')}</span>
-                <span className="sv-muted text-sm">{t('settings.display.summary')}</span>
+                <span className="sv-muted text-sm">{t(`settings.display.summary.${textSize}`)}</span>
               </span>
               <ChevronRightIcon className="size-5" />
             </Link>
@@ -320,7 +346,7 @@ export function SettingsDetail({ section }: { section: SectionKey }) {
           <h1 className="sv-display text-3xl leading-tight">{t(`settings.${section}.title`)}</h1>
           <p className="sv-muted text-base">{t(`settings.${section}.description`)}</p>
         </div>
-        <Card>{section === 'account' ? <AccountRows session={session} /> : <DisplayRows name="tekst-m" />}</Card>
+        <Card>{section === 'account' ? <AccountRows session={session} /> : <DisplayRows name="tekst-m" userId={session.user.id} />}</Card>
         <p role="status" className="sv-muted flex items-center gap-2 self-center text-[15px]">
           <CheckIcon className="size-[18px]" />
           {t('settings.autosave')}

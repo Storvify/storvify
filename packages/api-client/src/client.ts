@@ -23,6 +23,7 @@ import {
   type SaveSetupStep,
   type TranslateMissingResult,
   type TranslationUsage,
+  type UpdateDisplay,
   type UpdateLocale,
   type UpdateProfile,
   type UpdateQuestion,
@@ -75,6 +76,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(ProfileSchema, '/me', { method: 'PATCH', body: JSON.stringify(input) }),
       updateLocale: (input: UpdateLocale): Promise<Profile> =>
         request(ProfileSchema, '/me/locale', { method: 'PATCH', body: JSON.stringify(input) }),
+      updateDisplay: (input: UpdateDisplay): Promise<Profile> =>
+        request(ProfileSchema, '/me/display', { method: 'PATCH', body: JSON.stringify(input) }),
     },
     books: {
       list: (): Promise<Book[]> => request(z.array(BookSchema), '/books'),

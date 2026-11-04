@@ -1,8 +1,10 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import {
+  UpdateDisplaySchema,
   UpdateLocaleSchema,
   UpdateProfileSchema,
   type Profile,
+  type UpdateDisplay,
   type UpdateLocale,
   type UpdateProfile,
 } from '@storvify/shared';
@@ -32,6 +34,14 @@ export class ProfilesController {
   updateLocale(
     @UserId() userId: string,
     @Body(new ZodValidationPipe(UpdateLocaleSchema)) input: UpdateLocale,
+  ): Promise<Profile> {
+    return this.profiles.update(userId, input);
+  }
+
+  @Patch('display')
+  updateDisplay(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(UpdateDisplaySchema)) input: UpdateDisplay,
   ): Promise<Profile> {
     return this.profiles.update(userId, input);
   }

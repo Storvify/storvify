@@ -1,11 +1,17 @@
 import { z } from 'zod';
 import { LocaleSchema } from './locale';
 
+/** Tekststørrelse i appen. Hele siden zoomes, ikke kun teksten. */
+export const TextSizeSchema = z.enum(['normal', 'large', 'xlarge']);
+export type TextSize = z.infer<typeof TextSizeSchema>;
+
 export const ProfileSchema = z.object({
   id: z.uuid(),
   locale: LocaleSchema,
   name: z.string().nullable(),
   birthDate: z.iso.date().nullable(),
+  textSize: TextSizeSchema,
+  highContrast: z.boolean(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -32,6 +38,13 @@ export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 /** Sproget styrer appen, når brugeren er logget ind (profiles.locale). */
 export const UpdateLocaleSchema = z.object({ locale: LocaleSchema });
 export type UpdateLocale = z.infer<typeof UpdateLocaleSchema>;
+
+/** Visning fra indstillinger. Hvert felt kan gemmes for sig. */
+export const UpdateDisplaySchema = z
+  .object({ textSize: TextSizeSchema, highContrast: z.boolean() })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0);
+export type UpdateDisplay = z.infer<typeof UpdateDisplaySchema>;
 
 /** Navn og fødselsdag skal udfyldes, før brugeren kommer videre i appen. */
 export function isProfileComplete(profile: Profile): boolean {

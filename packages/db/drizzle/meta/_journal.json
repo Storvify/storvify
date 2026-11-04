@@ -50,6 +50,13 @@
       "when": 1793741802421,
       "tag": "0006_question_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793782138964,
+      "tag": "0007_profile_display",
+      "breakpoints": true
     }
   ]
 }

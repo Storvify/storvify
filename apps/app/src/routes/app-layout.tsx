@@ -2,6 +2,7 @@ import type { User } from '@supabase/supabase-js';
 import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import logo from '../assets/logo.png';
+import { DisplaySync } from '../components/display-sync';
 import { BookOpenIcon, GiftIcon, PlusIcon, UserIcon } from '../components/icons';
 import { LocaleSync } from '../components/locale-sync';
 import { ProfileMenu } from '../components/profile-menu';
@@ -34,6 +35,7 @@ export function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
       <LocaleSync userId={session.user.id} />
+      <DisplaySync userId={session.user.id} />
       <header className="border-b border-base-300">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
           <Link to="/" className="shrink-0">

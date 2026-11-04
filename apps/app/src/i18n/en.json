@@ -105,7 +105,6 @@
   "settings.language": "Language",
   "settings.display.title": "Display",
   "settings.display.description": "Make things easy to read and see.",
-  "settings.display.summary": "Normal text",
   "settings.textSize": "Text size",
   "settings.textSizeHint": "Applies to all of Storvify.",
   "settings.textNormal": "Normal",
@@ -238,5 +237,9 @@
   "interview.howItWorks": "How it works",
   "locale.da": "Dansk",
   "locale.en": "English",
-  "settings.languageError": "We couldn't change the language right now. Try again in a moment."
+  "settings.languageError": "We couldn't change the language right now. Try again in a moment.",
+  "settings.display.summary.normal": "Normal text",
+  "settings.display.summary.large": "Large text",
+  "settings.display.summary.xlarge": "Extra large text",
+  "settings.saveError": "We couldn't save right now. Try again in a moment."
 }

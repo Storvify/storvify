@@ -105,7 +105,6 @@
   "settings.language": "Sprog",
   "settings.display.title": "Visning",
   "settings.display.description": "Gør det nemt at læse og se.",
-  "settings.display.summary": "Normal tekst",
   "settings.textSize": "Tekststørrelse",
   "settings.textSizeHint": "Gælder hele Storvify.",
   "settings.textNormal": "Normal",
@@ -238,5 +237,9 @@
   "interview.howItWorks": "Sådan virker det",
   "locale.da": "Dansk",
   "locale.en": "English",
-  "settings.languageError": "Vi kunne ikke skifte sprog lige nu. Prøv igen om lidt."
+  "settings.languageError": "Vi kunne ikke skifte sprog lige nu. Prøv igen om lidt.",
+  "settings.display.summary.normal": "Normal tekst",
+  "settings.display.summary.large": "Stor tekst",
+  "settings.display.summary.xlarge": "Ekstra stor tekst",
+  "settings.saveError": "Vi kunne ikke gemme lige nu. Prøv igen om lidt."
 }

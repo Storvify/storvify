@@ -36,6 +36,33 @@
   --noise: 0;
 }
 
+/* Høj kontrast fra indstillinger: hvid baggrund, mørkere tekst og tydelige
+   2px-kanter. Sættes som data-theme på <html> af DisplaySync. */
+@plugin 'daisyui/theme' {
+  name: 'storvify-contrast';
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f5ecdc;
+  --color-base-300: #8a6d5a;
+  --color-base-content: #2b0219;
+  --color-primary: #2b0219;
+  --color-primary-content: #ffffff;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #2b0219;
+  --color-accent: #18d8b6;
+  --color-accent-content: #2b0219;
+  --color-neutral: #2b0219;
+  --color-neutral-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 2px;
+  --depth: 0;
+  --noise: 0;
+}
+
 @theme {
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
@@ -70,6 +97,11 @@ html {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: color-mix(in oklab, currentColor 72%, transparent);
+}
+
+/* Høj kontrast: dæmpet tekst er næsten fuldt dækkende. */
+[data-theme='storvify-contrast'] :is(.sv-muted, .sv-eyebrow) {
+  color: color-mix(in oklab, currentColor 92%, transparent);
 }
 
 /* Storvify-brugere er ofte ældre: daisyUI's fieldset er 12px, vi løfter den */

@@ -1,6 +1,6 @@
-import { DEFAULT_LOCALE, LocaleSchema, type Locale } from '@storvify/shared';
+import { DEFAULT_LOCALE, LocaleSchema, TextSizeSchema, type Locale, type TextSize } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { check, date, pgPolicy, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, pgPolicy, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { authenticatedRole, authUid, authUsers } from 'drizzle-orm/supabase';
 import { createdAt, oneOf, updatedAt } from './columns';
 
@@ -16,11 +16,15 @@ export const profiles = pgTable(
     // Udfyldes ved første login, før brugeren kommer videre i appen.
     name: text(),
     birthDate: date(),
+    // Visning fra indstillinger. Følger brugeren på alle enheder.
+    textSize: text().$type<TextSize>().notNull().default('normal'),
+    highContrast: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     check('profiles_locale_check', oneOf('locale', LocaleSchema.options)),
+    check('profiles_text_size_check', oneOf('text_size', TextSizeSchema.options)),
     pgPolicy('profiles_select_own', {
       for: 'select',
       to: authenticatedRole,
