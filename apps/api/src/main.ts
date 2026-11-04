@@ -10,10 +10,11 @@ async function bootstrap() {
   const origins = [ENV.APP_URL, ENV.ADMIN_URL, ENV.WEB_URL_DA, ENV.WEB_URL_EN].map(
     (url) => new URL(url).origin,
   );
-  // I dev (http) åbnes appene både på localhost og på maskinens IP, og IP'en kan
+  // I dev åbnes appene både på localhost og på maskinens IP, og IP'en kan
   // skifte, mens api'en kører. Derfor tillades enhver lokal host på appenes
-  // porte. I prod er alt https, og kun listen gælder.
-  const dev = new URL(ENV.APP_URL).protocol === 'http:';
+  // porte. Api'en kører kun på http i dev; i prod er alt https, og kun listen
+  // gælder.
+  const dev = new URL(ENV.API_URL).protocol === 'http:';
   const ports = new Set(origins.map((origin) => new URL(origin).port));
   app.enableCors({
     origin: (origin, callback) => {
@@ -21,7 +22,7 @@ async function bootstrap() {
       const allowed =
         !url ||
         origins.includes(url.origin) ||
-        (dev && url.protocol === 'http:' && isLocalDevHost(url.hostname) && ports.has(url.port));
+        (dev && isLocalDevHost(url.hostname) && ports.has(url.port));
       callback(null, allowed);
     },
     credentials: true,

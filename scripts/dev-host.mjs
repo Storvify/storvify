@@ -17,7 +17,8 @@ const env = {
   ...process.env,
   WEB_URL_DA: `http://${ip}:3000`,
   WEB_URL_EN: `http://${ip}:3000/en`,
-  APP_URL: `http://${ip}:5173`,
+  // Appen kører på https i dev, så mikrofonen virker fra en telefon (apps/app/vite.config.ts).
+  APP_URL: `https://${ip}:5173`,
   ADMIN_URL: `http://${ip}:5174`,
   API_URL: `http://${ip}:4000`,
 };
