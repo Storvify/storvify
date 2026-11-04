@@ -14,6 +14,10 @@ export const BookSchema = z.object({
   // Næste trin i opsætningen, eller null når den er færdig.
   setupStep: SetupStepSchema.nullable(),
   progress: BookProgressSchema,
+  // Antal kapitler fra skabelonen og hvor mange der er færdige.
+  chapters: z.object({ done: z.number().int().min(0), total: z.number().int().min(0) }),
+  // Lydbogens samlede længde i sekunder, 0 indtil der er lyd.
+  audioSeconds: z.number().int().min(0),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

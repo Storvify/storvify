@@ -37,6 +37,14 @@ function sinceDays(iso: string, locale: string): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
 }
 
+function formatDuration(seconds: number, t: ReturnType<typeof useI18n>['t']): string {
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0
+    ? t('duration.hoursMinutes', { hours, minutes: minutes % 60 })
+    : t('duration.minutes', { minutes });
+}
+
 export function Library() {
   const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
@@ -52,6 +60,14 @@ export function Library() {
   const bookCount = t(books.length === 1 ? 'library.bookCount.one' : 'library.bookCount.other', {
     count: books.length,
   });
+  const chaptersDone = books.reduce((sum, book) => sum + book.chapters.done, 0);
+  const chapterCount = t(chaptersDone === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', {
+    count: chaptersDone,
+  });
+  const audio = formatDuration(
+    books.reduce((sum, book) => sum + book.audioSeconds, 0),
+    t,
+  );
 
   return (
     <div className="flex flex-1 flex-col gap-7 text-17 leading-relaxed md:gap-10 md:text-lg">
@@ -65,7 +81,11 @@ export function Library() {
           <h1 className="sv-display text-28 leading-tight md:text-4xl">
             {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}
           </h1>
-          <p className="sv-muted text-15 md:text-base">{bookCount}</p>
+          <p className="sv-muted flex flex-wrap gap-x-4 text-15 md:gap-x-7 md:text-base">
+            <span>{bookCount}</span>
+            <span>{chapterCount}</span>
+            <span>{t('library.audio', { duration: audio })}</span>
+          </p>
         </div>
       </section>
 
@@ -81,7 +101,7 @@ export function Library() {
                 {current.title}
               </h2>
               <p className="text-15 text-primary-content/80 md:text-lg">
-                {t('continue.lastActive', { when: sinceDays(current.updatedAt, locale) })}
+                {t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
             <div className="flex flex-col gap-2">
@@ -160,6 +180,11 @@ export function Library() {
                 </div>
                 <div className="flex flex-col gap-0.5 md:gap-1">
                   <span className="text-base font-bold leading-snug md:text-lg">{book.title}</span>
+                  <span className="sv-muted text-sm md:text-15">
+                    {book.status === 'ready'
+                      ? t('books.bookAndAudio', { duration: formatDuration(book.audioSeconds, t) })
+                      : t('books.chapters', book.chapters)}
+                  </span>
                   <span className={`badge mt-1.5 self-start text-13 font-medium ${statusBadge[book.status]}`}>
                     {book.status === 'interviewing' &&<MicIcon className="size-3.5" />}
                     {t(`status.${book.status}`)}
