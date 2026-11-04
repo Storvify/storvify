@@ -23,7 +23,7 @@ login / opret konto
   → /books/create       opsætning, trin 1: bogtype
   → /books/:id/setup/voice   opsætning, trin 2: stemme
   → /books/:id/story    storyflowet: "Din historie"
-  → /books/:id/interview     interviewet i fuld skærm (kun UI endnu)
+  → /books/:id/interview     interviewet i fuld skærm
        ?guide=1-3       mini-guiden som modal oven på (første gang, eller via ?-knappen)
 ```
 
@@ -52,9 +52,11 @@ login / opret konto
   den enhed. Hjælpeknappen (?) øverst til højre i interviewet åbner den igen.
 - **Interviewet** er i fuld skærm uden header ligesom opsætningen: ét emne ad
   gangen, spørgsmålet stort, en stor optageknap fast nederst og "Skriv i
-  stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Indtil
-  videre er det kun UI: der optages og gemmes intet, spørgsmålet er "Fortæl om
-  <emne>", og "Gem svar" går videre til næste emne.
+  stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Lyden
+  bliver i browseren, til brugeren trykker "Gem svar", så "Optag igen" sender
+  intet. "Gem svar" gemmer lyden eller teksten og går videre til næste emne.
+  Optagelsen stopper af sig selv efter 10 minutter. Spørgsmålet er indtil
+  videre "Fortæl om <emne>", og et emne er klaret, når det har ét svar.
 
 ### Hvornår bogen oprettes
 

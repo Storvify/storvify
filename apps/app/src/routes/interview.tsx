@@ -1,17 +1,18 @@
-import { useBook, useBookStory } from '@storvify/api-client';
+import { useBook, useBookStory, useSaveAudioAnswer, useSaveTextAnswer } from '@storvify/api-client';
 import type { BookStory } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { CheckIcon, HelpIcon, MicIcon, SquareIcon, XIcon } from '../components/icons';
 import { guideSeen, InterviewGuide } from '../components/interview-guide';
 import { useI18n } from '../i18n/i18n';
+import { useRecorder } from '../lib/use-recorder';
 
 // Interviewet i fuld skærm uden header, ligesom opsætningen (docs/STORY_FLOW.md).
 // Ét emne ad gangen: spørgsmålet stort, optageknappen fast nederst og "Skriv i
 // stedet" som andet valg. Første gang åbner mini-guiden oven på skærmen,
-// og hjælpeknappen øverst åbner den igen. Fase 1 er kun UI: der optages og gemmes intet endnu,
-// spørgsmålet er bygget af emnets titel, og "Gem svar" går blot videre til næste
-// emne. Lyd, svar og AI-spørgsmål kommer i de næste faser.
+// og hjælpeknappen øverst åbner den igen. "Gem svar" sender lyden eller teksten
+// til api'en og går videre til næste emne. Spørgsmålet er stadig bygget af
+// emnets titel; transskription og AI-spørgsmål kommer i de næste faser.
 export function Interview() {
   const { id = '' } = useParams();
   const { locale } = useI18n();
@@ -27,7 +28,6 @@ export function Interview() {
 }
 
 type Mode = 'voice' | 'text';
-type Recording = 'idle' | 'recording' | 'recorded';
 
 function InterviewScreen({
   id,
@@ -43,15 +43,14 @@ function InterviewScreen({
   const firstOpen = topics.findIndex((topic) => topic.status !== 'done');
   const [index, setIndex] = useState(firstOpen === -1 ? topics.length : firstOpen);
   const [mode, setMode] = useState<Mode>('voice');
-  const [recording, setRecording] = useState<Recording>('idle');
-  const [seconds, setSeconds] = useState(0);
   const [text, setText] = useState('');
-
-  useEffect(() => {
-    if (recording !== 'recording') return;
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(timer);
-  }, [recording]);
+  const recorder = useRecorder();
+  const recording = recorder.state;
+  const seconds = recorder.seconds;
+  const saveAudio = useSaveAudioAnswer(id);
+  const saveText = useSaveTextAnswer(id);
+  const saving = saveAudio.isPending || saveText.isPending;
+  const saveFailed = saveAudio.isError || saveText.isError;
 
   // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar og
   // aldrig lukket på denne enhed). Ref'en holder den til én gang pr. besøg:
@@ -66,13 +65,26 @@ function InterviewScreen({
   const topic = topics[index];
 
   function reset() {
-    setRecording('idle');
-    setSeconds(0);
+    recorder.reset();
     setText('');
+    saveAudio.reset();
+    saveText.reset();
   }
-  function save() {
+  function next() {
     reset();
     setIndex((i) => i + 1);
+  }
+  function save() {
+    if (!topic) return;
+    if (mode === 'text') {
+      saveText.mutate({ topicKey: topic.key, text }, { onSuccess: next });
+    } else if (recorder.recording) {
+      const { blob, durationMs } = recorder.recording;
+      saveAudio.mutate(
+        { input: { topicKey: topic.key, durationMs }, audio: blob },
+        { onSuccess: next },
+      );
+    }
   }
   function switchMode(next: Mode) {
     reset();
@@ -152,6 +164,18 @@ function InterviewScreen({
 
         {/* Handlingerne står fast nederst, så de kan nås, uanset hvor langt svaret er. */}
         <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
+          {(recorder.error || saveFailed) && (
+            <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+              {t(
+                saveFailed
+                  ? 'interview.saveError'
+                  : recorder.error === 'denied'
+                    ? 'interview.micDenied'
+                    : 'interview.micFailed',
+              )}
+            </div>
+          )}
+
           {!topic && (
             <Link
               to={`/books/${id}/story`}
@@ -179,7 +203,9 @@ function InterviewScreen({
               </p>
               <button
                 type="button"
-                onClick={() => setRecording(recording === 'recording' ? 'recorded' : 'recording')}
+                onClick={() =>
+                  recording === 'recording' ? recorder.stop() : void recorder.start()
+                }
                 aria-label={t(recording === 'recording' ? 'interview.stop' : 'interview.record')}
                 className="btn btn-primary btn-circle size-20"
               >
@@ -209,13 +235,16 @@ function InterviewScreen({
               <button
                 type="button"
                 onClick={save}
+                disabled={saving}
                 className="btn btn-primary btn-lg w-full text-lg font-medium"
               >
-                {t('interview.save')}
+                {saving && <span className="loading loading-spinner loading-sm" />}
+                {t(saving ? 'interview.saving' : 'interview.save')}
               </button>
               <button
                 type="button"
                 onClick={reset}
+                disabled={saving}
                 className="btn btn-ghost w-full text-base font-medium"
               >
                 {t('interview.redo')}
@@ -228,14 +257,16 @@ function InterviewScreen({
               <button
                 type="button"
                 onClick={save}
-                disabled={!text.trim()}
+                disabled={!text.trim() || saving}
                 className="btn btn-primary btn-lg w-full text-lg font-medium"
               >
-                {t('interview.save')}
+                {saving && <span className="loading loading-spinner loading-sm" />}
+                {t(saving ? 'interview.saving' : 'interview.save')}
               </button>
               <button
                 type="button"
                 onClick={() => switchMode('voice')}
+                disabled={saving}
                 className="btn btn-ghost w-full text-base font-medium"
               >
                 {t('interview.speakInstead')}

@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ENV } from 'varlock/env';
 import { AudioModule } from './audio/audio.module';
 import { DbModule } from './db/db.module';
+import { RetentionModule } from './retention/retention.module';
 import { WritingModule } from './writing/writing.module';
 
 @Module({
@@ -13,6 +14,7 @@ import { WritingModule } from './writing/writing.module';
     DbModule,
     WritingModule,
     AudioModule,
+    RetentionModule,
   ],
 })
 export class WorkerModule {}

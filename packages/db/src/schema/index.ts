@@ -3,3 +3,4 @@ export * from './books';
 export * from './setup';
 export * from './jobs';
 export * from './questions';
+export * from './interview';

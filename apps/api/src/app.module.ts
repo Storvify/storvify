@@ -5,6 +5,7 @@ import { AssetsModule } from './assets/assets.module';
 import { BooksModule } from './books/books.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
+import { InterviewModule } from './interview/interview.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
 
@@ -17,6 +18,7 @@ import { QuestionsModule } from './questions/questions.module';
     DbModule,
     HealthModule,
     BooksModule,
+    InterviewModule,
     ProfilesModule,
     QuestionsModule,
   ],

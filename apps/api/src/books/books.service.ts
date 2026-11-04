@@ -1,6 +1,14 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { bookAccess, books, bookSetupSteps, profiles, type Db } from '@storvify/db';
+import {
+  bookAccess,
+  books,
+  bookSetupSteps,
+  interviewMessages,
+  interviewSessions,
+  profiles,
+  type Db,
+} from '@storvify/db';
 import { getTemplate } from '@storvify/prompts';
 import {
   BookSetupSchema,
@@ -18,7 +26,7 @@ import {
   type WriteChapterJob,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
@@ -104,14 +112,22 @@ export class BooksService {
   async getStory(userId: string, id: string, locale?: Locale): Promise<BookStory> {
     const book = await this.get(userId, id);
     const template = getTemplate(book.templateId);
-    // Emnernes status og antal svar kommer fra interviewet, når det bygges.
+    // Et emne er klaret, når det har mindst ét svar. Hvornår et emne er dækket
+    // nok, afgør interview-agenten senere (#14).
+    const answers = await this.db
+      .select({ topicKey: interviewMessages.topicKey, count: count() })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(eq(interviewSessions.bookId, id))
+      .groupBy(interviewMessages.topicKey);
+    const answered = new Set(answers.map((row) => row.topicKey));
     return {
       topics: template.chapters.map((chapter) => ({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
-        status: 'todo',
+        status: answered.has(chapter.key) ? 'done' : 'todo',
       })),
-      answerCount: 0,
+      answerCount: answers.reduce((sum, row) => sum + row.count, 0),
     };
   }
 

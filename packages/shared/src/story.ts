@@ -6,8 +6,8 @@ export type TopicStatus = z.infer<typeof TopicStatusSchema>;
 
 /**
  * Oversigten over bogens historie: emnerne fra skabelonen og hvor langt
- * interviewet er. Emnernes status og antal svar kommer fra interviewet, når
- * det bygges; indtil da er alle emner `todo`.
+ * interviewet er. Et emne er `done`, når det har mindst ét svar; `active`
+ * bruges, når interview-agenten afgør dækningen (#14).
  */
 export const BookStorySchema = z.object({
   topics: z.array(z.object({ key: z.string(), title: z.string(), status: TopicStatusSchema })),

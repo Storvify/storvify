@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const QUEUES = {
   writing: 'writing',
   audio: 'audio',
+  // Faste oprydningsjob, fx sletning af rå lyd (docs/DOMAIN.md).
+  retention: 'retention',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

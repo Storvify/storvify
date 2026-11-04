@@ -37,6 +37,7 @@ sandheden for typerne. Ret begge steder i samme ændring.
   stemme. Stemmen slettes hos ElevenLabs efter brug, medmindre brugeren vælger
   at gemme den.
 - **RLS på `books` og `book_assets` styres via `book_access`.**
+- **Rå lyd lever kun, til den er brugt.** Se "Rå lyd" nedenfor.
 - **Én Postgres-funktion `can_hold_more_books(user_id)`** bruges overalt: ved
   køb, aktivering og visning.
 
@@ -77,6 +78,47 @@ Regler:
 Forventet pris pr. smagsprøve ca. $0,60-0,85 (4-6 kr.), hvoraf stemmen er
 halvdelen. Udregning i `docs/BOOK_PIPELINE.md`.
 
+## Rå lyd
+
+Rå optagelser af folks livshistorier er det mest følsomme, vi har. Når de er
+skrevet ned og stemmen er klonet, har de ingen værdi for bogen, så de slettes.
+
+```
+interviewblok (lyd) → transskription + klon → rå lyd slettes → kapitel 1
+  → teaser med egen stemme → betaling → resten af interviewet → AI skriver
+  → teksten låses → hele bogen læses op med samme klon
+```
+
+- Hvert lydsvar transskriberes med ElevenLabs Scribe, og transskriptionen
+  gemmes uændret. Al AI (story bible, disposition, kapitler, faktatjek og Jev)
+  kører på teksten, aldrig på lyden.
+- Stemmen klones fra interviewets lydsvar, ikke fra en separat optagelse. Det
+  kræver eksplicit samtykke til stemmekloning (GDPR art. 9), givet under
+  interviewet og adskilt fra andre samtykker.
+- Kloningen sker i smagsprøven, før betaling. Gavemodtagere springer
+  smagsprøven over, og for dem klones stemmen, så snart deres interview har
+  nok god lyd. Hvordan, står i `docs/BOOK_PIPELINE.md`.
+- **Fallback:** er lyden ikke god nok, har brugeren ikke givet samtykke, eller
+  kan de ikke lide klonen, bruges den korte guidede optagelse.
+- **Rå lyd slettes fra Storage**, når svaret er transskriberet og stemmen er
+  klonet, eller brugeren har sagt nej til kloning. **Senest 7 dage efter
+  upload uanset hvad**, så et fejlet job ikke efterlader lyd.
+- Efter betaling genbruges klonen fra smagsprøven. Når teksten er låst, læses
+  hele bogen op med den. Den rå lyd bruges aldrig igen.
+- Transskription og tekst gemmes, så længe bogen findes.
+- Stemmen hos ElevenLabs følger reglerne ovenfor: slettes efter brug, medmindre
+  brugeren vælger at gemme den, og efter 30 dage, hvis brugeren ikke køber.
+- Anonyme brugere, der ikke opretter konto, slettes med alle data efter 30
+  dage (se "Smagsprøve").
+
+Vil vi senere tilbyde "gem de originale optagelser" (fx i abonnementet), er det
+et opt-in med eget samtykke, og det gælder kun nye optagelser.
+
+**Bygget:** lydsvar gemmes i den private bucket `audio`, og workeren sletter
+hver time alle filer i bucket'en, der er ældre end 7 dage (også filer uden et
+svar). Transskription, kloning og sletning lige efter brug kommer med #14 og
+#18.
+
 ## Bibliotek og abonnement
 
 - Bibliotekstælling = aktive rækker i `book_access` (role creator for egne
@@ -103,7 +145,8 @@ Privat (standard), kun med link, eller offentlig. Vises på
 ## Datamodel
 
 Bygget (#10): `profiles`, `books`, `book_access`, `generation_jobs`, `ai_usage`
-og `can_hold_more_books()`. Skemaet i `packages/db` er sandheden. Resten
+og `can_hold_more_books()`. Også `interview_sessions` og `interview_messages`
+(kun id, emne, tekst og lyd indtil videre). Skemaet i `packages/db` er sandheden. Resten
 oprettes med den feature, der bruger dem.
 
 | Tabel | Felter |
@@ -111,7 +154,7 @@ oprettes med den feature, der bruger dem.
 | `profiles` | alle brugere, gratis. `locale` styrer UI, mails og fakturaer |
 | `books` | creator_id, template, recipient_info (jsonb), status, language, prompt_version |
 | `interview_sessions` | book_id, phase, completeness (0-100), coverage (jsonb) |
-| `interview_messages` | session_id, role, content, audio_url |
+| `interview_messages` | session_id, topic_key, content (tekst eller rå transskription), audio_path, audio_duration_ms, audio_deleted_at. role kommer med AI-spørgsmålene |
 | `story_bibles` | book_id, facts (jsonb), version, approved_at |
 | `book_outlines` | book_id, title, chapters (jsonb), approved_at |
 | `book_chapters` | book_id, index, content (jsonb), status, version, locked_at |

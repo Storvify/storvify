@@ -1,10 +1,12 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { MAX_AUDIO_BYTES } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const origins = [ENV.APP_URL, ENV.ADMIN_URL, ENV.WEB_URL_DA, ENV.WEB_URL_EN].map(
     (url) => new URL(url).origin,
   );
@@ -21,6 +23,9 @@ async function bootstrap() {
     );
   }
   app.enableCors({ origin: origins, credentials: true });
+  // Lydsvar sendes som rå body (kun audio/*). Større filer afvises med 413,
+  // før de rammer controlleren.
+  app.useBodyParser('raw', { type: 'audio/*', limit: MAX_AUDIO_BYTES });
   app.enableShutdownHooks();
 
   await app.listen(ENV.PORT);
