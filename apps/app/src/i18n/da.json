@@ -228,6 +228,7 @@
   "interview.stop": "Stop optagelsen",
   "interview.recording": "Optager",
   "interview.recorded": "Dit svar er klar",
+  "interview.promptsTitle": "Hjælp til at komme i gang",
   "interview.save": "Gem svar",
   "interview.saving": "Gemmer",
   "interview.saveError": "Dit svar blev ikke gemt. Prøv igen.",

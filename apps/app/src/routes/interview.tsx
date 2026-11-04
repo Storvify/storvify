@@ -9,7 +9,8 @@ import { useRecorder } from '../lib/use-recorder';
 
 // Interviewet i fuld skærm uden header, ligesom opsætningen (docs/STORY_FLOW.md).
 // Ét emne ad gangen: spørgsmålet stort, optageknappen fast nederst og "Skriv i
-// stedet" som andet valg. Første gang åbner mini-guiden oven på skærmen,
+// stedet" som andet valg. Under spørgsmålet står emnets ledende spørgsmål som
+// en tjekliste, man selv sætter flueben i, så man ikke går i stå. Første gang åbner mini-guiden oven på skærmen,
 // og hjælpeknappen øverst åbner den igen. "Gem svar" sender lyden eller teksten
 // til api'en og går videre til næste emne. Spørgsmålet er stadig bygget af
 // emnets titel; transskription og AI-spørgsmål kommer i de næste faser.
@@ -44,6 +45,7 @@ function InterviewScreen({
   const [index, setIndex] = useState(firstOpen === -1 ? topics.length : firstOpen);
   const [mode, setMode] = useState<Mode>('voice');
   const [text, setText] = useState('');
+  const [checked, setChecked] = useState<number[]>([]);
   const recorder = useRecorder();
   const recording = recorder.state;
   const seconds = recorder.seconds;
@@ -72,6 +74,7 @@ function InterviewScreen({
   }
   function next() {
     reset();
+    setChecked([]);
     setIndex((i) => i + 1);
   }
   function save() {
@@ -136,6 +139,35 @@ function InterviewScreen({
               {t('interview.question', { topic: lowerFirst(topic.title) })}
             </h1>
             <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('interview.lead')}</p>
+
+            {topic.prompts.length > 0 && (
+              <div className="mt-6 rounded-box bg-base-200 p-5">
+                <p className="text-[15px] font-medium">{t('interview.promptsTitle')}</p>
+                <ul className="mt-3 flex flex-col gap-3">
+                  {topic.prompts.map((prompt, i) => (
+                    <li key={prompt}>
+                      <label className="flex cursor-pointer items-start gap-3 text-[17px] leading-snug">
+                        <input
+                          type="checkbox"
+                          checked={checked.includes(i)}
+                          onChange={(event) =>
+                            setChecked((current) =>
+                              event.target.checked
+                                ? [...current, i]
+                                : current.filter((item) => item !== i),
+                            )
+                          }
+                          className="checkbox checkbox-primary checkbox-sm mt-0.5"
+                        />
+                        <span className={checked.includes(i) ? 'sv-muted line-through' : undefined}>
+                          {prompt}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {mode === 'text' && (
               <fieldset className="fieldset mt-8">

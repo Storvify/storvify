@@ -121,6 +121,11 @@ og Notion er ikke længere kilden.
 Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
 længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
 
+De ledende spørgsmål, interviewet viser under hvert emne, kommer ikke fra
+banken. De står fast på emnet i skabelonen (`prompts`, dansk og engelsk).
+Banken bruges til AI-interviewets opfølgende spørgsmål (#14), og indtil emner
+kan kobles direkte, kobles hvert emne til den nærmeste kategori.
+
 ### Svarene
 
 Brugeren svarer helst med stemmen. Hvert svar er en `interview_messages`-række

@@ -57,6 +57,10 @@ login / opret konto
   intet. "Gem svar" gemmer lyden eller teksten og går videre til næste emne.
   Optagelsen stopper af sig selv efter 10 minutter. Spørgsmålet er indtil
   videre "Fortæl om <emne>", og et emne er klaret, når det har ét svar.
+  Under spørgsmålet står emnets 2-3 ledende spørgsmål fra skabelonen
+  (`prompts` i `packages/prompts/src/templates`) som en tjekliste, så man kan
+  tale længere i ét svar uden at gå i stå. Brugeren sætter selv flueben, og de
+  gemmes ikke. Senere kan Jev sætte dem ud fra transskriptionen.
 
 ### Hvornår bogen oprettes
 

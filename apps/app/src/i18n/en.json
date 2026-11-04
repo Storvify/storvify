@@ -228,6 +228,7 @@
   "interview.stop": "Stop recording",
   "interview.recording": "Recording",
   "interview.recorded": "Your answer is ready",
+  "interview.promptsTitle": "Help to get started",
   "interview.save": "Save answer",
   "interview.saving": "Saving",
   "interview.saveError": "Your answer wasn't saved. Please try again.",

@@ -106,8 +106,8 @@ export class BooksService {
   }
 
   /**
-   * Oversigten "Din historie": emnerne fra bogens skabelon. Titlerne er på
-   * appens sprog, når det sendes med, ellers på bogens.
+   * Oversigten "Din historie": emnerne fra bogens skabelon. Titler og ledende
+   * spørgsmål er på appens sprog, når det sendes med, ellers på bogens.
    */
   async getStory(userId: string, id: string, locale?: Locale): Promise<BookStory> {
     const book = await this.get(userId, id);
@@ -125,6 +125,7 @@ export class BooksService {
       topics: template.chapters.map((chapter) => ({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
+        prompts: chapter.prompts[locale ?? book.locale],
         status: answered.has(chapter.key) ? 'done' : 'todo',
       })),
       answerCount: answers.reduce((sum, row) => sum + row.count, 0),
