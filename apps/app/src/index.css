@@ -26,6 +26,9 @@
   --color-accent-content: #45062a;
   --color-neutral: #431521;
   --color-neutral-content: #fcf6ea;
+  /* Rød til destruktive handlinger som "Slet bog" (kundedashboard-canvasset) */
+  --color-error: #c2362f;
+  --color-error-content: #fcf6ea;
   --radius-selector: 1rem;
   --radius-field: 2rem;
   --radius-box: 1.5rem;
@@ -53,6 +56,8 @@
   --color-accent-content: #2b0219;
   --color-neutral: #2b0219;
   --color-neutral-content: #ffffff;
+  --color-error: #a3241e;
+  --color-error-content: #ffffff;
   --radius-selector: 1rem;
   --radius-field: 2rem;
   --radius-box: 1.5rem;

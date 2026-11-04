@@ -2,20 +2,10 @@ import type { Session } from '@supabase/supabase-js';
 import { useBooks } from '@storvify/api-client';
 import type { Book, BookStatus } from '@storvify/shared';
 import { Link, useOutletContext } from 'react-router';
-import { GiftIcon, MicIcon, PlusIcon } from '../components/icons';
+import { BookMenu } from '../components/book-menu';
+import { CheckIcon, GiftIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { initials, useDisplayName } from '../lib/user';
-
-// Mærker efter designsystemets Badge-regler. Koral og turkis er altid fyldte.
-const statusBadge: Record<BookStatus, string> = {
-  draft: 'badge-ghost',
-  interviewing: 'badge-accent',
-  writing: 'badge-soft badge-neutral',
-  editing: 'badge-secondary',
-  generating_audio: 'badge-accent',
-  ready: 'badge-primary',
-  failed: 'badge-outline',
-};
 
 // De tre omslag fra canvasset, skiftevis efter placering.
 const covers = [
@@ -37,12 +27,74 @@ function sinceDays(iso: string, locale: string): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
 }
 
-function formatDuration(seconds: number, t: ReturnType<typeof useI18n>['t']): string {
+type T = ReturnType<typeof useI18n>['t'];
+
+function formatDuration(seconds: number, t: T): string {
   const minutes = Math.round(seconds / 60);
   const hours = Math.floor(minutes / 60);
   return hours > 0
     ? t('duration.hoursMinutes', { hours, minutes: minutes % 60 })
     : t('duration.minutes', { minutes });
+}
+
+// Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
+function cardSubtitle(book: Book, t: T, locale: string): string {
+  if (book.status === 'draft') return t('books.firstConversation');
+  if (book.status === 'interviewing') return t('books.lastConversation', { when: sinceDays(book.updatedAt, locale) });
+  if (book.status === 'ready') return t('books.bookAndAudio', { total: book.chapters.total });
+  return t(`status.${book.status}`);
+}
+
+const RING = 2 * Math.PI * 7;
+
+// Hjørnet øverst til venstre: en ring med færdige kapitler, mens bogen laves,
+// og en lyt-knap med lydbogens længde, når den er klar.
+function CornerBadge({ book }: { book: Book }) {
+  const { t } = useI18n();
+  const base =
+    'absolute left-1.5 top-4 flex h-9 items-center whitespace-nowrap rounded-field border border-base-300 bg-base-100 text-[13px] font-medium leading-none md:left-3 md:h-11 md:gap-2 md:text-15';
+
+  // Varigheden er bredere end "4 af 8", så lyt-knappen er strammere på mobil
+  // for at holde afstand til ⋯-knappen. Af samme grund følger badgens tekst
+  // ikke tekststørrelsen på mobil (text-[13px]), hvor kortet er fast i bredden.
+  if (book.status === 'ready') {
+    const duration = formatDuration(book.audioSeconds, t);
+    return (
+      <Link to={`/books/${book.id}/listen`} aria-label={t('books.listen', { title: book.title, duration })} className={`${base} gap-1 pl-[3px] pr-2 md:pl-1.5 md:pr-4`}>
+        <span className="flex size-5 items-center justify-center rounded-full bg-accent text-accent-content md:size-8">
+          <PlayIcon className="size-2 md:size-3" />
+        </span>
+        {duration}
+      </Link>
+    );
+  }
+
+  const { done, total } = book.chapters;
+  return (
+    <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+      {total > 0 && done >= total ? (
+        <span aria-hidden className="flex size-4 items-center justify-center rounded-full bg-primary text-primary-content md:size-[18px]">
+          <CheckIcon className="size-2.5 md:size-3" />
+        </span>
+      ) : (
+        <svg viewBox="0 0 18 18" aria-hidden className="size-4 -rotate-90 md:size-[18px]">
+          <circle cx="9" cy="9" r="7" fill="none" strokeWidth="2.5" className="stroke-base-300" />
+          <circle
+            cx="9"
+            cy="9"
+            r="7"
+            fill="none"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray={`${total > 0 ? (RING * done) / total : 0} ${RING}`}
+            className="stroke-primary"
+          />
+        </svg>
+      )}
+      <span aria-hidden>{t('books.progress', { done, total })}</span>
+      <span className="sr-only">{t('books.chapters', { done, total })}</span>
+    </span>
+  );
 }
 
 export function Library() {
@@ -164,8 +216,9 @@ export function Library() {
           {books.map((book, index) => {
             const cover = covers[index % covers.length]!;
             return (
-              <Link key={book.id} to={bookLink(book)} className="flex flex-col gap-2.5 md:gap-4">
-                <div className="flex h-[196px] items-center justify-center rounded-[20px] bg-base-200 md:h-[264px] md:rounded-box">
+              <div key={book.id} className="relative">
+              <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
+                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-2.5 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:rounded-box md:pb-4">
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
                   >
@@ -180,21 +233,16 @@ export function Library() {
                 </div>
                 <div className="flex flex-col gap-0.5 md:gap-1">
                   <span className="text-base font-bold leading-snug md:text-lg">{book.title}</span>
-                  <span className="sv-muted text-sm md:text-15">
-                    {book.status === 'ready'
-                      ? t('books.bookAndAudio', { duration: formatDuration(book.audioSeconds, t) })
-                      : t('books.chapters', book.chapters)}
-                  </span>
-                  <span className={`badge mt-1.5 self-start text-13 font-medium ${statusBadge[book.status]}`}>
-                    {book.status === 'interviewing' &&<MicIcon className="size-3.5" />}
-                    {t(`status.${book.status}`)}
-                  </span>
+                  <span className="sv-muted text-sm md:text-15">{cardSubtitle(book, t, locale)}</span>
                 </div>
               </Link>
+              <CornerBadge book={book} />
+              <BookMenu title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} />
+              </div>
             );
           })}
           <Link to="/books/create" className="flex flex-col gap-2.5 md:gap-4">
-            <div className="flex h-[196px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center md:h-[264px] md:gap-3.5 md:rounded-box">
+            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center md:h-[288px] md:gap-3.5 md:rounded-box">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
                 <PlusIcon className="size-[22px] md:size-6" />
               </span>
