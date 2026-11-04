@@ -14,8 +14,9 @@ import { useI18n } from '../i18n/i18n';
 // emne. Lyd, svar og AI-spørgsmål kommer i de næste faser.
 export function Interview() {
   const { id = '' } = useParams();
+  const { locale } = useI18n();
   const { data: book, isPending, error } = useBook(id);
-  const story = useBookStory(id);
+  const story = useBookStory(id, locale);
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;

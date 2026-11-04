@@ -12,6 +12,7 @@ import {
   type BookSetup,
   type BookStory,
   type CreateBook,
+  type Locale,
   type SaveSetupStep,
   type SetupStep,
   type WriteChapterJob,
@@ -96,15 +97,18 @@ export class BooksService {
     return BookSetupSchema.parse(Object.fromEntries(rows.map((r) => [r.step, r.answers])));
   }
 
-  /** Oversigten "Din historie": emnerne fra bogens skabelon på bogens sprog. */
-  async getStory(userId: string, id: string): Promise<BookStory> {
+  /**
+   * Oversigten "Din historie": emnerne fra bogens skabelon. Titlerne er på
+   * appens sprog, når det sendes med, ellers på bogens.
+   */
+  async getStory(userId: string, id: string, locale?: Locale): Promise<BookStory> {
     const book = await this.get(userId, id);
     const template = getTemplate(book.templateId);
     // Emnernes status og antal svar kommer fra interviewet, når det bygges.
     return {
       topics: template.chapters.map((chapter) => ({
         key: chapter.key,
-        title: chapter.title[book.locale],
+        title: chapter.title[locale ?? book.locale],
         status: 'todo',
       })),
       answerCount: 0,

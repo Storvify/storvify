@@ -85,7 +85,9 @@ export function createApiClient(options: ApiClientOptions) {
       create: (input: CreateBook): Promise<Book> =>
         request(BookSchema, '/books', { method: 'POST', body: JSON.stringify(input) }),
       setup: (id: string): Promise<BookSetup> => request(BookSetupSchema, `/books/${id}/setup`),
-      story: (id: string): Promise<BookStory> => request(BookStorySchema, `/books/${id}/story`),
+      // Emnernes titler på appens sprog, som kan være et andet end bogens.
+      story: (id: string, locale: Locale): Promise<BookStory> =>
+        request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
     },

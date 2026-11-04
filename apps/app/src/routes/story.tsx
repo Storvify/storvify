@@ -26,10 +26,10 @@ export function Story() {
 }
 
 function StoryOverview({ id, user }: { id: string; user: User }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const name = useDisplayName(user);
   const { data: book, isPending, error } = useBook(id);
-  const story = useBookStory(id);
+  const story = useBookStory(id, locale);
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
