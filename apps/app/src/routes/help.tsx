@@ -1,0 +1,94 @@
+import { CONTACT_EMAIL } from '@storvify/shared';
+import { ChevronRightIcon, HelpIcon, MailIcon, MessageIcon, ShieldIcon } from '../components/icons';
+import { legalPageUrl } from '../components/legal-modal';
+import { useI18n } from '../i18n/i18n';
+
+// Hjælp: genveje med ikoner øverst, korte svar på det, folk spørger om, og
+// links til privatliv og vilkår på landingen. Kontakt og feedback er mails til
+// os, indtil der er mængder nok til en formular.
+
+const faq = ['record', 'microphone', 'saved', 'gift'] as const;
+
+export function Help() {
+  const { locale, t } = useI18n();
+  const feedbackHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(t('help.feedbackSubject'))}`;
+
+  const shortcuts = [
+    { icon: HelpIcon, label: t('help.faqTitle'), href: '#faq' },
+    { icon: MailIcon, label: t('help.write'), href: `mailto:${CONTACT_EMAIL}` },
+    { icon: MessageIcon, label: t('help.feedback'), href: feedbackHref },
+    { icon: ShieldIcon, label: t('help.legalTitle'), href: '#legal' },
+  ];
+
+  return (
+    <div className="flex flex-col gap-10 md:gap-14">
+      <section className="flex flex-col gap-2">
+        <h1 className="sv-display text-[34px] leading-tight md:text-5xl">{t('nav.help')}</h1>
+        <p className="sv-muted text-[17px]">{t('help.lead')}</p>
+      </section>
+
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        {shortcuts.map(({ icon: Icon, label, href }) => (
+          <li key={label}>
+            <a
+              href={href}
+              className="flex h-full flex-col items-center gap-3 rounded-[20px] border border-base-300 px-3 py-6 text-center transition-colors hover:bg-base-200 md:rounded-box"
+            >
+              <span className="flex size-12 items-center justify-center rounded-full bg-base-200">
+                <Icon className="size-6 text-primary" />
+              </span>
+              <span className="text-[17px] font-bold leading-snug">{label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <section id="faq" aria-labelledby="faq-title" className="flex scroll-mt-24 flex-col">
+        <h2 id="faq-title" className="text-2xl font-bold leading-tight">
+          {t('help.faqTitle')}
+        </h2>
+        <div className="mt-4">
+          {faq.map((key) => (
+            <details key={key} className="collapse collapse-arrow rounded-none border-t border-base-300 last:border-b">
+              <summary className="collapse-title px-0 text-[17px] font-bold">{t(`help.faq.${key}.q`)}</summary>
+              <p className="collapse-content sv-muted px-0 text-[17px] leading-relaxed">{t(`help.faq.${key}.a`)}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="contact-title"
+        className="flex flex-col gap-4 rounded-[20px] bg-base-200 px-5 py-7 md:flex-row md:items-center md:rounded-box md:px-8"
+      >
+        <div className="flex flex-1 flex-col gap-1">
+          <h2 id="contact-title" className="text-2xl font-bold leading-tight">
+            {t('help.contactTitle')}
+          </h2>
+          <p className="sv-muted text-[17px]">{t('help.contactText', { email: CONTACT_EMAIL })}</p>
+        </div>
+        <a href={`mailto:${CONTACT_EMAIL}`} className="btn btn-primary btn-lg shrink-0 font-bold">
+          {t('help.write')}
+        </a>
+      </section>
+
+      <section id="legal" aria-labelledby="legal-title-help" className="flex scroll-mt-24 flex-col">
+        <h2 id="legal-title-help" className="text-2xl font-bold leading-tight">
+          {t('help.legalTitle')}
+        </h2>
+        <div className="mt-4">
+          {(['privacy', 'terms'] as const).map((doc) => (
+            <a
+              key={doc}
+              href={legalPageUrl(locale, doc)}
+              className="flex w-full items-center gap-3 border-t border-base-300 py-[18px] last:border-b"
+            >
+              <span className="flex-1 text-[17px] font-bold">{t(`auth.${doc}`)}</span>
+              <ChevronRightIcon className="size-5 sv-muted" />
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

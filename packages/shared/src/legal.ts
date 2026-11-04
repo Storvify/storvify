@@ -1,16 +1,24 @@
-import type { Locale } from './i18n';
+import type { Locale } from './locale';
 
-// Minimumsteksten til privatliv og vilkår, vist i modalen på login og opret
-// konto. Den fulde version (DPA-oversigt, stemmesamtykke, sletning og eksport)
-// hører til GDPR-issuet #23. Ret "updated", når teksten ændres.
+// Minimumsteksten til privatliv og vilkår. Vises i modalen på login og opret
+// konto i appen og på landingens egne sider (legalSlugs). Den fulde version
+// (DPA-oversigt, stemmesamtykke, sletning og eksport) hører til GDPR-issuet #23.
+// Ret "updated", når teksten ændres.
 
 export type LegalDoc = 'privacy' | 'terms';
+
+// Siderne på landingen pr. sprog: storvify.dk/privatliv, storvify.com/privacy.
+// Appen linker hertil, så stierne står kun her.
+export const legalSlugs: Record<Locale, Record<LegalDoc, string>> = {
+  da: { privacy: 'privatliv', terms: 'vilkaar' },
+  en: { privacy: 'privacy', terms: 'terms' },
+};
 
 type Section = { heading: string; body: string[] };
 type Document = { title: string; updated: string; sections: Section[] };
 
 const CONTROLLER = 'Arzonic ApS, CVR 45630102';
-const CONTACT = 'mail@storvify.com';
+export const CONTACT_EMAIL = 'mail@storvify.com';
 
 export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   da: {
@@ -21,7 +29,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Hvem står bag',
           body: [
-            `Storvify drives af ${CONTROLLER}, som er dataansvarlig for dine oplysninger. Du kan altid skrive til os på ${CONTACT}.`,
+            `Storvify drives af ${CONTROLLER}, som er dataansvarlig for dine oplysninger. Du kan altid skrive til os på ${CONTACT_EMAIL}.`,
           ],
         },
         {
@@ -60,7 +68,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Dine rettigheder',
           body: [
-            `Du kan få indsigt i, rette, slette og få udleveret dine oplysninger. Skriv til ${CONTACT}. Er du utilfreds, kan du klage til Datatilsynet.`,
+            `Du kan få indsigt i, rette, slette og få udleveret dine oplysninger. Skriv til ${CONTACT_EMAIL}. Er du utilfreds, kan du klage til Datatilsynet.`,
           ],
         },
       ],
@@ -123,7 +131,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Who we are',
           body: [
-            `Storvify is run by ${CONTROLLER}, Denmark, the data controller for your information. You can always write to us at ${CONTACT}.`,
+            `Storvify is run by ${CONTROLLER}, Denmark, the data controller for your information. You can always write to us at ${CONTACT_EMAIL}.`,
           ],
         },
         {
@@ -162,7 +170,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Your rights',
           body: [
-            `You can access, correct, delete and export your information. Write to ${CONTACT}. If you are unhappy, you can complain to the Danish Data Protection Agency (Datatilsynet).`,
+            `You can access, correct, delete and export your information. Write to ${CONTACT_EMAIL}. If you are unhappy, you can complain to the Danish Data Protection Agency (Datatilsynet).`,
           ],
         },
       ],

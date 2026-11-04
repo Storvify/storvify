@@ -30,7 +30,11 @@ pnpm dev
 | api | http://localhost:4000 |
 
 Alt kan også åbnes fra en telefon på samme netværk via maskinens IP (fx
-http://192.168.1.80:5173). `pnpm dev` skriver adresserne ud, når den starter.
+http://192.168.1.80:3000). `pnpm dev` skriver adresserne ud, når den starter.
+Browsere giver kun adgang til mikrofonen på https eller localhost, så appen
+kører også på https på port 5443 med et selvsigneret certifikat til telefonen
+(fx https://192.168.1.80:5443). Godkend advarslen første gang. Api-kaldene går
+gennem `/api` på appens egen adresse.
 
 Web vælger sprog ud fra domænet. Lokalt er standarden dansk; den engelske side ligger på http://localhost:3000/en.
 

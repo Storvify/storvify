@@ -106,6 +106,24 @@ som standard og engelsk på `/en`, fordi der kun er ét domæne.
 - Datoer, tal og valuta formateres efter locale.
 - Alle mails findes på dansk og engelsk.
 
+## Flow i appen
+
+En ny bog i `apps/app` starter i denne rækkefølge:
+
+1. **Sådan virker det.** En modal med 3 korte trin, der viser hvordan man
+   bliver interviewet, og hvad der sker bagefter. Kan springes over.
+2. **Vælg bogtype.** Brugeren vælger, hvad bogen mest skal handle om. Valget
+   styrer interviewets skabelon og dermed emnelisten
+   (`docs/BOOK_PIPELINE.md`). Typerne:
+   - Ét kapitel af livet
+   - Livshistorie
+   - Kærlighedshistorie
+   - Godnathistorie, barnebarnet som helt
+   - Mindebog (om en der er død)
+   - Brev til fremtiden
+   - Stedet (huset, gården, byen)
+3. **Story flow.** Interviewet begynder.
+
 ## Admin og statistik
 
 `apps/admin` viser besøgende, signups, betalende kunder og konvertering. Indtil

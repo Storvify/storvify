@@ -3,7 +3,9 @@ import type {
   CreateBook,
   CreateQuestion,
   Locale,
+  SaveAudioAnswer,
   SaveSetupStep,
+  SaveTextAnswer,
   UpdateDisplay,
   UpdateLocale,
   UpdateProfile,
@@ -98,6 +100,26 @@ export function useBookStory(id: string, locale: Locale) {
   return useQuery({
     queryKey: queryKeys.books.story(id, locale),
     queryFn: () => api.books.story(id, locale),
+  });
+}
+
+// Et svar ændrer emnernes status og antallet af svar i oversigten.
+export function useSaveTextAnswer(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveTextAnswer) => api.books.saveTextAnswer(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+export function useSaveAudioAnswer(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ input, audio }: { input: SaveAudioAnswer; audio: Blob }) =>
+      api.books.saveAudioAnswer(id, input, audio),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
   });
 }
 

@@ -60,12 +60,18 @@ lille skala, med samme modeller og prompts:
    godkender navne og årstal som normalt.
 3. **Ingen disposition.** Kapitel 1 handler om blokkens emne.
 4. **Kapitel 1** som fase 4 og 5.
-5. **Stemmeteaser:** voice cloning ud fra interviewets lydsvar, hvis brugeren
-   har givet samtykke og lyden er god nok. Ellers en kort optagelse. TTS kun på
-   kapitlets første 500-1000 tegn.
+5. **Stemmeteaser:** når blokken har nok god lyd, og brugeren har givet
+   samtykke til stemmekloning, sendes de bedste 1-2 minutter af lydsvarene til
+   ElevenLabs Instant Voice Cloning. Klonen kvalitetstjekkes og læser en
+   testsætning, før brugeren godkender stemmen. Teaseren er TTS med klonen på
+   kapitlets første 500-1000 tegn. Er lyden ikke god nok, siger brugeren nej,
+   eller kan de ikke lide klonen, bruges den korte guidede optagelse. Derefter
+   slettes den rå lyd (`docs/DOMAIN.md`, "Rå lyd").
 
 Efter betaling fortsætter interviewet med de resterende emner. Den fulde story
-bible bygges ovenpå den lille, så intet udtrækkes to gange.
+bible bygges ovenpå den lille, så intet udtrækkes to gange. Klonen fra
+smagsprøven genbruges til hele bogen. Gavemodtagere har ingen smagsprøve; for
+dem klones stemmen på samme måde, så snart interviewet har nok god lyd.
 
 Overslag pr. smagsprøve:
 
@@ -115,15 +121,29 @@ og Notion er ikke længere kilden.
 Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
 længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
 
+De ledende spørgsmål, interviewet viser under hvert emne, kommer ikke fra
+banken. De står fast på emnet i skabelonen (`prompts`, dansk og engelsk).
+Banken bruges til AI-interviewets opfølgende spørgsmål (#14), og indtil emner
+kan kobles direkte, kobles hvert emne til den nærmeste kategori.
+
 ### Svarene
 
 Brugeren svarer helst med stemmen. Hvert svar er en `interview_messages`-række
-med `audio_url` og transskription. Interviewet streames over SSE.
+med `audio_path` og transskription. Interviewet streames over SSE.
+
+**Bygget:** appen optager med MediaRecorder (webm/opus, på Safari mp4/aac) og
+sender lyden som rå body til `POST /books/:id/interview/answers/audio`. Api'en
+lægger den i den private bucket `audio` som `{bogId}/{svarId}.{endelse}` og
+skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højst
+10 minutter og 25 MB pr. svar. Skrevne svar går til
+`POST /books/:id/interview/answers`. Trinene herunder er ikke bygget endnu.
 
 For hvert svar:
 
 1. Lyden uploades til Storage, og Scribe transskriberer. Den rå transskription
-   gemmes uændret.
+   gemmes uændret i `content`. AI'en arbejder kun på teksten, aldrig på lyden.
+   Den rå lyd slettes, når svaret er transskriberet og stemmen klonet (eller
+   brugeren har sagt nej), og senest 7 dage efter upload (`docs/DOMAIN.md`).
 2. **Moderation (Jev, ja/nej):** indeholder svaret følsomme oplysninger (CPR,
    andres helbred) eller upassende indhold? Ja: marker, spørg evt. om det skal
    med.

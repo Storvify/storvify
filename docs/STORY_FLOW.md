@@ -23,8 +23,8 @@ login / opret konto
   → /books/create       opsætning, trin 1: bogtype
   → /books/:id/setup/voice   opsætning, trin 2: stemme
   → /books/:id/story    storyflowet: "Din historie"
-  → /books/:id/interview     interviewet i fuld skærm (kun UI endnu)
-       ?guide=1-3       mini-guiden som modal oven på (kun før første svar)
+  → /books/:id/interview     interviewet i fuld skærm
+       ?guide=1-3       mini-guiden som modal oven på (første gang, eller via ?-knappen)
 ```
 
 - **`/welcome`** ligger i samme ramme som login (`AuthShell`), så den føles som
@@ -47,14 +47,22 @@ login / opret konto
   stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (sådan
   fortæller du, gør dig klar, tag den tid du har brug for): i midten på desktop, som et ark fra
   bunden på mobil. Trinnet står i URL'en (`?guide=1-3`), så den holder ved en
-  genindlæsning. "Spring over" og "Start interviewet" lukker den, og
-  "Sådan virker det" under spørgsmålet åbner den igen. Der gemmes intet om, at
-  guiden er set; den viser sig igen, så længe bogen ikke har svar.
+  genindlæsning. "Spring over", "Start interviewet" og luk lukker den og
+  gemmer i `localStorage`, at den er set, så den ikke åbner af sig selv igen på
+  den enhed. Hjælpeknappen (?) øverst til højre i interviewet åbner den igen.
 - **Interviewet** er i fuld skærm uden header ligesom opsætningen: ét emne ad
   gangen, spørgsmålet stort, en stor optageknap fast nederst og "Skriv i
-  stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Indtil
-  videre er det kun UI: der optages og gemmes intet, spørgsmålet er "Fortæl om
-  <emne>", og "Gem svar" går videre til næste emne.
+  stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Lyden
+  bliver i browseren, til brugeren trykker "Gem svar", så "Optag igen" sender
+  intet. "Gem svar" gemmer lyden eller teksten og går videre til næste emne.
+  Under optagelsen bliver bunden en bordeaux boks med tid, stopknap og en
+  bølge, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
+  Optagelsen stopper af sig selv efter 10 minutter. Spørgsmålet er indtil
+  videre "Fortæl om <emne>", og et emne er klaret, når det har ét svar.
+  Under spørgsmålet står emnets 2-3 ledende spørgsmål fra skabelonen
+  (`prompts` i `packages/prompts/src/templates`) som en tjekliste, så man kan
+  tale længere i ét svar uden at gå i stå. Brugeren sætter selv flueben, og de
+  gemmes ikke. Senere kan Jev sætte dem ud fra transskriptionen.
 
 ### Hvornår bogen oprettes
 

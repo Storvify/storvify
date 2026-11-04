@@ -16,5 +16,7 @@ export interface BookTemplate {
   id: BookTemplateId;
   version: number;
   name: Record<Locale, string>;
-  chapters: { key: string; title: Record<Locale, string> }[];
+  // `prompts` er 2-3 ledende spørgsmål pr. emne, som interviewet viser som en
+  // tjekliste under "Fortæl om …", så man ikke går i stå (docs/STORY_FLOW.md).
+  chapters: { key: string; title: Record<Locale, string>; prompts: Record<Locale, string[]> }[];
 }

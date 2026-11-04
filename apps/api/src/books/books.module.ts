@@ -8,5 +8,6 @@ import { BooksService } from './books.service';
   imports: [BullModule.registerQueue({ name: QUEUES.writing }, { name: QUEUES.audio })],
   controllers: [BooksController],
   providers: [BooksService],
+  exports: [BooksService],
 })
 export class BooksModule {}

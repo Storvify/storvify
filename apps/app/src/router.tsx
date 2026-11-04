@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from './routes/app-layout';
 import { BookPage } from './routes/book-page';
 import { GiftRedeem } from './routes/gift-redeem';
+import { Help } from './routes/help';
 import { Library } from './routes/library';
 import { Login } from './routes/login';
 import { PlaceholderPage } from './routes/placeholder-page';
@@ -30,7 +31,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Library /> },
           { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
-          { path: '/help', element: <PlaceholderPage title="nav.help" /> },
+          { path: '/help', element: <Help /> },
           { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
           { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
           { path: '/payment', element: <PlaceholderPage title="account.payment" /> },

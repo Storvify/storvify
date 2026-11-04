@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+/**
+ * Interviewets svar (docs/BOOK_PIPELINE.md, fase 1). Lydsvar gemmes i den
+ * private bucket `audio` som `{bookId}/{svarId}.{endelse}` og lever kun, til
+ * de er brugt (docs/DOMAIN.md, "Rå lyd").
+ */
+export const AUDIO_BUCKET = 'audio';
+
+/** Chrome og Firefox optager webm/ogg med opus, Safari mp4 med aac. */
+export const AudioMimeTypeSchema = z.enum(['audio/webm', 'audio/mp4', 'audio/ogg']);
+export type AudioMimeType = z.infer<typeof AudioMimeTypeSchema>;
+
+/** Optagelsen stopper af sig selv her. Et emne kan få flere svar. */
+export const MAX_ANSWER_SECONDS = 10 * 60;
+
+/** Rigeligt til 10 minutter, også med Safaris aac. */
+export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+
+/** Rå lyd slettes senest så mange dage efter upload, uanset hvad. */
+export const RAW_AUDIO_MAX_AGE_DAYS = 7;
+
+const TopicKeySchema = z.string().min(1).max(50);
+
+export const SaveTextAnswerSchema = z.object({
+  topicKey: TopicKeySchema,
+  text: z.string().trim().min(1).max(20_000),
+});
+export type SaveTextAnswer = z.infer<typeof SaveTextAnswerSchema>;
+
+/** Lyden sendes som body; emnet og længden står i query'en. */
+export const SaveAudioAnswerSchema = z.object({
+  topicKey: TopicKeySchema,
+  durationMs: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_ANSWER_SECONDS * 1000),
+});
+export type SaveAudioAnswer = z.infer<typeof SaveAudioAnswerSchema>;
+
+export const InterviewAnswerSchema = z.object({
+  id: z.uuid(),
+  topicKey: z.string(),
+  kind: z.enum(['voice', 'text']),
+});
+export type InterviewAnswer = z.infer<typeof InterviewAnswerSchema>;

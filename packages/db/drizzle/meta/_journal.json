@@ -57,6 +57,13 @@
       "when": 1793782138964,
       "tag": "0007_profile_display",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793784902901,
+      "tag": "0008_interview_answers",
+      "breakpoints": true
     }
   ]
 }

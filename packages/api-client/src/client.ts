@@ -3,6 +3,7 @@ import {
   BookSetupSchema,
   BookStorySchema,
   HealthSchema,
+  InterviewAnswerSchema,
   ProfileSchema,
   QuestionBankSchema,
   QuestionSchema,
@@ -15,12 +16,15 @@ import {
   type CreateBook,
   type CreateQuestion,
   type Health,
+  type InterviewAnswer,
   type Locale,
   type Profile,
   type Question,
   type QuestionBank,
   type SharedBook,
+  type SaveAudioAnswer,
   type SaveSetupStep,
+  type SaveTextAnswer,
   type TranslateMissingResult,
   type TranslationUsage,
   type UpdateDisplay,
@@ -59,7 +63,8 @@ export function createApiClient(options: ApiClientOptions) {
     const token = await options.getToken?.();
     const headers = new Headers(init.headers);
     headers.set('Accept', 'application/json');
-    if (init.body) headers.set('Content-Type', 'application/json');
+    // Lyd sendes med sin egen Content-Type; alt andet er JSON.
+    if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', `Bearer ${token}`);
 
     const res = await doFetch(`${options.baseUrl}${path}`, { ...init, headers });
@@ -90,6 +95,24 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
+      saveTextAnswer: (id: string, input: SaveTextAnswer): Promise<InterviewAnswer> =>
+        request(InterviewAnswerSchema, `/books/${id}/interview/answers`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      saveAudioAnswer: (
+        id: string,
+        input: SaveAudioAnswer,
+        audio: Blob,
+      ): Promise<InterviewAnswer> =>
+        request(
+          InterviewAnswerSchema,
+          `/books/${id}/interview/answers/audio?${new URLSearchParams({
+            topicKey: input.topicKey,
+            durationMs: String(input.durationMs),
+          })}`,
+          { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
+        ),
     },
     // Kun for os; api'en kræver en StaffRole.
     admin: {
