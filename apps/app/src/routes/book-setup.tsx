@@ -126,8 +126,9 @@ function SetupScreen({
           {step === 'type' && <BookTypePicker value={templateId} onChange={setTemplateId} />}
         </section>
 
-        {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre. */}
-        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 border-t border-base-300 bg-base-100 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre.
+            Valgene toner ud bag dem i stedet for at blive skåret af en streg. */}
+        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-base-100 before:to-transparent pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
           {error && <FormError>{t('flow.error')}</FormError>}
           {step === 'type' && (
             <button

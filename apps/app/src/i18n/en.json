@@ -226,6 +226,7 @@
   "interview.lead": "Take your time. There are no wrong answers.",
   "interview.record": "Tap and tell",
   "interview.stop": "Stop recording",
+  "interview.stopHint": "Tap when you're done",
   "interview.recording": "Recording",
   "interview.recorded": "Your answer is ready",
   "interview.promptsTitle": "Help to get started",

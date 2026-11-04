@@ -2,8 +2,9 @@ import { useBook, useBookStory, useSaveAudioAnswer, useSaveTextAnswer } from '@s
 import type { BookStory } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
-import { CheckIcon, HelpIcon, MicIcon, SquareIcon, XIcon } from '../components/icons';
+import { CheckIcon, HelpIcon, MicIcon, XIcon } from '../components/icons';
 import { guideSeen, InterviewGuide } from '../components/interview-guide';
+import { RecordingPanel } from '../components/recording-panel';
 import { useI18n } from '../i18n/i18n';
 import { useRecorder } from '../lib/use-recorder';
 
@@ -53,6 +54,7 @@ function InterviewScreen({
   const saveText = useSaveTextAnswer(id);
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
+  const live = recording === 'recording';
 
   // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar og
   // aldrig lukket på denne enhed). Ref'en holder den til én gang pr. besøg:
@@ -194,8 +196,15 @@ function InterviewScreen({
           </section>
         )}
 
-        {/* Handlingerne står fast nederst, så de kan nås, uanset hvor langt svaret er. */}
-        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
+        {/* Handlingerne står fast nederst, så de kan nås, uanset hvor langt svaret er.
+            Under optagelsen bliver feltet til den bordeaux boks med bølgen. */}
+        <div
+          className={`sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 ${
+            live
+              ? 'rounded-t-[28px] bg-primary pt-7 text-primary-content'
+              : 'border-t border-base-300 bg-base-100 pt-4'
+          }`}
+        >
           {(recorder.error || saveFailed) && (
             <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
               {t(
@@ -217,40 +226,28 @@ function InterviewScreen({
             </Link>
           )}
 
-          {topic && mode === 'voice' && recording !== 'recorded' && (
+          {topic && mode === 'voice' && live && (
+            <RecordingPanel
+              analyser={recorder.analyser}
+              time={formatTime(seconds)}
+              onStop={recorder.stop}
+            />
+          )}
+
+          {topic && mode === 'voice' && recording === 'idle' && (
             <>
-              <p className="flex h-6 items-center gap-2 text-[15px]" aria-live="polite">
-                {recording === 'recording' ? (
-                  <>
-                    <span
-                      className="size-2.5 animate-pulse rounded-full bg-secondary"
-                      aria-hidden
-                    />
-                    {t('interview.recording')}
-                    <span className="tabular-nums sv-muted">{formatTime(seconds)}</span>
-                  </>
-                ) : (
-                  <span className="sv-muted">{t('interview.record')}</span>
-                )}
-              </p>
+              <p className="flex h-6 items-center text-[15px] sv-muted">{t('interview.record')}</p>
               <button
                 type="button"
-                onClick={() =>
-                  recording === 'recording' ? recorder.stop() : void recorder.start()
-                }
-                aria-label={t(recording === 'recording' ? 'interview.stop' : 'interview.record')}
+                onClick={() => void recorder.start()}
+                aria-label={t('interview.record')}
                 className="btn btn-primary btn-circle size-20"
               >
-                {recording === 'recording' ? (
-                  <SquareIcon className="size-8" />
-                ) : (
-                  <MicIcon className="size-8" />
-                )}
+                <MicIcon className="size-8" />
               </button>
               <button
                 type="button"
                 onClick={() => switchMode('text')}
-                disabled={recording === 'recording'}
                 className="btn btn-ghost w-full text-base font-medium"
               >
                 {t('interview.writeInstead')}

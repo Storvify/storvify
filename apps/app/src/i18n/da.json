@@ -226,6 +226,7 @@
   "interview.lead": "Tag dig god tid. Der er ingen forkerte svar.",
   "interview.record": "Tryk og fortæl",
   "interview.stop": "Stop optagelsen",
+  "interview.stopHint": "Tryk, når du er færdig",
   "interview.recording": "Optager",
   "interview.recorded": "Dit svar er klar",
   "interview.promptsTitle": "Hjælp til at komme i gang",

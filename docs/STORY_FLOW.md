@@ -55,6 +55,8 @@ login / opret konto
   stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Lyden
   bliver i browseren, til brugeren trykker "Gem svar", så "Optag igen" sender
   intet. "Gem svar" gemmer lyden eller teksten og går videre til næste emne.
+  Under optagelsen bliver bunden en bordeaux boks med tid, stopknap og en
+  bølge, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
   Optagelsen stopper af sig selv efter 10 minutter. Spørgsmålet er indtil
   videre "Fortæl om <emne>", og et emne er klaret, når det har ét svar.
   Under spørgsmålet står emnets 2-3 ledende spørgsmål fra skabelonen
