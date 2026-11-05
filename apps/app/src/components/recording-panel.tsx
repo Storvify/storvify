@@ -9,8 +9,8 @@ const HALF = (BARS - 1) / 2;
 // Laveste højde, så bølgen ikke forsvinder, når man tier.
 const REST = 0.1;
 
-// Den bordeaux boks under en optagelse: tid, en bølge der følger stemmen og
-// stopknappen. Søjlerne opdateres direkte i DOM'en hver frame, ikke via React,
+// Feltet under en optagelse, på den cremefarvede bund: tid, en bølge der
+// følger stemmen og stopknappen. Søjlerne opdateres direkte i DOM'en hver frame, ikke via React,
 // så telefonen ikke skal rendere 60 gange i sekundet.
 export function RecordingPanel({
   analyser,
@@ -46,8 +46,8 @@ export function RecordingPanel({
 
   return (
     <div className="flex w-full flex-col items-center gap-5">
-      <p className="sv-eyebrow flex items-center gap-2 text-primary-content" aria-live="polite">
-        <span className="size-2.5 animate-pulse rounded-full bg-accent" aria-hidden />
+      <p className="sv-eyebrow flex items-center gap-2" aria-live="polite">
+        <span className="size-2.5 animate-pulse rounded-full bg-secondary" aria-hidden />
         {t('interview.recording')}
       </p>
       <p className="sv-display text-5xl tabular-nums">{time}</p>
@@ -66,8 +66,9 @@ export function RecordingPanel({
               className="h-full w-1.5 rounded-full transition-transform duration-75"
               style={{
                 transform: `scaleY(${resting})`,
-                // Mint i midten, dæmpet creme ude mod kanterne.
-                background: `color-mix(in oklab, var(--color-accent) ${Math.round(100 - distance * 75)}%, color-mix(in oklab, var(--color-primary-content) 55%, transparent))`,
+                // Bordeaux i midten, koral ude mod kanterne. Begge står tydeligt
+                // på den cremefarvede bund.
+                background: `color-mix(in oklab, var(--color-primary) ${Math.round(100 - distance * 100)}%, var(--color-secondary))`,
               }}
             />
           );
@@ -78,11 +79,11 @@ export function RecordingPanel({
         type="button"
         onClick={onStop}
         aria-label={t('interview.stop')}
-        className="btn btn-circle size-20 border-0 bg-primary-content text-primary hover:bg-base-200"
+        className="btn btn-primary btn-circle size-20"
       >
         <SquareIcon className="size-8" />
       </button>
-      <p className="text-[15px] opacity-80">{t('interview.stopHint')}</p>
+      <p className="text-[15px] sv-muted">{t('interview.stopHint')}</p>
     </div>
   );
 }

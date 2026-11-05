@@ -57,7 +57,6 @@ function InterviewScreen({
   const saveText = useSaveTextAnswer(id);
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
-  const live = recording === 'recording';
 
   // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar og
   // aldrig lukket på denne enhed). Ref'en holder den til én gang pr. besøg:
@@ -200,14 +199,8 @@ function InterviewScreen({
         )}
 
         {/* Handlingerne står fast nederst, så de kan nås, uanset hvor langt svaret er.
-            Under optagelsen bliver feltet til den bordeaux boks med bølgen. */}
-        <div
-          className={`sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 ${
-            live
-              ? 'rounded-t-[28px] bg-primary pt-7 text-primary-content'
-              : 'border-t border-base-300 bg-base-100 pt-4'
-          }`}
-        >
+            Under optagelsen viser feltet bølgen på samme cremefarvede bund. */}
+        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
           {(recorder.error || saveFailed) && (
             <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
               {t(
@@ -229,7 +222,7 @@ function InterviewScreen({
             </Link>
           )}
 
-          {topic && mode === 'voice' && live && (
+          {topic && mode === 'voice' && recording === 'recording' && (
             <RecordingPanel
               analyser={recorder.analyser}
               time={formatTime(seconds)}
