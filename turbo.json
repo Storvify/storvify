@@ -24,6 +24,11 @@
       "persistent": true,
       "passThroughEnv": ["WEB_URL_DA", "WEB_URL_EN", "APP_URL", "API_URL"]
     },
+    "dev:watch": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
     "typecheck": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"]
