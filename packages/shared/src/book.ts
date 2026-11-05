@@ -31,6 +31,9 @@ export type BookRole = z.infer<typeof BookRoleSchema>;
 export const CreateBookSchema = z.object({ templateId: BookTemplateIdSchema });
 export type CreateBook = z.infer<typeof CreateBookSchema>;
 
+/** En slettet bog skjules straks og slettes helt af workeren efter så mange dage. */
+export const DELETED_BOOK_PURGE_DAYS = 30;
+
 /** Offentlig visning af en delt bog (storvify.com/b/{slug}). */
 export const SharedBookSchema = z.object({
   slug: z.string(),

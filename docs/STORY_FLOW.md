@@ -140,6 +140,7 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `GET /books/:id/setup` | Svarene fra de klarede trin |
 | `GET /books/:id/story` | Emnerne fra skabelonen med status og antal svar |
 | `POST /books/:id/setup` | Gemmer et trins svar og markerer det klaret. Kan gemme et nået trin igen, ikke springe frem |
+| `DELETE /books/:id` | Sletter bogen (kun skaberen). Se "Sletning af en bog" i `docs/DOMAIN.md` |
 
 Alle kræver Supabase-token (`AuthGuard`).
 

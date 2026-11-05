@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { DeleteBookDialog } from './delete-book-dialog';
 import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PencilIcon, TrashIcon } from './icons';
 
-// Omdøb, download og slet har ingen backend endnu, så de vises, men er slået fra.
+// Omdøb og download har ingen backend endnu, så de vises, men er slået fra.
 const pending: { label: 'books.menu.rename' | 'books.menu.download'; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { label: 'books.menu.rename', icon: PencilIcon },
   { label: 'books.menu.download', icon: DownloadIcon },
@@ -12,7 +13,8 @@ const pending: { label: 'books.menu.rename' | 'books.menu.download'; icon: Compo
 // ⋯-knappen på bogkortet: dropdown fra md og op, bottom sheet på mobil. Lukker
 // ved klik udenfor, Escape og enhver navigation, ligesom profilmenuen.
 // Første punkt fortsætter bogen, indtil den er færdig. Derefter åbner det den.
-export function BookMenu({ title, subtitle, to, ready }: { title: string; subtitle: string; to: string; ready: boolean }) {
+// "Slet bog" lukker menuen og beder om en bekræftelse.
+export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title: string; subtitle: string; to: string; ready: boolean }) {
   const { t } = useI18n();
   const { key } = useLocation();
   const MainIcon = ready ? BookOpenIcon : MicIcon;
@@ -21,6 +23,11 @@ export function BookMenu({ title, subtitle, to, ready }: { title: string; subtit
   if (openOn !== null && openOn !== key) setOpenOn(null);
   const open = openOn === key;
   const setOpen = (value: boolean) => setOpenOn(value ? key : null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const askDelete = () => {
+    setOpen(false);
+    setConfirmDelete(true);
+  };
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,7 +79,7 @@ export function BookMenu({ title, subtitle, to, ready }: { title: string; subtit
               </button>
             ))}
             <div className="mx-1.5 my-1.5 h-px bg-base-300" />
-            <button type="button" role="menuitem" disabled className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 text-left font-bold text-error opacity-50">
+            <button type="button" role="menuitem" onClick={askDelete} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-bold text-error hover:bg-base-200 focus-visible:bg-base-200">
               <TrashIcon className="size-5" />
               {t('books.menu.delete')}
             </button>
@@ -108,7 +115,7 @@ export function BookMenu({ title, subtitle, to, ready }: { title: string; subtit
                   </button>
                 ))}
                 <div className="my-1.5 h-px bg-base-300" />
-                <button type="button" role="menuitem" disabled className="flex min-h-14 items-center gap-3.5 px-1 text-left font-bold text-error opacity-50">
+                <button type="button" role="menuitem" onClick={askDelete} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-bold text-error">
                   <TrashIcon className="size-[22px]" />
                   {t('books.menu.delete')}
                 </button>
@@ -124,6 +131,8 @@ export function BookMenu({ title, subtitle, to, ready }: { title: string; subtit
           </div>
         </>
       )}
+
+      {confirmDelete && <DeleteBookDialog id={id} title={title} onClose={() => setConfirmDelete(false)} />}
     </div>
   );
 }

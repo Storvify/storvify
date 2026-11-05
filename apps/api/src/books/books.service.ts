@@ -1,5 +1,11 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   bookAccess,
   books,
@@ -51,12 +57,14 @@ function toBook(row: BookRow, completed: SetupStep[]): Book {
   };
 }
 
-// Brugeren ser kun bøger med en række i book_access, der ikke er arkiveret.
+// Brugeren ser kun bøger med en række i book_access, der ikke er arkiveret,
+// og som ikke er slettet.
 const hasAccess = (userId: string) =>
   and(
     eq(bookAccess.bookId, books.id),
     eq(bookAccess.userId, userId),
     isNull(bookAccess.archivedAt),
+    isNull(books.deletedAt),
   );
 
 @Injectable()
@@ -198,6 +206,19 @@ export class BooksService {
         .where(eq(books.id, id));
     });
     return this.get(userId, id);
+  }
+
+  // Kun skaberen kan slette bogen. Den skjules straks for alle med adgang, og
+  // workeren sletter den helt efter DELETED_BOOK_PURGE_DAYS.
+  async delete(userId: string, id: string): Promise<void> {
+    const [row] = await this.db
+      .select({ role: bookAccess.role })
+      .from(books)
+      .innerJoin(bookAccess, hasAccess(userId))
+      .where(eq(books.id, id));
+    if (!row) throw new NotFoundException(`Book ${id} not found`);
+    if (row.role !== 'creator') throw new ForbiddenException('Only the creator can delete a book');
+    await this.db.update(books).set({ deletedAt: new Date() }).where(eq(books.id, id));
   }
 
   async enqueueWriting(userId: string, id: string): Promise<void> {
