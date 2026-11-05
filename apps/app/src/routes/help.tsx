@@ -1,23 +1,33 @@
 import { CONTACT_EMAIL } from '@storvify/shared';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router';
 import { ChevronRightIcon, HelpIcon, MailIcon, MessageIcon, ShieldIcon } from '../components/icons';
 import { legalPageUrl } from '../components/legal-modal';
 import { useI18n } from '../i18n/i18n';
 
 // Hjælp: genveje med ikoner øverst, korte svar på det, folk spørger om, og
-// links til privatliv og vilkår på landingen. Kontakt og feedback er mails til
-// os, indtil der er mængder nok til en formular.
+// links til privatliv og vilkår på landingen. Kontakt og feedback er hver sin
+// formular (/contact og /feedback).
 
 const faq = ['record', 'microphone', 'saved', 'gift'] as const;
 
 export function Help() {
   const { locale, t } = useI18n();
-  const feedbackHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(t('help.feedbackSubject'))}`;
+  const { hash } = useLocation();
+
+  // Routeren scroller ikke til #anker. Peger linket på ét spørgsmål
+  // (#faq-gift fra kontaktsiden), foldes det også ud.
+  useEffect(() => {
+    const target = hash ? document.getElementById(hash.slice(1)) : null;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target?.scrollIntoView();
+  }, [hash]);
 
   const shortcuts = [
-    { icon: HelpIcon, label: t('help.faqTitle'), href: '#faq' },
-    { icon: MailIcon, label: t('help.write'), href: `mailto:${CONTACT_EMAIL}` },
-    { icon: MessageIcon, label: t('help.feedback'), href: feedbackHref },
-    { icon: ShieldIcon, label: t('help.legalTitle'), href: '#legal' },
+    { icon: HelpIcon, label: t('help.faqTitle'), to: '#faq' },
+    { icon: MailIcon, label: t('help.write'), to: '/contact' },
+    { icon: MessageIcon, label: t('help.feedback'), to: '/feedback' },
+    { icon: ShieldIcon, label: t('help.legalTitle'), to: '#legal' },
   ];
 
   return (
@@ -28,17 +38,17 @@ export function Help() {
       </section>
 
       <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        {shortcuts.map(({ icon: Icon, label, href }) => (
+        {shortcuts.map(({ icon: Icon, label, to }) => (
           <li key={label}>
-            <a
-              href={href}
+            <Link
+              to={to}
               className="flex h-full flex-col items-center gap-3 rounded-[20px] border border-base-300 px-3 py-6 text-center transition-colors hover:bg-base-200 md:rounded-box"
             >
               <span className="flex size-12 items-center justify-center rounded-full bg-base-200">
                 <Icon className="size-6 text-primary" />
               </span>
               <span className="text-[17px] font-bold leading-snug">{label}</span>
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
@@ -49,7 +59,11 @@ export function Help() {
         </h2>
         <div className="mt-4">
           {faq.map((key) => (
-            <details key={key} className="collapse collapse-arrow rounded-none border-t border-base-300 last:border-b">
+            <details
+              key={key}
+              id={`faq-${key}`}
+              className="collapse collapse-arrow scroll-mt-24 rounded-none border-t border-base-300 last:border-b"
+            >
               <summary className="collapse-title px-0 text-[17px] font-bold">{t(`help.faq.${key}.q`)}</summary>
               <p className="collapse-content sv-muted px-0 text-[17px] leading-relaxed">{t(`help.faq.${key}.a`)}</p>
             </details>
@@ -67,9 +81,9 @@ export function Help() {
           </h2>
           <p className="sv-muted text-[17px]">{t('help.contactText', { email: CONTACT_EMAIL })}</p>
         </div>
-        <a href={`mailto:${CONTACT_EMAIL}`} className="btn btn-primary btn-lg shrink-0 font-bold">
+        <Link to="/contact" className="btn btn-primary btn-lg shrink-0 font-bold">
           {t('help.write')}
-        </a>
+        </Link>
       </section>
 
       <section id="legal" aria-labelledby="legal-title-help" className="flex scroll-mt-24 flex-col">

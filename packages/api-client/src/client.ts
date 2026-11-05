@@ -14,6 +14,8 @@ import {
   type BookSetup,
   type BookStory,
   type CreateBook,
+  type CreateContactRequest,
+  type CreateFeedback,
   type CreateQuestion,
   type Health,
   type InterviewAnswer,
@@ -75,6 +77,12 @@ export function createApiClient(options: ApiClientOptions) {
 
   return {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
+    support: {
+      feedback: (input: CreateFeedback): Promise<void> =>
+        request(z.undefined(), '/feedback', { method: 'POST', body: JSON.stringify(input) }),
+      contact: (input: CreateContactRequest): Promise<void> =>
+        request(z.undefined(), '/contact', { method: 'POST', body: JSON.stringify(input) }),
+    },
     me: {
       get: (): Promise<Profile> => request(ProfileSchema, '/me'),
       update: (input: UpdateProfile): Promise<Profile> =>

@@ -8,6 +8,7 @@ import { HealthModule } from './health/health.module';
 import { InterviewModule } from './interview/interview.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
+import { SupportModule } from './support/support.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { QuestionsModule } from './questions/questions.module';
     InterviewModule,
     ProfilesModule,
     QuestionsModule,
+    SupportModule,
   ],
 })
 export class AppModule {}

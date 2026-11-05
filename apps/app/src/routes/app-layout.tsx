@@ -13,10 +13,11 @@ import { useDisplayName } from '../lib/user';
 type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'nav.profile';
 
 // Topmenuen fra md og op; bundmenuen med ikoner på mobil.
-const topNav: { to: string; label: NavLabel }[] = [
+// Kontakt og feedback er undersider til Hjælp, men ligger ikke under /help.
+const topNav: { to: string; label: NavLabel; also?: string[] }[] = [
   { to: '/', label: 'nav.library' },
   { to: '/gifts', label: 'nav.gifts' },
-  { to: '/help', label: 'nav.help' },
+  { to: '/help', label: 'nav.help', also: ['/contact', '/feedback'] },
 ];
 const bottomNav: { to: string; label: NavLabel; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { to: '/', label: 'nav.library', icon: BookOpenIcon },
@@ -42,11 +43,11 @@ export function AppLayout() {
             <img src={logo} alt="Storvify" className="h-6 md:h-7" />
           </Link>
           <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
-            {topNav.map(({ to, label }) => (
+            {topNav.map(({ to, label, also }) => (
               <NavLink
                 key={to}
                 to={to}
-                className="rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold"
+                className={`rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`}
               >
                 {t(label)}
               </NavLink>

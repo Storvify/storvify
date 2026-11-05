@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CreateBook,
+  CreateContactRequest,
+  CreateFeedback,
   CreateQuestion,
   Locale,
   SaveAudioAnswer,
@@ -37,6 +39,16 @@ export function useApiClient(): ApiClient {
 export function useHealth() {
   const api = useApiClient();
   return useQuery({ queryKey: queryKeys.health, queryFn: () => api.health() });
+}
+
+export function useSendFeedback() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: CreateFeedback) => api.support.feedback(input) });
+}
+
+export function useSendContactRequest() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: CreateContactRequest) => api.support.contact(input) });
 }
 
 export function useProfile(userId: string) {

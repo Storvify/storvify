@@ -326,3 +326,36 @@ export function ShieldIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+export function SendIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="m22 2-7 20-4-9-9-4Z" />
+      <path d="M22 2 11 13" />
+    </Icon>
+  );
+}
+
+export function InfoIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </Icon>
+  );
+}
+
+// Ansigterne på feedbacksiden, fra Svært (1) til Rigtig godt (5).
+const mouths = ['M8 16.5 Q12 13 16 16.5', 'M8.5 16 Q12 14.5 15.5 16', 'M8.5 15.5 H15.5', 'M8.5 14.5 Q12 16.5 15.5 14.5', 'M8 14 Q12 18.5 16 14'];
+
+export function MoodIcon({ rating, ...props }: SVGProps<SVGSVGElement> & { rating: number }) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="9" cy="10" r="0.9" fill="currentColor" />
+      <circle cx="15" cy="10" r="0.9" fill="currentColor" />
+      <path d={mouths[rating - 1]} />
+    </Icon>
+  );
+}
