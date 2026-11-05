@@ -172,6 +172,34 @@ afgør det ikke i én helhedsvurdering. `completeness` = andel dækkede emner.
 Navne staves ofte forkert i transskriptionen. Vi retter ikke i den, men samler
 navne, steder og årstal i en liste i fase 2, som brugeren retter én gang.
 
+## Fortæl frit i pipelinen (plan)
+
+Fortæl frit (`docs/STORY_FLOW.md`) afviger kun i fase 1 og 3. Fra fase 2 er
+pipelinen den samme som for guidede bøger, så den bygges én gang.
+
+| Fase | Guidet | Fortæl frit |
+| --- | --- | --- |
+| 1. Indsamling | Emner fra skabelonen, dækningskort | Minder uden emne, færdig ved 45 min (`FREE_TALK_MINIMUM_MINUTES`) |
+| 1b. Luk hullerne | Ikke nødvendig | Nyt trin, se nedenfor |
+| 2. Fakta | Over alle svar | Over alle minder. Samme story bible |
+| 3. Disposition | Skabelonens emner er rammen | Ingen ramme: Opus foreslår 2-3 dispositioner ud fra story bible alene (kronologisk, tematisk, vendepunkt) |
+| 4-6 | Ens | Ens |
+
+**1b. Luk hullerne.** Når minimum er nået, og før fase 2:
+
+1. Opus laver en kort oversigt over minderne: perioder, personer, steder.
+2. **Jev (ja/nej pr. punkt):** findes der mindst én konkret episode om
+   perioden eller personen? Koden samler hullerne.
+3. Haiku formulerer 3-5 korte spørgsmål til de største huller, fra
+   opfølgningsstigen. De vises i Fortæl frit som forslag, ikke som et
+   interview, og kan springes over.
+4. Svarene er almindelige minder. Derefter starter fase 2.
+
+**Hvad det kræver:** fase 2-6 er ikke bygget for nogen bogtype endnu
+(`apps/worker/src/writing` er et skelet). Fortæl frit kræver derudover kun 1b
+og at fase 3 kan køre uden skabelonens emner. Rækkefølgen er derfor:
+fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
+
 ## 2. Fakta (story bible)
 
 1. Opus læser hele interviewet og udtrækker strukturerede fakta: personer,
