@@ -7,6 +7,7 @@ export const queryKeys = {
     detail: (id: string) => ['books', id] as const,
     setup: (id: string) => ['books', id, 'setup'] as const,
     story: (id: string, locale: string) => ['books', id, 'story', locale] as const,
+    memories: (id: string) => ['books', id, 'memories'] as const,
   },
   shared: (slug: string) => ['shared', slug] as const,
   admin: {

@@ -15,14 +15,19 @@ import {
   profiles,
   type Db,
 } from '@storvify/db';
-import { getTemplate } from '@storvify/prompts';
+import { getLatestTemplate, getTemplate } from '@storvify/prompts';
 import {
   BookSetupSchema,
   bookProgress,
   nextSetupStep,
   QUEUES,
+  resolveFlow,
+  storyMethod,
+  memoryMinutes,
+  FREE_TALK_MINIMUM_MINUTES,
   SETUP_STEPS,
   type Book,
+  type BookMemories,
   type BookSetup,
   type BookStory,
   type CreateBook,
@@ -37,20 +42,24 @@ import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
 
-// Næste trin udledes af de klarede trin i book_setup_steps.
+// Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
+// bogtypen (docs/BOOK_FLOWS.md).
 function toBook(row: BookRow, completed: SetupStep[]): Book {
   const setupStep = nextSetupStep(completed);
+  const method = storyMethod(row.template);
   return {
     id: row.id,
     title: row.title,
     locale: row.language,
     status: row.status,
     templateId: row.template,
+    templateVersion: row.templateVersion,
     setupStep,
-    progress: bookProgress({ setupStep }),
+    progress: bookProgress({ method, setupStep }),
+    flow: resolveFlow({ method }),
     // Færdige kapitler og lydens længde kommer fra interviewet og lyden, når
     // de bygges. Indtil da er de 0.
-    chapters: { done: 0, total: getTemplate(row.template).chapters.length },
+    chapters: { done: 0, total: getTemplate(row.template, row.templateVersion).chapters.length },
     audioSeconds: 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -123,7 +132,7 @@ export class BooksService {
    */
   async getStory(userId: string, id: string, locale?: Locale): Promise<BookStory> {
     const book = await this.get(userId, id);
-    const template = getTemplate(book.templateId);
+    const template = getTemplate(book.templateId, book.templateVersion);
     // Et emne er klaret, når det har mindst ét svar. Hvornår et emne er dækket
     // nok, afgør interview-agenten senere (#14).
     const answers = await this.db
@@ -144,11 +153,39 @@ export class BooksService {
     };
   }
 
+  /** Minderne i en Fortæl frit-bog og hvor meget der er fortalt i alt. */
+  async getMemories(userId: string, id: string): Promise<BookMemories> {
+    await this.get(userId, id);
+    const rows = await this.db
+      .select({
+        id: interviewMessages.id,
+        content: interviewMessages.content,
+        audioPath: interviewMessages.audioPath,
+        durationMs: interviewMessages.audioDurationMs,
+        createdAt: interviewMessages.createdAt,
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(and(eq(interviewSessions.bookId, id), isNull(interviewMessages.topicKey)))
+      .orderBy(desc(interviewMessages.createdAt));
+    const memories = rows.map((row) => ({
+      id: row.id,
+      kind: row.audioPath ? ('voice' as const) : ('text' as const),
+      minutes: memoryMinutes(row),
+      createdAt: row.createdAt.toISOString(),
+    }));
+    return {
+      memories,
+      minutes: memories.reduce((sum, memory) => sum + memory.minutes, 0),
+      minimumMinutes: FREE_TALK_MINIMUM_MINUTES,
+    };
+  }
+
   // Bogen oprettes, når brugeren har valgt bogtype, så det trin er klaret med
   // det samme. Titlen er skabelonens navn på brugerens sprog, indtil den kan
   // ændres.
   async create(userId: string, input: CreateBook): Promise<Book> {
-    const template = getTemplate(input.templateId);
+    const template = getLatestTemplate(input.templateId);
     const id = await this.db.transaction(async (tx) => {
       const [profile] = await tx
         .select({ locale: profiles.locale })
@@ -161,6 +198,7 @@ export class BooksService {
           creatorId: userId,
           title: template.name[profile.locale],
           template: template.id,
+          templateVersion: template.version,
           language: profile.locale,
         })
         .returning({ id: books.id });
@@ -195,12 +233,16 @@ export class BooksService {
           target: [bookSetupSteps.bookId, bookSetupSteps.step],
           set: { answers: input.answers, completedAt: now },
         });
-      const template = input.step === 'type' ? getTemplate(input.answers.templateId) : null;
+      const template = input.step === 'type' ? getLatestTemplate(input.answers.templateId) : null;
       await tx
         .update(books)
         .set(
           template && template.id !== book.templateId
-            ? { template: template.id, title: template.name[book.locale] }
+            ? {
+                template: template.id,
+                templateVersion: template.version,
+                title: template.name[book.locale],
+              }
             : { updatedAt: now },
         )
         .where(eq(books.id, id));
@@ -223,7 +265,7 @@ export class BooksService {
 
   async enqueueWriting(userId: string, id: string): Promise<void> {
     const book = await this.get(userId, id);
-    const template = getTemplate(book.templateId);
+    const template = getTemplate(book.templateId, book.templateVersion);
     await this.writingQueue.addBulk(
       template.chapters.map((chapter) => ({
         name: 'write-chapter',

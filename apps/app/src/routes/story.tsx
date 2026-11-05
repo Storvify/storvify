@@ -1,8 +1,7 @@
 import { useBook, useBookStory } from '@storvify/api-client';
 import {
-  BOOK_STAGES,
   BookTemplateIdSchema,
-  type BookStage,
+  type Book,
   type BookStory,
   type TopicStatus,
 } from '@storvify/shared';
@@ -33,7 +32,10 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
-  if (book.setupStep) return <Navigate to={`/books/${id}/setup/${book.setupStep}`} replace />;
+  // Fortæl frit har ingen emner; mens der fortælles, hører bogen til sine minder.
+  if (book.setupStep || book.progress.stage === 'memories') {
+    return <Navigate to={`/books/${id}`} replace />;
+  }
 
   const { topics, answerCount } = story.data;
   const done = topics.filter((topic) => topic.status === 'done').length;
@@ -93,7 +95,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           <h2 id="rejsen" className="text-[22px] font-bold leading-tight">
             {t('journey.title')}
           </h2>
-          <Journey current={book.progress.stage} topics={topics} />
+          <Journey book={book} topics={topics} />
         </section>
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
@@ -126,13 +128,14 @@ type StageState = 'done' | 'current' | 'upcoming';
 // det aktuelle trin, og hvert trins tilstand står også som tekst, så den ikke
 // kun vises med farve. På mobil er den kortere: mindre luft, og kommende
 // trin viser kun navnet.
-function Journey({ current, topics }: { current: BookStage; topics: BookStory['topics'] }) {
+function Journey({ book, topics }: { book: Book; topics: BookStory['topics'] }) {
   const { t } = useI18n();
-  const currentIndex = BOOK_STAGES.indexOf(current);
+  const { flow } = book;
+  const currentIndex = flow.indexOf(book.progress.stage);
 
   return (
     <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon mt-5">
-      {BOOK_STAGES.map((stage, index) => {
+      {flow.map((stage, index) => {
         const state: StageState =
           index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'upcoming';
         return (
@@ -146,7 +149,7 @@ function Journey({ current, topics }: { current: BookStage; topics: BookStory['t
             </div>
             <div
               className={
-                index < BOOK_STAGES.length - 1
+                index < flow.length - 1
                   ? 'timeline-end mb-4 w-full pl-1 lg:mb-7'
                   : 'timeline-end w-full pl-1'
               }
@@ -195,7 +198,7 @@ function Journey({ current, topics }: { current: BookStage; topics: BookStory['t
                 </ul>
               )}
             </div>
-            {index < BOOK_STAGES.length - 1 && (
+            {index < flow.length - 1 && (
               <hr className={index < currentIndex ? 'bg-primary' : 'bg-base-300'} />
             )}
           </li>

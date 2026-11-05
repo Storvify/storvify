@@ -16,6 +16,7 @@ import {
   SaveSetupStepSchema,
   type Book,
   type BookSetup,
+  type BookMemories,
   type BookStory,
   type CreateBook,
   type Locale,
@@ -55,6 +56,14 @@ export class BooksController {
     @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
   ): Promise<BookStory> {
     return this.books.getStory(userId, id, locale);
+  }
+
+  @Get(':id/memories')
+  getMemories(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<BookMemories> {
+    return this.books.getMemories(userId, id);
   }
 
   @Get(':id/setup')

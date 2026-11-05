@@ -31,8 +31,9 @@ export const interviewMessages = pgTable(
     sessionId: uuid()
       .notNull()
       .references(() => interviewSessions.id, { onDelete: 'cascade' }),
-    // Kapitlet i bogens skabelon, svaret hører til.
-    topicKey: text().notNull(),
+    // Kapitlet i bogens skabelon, svaret hører til. Null for et minde i
+    // Fortæl frit, som ikke hører til et emne.
+    topicKey: text(),
     content: text(),
     audioPath: text(),
     audioDurationMs: integer(),

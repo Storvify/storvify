@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SentBookStageSchema } from './flow';
 import { LocaleSchema } from './locale';
 import { BookProgressSchema } from './progress';
 import { SetupStepSchema } from './setup';
@@ -11,9 +12,13 @@ export const BookSchema = z.object({
   locale: LocaleSchema,
   status: BookStatusSchema,
   templateId: z.string(),
+  // Skabelonens version, bogen blev startet med.
+  templateVersion: z.number().int().min(1),
   // Næste trin i opsætningen, eller null når den er færdig.
   setupStep: SetupStepSchema.nullable(),
   progress: BookProgressSchema,
+  // Bogens synlige trin i rækkefølge (resolveFlow). Appen tegner rejsen herfra.
+  flow: z.array(SentBookStageSchema),
   // Antal kapitler fra skabelonen og hvor mange der er færdige.
   chapters: z.object({ done: z.number().int().min(0), total: z.number().int().min(0) }),
   // Lydbogens samlede længde i sekunder, 0 indtil der er lyd.

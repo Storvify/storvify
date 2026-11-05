@@ -1,4 +1,5 @@
 import {
+  BookMemoriesSchema,
   BookSchema,
   BookSetupSchema,
   BookStorySchema,
@@ -11,6 +12,7 @@ import {
   TranslationUsageSchema,
   SharedBookSchema,
   type Book,
+  type BookMemories,
   type BookSetup,
   type BookStory,
   type CreateBook,
@@ -103,6 +105,8 @@ export function createApiClient(options: ApiClientOptions) {
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       story: (id: string, locale: Locale): Promise<BookStory> =>
         request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
+      memories: (id: string): Promise<BookMemories> =>
+        request(BookMemoriesSchema, `/books/${id}/memories`),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
       saveTextAnswer: (id: string, input: SaveTextAnswer): Promise<InterviewAnswer> =>
@@ -117,8 +121,9 @@ export function createApiClient(options: ApiClientOptions) {
       ): Promise<InterviewAnswer> =>
         request(
           InterviewAnswerSchema,
+          // Et minde i Fortæl frit har intet emne.
           `/books/${id}/interview/answers/audio?${new URLSearchParams({
-            topicKey: input.topicKey,
+            ...(input.topicKey ? { topicKey: input.topicKey } : {}),
             durationMs: String(input.durationMs),
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },

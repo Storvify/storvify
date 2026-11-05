@@ -33,6 +33,7 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"]
     },
+    "test": {},
     "lint": {}
   },
   "globalDependencies": [".env.schema", ".env.*"],

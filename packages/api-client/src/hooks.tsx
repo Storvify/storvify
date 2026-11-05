@@ -124,6 +124,15 @@ export function useBookStory(id: string, locale: Locale) {
   });
 }
 
+// Minderne i en Fortæl frit-bog. Et nyt minde genhenter dem via bogens nøgle.
+export function useBookMemories(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.memories(id),
+    queryFn: () => api.books.memories(id),
+  });
+}
+
 // Et svar ændrer emnernes status og antallet af svar i oversigten.
 export function useSaveTextAnswer(id: string) {
   const api = useApiClient();
