@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
+import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { interviewMessages, interviewSessions, type Db } from '@storvify/db';
 import { getTemplate } from '@storvify/prompts';
 import {
   AUDIO_BUCKET,
+  QUEUES,
   type AudioMimeType,
   type InterviewAnswer,
   type SaveAudioAnswer,
   type SaveTextAnswer,
+  type TranscribeAnswerJob,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
+import type { Queue } from 'bullmq';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
@@ -30,6 +34,7 @@ export class InterviewService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
+    @InjectQueue(QUEUES.transcription) private readonly transcription: Queue<TranscribeAnswerJob>,
   ) {}
 
   async saveText(userId: string, bookId: string, input: SaveTextAnswer): Promise<InterviewAnswer> {
@@ -68,6 +73,17 @@ export class InterviewService {
       await this.audio.remove([path]);
       throw err;
     }
+    // Svarets id som job-id, så samme svar aldrig transskriberes to gange.
+    await this.transcription.add(
+      'transcribe',
+      { messageId: id },
+      {
+        jobId: id,
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 30_000 },
+        removeOnComplete: true,
+      },
+    );
     return { id, topicKey: input.topicKey, kind: 'voice' };
   }
 
