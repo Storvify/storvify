@@ -71,6 +71,7 @@
   "library.error": "Could not load books.",
   "continue.eyebrow": "Pick up where you left off",
   "continue.lastActive": "Chapter {done} of {total} · last active {when}",
+  "continue.lastActiveNoChapters": "Last active {when}",
   "continue.button": "Continue the conversation",
   "continue.record": "Record your answer",
   "books.title": "Your books",

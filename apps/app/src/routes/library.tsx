@@ -70,6 +70,8 @@ function CornerBadge({ book }: { book: Book }) {
   }
 
   const { done, total } = book.chapters;
+  // Uden kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
+  if (total === 0) return null;
   return (
     <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
       {total > 0 && done >= total ? (
@@ -153,7 +155,10 @@ export function Library() {
                 {current.title}
               </h2>
               <p className="text-15 text-primary-content/80 md:text-lg">
-                {t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })}
+                {/* En Fortæl frit-bog har ingen kapitler, før AI'en finder dem. */}
+                {current.chapters.total > 0
+                  ? t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })
+                  : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
             <div className="flex flex-col gap-2">

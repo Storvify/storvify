@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  NotImplementedException,
 } from '@nestjs/common';
 import {
   bookAccess,
@@ -263,8 +264,20 @@ export class BooksService {
     await this.db.update(books).set({ deletedAt: new Date() }).where(eq(books.id, id));
   }
 
+  // En Fortæl frit-bog kan først skrives, når der er fortalt nok. Dens kapitler
+  // findes ikke i skabelonen, men skal findes af AI'en ud fra minderne, og det
+  // er ikke bygget endnu (docs/STORY_FLOW.md).
   async enqueueWriting(userId: string, id: string): Promise<void> {
     const book = await this.get(userId, id);
+    if (storyMethod(book.templateId) === 'free') {
+      const { minutes, minimumMinutes } = await this.getMemories(userId, id);
+      if (minutes < minimumMinutes) {
+        throw new ConflictException(
+          `Not enough told yet: ${Math.floor(minutes)} of ${minimumMinutes} min`,
+        );
+      }
+      throw new NotImplementedException('Writing a free book is not built yet');
+    }
     const template = getTemplate(book.templateId, book.templateVersion);
     await this.writingQueue.addBulk(
       template.chapters.map((chapter) => ({

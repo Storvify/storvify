@@ -71,6 +71,7 @@
   "library.error": "Kunne ikke hente bøger.",
   "continue.eyebrow": "Fortsæt hvor du slap",
   "continue.lastActive": "Kapitel {done} af {total} · sidst i gang {when}",
+  "continue.lastActiveNoChapters": "Sidst i gang {when}",
   "continue.button": "Fortsæt samtalen",
   "continue.record": "Optag dit svar",
   "books.title": "Dine bøger",

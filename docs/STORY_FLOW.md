@@ -222,7 +222,11 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
   regnestykket for 10 sider. Taletiden måles i ord (130 ord/min,
   `memoryMinutes`), så pauser ikke tæller. Indtil lyden er transskriberet,
   tæller dens længde. Når minimum er nået, står der, at der er nok til bogen.
-  Skrivningen er ikke bygget, så der sker ikke mere endnu.
+  `POST /books/:id/write` afviser en fri bog under minimum (409). Over
+  minimum svarer den 501, fordi skrivningen af en fri bog (AI'en finder
+  kapitlerne i minderne) ikke er bygget endnu.
+- **Bogkortet** viser ikke kapitler for en bog uden kapitler, kun hvornår den
+  sidst var i gang.
 - **Fremskridt:** `memories` vejer det samme som interviewet (45 %) og måles
   ikke inde i trinnet endnu, så 5 % er også loftet her.
 
