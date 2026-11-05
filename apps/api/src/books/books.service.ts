@@ -37,7 +37,8 @@ import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
 
-// Næste trin udledes af de klarede trin i book_setup_steps.
+// Næste trin udledes af de klarede trin i book_setup_steps. Alle bøger
+// interviewes, indtil metoden kan vælges (docs/BOOK_FLOWS.md, skridt 4).
 function toBook(row: BookRow, completed: SetupStep[]): Book {
   const setupStep = nextSetupStep(completed);
   return {
@@ -47,7 +48,7 @@ function toBook(row: BookRow, completed: SetupStep[]): Book {
     status: row.status,
     templateId: row.template,
     setupStep,
-    progress: bookProgress({ setupStep }),
+    progress: bookProgress({ method: 'interview', setupStep }),
     // Færdige kapitler og lydens længde kommer fra interviewet og lyden, når
     // de bygges. Indtil da er de 0.
     chapters: { done: 0, total: getTemplate(row.template).chapters.length },

@@ -154,10 +154,12 @@ databasen og bliver der.
 
 ## Rækkefølge
 
-1. **Bogdefinition uden ny adfærd.** `flow.ts` med `BOOK_KINDS`, `STAGES` og
-   `resolveFlow`. `bookProgress` og `SETUP_STEPS` udledes af den. Kun metoden
-   `interview` findes. Alt virker som før → typecheck, build og samme procent
-   for eksisterende bøger.
+1. ✅ **Bogdefinition uden ny adfærd.** Bygget: `packages/shared/src/flow.ts`
+   har `StoryMethodSchema` (kun `interview`), trinene, `STAGES` med vægt og
+   hvis tur det er, og `resolveFlow`. `bookProgress` udregner procenten ud fra
+   vægtene i bogens flow, normaliseret til 100. Samme procent som før.
+   `BOOK_KINDS` og opsætningstrin pr. flow venter til skridt 4, hvor der er
+   noget, der afhænger af dem.
 2. **Api'en sender `flow`, appen bruger registret.** `/books/:id` som indgang,
    fallback for ukendte trin, storyflowet tegnes fra `flow`.
 3. **Lås versionen.** `template_version` på bogen, udfyldt med 1 for de

@@ -5,6 +5,7 @@ export * from './gift';
 export * from './profile';
 export * from './template';
 export * from './setup';
+export * from './flow';
 export * from './progress';
 export * from './story';
 export * from './health';

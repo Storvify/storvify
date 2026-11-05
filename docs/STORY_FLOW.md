@@ -159,9 +159,11 @@ Regler for procenten:
   emner i interviewet).
 - Den går aldrig baglæns og bliver først 100, når bogen er klar.
 
-I dag måles kun opsætningen. Den vejer 5 %. Når den er færdig, skifter
-`stage` til `interview`, men interviewet måles ikke endnu, så **5 % er
-loftet**, indtil det får sin vægt i `bookProgress`.
+Trinene, deres vægte og hvis tur det er står i `STAGES` i
+`packages/shared/src/flow.ts`, og `bookProgress` udregner procenten ud fra
+vægtene i bogens flow (`resolveFlow`). I dag måles kun opsætningen. Den vejer
+5 %. Når den er færdig, skifter `stage` til `interview`, men interviewet
+måles ikke endnu, så **5 % er loftet**, indtil det kan måles.
 
 ## Plan (udkast)
 
