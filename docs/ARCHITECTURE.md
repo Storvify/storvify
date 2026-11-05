@@ -119,6 +119,9 @@ En ny bog i `apps/app` starter i denne rækkefølge:
    kommer senere (`docs/STORY_FLOW.md`).
 3. **Story flow.** Interviewet begynder.
 
+Flowet bliver forskelligt efter bogtype og fortællemetode. Forslaget til,
+hvordan det styres ét sted, står i `docs/BOOK_FLOWS.md`.
+
 ## Admin og statistik
 
 `apps/admin` viser besøgende, signups, betalende kunder og konvertering. Indtil

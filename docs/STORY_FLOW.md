@@ -3,7 +3,8 @@
 Vejen fra første login til en færdig bog, set fra brugeren: skærme, ruter,
 data og hvordan vi måler, hvor langt bogen er. AI-delen (interview, story
 bible, skrivning) står i `docs/BOOK_PIPELINE.md`, forretningsreglerne i
-`docs/DOMAIN.md`.
+`docs/DOMAIN.md`. Hvordan flowet skal kunne variere efter bogtype og
+fortællemetode står i `docs/BOOK_FLOWS.md`.
 
 **Stemmen først.** Brugeren fortæller sin historie med stemmen. Man kan
 skrive i stedet, men indtaling er det primære. Tekster og trinnavne må derfor
@@ -198,7 +199,8 @@ fordi det er et udsagnsord som resten af flowet ("Din historie", "Gem svar").
 Hver optagelse hedder et **minde**. Alternativer: "Løbende fortælling",
 "Erindringsbank".
 
-**Hvad det er.** En fortællemetode, ikke en bogtype. Man vælger i opsætningen,
+**Hvad det er.** En fortællemetode, ikke en bogtype (se de to akser i
+`docs/BOOK_FLOWS.md`). Man vælger i opsætningen,
 om man vil interviewes (standard) eller fortælle frit. Man indtaler et minde,
 når man kommer i tanke om det, over dage eller måneder, og AI'en finder
 emner, rækkefølge og kapitler bagefter.

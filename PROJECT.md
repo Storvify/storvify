@@ -17,6 +17,7 @@ Supplerer tabellen i `CLAUDE.md`. Læs kun når udløseren passer.
 |------|----------------|
 | `docs/BOOK_PIPELINE.md` | Rører interview, story bible, disposition, kapitelskrivning, faktatjek, prompts eller et AI-kald (Claude, Jev, ElevenLabs) |
 | `docs/STORY_FLOW.md` | Rører velkomst, opsætning af en ny bog, bogens trin eller fremskridt i procent |
+| `docs/BOOK_FLOWS.md` | Tilføjer en bogtype eller fortællemetode, eller laver noget, der skal opføre sig forskelligt efter bogtype |
 | `docs/DEPLOYMENT.md` | Rører env-variabler, Dockerfiles, GitHub Actions, Coolify eller serveren |
 
 `docs/STYLEGUIDE.md`, `docs/RETENTION.md` og `docs/BACKLOG.md` findes ikke
