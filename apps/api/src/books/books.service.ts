@@ -45,7 +45,7 @@ type BookRow = typeof books.$inferSelect;
 
 // Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
 // bogtypen (docs/BOOK_FLOWS.md).
-function toBook(row: BookRow, completed: SetupStep[]): Book {
+function toBook(row: BookRow, completed: SetupStep[], memoryMinutes: number): Book {
   const setupStep = nextSetupStep(completed);
   const method = storyMethod(row.template);
   return {
@@ -56,7 +56,7 @@ function toBook(row: BookRow, completed: SetupStep[]): Book {
     templateId: row.template,
     templateVersion: row.templateVersion,
     setupStep,
-    progress: bookProgress({ method, setupStep }),
+    progress: bookProgress({ method, setupStep, memoryMinutes }),
     flow: resolveFlow({ method }),
     // Færdige kapitler og lydens længde kommer fra interviewet og lyden, når
     // de bygges. Indtil da er de 0.
@@ -96,14 +96,44 @@ export class BooksService {
     return completed;
   }
 
+  // Minderne (svar uden emne) i Fortæl frit-bøger, nyeste først.
+  private memoryRows(bookIds: string[]) {
+    return this.db
+      .select({
+        bookId: interviewSessions.bookId,
+        id: interviewMessages.id,
+        content: interviewMessages.content,
+        audioPath: interviewMessages.audioPath,
+        durationMs: interviewMessages.audioDurationMs,
+        createdAt: interviewMessages.createdAt,
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(and(inArray(interviewSessions.bookId, bookIds), isNull(interviewMessages.topicKey)))
+      .orderBy(desc(interviewMessages.createdAt));
+  }
+
+  /** Fortalte minutter pr. bog. Bøger uden minder er ikke med. */
+  private async toldMinutes(bookIds: string[]): Promise<Map<string, number>> {
+    const told = new Map<string, number>();
+    if (bookIds.length === 0) return told;
+    for (const row of await this.memoryRows(bookIds))
+      told.set(row.bookId, (told.get(row.bookId) ?? 0) + memoryMinutes(row));
+    return told;
+  }
+
   async list(userId: string): Promise<Book[]> {
     const rows = await this.db
       .select({ book: books })
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
       .orderBy(desc(books.updatedAt));
-    const completed = await this.completedSteps(rows.map((r) => r.book.id));
-    return rows.map((r) => toBook(r.book, completed.get(r.book.id) ?? []));
+    const ids = rows.map((r) => r.book.id);
+    const completed = await this.completedSteps(ids);
+    const told = await this.toldMinutes(ids);
+    return rows.map((r) =>
+      toBook(r.book, completed.get(r.book.id) ?? [], told.get(r.book.id) ?? 0),
+    );
   }
 
   async get(userId: string, id: string): Promise<Book> {
@@ -114,7 +144,8 @@ export class BooksService {
       .where(eq(books.id, id));
     if (!row) throw new NotFoundException(`Book ${id} not found`);
     const completed = await this.completedSteps([id]);
-    return toBook(row.book, completed.get(id) ?? []);
+    const told = await this.toldMinutes([id]);
+    return toBook(row.book, completed.get(id) ?? [], told.get(id) ?? 0);
   }
 
   /** Svarene fra de klarede trin, så flowet kan vise dem igen. */
@@ -157,18 +188,7 @@ export class BooksService {
   /** Minderne i en Fortæl frit-bog og hvor meget der er fortalt i alt. */
   async getMemories(userId: string, id: string): Promise<BookMemories> {
     await this.get(userId, id);
-    const rows = await this.db
-      .select({
-        id: interviewMessages.id,
-        content: interviewMessages.content,
-        audioPath: interviewMessages.audioPath,
-        durationMs: interviewMessages.audioDurationMs,
-        createdAt: interviewMessages.createdAt,
-      })
-      .from(interviewMessages)
-      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
-      .where(and(eq(interviewSessions.bookId, id), isNull(interviewMessages.topicKey)))
-      .orderBy(desc(interviewMessages.createdAt));
+    const rows = await this.memoryRows([id]);
     const memories = rows.map((row) => ({
       id: row.id,
       kind: row.audioPath ? ('voice' as const) : ('text' as const),

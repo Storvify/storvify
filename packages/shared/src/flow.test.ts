@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveFlow, storyMethod } from './flow';
-import { BookProgressSchema } from './progress';
+import { bookProgress, BookProgressSchema } from './progress';
 
 describe("trin fra api'en", () => {
   it('et trin, appen ikke kender, bliver unknown i stedet for at fejle', () => {
@@ -14,5 +14,17 @@ describe('bogens flow', () => {
     const flow = resolveFlow({ method: storyMethod('free') });
     expect(flow).toContain('memories');
     expect(flow).not.toContain('interview');
+  });
+});
+
+describe('fremskridt i Fortæl frit', () => {
+  const progress = (memoryMinutes: number) =>
+    bookProgress({ method: 'free', setupStep: null, memoryMinutes }).percent;
+
+  it('følger taletiden og stopper ved trinnets vægt, når minimum er nået', () => {
+    expect(progress(0)).toBe(5);
+    expect(progress(22.5)).toBe(28);
+    expect(progress(45)).toBe(50);
+    expect(progress(90)).toBe(50);
   });
 });

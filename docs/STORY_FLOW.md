@@ -168,9 +168,10 @@ Regler for procenten:
 
 Trinene, deres vægte og hvis tur det er står i `STAGES` i
 `packages/shared/src/flow.ts`, og `bookProgress` udregner procenten ud fra
-vægtene i bogens flow (`resolveFlow`). I dag måles kun opsætningen. Den vejer
-5 %. Når den er færdig, skifter `stage` til `interview`, men interviewet
-måles ikke endnu, så **5 % er loftet**, indtil det kan måles.
+vægtene i bogens flow (`resolveFlow`). Opsætningen vejer 5 %. Når den er
+færdig, skifter `stage` til `interview` eller `memories`. Interviewet måles
+ikke endnu, så der er **5 % loftet**. Minderne i Fortæl frit måles i
+fortalte minutter op til minimum (se **Fortæl frit**).
 
 ## Plan (udkast)
 
@@ -227,8 +228,9 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
   kapitlerne i minderne) ikke er bygget endnu.
 - **Bogkortet** viser ikke kapitler for en bog uden kapitler, kun hvornår den
   sidst var i gang.
-- **Fremskridt:** `memories` vejer det samme som interviewet (45 %) og måles
-  ikke inde i trinnet endnu, så 5 % er også loftet her.
+- **Fremskridt:** `memories` vejer det samme som interviewet (45 %), og
+  procenten følger taletiden op til minimum: 5 % ved start, 50 % ved 45
+  minutter. Derover står den stille, indtil bogen skrives.
 
 ### Idéer til senere
 
@@ -260,7 +262,6 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
   nået (fx efter 3 måneder med det, man har)?
 - Kapitler: kronologisk, tematisk eller det, AI'en finder? Ser brugeren
   dispositionen først (`outline_review`)?
-- Skal procenten bevæge sig med taletiden inde i `memories`?
 - Skal en guidet bogtype senere også kunne fortælles frit?
 
 ## Åbne spørgsmål
