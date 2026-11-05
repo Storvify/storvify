@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  integer,
   jsonb,
   pgPolicy,
   pgTable,
@@ -33,6 +34,9 @@ export const books = pgTable(
       .references(() => profiles.id, { onDelete: 'cascade' }),
     title: text().notNull(),
     template: text().notNull(),
+    // Skabelonens version, bogen blev startet med. Bogen bliver på den, også
+    // når en nyere kommer (docs/BOOK_FLOWS.md).
+    templateVersion: integer().notNull().default(1),
     // Formen fastlægges med opsætningsflowet (#13).
     recipientInfo: jsonb(),
     status: text().$type<BookStatus>().notNull().default('draft'),

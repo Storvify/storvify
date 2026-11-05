@@ -165,7 +165,7 @@ oprettes med den feature, der bruger dem.
 | Tabel | Felter |
 | --- | --- |
 | `profiles` | alle brugere, gratis. `locale` styrer UI, mails og fakturaer |
-| `books` | creator_id, template, recipient_info (jsonb), status, language, prompt_version |
+| `books` | creator_id, template, template_version, recipient_info (jsonb), status, language, prompt_version |
 | `interview_sessions` | book_id, phase, completeness (0-100), coverage (jsonb) |
 | `interview_messages` | session_id, topic_key, content (tekst eller rå transskription), audio_path, audio_duration_ms, audio_deleted_at. role kommer med AI-spørgsmålene |
 | `story_bibles` | book_id, facts (jsonb), version, approved_at |

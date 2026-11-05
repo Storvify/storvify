@@ -19,12 +19,23 @@ export function getPrompt(id: string, locale: Locale, version?: number) {
   return prompt;
 }
 
-export function getTemplate(id: string, version?: number) {
-  const matches = templates
-    .filter((t) => t.id === id && (version == null || t.version === version))
-    .sort((a, b) => b.version - a.version);
-  const template = matches[0];
-  if (!template) throw new Error(`Template not found: ${id}@${version ?? 'latest'}`);
+/**
+ * Skabelonen i præcis den version, bogen blev startet med (books.template_version).
+ * Versionen er påkrævet, så en bog ikke skifter emner, fordi en nyere version
+ * kommer til (docs/BOOK_FLOWS.md).
+ */
+export function getTemplate(id: string, version: number) {
+  const template = templates.find((t) => t.id === id && t.version === version);
+  if (!template) throw new Error(`Template not found: ${id}@${version}`);
+  return template;
+}
+
+/** Nyeste version af en skabelon. Kun til nye bøger. */
+export function getLatestTemplate(id: string) {
+  const template = templates
+    .filter((t) => t.id === id)
+    .sort((a, b) => b.version - a.version)[0];
+  if (!template) throw new Error(`Template not found: ${id}@latest`);
   return template;
 }
 

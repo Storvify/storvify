@@ -90,7 +90,7 @@ export class InterviewService {
   /** Bogens interview, oprettet ved første svar. Tjekker adgang og emne. */
   private async session(userId: string, bookId: string, topicKey: string): Promise<string> {
     const book = await this.books.get(userId, bookId);
-    const template = getTemplate(book.templateId);
+    const template = getTemplate(book.templateId, book.templateVersion);
     if (!template.chapters.some((chapter) => chapter.key === topicKey)) {
       throw new BadRequestException(`Unknown topic ${topicKey}`);
     }

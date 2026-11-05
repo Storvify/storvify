@@ -12,6 +12,8 @@ export const BookSchema = z.object({
   locale: LocaleSchema,
   status: BookStatusSchema,
   templateId: z.string(),
+  // Skabelonens version, bogen blev startet med.
+  templateVersion: z.number().int().min(1),
   // Næste trin i opsætningen, eller null når den er færdig.
   setupStep: SetupStepSchema.nullable(),
   progress: BookProgressSchema,

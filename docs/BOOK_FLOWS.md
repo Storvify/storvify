@@ -169,8 +169,12 @@ databasen og bliver der.
    opsætning, storyflow og interview har egne ruter. Biblioteket bruger
    stadig `status` til bøger efter interviewet, indtil statusserne følger
    målflowet. `pnpm test` (vitest i `@storvify/shared`) er nyt.
-3. **Lås versionen.** `template_version` på bogen, udfyldt med 1 for de
-   eksisterende.
+3. ✅ **Lås versionen.** Bygget: `books.template_version` (migration 0012,
+   standard 1 for de eksisterende), sendt som `book.templateVersion`.
+   `getTemplate(id, version)` kræver nu versionen, så en glemt version er en
+   typefejl og ikke en bog, der skifter emner. Nye bøger bruger
+   `getLatestTemplate`. Ingen test: reglen håndhæves af typen, og en test
+   kræver en version 2, som ikke findes endnu.
 4. **Fortæl frit** som første nye metode: trinnet `method` i opsætningen,
    `free-talk`-skærmen, nullable `topic_key` (planen i `docs/STORY_FLOW.md`).
 
