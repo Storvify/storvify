@@ -188,6 +188,64 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 - **Gavemodtagere** har en betalt bog og springer de trin over, der ikke gælder
   dem. Procenten starter så højere.
 
+## Plan: Fortæl frit (udkast)
+
+Idéen kommer fra Notion ("Fri tale - fortæl frit i stedet for interview"). Ikke
+besluttet, ikke bygget.
+
+**Navn.** "Fri tale" lyder som en tale ved en fest. Forslag: **Fortæl frit**,
+fordi det er et udsagnsord som resten af flowet ("Din historie", "Gem svar").
+Hver optagelse hedder et **minde**. Alternativer: "Løbende fortælling",
+"Erindringsbank".
+
+**Hvad det er.** En fortællemetode, ikke en bogtype. Man vælger i opsætningen,
+om man vil interviewes (standard) eller fortælle frit. Man indtaler et minde,
+når man kommer i tanke om det, over dage eller måneder, og AI'en finder
+emner, rækkefølge og kapitler bagefter.
+
+### Første skridt
+
+1. Nyt opsætningstrin `method` efter `type`, svar `{ method: 'interview' |
+   'free' }` i `SetupAnswersSchema`. Check-constrainten på `step` udvides.
+2. Storyflowet viser for `free` en liste over minder og samlet taletid i
+   stedet for emnelisten, og én stor knap: "Fortæl et minde".
+3. Et minde er en `interview_messages`-række uden emne, så upload og
+   Scribe-transskription i workeren genbruges uændret.
+4. Fremskridt mod minimum vises i minutter ("12 af 45 min"), men måles i ord
+   (ca. 130 ord/min), så stilhed og "øh" ikke tæller.
+
+### Idéer til senere
+
+- **Fortæl hvor som helst.** Hurtigknap på bogkortet, så et minde er ét tryk
+  væk. Senere et telefonnummer, man kan ringe til og fortælle (vigtigt for
+  ældre uden app), og genvej på mobilens hjemmeskærm.
+- **Livslinjen.** Efter hvert minde trækker AI'en personer, steder og årstal
+  ud og placerer mindet på en tidslinje. Brugeren ser, hvad der er fortalt,
+  og hvor der er huller ("Du har ikke fortalt om tiden i Aarhus endnu").
+- **Spørgsmål fra familien.** Den, der gav bogen i gave, eller andre med
+  adgang, kan sende et spørgsmål ("Farmor, hvordan mødte du farfar?"). Det
+  vises som et blødt forslag, ikke et krav.
+- **Fortæl ud fra et billede.** Man tager et foto af et gammelt billede eller
+  en ting og fortæller om det. Billedet kan komme med i bogen.
+- **Blide påmindelser.** Valgfri ugentlig påmindelse med ét spørgsmål fra
+  listen i Notion ("Hvilke begivenheder står tydeligst for dig?").
+- **Luk hullerne.** Når minimum er nået, stiller AI'en 3-5 korte spørgsmål om
+  det, der mangler, før bogen skrives. Så bliver fri tale aldrig et interview,
+  men bogen hænger sammen.
+- **Bind efter bind.** Man stopper ikke med at fortælle, når bogen er skrevet.
+  Nye minder samles til næste bind, fx én bog om året. Passer til et
+  abonnement.
+
+### Åbent
+
+- Minimumstid: fast (fx 45 min for 10 sider) eller efter bogtype og produkt?
+- Skal der være en tidsgrænse, så man får sin bog, selv om minimum ikke er
+  nået (fx efter 3 måneder med det, man har)?
+- Kapitler: kronologisk, tematisk eller det, AI'en finder? Ser brugeren
+  dispositionen først (`outline_review`)?
+- Kan man skifte fra fri tale til interview midt i en bog?
+- Hvad vejer fri tale i `bookProgress`, når taletiden er det eneste mål?
+
 ## Åbne spørgsmål
 
 - Skal bogtypen kunne skiftes, efter opsætningen er færdig?
