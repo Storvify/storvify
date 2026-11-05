@@ -17,8 +17,8 @@ const covers = [
 const inProgress: BookStatus[] = ['draft', 'interviewing'];
 
 function bookLink(book: Book): string {
-  if (book.setupStep) return `/books/${book.id}/setup/${book.setupStep}`;
-  if (inProgress.includes(book.status)) return `/books/${book.id}/story`;
+  // Bøger, der stadig laves, åbnes på deres aktuelle trin (routes/book-entry.tsx).
+  if (book.setupStep || inProgress.includes(book.status)) return `/books/${book.id}`;
   if (book.status === 'editing') return `/books/${book.id}/edit`;
   return `/books/${book.id}/read`;
 }

@@ -39,9 +39,13 @@ login / opret konto
   Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
   udgangspunktet, og samtykket til stemmekloning gives på stemmetrinnet senere.
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
+- **`/books/:id`** er indgangen til en bog. Den sender til siden for bogens
+  aktuelle trin (`apps/app/src/lib/stages.ts`). Biblioteket, opsætningen,
+  storyflowet og interviewet sender dertil, når man står det forkerte sted.
+  Kender appen ikke trinnet, beder den om en opdatering.
 - **Storyflowet** (`/books/:id/story`, designet "Din historie") viser
   bogtypen, hvor mange emner der er fortalt, antal svar og emnelisten fra
-  skabelonen (`GET /books/:id/story`). Indtil interviewet bygges, er alle emner
+  skabelonen (`GET /books/:id/story`). Bogens rejse tegnes fra `book.flow`. Indtil interviewet bygges, er alle emner
   `todo`. En bog åbnes altid det rigtige sted: opsætningen, hvis den ikke er
   færdig, ellers storyflowet.
 

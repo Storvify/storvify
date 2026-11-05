@@ -1,0 +1,21 @@
+import type { Book, BookStage } from '@storvify/shared';
+
+// Hvor i appen hvert trin i bogens flow foregår (docs/BOOK_FLOWS.md). Et nyt
+// trin i @storvify/shared giver en typefejl her, indtil det har en side. Trin,
+// der ikke er bygget endnu, viser storyflowet, hvor rejsen står.
+const stagePaths = {
+  setup: (book) => `/books/${book.id}/setup/${book.setupStep ?? 'type'}`,
+  interview: (book) => `/books/${book.id}/story`,
+  facts: (book) => `/books/${book.id}/story`,
+  outline: (book) => `/books/${book.id}/story`,
+  writing: (book) => `/books/${book.id}/story`,
+  review: (book) => `/books/${book.id}/edit`,
+  voice: (book) => `/books/${book.id}/story`,
+  ready: (book) => `/books/${book.id}/read`,
+} satisfies Record<BookStage, (book: Book) => string>;
+
+/** Siden for bogens aktuelle trin, eller null når appen ikke kender trinnet. */
+export function currentStagePath(book: Book): string | null {
+  const stage = book.progress.stage;
+  return stage === 'unknown' ? null : stagePaths[stage](book);
+}

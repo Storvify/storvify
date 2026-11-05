@@ -23,7 +23,7 @@ export function Interview() {
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
-  if (book.setupStep) return <Navigate to={`/books/${id}/setup/${book.setupStep}`} replace />;
+  if (book.setupStep) return <Navigate to={`/books/${id}`} replace />;
   return (
     <InterviewScreen id={id} topics={story.data.topics} answerCount={story.data.answerCount} />
   );

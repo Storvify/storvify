@@ -32,7 +32,7 @@ function ExistingBookSetup({ id, step }: { id: string; step: string | undefined 
 
   if (isPending || setup.isPending) return null;
   if (error || setup.error) return <Navigate to="/" replace />;
-  if (book.setupStep === null) return <Navigate to={`/books/${id}/story`} replace />;
+  if (book.setupStep === null) return <Navigate to={`/books/${id}`} replace />;
   const current = SetupStepSchema.safeParse(step);
   // Man kan gå tilbage til et klaret trin, men ikke springe frem.
   if (!current.success || SETUP_STEPS.indexOf(current.data) > SETUP_STEPS.indexOf(book.setupStep)) {

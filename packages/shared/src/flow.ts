@@ -26,6 +26,16 @@ export type BookStage = z.infer<typeof BookStageSchema>;
 
 export const BOOK_STAGES = BookStageSchema.options;
 
+/**
+ * Et trin, som api'en sender. En app, der er ældre end api'en, kender måske
+ * ikke et nyt trin. Så bliver det 'unknown' i stedet for at fejle, og appen
+ * beder om en opdatering. App Store-builds lever i måneder.
+ */
+export const SentBookStageSchema = z
+  .union([BookStageSchema, z.literal('unknown')])
+  .catch('unknown');
+export type SentBookStage = z.infer<typeof SentBookStageSchema>;
+
 /** Hvis tur det er: brugeren skal gøre noget, eller Storvify arbejder. */
 export const BookActorSchema = z.enum(['user', 'storvify']);
 export type BookActor = z.infer<typeof BookActorSchema>;

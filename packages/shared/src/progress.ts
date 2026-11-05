@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BookActorSchema, BookStageSchema, resolveFlow, STAGES, type StoryMethod } from './flow';
+import { BookActorSchema, resolveFlow, SentBookStageSchema, STAGES, type StoryMethod } from './flow';
 import { SETUP_STEPS, type SetupStep } from './setup';
 
 /**
@@ -8,7 +8,7 @@ import { SETUP_STEPS, type SetupStep } from './setup';
  * flow.ts, modellen i docs/STORY_FLOW.md.
  */
 export const BookProgressSchema = z.object({
-  stage: BookStageSchema,
+  stage: SentBookStageSchema,
   percent: z.number().int().min(0).max(100),
   actor: BookActorSchema,
 });

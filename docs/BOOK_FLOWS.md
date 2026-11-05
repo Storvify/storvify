@@ -160,8 +160,15 @@ databasen og bliver der.
    vægtene i bogens flow, normaliseret til 100. Samme procent som før.
    `BOOK_KINDS` og opsætningstrin pr. flow venter til skridt 4, hvor der er
    noget, der afhænger af dem.
-2. **Api'en sender `flow`, appen bruger registret.** `/books/:id` som indgang,
-   fallback for ukendte trin, storyflowet tegnes fra `flow`.
+2. ✅ **Api'en sender `flow`, appen bruger registret.** Bygget: `book.flow`
+   er bogens trin fra `resolveFlow`. `apps/app/src/lib/stages.ts` kobler hvert
+   trin til en side, og `/books/:id` (`routes/book-entry.tsx`) sender til det
+   aktuelle trin. Trin parses med `SentBookStageSchema`, så et ukendt trin
+   bliver `unknown`, og appen viser "Opdater appen". Rejsen i storyflowet
+   tegnes fra `flow`. Registret peger på sider, ikke komponenter, fordi
+   opsætning, storyflow og interview har egne ruter. Biblioteket bruger
+   stadig `status` til bøger efter interviewet, indtil statusserne følger
+   målflowet. `pnpm test` (vitest i `@storvify/shared`) er nyt.
 3. **Lås versionen.** `template_version` på bogen, udfyldt med 1 for de
    eksisterende.
 4. **Fortæl frit** som første nye metode: trinnet `method` i opsætningen,

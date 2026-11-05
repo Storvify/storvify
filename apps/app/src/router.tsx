@@ -9,6 +9,7 @@ import { PlaceholderPage } from './routes/placeholder-page';
 import { RequireProfile } from './routes/require-profile';
 import { Settings, SettingsDetail } from './routes/settings';
 import { Signup } from './routes/signup';
+import { BookEntry } from './routes/book-entry';
 import { BookSetupFlow } from './routes/book-setup';
 import { Interview } from './routes/interview';
 import { Story } from './routes/story';
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
     element: <RequireProfile />,
     children: [
       { path: '/books/create', element: <BookSetupFlow /> },
+      { path: '/books/:id', element: <BookEntry /> },
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },
       { path: '/books/:id/interview', element: <Interview /> },
