@@ -7,6 +7,7 @@ import {
 import {
   NarratorSchema,
   QUESTION_VARIABLES,
+  LATER_QUESTION_CATEGORIES,
   QuestionCategorySchema,
   QuestionTypeSchema,
   sameVariables,
@@ -200,6 +201,7 @@ export function QuestionEditor({
               {QuestionCategorySchema.options.map((option) => (
                 <option key={option} value={option}>
                   {t(`category.${option}`)}
+                  {LATER_QUESTION_CATEGORIES.includes(option) && ` (${t('category.later')})`}
                 </option>
               ))}
             </select>

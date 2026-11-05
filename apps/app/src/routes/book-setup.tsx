@@ -17,9 +17,9 @@ import { useI18n } from '../i18n/i18n';
 
 // Opsætningen af en ny bog, før storyflowet (routes/story.tsx), i fuld skærm uden header (designet "Storvify -
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Bogen oprettes,
-// når første trin er klaret, og derefter står både bog og trin i URL'en, så
-// flowet kan genoptages. Hvert trin gemmer sine svar i book_setup_steps, og
-// går man tilbage, vises de gemte svar. Første trin har ingen tilbagepil.
+// når bogtypen er valgt, og så fortsætter man i storyflowet. Opsætningen viser
+// ingen trin; trin og fremskridt hører til interviewet. Tilbagepilen går til
+// overblikket.
 export function BookSetupFlow() {
   const { id, step } = useParams();
   if (!id) return <SetupScreen step="type" />;
@@ -58,9 +58,8 @@ function SetupScreen({
   const [templateId, setTemplateId] = useState<BookTemplateId>(
     answers?.type?.templateId ??
       BookTemplateIdSchema.safeParse(book?.templateId).data ??
-      'life-story',
+      'one-chapter',
   );
-  const index = SETUP_STEPS.indexOf(step);
   const pending = create.isPending || saveStep.isPending;
 
   // Når opsætningen er færdig, fortsætter man direkte i storyflowet.
@@ -80,44 +79,27 @@ function SetupScreen({
   return (
     <div className="min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3">
-        <div className="flex items-center gap-3">
-          {index === 0 || !book ? (
-            <span className="-ml-2.5 size-11" aria-hidden />
-          ) : (
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/books/${book.id}/setup/${SETUP_STEPS[index - 1]}`, { replace: true })
-              }
-              aria-label={t('flow.back')}
-              className="btn btn-ghost btn-circle -ml-2.5 size-11"
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            aria-label={t('flow.back')}
+            className="btn btn-ghost btn-circle -ml-2.5 size-11"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+              className="size-6"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-                className="size-6"
-              >
-                <path d="m12 19-7-7 7-7" />
-                <path d="M19 12H5" />
-              </svg>
-            </button>
-          )}
-          <div className="flex flex-1 gap-1.5" aria-hidden>
-            {SETUP_STEPS.map((s, i) => (
-              <span
-                key={s}
-                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= index ? 'bg-primary' : 'bg-base-300'}`}
-              />
-            ))}
-          </div>
-          <span className="min-w-11 text-right text-sm sv-muted">
-            {t('flow.progress', { current: index + 1, total: SETUP_STEPS.length })}
-          </span>
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
+          </button>
         </div>
 
         <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col">
@@ -137,28 +119,8 @@ function SetupScreen({
               disabled={pending}
               className="btn btn-primary btn-lg w-full text-lg font-medium"
             >
-              {t('flow.next')}
+              {t('flow.start')}
             </button>
-          )}
-          {step === 'voice' && (
-            <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                onClick={() => save({ step, answers: { readAloud: true } })}
-                disabled={pending}
-                className="btn btn-primary btn-lg w-full text-lg font-medium"
-              >
-                {t('flow.start')}
-              </button>
-              <button
-                type="button"
-                onClick={() => save({ step, answers: { readAloud: false } })}
-                disabled={pending}
-                className="btn btn-ghost btn-lg w-full text-base font-medium"
-              >
-                {t('flow.voice.textOnly')}
-              </button>
-            </div>
           )}
         </div>
       </main>

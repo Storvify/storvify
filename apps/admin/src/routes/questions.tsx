@@ -7,6 +7,7 @@ import {
 } from '@storvify/api-client';
 import {
   NarratorSchema,
+  LATER_QUESTION_CATEGORIES,
   QuestionCategorySchema,
   QuestionTypeSchema,
   translationLocales,
@@ -253,6 +254,9 @@ function CoverageMatrix({
                       className="w-full truncate rounded-md px-2 py-1 text-left text-stone-700 hover:bg-stone-100 aria-pressed:bg-stone-900 aria-pressed:text-white dark:text-stone-300 dark:hover:bg-stone-800/60 dark:aria-pressed:bg-stone-100 dark:aria-pressed:text-stone-900"
                     >
                       {t(`category.${category}`)}
+                      {LATER_QUESTION_CATEGORIES.includes(category) && (
+                        <span className="ml-1.5 text-xs opacity-60">{t('category.later')}</span>
+                      )}
                     </button>
                   </th>
                   {QuestionTypeSchema.options.map((type) => {

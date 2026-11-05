@@ -20,8 +20,7 @@ for koden i dag. Det, der står under **Plan**, er et udkast og ikke besluttet.
 ```
 login / opret konto
   → /welcome            navn og fødselsdag (kun første gang, påkrævet)
-  → /books/create       opsætning, trin 1: bogtype
-  → /books/:id/setup/voice   opsætning, trin 2: stemme
+  → /books/create       opsætning: bogtype
   → /books/:id/story    storyflowet: "Din historie"
   → /books/:id/interview     interviewet i fuld skærm
        ?guide=1-3       mini-guiden som modal oven på (første gang, eller via ?-knappen)
@@ -34,8 +33,10 @@ login / opret konto
   fødselsdag (`isProfileComplete`), sendes brugeren til `/welcome`, uanset
   hvilken adresse der åbnes.
 - **Opsætningen** er i fuld skærm uden header (designet "Storvify -
-  Start/StoryFlow"). Første trin har ingen tilbagepil. Fra senere trin kan man
-  gå tilbage til et klaret trin, men ikke springe frem.
+  Start/StoryFlow"). Den er ét view uden trin og fremskridt, kun med en
+  tilbagepil til overblikket. Trin og fremskridt hører til interviewet.
+  Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
+  udgangspunktet, og samtykket til stemmekloning gives på stemmetrinnet senere.
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
 - **Storyflowet** (`/books/:id/story`, designet "Din historie") viser
   bogtypen, hvor mange emner der er fortalt, antal svar og emnelisten fra
@@ -71,14 +72,27 @@ Ellers ville hvert klik på "Ny bog" efterlade en tom bog. Derefter står bogens
 id og trinnet i URL'en, så flowet kan genoptages fra overblikket ("Fortsæt
 hvor du slap").
 
-Bogtypen vælges blandt fem kort (`BookTemplateIdSchema` i `@storvify/shared`):
-`life-story`, `childhood`, `love-story`, `working-life` og `legacy`. Hver har
-en skabelon i `@storvify/prompts` med en emneliste, som interviewet senere
-skal dække. Emnelisterne er et første bud. Titlen er skabelonens navn på
-brugerens sprog, og bogens sprog er `profiles.locale`.
+Bogtypen vælges blandt tre kort (`BookTemplateIdSchema` i `@storvify/shared`):
 
-Går brugeren tilbage til bogtypen og vælger en anden, skiftes skabelon og
-titel. Det kan kun ske, mens opsætningen ikke er færdig.
+- `one-chapter` (standard): "Ét kapitel af livet". Én periode eller én
+  historie fortalt godt, det der passer til grundproduktet på 10 sider. Første
+  emne vælger selv perioden.
+- `life-story`: hele livet. Bliver først godt med flere sider.
+- `legacy`: det, man vil give videre, til de næste generationer.
+
+Alle tre handler om brugeren selv, så navn og fødselsdag fra `/welcome` er
+hovedpersonens. Hver har en skabelon i `@storvify/prompts` med en emneliste,
+som interviewet skal dække. Emnelisterne er et første bud. Titlen er
+skabelonens navn på brugerens sprog, og bogens sprog er `profiles.locale`.
+
+**Senere:** kærlighedshistorie (to fortællere), mindebog (man fortæller om en
+anden, ofte flere sammen) og godnathistorie (fiktion med sin egen pipeline).
+Deres spørgsmål er taget ud af banken og ligger i Notion, og admin viser deres
+kategorier som "kommer senere" (`LATER_QUESTION_CATEGORIES`). `childhood`,
+`love-story` og `working-life` er udgået, og bøger med dem er flyttet til
+`one-chapter` (migration 0009).
+
+Bogtypen kan ikke skiftes, når den er valgt, for så er opsætningen færdig.
 
 ### Data
 
@@ -97,13 +111,15 @@ ikke en ny kolonne (check-constrainten på `step` skal dog udvides).
 | Trin | Svar |
 | --- | --- |
 | `type` | `{ templateId }` |
-| `voice` | `{ readAloud }` (selve samtykket til stemmekloning gemmes, når stemmen laves) |
+
+`voice` (`{ readAloud }`) er udgået. Gamle rækker ligger der stadig, og
+check-constrainten tillader dem, indtil de fjernes sammen i en senere migration.
 
 **Check og genoptagelse.** `completed_at` er markeringen af, at et trin er
 klaret. Næste trin er det første i `SETUP_STEPS` uden `completed_at`
 (`nextSetupStep`), og det sendes med hver bog som `setupStep`. Overblikkets
 "Fortsæt hvor du slap" og `/books/:id/setup/:step` bruger det til at åbne det
-rigtige trin. Går man tilbage, vises de gemte svar.
+rigtige trin.
 
 Bogtypen står både i `book_setup_steps` (svaret) og i `books.template`
 (skabelonen, bogen skrives med). De skrives i samme transaktion.
@@ -137,8 +153,8 @@ Regler for procenten:
 
 - Den viser det, brugeren oplever, ikke de interne job.
 - Hvert synligt trin har en vægt, så procenten afspejler tid og arbejde for
-  brugeren. Inde i et trin bevæger den sig, når noget kan måles (fx trin i
-  opsætningen, dækkede emner i interviewet).
+  brugeren. Inde i et trin bevæger den sig, når noget kan måles (fx dækkede
+  emner i interviewet).
 - Den går aldrig baglæns og bliver først 100, når bogen er klar.
 
 I dag måles kun opsætningen. Den vejer 5 %. Når den er færdig, skifter
@@ -151,7 +167,7 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 
 | Trin | Statusser | Vægt | Hvis tur | Måles inde i trinnet |
 | --- | --- | --- | --- | --- |
-| Opsætning | `draft` | 5 % | Din | Trin i flowet |
+| Opsætning | `draft` | 5 % | Din | |
 | Mini-guide | | 0 % | Din | |
 | Interview | `interviewing` | 45 % | Din | `completeness` (andel dækkede emner) |
 | Fakta | `facts_review` | 5 % | Din | |

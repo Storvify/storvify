@@ -1,0 +1,95 @@
+import type { BookTemplate } from '../types';
+
+// Standardbogen på 10 sider: én periode af livet fortalt godt, ikke hele livet
+// kort. Emnerne følger tragten fra Notion-siden "Spørgsmål og interview":
+// kerne → hverdag → mennesker → episode → vendepunkt → mening. Første emne
+// vælger selv perioden, så opsætningen ikke behøver spørge om den.
+export const oneChapterV1: BookTemplate = {
+  id: 'one-chapter',
+  version: 1,
+  name: { da: 'Ét kapitel af livet', en: 'One chapter of life' },
+  chapters: [
+    {
+      key: 'core',
+      title: { da: 'Den historie, der skal huskes', en: 'The story to remember' },
+      prompts: {
+        da: [
+          'Hvis dit oldebarn kun må høre én ting fra dit liv, hvad skal det så være?',
+          'Hvor er vi, og cirka hvilket år er det?',
+          'Hvor gammel er du?',
+        ],
+        en: [
+          'If your great-grandchild could hear only one thing from your life, what should it be?',
+          'Where are we, and roughly what year is it?',
+          'How old are you?',
+        ],
+      },
+    },
+    {
+      key: 'everyday',
+      title: { da: 'En almindelig dag dengang', en: 'An ordinary day back then' },
+      prompts: {
+        da: [
+          'Hvad var det første, du gjorde, når du vågnede?',
+          'Hvor var du det meste af dagen?',
+          'Hvad kunne du lugte, høre og se?',
+        ],
+        en: [
+          'What was the first thing you did when you woke up?',
+          'Where did you spend most of the day?',
+          'What could you smell, hear and see?',
+        ],
+      },
+    },
+    {
+      key: 'people',
+      title: { da: 'Menneskene', en: 'The people' },
+      prompts: {
+        da: ['Hvem var vigtigst for dig i den tid?', 'Hvordan var de?', 'Hvad sagde de typisk?'],
+        en: [
+          'Who mattered most to you at that time?',
+          'What were they like?',
+          'What did they usually say?',
+        ],
+      },
+    },
+    {
+      key: 'the-day',
+      title: { da: 'En dag, du aldrig glemmer', en: 'A day you never forget' },
+      prompts: {
+        da: ['Hvad skete der helt konkret?', 'Hvem var der?', 'Hvordan var vejret den dag?'],
+        en: ['What happened, exactly?', 'Who was there?', 'What was the weather like that day?'],
+      },
+    },
+    {
+      key: 'turning-point',
+      title: { da: 'Da noget ændrede sig', en: 'When something changed' },
+      prompts: {
+        da: [
+          'Var der et øjeblik, hvor alt blev anderledes?',
+          'Hvad gjorde du dagen efter?',
+          'Er der en ting fra dengang, du stadig har?',
+        ],
+        en: [
+          'Was there a moment when everything changed?',
+          'What did you do the day after?',
+          'Is there something from back then that you still have?',
+        ],
+      },
+    },
+    {
+      key: 'today',
+      title: { da: 'Det, du ved i dag', en: 'What you know today' },
+      prompts: {
+        da: [
+          'Hvad ville du sige til dig selv dengang?',
+          'Hvad håber du, dem der læser det her, tager med?',
+        ],
+        en: [
+          'What would you tell yourself back then?',
+          'What do you hope the people reading this take with them?',
+        ],
+      },
+    },
+  ],
+};

@@ -1,20 +1,11 @@
 import { BookTemplateIdSchema, type BookTemplateId } from '@storvify/shared';
 import type { ComponentType, SVGProps } from 'react';
 import { useI18n } from '../i18n/i18n';
-import {
-  BookOpenIcon,
-  BriefcaseIcon,
-  CircleCheckIcon,
-  HeartIcon,
-  HomeIcon,
-  UsersIcon,
-} from './icons';
+import { BookOpenIcon, CircleCheckIcon, HeartIcon, UsersIcon } from './icons';
 
 const icons: Record<BookTemplateId, ComponentType<SVGProps<SVGSVGElement>>> = {
+  'one-chapter': HeartIcon,
   'life-story': BookOpenIcon,
-  childhood: HomeIcon,
-  'love-story': HeartIcon,
-  'working-life': BriefcaseIcon,
   legacy: UsersIcon,
 };
 

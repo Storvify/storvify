@@ -114,14 +114,9 @@ En ny bog i `apps/app` starter i denne rækkefølge:
    bliver interviewet, og hvad der sker bagefter. Kan springes over.
 2. **Vælg bogtype.** Brugeren vælger, hvad bogen mest skal handle om. Valget
    styrer interviewets skabelon og dermed emnelisten
-   (`docs/BOOK_PIPELINE.md`). Typerne:
-   - Ét kapitel af livet
-   - Livshistorie
-   - Kærlighedshistorie
-   - Godnathistorie, barnebarnet som helt
-   - Mindebog (om en der er død)
-   - Brev til fremtiden
-   - Stedet (huset, gården, byen)
+   (`docs/BOOK_PIPELINE.md`). Typerne nu: Ét kapitel af livet, Livshistorie
+   og Brev til fremtiden. Kærlighedshistorie, godnathistorie og mindebog
+   kommer senere (`docs/STORY_FLOW.md`).
 3. **Story flow.** Interviewet begynder.
 
 ## Admin og statistik

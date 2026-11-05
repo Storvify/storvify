@@ -21,6 +21,17 @@ export const QuestionCategorySchema = z.enum([
 ]);
 export type QuestionCategory = z.infer<typeof QuestionCategorySchema>;
 
+/**
+ * Kategorier til bogtyper, der kommer senere (kærlighedshistorie, mindebog,
+ * godnathistorie). De står i skemaet, så spørgsmålene kan lægges ind igen, men
+ * banken har ingen spørgsmål i dem nu, og admin viser dem som "kommer senere".
+ */
+export const LATER_QUESTION_CATEGORIES: readonly QuestionCategory[] = [
+  'love',
+  'memorial',
+  'bedtime',
+];
+
 /** Hvad spørgsmålet skal få frem. Skabelonerne har en fordeling af typer. */
 export const QuestionTypeSchema = z.enum([
   'core',
