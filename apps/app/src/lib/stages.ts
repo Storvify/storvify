@@ -6,6 +6,7 @@ import type { Book, BookStage } from '@storvify/shared';
 const stagePaths = {
   setup: (book) => `/books/${book.id}/setup/${book.setupStep ?? 'type'}`,
   interview: (book) => `/books/${book.id}/story`,
+  memories: (book) => `/books/${book.id}/memories`,
   facts: (book) => `/books/${book.id}/story`,
   outline: (book) => `/books/${book.id}/story`,
   writing: (book) => `/books/${book.id}/story`,

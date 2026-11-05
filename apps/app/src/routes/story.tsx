@@ -32,7 +32,10 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
-  if (book.setupStep) return <Navigate to={`/books/${id}`} replace />;
+  // Fortæl frit har ingen emner; mens der fortælles, hører bogen til sine minder.
+  if (book.setupStep || book.progress.stage === 'memories') {
+    return <Navigate to={`/books/${id}`} replace />;
+  }
 
   const { topics, answerCount } = story.data;
   const done = topics.filter((topic) => topic.status === 'done').length;

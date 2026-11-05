@@ -6,6 +6,7 @@ import { getTemplate } from '@storvify/prompts';
 import {
   AUDIO_BUCKET,
   QUEUES,
+  storyMethod,
   type AudioMimeType,
   type InterviewAnswer,
   type SaveAudioAnswer,
@@ -43,7 +44,7 @@ export class InterviewService {
       .insert(interviewMessages)
       .values({ sessionId, topicKey: input.topicKey, content: input.text })
       .returning({ id: interviewMessages.id });
-    return { id: row!.id, topicKey: input.topicKey, kind: 'text' };
+    return { id: row!.id, topicKey: input.topicKey ?? null, kind: 'text' };
   }
 
   // Filen uploades før rækken, så en række aldrig peger på en fil, der ikke
@@ -84,15 +85,26 @@ export class InterviewService {
         removeOnComplete: true,
       },
     );
-    return { id, topicKey: input.topicKey, kind: 'voice' };
+    return { id, topicKey: input.topicKey ?? null, kind: 'voice' };
   }
 
-  /** Bogens interview, oprettet ved første svar. Tjekker adgang og emne. */
-  private async session(userId: string, bookId: string, topicKey: string): Promise<string> {
+  /**
+   * Bogens interview, oprettet ved første svar. Tjekker adgang og emne: en
+   * guidet bog kræver et emne fra skabelonen, et minde i Fortæl frit har intet.
+   */
+  private async session(
+    userId: string,
+    bookId: string,
+    topicKey: string | undefined,
+  ): Promise<string> {
     const book = await this.books.get(userId, bookId);
-    const template = getTemplate(book.templateId, book.templateVersion);
-    if (!template.chapters.some((chapter) => chapter.key === topicKey)) {
-      throw new BadRequestException(`Unknown topic ${topicKey}`);
+    if (storyMethod(book.templateId) === 'free') {
+      if (topicKey !== undefined) throw new BadRequestException('A memory has no topic');
+    } else {
+      const template = getTemplate(book.templateId, book.templateVersion);
+      if (!template.chapters.some((chapter) => chapter.key === topicKey)) {
+        throw new BadRequestException(`Unknown topic ${topicKey}`);
+      }
     }
     const [row] = await this.db
       .insert(interviewSessions)

@@ -1,0 +1,1 @@
+ALTER TABLE "interview_messages" ALTER COLUMN "topic_key" DROP NOT NULL;

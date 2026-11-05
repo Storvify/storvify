@@ -1,12 +1,13 @@
 import { BookTemplateIdSchema, type BookTemplateId } from '@storvify/shared';
 import type { ComponentType, SVGProps } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { BookOpenIcon, CircleCheckIcon, HeartIcon, UsersIcon } from './icons';
+import { BookOpenIcon, CircleCheckIcon, HeartIcon, MicIcon, UsersIcon } from './icons';
 
 const icons: Record<BookTemplateId, ComponentType<SVGProps<SVGSVGElement>>> = {
   'one-chapter': HeartIcon,
   'life-story': BookOpenIcon,
   legacy: UsersIcon,
+  free: MicIcon,
 };
 
 // Bogtyperne som valgkort (designet "Storvify - Start/StoryFlow", trin 3).

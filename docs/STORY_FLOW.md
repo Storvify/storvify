@@ -77,17 +77,20 @@ Ellers ville hvert klik på "Ny bog" efterlade en tom bog. Derefter står bogens
 id og trinnet i URL'en, så flowet kan genoptages fra overblikket ("Fortsæt
 hvor du slap").
 
-Bogtypen vælges blandt tre kort (`BookTemplateIdSchema` i `@storvify/shared`):
+Bogtypen vælges blandt fire kort (`BookTemplateIdSchema` i `@storvify/shared`).
+De tre første er guidede (interview med faste emner), den fjerde er fri:
 
 - `one-chapter` (standard): "Ét kapitel af livet". Én periode eller én
   historie fortalt godt, det der passer til grundproduktet på 10 sider. Første
   emne vælger selv perioden.
 - `life-story`: hele livet. Bliver først godt med flere sider.
 - `legacy`: det, man vil give videre, til de næste generationer.
+- `free`: "Fortæl frit". Ingen emner. Man indtaler minder, når man vil, og
+  AI'en finder emnerne bagefter. Se **Fortæl frit** nedenfor.
 
-Alle tre handler om brugeren selv, så navn og fødselsdag fra `/welcome` er
-hovedpersonens. Hver har en skabelon i `@storvify/prompts` med en emneliste,
-som interviewet skal dække. Emnelisterne er et første bud. Titlen er
+Alle fire handler om brugeren selv, så navn og fødselsdag fra `/welcome` er
+hovedpersonens. Hver har en skabelon i `@storvify/prompts`. De guidede har en
+emneliste, som interviewet skal dække; `free` har en tom. Emnelisterne er et første bud. Titlen er
 skabelonens navn på brugerens sprog, og bogens sprog er `profiles.locale`.
 
 **Senere:** kærlighedshistorie (to fortællere), mindebog (man fortæller om en
@@ -195,32 +198,33 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 - **Gavemodtagere** har en betalt bog og springer de trin over, der ikke gælder
   dem. Procenten starter så højere.
 
-## Plan: Fortæl frit (udkast)
+## Fortæl frit
 
-Idéen kommer fra Notion ("Fri tale - fortæl frit i stedet for interview"). Ikke
-besluttet, ikke bygget.
+Idéen kommer fra Notion ("Fri tale - fortæl frit i stedet for interview").
+Besluttet 5. nov. 2026: Fortæl frit er den fjerde bogtype (`free`), ikke et
+valg oven på de andre. Flowet er frit i stedet for guidet, og det følger af
+bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
+`docs/BOOK_FLOWS.md`). Hver optagelse hedder et **minde**.
 
-**Navn.** "Fri tale" lyder som en tale ved en fest. Forslag: **Fortæl frit**,
-fordi det er et udsagnsord som resten af flowet ("Din historie", "Gem svar").
-Hver optagelse hedder et **minde**. Alternativer: "Løbende fortælling",
-"Erindringsbank".
+### Bygget
 
-**Hvad det er.** En fortællemetode, ikke en bogtype (se de to akser i
-`docs/BOOK_FLOWS.md`). Man vælger i opsætningen,
-om man vil interviewes (standard) eller fortælle frit. Man indtaler et minde,
-når man kommer i tanke om det, over dage eller måneder, og AI'en finder
-emner, rækkefølge og kapitler bagefter.
-
-### Første skridt
-
-1. Nyt opsætningstrin `method` efter `type`, svar `{ method: 'interview' |
-   'free' }` i `SetupAnswersSchema`. Check-constrainten på `step` udvides.
-2. Storyflowet viser for `free` en liste over minder og samlet taletid i
-   stedet for emnelisten, og én stor knap: "Fortæl et minde".
-3. Et minde er en `interview_messages`-række uden emne, så upload og
-   Scribe-transskription i workeren genbruges uændret.
-4. Fremskridt mod minimum vises i minutter ("12 af 45 min"), men måles i ord
-   (ca. 130 ord/min), så stilhed og "øh" ikke tæller.
+- **`/books/:id/memories`** (`routes/memories.tsx`) er trinnet `memories` i
+  stedet for storyflow og interview. Øverst "12 af 45 min" med en
+  fremdriftsbjælke, så listen over minder (nyeste først), og nederst samme
+  optageknap og "Skriv i stedet" som i interviewet. Uden minder vises tre
+  forslag fra Notion-listen, hvis man går i stå.
+- **Et minde** er en `interview_messages`-række uden emne (`topic_key` er
+  null, migration 0013). Det gemmes med de samme kald som interviewets svar
+  uden `topicKey`, så upload og Scribe-transskription genbruges uændret.
+  Api'en afviser et emne på en fri bog og kræver et på en guidet.
+- **`GET /books/:id/memories`** giver minderne, samlet taletid og minimum.
+- **Minimum** er 45 minutter for alle (`FREE_TALK_MINIMUM_MINUTES`), fra
+  regnestykket for 10 sider. Taletiden måles i ord (130 ord/min,
+  `memoryMinutes`), så pauser ikke tæller. Indtil lyden er transskriberet,
+  tæller dens længde. Når minimum er nået, står der, at der er nok til bogen.
+  Skrivningen er ikke bygget, så der sker ikke mere endnu.
+- **Fremskridt:** `memories` vejer det samme som interviewet (45 %) og måles
+  ikke inde i trinnet endnu, så 5 % er også loftet her.
 
 ### Idéer til senere
 
@@ -246,13 +250,14 @@ emner, rækkefølge og kapitler bagefter.
 
 ### Åbent
 
-- Minimumstid: fast (fx 45 min for 10 sider) eller efter bogtype og produkt?
+- Skal minimum afhænge af produktet (kort eller lang bog), når prisen er
+  besluttet?
 - Skal der være en tidsgrænse, så man får sin bog, selv om minimum ikke er
   nået (fx efter 3 måneder med det, man har)?
 - Kapitler: kronologisk, tematisk eller det, AI'en finder? Ser brugeren
   dispositionen først (`outline_review`)?
-- Kan man skifte fra fri tale til interview midt i en bog?
-- Hvad vejer fri tale i `bookProgress`, når taletiden er det eneste mål?
+- Skal procenten bevæge sig med taletiden inde i `memories`?
+- Skal en guidet bogtype senere også kunne fortælles frit?
 
 ## Åbne spørgsmål
 

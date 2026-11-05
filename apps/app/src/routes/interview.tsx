@@ -23,7 +23,10 @@ export function Interview() {
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
-  if (book.setupStep) return <Navigate to={`/books/${id}`} replace />;
+  // Fortæl frit har ingen emner; den bog hører til sine minder.
+  if (book.setupStep || book.flow.includes('memories')) {
+    return <Navigate to={`/books/${id}`} replace />;
+  }
   return (
     <InterviewScreen id={id} topics={story.data.topics} answerCount={story.data.answerCount} />
   );

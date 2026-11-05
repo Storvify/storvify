@@ -20,7 +20,8 @@ export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 /** Rå lyd slettes senest så mange dage efter upload, uanset hvad. */
 export const RAW_AUDIO_MAX_AGE_DAYS = 7;
 
-const TopicKeySchema = z.string().min(1).max(50);
+// Emnet i en guidet bog. Et minde i Fortæl frit har intet emne.
+const TopicKeySchema = z.string().min(1).max(50).optional();
 
 export const SaveTextAnswerSchema = z.object({
   topicKey: TopicKeySchema,
@@ -41,7 +42,7 @@ export type SaveAudioAnswer = z.infer<typeof SaveAudioAnswerSchema>;
 
 export const InterviewAnswerSchema = z.object({
   id: z.uuid(),
-  topicKey: z.string(),
+  topicKey: z.string().nullable(),
   kind: z.enum(['voice', 'text']),
 });
 export type InterviewAnswer = z.infer<typeof InterviewAnswerSchema>;

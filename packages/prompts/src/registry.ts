@@ -1,5 +1,6 @@
 import type { Locale } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
+import { freeV1 } from './templates/free';
 import { legacyV1 } from './templates/legacy';
 import { lifeStoryV1 } from './templates/life-story';
 import { oneChapterV1 } from './templates/one-chapter';
@@ -7,7 +8,7 @@ import type { BookTemplate, PromptDefinition } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const prompts: PromptDefinition<any>[] = [chapterWriterDaV1, chapterWriterEnV1];
-const templates: BookTemplate[] = [oneChapterV1, lifeStoryV1, legacyV1];
+const templates: BookTemplate[] = [oneChapterV1, lifeStoryV1, legacyV1, freeV1];
 
 /** Henter den nyeste version af en prompt, medmindre en bestemt version angives. */
 export function getPrompt(id: string, locale: Locale, version?: number) {

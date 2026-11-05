@@ -22,8 +22,12 @@ import {
   nextSetupStep,
   QUEUES,
   resolveFlow,
+  storyMethod,
+  memoryMinutes,
+  FREE_TALK_MINIMUM_MINUTES,
   SETUP_STEPS,
   type Book,
+  type BookMemories,
   type BookSetup,
   type BookStory,
   type CreateBook,
@@ -38,11 +42,11 @@ import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
 
-// Næste trin udledes af de klarede trin i book_setup_steps. Alle bøger
-// interviewes, indtil metoden kan vælges (docs/BOOK_FLOWS.md, skridt 4).
+// Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
+// bogtypen (docs/BOOK_FLOWS.md).
 function toBook(row: BookRow, completed: SetupStep[]): Book {
   const setupStep = nextSetupStep(completed);
-  const method = 'interview';
+  const method = storyMethod(row.template);
   return {
     id: row.id,
     title: row.title,
@@ -146,6 +150,34 @@ export class BooksService {
         status: answered.has(chapter.key) ? 'done' : 'todo',
       })),
       answerCount: answers.reduce((sum, row) => sum + row.count, 0),
+    };
+  }
+
+  /** Minderne i en Fortæl frit-bog og hvor meget der er fortalt i alt. */
+  async getMemories(userId: string, id: string): Promise<BookMemories> {
+    await this.get(userId, id);
+    const rows = await this.db
+      .select({
+        id: interviewMessages.id,
+        content: interviewMessages.content,
+        audioPath: interviewMessages.audioPath,
+        durationMs: interviewMessages.audioDurationMs,
+        createdAt: interviewMessages.createdAt,
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(and(eq(interviewSessions.bookId, id), isNull(interviewMessages.topicKey)))
+      .orderBy(desc(interviewMessages.createdAt));
+    const memories = rows.map((row) => ({
+      id: row.id,
+      kind: row.audioPath ? ('voice' as const) : ('text' as const),
+      minutes: memoryMinutes(row),
+      createdAt: row.createdAt.toISOString(),
+    }));
+    return {
+      memories,
+      minutes: memories.reduce((sum, memory) => sum + memory.minutes, 0),
+      minimumMinutes: FREE_TALK_MINIMUM_MINUTES,
     };
   }
 

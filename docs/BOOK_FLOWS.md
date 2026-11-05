@@ -1,7 +1,7 @@
 # Bogflows
 
 Hvordan en bog bestemmer, hvilke trin, sider og komponenter brugeren møder.
-Analyse og forslag, ikke besluttet og ikke bygget. Skærmene i dag står i
+Analyse og forslag. Skridt 1-4 under **Rækkefølge** er bygget. Skærmene i dag står i
 `docs/STORY_FLOW.md`, AI-delen i `docs/BOOK_PIPELINE.md`.
 
 ## Hvorfor
@@ -47,17 +47,17 @@ zod-skema. Det er den rigtige retning, den skal bare gælde hele flowet.
 
 ## Forslag
 
-### To akser, ikke én
+### Bogtype og metode
 
-En bog bestemmes af to uafhængige valg:
+- **Bogtype** (`one-chapter`, `life-story`, `legacy`, `free`, senere flere):
+  *hvad* bogen handler om. Det eneste, brugeren vælger.
+- **Metode** (`guided`, `free`): *hvordan* materialet samles. Følger af
+  bogtypen og vælges ikke (besluttet 5. nov. 2026). De tre første er guidede,
+  `free` (Fortæl frit) er fri.
 
-- **Bogtype** (`one-chapter`, `life-story`, `legacy`, senere flere): *hvad*
-  bogen handler om. Giver emner, kernespørgsmål og skrivestil.
-- **Fortællemetode** (`interview`, `free`, senere `together`): *hvordan*
-  materialet samles.
-
-Flowet er sammensat af de to plus konteksten (gave, betalt). Så slipper vi for
-at lave `one-chapter-free`, `life-story-free` osv. som egne typer.
+Flowet følger af metoden, ikke af bogtypen, så en ny bogtype med en
+eksisterende metode ikke kræver et nyt flow. Skal en guidet bogtype senere
+også kunne fortælles frit, er det en ændring i `TEMPLATE_METHODS`.
 
 ### Én bogdefinition som kilde til sandhed
 
@@ -66,37 +66,39 @@ prompttekst her, kun struktur, så app, api, worker og senere mobil kan bruge
 den:
 
 ```ts
-// packages/shared/src/flow.ts (skitse)
-export const StoryMethodSchema = z.enum(['interview', 'free']);
+// packages/shared/src/flow.ts (forkortet)
+export const StoryMethodSchema = z.enum(['guided', 'free']);
 
-export const BOOK_KINDS = {
-  'one-chapter': { status: 'live', methods: ['interview', 'free'], subject: 'self', narrators: 'one' },
-  'life-story': { status: 'live', methods: ['interview', 'free'], subject: 'self', narrators: 'one' },
-  legacy: { status: 'live', methods: ['interview'], subject: 'self', narrators: 'one' },
-} satisfies Record<BookTemplateId, BookKind>;
+const TEMPLATE_METHODS: Record<BookTemplateId, StoryMethod> = {
+  'one-chapter': 'guided', 'life-story': 'guided', legacy: 'guided', free: 'free',
+};
 
-// Hvert trin har én definition: vægt, hvis tur det er, og hvornår det gælder.
-export const STAGES = {
+// Hvert trin har én definition: vægt, hvis tur det er, og hvilke metoder det hører til.
+export const STAGES: Record<BookStage, StageDefinition> = {
   setup: { weight: 5, actor: 'user' },
-  interview: { weight: 45, actor: 'user', when: { method: 'interview' } },
-  'free-talk': { weight: 45, actor: 'user', when: { method: 'free' } },
+  interview: { weight: 45, actor: 'user', methods: ['guided'] },
+  memories: { weight: 45, actor: 'user', methods: ['free'] },
   writing: { weight: 15, actor: 'storvify' },
   // ...
-} satisfies Record<StageKey, StageDef>;
+};
 
 /** Bogens trin i rækkefølge. Den eneste funktion, der kender reglerne. */
-export function resolveFlow(book: { kind: BookTemplateId; method: StoryMethod; gift: boolean }): StageKey[];
+export function resolveFlow(book: { method: StoryMethod }): BookStage[];
 ```
+
+- Vægtene normaliseres til 100 ud fra de trin, bogen faktisk har.
+
+Senere, når der er noget, der bruger det:
 
 - Egenskaber frem for `if (templateId === 'legacy')`. En komponent spørger
   "har bogen flere fortællere?", ikke "er det en kærlighedshistorie?". En ny
   bogtype med samme egenskaber virker så uden kodeændringer i appen.
 - `status: 'live' | 'beta' | 'later'` erstatter særlister som
   `LATER_QUESTION_CATEGORIES`. Opsætningen viser kun `live`, admin viser alle.
-- Vægtene normaliseres til 100 ud fra de trin, bogen faktisk har. Så kan
-  gavemodtagerens flow uden opsætning stadig nå 100.
-- Opsætningens trin hører også til definitionen: `type` og `method` for alle,
-  senere `narrators` eller `recipient` kun for de typer, der skal bruge dem.
+- Gavemodtagerens flow uden opsætning kan stadig nå 100, fordi vægtene
+  normaliseres.
+- Opsætningens trin hører også til definitionen: `narrators` eller
+  `recipient` kun for de typer, der skal bruge dem.
 
 `@storvify/prompts` beholder indholdet: emner, ledende spørgsmål og
 skriveprompts pr. bogtype og version. Struktur i `shared`, tekst i `prompts`.
@@ -106,28 +108,27 @@ skriveprompts pr. bogtype og version. Struktur i `shared`, tekst i `prompts`.
 Api'en sender flowet med hver bog, så appen aldrig selv udleder det:
 
 ```ts
-book.method   // 'interview' | 'free'
-book.flow     // [{ stage: 'setup', state: 'done' }, { stage: 'free-talk', state: 'current' }, ...]
-book.progress // som i dag, men udregnet fra flow
+book.flow     // ['setup', 'memories', 'facts', ...]: bogens trin i rækkefølge
+book.progress // { stage, percent, actor }, udregnet fra flow
 ```
 
 I appen står ét register, der kobler trin til skærm:
 
 ```ts
-// apps/app/src/flow/stages.tsx (skitse)
-const stageScreens = {
-  setup: BookSetupFlow,
-  interview: Interview,
-  'free-talk': FreeTalk,
+// apps/app/src/lib/stages.ts (forkortet)
+const stagePaths = {
+  setup: (book) => `/books/${book.id}/setup/${book.setupStep ?? 'type'}`,
+  interview: (book) => `/books/${book.id}/story`,
+  memories: (book) => `/books/${book.id}/memories`,
   // ...
-} satisfies Record<StageKey, ComponentType<{ book: Book }>>;
+} satisfies Record<BookStage, (book: Book) => string>;
 ```
 
-- `satisfies Record<StageKey, …>` gør, at TypeScript fejler, hvis et nyt trin
+- `satisfies Record<BookStage, …>` gør, at TypeScript fejler, hvis et nyt trin
   ikke har en skærm.
-- **Én indgang:** `/books/:id` sender til bogens aktuelle trin. Siderne
-  holder op med hver deres redirect-logik (i dag i `book-setup.tsx` og
-  `story.tsx`).
+- **Én indgang:** `/books/:id` sender til bogens aktuelle trin. Står man på
+  den forkerte side, sender siden dertil i stedet for at regne ud, hvor man
+  skal hen.
 - **Storyflowet** ("Din historie") tegner sin rejse fra `book.flow` i stedet
   for den faste `BOOK_STAGES`.
 - **Ukendt trin:** appen parser trin med fallback (`.catch('unknown')`) og
@@ -139,7 +140,7 @@ const stageScreens = {
 Skemaændringer udvides og trækkes sammen (PROJECT.md), så det sker i flere
 migrationer:
 
-- `books.template_version` og `books.method`. Bogen bruger altid den version,
+- `books.template_version`. Bogen bruger altid den version,
   den blev startet med. Nye emner gælder kun nye bøger.
 - `interview_messages.topic_key` bliver nullable, så et minde i Fortæl frit
   er en række uden emne. Upload og transskription genbruges uændret.
@@ -155,11 +156,9 @@ databasen og bliver der.
 ## Rækkefølge
 
 1. ✅ **Bogdefinition uden ny adfærd.** Bygget: `packages/shared/src/flow.ts`
-   har `StoryMethodSchema` (kun `interview`), trinene, `STAGES` med vægt og
-   hvis tur det er, og `resolveFlow`. `bookProgress` udregner procenten ud fra
-   vægtene i bogens flow, normaliseret til 100. Samme procent som før.
-   `BOOK_KINDS` og opsætningstrin pr. flow venter til skridt 4, hvor der er
-   noget, der afhænger af dem.
+   har `StoryMethodSchema`, trinene, `STAGES` med vægt og hvis tur det er, og
+   `resolveFlow`. `bookProgress` udregner procenten ud fra vægtene i bogens
+   flow, normaliseret til 100. Samme procent som før.
 2. ✅ **Api'en sender `flow`, appen bruger registret.** Bygget: `book.flow`
    er bogens trin fra `resolveFlow`. `apps/app/src/lib/stages.ts` kobler hvert
    trin til en side, og `/books/:id` (`routes/book-entry.tsx`) sender til det
@@ -175,8 +174,11 @@ databasen og bliver der.
    typefejl og ikke en bog, der skifter emner. Nye bøger bruger
    `getLatestTemplate`. Ingen test: reglen håndhæves af typen, og en test
    kræver en version 2, som ikke findes endnu.
-4. **Fortæl frit** som første nye metode: trinnet `method` i opsætningen,
-   `free-talk`-skærmen, nullable `topic_key` (planen i `docs/STORY_FLOW.md`).
+4. ✅ **Fortæl frit.** Bygget som fjerde bogtype `free` med metoden `free`:
+   `storyMethod` og `TEMPLATE_METHODS` i `flow.ts`, trinnet `memories` i
+   stedet for `interview`, siden `/books/:id/memories`, nullable `topic_key`
+   (migration 0013). Intet ekstra opsætningstrin og ingen `books.method`,
+   fordi metoden følger af bogtypen. Detaljer i `docs/STORY_FLOW.md`.
 
 Trin 1-3 er oprydning, der gør trin 4 og de senere bogtyper til "tilføj en
 definition og en skærm" i stedet for nye `if`'er spredt over app og api.
@@ -192,6 +194,5 @@ definition og en skærm" i stedet for nye `if`'er spredt over app og api.
 
 ## Åbent
 
-- Kan man skifte metode midt i en bog (fra Fortæl frit til interview)?
 - Skal `status: 'beta'` kunne slås til for enkelte brugere?
 - Hvor kommer gavekonteksten ind i `resolveFlow`, når indløsning er bygget?
