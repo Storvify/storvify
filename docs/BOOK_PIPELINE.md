@@ -136,7 +136,16 @@ sender lyden som rå body til `POST /books/:id/interview/answers/audio`. Api'en
 lægger den i den private bucket `audio` som `{bogId}/{svarId}.{endelse}` og
 skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højst
 10 minutter og 25 MB pr. svar. Skrevne svar går til
-`POST /books/:id/interview/answers`. Trinene herunder er ikke bygget endnu.
+`POST /books/:id/interview/answers`.
+
+Når lydsvaret er gemt, lægger api'en et job i køen `transcription` med svarets
+id som job-id. Workeren henter lyden, sender den til Scribe (`scribe_v2`, med
+bogens sprog som `language_code`) og gemmer teksten i `content`, kun hvis den
+stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler
+kaldet, prøver BullMQ igen op til 5 gange. Nøglen `ELEVENLABS_API_KEY` ligger
+kun i workerens pick-liste. Lyden bliver liggende, til stemmekloningen er
+bygget, og 7-dages-oprydningen sletter den. Trin 2-5 herunder er ikke bygget
+endnu.
 
 For hvert svar:
 

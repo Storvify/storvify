@@ -1,14 +1,20 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
-import { interviewMessages, type Db } from '@storvify/db';
-import { AUDIO_BUCKET, QUEUES, RAW_AUDIO_MAX_AGE_DAYS } from '@storvify/shared';
+import { books, interviewMessages, type Db } from '@storvify/db';
+import {
+  AUDIO_BUCKET,
+  DELETED_BOOK_PURGE_DAYS,
+  QUEUES,
+  RAW_AUDIO_MAX_AGE_DAYS,
+} from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
-import type { Queue } from 'bullmq';
-import { and, inArray, isNull, sql } from 'drizzle-orm';
+import type { Job, Queue } from 'bullmq';
+import { and, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 
 const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
+const PURGE_DELETED_BOOKS = 'purge-deleted-books';
 // Storage sletter højst 1000 filer pr. kald; resten tages næste time.
 const BATCH = 1000;
 
@@ -16,6 +22,8 @@ const BATCH = 1000;
  * Rå lyd må højst ligge i 7 dage efter upload, også hvis et job er fejlet
  * (docs/DOMAIN.md). Oprydningen kigger på filerne i bucket'en og ikke på
  * svarene, så den også tager filer, hvis række aldrig blev skrevet.
+ *
+ * Slettede bøger slettes helt efter DELETED_BOOK_PURGE_DAYS.
  */
 @Processor(QUEUES.retention)
 export class RetentionProcessor extends WorkerHost implements OnModuleInit {
@@ -34,9 +42,27 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   // Idempotent: samme id opdaterer planen i stedet for at lave en ny.
   async onModuleInit() {
     await this.queue.upsertJobScheduler(DELETE_EXPIRED_AUDIO, { every: 60 * 60 * 1000 });
+    await this.queue.upsertJobScheduler(PURGE_DELETED_BOOKS, { every: 24 * 60 * 60 * 1000 });
   }
 
-  async process(): Promise<void> {
+  async process(job: Job): Promise<void> {
+    if (job.name === PURGE_DELETED_BOOKS) return this.purgeDeletedBooks();
+    return this.deleteExpiredAudio();
+  }
+
+  // Svar, sessioner, opsætning, jobs og ai_usage følger med via cascade. Den
+  // rå lyd er allerede væk efter 7 dage, så der er intet i Storage at rydde.
+  // Kommer der filer pr. bog (book_assets), skal de slettes her først.
+  private async purgeDeletedBooks(): Promise<void> {
+    const cutoff = new Date(Date.now() - DELETED_BOOK_PURGE_DAYS * 24 * 60 * 60 * 1000);
+    const purged = await this.db
+      .delete(books)
+      .where(lt(books.deletedAt, cutoff))
+      .returning({ id: books.id });
+    if (purged.length > 0) this.logger.log(`Purged ${purged.length} deleted books`);
+  }
+
+  private async deleteExpiredAudio(): Promise<void> {
     const expired = await this.db.execute<{ name: string }>(sql`
       select name from storage.objects
       where bucket_id = ${AUDIO_BUCKET}

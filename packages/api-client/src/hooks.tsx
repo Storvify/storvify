@@ -102,6 +102,15 @@ export function useCreateBook() {
   });
 }
 
+export function useDeleteBook() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.books.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.all }),
+  });
+}
+
 export function useBookSetup(id: string) {
   const api = useApiClient();
   return useQuery({ queryKey: queryKeys.books.setup(id), queryFn: () => api.books.setup(id) });

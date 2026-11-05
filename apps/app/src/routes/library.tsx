@@ -237,7 +237,7 @@ export function Library() {
                 </div>
               </Link>
               <CornerBadge book={book} />
-              <BookMenu title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} />
+              <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} />
               </div>
             );
           })}

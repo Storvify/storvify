@@ -43,6 +43,9 @@ export const books = pgTable(
     language: text().$type<Locale>().notNull(),
     // Sættes når skrivningen starter, så bogen kan genskabes med samme prompts.
     promptVersion: text(),
+    // Sat når skaberen sletter bogen. Bogen skjules for alle med adgang, og
+    // workeren sletter den helt efter DELETED_BOOK_PURGE_DAYS.
+    deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

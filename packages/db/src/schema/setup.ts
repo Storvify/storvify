@@ -34,7 +34,9 @@ export const bookSetupSteps = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.bookId, t.step] }),
-    check('book_setup_steps_step_check', oneOf('step', SetupStepSchema.options)),
+    // 'voice' er udgået, men der findes stadig rækker med det. Det fjernes fra
+    // constrainten i en senere migration sammen med rækkerne (udvid, træk sammen).
+    check('book_setup_steps_step_check', oneOf('step', [...SetupStepSchema.options, 'voice'])),
     pgPolicy('book_setup_steps_select_with_access', {
       for: 'select',
       to: authenticatedRole,

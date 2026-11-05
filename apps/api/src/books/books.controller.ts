@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -69,6 +70,12 @@ export class BooksController {
     @Body(new ZodValidationPipe(SaveSetupStepSchema)) input: SaveSetupStep,
   ): Promise<Book> {
     return this.books.saveSetupStep(userId, id, input);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.books.delete(userId, id);
   }
 
   @Post(':id/write')

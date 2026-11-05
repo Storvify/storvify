@@ -68,8 +68,29 @@
     {
       "idx": 9,
       "version": "7",
+      "when": 1793843166892,
+      "tag": "0009_book_types_now",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793847527125,
+      "tag": "0010_book_deleted_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793847538065,
+      "tag": "0011_library_count_skips_deleted",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
       "when": 1793880674637,
-      "tag": "0009_support",
+      "tag": "0012_support",
       "breakpoints": true
     }
   ]

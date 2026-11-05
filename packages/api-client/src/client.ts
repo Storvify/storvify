@@ -97,6 +97,8 @@ export function createApiClient(options: ApiClientOptions) {
       get: (id: string): Promise<Book> => request(BookSchema, `/books/${id}`),
       create: (input: CreateBook): Promise<Book> =>
         request(BookSchema, '/books', { method: 'POST', body: JSON.stringify(input) }),
+      delete: (id: string): Promise<void> =>
+        request(z.undefined(), `/books/${id}`, { method: 'DELETE' }),
       setup: (id: string): Promise<BookSetup> => request(BookSetupSchema, `/books/${id}/setup`),
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       story: (id: string, locale: Locale): Promise<BookStory> =>

@@ -129,6 +129,19 @@ svar). Transskription, kloning og sletning lige efter brug kommer med #14 og
 - Gaveaktivering går altid igennem. Over grænsen får brugeren en frist (fx 30
   dage).
 
+## Sletning af en bog
+
+- Kun skaberen kan slette en bog, fra ⋯-menuen på bogkortet og efter en
+  bekræftelse.
+- Sletningen er en soft delete: `books.deleted_at` sættes, og bogen skjules
+  straks for alle med adgang. Den tæller ikke med i biblioteket.
+- Workeren sletter bogen helt efter `DELETED_BOOK_PURGE_DAYS` (30). Svar,
+  transskriptioner, opsætning, jobs og `ai_usage` følger med via cascade. Rå
+  lyd er allerede væk efter 7 dage.
+- Stemmen hører til brugeren og ikke til bogen, så den slettes ikke med.
+- Ikke afklaret endnu: hvad en modtager af en gave kan (fjerne bogen fra sit
+  eget bibliotek?), og om en betalt bog eller en bog givet væk kan slettes.
+
 ## Gavekort
 
 - Kode: lang, tilfældig, engangs.

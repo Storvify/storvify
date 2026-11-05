@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const QUEUES = {
   writing: 'writing',
   audio: 'audio',
+  // Tale til tekst for interviewets lydsvar (docs/BOOK_PIPELINE.md, fase 1).
+  transcription: 'transcription',
   // Faste oprydningsjob, fx sletning af rå lyd (docs/DOMAIN.md).
   retention: 'retention',
 } as const;
@@ -19,3 +21,8 @@ export const GenerateAudioJobSchema = z.object({
   bookId: z.uuid(),
 });
 export type GenerateAudioJob = z.infer<typeof GenerateAudioJobSchema>;
+
+export const TranscribeAnswerJobSchema = z.object({
+  messageId: z.uuid(),
+});
+export type TranscribeAnswerJob = z.infer<typeof TranscribeAnswerJobSchema>;
