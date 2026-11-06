@@ -16,6 +16,7 @@ import { BookSetupFlow } from './routes/book-setup';
 import { Facts } from './routes/facts';
 import { Interview } from './routes/interview';
 import { Memories } from './routes/memories';
+import { Outline } from './routes/outline';
 import { Story } from './routes/story';
 import { Welcome } from './routes/welcome';
 
@@ -34,6 +35,7 @@ export const router = createBrowserRouter([
       { path: '/books/:id/interview', element: <Interview /> },
       { path: '/books/:id/memories', element: <Memories /> },
       { path: '/books/:id/facts', element: <Facts /> },
+      { path: '/books/:id/outline', element: <Outline /> },
       {
         element: <AppLayout />,
         children: [

@@ -244,6 +244,27 @@ Ikke bygget endnu: betaling før story bible (`docs/DOMAIN.md`) og Jev.
 
 ## 3. Disposition
 
+**Bygget (første version):**
+
+- **Start:** når story bible godkendes, oprettes `book_outlines` med status
+  `drafting`, og jobbet `outline` lægges i køen. Fejler det, kan brugeren
+  starte igen (`POST /books/:id/outline`).
+- **Forslag:** Opus får de godkendte fakta som [F1], [F2] … og, i en guidet
+  bog, skabelonens emner som ramme. Fortæl frit har ingen ramme. Svaret er
+  2-3 forslag (`chronological`, `thematic`, `turning_point`) med kapitler,
+  der lister deres fakta. Prompten er `outline` v1.
+- **Dækning:** koden tjekker, at hver begivenhed og hvert citat har et
+  kapitel i hvert forslag (`unplacedFacts`). Mangler noget, bedes Opus én
+  gang om at placere det i samme samtale. Personer, steder og tidspunkter
+  kræves ikke.
+- **Valg:** `/books/:id/outline` viser forslagene som kort. Brugeren vælger
+  (`POST /books/:id/outline/choose`), og bogens trin bliver `writing`.
+- **Data:** `book_outlines` (én pr. bog: status, forslag som jsonb, valget,
+  prompt-version, fejl), migration 0015. RLS uden policies.
+- **Pris:** logges i `ai_usage` som trin `outline`, ét kald pr. forsøg.
+
+**Planen:**
+
 1. Opus laver 2-3 dispositioner (kronologisk, tematisk, vendepunkt som ramme).
    Hvert kapitel lister de fakta-id'er, det skal bruge.
 2. Koden tjekker dækning: kommer de vigtige fakta og alle citater med et sted?

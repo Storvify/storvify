@@ -1,0 +1,78 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import { bookOutlines, storyBibles, type Db } from '@storvify/db';
+import { QUEUES, type BookOutline, type DraftOutlineJob } from '@storvify/shared';
+import type { Queue } from 'bullmq';
+import { and, eq } from 'drizzle-orm';
+import { BooksService } from '../books/books.service';
+import { DB } from '../db/db.module';
+
+/**
+ * Bogens disposition (docs/BOOK_PIPELINE.md, fase 3). Forslagene laves i
+ * workeren, når story bible er godkendt; her vælger brugeren.
+ */
+@Injectable()
+export class OutlineService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly books: BooksService,
+    @InjectQueue(QUEUES.outline) private readonly queue: Queue<DraftOutlineJob>,
+  ) {}
+
+  async get(userId: string, bookId: string): Promise<BookOutline> {
+    await this.books.get(userId, bookId);
+    const [row] = await this.db
+      .select({
+        status: bookOutlines.status,
+        proposals: bookOutlines.proposals,
+        chosen: bookOutlines.chosen,
+      })
+      .from(bookOutlines)
+      .where(eq(bookOutlines.bookId, bookId));
+    return row ?? { status: null, proposals: [], chosen: null };
+  }
+
+  /**
+   * Starter forslagene. Kaldes, når story bible er godkendt, og igen, når de
+   * er fejlet. Kun én ad gangen.
+   */
+  async draft(bookId: string): Promise<void> {
+    const started = await this.db
+      .insert(bookOutlines)
+      .values({ bookId, status: 'drafting' })
+      .onConflictDoUpdate({
+        target: bookOutlines.bookId,
+        set: { status: 'drafting', error: null },
+        setWhere: eq(bookOutlines.status, 'failed'),
+      })
+      .returning({ bookId: bookOutlines.bookId });
+    if (started.length === 0) throw new ConflictException('The outline is already drafted');
+    await this.queue.add(
+      'draft',
+      { bookId },
+      { attempts: 3, backoff: { type: 'exponential', delay: 30_000 }, removeOnComplete: true },
+    );
+  }
+
+  async retry(userId: string, bookId: string): Promise<BookOutline> {
+    await this.books.get(userId, bookId);
+    const [approved] = await this.db
+      .select({ bookId: storyBibles.bookId })
+      .from(storyBibles)
+      .where(and(eq(storyBibles.bookId, bookId), eq(storyBibles.status, 'approved')));
+    if (!approved) throw new ConflictException('The facts are not approved');
+    await this.draft(bookId);
+    return this.get(userId, bookId);
+  }
+
+  async choose(userId: string, bookId: string, index: number): Promise<BookOutline> {
+    const outline = await this.get(userId, bookId);
+    if (outline.status !== 'choosing') throw new ConflictException('There is nothing to choose');
+    if (index >= outline.proposals.length) throw new BadRequestException(`No proposal ${index}`);
+    await this.db
+      .update(bookOutlines)
+      .set({ status: 'chosen', chosen: index })
+      .where(eq(bookOutlines.bookId, bookId));
+    return this.get(userId, bookId);
+  }
+}

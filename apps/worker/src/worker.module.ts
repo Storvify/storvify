@@ -4,6 +4,7 @@ import { ENV } from 'varlock/env';
 import { AudioModule } from './audio/audio.module';
 import { DbModule } from './db/db.module';
 import { FactsModule } from './facts/facts.module';
+import { OutlineModule } from './outline/outline.module';
 import { RetentionModule } from './retention/retention.module';
 import { TranscriptionModule } from './transcription/transcription.module';
 import { WritingModule } from './writing/writing.module';
@@ -19,6 +20,7 @@ import { WritingModule } from './writing/writing.module';
     RetentionModule,
     TranscriptionModule,
     FactsModule,
+    OutlineModule,
   ],
 })
 export class WorkerModule {}

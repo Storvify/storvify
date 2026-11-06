@@ -1,4 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
@@ -16,14 +15,9 @@ import { getPrompt, getTemplate } from '@storvify/prompts';
 import { ExtractFactsJobSchema, FactKindSchema, QUEUES, quoteInSource } from '@storvify/shared';
 import type { Job } from 'bullmq';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
 import { z } from 'zod';
+import { claude, claudeCost, CLAUDE_MODEL } from '../ai/claude';
 import { DB } from '../db/db.module';
-
-// docs/BOOK_PIPELINE.md: Opus til story bible.
-const MODEL = 'claude-opus-5-5';
-// USD pr. mio. tokens (Claude Opus 5.5), til ai_usage.
-const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 };
 
 const OutputSchema = z.object({
   facts: z.array(
@@ -48,7 +42,6 @@ const OutputSchema = z.object({
 @Processor(QUEUES.facts)
 export class FactsProcessor extends WorkerHost {
   private readonly logger = new Logger(FactsProcessor.name);
-  private readonly client = new Anthropic({ apiKey: ENV.ANTHROPIC_API_KEY });
 
   constructor(@Inject(DB) private readonly db: Db) {
     super();
@@ -110,8 +103,8 @@ export class FactsProcessor extends WorkerHost {
       .join('\n\n');
 
     const prompt = getPrompt('story-bible', book.language);
-    const response = await this.client.beta.messages.parse({
-      model: MODEL,
+    const response = await claude.beta.messages.parse({
+      model: CLAUDE_MODEL,
       max_tokens: 32000,
       // Afviser modellen, kører API'et det samme kald på en anden model.
       betas: ['server-side-fallback-2026-07-01'],
@@ -145,14 +138,6 @@ export class FactsProcessor extends WorkerHost {
       };
     });
 
-    const usage = response.usage;
-    const cost =
-      (usage.input_tokens * PRICE.input +
-        (usage.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite +
-        (usage.cache_read_input_tokens ?? 0) * PRICE.cacheRead +
-        usage.output_tokens * PRICE.output) /
-      1_000_000;
-
     await this.db.transaction(async (tx) => {
       await tx.delete(storyFacts).where(eq(storyFacts.bookId, bookId));
       if (facts.length > 0) await tx.insert(storyFacts).values(facts);
@@ -165,9 +150,9 @@ export class FactsProcessor extends WorkerHost {
         step: 'story_bible',
         // Ved en fallback er det den model, der svarede.
         model: response.model,
-        inputTokens: usage.input_tokens,
-        outputTokens: usage.output_tokens,
-        cost: cost.toFixed(6),
+        inputTokens: response.usage.input_tokens,
+        outputTokens: response.usage.output_tokens,
+        cost: claudeCost(response.usage),
       });
     });
     this.logger.log(`Extracted ${facts.length} facts for book ${bookId}`);

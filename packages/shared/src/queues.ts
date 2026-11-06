@@ -8,6 +8,8 @@ export const QUEUES = {
   transcription: 'transcription',
   // Story bible: fakta fra svarene (docs/BOOK_PIPELINE.md, fase 2).
   facts: 'facts',
+  // Disposition: forslag til bogens opbygning (docs/BOOK_PIPELINE.md, fase 3).
+  outline: 'outline',
   // Faste oprydningsjob, fx sletning af rå lyd (docs/DOMAIN.md).
   retention: 'retention',
 } as const;
@@ -33,3 +35,8 @@ export const ExtractFactsJobSchema = z.object({
   bookId: z.uuid(),
 });
 export type ExtractFactsJob = z.infer<typeof ExtractFactsJobSchema>;
+
+export const DraftOutlineJobSchema = z.object({
+  bookId: z.uuid(),
+});
+export type DraftOutlineJob = z.infer<typeof DraftOutlineJobSchema>;

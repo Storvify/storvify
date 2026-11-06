@@ -7,6 +7,7 @@ import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { FactsModule } from './facts/facts.module';
 import { InterviewModule } from './interview/interview.module';
+import { OutlineModule } from './outline/outline.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
 import { SupportModule } from './support/support.module';
@@ -22,6 +23,7 @@ import { SupportModule } from './support/support.module';
     BooksModule,
     InterviewModule,
     FactsModule,
+    OutlineModule,
     ProfilesModule,
     QuestionsModule,
     SupportModule,

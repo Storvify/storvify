@@ -19,6 +19,7 @@ import type { Queue } from 'bullmq';
 import { and, asc, count, eq, isNull } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
+import { OutlineService } from '../outline/outline.service';
 
 /**
  * Bogens story bible (docs/BOOK_PIPELINE.md, fase 2). Udtrækket kører i
@@ -30,6 +31,7 @@ export class FactsService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.facts) private readonly queue: Queue<ExtractFactsJob>,
+    private readonly outline: OutlineService,
   ) {}
 
   // Kan startes, når der er fortalt nok: alle emner i en guidet bog, minimum
@@ -128,13 +130,15 @@ export class FactsService {
     return this.get(userId, bookId);
   }
 
-  // Efter godkendelsen er story bible den eneste sandhed (docs/DOMAIN.md).
+  // Efter godkendelsen er story bible den eneste sandhed (docs/DOMAIN.md), og
+  // forslagene til dispositionen startes (fase 3).
   async approve(userId: string, bookId: string): Promise<BookFacts> {
     await this.inReview(userId, bookId);
     await this.db
       .update(storyBibles)
       .set({ status: 'approved', approvedAt: new Date() })
       .where(eq(storyBibles.bookId, bookId));
+    await this.outline.draft(bookId);
     return this.get(userId, bookId);
   }
 

@@ -8,6 +8,7 @@ import {
   type StoryMethod,
 } from './flow';
 import type { StoryBibleStatus } from './facts';
+import type { OutlineStatus } from './outline';
 import { FREE_TALK_MINIMUM_MINUTES } from './memories';
 import { SETUP_STEPS, type SetupStep } from './setup';
 
@@ -26,7 +27,8 @@ export type BookProgress = z.infer<typeof BookProgressSchema>;
 // Procenten er vægtene af de trin, der er klaret, plus det, der kan måles i
 // det aktuelle. Opsætningen måles i trin. Interviewet måles ikke endnu.
 // Minderne måles i fortalte minutter op til minimum. Når story bible er
-// startet, er indsamlingen klaret; mens AI'en læser, er det vores tur.
+// startet, er indsamlingen klaret; mens AI'en læser, er det vores tur. Det
+// samme gælder dispositionen, mens AI'en laver forslagene.
 // Ingen af målene kan gå ned, så procenten går ikke baglæns.
 export function bookProgress(book: {
   method: StoryMethod;
@@ -35,6 +37,8 @@ export function bookProgress(book: {
   memoryMinutes?: number;
   // Status for bogens story bible, eller null før den er startet.
   factsStatus?: StoryBibleStatus | null;
+  // Status for bogens disposition, eller null før den er startet.
+  outlineStatus?: OutlineStatus | null;
 }): BookProgress {
   const flow = resolveFlow(book);
   const total = flow.reduce((sum, stage) => sum + STAGES[stage].weight, 0);
@@ -50,7 +54,11 @@ export function bookProgress(book: {
   if (book.setupStep !== null) {
     return at('setup', SETUP_STEPS.indexOf(book.setupStep) / SETUP_STEPS.length);
   }
-  if (book.factsStatus === 'approved') return at(flow[flow.indexOf('facts') + 1]!, 0);
+  if (book.factsStatus === 'approved') {
+    if (book.outlineStatus === 'chosen') return at(flow[flow.indexOf('outline') + 1]!, 0);
+    const choosing = book.outlineStatus === 'choosing' || book.outlineStatus === 'failed';
+    return at('outline', 0, choosing ? 'user' : 'storvify');
+  }
   if (book.factsStatus) {
     return at('facts', 0, book.factsStatus === 'extracting' ? 'storvify' : 'user');
   }

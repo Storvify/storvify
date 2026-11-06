@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   bookAccess,
+  bookOutlines,
   books,
   bookSetupSteps,
   interviewMessages,
@@ -36,6 +37,7 @@ import {
   type Locale,
   type SaveSetupStep,
   type SetupStep,
+  type OutlineStatus,
   type StoryBibleStatus,
   type WriteChapterJob,
 } from '@storvify/shared';
@@ -52,6 +54,7 @@ function toBook(
   completed: SetupStep[],
   memoryMinutes: number,
   factsStatus: StoryBibleStatus | null,
+  outlineStatus: OutlineStatus | null,
 ): Book {
   const setupStep = nextSetupStep(completed);
   const method = storyMethod(row.template);
@@ -63,7 +66,7 @@ function toBook(
     templateId: row.template,
     templateVersion: row.templateVersion,
     setupStep,
-    progress: bookProgress({ method, setupStep, memoryMinutes, factsStatus }),
+    progress: bookProgress({ method, setupStep, memoryMinutes, factsStatus, outlineStatus }),
     flow: resolveFlow({ method }),
     // Færdige kapitler og lydens længde kommer fra interviewet og lyden, når
     // de bygges. Indtil da er de 0.
@@ -139,6 +142,16 @@ export class BooksService {
     return new Map(rows.map((row) => [row.bookId, row.status]));
   }
 
+  /** Status for bøgernes disposition. Bøger uden er ikke med. */
+  private async outlineStatuses(bookIds: string[]): Promise<Map<string, OutlineStatus>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ bookId: bookOutlines.bookId, status: bookOutlines.status })
+      .from(bookOutlines)
+      .where(inArray(bookOutlines.bookId, bookIds));
+    return new Map(rows.map((row) => [row.bookId, row.status]));
+  }
+
   async list(userId: string): Promise<Book[]> {
     const rows = await this.db
       .select({ book: books })
@@ -149,12 +162,14 @@ export class BooksService {
     const completed = await this.completedSteps(ids);
     const told = await this.toldMinutes(ids);
     const facts = await this.factsStatuses(ids);
+    const outlines = await this.outlineStatuses(ids);
     return rows.map((r) =>
       toBook(
         r.book,
         completed.get(r.book.id) ?? [],
         told.get(r.book.id) ?? 0,
         facts.get(r.book.id) ?? null,
+        outlines.get(r.book.id) ?? null,
       ),
     );
   }
@@ -169,7 +184,14 @@ export class BooksService {
     const completed = await this.completedSteps([id]);
     const told = await this.toldMinutes([id]);
     const facts = await this.factsStatuses([id]);
-    return toBook(row.book, completed.get(id) ?? [], told.get(id) ?? 0, facts.get(id) ?? null);
+    const outlines = await this.outlineStatuses([id]);
+    return toBook(
+      row.book,
+      completed.get(id) ?? [],
+      told.get(id) ?? 0,
+      facts.get(id) ?? null,
+      outlines.get(id) ?? null,
+    );
   }
 
   /** Svarene fra de klarede trin, så flowet kan vise dem igen. */

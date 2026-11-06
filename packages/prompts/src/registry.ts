@@ -1,5 +1,6 @@
 import type { Locale } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
+import { outlineDaV1, outlineEnV1 } from './outline';
 import { storyBibleDaV1, storyBibleEnV1 } from './story-bible';
 import { freeV1 } from './templates/free';
 import { legacyV1 } from './templates/legacy';
@@ -13,6 +14,8 @@ const prompts: PromptDefinition<any>[] = [
   chapterWriterEnV1,
   storyBibleDaV1,
   storyBibleEnV1,
+  outlineDaV1,
+  outlineEnV1,
 ];
 const templates: BookTemplate[] = [oneChapterV1, lifeStoryV1, legacyV1, freeV1];
 

@@ -164,6 +164,35 @@ export function useApproveFacts(id: string) {
   });
 }
 
+// Bogens disposition. Mens AI'en foreslår, spørges der igen, til den er klar.
+export function useBookOutline(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.outline(id),
+    queryFn: () => api.books.outline(id),
+    refetchInterval: (query) => (query.state.data?.status === 'drafting' ? 3000 : false),
+  });
+}
+
+// Valget og et nyt forsøg ændrer bogens trin, så hele bogen genhentes.
+export function useRetryOutline(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.retryOutline(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+export function useChooseOutline(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (index: number) => api.books.chooseOutline(id, index),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
 // Minderne i en Fortæl frit-bog. Et nyt minde genhenter dem via bogens nøgle.
 export function useBookMemories(id: string) {
   const api = useApiClient();

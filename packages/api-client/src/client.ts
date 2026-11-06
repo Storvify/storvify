@@ -1,6 +1,7 @@
 import {
   BookFactsSchema,
   BookMemoriesSchema,
+  BookOutlineSchema,
   BookSchema,
   BookSetupSchema,
   BookStorySchema,
@@ -15,6 +16,7 @@ import {
   type Book,
   type BookFacts,
   type BookMemories,
+  type BookOutline,
   type BookSetup,
   type BookStory,
   type CreateBook,
@@ -118,6 +120,15 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       approveFacts: (id: string): Promise<BookFacts> =>
         request(BookFactsSchema, `/books/${id}/facts/approve`, { method: 'POST' }),
+      outline: (id: string): Promise<BookOutline> =>
+        request(BookOutlineSchema, `/books/${id}/outline`),
+      retryOutline: (id: string): Promise<BookOutline> =>
+        request(BookOutlineSchema, `/books/${id}/outline`, { method: 'POST' }),
+      chooseOutline: (id: string, index: number): Promise<BookOutline> =>
+        request(BookOutlineSchema, `/books/${id}/outline/choose`, {
+          method: 'POST',
+          body: JSON.stringify({ index }),
+        }),
       memories: (id: string): Promise<BookMemories> =>
         request(BookMemoriesSchema, `/books/${id}/memories`),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>

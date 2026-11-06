@@ -38,3 +38,13 @@ describe('fremskridt i story bible', () => {
     });
   });
 });
+
+describe('fremskridt i dispositionen', () => {
+  it("er vores tur, mens AI'en foreslår, og brugerens, når der skal vælges", () => {
+    const progress = (outlineStatus: 'drafting' | 'choosing' | 'chosen') =>
+      bookProgress({ method: 'guided', setupStep: null, factsStatus: 'approved', outlineStatus });
+    expect(progress('drafting')).toEqual({ stage: 'outline', percent: 55, actor: 'storvify' });
+    expect(progress('choosing').actor).toBe('user');
+    expect(progress('chosen')).toEqual({ stage: 'writing', percent: 60, actor: 'storvify' });
+  });
+});

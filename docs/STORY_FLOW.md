@@ -44,6 +44,9 @@ login / opret konto
   3. sekund. Derefter retter og godkender brugeren. Knappen "Gør klar til
   bogen" erstatter "Fortsæt" i storyflowet, når alle emner er fortalt, og
   står på minder-siden, når minimum er nået.
+- **`/books/:id/outline`** er trinnet `outline`: "Vælg bogens form". Det
+  starter af sig selv, når fakta er godkendt. Mens AI'en foreslår, står der
+  "Vi finder bogens form". Brugeren vælger ét af 2-3 forslag.
 - **`/books/:id`** er indgangen til en bog. Den sender til siden for bogens
   aktuelle trin (`apps/app/src/lib/stages.ts`). Biblioteket, opsætningen,
   storyflowet og interviewet sender dertil, når man står det forkerte sted.
@@ -155,6 +158,7 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `POST /books/:id/setup` | Gemmer et trins svar og markerer det klaret. Kan gemme et nået trin igen, ikke springe frem |
 | `GET`, `POST /books/:id/facts` | Bogens story bible, og start af udtrækket. Se `docs/BOOK_PIPELINE.md`, fase 2 |
 | `GET /books/:id/memories` | Minderne i Fortæl frit med taletid og minimum |
+| `GET`, `POST /books/:id/outline`, `POST …/choose` | Dispositionens forslag, nyt forsøg og brugerens valg. Se `docs/BOOK_PIPELINE.md`, fase 3 |
 | `DELETE /books/:id` | Sletter bogen (kun skaberen). Se "Sletning af en bog" i `docs/DOMAIN.md` |
 
 Alle kræver Supabase-token (`AuthGuard`).
