@@ -1,4 +1,5 @@
 import {
+  BookFactsSchema,
   BookMemoriesSchema,
   BookSchema,
   BookSetupSchema,
@@ -12,6 +13,7 @@ import {
   TranslationUsageSchema,
   SharedBookSchema,
   type Book,
+  type BookFacts,
   type BookMemories,
   type BookSetup,
   type BookStory,
@@ -29,6 +31,7 @@ import {
   type SaveAudioAnswer,
   type SaveSetupStep,
   type SaveTextAnswer,
+  type UpdateFact,
   type TranslateMissingResult,
   type TranslationUsage,
   type UpdateDisplay,
@@ -105,6 +108,16 @@ export function createApiClient(options: ApiClientOptions) {
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       story: (id: string, locale: Locale): Promise<BookStory> =>
         request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
+      facts: (id: string): Promise<BookFacts> => request(BookFactsSchema, `/books/${id}/facts`),
+      startFacts: (id: string): Promise<BookFacts> =>
+        request(BookFactsSchema, `/books/${id}/facts`, { method: 'POST' }),
+      updateFact: (id: string, factId: string, input: UpdateFact): Promise<BookFacts> =>
+        request(BookFactsSchema, `/books/${id}/facts/${factId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        }),
+      approveFacts: (id: string): Promise<BookFacts> =>
+        request(BookFactsSchema, `/books/${id}/facts/approve`, { method: 'POST' }),
       memories: (id: string): Promise<BookMemories> =>
         request(BookMemoriesSchema, `/books/${id}/memories`),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>

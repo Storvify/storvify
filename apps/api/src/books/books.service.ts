@@ -14,6 +14,7 @@ import {
   interviewMessages,
   interviewSessions,
   profiles,
+  storyBibles,
   type Db,
 } from '@storvify/db';
 import { getLatestTemplate, getTemplate } from '@storvify/prompts';
@@ -35,6 +36,7 @@ import {
   type Locale,
   type SaveSetupStep,
   type SetupStep,
+  type StoryBibleStatus,
   type WriteChapterJob,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
@@ -45,7 +47,12 @@ type BookRow = typeof books.$inferSelect;
 
 // Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
 // bogtypen (docs/BOOK_FLOWS.md).
-function toBook(row: BookRow, completed: SetupStep[], memoryMinutes: number): Book {
+function toBook(
+  row: BookRow,
+  completed: SetupStep[],
+  memoryMinutes: number,
+  factsStatus: StoryBibleStatus | null,
+): Book {
   const setupStep = nextSetupStep(completed);
   const method = storyMethod(row.template);
   return {
@@ -56,7 +63,7 @@ function toBook(row: BookRow, completed: SetupStep[], memoryMinutes: number): Bo
     templateId: row.template,
     templateVersion: row.templateVersion,
     setupStep,
-    progress: bookProgress({ method, setupStep, memoryMinutes }),
+    progress: bookProgress({ method, setupStep, memoryMinutes, factsStatus }),
     flow: resolveFlow({ method }),
     // Færdige kapitler og lydens længde kommer fra interviewet og lyden, når
     // de bygges. Indtil da er de 0.
@@ -122,6 +129,16 @@ export class BooksService {
     return told;
   }
 
+  /** Status for bøgernes story bible. Bøger uden er ikke med. */
+  private async factsStatuses(bookIds: string[]): Promise<Map<string, StoryBibleStatus>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ bookId: storyBibles.bookId, status: storyBibles.status })
+      .from(storyBibles)
+      .where(inArray(storyBibles.bookId, bookIds));
+    return new Map(rows.map((row) => [row.bookId, row.status]));
+  }
+
   async list(userId: string): Promise<Book[]> {
     const rows = await this.db
       .select({ book: books })
@@ -131,8 +148,14 @@ export class BooksService {
     const ids = rows.map((r) => r.book.id);
     const completed = await this.completedSteps(ids);
     const told = await this.toldMinutes(ids);
+    const facts = await this.factsStatuses(ids);
     return rows.map((r) =>
-      toBook(r.book, completed.get(r.book.id) ?? [], told.get(r.book.id) ?? 0),
+      toBook(
+        r.book,
+        completed.get(r.book.id) ?? [],
+        told.get(r.book.id) ?? 0,
+        facts.get(r.book.id) ?? null,
+      ),
     );
   }
 
@@ -145,7 +168,8 @@ export class BooksService {
     if (!row) throw new NotFoundException(`Book ${id} not found`);
     const completed = await this.completedSteps([id]);
     const told = await this.toldMinutes([id]);
-    return toBook(row.book, completed.get(id) ?? [], told.get(id) ?? 0);
+    const facts = await this.factsStatuses([id]);
+    return toBook(row.book, completed.get(id) ?? [], told.get(id) ?? 0, facts.get(id) ?? null);
   }
 
   /** Svarene fra de klarede trin, så flowet kan vise dem igen. */

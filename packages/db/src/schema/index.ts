@@ -5,3 +5,4 @@ export * from './jobs';
 export * from './questions';
 export * from './interview';
 export * from './support';
+export * from './facts';

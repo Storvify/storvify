@@ -8,6 +8,7 @@ import {
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
 import { CheckIcon, ChevronLeftIcon } from '../components/icons';
+import { StartFactsButton } from '../components/start-facts-button';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
 import { useDisplayName } from '../lib/user';
@@ -41,6 +42,8 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   const done = topics.filter((topic) => topic.status === 'done').length;
   const percent = topics.length ? Math.round((100 * done) / topics.length) : 0;
   const templateId = BookTemplateIdSchema.safeParse(book.templateId).data;
+  // Alle emner er fortalt: næste skridt er at gøre klar til bogen (fakta).
+  const ready = book.progress.stage === 'interview' && topics.length > 0 && done === topics.length;
 
   return (
     <div className="min-h-dvh">
@@ -87,7 +90,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           </section>
 
           <div className="mt-8 hidden flex-col gap-2.5 lg:flex">
-            <StartButton id={id} answerCount={answerCount} />
+            <StartButton id={id} answerCount={answerCount} ready={ready} />
           </div>
         </div>
 
@@ -100,15 +103,24 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
         <div className="sticky bottom-0 -mx-4 flex flex-col gap-2.5 border-t border-base-300 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden">
-          <StartButton id={id} answerCount={answerCount} />
+          <StartButton id={id} answerCount={answerCount} ready={ready} />
         </div>
       </main>
     </div>
   );
 }
 
-function StartButton({ id, answerCount }: { id: string; answerCount: number }) {
+function StartButton({
+  id,
+  answerCount,
+  ready,
+}: {
+  id: string;
+  answerCount: number;
+  ready: boolean;
+}) {
   const { t } = useI18n();
+  if (ready) return <StartFactsButton id={id} />;
   return (
     <>
       <Link

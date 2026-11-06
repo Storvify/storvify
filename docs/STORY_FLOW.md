@@ -39,6 +39,11 @@ login / opret konto
   Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
   udgangspunktet, og samtykket til stemmekloning gives på stemmetrinnet senere.
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
+- **`/books/:id/facts`** er trinnet `facts`: "Tjek navne, steder og årstal".
+  Mens AI'en læser, står der "Vi læser dine svar", og siden spørger igen hvert
+  3. sekund. Derefter retter og godkender brugeren. Knappen "Gør klar til
+  bogen" erstatter "Fortsæt" i storyflowet, når alle emner er fortalt, og
+  står på minder-siden, når minimum er nået.
 - **`/books/:id`** er indgangen til en bog. Den sender til siden for bogens
   aktuelle trin (`apps/app/src/lib/stages.ts`). Biblioteket, opsætningen,
   storyflowet og interviewet sender dertil, når man står det forkerte sted.
@@ -148,6 +153,8 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `GET /books/:id/setup` | Svarene fra de klarede trin |
 | `GET /books/:id/story` | Emnerne fra skabelonen med status og antal svar |
 | `POST /books/:id/setup` | Gemmer et trins svar og markerer det klaret. Kan gemme et nået trin igen, ikke springe frem |
+| `GET`, `POST /books/:id/facts` | Bogens story bible, og start af udtrækket. Se `docs/BOOK_PIPELINE.md`, fase 2 |
+| `GET /books/:id/memories` | Minderne i Fortæl frit med taletid og minimum |
 | `DELETE /books/:id` | Sletter bogen (kun skaberen). Se "Sletning af en bog" i `docs/DOMAIN.md` |
 
 Alle kræver Supabase-token (`AuthGuard`).

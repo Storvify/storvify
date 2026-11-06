@@ -4,8 +4,10 @@ import {
   resolveFlow,
   SentBookStageSchema,
   STAGES,
+  type BookStage,
   type StoryMethod,
 } from './flow';
+import type { StoryBibleStatus } from './facts';
 import { FREE_TALK_MINIMUM_MINUTES } from './memories';
 import { SETUP_STEPS, type SetupStep } from './setup';
 
@@ -21,34 +23,41 @@ export const BookProgressSchema = z.object({
 });
 export type BookProgress = z.infer<typeof BookProgressSchema>;
 
-// Efter opsætningen kommer interviewet eller minderne. Interviewet måles ikke
-// endnu, så der er opsætningens vægt loftet. Minderne måles i fortalte
-// minutter op til minimum, så procenten følger taletiden og stopper ved
-// trinnets vægt. Minder slettes ikke, så den går ikke baglæns.
+// Procenten er vægtene af de trin, der er klaret, plus det, der kan måles i
+// det aktuelle. Opsætningen måles i trin. Interviewet måles ikke endnu.
+// Minderne måles i fortalte minutter op til minimum. Når story bible er
+// startet, er indsamlingen klaret; mens AI'en læser, er det vores tur.
+// Ingen af målene kan gå ned, så procenten går ikke baglæns.
 export function bookProgress(book: {
   method: StoryMethod;
   setupStep: SetupStep | null;
   // Fortalte minutter i Fortæl frit (memoryMinutes i memories.ts).
   memoryMinutes?: number;
+  // Status for bogens story bible, eller null før den er startet.
+  factsStatus?: StoryBibleStatus | null;
 }): BookProgress {
   const flow = resolveFlow(book);
   const total = flow.reduce((sum, stage) => sum + STAGES[stage].weight, 0);
-  const percent = (weight: number) => Math.round((100 * weight) / total);
-  if (book.setupStep === null) {
-    const next = flow[flow.indexOf('setup') + 1]!;
-    const told =
-      next === 'memories' ? Math.min(1, (book.memoryMinutes ?? 0) / FREE_TALK_MINIMUM_MINUTES) : 0;
+  const at = (stage: BookStage, done: number, actor = STAGES[stage].actor): BookProgress => {
+    const before = flow.slice(0, flow.indexOf(stage)).reduce((sum, s) => sum + STAGES[s].weight, 0);
     return {
-      stage: next,
-      percent: percent(STAGES.setup.weight + STAGES[next].weight * told),
-      actor: STAGES[next].actor,
+      stage,
+      percent: Math.round((100 * (before + STAGES[stage].weight * done)) / total),
+      actor,
     };
-  }
-  return {
-    stage: 'setup',
-    percent: percent(
-      (STAGES.setup.weight * SETUP_STEPS.indexOf(book.setupStep)) / SETUP_STEPS.length,
-    ),
-    actor: STAGES.setup.actor,
   };
+
+  if (book.setupStep !== null) {
+    return at('setup', SETUP_STEPS.indexOf(book.setupStep) / SETUP_STEPS.length);
+  }
+  if (book.factsStatus === 'approved') return at(flow[flow.indexOf('facts') + 1]!, 0);
+  if (book.factsStatus) {
+    return at('facts', 0, book.factsStatus === 'extracting' ? 'storvify' : 'user');
+  }
+  const collecting = flow[flow.indexOf('setup') + 1]!;
+  const told =
+    collecting === 'memories'
+      ? Math.min(1, (book.memoryMinutes ?? 0) / FREE_TALK_MINIMUM_MINUTES)
+      : 0;
+  return at(collecting, told);
 }

@@ -13,7 +13,9 @@ Forslag, ikke bygget endnu. Udspringer af issue #2, #14, #16 og #17.
 | ElevenLabs Scribe | Tale til tekst | ca. $0,22 pr. time lyd |
 | ElevenLabs Instant Voice Cloning + TTS | Oplæsning med brugerens stemme, med timestamps | pr. tegn, ca. $3-4 pr. 10-siders bog |
 
-Claude kaldes via Vercel AI SDK i Nest med structured output i zod. Budget ca.
+Claude kaldes med Anthropics officielle SDK (`@anthropic-ai/sdk`) i workeren,
+med structured output i zod (`betaZodOutputFormat`) og server-side fallback
+(`fallbacks: "default"`), så en afvisning kører på en anden model i samme kald. Budget ca.
 40 kr. pr. bog, hvor lyd er 70-75 %. Hårdt loft pr. bog i `ai_usage` (fx $15):
 stop AI-kald og giv besked.
 
@@ -201,6 +203,35 @@ og at fase 3 kan køre uden skabelonens emner. Rækkefølgen er derfor:
 fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
 
 ## 2. Fakta (story bible)
+
+**Bygget (første version, uden Jev):**
+
+- **Start:** `POST /books/:id/facts`, når der er fortalt nok: alle emner i en
+  guidet bog, 45 minutter i Fortæl frit, og alle lydsvar er transskriberet.
+  Knappen "Gør klar til bogen" står i storyflowet og på minder-siden.
+- **Udtræk:** jobbet `facts` i workeren (`apps/worker/src/facts`). Alle svar
+  og minder får korte mærker ([S1], [S2] …), og Opus (`claude-opus-5-5`,
+  effort `high`) returnerer fakta som personer, steder, tidspunkter,
+  begivenheder og citater. Hvert faktum har de svar, det kom fra, og et
+  ordret citat. Prompten er `story-bible` v1 i `@storvify/prompts`.
+- **Tjek uden Jev:** koden tjekker, at citatet står i et af svarene
+  (`quoteInSource`, uden hensyn til tegnsætning og store bogstaver). Står det
+  der ikke, er faktum `supported = false` og vises under "Skal tjekkes". Et
+  faktum uden et svar, der findes, kommer ikke med. Jev afløser eller
+  supplerer tjekket efter dansk-testen.
+- **Data:** `story_bibles` (én pr. bog: `extracting`, `review`, `approved`,
+  `failed`, prompt-version, fejl) og `story_facts` (migration 0014). RLS uden
+  policies, som interviewet. Kører jobbet igen, erstattes fakta.
+- **Fejl:** 3 forsøg. Fejler det sidste, bliver status `failed`, og brugeren
+  kan starte igen.
+- **Godkendelse:** `/books/:id/facts` viser fakta grupperet, med "Skal
+  tjekkes" øverst. Brugeren retter (`PATCH /books/:id/facts/:factId`) og
+  godkender (`POST /books/:id/facts/approve`). Derefter er trinnet `outline`.
+- **Pris:** logges i `ai_usage` som trin `story_bible`.
+
+Ikke bygget endnu: betaling før story bible (`docs/DOMAIN.md`) og Jev.
+
+**Planen:**
 
 1. Opus læser hele interviewet og udtrækker strukturerede fakta: personer,
    steder, årstal, begivenheder, ordrette citater, tone. Hvert faktum får `id`

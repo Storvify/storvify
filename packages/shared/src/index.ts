@@ -15,5 +15,6 @@ export * from './role';
 export * from './legal';
 export * from './interview';
 export * from './memories';
+export * from './facts';
 export * from './dev-host';
 export * from './support';

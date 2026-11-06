@@ -99,6 +99,13 @@
       "when": 1793889599108,
       "tag": "0013_book_flows",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793947205763,
+      "tag": "0014_story_bible",
+      "breakpoints": true
     }
   ]
 }

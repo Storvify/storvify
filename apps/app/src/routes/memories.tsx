@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { MicIcon, TypeIcon, XIcon } from '../components/icons';
 import { RecordingPanel } from '../components/recording-panel';
+import { StartFactsButton } from '../components/start-facts-button';
 import { useI18n } from '../i18n/i18n';
 import { useRecorder } from '../lib/use-recorder';
 
@@ -98,6 +99,11 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
                   minimum: data.minimumMinutes,
                 })}
               </p>
+              {enough && (
+                <div className="mt-4 flex flex-col gap-2">
+                  <StartFactsButton id={id} />
+                </div>
+              )}
             </div>
           </div>
 

@@ -28,3 +28,13 @@ describe('fremskridt i Fortæl frit', () => {
     expect(progress(90)).toBe(50);
   });
 });
+
+describe('fremskridt i story bible', () => {
+  it("tæller indsamlingen med, og det er vores tur, mens AI'en læser", () => {
+    expect(bookProgress({ method: 'guided', setupStep: null, factsStatus: 'extracting' })).toEqual({
+      stage: 'facts',
+      percent: 50,
+      actor: 'storvify',
+    });
+  });
+});

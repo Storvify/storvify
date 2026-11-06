@@ -6,6 +6,8 @@ export const QUEUES = {
   audio: 'audio',
   // Tale til tekst for interviewets lydsvar (docs/BOOK_PIPELINE.md, fase 1).
   transcription: 'transcription',
+  // Story bible: fakta fra svarene (docs/BOOK_PIPELINE.md, fase 2).
+  facts: 'facts',
   // Faste oprydningsjob, fx sletning af rå lyd (docs/DOMAIN.md).
   retention: 'retention',
 } as const;
@@ -26,3 +28,8 @@ export const TranscribeAnswerJobSchema = z.object({
   messageId: z.uuid(),
 });
 export type TranscribeAnswerJob = z.infer<typeof TranscribeAnswerJobSchema>;
+
+export const ExtractFactsJobSchema = z.object({
+  bookId: z.uuid(),
+});
+export type ExtractFactsJob = z.infer<typeof ExtractFactsJobSchema>;

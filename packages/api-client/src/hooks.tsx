@@ -9,6 +9,7 @@ import type {
   SaveSetupStep,
   SaveTextAnswer,
   UpdateDisplay,
+  UpdateFact,
   UpdateLocale,
   UpdateProfile,
   UpdateQuestion,
@@ -121,6 +122,45 @@ export function useBookStory(id: string, locale: Locale) {
   return useQuery({
     queryKey: queryKeys.books.story(id, locale),
     queryFn: () => api.books.story(id, locale),
+  });
+}
+
+// Bogens story bible. Mens AI'en læser, spørges der igen, til den er klar.
+export function useBookFacts(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.facts(id),
+    queryFn: () => api.books.facts(id),
+    refetchInterval: (query) => (query.state.data?.status === 'extracting' ? 3000 : false),
+  });
+}
+
+// Start, ret og godkend ændrer også bogens trin, så hele bogen genhentes.
+export function useStartFacts(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.startFacts(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+export function useUpdateFact(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ factId, input }: { factId: string; input: UpdateFact }) =>
+      api.books.updateFact(id, factId, input),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.facts(id), data),
+  });
+}
+
+export function useApproveFacts(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.approveFacts(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
   });
 }
 
