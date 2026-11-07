@@ -18,10 +18,10 @@ Supplerer tabellen i `CLAUDE.md`. Læs kun når udløseren passer.
 | `docs/BOOK_PIPELINE.md` | Rører interview, story bible, disposition, kapitelskrivning, faktatjek, prompts eller et AI-kald (Claude, Jev, ElevenLabs) |
 | `docs/STORY_FLOW.md` | Rører velkomst, opsætning af en ny bog, bogens trin eller fremskridt i procent |
 | `docs/BOOK_FLOWS.md` | Tilføjer en bogtype eller fortællemetode, eller laver noget, der skal opføre sig forskelligt efter bogtype |
-| `docs/CLEANUP.md` | Afslutter en fase eller større ændring, fjerner noget udfaset, eller laver en migration der trækker sammen |
+| `docs/RETENTION.md` | Gemmer eller sender brugerdata på en ny måde (ny tabel, fil, kolonne eller tredjepart), sletter noget, eller trækker en migration sammen |
 | `docs/DEPLOYMENT.md` | Rører env-variabler, Dockerfiles, GitHub Actions, Coolify eller serveren |
 
-`docs/STYLEGUIDE.md`, `docs/RETENTION.md` og `docs/BACKLOG.md` findes ikke
+`docs/STYLEGUIDE.md` og `docs/BACKLOG.md` findes ikke
 endnu. Backloggen er GitHub-issues (M1-M8 med sub-issues) i
 `Storvify/storvify`.
 

@@ -115,9 +115,9 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    er noget at gøre: fakta at tjekke, en form at vælge, en bog at læse.
 6. **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og helhedslæsning,
    som beskrevet nedenfor.
-7. **Oprydning hele vejen:** hvert skridt ovenfor slutter med at se
-   `docs/CLEANUP.md` igennem og fjerne det, der kan fjernes. Status-tabellerne
-   for story bible, disposition og skrivning står der også.
+7. **Data og levetid hele vejen:** hvert skridt svarer på spørgsmålene i
+   `docs/RETENTION.md` for det data, det gemmer, og ser listen over udfasning
+   igennem.
 
 Det, der ikke ændres: fakta før skrivning (det gør faktatjek muligt),
 kapitel for kapitel med fuld kontekst, og en dommer i et nyt kald.
