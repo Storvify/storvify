@@ -9,6 +9,7 @@ import {
 } from './flow';
 import type { StoryBibleStatus } from './facts';
 import type { OutlineStatus } from './outline';
+import type { WritingStatus } from './writing';
 import { FREE_TALK_MINIMUM_MINUTES } from './memories';
 import { SETUP_STEPS, type SetupStep } from './setup';
 
@@ -39,6 +40,8 @@ export function bookProgress(book: {
   factsStatus?: StoryBibleStatus | null;
   // Status for bogens disposition, eller null før den er startet.
   outlineStatus?: OutlineStatus | null;
+  // Skrivningen: status og skrevne kapitler ud af dispositionens.
+  writing?: { status: WritingStatus; done: number; total: number } | null;
 }): BookProgress {
   const flow = resolveFlow(book);
   const total = flow.reduce((sum, stage) => sum + STAGES[stage].weight, 0);
@@ -55,7 +58,12 @@ export function bookProgress(book: {
     return at('setup', SETUP_STEPS.indexOf(book.setupStep) / SETUP_STEPS.length);
   }
   if (book.factsStatus === 'approved') {
-    if (book.outlineStatus === 'chosen') return at(flow[flow.indexOf('outline') + 1]!, 0);
+    if (book.outlineStatus === 'chosen') {
+      // Skrivningen måles i skrevne kapitler. Bagefter tjekker og læser vi
+      // bogen (fase 5-6 og kvalitetskøen), så den bliver i trinnet hos os.
+      const { done = 0, total = 0 } = book.writing ?? {};
+      return at('writing', total > 0 ? done / total : 0);
+    }
     const choosing = book.outlineStatus === 'choosing' || book.outlineStatus === 'failed';
     return at('outline', 0, choosing ? 'user' : 'storvify');
   }

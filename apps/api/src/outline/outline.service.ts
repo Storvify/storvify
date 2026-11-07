@@ -73,6 +73,8 @@ export class OutlineService {
       .update(bookOutlines)
       .set({ status: 'chosen', chosen: index })
       .where(eq(bookOutlines.bookId, bookId));
+    // Bogen skrives, så snart formen er valgt (fase 4).
+    await this.books.startWriting(bookId);
     return this.get(userId, bookId);
   }
 }

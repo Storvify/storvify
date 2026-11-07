@@ -7,3 +7,4 @@ export * from './interview';
 export * from './support';
 export * from './facts';
 export * from './outline';
+export * from './chapters';

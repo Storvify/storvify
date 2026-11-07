@@ -90,7 +90,7 @@ export class BooksController {
   @Post(':id/write')
   @HttpCode(202)
   async write(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string) {
-    await this.books.enqueueWriting(userId, id);
+    await this.books.retryWriting(userId, id);
     return { queued: true };
   }
 }

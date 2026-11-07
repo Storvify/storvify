@@ -282,6 +282,29 @@ det er fortælleren selv, der taler. Den læses op med fortællerens egen stemme
 og egne ord fra svarene kan bruges ordret. Tredje person bliver først
 relevant for bøger om en anden (mindebog).
 
+### Regler og rammer
+
+Reglerne for, hvordan en bog bygges, ligger ét sted:
+`packages/prompts/src/book-rules.ts` (`BOOK_RULES`, version 1). Skriveren får
+dem i hvert kald, kodetjekket bruger klichélisten (`BANNED_PHRASES`), og
+kvalitetsdommeren skal bruge dem som rubrik. Hver regel er mærket med, hvem
+der håndhæver den: `code`, `facts` eller `judge`.
+
+- **Fælles regler:** jeg-form, kun fakta og svar, fortællerens egne ord,
+  scener frem for opsummering, ingen moral eller tolkning af følelser,
+  svære emner med fortællerens egen vægt, kapitler der åbner i en scene og
+  slutter med fortællerens egne ord, navne som i fakta, almindeligt dansk
+  uden tankestreger og klichéer, og længde inden for 15 %.
+- **Rammer pr. bogtype (`BOOK_FRAMES`):** tragten for Ét kapitel af livet,
+  en bue fra barndom til i dag for Livshistorie, henvendt til modtageren for
+  Brev til fremtiden, og dispositionen alene for Fortæl frit.
+- **Længde (`TARGET_WORDS` i `@storvify/shared`):** 2.500 ord (10 sider) for
+  alle, undtagen Livshistorie med 5.000 ord (20 sider). Det er testfasens
+  værdier, indtil længden følger produktet.
+
+En ændret regel giver en ny version af reglerne og af de prompts, der
+bruger dem.
+
 ### Hvad "god" betyder
 
 Én rubrik bruges både af AI'en, når den vurderer, og af os, når vi tester:
@@ -296,6 +319,14 @@ relevant for bøger om en anden (mindebog).
 | Længde | Passer til produktet (10 sider ≈ 2.500 ord) | Kode |
 
 ### Trin for trin
+
+**Bygget:** 4a, 4b og 5a (`apps/worker/src/writing`, migration 0016). Starter
+af sig selv, når dispositionen er valgt, og kan startes igen med
+`POST /books/:id/write`, når den er fejlet. Kapitlerne ligger i
+`book_chapters` med afsnit og fundene fra kodetjekket. Afvigelse fra planen:
+hvert kapitel får de forrige kapitler i fuld længde i stedet for et resumé
+fra Haiku, fordi 10-20 sider er kort nok, og det giver bedre sammenhæng.
+Kunden ser ikke teksten endnu: den venter på 5b-d, 6 og kvalitetskøen.
 
 **4a. Skrivebrief (Opus, én gang pr. bog).** Ud fra story bible og alle
 svar: fortællerens stemme (typiske ord og vendinger, sætningslængde, humor),

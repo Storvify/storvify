@@ -5,11 +5,12 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  NotImplementedException,
 } from '@nestjs/common';
 import {
   bookAccess,
+  bookChapters,
   bookOutlines,
+  bookWritings,
   books,
   bookSetupSteps,
   interviewMessages,
@@ -39,7 +40,8 @@ import {
   type SetupStep,
   type OutlineStatus,
   type StoryBibleStatus,
-  type WriteChapterJob,
+  type WriteBookJob,
+  type WritingStatus,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import { and, count, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
@@ -47,17 +49,26 @@ import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
 
+// Det, der afgør en bogs trin og fremskridt, hentet samlet for flere bøger.
+interface BookState {
+  completed: SetupStep[];
+  memoryMinutes: number;
+  factsStatus: StoryBibleStatus | null;
+  outlineStatus: OutlineStatus | null;
+  // Kapitler i den valgte disposition, eller null før der er valgt.
+  outlineChapters: number | null;
+  writingStatus: WritingStatus | null;
+  chaptersWritten: number;
+}
+
 // Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
-// bogtypen (docs/BOOK_FLOWS.md).
-function toBook(
-  row: BookRow,
-  completed: SetupStep[],
-  memoryMinutes: number,
-  factsStatus: StoryBibleStatus | null,
-  outlineStatus: OutlineStatus | null,
-): Book {
-  const setupStep = nextSetupStep(completed);
+// bogtypen (docs/BOOK_FLOWS.md). Kapitlerne er dispositionens, når den er
+// valgt, og ellers skabelonens.
+function toBook(row: BookRow, state: BookState): Book {
+  const setupStep = nextSetupStep(state.completed);
   const method = storyMethod(row.template);
+  const total =
+    state.outlineChapters ?? getTemplate(row.template, row.templateVersion).chapters.length;
   return {
     id: row.id,
     title: row.title,
@@ -66,11 +77,19 @@ function toBook(
     templateId: row.template,
     templateVersion: row.templateVersion,
     setupStep,
-    progress: bookProgress({ method, setupStep, memoryMinutes, factsStatus, outlineStatus }),
+    progress: bookProgress({
+      method,
+      setupStep,
+      memoryMinutes: state.memoryMinutes,
+      factsStatus: state.factsStatus,
+      outlineStatus: state.outlineStatus,
+      writing: state.writingStatus
+        ? { status: state.writingStatus, done: state.chaptersWritten, total }
+        : null,
+    }),
     flow: resolveFlow({ method }),
-    // Færdige kapitler og lydens længde kommer fra interviewet og lyden, når
-    // de bygges. Indtil da er de 0.
-    chapters: { done: 0, total: getTemplate(row.template, row.templateVersion).chapters.length },
+    // Lydens længde kommer, når lyden bygges. Indtil da er den 0.
+    chapters: { done: state.chaptersWritten, total },
     audioSeconds: 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -91,7 +110,7 @@ const hasAccess = (userId: string) =>
 export class BooksService {
   constructor(
     @Inject(DB) private readonly db: Db,
-    @InjectQueue(QUEUES.writing) private readonly writingQueue: Queue<WriteChapterJob>,
+    @InjectQueue(QUEUES.writing) private readonly writingQueue: Queue<WriteBookJob>,
   ) {}
 
   private async completedSteps(bookIds: string[]): Promise<Map<string, SetupStep[]>> {
@@ -132,24 +151,63 @@ export class BooksService {
     return told;
   }
 
-  /** Status for bøgernes story bible. Bøger uden er ikke med. */
-  private async factsStatuses(bookIds: string[]): Promise<Map<string, StoryBibleStatus>> {
-    if (bookIds.length === 0) return new Map();
-    const rows = await this.db
-      .select({ bookId: storyBibles.bookId, status: storyBibles.status })
-      .from(storyBibles)
-      .where(inArray(storyBibles.bookId, bookIds));
-    return new Map(rows.map((row) => [row.bookId, row.status]));
-  }
-
-  /** Status for bøgernes disposition. Bøger uden er ikke med. */
-  private async outlineStatuses(bookIds: string[]): Promise<Map<string, OutlineStatus>> {
-    if (bookIds.length === 0) return new Map();
-    const rows = await this.db
-      .select({ bookId: bookOutlines.bookId, status: bookOutlines.status })
-      .from(bookOutlines)
-      .where(inArray(bookOutlines.bookId, bookIds));
-    return new Map(rows.map((row) => [row.bookId, row.status]));
+  /** Alt det, der afgør bøgernes trin, hentet samlet. */
+  private async states(bookIds: string[]): Promise<Map<string, BookState>> {
+    const states = new Map<string, BookState>(
+      bookIds.map((id) => [
+        id,
+        {
+          completed: [],
+          memoryMinutes: 0,
+          factsStatus: null,
+          outlineStatus: null,
+          outlineChapters: null,
+          writingStatus: null,
+          chaptersWritten: 0,
+        },
+      ]),
+    );
+    if (bookIds.length === 0) return states;
+    const [completed, told, bibles, outlines, writings, chapters] = await Promise.all([
+      this.completedSteps(bookIds),
+      this.toldMinutes(bookIds),
+      this.db
+        .select({ bookId: storyBibles.bookId, status: storyBibles.status })
+        .from(storyBibles)
+        .where(inArray(storyBibles.bookId, bookIds)),
+      this.db
+        .select({
+          bookId: bookOutlines.bookId,
+          status: bookOutlines.status,
+          proposals: bookOutlines.proposals,
+          chosen: bookOutlines.chosen,
+        })
+        .from(bookOutlines)
+        .where(inArray(bookOutlines.bookId, bookIds)),
+      this.db
+        .select({ bookId: bookWritings.bookId, status: bookWritings.status })
+        .from(bookWritings)
+        .where(inArray(bookWritings.bookId, bookIds)),
+      this.db
+        .select({ bookId: bookChapters.bookId, count: count() })
+        .from(bookChapters)
+        .where(inArray(bookChapters.bookId, bookIds))
+        .groupBy(bookChapters.bookId),
+    ]);
+    for (const [id, state] of states) {
+      state.completed = completed.get(id) ?? [];
+      state.memoryMinutes = told.get(id) ?? 0;
+    }
+    for (const row of bibles) states.get(row.bookId)!.factsStatus = row.status;
+    for (const row of outlines) {
+      const state = states.get(row.bookId)!;
+      state.outlineStatus = row.status;
+      if (row.chosen !== null)
+        state.outlineChapters = row.proposals[row.chosen]?.chapters.length ?? null;
+    }
+    for (const row of writings) states.get(row.bookId)!.writingStatus = row.status;
+    for (const row of chapters) states.get(row.bookId)!.chaptersWritten = row.count;
+    return states;
   }
 
   async list(userId: string): Promise<Book[]> {
@@ -158,20 +216,8 @@ export class BooksService {
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
       .orderBy(desc(books.updatedAt));
-    const ids = rows.map((r) => r.book.id);
-    const completed = await this.completedSteps(ids);
-    const told = await this.toldMinutes(ids);
-    const facts = await this.factsStatuses(ids);
-    const outlines = await this.outlineStatuses(ids);
-    return rows.map((r) =>
-      toBook(
-        r.book,
-        completed.get(r.book.id) ?? [],
-        told.get(r.book.id) ?? 0,
-        facts.get(r.book.id) ?? null,
-        outlines.get(r.book.id) ?? null,
-      ),
-    );
+    const states = await this.states(rows.map((r) => r.book.id));
+    return rows.map((r) => toBook(r.book, states.get(r.book.id)!));
   }
 
   async get(userId: string, id: string): Promise<Book> {
@@ -181,17 +227,8 @@ export class BooksService {
       .innerJoin(bookAccess, hasAccess(userId))
       .where(eq(books.id, id));
     if (!row) throw new NotFoundException(`Book ${id} not found`);
-    const completed = await this.completedSteps([id]);
-    const told = await this.toldMinutes([id]);
-    const facts = await this.factsStatuses([id]);
-    const outlines = await this.outlineStatuses([id]);
-    return toBook(
-      row.book,
-      completed.get(id) ?? [],
-      told.get(id) ?? 0,
-      facts.get(id) ?? null,
-      outlines.get(id) ?? null,
-    );
+    const states = await this.states([id]);
+    return toBook(row.book, states.get(id)!);
   }
 
   /** Svarene fra de klarede trin, så flowet kan vise dem igen. */
@@ -330,27 +367,37 @@ export class BooksService {
     await this.db.update(books).set({ deletedAt: new Date() }).where(eq(books.id, id));
   }
 
-  // En Fortæl frit-bog kan først skrives, når der er fortalt nok. Dens kapitler
-  // findes ikke i skabelonen, men skal findes af AI'en ud fra minderne, og det
-  // er ikke bygget endnu (docs/STORY_FLOW.md).
-  async enqueueWriting(userId: string, id: string): Promise<void> {
-    const book = await this.get(userId, id);
-    if (storyMethod(book.templateId) === 'free') {
-      const { minutes, minimumMinutes } = await this.getMemories(userId, id);
-      if (minutes < minimumMinutes) {
-        throw new ConflictException(
-          `Not enough told yet: ${Math.floor(minutes)} of ${minimumMinutes} min`,
-        );
-      }
-      throw new NotImplementedException('Writing a free book is not built yet');
-    }
-    const template = getTemplate(book.templateId, book.templateVersion);
-    await this.writingQueue.addBulk(
-      template.chapters.map((chapter) => ({
-        name: 'write-chapter',
-        data: { bookId: book.id, chapterKey: chapter.key },
-      })),
+  /**
+   * Starter skrivningen af bogen (docs/BOOK_PIPELINE.md, fase 4). Kaldes, når
+   * dispositionen er valgt, og igen, når skrivningen er fejlet. Kun én ad
+   * gangen. Allerede skrevne kapitler skrives ikke igen.
+   */
+  async startWriting(bookId: string): Promise<void> {
+    const started = await this.db
+      .insert(bookWritings)
+      .values({ bookId, status: 'writing' })
+      .onConflictDoUpdate({
+        target: bookWritings.bookId,
+        set: { status: 'writing', error: null },
+        setWhere: eq(bookWritings.status, 'failed'),
+      })
+      .returning({ bookId: bookWritings.bookId });
+    if (started.length === 0) throw new ConflictException('The book is already being written');
+    await this.writingQueue.add(
+      'write-book',
+      { bookId },
+      { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: true },
     );
-    await this.db.update(books).set({ status: 'writing' }).where(eq(books.id, id));
+  }
+
+  /** Nyt forsøg, når skrivningen er fejlet. Dispositionen skal være valgt. */
+  async retryWriting(userId: string, id: string): Promise<void> {
+    await this.get(userId, id);
+    const [outline] = await this.db
+      .select({ status: bookOutlines.status })
+      .from(bookOutlines)
+      .where(eq(bookOutlines.bookId, id));
+    if (outline?.status !== 'chosen') throw new ConflictException('No outline is chosen');
+    await this.startWriting(id);
   }
 }

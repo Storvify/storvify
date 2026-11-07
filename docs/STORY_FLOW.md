@@ -159,6 +159,7 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `GET`, `POST /books/:id/facts` | Bogens story bible, og start af udtrækket. Se `docs/BOOK_PIPELINE.md`, fase 2 |
 | `GET /books/:id/memories` | Minderne i Fortæl frit med taletid og minimum |
 | `GET`, `POST /books/:id/outline`, `POST …/choose` | Dispositionens forslag, nyt forsøg og brugerens valg. Se `docs/BOOK_PIPELINE.md`, fase 3 |
+| `POST /books/:id/write` | Nyt forsøg, når skrivningen er fejlet. Skrivningen starter ellers af sig selv, når formen er valgt. Se `docs/BOOK_PIPELINE.md`, fase 4 |
 | `DELETE /books/:id` | Sletter bogen (kun skaberen). Se "Sletning af en bog" i `docs/DOMAIN.md` |
 
 Alle kræver Supabase-token (`AuthGuard`).

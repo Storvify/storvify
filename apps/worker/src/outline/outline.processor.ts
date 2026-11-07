@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { aiUsage, bookOutlines, books, profiles, storyFacts, type Db } from '@storvify/db';
+import { aiUsage, bookOutlines, type Db } from '@storvify/db';
 import { getPrompt, getTemplate } from '@storvify/prompts';
 import {
   DraftOutlineJobSchema,
@@ -12,9 +12,10 @@ import {
   type OutlineProposal,
 } from '@storvify/shared';
 import type { Job } from 'bullmq';
-import { asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { claude, claudeCost, CLAUDE_MODEL } from '../ai/claude';
+import { loadBook, loadFacts } from '../ai/book-context';
 import { DB } from '../db/db.module';
 
 const OutputSchema = z.object({
@@ -66,30 +67,9 @@ export class OutlineProcessor extends WorkerHost {
   }
 
   private async draft(bookId: string): Promise<void> {
-    const [book] = await this.db
-      .select({
-        language: books.language,
-        template: books.template,
-        templateVersion: books.templateVersion,
-        narrator: profiles.name,
-      })
-      .from(books)
-      .innerJoin(profiles, eq(profiles.id, books.creatorId))
-      .where(eq(books.id, bookId));
+    const book = await loadBook(this.db, bookId);
     if (!book) return;
-
-    const facts = await this.db
-      .select({
-        id: storyFacts.id,
-        kind: storyFacts.kind,
-        value: storyFacts.value,
-        detail: storyFacts.detail,
-      })
-      .from(storyFacts)
-      .where(eq(storyFacts.bookId, bookId))
-      .orderBy(asc(storyFacts.createdAt));
-    const labelled = facts.map((fact, i) => ({ ...fact, label: `F${i + 1}` }));
-    const byLabel = new Map(labelled.map((fact) => [fact.label, fact]));
+    const { facts: labelled, byLabel, text: factsText } = await loadFacts(this.db, bookId);
 
     const frame = getTemplate(book.template, book.templateVersion)
       .chapters.map((chapter) => `- ${chapter.title[book.language]}`)
@@ -99,11 +79,9 @@ export class OutlineProcessor extends WorkerHost {
       {
         role: 'user',
         content: prompt.render({
-          narrator: book.narrator ?? '',
+          narrator: book.narrator,
           frame,
-          facts: labelled
-            .map((f) => `[${f.label}] (${f.kind}) ${f.value}${f.detail ? `: ${f.detail}` : ''}`)
-            .join('\n'),
+          facts: factsText,
         }),
       },
     ];

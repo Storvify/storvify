@@ -15,11 +15,11 @@ export const QUEUES = {
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
-export const WriteChapterJobSchema = z.object({
+// Hele bogen i ét job: kapitlerne skrives efter hinanden (docs/BOOK_PIPELINE.md).
+export const WriteBookJobSchema = z.object({
   bookId: z.uuid(),
-  chapterKey: z.string(),
 });
-export type WriteChapterJob = z.infer<typeof WriteChapterJobSchema>;
+export type WriteBookJob = z.infer<typeof WriteBookJobSchema>;
 
 export const GenerateAudioJobSchema = z.object({
   bookId: z.uuid(),

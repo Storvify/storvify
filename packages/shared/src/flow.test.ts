@@ -48,3 +48,18 @@ describe('fremskridt i dispositionen', () => {
     expect(progress('chosen')).toEqual({ stage: 'writing', percent: 60, actor: 'storvify' });
   });
 });
+
+describe('fremskridt i skrivningen', () => {
+  it('følger de skrevne kapitler og bliver hos os, når de er skrevet', () => {
+    const progress = (done: number) =>
+      bookProgress({
+        method: 'guided',
+        setupStep: null,
+        factsStatus: 'approved',
+        outlineStatus: 'chosen',
+        writing: { status: done === 4 ? 'written' : 'writing', done, total: 4 },
+      });
+    expect(progress(2)).toEqual({ stage: 'writing', percent: 68, actor: 'storvify' });
+    expect(progress(4)).toEqual({ stage: 'writing', percent: 75, actor: 'storvify' });
+  });
+});

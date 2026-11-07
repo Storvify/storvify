@@ -1,22 +1,14 @@
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import {
-  aiUsage,
-  books,
-  interviewMessages,
-  interviewSessions,
-  profiles,
-  storyBibles,
-  storyFacts,
-  type Db,
-} from '@storvify/db';
-import { getPrompt, getTemplate } from '@storvify/prompts';
+import { aiUsage, storyBibles, storyFacts, type Db } from '@storvify/db';
+import { getPrompt } from '@storvify/prompts';
 import { ExtractFactsJobSchema, FactKindSchema, QUEUES, quoteInSource } from '@storvify/shared';
 import type { Job } from 'bullmq';
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { claude, claudeCost, CLAUDE_MODEL } from '../ai/claude';
+import { loadAnswers, loadBook } from '../ai/book-context';
 import { DB } from '../db/db.module';
 
 const OutputSchema = z.object({
@@ -64,43 +56,9 @@ export class FactsProcessor extends WorkerHost {
   }
 
   private async extract(bookId: string): Promise<void> {
-    const [book] = await this.db
-      .select({
-        language: books.language,
-        template: books.template,
-        templateVersion: books.templateVersion,
-        narrator: profiles.name,
-      })
-      .from(books)
-      .innerJoin(profiles, eq(profiles.id, books.creatorId))
-      .where(eq(books.id, bookId));
+    const book = await loadBook(this.db, bookId);
     if (!book) return;
-
-    const messages = await this.db
-      .select({
-        id: interviewMessages.id,
-        topicKey: interviewMessages.topicKey,
-        content: interviewMessages.content,
-      })
-      .from(interviewMessages)
-      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
-      .where(and(eq(interviewSessions.bookId, bookId), isNotNull(interviewMessages.content)))
-      .orderBy(asc(interviewMessages.createdAt));
-
-    // Svarene får korte mærker, så modellen ikke skal gengive uuid'er.
-    const topics = new Map(
-      getTemplate(book.template, book.templateVersion).chapters.map((c) => [
-        c.key,
-        c.title[book.language],
-      ]),
-    );
-    const labelled = messages.map((m, i) => ({ ...m, label: `S${i + 1}` }));
-    const transcript = labelled
-      .map((m) => {
-        const topic = m.topicKey ? topics.get(m.topicKey) : undefined;
-        return `[${m.label}]${topic ? ` (${topic})` : ''}\n${m.content}`;
-      })
-      .join('\n\n');
+    const { byLabel, text: transcript } = await loadAnswers(this.db, book, bookId);
 
     const prompt = getPrompt('story-bible', book.language);
     const response = await claude.beta.messages.parse({
@@ -114,7 +72,7 @@ export class FactsProcessor extends WorkerHost {
       messages: [
         {
           role: 'user',
-          content: prompt.render({ narrator: book.narrator ?? '', transcript }),
+          content: prompt.render({ narrator: book.narrator, transcript }),
         },
       ],
     });
@@ -122,7 +80,6 @@ export class FactsProcessor extends WorkerHost {
     if (response.stop_reason === 'max_tokens') throw new Error('The facts did not fit max_tokens');
     if (!response.parsed_output) throw new Error('The model returned no facts');
 
-    const byLabel = new Map(labelled.map((m) => [m.label, m]));
     const facts = response.parsed_output.facts.flatMap((fact) => {
       const sources = fact.sources.flatMap((label) => byLabel.get(label) ?? []);
       // Et faktum uden et svar, der findes, kan ikke spores og kommer ikke med.
@@ -134,7 +91,7 @@ export class FactsProcessor extends WorkerHost {
         detail: fact.detail.trim() || null,
         quote: fact.quote,
         sourceMessageIds: sources.map((s) => s.id),
-        supported: sources.some((s) => quoteInSource(fact.quote, s.content ?? '')),
+        supported: sources.some((s) => quoteInSource(fact.quote, s.content)),
       };
     });
 
