@@ -88,6 +88,40 @@ Overslag pr. smagsprøve:
 Trinnene logges i `ai_usage` med et `preview_`-præfiks, så prisen pr.
 smagsprøve og konverteringsraten kan følges.
 
+## Næste skridt (besluttet 7. nov. 2026)
+
+Fase 1-4 er bygget, men intet AI-kald er kørt mod den rigtige API endnu.
+Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
+
+1. **Loft pr. bog.** Før hvert AI-kald i workeren summeres `ai_usage` for
+   bogen. Over loftet (fx $15) stopper jobbet uden nye forsøg, trinnet får
+   status `failed` med grunden, og vi får besked. Beskytter mod et job, der
+   fejler og prøver igen mange gange.
+2. **Eval-script (`pnpm eval:book`).** Kører fakta, disposition og kapitler
+   på et opdigtet dansk interview mod den rigtige API, uden database og kø,
+   og skriver bogen, fundene fra kodetjekket og prisen til en fil. Det
+   opdigtede interview ligger i repoet (ingen rigtige personoplysninger).
+   Kræver kun `ANTHROPIC_API_KEY` lokalt. Det er grundlaget for dansk-testen
+   af Jev og kvalitetsmålingen under "Før vi stoler på det: eval".
+3. **Vi læser bogen.** Derefter besluttes, om prompterne eller interviewet
+   skal forbedres først.
+4. **Opfølgning i interviewet (#14).** AI'en kan ikke skrive det, der ikke er
+   fortalt. Opfølgningsstigen (Haiku stiller "hvem var der?", "hvad kunne du
+   lugte?", Jev eller Haiku vurderer, om svaret er konkret nok) giver
+   formentlig mere kvalitet pr. krone end Jev og kvalitetsdommeren. Se
+   "Svarene" og "Opfølgningsstigen" i Notion.
+5. **Besked, når bogen er klar.** Fakta, disposition og skrivning tager
+   10-20 minutter. Brugeren får en mail (Brevo, på dansk og engelsk), når der
+   er noget at gøre: fakta at tjekke, en form at vælge, en bog at læse.
+6. **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og helhedslæsning,
+   som beskrevet nedenfor.
+7. **Oprydning:** story bible, disposition og skrivning har hver sin tabel
+   med status, fejl og prompt-version. Når fase 5-6 er bygget, samles det
+   måske i én tabel med ét trin pr. række, hvis mønsteret også passer dem.
+
+Det, der ikke ændres: fakta før skrivning (det gør faktatjek muligt),
+kapitel for kapitel med fuld kontekst, og en dommer i et nyt kald.
+
 ## 1. Indsamling
 
 ### Spørgsmålsbanken
