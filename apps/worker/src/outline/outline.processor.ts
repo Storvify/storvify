@@ -1,47 +1,18 @@
-import type Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { aiUsage, bookOutlines, type Db } from '@storvify/db';
-import { getPrompt, getTemplate } from '@storvify/prompts';
-import {
-  DraftOutlineJobSchema,
-  OutlineStyleSchema,
-  QUEUES,
-  unplacedFacts,
-  type OutlineProposal,
-} from '@storvify/shared';
+import { bookOutlines, type Db } from '@storvify/db';
+import { DraftOutlineJobSchema, QUEUES } from '@storvify/shared';
 import type { Job } from 'bullmq';
 import { eq } from 'drizzle-orm';
-import { z } from 'zod';
-import { claude, claudeCost, CLAUDE_MODEL } from '../ai/claude';
 import { loadBook, loadFacts } from '../ai/book-context';
+import { bookAiHooks, isFinalFailure } from '../ai/budget';
+import { draftOutline } from '../ai/steps';
 import { DB } from '../db/db.module';
-
-const OutputSchema = z.object({
-  proposals: z.array(
-    z.object({
-      style: OutlineStyleSchema,
-      title: z.string(),
-      description: z.string(),
-      chapters: z.array(
-        z.object({
-          title: z.string(),
-          summary: z.string(),
-          // Fakta-mærker fra prompten, fx "F3".
-          facts: z.array(z.string()),
-        }),
-      ),
-    }),
-  ),
-});
-type Output = z.infer<typeof OutputSchema>;
 
 /**
  * Foreslår 2-3 dispositioner ud fra den godkendte story bible
- * (docs/BOOK_PIPELINE.md, fase 3). Koden tjekker, at hver begivenhed og hvert
- * citat har et kapitel i hvert forslag; mangler nogen, bedes Opus én gang om
- * at placere dem. Kører jobbet igen, erstattes forslagene.
+ * (docs/BOOK_PIPELINE.md, fase 3). Selve trinnet er draftOutline i
+ * ai/steps.ts. Kører jobbet igen, erstattes forslagene.
  */
 @Processor(QUEUES.outline)
 export class OutlineProcessor extends WorkerHost {
@@ -56,7 +27,7 @@ export class OutlineProcessor extends WorkerHost {
     try {
       await this.draft(bookId);
     } catch (err) {
-      if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
+      if (isFinalFailure(job, err)) {
         await this.db
           .update(bookOutlines)
           .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
@@ -69,88 +40,18 @@ export class OutlineProcessor extends WorkerHost {
   private async draft(bookId: string): Promise<void> {
     const book = await loadBook(this.db, bookId);
     if (!book) return;
-    const { facts: labelled, byLabel, text: factsText } = await loadFacts(this.db, bookId);
-
-    const frame = getTemplate(book.template, book.templateVersion)
-      .chapters.map((chapter) => `- ${chapter.title[book.language]}`)
-      .join('\n');
-    const prompt = getPrompt('outline', book.language);
-    const messages: Anthropic.Beta.BetaMessageParam[] = [
-      {
-        role: 'user',
-        content: prompt.render({
-          narrator: book.narrator,
-          frame,
-          facts: factsText,
-        }),
-      },
-    ];
-
-    const toProposals = (output: Output): OutlineProposal[] =>
-      output.proposals.map((proposal) => ({
-        style: proposal.style,
-        title: proposal.title,
-        description: proposal.description,
-        chapters: proposal.chapters.map((chapter) => ({
-          title: chapter.title,
-          summary: chapter.summary,
-          // Et mærke, der ikke findes, kan ikke spores og falder fra.
-          factIds: chapter.facts.flatMap((label) => byLabel.get(label)?.id ?? []),
-        })),
-      }));
-    const missing = (proposals: OutlineProposal[]) =>
-      proposals.flatMap((proposal, i) =>
-        unplacedFacts(proposal, labelled).map((fact) => `${i + 1}: ${fact.label}`),
-      );
-
-    let proposals: OutlineProposal[] = [];
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await claude.beta.messages.parse({
-        model: CLAUDE_MODEL,
-        max_tokens: 32000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        output_config: { effort: 'high', format: betaZodOutputFormat(OutputSchema) },
-        system: prompt.system,
-        messages,
-      });
-      if (response.stop_reason === 'refusal') throw new Error('The model refused the facts');
-      if (response.stop_reason === 'max_tokens')
-        throw new Error('The outline did not fit max_tokens');
-      if (!response.parsed_output) throw new Error('The model returned no outline');
-      await this.db.insert(aiUsage).values({
-        bookId,
-        step: 'outline',
-        model: response.model,
-        inputTokens: response.usage.input_tokens,
-        outputTokens: response.usage.output_tokens,
-        cost: claudeCost(response.usage),
-      });
-
-      proposals = toProposals(response.parsed_output);
-      const gaps = missing(proposals);
-      if (gaps.length === 0) break;
-      // Én gang: bed om at placere det, der mangler (forslag: fakta).
-      messages.push(
-        { role: 'assistant', content: response.content },
-        {
-          role: 'user',
-          content:
-            `Disse fakta mangler et kapitel (forslag: faktum): ${gaps.join(', ')}. ` +
-            'Placer dem, og send alle forslag igen.',
-        },
-      );
-    }
+    const facts = await loadFacts(this.db, bookId);
+    const { proposals, promptVersion } = await draftOutline(bookAiHooks(this.db, bookId), {
+      locale: book.language,
+      narrator: book.narrator,
+      // Skabelonens emner er rammen i en guidet bog. Fortæl frit har ingen.
+      frame: book.topics.map((t) => t.title),
+      facts,
+    });
 
     await this.db
       .update(bookOutlines)
-      .set({
-        status: 'choosing',
-        proposals,
-        chosen: null,
-        error: null,
-        promptVersion: `${prompt.id}@${prompt.version}`,
-      })
+      .set({ status: 'choosing', proposals, chosen: null, error: null, promptVersion })
       .where(eq(bookOutlines.bookId, bookId));
     this.logger.log(`Drafted ${proposals.length} outlines for book ${bookId}`);
   }

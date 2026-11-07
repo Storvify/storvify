@@ -7,7 +7,8 @@
     "build": "varlock codegen && nest build",
     "start": "varlock run -- node dist/main.js",
     "typecheck": "varlock codegen && tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "eval:book": "varlock run -- tsx src/eval/eval-book.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",
@@ -29,6 +30,7 @@
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.0"
   }
 }

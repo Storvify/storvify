@@ -1,0 +1,359 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { getPrompt, renderBookContext, renderBookRules } from '@storvify/prompts';
+import {
+  checkChapter,
+  countWords,
+  FactKindSchema,
+  OutlineStyleSchema,
+  quoteInSource,
+  unplacedFacts,
+  type BookTemplateId,
+  type ChapterIssue,
+  type FactKind,
+  type Locale,
+  type OutlineProposal,
+  type Paragraph,
+} from '@storvify/shared';
+import { z } from 'zod';
+import { claude, CLAUDE_MODEL } from './claude';
+
+/**
+ * Bogpipelinens AI-trin uden database og kø (docs/BOOK_PIPELINE.md). Workeren
+ * og eval-scriptet bruger de samme funktioner, så det, vi måler, er det, der
+ * kører. Svarene mærkes [S1] … og fakta [F1] …, så modellen henviser til korte
+ * mærker, og koden slår dem op igen.
+ */
+
+export interface Answer {
+  id: string;
+  label: string;
+  // Emnets titel i en guidet bog, null for et minde.
+  topic: string | null;
+  content: string;
+}
+
+export interface LabelledFact {
+  id: string;
+  label: string;
+  kind: FactKind;
+  value: string;
+  detail: string | null;
+  sourceMessageIds: string[];
+}
+
+type Usage = Anthropic.Beta.BetaUsage;
+
+/** Før hvert kald (loftet pr. bog) og efter (pris). */
+export interface AiHooks {
+  before(): Promise<void>;
+  after(step: string, response: { model: string; usage: Usage }): Promise<void>;
+}
+
+export function renderAnswers(answers: Answer[]): string {
+  return answers
+    .map((a) => `[${a.label}]${a.topic ? ` (${a.topic})` : ''}\n${a.content}`)
+    .join('\n\n');
+}
+
+export function renderFacts(facts: LabelledFact[]): string {
+  return facts
+    .map((f) => `[${f.label}] (${f.kind}) ${f.value}${f.detail ? `: ${f.detail}` : ''}`)
+    .join('\n');
+}
+
+// Ét kald med struktureret svar. Afviser modellen, kører API'et det samme
+// kald på en anden model (server-side fallback).
+async function parse<T extends z.ZodType>(
+  hooks: AiHooks,
+  step: string,
+  schema: T,
+  params: {
+    system: string;
+    messages: Anthropic.Beta.BetaMessageParam[];
+    maxTokens?: number;
+  },
+) {
+  await hooks.before();
+  const response = await claude.beta.messages.parse({
+    model: CLAUDE_MODEL,
+    max_tokens: params.maxTokens ?? 32000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'high', format: betaZodOutputFormat(schema) },
+    system: params.system,
+    messages: params.messages,
+  });
+  await hooks.after(step, response);
+  if (response.stop_reason === 'refusal') throw new Error(`${step}: the model refused`);
+  if (response.stop_reason === 'max_tokens') throw new Error(`${step}: hit max_tokens`);
+  if (!response.parsed_output) throw new Error(`${step}: empty answer`);
+  return { output: response.parsed_output as z.infer<T>, content: response.content };
+}
+
+// --- Fase 2: story bible ---------------------------------------------------
+
+const FactsSchema = z.object({
+  facts: z.array(
+    z.object({
+      kind: FactKindSchema,
+      value: z.string(),
+      detail: z.string(),
+      quote: z.string(),
+      sources: z.array(z.string()),
+    }),
+  ),
+});
+
+/**
+ * Fakta fra svarene. Et faktum uden et svar, der findes, kommer ikke med.
+ * Står citatet ikke i et af svarene, er det supported = false.
+ */
+export async function extractFacts(
+  hooks: AiHooks,
+  input: { locale: Locale; narrator: string; answers: Answer[] },
+) {
+  const prompt = getPrompt('story-bible', input.locale);
+  const { output } = await parse(hooks, 'story_bible', FactsSchema, {
+    system: prompt.system,
+    messages: [
+      {
+        role: 'user',
+        content: prompt.render({
+          narrator: input.narrator,
+          transcript: renderAnswers(input.answers),
+        }),
+      },
+    ],
+  });
+  const byLabel = new Map(input.answers.map((a) => [a.label, a]));
+  const facts = output.facts.flatMap((fact) => {
+    const sources = fact.sources.flatMap((label) => byLabel.get(label) ?? []);
+    if (sources.length === 0) return [];
+    return {
+      kind: fact.kind,
+      value: fact.value,
+      detail: fact.detail.trim() || null,
+      quote: fact.quote,
+      sourceMessageIds: sources.map((s) => s.id),
+      supported: sources.some((s) => quoteInSource(fact.quote, s.content)),
+    };
+  });
+  return { facts, promptVersion: `${prompt.id}@${prompt.version}` };
+}
+
+// --- Fase 3: disposition ---------------------------------------------------
+
+const OutlineSchema = z.object({
+  proposals: z.array(
+    z.object({
+      style: OutlineStyleSchema,
+      title: z.string(),
+      description: z.string(),
+      chapters: z.array(
+        z.object({ title: z.string(), summary: z.string(), facts: z.array(z.string()) }),
+      ),
+    }),
+  ),
+});
+
+/**
+ * 2-3 forslag til bogens opbygning. Mangler en begivenhed eller et citat et
+ * kapitel, bedes modellen én gang om at placere dem.
+ */
+export async function draftOutline(
+  hooks: AiHooks,
+  input: { locale: Locale; narrator: string; frame: string[]; facts: LabelledFact[] },
+) {
+  const prompt = getPrompt('outline', input.locale);
+  const byLabel = new Map(input.facts.map((f) => [f.label, f]));
+  const messages: Anthropic.Beta.BetaMessageParam[] = [
+    {
+      role: 'user',
+      content: prompt.render({
+        narrator: input.narrator,
+        frame: input.frame.map((topic) => `- ${topic}`).join('\n'),
+        facts: renderFacts(input.facts),
+      }),
+    },
+  ];
+
+  let proposals: OutlineProposal[] = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { output, content } = await parse(hooks, 'outline', OutlineSchema, {
+      system: prompt.system,
+      messages,
+    });
+    proposals = output.proposals.map((proposal) => ({
+      style: proposal.style,
+      title: proposal.title,
+      description: proposal.description,
+      chapters: proposal.chapters.map((chapter) => ({
+        title: chapter.title,
+        summary: chapter.summary,
+        factIds: chapter.facts.flatMap((label) => byLabel.get(label)?.id ?? []),
+      })),
+    }));
+    const gaps = proposals.flatMap((proposal, i) =>
+      unplacedFacts(proposal, input.facts).map((fact) => `${i + 1}: ${fact.label}`),
+    );
+    if (gaps.length === 0) break;
+    messages.push(
+      { role: 'assistant', content },
+      {
+        role: 'user',
+        content:
+          `Disse fakta mangler et kapitel (forslag: faktum): ${gaps.join(', ')}. ` +
+          'Placer dem, og send alle forslag igen.',
+      },
+    );
+  }
+  return { proposals, promptVersion: `${prompt.id}@${prompt.version}` };
+}
+
+// --- Fase 4: skrivebrief og kapitler ---------------------------------------
+
+export const BriefSchema = z.object({
+  voice: z.string(),
+  phrases: z.array(z.string()),
+  tone: z.string(),
+  chapters: z.array(z.object({ role: z.string(), words: z.number().int() })),
+});
+export type Brief = z.infer<typeof BriefSchema>;
+
+const ChapterSchema = z.object({
+  paragraphs: z.array(z.object({ text: z.string(), facts: z.array(z.string()) })),
+});
+
+/** Bogens kontekst: regler, fakta og svar. Den samme i alle kald, så den caches. */
+export function bookContext(input: {
+  locale: Locale;
+  template: BookTemplateId;
+  narrator: string;
+  facts: LabelledFact[];
+  answers: Answer[];
+}): string {
+  return renderBookContext(input.locale, {
+    narrator: input.narrator,
+    rules: renderBookRules(input.template, input.locale),
+    facts: renderFacts(input.facts),
+    answers: renderAnswers(input.answers),
+  });
+}
+
+export async function writeBrief(
+  hooks: AiHooks,
+  input: { locale: Locale; context: string; proposal: OutlineProposal; targetWords: number },
+): Promise<Brief> {
+  const prompt = getPrompt('book-brief', input.locale);
+  const { output } = await parse(hooks, 'book_brief', BriefSchema, {
+    system: prompt.system,
+    maxTokens: 16000,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: input.context, cache_control: { type: 'ephemeral' } },
+          {
+            type: 'text',
+            text: prompt.render({
+              targetWords: String(input.targetWords),
+              outline: input.proposal.chapters
+                .map((c, i) => `${i + 1}. ${c.title}: ${c.summary}`)
+                .join('\n'),
+            }),
+          },
+        ],
+      },
+    ],
+  });
+  return output;
+}
+
+/**
+ * Ét kapitel med de forrige i fuld længde, og kodetjekket af det (fase 5a).
+ */
+export async function writeChapter(
+  hooks: AiHooks,
+  input: {
+    locale: Locale;
+    context: string;
+    narrator: string;
+    brief: Brief;
+    index: number;
+    chapter: OutlineProposal['chapters'][number];
+    words: number;
+    previous: { title: string; content: Paragraph[] }[];
+    facts: LabelledFact[];
+    answers: Answer[];
+    banned: readonly string[];
+  },
+): Promise<{
+  paragraphs: Paragraph[];
+  issues: ChapterIssue[];
+  wordCount: number;
+  promptVersion: string;
+}> {
+  const prompt = getPrompt('chapter-writer', input.locale, 2);
+  const factsById = new Map(input.facts.map((f) => [f.id, f]));
+  const factsByLabel = new Map(input.facts.map((f) => [f.label, f]));
+  const plan = input.brief.chapters[input.index];
+
+  const { output } = await parse(hooks, 'chapter', ChapterSchema, {
+    system: prompt.system,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: input.context, cache_control: { type: 'ephemeral' } },
+          {
+            type: 'text',
+            text: prompt.render({
+              brief: JSON.stringify({
+                voice: input.brief.voice,
+                phrases: input.brief.phrases,
+                tone: input.brief.tone,
+              }),
+              previous: input.previous
+                .map((c) => `## ${c.title}\n\n${c.content.map((p) => p.text).join('\n\n')}`)
+                .join('\n\n'),
+              title: input.chapter.title,
+              summary: input.chapter.summary,
+              role: plan?.role ?? '',
+              facts: input.chapter.factIds
+                .flatMap((id) => factsById.get(id)?.label ?? [])
+                .join(', '),
+              words: String(input.words),
+            }),
+          },
+        ],
+      },
+    ],
+  });
+
+  const paragraphs: Paragraph[] = output.paragraphs.map((p, i) => ({
+    id: `c${input.index + 1}p${i + 1}`,
+    text: p.text,
+    factIds: p.facts.flatMap((label) => factsByLabel.get(label)?.id ?? []),
+  }));
+  const chapterFacts = input.chapter.factIds.flatMap((id) => factsById.get(id) ?? []);
+  const sources = input.answers.filter((a) =>
+    chapterFacts.some((f) => f.sourceMessageIds.includes(a.id)),
+  );
+  const issues = checkChapter({
+    paragraphs,
+    targetWords: input.words,
+    knownText: `${input.narrator}\n${renderFacts(input.facts)}\n${renderAnswers(input.answers)}`,
+    sources: (sources.length > 0 ? sources : input.answers).map((a) => a.content),
+    requiredFactIds: chapterFacts
+      .filter((f) => f.kind === 'event' || f.kind === 'quote')
+      .map((f) => f.id),
+    banned: input.banned,
+  });
+  return {
+    paragraphs,
+    issues,
+    wordCount: paragraphs.reduce((sum, p) => sum + countWords(p.text), 0),
+    promptVersion: `${prompt.id}@${prompt.version}`,
+  };
+}

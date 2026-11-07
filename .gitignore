@@ -11,3 +11,6 @@ coverage
 
 # Varlock: genererede typer
 apps/*/env.d.ts
+
+# Bøger fra eval-scriptet (docs/BOOK_PIPELINE.md)
+eval-output/

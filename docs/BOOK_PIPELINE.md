@@ -93,16 +93,23 @@ smagsprøve og konverteringsraten kan følges.
 Fase 1-4 er bygget, men intet AI-kald er kørt mod den rigtige API endnu.
 Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
 
-1. **Loft pr. bog.** Før hvert AI-kald i workeren summeres `ai_usage` for
-   bogen. Over loftet (fx $15) stopper jobbet uden nye forsøg, trinnet får
-   status `failed` med grunden, og vi får besked. Beskytter mod et job, der
-   fejler og prøver igen mange gange.
-2. **Eval-script (`pnpm eval:book`).** Kører fakta, disposition og kapitler
-   på et opdigtet dansk interview mod den rigtige API, uden database og kø,
-   og skriver bogen, fundene fra kodetjekket og prisen til en fil. Det
-   opdigtede interview ligger i repoet (ingen rigtige personoplysninger).
-   Kræver kun `ANTHROPIC_API_KEY` lokalt. Det er grundlaget for dansk-testen
-   af Jev og kvalitetsmålingen under "Før vi stoler på det: eval".
+1. ✅ **Loft pr. bog.** Bygget: før hvert AI-kald i workeren summeres
+   `ai_usage` for bogen (`bookAiHooks` i `apps/worker/src/ai/budget.ts`).
+   Over $15 (`AI_BUDGET_PER_BOOK_USD`) stopper jobbet uden nye forsøg
+   (`UnrecoverableError`), trinnet får status `failed` med grunden, og
+   workeren logger en fejl. Besked til os ud over loggen er ikke bygget.
+2. ✅ **Eval-script.** Bygget: `pnpm -F @storvify/worker eval:book
+   [interview.json] [forslag-nr]` kører fakta, disposition, skrivebrief,
+   kapitler og kodetjek på et interview fra en fil, mod den rigtige API, uden
+   database og kø, og skriver bogen, fakta, dispositionerne, briefen, fundene
+   og prisen pr. kald til `eval-output/` (ikke i git). Standard er det
+   opdigtede interview i `apps/worker/src/eval/interview-da.json` (Inge,
+   bageriet i Vejle 1964-1970, ingen rigtige personer). Stopper ved $10.
+   Kører gennem `varlock run`, så Infisical-nøglerne skal være sat op
+   lokalt. AI-trinene ligger i `apps/worker/src/ai/steps.ts`, og workeren og
+   scriptet bruger de samme funktioner, så det, der måles, er det, der kører.
+   Det er grundlaget for dansk-testen af Jev og kvalitetsmålingen under "Før
+   vi stoler på det: eval".
 3. **Vi læser bogen.** Derefter besluttes, om prompterne eller interviewet
    skal forbedres først.
 4. **Opfølgning i interviewet (#14).** AI'en kan ikke skrive det, der ikke er
