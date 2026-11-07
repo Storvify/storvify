@@ -115,9 +115,9 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    er noget at gøre: fakta at tjekke, en form at vælge, en bog at læse.
 6. **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og helhedslæsning,
    som beskrevet nedenfor.
-7. **Oprydning:** story bible, disposition og skrivning har hver sin tabel
-   med status, fejl og prompt-version. Når fase 5-6 er bygget, samles det
-   måske i én tabel med ét trin pr. række, hvis mønsteret også passer dem.
+7. **Oprydning hele vejen:** hvert skridt ovenfor slutter med at se
+   `docs/CLEANUP.md` igennem og fjerne det, der kan fjernes. Status-tabellerne
+   for story bible, disposition og skrivning står der også.
 
 Det, der ikke ændres: fakta før skrivning (det gør faktatjek muligt),
 kapitel for kapitel med fuld kontekst, og en dommer i et nyt kald.
