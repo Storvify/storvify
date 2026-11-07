@@ -272,39 +272,115 @@ Ikke bygget endnu: betaling før story bible (`docs/DOMAIN.md`) og Jev.
 3. Brugeren vælger. Fortællebue og "passer til modtageren" er smag, og det er
    brugerens bog. Jev scorer ikke helheden.
 
-## 4. Skrivning
+## 4-6. Bogen bliver skrevet (plan v2)
 
-Opus kapitel for kapitel. Story bible og disposition ligger først i prompten og
-caches. Hvert kald får et kort resumé af tidligere kapitler og kun kapitlets
-egne fakta. Instruktioner: brug personens egne ord og citater, konkrete
-detaljer frem for generelle vendinger, intet opdigtet. Mangler noget, springes
-det over eller markeres.
+Erstatter den første skitse af fase 4-6. Ikke bygget. Målet er en bog, der
+er pengene værd: sand, lyder som fortælleren, er konkret og hænger sammen.
 
-Output er struktureret: hvert afsnit lister de fakta-id'er, det bygger på.
-Afsnit uden fakta (overgange, stemning) markeres som sådan. Effort `high` kun
-til kapitler.
+### Hvad "god" betyder
 
-## 5. Kontrol
+Én rubrik bruges både af AI'en, når den vurderer, og af os, når vi tester:
 
-1. Koden deler hvert afsnit op i påstande (sætninger med navne, årstal, steder,
-   begivenheder).
-2. **Jev pr. påstand (ja/nej):** "Støttes denne påstand af disse fakta?" Får
-   kun de fakta, afsnittet henviser til. Kort input og lukket spørgsmål er der,
-   hvor Jev er stærkest.
-3. Fejler en påstand, omskriver Opus kun det afsnit med besked om, hvad der
-   ikke holder. Maks 2 forsøg, derefter markeres afsnittet til brugeren.
-4. **Gentagelse (Jev, ja/nej):** "Fortæller dette afsnit samme episode som
-   afsnit X?" Kun mod afsnit med samme fakta-id'er. Koden finder kandidaterne,
-   Jev afgør.
+| Mål | Betyder | Hvem tjekker |
+| --- | --- | --- |
+| Sand | Intet, der ikke står i story bible eller svarene | Kode + Jev (indtil da Haiku) |
+| Fortællerens stemme | Ordvalg, vendinger og humor fra svarene. Egne ord ordret, hvor de er gode | Opus som dommer |
+| Konkret | Scener, sanser, navne og årstal frem for "det var en god tid" | Opus som dommer |
+| Sammenhæng | Ingen gentagelser, samme stavemåde, tidslinjen holder | Kode + Jev + Opus |
+| Sprog | Korrekt dansk, ingen AI-klichéer, ingen tankestreger | Kode + Opus |
+| Længde | Passer til produktet (10 sider ≈ 2.500 ord) | Kode |
 
-Tone og læsbarhed scores ikke af Jev i første version. Det er smag om lange
-tekster. Opus håndterer det i fase 6, og brugeren læser bogen.
+### Trin for trin
 
-## 6. Sammenhæng og lås
+**4a. Skrivebrief (Opus, én gang pr. bog).** Ud fra story bible og alle
+svar: fortællerens stemme (typiske ord og vendinger, sætningslængde, humor),
+tone, modtager, hvert kapitels rolle i buen og antal ord pr. kapitel. Briefen,
+story bible og svarene ligger først i alle senere kald og caches, så de kun
+betales fuldt én gang.
 
-Opus læser hele bogen (1M kontekst): overgange, navne stavet forskelligt,
-gentagelser. Ændrede afsnit går gennem fase 5 igen. Brugeren godkender, og
-teksten låses (`locked_at`). Først derefter laves lyd.
+**4b. Kapitel for kapitel (Opus, effort `high`).** Kapitlerne skrives efter
+hinanden, ikke parallelt, så hvert kapitel kender slutningen på det forrige
+og et kort resumé af resten (resuméet laver Haiku). Hvert kald får kapitlets
+fakta og **de svar, de kom fra, i fuld længde**, fordi stemmen og detaljerne
+står i svarene, ikke i fakta. Output er struktureret: afsnit med id, tekst og
+de fakta-id'er, afsnittet bygger på. Afsnit uden fakta (overgange) markeres.
+
+**5a. Kodetjek (gratis, hvert kapitel):**
+
+- Ordtal inden for ±15 % af målet.
+- Hvert navn, sted og årstal i teksten findes i story bible. Ellers markeres
+  afsnittet.
+- Ordrette citater står i svarene (`quoteInSource`).
+- Kapitlets begivenheder og citater fra dispositionen er brugt.
+- Ingen ord fra listen over klichéer og tankestreger.
+
+**5b. Faktatjek pr. påstand.** Haiku deler afsnittene op i korte påstande
+(navne, årstal, steder, begivenheder). En anden model end den, der skrev, så
+tjekket er uafhængigt. Hver påstand får ja/nej: "Støttes den af disse fakta
+og svar?". Jev gør det, når dansk-testen er bestået. Indtil da Haiku, og
+under Jevs tærskel tager Opus over. Gentagelse tjekkes kun mellem afsnit med
+de samme fakta-id'er.
+
+**5c. Kvalitetsdom (Opus, nyt kald uden skrivesamtalen).** Rubrikken ovenfor,
+1-5 pr. mål, med citat fra teksten som begrundelse. Et nyt kald, fordi en
+model, der dømmer sin egen samtale, er for venlig. Jev bruges ikke her: det
+er smag om lange tekster.
+
+**5d. Ret kun det, der fejler.** Opus omskriver de afsnit, der fejlede i 5a-c,
+med besked om hvorfor. De går gennem 5a-b igen. Højst 2 runder. Fejler et
+afsnit stadig, markeres det til brugeren (og til os, se kvalitetskøen).
+
+**6. Helhedslæsning (Opus, hele bogen).** Overgange, gentagelser på tværs af
+kapitler, stavemåder, tidslinjen og om slutningen lander. Output er en liste
+af rettelser (afsnit-id, ny tekst, grund), ikke en ny bog, så kun ændrede
+afsnit går gennem 5a-b igen.
+
+**Gennemlæsning og lås.** Brugeren læser bogen og kan bede om ændringer
+("gør kapitel 3 kortere"): Jev vælger handling og afsnit, Opus udfører, 5a-b
+kører på det ændrede. Brugeren godkender, og teksten låses (`locked_at`).
+Først derefter laves lyd.
+
+### Hvem gør hvad
+
+| Model | Opgaver | Hvorfor |
+| --- | --- | --- |
+| Opus 5.5 | Skrivebrief, kapitler, omskrivning, kvalitetsdom, helhedslæsning | Al ny tekst og al smag |
+| Haiku 5.5 | Resuméer, deling i påstande, faktatjek indtil Jev er testet | Billigt og hurtigt, uafhængigt af skriveren |
+| Jev | Faktatjek pr. påstand, gentagelse, routing af ønsker i editoren | Korte ja/nej og valg, med sandsynlighed |
+| Kode | Ordtal, navne, årstal, citater, dækning, klichéliste | Gratis og deterministisk |
+
+### Pris pr. 10-siders bog (overslag)
+
+| Trin | Pris |
+| --- | --- |
+| Skrivebrief | ca. $0,15 |
+| 4 kapitler (cache efter første) | ca. $0,60 |
+| Faktatjek (Haiku, senere Jev) | ca. $0,02 |
+| Kvalitetsdom og omskrivninger | ca. $0,40 |
+| Helhedslæsning | ca. $0,15 |
+| **Tekst i alt** | **ca. $1,30-2** |
+
+Det passer i budgettet på ca. 40 kr. pr. bog, hvor lyd er 70-75 %.
+
+### Før vi stoler på det: eval
+
+1. **Testsæt:** de 5 interviews fra dansk-testen (og det opdigtede i repoet)
+   køres hele vejen til bog.
+2. **Menneskelig dom:** Tobias, Marc og 2-3 testlæsere scorer hvert kapitel
+   efter rubrikken, uden at vide hvilken variant de læser.
+3. **Kalibrering:** Opus-dommerens scorer sammenlignes med menneskenes. Skal
+   ligge tæt, før vi bruger dommeren til at stoppe et kapitel.
+4. **Varianter:** effort `high` mod `xhigh`, med og uden fulde svar i
+   kaldet. Prompts versioneres, så en ny version kan køres mod samme sæt.
+5. **Kvalitetskø i starten:** de første betalende bøger læses af os i admin,
+   før kunden ser dem. Fjernes, når dommeren og menneskene er enige.
+
+### Data
+
+`book_chapters` fra `docs/DOMAIN.md` (book_id, index, content jsonb, status,
+version, locked_at). `content` er afsnit med id, tekst og fakta-id'er, så
+faktatjek, editor, PDF og lyd med timestamps bruger samme id'er. Vurderinger
+og fejlede tjek gemmes pr. afsnit, så kvalitetskøen kan vise dem.
 
 ## Redigering efter låsen
 
