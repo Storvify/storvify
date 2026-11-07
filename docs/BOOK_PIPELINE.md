@@ -277,6 +277,11 @@ Ikke bygget endnu: betaling før story bible (`docs/DOMAIN.md`) og Jev.
 Erstatter den første skitse af fase 4-6. Ikke bygget. Målet er en bog, der
 er pengene værd: sand, lyder som fortælleren, er konkret og hænger sammen.
 
+**Jeg-form (besluttet 7. nov. 2026).** Bogen skrives i første person, fordi
+det er fortælleren selv, der taler. Den læses op med fortællerens egen stemme,
+og egne ord fra svarene kan bruges ordret. Tredje person bliver først
+relevant for bøger om en anden (mindebog).
+
 ### Hvad "god" betyder
 
 Én rubrik bruges både af AI'en, når den vurderer, og af os, når vi tester:
