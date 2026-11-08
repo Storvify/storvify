@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/hero.svg" alt="Storvify: speak freely" width="560"></p>
+
 # Storvify
 
 Monorepo (pnpm workspaces + Turborepo).
