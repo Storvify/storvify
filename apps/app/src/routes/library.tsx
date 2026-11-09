@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks } from '@storvify/api-client';
 import type { Book, BookStatus } from '@storvify/shared';
-import { Link, useOutletContext } from 'react-router';
+import { Link, Navigate, useOutletContext } from 'react-router';
 import { BookMenu } from '../components/book-menu';
 import { CheckIcon, GiftIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
@@ -107,6 +107,8 @@ export function Library() {
 
   if (isPending) return <p className="sv-muted">{t('library.loading')}</p>;
   if (error) return <p>{t('library.error')}</p>;
+  // Uden bøger er overblikket tomt (0 bøger, 0 kapitler), så man går direkte i gang med den første.
+  if (books.length === 0) return <Navigate to="/books/create" replace />;
 
   const current = books
     .filter((book) => inProgress.includes(book.status))

@@ -77,7 +77,7 @@ function WelcomeForm({ user }: { user: User }) {
     <AuthShell
       intro={
         <>
-          <h1 className="sv-display text-4xl lg:text-5xl">{t('welcome.title')}</h1>
+          <h1 className="sv-display text-2xl sm:text-4xl lg:text-5xl">{t('welcome.title')}</h1>
           <p className="mt-3 text-lg sv-muted lg:text-xl">{t('welcome.lead')}</p>
         </>
       }

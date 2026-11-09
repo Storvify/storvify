@@ -1,4 +1,10 @@
-import { useBook, useBookSetup, useCreateBook, useSaveSetupStep } from '@storvify/api-client';
+import {
+  useBook,
+  useBookSetup,
+  useBooks,
+  useCreateBook,
+  useSaveSetupStep,
+} from '@storvify/api-client';
 import {
   SETUP_STEPS,
   BookTemplateIdSchema,
@@ -19,7 +25,8 @@ import { useI18n } from '../i18n/i18n';
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Bogen oprettes,
 // når bogtypen er valgt, og så fortsætter man i storyflowet. Opsætningen viser
 // ingen trin; trin og fremskridt hører til interviewet. Tilbagepilen går til
-// overblikket.
+// overblikket og vises kun, når der er bøger at gå tilbage til; ellers sender
+// overblikket lige tilbage hertil.
 export function BookSetupFlow() {
   const { id, step } = useParams();
   if (!id) return <SetupScreen step="type" />;
@@ -52,6 +59,7 @@ function SetupScreen({
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const { data: books } = useBooks();
   const create = useCreateBook();
   const saveStep = useSaveSetupStep(book?.id ?? '');
   const [error, setError] = useState(false);
@@ -79,27 +87,29 @@ function SetupScreen({
   return (
     <div className="min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3">
-        <div className="flex items-center">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            aria-label={t('flow.back')}
-            className="btn btn-ghost btn-circle -ml-2.5 size-11"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-              className="size-6"
+        <div className="flex min-h-11 items-center">
+          {books && books.length > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              aria-label={t('flow.back')}
+              className="btn btn-ghost btn-circle -ml-2.5 size-11"
             >
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-          </button>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+                className="size-6"
+              >
+                <path d="m12 19-7-7 7-7" />
+                <path d="M19 12H5" />
+              </svg>
+            </button>
+          )}
         </div>
 
         <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col">

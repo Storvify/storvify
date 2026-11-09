@@ -37,11 +37,14 @@ login / opret konto
   `/welcome`, uanset hvilken adresse der åbnes.
 - **Opsætningen** er i fuld skærm uden header (designet "Storvify -
   Start/StoryFlow"). Den er ét view uden trin og fremskridt, kun med en
-  tilbagepil til overblikket. Trin og fremskridt hører til interviewet.
+  tilbagepil til overblikket. Pilen vises kun, når brugeren har bøger. Trin og fremskridt hører til interviewet.
   Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
   udgangspunktet, og samtykket til stemmekloning gives midt i interviewet (se
   **Samtykke** under Plan).
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
+- **Ingen tom start.** Har brugeren ingen bøger, sender overblikket (`/`)
+  direkte til `/books/create`, så man aldrig lander på et overblik med 0 bøger
+  og 0 kapitler. Det gælder både lige efter `/welcome` og ved et senere login.
 - **`/books/:id/facts`** er trinnet `facts`: "Tjek navne, steder og årstal".
   Mens AI'en læser, står der "Vi læser dine svar", og siden spørger igen hvert
   3. sekund. Derefter retter og godkender brugeren. Knappen "Gør klar til
