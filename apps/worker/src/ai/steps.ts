@@ -16,7 +16,8 @@ import {
   type Paragraph,
 } from '@storvify/shared';
 import { z } from 'zod';
-import { claude, CLAUDE_MODEL } from './claude';
+import { claude, CLAUDE_MODEL, claudeCost } from './claude';
+import { checkClaims, SUPPORTED } from './jev';
 
 /**
  * Bogpipelinens AI-trin uden database og kø (docs/BOOK_PIPELINE.md). Workeren
@@ -42,12 +43,18 @@ export interface LabelledFact {
   sourceMessageIds: string[];
 }
 
-type Usage = Anthropic.Beta.BetaUsage;
+/** Ét AI-kald, som ai_usage gemmer det. cost er i USD. */
+export interface AiCall {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cost: string;
+}
 
 /** Før hvert kald (loftet pr. bog) og efter (pris). */
 export interface AiHooks {
   before(): Promise<void>;
-  after(step: string, response: { model: string; usage: Usage }): Promise<void>;
+  after(step: string, call: AiCall): Promise<void>;
 }
 
 export function renderAnswers(answers: Answer[]): string {
@@ -87,7 +94,13 @@ async function parse<T extends z.ZodType>(
       messages: params.messages,
     })
     .finalMessage();
-  await hooks.after(step, response);
+  await hooks.after(step, {
+    // Ved en fallback er det den model, der svarede.
+    model: response.model,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+    cost: claudeCost(response.usage),
+  });
   if (response.stop_reason === 'refusal') throw new Error(`${step}: the model refused`);
   if (response.stop_reason === 'max_tokens') throw new Error(`${step}: hit max_tokens`);
   if (!response.parsed_output) throw new Error(`${step}: empty answer`);
@@ -110,7 +123,9 @@ const FactsSchema = z.object({
 
 /**
  * Fakta fra svarene. Et faktum uden et svar, der findes, kommer ikke med.
- * Står citatet ikke i et af svarene, er det supported = false.
+ * Står citatet ikke i et af svarene, eller siger Jev ikke tydeligt ja (over
+ * SUPPORTED), er det supported = false. checked er Jevs sandsynlighed pr.
+ * faktum, til eval.
  */
 export async function extractFacts(
   hooks: AiHooks,
@@ -130,19 +145,30 @@ export async function extractFacts(
     ],
   });
   const byLabel = new Map(input.answers.map((a) => [a.label, a]));
-  const facts = output.facts.flatMap((fact) => {
+  const found = output.facts.flatMap((fact) => {
     const sources = fact.sources.flatMap((label) => byLabel.get(label) ?? []);
     if (sources.length === 0) return [];
-    return {
-      kind: fact.kind,
-      value: fact.value,
-      detail: fact.detail.trim() || null,
-      quote: fact.quote,
-      sourceMessageIds: sources.map((s) => s.id),
-      supported: sources.some((s) => quoteInSource(fact.quote, s.content)),
-    };
+    const detail = fact.detail.trim() || null;
+    return { fact, detail, sources };
   });
-  return { facts, promptVersion: `${prompt.id}@${prompt.version}` };
+  // Jev tjekker, at faktum står i de svar, det peger på. Det fanger det, som
+  // citattjekket ikke kan: to svar blandet sammen eller et opdigtet årstal.
+  const checked = await checkClaims(hooks, {
+    narrator: input.narrator,
+    claims: found.map(({ fact, detail, sources }) => ({
+      text: `${fact.value}${detail ? `: ${detail}` : ''}`,
+      sources: sources.map((s) => ({ label: s.label, text: s.content })),
+    })),
+  });
+  const facts = found.map(({ fact, detail, sources }, i) => ({
+    kind: fact.kind,
+    value: fact.value,
+    detail,
+    quote: fact.quote,
+    sourceMessageIds: sources.map((s) => s.id),
+    supported: sources.some((s) => quoteInSource(fact.quote, s.content)) && checked[i]! > SUPPORTED,
+  }));
+  return { facts, checked, promptVersion: `${prompt.id}@${prompt.version}` };
 }
 
 // --- Fase 3: disposition ---------------------------------------------------

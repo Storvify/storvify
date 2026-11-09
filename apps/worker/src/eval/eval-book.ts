@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { BANNED_PHRASES, getTemplate } from '@storvify/prompts';
 import { BookTemplateIdSchema, LocaleSchema, TARGET_WORDS, type Paragraph } from '@storvify/shared';
 import { z } from 'zod';
-import { claudeCost } from '../ai/claude';
 import {
   bookContext,
   draftOutline,
@@ -51,9 +50,9 @@ async function main() {
       if (spent() >= MAX_USD)
         throw new Error(`Stopped at the eval budget ($${spent().toFixed(2)})`);
     },
-    async after(step, response) {
-      const cost = Number(claudeCost(response.usage));
-      calls.push({ step, model: response.model, cost });
+    async after(step, call) {
+      const cost = Number(call.cost);
+      calls.push({ step, model: call.model, cost });
       console.log(`${step}: $${cost.toFixed(3)} (i alt $${spent().toFixed(3)})`);
     },
   };

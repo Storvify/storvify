@@ -246,7 +246,7 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
 
 ## 2. Fakta (story bible)
 
-**Bygget (første version, uden Jev):**
+**Bygget (første version):**
 
 - **Start:** `POST /books/:id/facts`, når der er fortalt nok: alle emner i en
   guidet bog, 45 minutter i Fortæl frit, og alle lydsvar er transskriberet.
@@ -256,11 +256,15 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
   effort `high`) returnerer fakta som personer, steder, tidspunkter,
   begivenheder og citater. Hvert faktum har de svar, det kom fra, og et
   ordret citat. Prompten er `story-bible` v1 i `@storvify/prompts`.
-- **Tjek uden Jev:** koden tjekker, at citatet står i et af svarene
-  (`quoteInSource`, uden hensyn til tegnsætning og store bogstaver). Står det
-  der ikke, er faktum `supported = false` og vises under "Skal tjekkes". Et
-  faktum uden et svar, der findes, kommer ikke med. Jev afløser eller
-  supplerer tjekket efter dansk-testen.
+- **Tjek:** koden tjekker, at citatet står i et af svarene
+  (`quoteInSource`, uden hensyn til tegnsætning og store bogstaver), og Jev
+  får ét ja/nej pr. faktum: står det i de svar, det peger på
+  (`apps/worker/src/ai/jev.ts`)? Fakta med de samme svar stilles i ét kald,
+  med fortællerens navn i state. Kræver begge dele, og siger Jev ikke tydeligt
+  ja (over 0,7, også det usikre bånd), er faktum `supported = false` og vises
+  under "Skal tjekkes". Et faktum uden et svar, der findes, kommer ikke med.
+  Fejler TypeSafe, fejler jobbet og prøves igen, så fakta aldrig gemmes
+  utjekket.
 - **Data:** `story_bibles` (én pr. bog: `extracting`, `review`, `approved`,
   `failed`, prompt-version, fejl) og `story_facts` (migration 0014). RLS uden
   policies, som interviewet. Kører jobbet igen, erstattes fakta.
@@ -269,9 +273,11 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
 - **Godkendelse:** `/books/:id/facts` viser fakta grupperet, med "Skal
   tjekkes" øverst. Brugeren retter (`PATCH /books/:id/facts/:factId`) og
   godkender (`POST /books/:id/facts/approve`). Derefter er trinnet `outline`.
-- **Pris:** logges i `ai_usage` som trin `story_bible`.
+- **Pris:** logges i `ai_usage` som trin `story_bible` (Opus) og
+  `fact_check` (Jev, ét pr. kald).
 
-Ikke bygget endnu: betaling før story bible (`docs/DOMAIN.md`) og Jev.
+Ikke bygget endnu: betaling før story bible (`docs/DOMAIN.md`). Databehandleraftalen
+med TypeSafe skal være på plads, før rigtige brugeres svar sendes til Jev.
 
 **Planen:**
 
@@ -514,12 +520,15 @@ Jev er bedst på engelsk. I Bravy ramte den 98,5 % på engelsk og 71 % på dansk
    interview, hver mod ét svar, også sande fakta med forkert kilde). Et sæt
    fra et rigtigt Scribe-interview mangler.
    **Første måling (9. nov. 2026, `jev-1.14.0`,
-   `pnpm -F @storvify/worker eval:facts [da|en]`):** 67/68 rigtige, 0
-   forkerte og 1 usikker (mellem 0,3 og 0,7) med både dansk og engelsk
-   spørgsmål. Alle forkerte påstande blev fanget, også forkert kilde. Jev skal
+   `pnpm -F @storvify/worker eval:facts`):** 67/68 rigtige, 0 forkerte og 1
+   usikker (mellem 0,3 og 0,7) med både dansk og engelsk spørgsmål. Fakta-
+   trinnet bruger det danske spørgsmål og samme funktion som scriptet. Alle forkerte påstande blev fanget, også forkert kilde. Jev skal
    have fortællerens navn i state: uden det var tre sande påstande om
    fortælleren usikre, fordi svarene er i første person. Prisen var ca. 11.000
-   input-tokens for alle 68. Opdigtet og skrevet input, så det er ikke
+   input-tokens for alle 68. På et rigtigt udtræk af samme interview (31
+   fakta) gik 2 til "Skal tjekkes": et citat, hvor Jev var usikker (0,63),
+   fordi et citats `value` er en overskrift og ikke en påstand, og ét, hvor
+   citatet ikke stod ordret. Opdigtet og skrevet input, så det er ikke
    dansk-testen endnu.
 3. Mål Jev på faktatjek og på "emne dækket". Prøv både dansk input og input
    oversat til engelsk først.

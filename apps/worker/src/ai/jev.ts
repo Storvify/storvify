@@ -1,0 +1,66 @@
+import { noul, TypeSafeClient } from '@typesafe-ai/sdk';
+import { ENV } from 'varlock/env';
+import type { AiHooks } from './steps';
+
+// docs/BOOK_PIPELINE.md: Jev til beslutninger. USD pr. mio. input-tokens,
+// output er gratis.
+const PRICE_INPUT = 0.042;
+
+// Over grænsen er påstanden støttet. Alt under, også det usikre bånd 0,3-0,7,
+// går til brugeren under "Skal tjekkes" (aldrig gæt).
+export const SUPPORTED = 0.7;
+
+const client = new TypeSafeClient({ apiKey: ENV.TYPESAFE_API_KEY_BOOK });
+
+export interface Claim {
+  text: string;
+  sources: { label: string; text: string }[];
+}
+
+/**
+ * Sandsynligheden for, at hver påstand står i sine svar. Påstande med de samme
+ * svar stilles i ét kald. Fortælleren skal med i state, fordi svarene er i
+ * første person: uden navnet kan Jev ikke vide, at "jeg" er fortælleren
+ * (dansk-testen i docs/BOOK_PIPELINE.md).
+ */
+export async function checkClaims(
+  hooks: AiHooks,
+  input: { narrator: string; claims: Claim[] },
+): Promise<number[]> {
+  const groups = new Map<string, number[]>();
+  input.claims.forEach((claim, i) => {
+    const key = claim.sources.map((s) => s.label).join(',');
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+
+  const result = new Array<number>(input.claims.length);
+  for (const indexes of groups.values()) {
+    await hooks.before();
+    const questions = Object.fromEntries(
+      indexes.map((i) => [
+        `c${i}`,
+        noul(
+          `Står denne påstand i \`answers\`? Svarene er fortalt af \`narrator\` i første person. Påstand: "${input.claims[i]!.text}"`,
+          {
+            true: 'Svarene siger det, påstanden siger, ordret eller med andre ord.',
+            false:
+              'Svarene siger noget andet (fx et andet årstal, en anden person eller et andet sted), eller de nævner det slet ikke.',
+          },
+        ),
+      ]),
+    );
+    const response = await client.systemOne({
+      state: { narrator: input.narrator, answers: input.claims[indexes[0]!]!.sources },
+      questions,
+    });
+    const inputTokens = response.usage.input_tokens ?? 0;
+    await hooks.after('fact_check', {
+      model: response.model,
+      inputTokens,
+      outputTokens: response.usage.output_tokens ?? 0,
+      cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+    });
+    for (const i of indexes) result[i] = response.answers[`c${i}`]!.noul;
+  }
+  return result;
+}

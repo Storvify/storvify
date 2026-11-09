@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { aiUsage, type Db } from '@storvify/db';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { eq, sum } from 'drizzle-orm';
-import { claudeCost } from './claude';
 import type { AiHooks } from './steps';
 
 /**
@@ -31,16 +30,8 @@ export function bookAiHooks(db: Db, bookId: string): AiHooks {
         throw new UnrecoverableError(`AI budget reached ($${spent.toFixed(2)})`);
       }
     },
-    async after(step, response) {
-      await db.insert(aiUsage).values({
-        bookId,
-        step,
-        // Ved en fallback er det den model, der svarede.
-        model: response.model,
-        inputTokens: response.usage.input_tokens,
-        outputTokens: response.usage.output_tokens,
-        cost: claudeCost(response.usage),
-      });
+    async after(step, call) {
+      await db.insert(aiUsage).values({ bookId, step, ...call });
     },
   };
 }
