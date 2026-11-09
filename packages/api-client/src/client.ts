@@ -29,6 +29,7 @@ import {
   type Profile,
   type Question,
   type QuestionBank,
+  type RenameBook,
   type SharedBook,
   type SaveAudioAnswer,
   type SaveSetupStep,
@@ -104,6 +105,8 @@ export function createApiClient(options: ApiClientOptions) {
       get: (id: string): Promise<Book> => request(BookSchema, `/books/${id}`),
       create: (input: CreateBook): Promise<Book> =>
         request(BookSchema, '/books', { method: 'POST', body: JSON.stringify(input) }),
+      rename: (id: string, input: RenameBook): Promise<Book> =>
+        request(BookSchema, `/books/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
       delete: (id: string): Promise<void> =>
         request(z.undefined(), `/books/${id}`, { method: 'DELETE' }),
       setup: (id: string): Promise<BookSetup> => request(BookSetupSchema, `/books/${id}/setup`),

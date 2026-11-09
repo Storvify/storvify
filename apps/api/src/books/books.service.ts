@@ -36,6 +36,7 @@ import {
   type BookStory,
   type CreateBook,
   type Locale,
+  type RenameBook,
   type SaveSetupStep,
   type SetupStep,
   type OutlineStatus,
@@ -323,8 +324,8 @@ export class BooksService {
   }
 
   // Bogen oprettes, når brugeren har valgt bogtype, så det trin er klaret med
-  // det samme. Titlen er skabelonens navn på brugerens sprog, indtil den kan
-  // ændres.
+  // det samme. Titlen er skabelonens navn på brugerens sprog, indtil brugeren
+  // omdøber bogen.
   async create(userId: string, input: CreateBook): Promise<Book> {
     const template = getLatestTemplate(input.templateId);
     const id = await this.db.transaction(async (tx) => {
@@ -388,6 +389,19 @@ export class BooksService {
         )
         .where(eq(books.id, id));
     });
+    return this.get(userId, id);
+  }
+
+  // Kun skaberen kan omdøbe bogen.
+  async rename(userId: string, id: string, input: RenameBook): Promise<Book> {
+    const [row] = await this.db
+      .select({ role: bookAccess.role })
+      .from(books)
+      .innerJoin(bookAccess, hasAccess(userId))
+      .where(eq(books.id, id));
+    if (!row) throw new NotFoundException(`Book ${id} not found`);
+    if (row.role !== 'creator') throw new ForbiddenException('Only the creator can rename a book');
+    await this.db.update(books).set({ title: input.title }).where(eq(books.id, id));
     return this.get(userId, id);
   }
 

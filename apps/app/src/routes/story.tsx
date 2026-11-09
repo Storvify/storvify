@@ -43,10 +43,15 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   const done = topics.filter((topic) => topic.status === 'done').length;
   const percent = topics.length ? Math.round((100 * done) / topics.length) : 0;
   const templateId = BookTemplateIdSchema.safeParse(book.templateId).data;
+  // Bogtypen står over titlen, medmindre bogen stadig hedder det samme som typen.
+  const typeName = templateId ? t(`bookType.${templateId}.title`) : null;
+  const showType = typeName !== null && typeName !== book.title;
   // Knappen hører til interviewet. Bagefter viser siden kun rejsen.
   const telling = book.progress.stage === 'interview';
   // Alle emner er fortalt: næste skridt er at gøre klar til bogen (fakta).
   const ready = telling && topics.length > 0 && done === topics.length;
+  // Det emne, interviewet fortsætter med: det første uden svar (routes/interview.tsx).
+  const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -63,12 +68,12 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           </h1>
           <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('story.lead')}</p>
 
+          {/* Bogtypen står som overlinje, og bogens egen titel er kortets overskrift. */}
           <section className="card mt-6 border border-base-300 bg-base-200">
             <div className="card-body gap-0 p-5">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-bold">
-                  {templateId ? t(`bookType.${templateId}.title`) : book.title}
-                </h2>
+              {showType && <p className="sv-eyebrow">{typeName}</p>}
+              <div className={showType ? 'mt-1 flex items-baseline justify-between gap-3' : 'flex items-baseline justify-between gap-3'}>
+                <h2 className="text-xl font-bold leading-snug">{book.title}</h2>
                 <span className="shrink-0 text-sm sv-muted">
                   {t('story.topics', { done, total: topics.length })}
                 </span>
@@ -82,6 +87,12 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
               <p className="mt-2.5 text-[15px] sv-muted">
                 {t('story.answers', { count: answerCount })}
               </p>
+              {nextTopic && (
+                <>
+                  <p className="sv-eyebrow mt-6">{t('story.nextTopic')}</p>
+                  <p className="mt-1 text-lg font-bold leading-snug">{nextTopic.title}</p>
+                </>
+              )}
             </div>
           </section>
 
@@ -96,7 +107,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           <h2 id="rejsen" className="text-[22px] font-bold leading-tight">
             {t('journey.title')}
           </h2>
-          <Journey book={book} topics={topics} />
+          <Journey book={book} topics={topics} nextKey={nextTopic?.key} />
         </section>
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
@@ -139,8 +150,16 @@ type StageState = 'done' | 'current' | 'upcoming';
 // Hele bogens rejse som en lodret daisyUI-tidslinje. Stregen er udfyldt op til
 // det aktuelle trin, og hvert trins tilstand står også som tekst, så den ikke
 // kun vises med farve. På mobil er den kortere: mindre luft, og kommende
-// trin viser kun navnet.
-function Journey({ book, topics }: { book: Book; topics: BookStory['topics'] }) {
+// trin viser kun navnet. Det næste emne i interviewet er markeret "Næste".
+function Journey({
+  book,
+  topics,
+  nextKey,
+}: {
+  book: Book;
+  topics: BookStory['topics'];
+  nextKey: string | undefined;
+}) {
   const { t } = useI18n();
   const { flow } = book;
   const currentIndex = flow.indexOf(book.progress.stage);
@@ -190,26 +209,29 @@ function Journey({ book, topics }: { book: Book; topics: BookStory['topics'] }) 
               )}
               {stage === 'interview' && state === 'current' && topics.length > 0 && (
                 <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">
-                  {topics.map((topic) => (
-                    <li
-                      key={topic.key}
-                      className="flex items-center gap-3 border-b border-base-300 py-2.5 last:border-b-0"
-                    >
-                      <TopicMark status={topic.status} />
-                      <span
-                        className={
-                          topic.status === 'active'
-                            ? 'flex-1 text-base font-bold'
-                            : 'flex-1 text-base'
-                        }
+                  {topics.map((topic) => {
+                    const status = topic.key === nextKey ? 'next' : topic.status;
+                    return (
+                      <li
+                        key={topic.key}
+                        className="flex items-center gap-3 border-b border-base-300 py-2.5 last:border-b-0"
                       >
-                        {topic.title}
-                      </span>
-                      {topic.status !== 'todo' && (
-                        <span className="text-sm sv-muted">{t(`story.topic.${topic.status}`)}</span>
-                      )}
-                    </li>
-                  ))}
+                        <TopicMark status={status} />
+                        <span
+                          className={
+                            status === 'todo' || status === 'done'
+                              ? 'flex-1 text-base'
+                              : 'flex-1 text-base font-bold'
+                          }
+                        >
+                          {topic.title}
+                        </span>
+                        {status !== 'todo' && (
+                          <span className="text-sm sv-muted">{t(`story.topic.${status}`)}</span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -263,7 +285,8 @@ function StageMark({ state }: { state: StageState }) {
   return <span className="block size-7 rounded-full border-2 border-base-300 bg-base-100" />;
 }
 
-function TopicMark({ status }: { status: TopicStatus }) {
+// Emnets status fra api'en, eller "next" for det emne, interviewet fortsætter med.
+function TopicMark({ status }: { status: TopicStatus | 'next' }) {
   if (status === 'done') {
     return (
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
@@ -271,7 +294,7 @@ function TopicMark({ status }: { status: TopicStatus }) {
       </span>
     );
   }
-  if (status === 'active') {
+  if (status === 'active' || status === 'next') {
     return (
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
         <span className="size-2 rounded-full bg-primary" />

@@ -78,16 +78,20 @@ login / opret konto
   (`FlowBackBar`) på fakta, disposition og storyflowet, så man kan komme ud
   fra bunden af en lang side.
 - **Bogkortet** viser efter interviewet bogens trin under titlen ("Fakta",
-  "Disposition", "Bogen bliver til") i stedet for sidste samtale.
+  "Disposition", "Bogen bliver til") i stedet for sidste samtale. Fra kortets
+  ⋯-menu kan skaberen omdøbe bogen (`PATCH /books/:id`) i en dialog som
+  slet-dialogen. Titlen er skabelonens navn, indtil den omdøbes.
 - **`/books/:id`** er indgangen til en bog. Den sender til siden for bogens
   aktuelle trin (`apps/app/src/lib/stages.ts`). Biblioteket, opsætningen,
   storyflowet og interviewet sender dertil, når man står det forkerte sted.
   Kender appen ikke trinnet, beder den om en opdatering.
 - **Storyflowet** (`/books/:id/story`, designet "Din historie") viser
-  bogtypen, hvor mange emner der er fortalt, antal svar og emnelisten fra
-  skabelonen (`GET /books/:id/story`). Bogens rejse tegnes fra `book.flow`. Indtil interviewet bygges, er alle emner
-  `todo`. En bog åbnes altid det rigtige sted: opsætningen, hvis den ikke er
-  færdig, ellers storyflowet.
+  bogens titel med bogtypen som overlinje, hvor mange emner der er fortalt,
+  antal svar og emnelisten fra skabelonen (`GET /books/:id/story`). Under
+  interviewet står det næste emne (det første uden svar) i kortet og er
+  markeret "Næste" i listen. Bogens rejse tegnes fra `book.flow`. Indtil
+  interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
+  sted: opsætningen, hvis den ikke er færdig, ellers storyflowet.
 
 - **Mini-guiden** åbner oven på interviewet, første gang man skal fortælle med
   stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (sådan

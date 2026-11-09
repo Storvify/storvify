@@ -242,8 +242,8 @@ export function Library() {
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
                   >
-                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen. */}
-                    <span className="sv-display text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
+                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen og klippes efter fem linjer. */}
+                    <span className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
                     <span className="flex gap-[3px]" aria-hidden>
                       {cover.dots.map((dot) => (
                         <span key={dot} className={`size-[5px] rounded-full md:size-1.5 ${dot}`} />

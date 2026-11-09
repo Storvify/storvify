@@ -5,6 +5,7 @@ import type {
   CreateFeedback,
   CreateQuestion,
   Locale,
+  RenameBook,
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
@@ -110,6 +111,18 @@ export function useCreateBook() {
   return useMutation({
     mutationFn: (input: CreateBook) => api.books.create(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.all }),
+  });
+}
+
+export function useRenameBook() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: RenameBook & { id: string }) => api.books.rename(id, input),
+    onSuccess: (book) => {
+      queryClient.setQueryData(queryKeys.books.detail(book.id), book);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });
+    },
   });
 }
 
