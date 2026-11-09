@@ -50,16 +50,21 @@ describe('fremskridt i dispositionen', () => {
 });
 
 describe('fremskridt i skrivningen', () => {
-  it('følger de skrevne kapitler og bliver hos os, når de er skrevet', () => {
-    const progress = (done: number) =>
-      bookProgress({
-        method: 'guided',
-        setupStep: null,
-        factsStatus: 'approved',
-        outlineStatus: 'chosen',
-        writing: { status: done === 4 ? 'written' : 'writing', done, total: 4 },
-      });
+  const progress = (done: number, locked = false) =>
+    bookProgress({
+      method: 'guided',
+      setupStep: null,
+      factsStatus: 'approved',
+      outlineStatus: 'chosen',
+      writing: { status: done === 4 ? 'written' : 'writing', done, total: 4, locked },
+    });
+
+  it('følger de skrevne kapitler, og brugeren læser bogen, når de er skrevet', () => {
     expect(progress(2)).toEqual({ stage: 'writing', percent: 68, actor: 'storvify' });
-    expect(progress(4)).toEqual({ stage: 'writing', percent: 75, actor: 'storvify' });
+    expect(progress(4)).toEqual({ stage: 'review', percent: 75, actor: 'user' });
+  });
+
+  it('går til oplæsningen, når brugeren har godkendt og låst teksten', () => {
+    expect(progress(4, true)).toEqual({ stage: 'voice', percent: 90, actor: 'user' });
   });
 });

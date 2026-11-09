@@ -18,5 +18,6 @@ export * from './memories';
 export * from './facts';
 export * from './outline';
 export * from './writing';
+export * from './chapters';
 export * from './dev-host';
 export * from './support';

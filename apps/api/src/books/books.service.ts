@@ -60,6 +60,8 @@ interface BookState {
   outlineChapters: number | null;
   writingStatus: WritingStatus | null;
   chaptersWritten: number;
+  // Kapitler, brugeren har godkendt og dermed låst. Alle låses på én gang.
+  chaptersLocked: number;
   // Antal svar pr. emne (null er minder i Fortæl frit) og det seneste svar.
   answers: Map<string | null, number>;
   lastAnswerAt: Date | null;
@@ -88,7 +90,12 @@ function toBook(row: BookRow, state: BookState): Book {
       factsStatus: state.factsStatus,
       outlineStatus: state.outlineStatus,
       writing: state.writingStatus
-        ? { status: state.writingStatus, done: state.chaptersWritten, total }
+        ? {
+            status: state.writingStatus,
+            done: state.chaptersWritten,
+            total,
+            locked: state.chaptersWritten > 0 && state.chaptersLocked === state.chaptersWritten,
+          }
         : null,
     }),
     flow: resolveFlow({ method }),
@@ -205,6 +212,7 @@ export class BooksService {
           outlineChapters: null,
           writingStatus: null,
           chaptersWritten: 0,
+          chaptersLocked: 0,
           answers: new Map(),
           lastAnswerAt: null,
         },
@@ -233,7 +241,11 @@ export class BooksService {
         .from(bookWritings)
         .where(inArray(bookWritings.bookId, bookIds)),
       this.db
-        .select({ bookId: bookChapters.bookId, count: count() })
+        .select({
+          bookId: bookChapters.bookId,
+          count: count(),
+          locked: count(bookChapters.lockedAt),
+        })
         .from(bookChapters)
         .where(inArray(bookChapters.bookId, bookIds))
         .groupBy(bookChapters.bookId),
@@ -252,7 +264,11 @@ export class BooksService {
         state.outlineChapters = row.proposals[row.chosen]?.chapters.length ?? null;
     }
     for (const row of writings) states.get(row.bookId)!.writingStatus = row.status;
-    for (const row of chapters) states.get(row.bookId)!.chaptersWritten = row.count;
+    for (const row of chapters) {
+      const state = states.get(row.bookId)!;
+      state.chaptersWritten = row.count;
+      state.chaptersLocked = row.locked;
+    }
     return states;
   }
 

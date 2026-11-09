@@ -1,4 +1,5 @@
 import {
+  BookChaptersSchema,
   BookFactsSchema,
   BookMemoriesSchema,
   BookOutlineSchema,
@@ -14,6 +15,7 @@ import {
   TranslationUsageSchema,
   SharedBookSchema,
   type Book,
+  type BookChapters,
   type BookFacts,
   type BookMemories,
   type BookOutline,
@@ -134,6 +136,10 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       memories: (id: string): Promise<BookMemories> =>
         request(BookMemoriesSchema, `/books/${id}/memories`),
+      chapters: (id: string): Promise<BookChapters> =>
+        request(BookChaptersSchema, `/books/${id}/chapters`),
+      approveChapters: (id: string): Promise<BookChapters> =>
+        request(BookChaptersSchema, `/books/${id}/chapters/approve`, { method: 'POST' }),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
       saveTextAnswer: (id: string, input: SaveTextAnswer): Promise<InterviewAnswer> =>

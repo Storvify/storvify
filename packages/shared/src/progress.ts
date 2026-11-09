@@ -40,8 +40,9 @@ export function bookProgress(book: {
   factsStatus?: StoryBibleStatus | null;
   // Status for bogens disposition, eller null før den er startet.
   outlineStatus?: OutlineStatus | null;
-  // Skrivningen: status og skrevne kapitler ud af dispositionens.
-  writing?: { status: WritingStatus; done: number; total: number } | null;
+  // Skrivningen: status og skrevne kapitler ud af dispositionens, og om
+  // brugeren har godkendt og dermed låst teksten.
+  writing?: { status: WritingStatus; done: number; total: number; locked?: boolean } | null;
 }): BookProgress {
   const flow = resolveFlow(book);
   const total = flow.reduce((sum, stage) => sum + STAGES[stage].weight, 0);
@@ -59,9 +60,10 @@ export function bookProgress(book: {
   }
   if (book.factsStatus === 'approved') {
     if (book.outlineStatus === 'chosen') {
-      // Skrivningen måles i skrevne kapitler. Bagefter tjekker og læser vi
-      // bogen (fase 5-6 og kvalitetskøen), så den bliver i trinnet hos os.
-      const { done = 0, total = 0 } = book.writing ?? {};
+      // Skrivningen måles i skrevne kapitler. Når alle er skrevet, læser
+      // brugeren bogen og godkender den. Så er teksten låst og skal læses op.
+      const { status, done = 0, total = 0, locked = false } = book.writing ?? {};
+      if (status === 'written') return at(locked ? 'voice' : 'review', 0);
       return at('writing', total > 0 ? done / total : 0);
     }
     const choosing = book.outlineStatus === 'choosing' || book.outlineStatus === 'failed';

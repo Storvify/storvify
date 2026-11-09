@@ -18,6 +18,7 @@ import { Facts } from './routes/facts';
 import { Interview } from './routes/interview';
 import { Memories } from './routes/memories';
 import { Outline } from './routes/outline';
+import { Review, ReviewChapter } from './routes/review';
 import { Story } from './routes/story';
 import { Welcome } from './routes/welcome';
 
@@ -37,6 +38,8 @@ const routes: RouteObject[] = [
       { path: '/books/:id/memories', element: <Memories /> },
       { path: '/books/:id/facts', element: <Facts /> },
       { path: '/books/:id/outline', element: <Outline /> },
+      { path: '/books/:id/review', element: <Review /> },
+      { path: '/books/:id/review/:number', element: <ReviewChapter /> },
       {
         element: <AppLayout />,
         children: [

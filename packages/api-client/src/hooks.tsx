@@ -187,6 +187,28 @@ export function useApproveFacts(id: string) {
   });
 }
 
+// Bogens tekst til gennemlæsningen.
+export function useBookChapters(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.chapters(id),
+    queryFn: () => api.books.chapters(id),
+  });
+}
+
+// Godkendelsen låser teksten og ændrer bogens trin, så hele bogen genhentes.
+export function useApproveChapters(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.approveChapters(id),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.chapters(id), data);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
+  });
+}
+
 // Bogens disposition. Mens AI'en foreslår, spørges der igen, til den er klar.
 export function useBookOutline(id: string) {
   const api = useApiClient();

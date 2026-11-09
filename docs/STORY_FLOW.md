@@ -63,6 +63,16 @@ login / opret konto
   på, er det valgte, og prikkerne viser 1 af 3), på desktop står de side om
   side. Et kort viser stilen, titlen, én sætning og kapitlernes titler;
   "Se, hvad kapitlerne handler om" folder resuméerne ud på alle kort.
+- **`/books/:id/review`** er trinnet `review` (designet "Læs og godkend"):
+  "Læs din bog". Bogen kommer dertil, så snart alle kapitler er skrevet og
+  har været gennem kodetjekket (`book_writings.status = written`). Kapitlerne
+  står som kort med nummer, titel og sidetal (ca. 250 ord pr. side), og
+  "Læs" åbner kapitlet på `/books/:id/review/:nr` med forrige og næste
+  kapitel. Hvilke kapitler der er læst, gemmes i browseren på enheden.
+  "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
+  `locked_at` på alle kapitler), og bogen går til trinnet `voice`, som ikke
+  er bygget. Rejsen på storyflowet viser knappen "Læs bogen" ved trinnet.
+  "Bed om en ændring" fra designet er ikke bygget.
 - **Ventesider og bund** (`components/flow.tsx`). Fakta og disposition deler
   ramme (`FlowPage`), bund (`FlowFooter`) og venteside (`Waiting`). Ventesiden
   viser kort, der glider ind i en bog, i en scene, der skalerer med skærmen

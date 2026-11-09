@@ -55,7 +55,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to="/" label={t('story.toOverview')} width="max-w-5xl" />
+      <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-5xl" />
       <main className="mx-auto grid w-full max-w-5xl flex-1 gap-10 px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12">
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
           {name && (
@@ -206,6 +206,14 @@ function Journey({
               </p>
               {stage === 'writing' && state === 'current' && book.chapters.total > 0 && (
                 <WritingProgress done={book.chapters.done} total={book.chapters.total} />
+              )}
+              {stage === 'review' && state === 'current' && (
+                <Link
+                  to={`/books/${book.id}/review`}
+                  className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
+                >
+                  {t('journey.readBook')}
+                </Link>
               )}
               {stage === 'interview' && state === 'current' && topics.length > 0 && (
                 <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">
