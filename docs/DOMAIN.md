@@ -33,9 +33,10 @@ sandheden for typerne. Ret begge steder i samme ændring.
   betaling eller tidligere arbejde.
 - **Prompts versioneres**, og hver bog gemmer hvilken version der blev brugt
   (`books.prompt_version`).
-- **Stemme er biometrisk data (GDPR art. 9):** eksplicit samtykke, kun egen
-  stemme. Stemmen slettes hos ElevenLabs efter brug, medmindre brugeren vælger
-  at gemme den.
+- **Fortællingen og stemmen kræver hvert sit samtykke.** Se "Samtykke".
+- **Stemme behandles som biometrisk data (GDPR art. 9):** eksplicit samtykke,
+  kun egen stemme. En klon hos ElevenLabs lever kun, mens der laves lyd. Se
+  "Stemmen".
 - **RLS på `books` og `book_assets` styres via `book_access`.**
 - **Rå lyd lever kun, til den er brugt.** Se "Rå lyd" nedenfor.
 - **Én Postgres-funktion `can_hold_more_books(user_id)`** bruges overalt: ved
@@ -70,7 +71,7 @@ Regler:
   AI-kaldene.
 - **Kapitlet kan læses, ikke laves om.** Ingen PDF eller download før betaling.
 - **Stemmen kræver eksplicit samtykke**, også i smagsprøven. Køber brugeren
-  ikke inden for 30 dage, slettes stemmen hos ElevenLabs.
+  ikke inden for 30 dage, slettes stemmeprøven.
 - **Intet smides væk ved køb.** Interviewblokken, kapitel 1 og stemmen genbruges
   i den betalte bog. Kapitel 1 skrives kun om, hvis den valgte disposition ikke
   starter med blokkens emne.
@@ -78,36 +79,67 @@ Regler:
 Forventet pris pr. smagsprøve ca. $0,60-0,85 (4-6 kr.), hvoraf stemmen er
 halvdelen. Udregning i `docs/BOOK_PIPELINE.md`.
 
+## Samtykke
+
+Besluttet 9. nov. 2026. Skærmene og reglerne for UI'et står i
+`docs/STORY_FLOW.md` ("Samtykke").
+
+En livshistorie indeholder næsten altid særlige kategorier af persondata (art.
+9): helbred, tro, seksualitet, politisk holdning. Det gælder, uanset om
+brugeren taler eller skriver. Grundlaget for at behandle dem er brugerens
+udtrykkelige samtykke (art. 9, stk. 2, litra a).
+
+- **Samtykke 1, fortællingen:** vi optager, skriver ned og bruger det,
+  brugeren fortæller, også følsomme oplysninger, og ElevenLabs (transskription)
+  og Anthropic (skrivning) gør det på vores vegne. Påkrævet, gives på
+  `/welcome` én gang pr. konto. Uden det kan bogen ikke skrives.
+- **Samtykke 2, stemmen:** vi gemmer en stemmeprøve og laver midlertidige
+  kloner af den. Frivilligt, gives midt i interviewet eller på "Din stemme".
+  Et nej giver en bog uden oplæsning med egen stemme.
+- **Hvert samtykke er sit eget flueben,** aldrig sat på forhånd og aldrig en
+  del af vilkårene (art. 7(2)). "Ved at fortsætte" er ikke et udtrykkeligt
+  samtykke.
+- **Vi gemmer tidspunkt og tekstversion** for hvert samtykke.
+- **Fortælleren giver samtykket,** også når en anden har købt bogen.
+- **Tilbagetrækning sletter det, samtykket dækkede:** samtykke 2 sletter
+  stemmeprøven straks, samtykke 1 trækkes tilbage ved at slette kontoen.
+- **Det kræver ikke samtykke at tale.** En optagelse, der kun skrives ned, er
+  dækket af samtykke 1.
+- **ElevenLabs:** deres EU-vilkår (§4(h)) forbyder art. 9-data "except as
+  permitted by applicable law". Samtykke 1 er det, der gør det tilladt. Uden
+  det må fortællingen ikke sendes til dem.
+
+Ikke afklaret: hvad brugere må fortælle om andre personer, og om stemmen
+overhovedet er art. 9 (kloning identificerer ikke nogen). Begge skal en jurist
+se på.
+
 ## Rå lyd
 
 Rå optagelser af folks livshistorier er det mest følsomme, vi har. Når de er
-skrevet ned og stemmen er klonet, har de ingen værdi for bogen, så de slettes.
+skrevet ned og stemmeprøven er klippet ud, har de ingen værdi for bogen, så de
+slettes.
 
 ```
-interviewblok (lyd) → transskription + klon → rå lyd slettes → kapitel 1
+interviewblok (lyd) → transskription + stemmeprøve → rå lyd slettes → kapitel 1
   → teaser med egen stemme → betaling → resten af interviewet → AI skriver
-  → teksten låses → hele bogen læses op med samme klon
+  → teksten låses → hele bogen læses op med en klon af samme stemmeprøve
 ```
 
 - Hvert lydsvar transskriberes med ElevenLabs Scribe, og transskriptionen
   gemmes uændret. Al AI (story bible, disposition, kapitler, faktatjek og Jev)
   kører på teksten, aldrig på lyden.
-- Stemmen klones fra interviewets lydsvar, ikke fra en separat optagelse. Det
-  kræver eksplicit samtykke til stemmekloning (GDPR art. 9), givet under
-  interviewet og adskilt fra andre samtykker.
-- Kloningen sker i smagsprøven, før betaling. Gavemodtagere springer
-  smagsprøven over, og for dem klones stemmen, så snart deres interview har
-  nok god lyd. Hvordan, står i `docs/BOOK_PIPELINE.md`.
-- **Fallback:** er lyden ikke god nok, har brugeren ikke givet samtykke, eller
+- Stemmeprøven klippes ud af interviewets lydsvar, ikke fra en separat
+  optagelse. Det kræver samtykke 2 (se "Samtykke"), givet midt i interviewet.
+- Prøven laves i smagsprøven, før betaling. Gavemodtagere springer
+  smagsprøven over, og for dem laves prøven, så snart deres interview har nok
+  god lyd. Hvordan, står i `docs/BOOK_PIPELINE.md`.
+- **Fallback:** er lyden ikke god nok, siger brugeren først ja senere, eller
   kan de ikke lide klonen, bruges den korte guidede optagelse.
-- **Rå lyd slettes fra Storage**, når svaret er transskriberet og stemmen er
-  klonet, eller brugeren har sagt nej til kloning. **Senest 7 dage efter
-  upload uanset hvad**, så et fejlet job ikke efterlader lyd.
-- Efter betaling genbruges klonen fra smagsprøven. Når teksten er låst, læses
-  hele bogen op med den. Den rå lyd bruges aldrig igen.
+- **Rå lyd slettes fra Storage**, når svaret er transskriberet og stemmeprøven
+  er klippet ud, eller brugeren har sagt nej til kloning. **Senest 7 dage
+  efter upload uanset hvad**, så et fejlet job ikke efterlader lyd.
 - Transskription og tekst gemmes, så længe bogen findes.
-- Stemmen hos ElevenLabs følger reglerne ovenfor: slettes efter brug, medmindre
-  brugeren vælger at gemme den, og efter 30 dage, hvis brugeren ikke køber.
+
 - Anonyme brugere, der ikke opretter konto, slettes med alle data efter 30
   dage (se "Smagsprøve").
 
@@ -118,6 +150,29 @@ et opt-in med eget samtykke, og det gælder kun nye optagelser.
 hver time alle filer i bucket'en, der er ældre end 7 dage (også filer uden et
 svar). Transskription, kloning og sletning lige efter brug kommer med #14 og
 #18.
+
+## Stemmen
+
+Vores ElevenLabs-plan har et begrænset antal stemmepladser, og en stemme hos
+en tredjepart er en risiko. Derfor gemmer vi stemmeprøven selv og kloner kun,
+når der skal laves lyd.
+
+- **Stemmeprøven** (1-2 minutter) ligger i en privat bucket hos os og hører
+  til brugeren, ikke til bogen. Den er det eneste sted, stemmen findes mellem
+  to lydjob.
+- **En klon lever kun i ét lydjob:** klon fra prøven, lav lyden, slet klonen.
+  Testsætning, teaser, hele bogen og genindspilning af et kapitel er hvert sit
+  job. Hele bogen er ét job, så den læses op med én klon.
+- **Antal pladser begrænser kun, hvor mange job der kører på én gang,** ikke
+  hvor mange brugere der har en stemme. Er alle pladser optaget, venter
+  jobbet i køen.
+- **Stemmeprøven slettes,** når bogen er læst op og genindspilningerne er
+  brugt eller udløbet, efter 30 dage uden køb i smagsprøven, når samtykke 2
+  trækkes tilbage, eller når kontoen slettes. Vælger brugeren at gemme sin
+  stemme, er det et opt-in med eget samtykke, og så beholder vi prøven.
+- **ElevenLabs-planen** skal mindst være Starter: gratisplanen har hverken
+  stemmekloning eller kommerciel licens. Træning på vores data skal være slået
+  fra på kontoen.
 
 ## Bibliotek og abonnement
 
@@ -171,7 +226,7 @@ oprettes med den feature, der bruger dem.
 | `story_bibles` | book_id, facts (jsonb), version, approved_at |
 | `book_outlines` | book_id, title, chapters (jsonb), approved_at |
 | `book_chapters` | book_id, index, content (jsonb), status, version, locked_at |
-| `voices` | user_id, elevenlabs_voice_id, consent_at, sample_url, deleted_at |
+| `voices` | user_id, consent_at, consent_version, sample_path, deleted_at. Klonens id hos ElevenLabs lever kun i lydjobbet |
 | `audio_tracks` | chapter_id, url, timestamps (jsonb), voice_id |
 | `generation_jobs` | book_id, step, status, attempts, error |
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |

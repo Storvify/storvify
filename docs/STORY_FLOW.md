@@ -20,7 +20,7 @@ for koden i dag. Det, der står under **Plan**, er et udkast og ikke besluttet.
 
 ```
 login / opret konto
-  → /welcome            navn og fødselsdag (kun første gang, påkrævet)
+  → /welcome            navn, fødselsdag og vilkår (kun første gang, påkrævet)
   → /books/create       opsætning: bogtype
   → /books/:id/story    storyflowet: "Din historie"
   → /books/:id/interview     interviewet i fuld skærm
@@ -29,15 +29,18 @@ login / opret konto
 
 - **`/welcome`** ligger i samme ramme som login (`AuthShell`), så den føles som
   sidste trin af tilmeldingen. Fornavnet er udfyldt fra Google eller Apple,
-  hvis vi har det. Der er ingen vej udenom, kun "Log ud".
-- **`RequireProfile`** står om alle sider bag login. Mangler navn eller
-  fødselsdag (`isProfileComplete`), sendes brugeren til `/welcome`, uanset
-  hvilken adresse der åbnes.
+  hvis vi har det. Fluebenet ved vilkår og privatlivspolitik er påkrævet, og
+  tidspunktet gemmes i `profiles.terms_accepted_at`. "Fortsæt" er låst, til
+  alt er udfyldt. Der er ingen vej udenom, kun "Log ud".
+- **`RequireProfile`** står om alle sider bag login. Mangler navn, fødselsdag
+  eller accept af vilkår (`isProfileComplete`), sendes brugeren til
+  `/welcome`, uanset hvilken adresse der åbnes.
 - **Opsætningen** er i fuld skærm uden header (designet "Storvify -
   Start/StoryFlow"). Den er ét view uden trin og fremskridt, kun med en
   tilbagepil til overblikket. Trin og fremskridt hører til interviewet.
   Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
-  udgangspunktet, og samtykket til stemmekloning gives på stemmetrinnet senere.
+  udgangspunktet, og samtykket til stemmekloning gives midt i interviewet (se
+  **Samtykke** under Plan).
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
 - **`/books/:id/facts`** er trinnet `facts`: "Tjek navne, steder og årstal".
   Mens AI'en læser, står der "Vi læser dine svar", og siden spørger igen hvert
@@ -198,9 +201,13 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Disposition | `outline_review` | 5 % | Din | |
 | Bogen bliver til | `writing` | 15 % | Vores | Kapitler skrevet |
 | Gennemlæsning | `text_review` | 15 % | Din | |
-| Stemme | `voice_setup`, `voicing` | 10 % | Begge | Kapitler indtalt |
+| Din stemme | `voice_setup` | 5 % | Din | |
+| Bogen bliver læst op | `voicing` | 5 % | Vores | Kapitler indtalt |
 | Klar | `ready` | = 100 % | | |
 
+- **Stemmen er to trin.** "Din stemme" er brugerens tur, "Bogen bliver læst
+  op" er vores. `STAGES` har i dag ét trin `voice` (10 %, din tur), som deles,
+  når trinene bygges.
 - **Mini-guide i stedet for smagsprøve.** Guiden er bygget (se **Forløb**).
   Smagsprøven fra `docs/DOMAIN.md` er ikke en del af flowet nu. Hvordan og om
   den kommer tilbage, er ikke afklaret.
@@ -210,6 +217,68 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
   senere migration.
 - **Gavemodtagere** har en betalt bog og springer de trin over, der ikke gælder
   dem. Procenten starter så højere.
+
+### Samtykke
+
+Besluttet 9. nov. 2026. Der er ét flow for alle: man kan altid både tale og
+skrive, og kun kloningen af stemmen kræver et ekstra ja. Hvorfor og hvad
+samtykkerne dækker juridisk står i `docs/DOMAIN.md` ("Samtykke"). Tekstudkast
+og regler for UI'et ligger på Notion-siden "Samtykke".
+
+| | Samtykke 1: Din fortælling | Samtykke 2: Din stemme |
+| --- | --- | --- |
+| Krav | Ja. Uden det kommer man ikke forbi `/welcome` | Nej, frivilligt |
+| Dækker | Vi optager, skriver ned og bruger det, brugeren fortæller, også følsomme oplysninger, med hjælp fra ElevenLabs og Anthropic | En kopi af stemmen, så bogen kan læses op med den |
+| Hvornår | På `/welcome`, én gang pr. konto | Midt i interviewet, ellers på "Din stemme" |
+| Trækkes tilbage | Ved at slette kontoen | Under indstillinger. Stemmeprøven slettes straks |
+
+Det kræver ikke samtykke at tale. Mikrofonen kræver kun browserens egen
+tilladelse, og optagelsen er dækket af samtykke 1.
+
+Skærmene i rækkefølge:
+
+1. **Login / opret konto.** Intet flueben.
+2. **`/welcome`.** Navn, fødselsdag, fluebenet ved vilkår og privatliv (bygget)
+   og **samtykke 1 som sit eget flueben** under det. Det må ikke lægges ind i
+   vilkårene eller i fluebenet for dem. "Læs mere" folder kort ud, hvad vi gør
+   med fortællingen. Gavemodtagere kommer gennem samme skærm, når de aktiverer
+   gavekortet, så det er fortælleren selv, der siger ja.
+3. **Opsætning og mini-guide.** Ingen samtykker. Browseren spørger om
+   mikrofonen første gang, brugeren trykker optag.
+4. **Interviewet.** Optageknappen er det primære, "Skriv i stedet" er der
+   altid. Der er intet tidspunkt, hvor man kun kan det ene.
+5. **"Skal bogen læses op med din stemme?"** Et kort midt i interviewet, når
+   der er nok god lyd til en stemmeprøve, og inden for 7 dage, mens den rå lyd
+   findes. Værdien, "Hør et eksempel" (en demo, ikke brugerens egen stemme) og
+   to lige tydelige knapper: "Ja, brug min stemme" og "Nej tak". Har brugeren
+   kun skrevet, vises kortet ikke her.
+6. **Din stemme** (`voice_setup`, efter gennemlæsningen). Sagde brugeren ja,
+   hører de en testsætning og godkender stemmen, eller laver den guidede
+   optagelse, hvis de ikke kan lide den. Sagde de nej eller har kun skrevet,
+   vises tilbuddet én gang til, og et ja fører til den guidede optagelse. Et nej
+   her er endeligt.
+7. **Bogen bliver læst op** (`voicing`). Vores tur, intet at acceptere.
+8. **Indstillinger.** Begge samtykker med dato. Stemmen kan slås fra, og det
+   sletter prøven. Samtykke 1 trækkes tilbage ved at slette kontoen, og teksten
+   siger, at bøgerne så slettes.
+
+Målet er, at så mange som muligt siger ja til stemmen, for oplæsning med egen
+stemme er hele idéen. Men et samtykke, der er presset frem, er ugyldigt, så vi
+overbeviser med værdi, aldrig med pres. Det må UI'et ikke:
+
+- sætte et flueben på forhånd
+- samle samtykke 1 og 2 i én afkrydsning
+- gøre nej-knappen svagere end ja-knappen
+- give dårlig samvittighed ("Er du sikker på, at dine børnebørn aldrig skal
+  høre din stemme?")
+- spørge om stemmen andre steder end på skærm 5 og 6
+- gøre noget sværere for dem, der siger nej
+
+Åbent:
+
+- Samtykket på kontoen holder kun, så længe den, der har kontoen, også
+  fortæller. Mindebog og kærlighedshistorie skal se på det igen.
+- En jurist skal læse teksterne til skærm 2 og 5, før de bygges.
 
 ## Fortæl frit
 

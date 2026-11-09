@@ -8,8 +8,8 @@ en bog står i detaljer i `docs/DOMAIN.md`; her er overblikket.
 ## Principper
 
 - **Gem kun det, bogen eller kunden har brug for.** Når data har gjort sit
-  arbejde, slettes det. Rå lyd er værdiløs, når den er skrevet ned og stemmen
-  er klonet.
+  arbejde, slettes det. Rå lyd er værdiløs, når den er skrevet ned og
+  stemmeprøven er klippet ud.
 - **Data følger bogen eller brugeren.** Alt om en bog hænger på `books.id`
   med `on delete cascade`, så én sletning af bogen tager resten med. Det, der
   hører til brugeren (stemmen, profilen, feedback), hænger på brugeren.
@@ -37,7 +37,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 
 | Data | Hvor | Lever til | Slettes af | Bygget |
 | --- | --- | --- | --- | --- |
-| Rå lyd | Storage `audio` | Transskriberet og klonet, senest 7 dage | Retention-jobbet hver time | Ja (7 dage). Sletning lige efter brug: nej |
+| Rå lyd | Storage `audio` | Transskriberet og stemmeprøve klippet ud, senest 7 dage | Retention-jobbet hver time | Ja (7 dage). Sletning lige efter brug: nej |
 | Svar og transskriptioner | `interview_messages` | Så længe bogen findes | Cascade, når bogen purges | Ja |
 | Story bible | `story_bibles`, `story_facts` | Så længe bogen findes. Sandheden, bogen og rettelser bygger på | Cascade | Ja |
 | Dispositionsforslag | `book_outlines.proposals` | De fravalgte forslag har ingen værdi, når teksten er låst | Plan: ryddes til det valgte ved lås | Nej |
@@ -51,7 +51,9 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 
 | Data | Hvor | Lever til | Slettes af | Bygget |
 | --- | --- | --- | --- | --- |
-| Stemmeklon | ElevenLabs | Efter brug, eller 30 dage uden køb, medmindre brugeren gemmer den | Plan | Nej |
+| Stemmeprøve (1-2 min) | Privat bucket | Til bogen er læst op og genindspilningerne er brugt, 30 dage uden køb, til samtykke 2 trækkes tilbage, eller til kontoen slettes. Længere kun med opt-in | Plan | Nej |
+| Stemmeklon | ElevenLabs | Kun under ét lydjob. Oprydningsjobbet sletter forældreløse efter en time | Plan: `finally` i lydjobbet + oprydningsjob | Nej |
+| Samtykker | `profiles` (fortællingen), `voices` (stemmen) | Tidspunkt og tekstversion, så længe kontoen findes | Cascade med kontoen | Nej (kun vilkår, `terms_accepted_at`) |
 | Profil og konto | `profiles`, Supabase Auth | Til brugeren sletter kontoen | Plan: sletning af konto med alle bøger | Nej |
 | Anonym smagsprøve | Supabase Auth | 30 dage uden konto | Plan | Nej |
 | Feedback | `feedback` | Følger brugeren | Cascade | Ja |
@@ -69,8 +71,8 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 
 | Hvem | Får | Skal afklares |
 | --- | --- | --- |
-| Anthropic | Svar, fakta og bogens tekst | Opbevaring og databehandleraftale, og om nul-opbevaring er relevant |
-| ElevenLabs | Rå lyd (transskription), tekst og stemme (oplæsning) | Opbevaring af lyd og stemme hos dem, og sletning af klonen via API |
+| Anthropic | Svar, fakta og bogens tekst | Træner ikke på API-data (Commercial Terms). Gemmer som standard ikke prompts og svar, undtagen markeret indhold (op til 2 år). Opus 5.5 og Haiku 5.5 er ikke "Covered Models" med 30 dages opbevaring. Afklares: databehandleraftalen, og om nul-opbevaring er relevant |
+| ElevenLabs | Rå lyd (transskription), tekst og stemmeprøve (oplæsning) | Træner som standard, indtil "Data use" fravælges på kontoen. EU-vilkår §4(h) forbyder art. 9-data "except as permitted by applicable law", og samtykke 1 er grundlaget. DPA gælder automatisk på betalte planer, når kontoen står i virksomhedens navn. Overførsel: EU-US DPF eller SCC. Afklares skriftligt: dækker fravalget API'en, hvornår slettes prøver efter `DELETE` af en klon, og gælder "op til 3 år" for stemmedata, når de er databehandler |
 | TypeSafe (Jev) | Påstande og fakta, når Jev tages i brug | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
 

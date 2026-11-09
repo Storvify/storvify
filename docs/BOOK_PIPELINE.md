@@ -63,17 +63,17 @@ lille skala, med samme modeller og prompts:
 3. **Ingen disposition.** Kapitel 1 handler om blokkens emne.
 4. **Kapitel 1** som fase 4 og 5.
 5. **Stemmeteaser:** når blokken har nok god lyd, og brugeren har givet
-   samtykke til stemmekloning, sendes de bedste 1-2 minutter af lydsvarene til
-   ElevenLabs Instant Voice Cloning. Klonen kvalitetstjekkes og læser en
-   testsætning, før brugeren godkender stemmen. Teaseren er TTS med klonen på
-   kapitlets første 500-1000 tegn. Er lyden ikke god nok, siger brugeren nej,
-   eller kan de ikke lide klonen, bruges den korte guidede optagelse. Derefter
-   slettes den rå lyd (`docs/DOMAIN.md`, "Rå lyd").
+   samtykke til stemmekloning, klippes de bedste 1-2 minutter af lydsvarene ud
+   som stemmeprøve og gemmes hos os. Testsætningen og teaseren (kapitlets
+   første 500-1000 tegn) laves hver i et lydjob med en midlertidig klon (se
+   **Oplæsning**). Er lyden ikke god nok, siger brugeren nej, eller kan de ikke
+   lide klonen, bruges den korte guidede optagelse. Derefter slettes den rå lyd
+   (`docs/DOMAIN.md`, "Rå lyd").
 
 Efter betaling fortsætter interviewet med de resterende emner. Den fulde story
-bible bygges ovenpå den lille, så intet udtrækkes to gange. Klonen fra
+bible bygges ovenpå den lille, så intet udtrækkes to gange. Stemmeprøven fra
 smagsprøven genbruges til hele bogen. Gavemodtagere har ingen smagsprøve; for
-dem klones stemmen på samme måde, så snart interviewet har nok god lyd.
+dem laves stemmeprøven på samme måde, så snart interviewet har nok god lyd.
 
 Overslag pr. smagsprøve:
 
@@ -186,16 +186,17 @@ id som job-id. Workeren henter lyden, sender den til Scribe (`scribe_v2`, med
 bogens sprog som `language_code`) og gemmer teksten i `content`, kun hvis den
 stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler
 kaldet, prøver BullMQ igen op til 5 gange. Nøglen `ELEVENLABS_API_KEY` ligger
-kun i workerens pick-liste. Lyden bliver liggende, til stemmekloningen er
-bygget, og 7-dages-oprydningen sletter den. Trin 2-5 herunder er ikke bygget
+kun i workerens pick-liste. Lyden bliver liggende, til udklipningen af
+stemmeprøven er bygget, og 7-dages-oprydningen sletter den. Trin 2-5 herunder er ikke bygget
 endnu.
 
 For hvert svar:
 
 1. Lyden uploades til Storage, og Scribe transskriberer. Den rå transskription
    gemmes uændret i `content`. AI'en arbejder kun på teksten, aldrig på lyden.
-   Den rå lyd slettes, når svaret er transskriberet og stemmen klonet (eller
-   brugeren har sagt nej), og senest 7 dage efter upload (`docs/DOMAIN.md`).
+   Den rå lyd slettes, når svaret er transskriberet og stemmeprøven klippet ud
+   (eller brugeren har sagt nej), og senest 7 dage efter upload
+   (`docs/DOMAIN.md`).
 2. **Moderation (Jev, ja/nej):** indeholder svaret følsomme oplysninger (CPR,
    andres helbred) eller upassende indhold? Ja: marker, spørg evt. om det skal
    med.
@@ -465,6 +466,28 @@ og fejlede tjek gemmes pr. afsnit, så kvalitetskøen kan vise dem.
   ret fakta) og hvilket kapitel eller afsnit.
 - Opus udfører, og fase 5 kører på det ændrede afsnit.
 - Ændrer det tekst, der allerede har lyd, tæller det som genindspilning.
+
+## Oplæsning (plan)
+
+Hvorfor kloner kun lever i ét job, står i `docs/DOMAIN.md` ("Stemmen"). Kræver
+samtykke 2 (`docs/DOMAIN.md`, "Samtykke").
+
+1. **Ét lydjob gør det hele** på køen `audio` i workeren: klon fra
+   stemmeprøven (`POST /v1/voices/add`), lav lyden med timestamps, slet klonen
+   (`DELETE /v1/voices/{voice_id}`) i en `finally`. Ingen anden kode opretter
+   kloner, så antal job i gang er antal pladser i brug.
+2. **Loft over hele køen** med BullMQ's `queue.setGlobalConcurrency(n)`, som
+   gælder på tværs af worker-instanser. `n` er antal pladser minus 1-2 i
+   buffer. Resten venter i køen.
+3. **Ét job pr. opgave:** testsætning, teaser, hele bogen (én klon for hele
+   bogen) og genindspilning af et kapitel.
+4. **Oprydning:** et job sletter jævnligt stemmer på kontoen, der ikke hører
+   til et job i gang og er ældre end en time, så et nedbrud ikke lækker
+   pladser.
+
+Ikke tjekket: om ElevenLabs-planen har et månedligt loft over nye stemmer.
+Findes det, tæller hver klon med, og så er det loftet og ikke pladserne, der
+begrænser. `GET /v1/user/subscription` viser det.
 
 ## Hvor Jev bruges
 
