@@ -509,7 +509,10 @@ Jev er bedst på engelsk. I Bravy ramte den 98,5 % på engelsk og 71 % på dansk
 
 1. Tag ét rigtigt dansk interview, optaget og transskriberet med Scribe.
 2. Lav 50-100 påstande med kendt svar: halvdelen sande, halvdelen forkerte
-   (forkert årstal, forkert person, opdigtet episode).
+   (forkert årstal, forkert person, opdigtet episode). Første sæt ligger i
+   `apps/worker/src/eval/facts-test-da.json` (68 påstande mod det opdigtede
+   interview, hver mod ét svar, også sande fakta med forkert kilde). Et sæt
+   fra et rigtigt Scribe-interview mangler.
 3. Mål Jev på faktatjek og på "emne dækket". Prøv både dansk input og input
    oversat til engelsk først.
 4. Under ca. 95 % på faktatjek: Haiku tager de opgaver i stedet.

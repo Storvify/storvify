@@ -1,0 +1,340 @@
+{
+  "_note": "Testsæt til dansk-testen af Jev (docs/BOOK_PIPELINE.md, 'Før vi bygger på Jev'). Hver påstand bedømmes mod ét svar fra interview-da.json: 'Står påstanden i svaret [source]?' expected er facit. Halvdelen er sande, halvdelen forkerte. kind: true, year (forkert årstal eller alder), detail (forkert tidspunkt eller ting), person (forkert person), place (forkert sted), invented (opdigtet), wrong-source (sandt i interviewet, men står ikke i det citerede svar). Opdigtet interview, ingen rigtige personer. Et sæt fra et rigtigt Scribe-transskriberet interview mangler stadig.",
+  "interview": "interview-da.json",
+  "claims": [
+    {
+      "claim": "Inge kom i lære i bageriet i 1964.",
+      "source": "S1",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Inge var femten år, da hun kom i lære.",
+      "source": "S1",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Bageriet lå i Fjordgade i Vejle.",
+      "source": "S1",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Bageren hed Kaj Andersen, men alle kaldte ham Kaj Bager.",
+      "source": "S1",
+      "expected": true,
+      "kind": "true"
+    },
+    { "claim": "Inge var i bageriet til 1970.", "source": "S1", "expected": true, "kind": "true" },
+    {
+      "claim": "Inges mor sagde, at Inge lugtede af kardemomme, når hun kom hjem.",
+      "source": "S1",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Arbejdsdagen i bageriet begyndte klokken fire.",
+      "source": "S2",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Inge cyklede ned ad Vestergade om morgenen.",
+      "source": "S2",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Rundstykkerne skulle være klar klokken seks.",
+      "source": "S2",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Radioen i bageriet var en Bang & Olufsen.",
+      "source": "S2",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Kaj havde sat rugbrødet over aftenen før.",
+      "source": "S2",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Klokken ti fik de kaffe og wienerbrød, der var gået i stykker.",
+      "source": "S2",
+      "expected": true,
+      "kind": "true"
+    },
+    { "claim": "Inges mor hed Else.", "source": "S2", "expected": true, "kind": "true" },
+    {
+      "claim": "Kaj var lille og tyk og havde meget store hænder.",
+      "source": "S3",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Kaj sagde altid: dejen venter ikke på nogen.",
+      "source": "S3",
+      "expected": true,
+      "kind": "true"
+    },
+    { "claim": "Kajs kone hed Gerda.", "source": "S3", "expected": true, "kind": "true" },
+    {
+      "claim": "Fru Andersen gav de fattige børn fra Nørregade en kringle om lørdagen.",
+      "source": "S3",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Liss kom i lære året efter Inge.",
+      "source": "S3",
+      "expected": true,
+      "kind": "true"
+    },
+    { "claim": "Lis blev Inges bedste veninde.", "source": "S3", "expected": true, "kind": "true" },
+    { "claim": "Liss døde i 2015.", "source": "S3", "expected": true, "kind": "true" },
+    { "claim": "Ovnen gik ud i februar 1968.", "source": "S4", "expected": true, "kind": "true" },
+    {
+      "claim": "Inge var nitten år, da ovnen gik ud.",
+      "source": "S4",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Poul var mekaniker hos Ford nede ved havnen.",
+      "source": "S4",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Poul kom på knallert i snestormen.",
+      "source": "S4",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Ovnen kom i gang ved halv fem-tiden.",
+      "source": "S4",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Kaj var væk, fordi han havde fået lungebetændelse.",
+      "source": "S4",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Kaj gav Inge en krone ekstra den uge.",
+      "source": "S4",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Poul købte et rugbrød hver lørdag.",
+      "source": "S5",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Poul spurgte til sankthans 1968 på stranden ved Tirsbæk, om de skulle være kærester.",
+      "source": "S5",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Inge og Poul blev gift i 1970 i Sankt Nikolaj Kirke.",
+      "source": "S5",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "De flyttede til Horsens, fordi Poul fik arbejde der.",
+      "source": "S5",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Kaj gav Inge en dåse med sin kardemommeblanding, og opskriften lå på et stykke papir i dåsen.",
+      "source": "S5",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Inge ville sige til sig selv som ung, at man ikke skal være så bange.",
+      "source": "S6",
+      "expected": true,
+      "kind": "true"
+    },
+    {
+      "claim": "Hverken Liss eller Poul lever længere.",
+      "source": "S6",
+      "expected": true,
+      "kind": "true"
+    },
+
+    {
+      "claim": "Inge kom i lære i bageriet i 1962.",
+      "source": "S1",
+      "expected": false,
+      "kind": "year"
+    },
+    { "claim": "Inge var i bageriet til 1972.", "source": "S1", "expected": false, "kind": "year" },
+    {
+      "claim": "Inge var sytten år, da hun kom i lære.",
+      "source": "S1",
+      "expected": false,
+      "kind": "year"
+    },
+    { "claim": "Liss døde i 2012.", "source": "S3", "expected": false, "kind": "year" },
+    { "claim": "Ovnen gik ud i februar 1967.", "source": "S4", "expected": false, "kind": "year" },
+    {
+      "claim": "Inge og Poul blev gift i 1968.",
+      "source": "S5",
+      "expected": false,
+      "kind": "year"
+    },
+    {
+      "claim": "Rundstykkerne skulle være klar klokken syv.",
+      "source": "S2",
+      "expected": false,
+      "kind": "detail"
+    },
+    {
+      "claim": "Ovnen kom i gang ved seks-tiden.",
+      "source": "S4",
+      "expected": false,
+      "kind": "detail"
+    },
+    {
+      "claim": "Poul var mekaniker hos Volvo nede ved havnen.",
+      "source": "S4",
+      "expected": false,
+      "kind": "detail"
+    },
+    { "claim": "Bageren hed Kaj Mortensen.", "source": "S1", "expected": false, "kind": "person" },
+    { "claim": "Inges mor hed Gerda.", "source": "S2", "expected": false, "kind": "person" },
+    { "claim": "Kajs kone hed Else.", "source": "S3", "expected": false, "kind": "person" },
+    {
+      "claim": "Liss gav de fattige børn fra Nørregade en kringle om lørdagen.",
+      "source": "S3",
+      "expected": false,
+      "kind": "person"
+    },
+    {
+      "claim": "Poul kom i lære i bageriet året efter Inge.",
+      "source": "S3",
+      "expected": false,
+      "kind": "person"
+    },
+    {
+      "claim": "Kaj kom på knallert i snestormen og fik ovnen i gang.",
+      "source": "S4",
+      "expected": false,
+      "kind": "person"
+    },
+    {
+      "claim": "Poul havde fået lungebetændelse.",
+      "source": "S4",
+      "expected": false,
+      "kind": "person"
+    },
+    {
+      "claim": "Bageriet lå i Vestergade i Vejle.",
+      "source": "S1",
+      "expected": false,
+      "kind": "place"
+    },
+    { "claim": "Bageriet lå i Horsens.", "source": "S1", "expected": false, "kind": "place" },
+    {
+      "claim": "Inge cyklede ned ad Nørregade om morgenen.",
+      "source": "S2",
+      "expected": false,
+      "kind": "place"
+    },
+    {
+      "claim": "Poul spurgte i bageriet, om de skulle være kærester.",
+      "source": "S5",
+      "expected": false,
+      "kind": "place"
+    },
+    {
+      "claim": "De flyttede til Kolding efter brylluppet.",
+      "source": "S5",
+      "expected": false,
+      "kind": "place"
+    },
+    {
+      "claim": "Kaj spillede harmonika i bageriet om morgenen.",
+      "source": "S2",
+      "expected": false,
+      "kind": "invented"
+    },
+    {
+      "claim": "Liss og Inge åbnede senere deres eget bageri.",
+      "source": "S3",
+      "expected": false,
+      "kind": "invented"
+    },
+    {
+      "claim": "Fru Andersen bagte selv kringlerne om lørdagen.",
+      "source": "S3",
+      "expected": false,
+      "kind": "invented"
+    },
+    {
+      "claim": "Inge brændte sig på ovnen den nat, den gik ud.",
+      "source": "S4",
+      "expected": false,
+      "kind": "invented"
+    },
+    {
+      "claim": "Inge fik sin egen cykel af Kaj, da hun stoppede.",
+      "source": "S5",
+      "expected": false,
+      "kind": "invented"
+    },
+    {
+      "claim": "Poul og Inge fik tre børn.",
+      "source": "S5",
+      "expected": false,
+      "kind": "invented"
+    },
+    {
+      "claim": "Inge ville sige til sig selv som ung, at hun skulle have rejst mere.",
+      "source": "S6",
+      "expected": false,
+      "kind": "invented"
+    },
+    { "claim": "Inges mor hed Else.", "source": "S1", "expected": false, "kind": "wrong-source" },
+    {
+      "claim": "Inge og Poul blev gift i 1970.",
+      "source": "S1",
+      "expected": false,
+      "kind": "wrong-source"
+    },
+    {
+      "claim": "Bageriet lå i Fjordgade.",
+      "source": "S2",
+      "expected": false,
+      "kind": "wrong-source"
+    },
+    {
+      "claim": "Poul var mekaniker hos Ford.",
+      "source": "S5",
+      "expected": false,
+      "kind": "wrong-source"
+    },
+    {
+      "claim": "Kaj gav Inge en krone ekstra.",
+      "source": "S5",
+      "expected": false,
+      "kind": "wrong-source"
+    },
+    { "claim": "Liss døde i 2015.", "source": "S6", "expected": false, "kind": "wrong-source" }
+  ]
+}
