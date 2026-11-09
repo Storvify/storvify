@@ -8,7 +8,8 @@
     "start": "varlock run -- node dist/main.js",
     "typecheck": "varlock codegen && tsc --noEmit",
     "lint": "eslint .",
-    "eval:book": "varlock run -- tsx src/eval/eval-book.ts"
+    "eval:book": "varlock run -- tsx src/eval/eval-book.ts",
+    "seed:interview": "varlock run -- tsx src/eval/seed-interview.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

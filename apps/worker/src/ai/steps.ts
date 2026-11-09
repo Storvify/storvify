@@ -63,7 +63,8 @@ export function renderFacts(facts: LabelledFact[]): string {
 }
 
 // Ét kald med struktureret svar. Afviser modellen, kører API'et det samme
-// kald på en anden model (server-side fallback).
+// kald på en anden model (server-side fallback). Kaldet streames, fordi SDK'et
+// afviser ikke-streamede kald, der kan tage over 10 minutter.
 async function parse<T extends z.ZodType>(
   hooks: AiHooks,
   step: string,
@@ -75,15 +76,17 @@ async function parse<T extends z.ZodType>(
   },
 ) {
   await hooks.before();
-  const response = await claude.beta.messages.parse({
-    model: CLAUDE_MODEL,
-    max_tokens: params.maxTokens ?? 32000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'high', format: betaZodOutputFormat(schema) },
-    system: params.system,
-    messages: params.messages,
-  });
+  const response = await claude.beta.messages
+    .stream({
+      model: CLAUDE_MODEL,
+      max_tokens: params.maxTokens ?? 32000,
+      betas: ['server-side-fallback-2026-07-01', 'structured-outputs-2025-12-15'],
+      fallbacks: 'default',
+      output_config: { effort: 'high', format: betaZodOutputFormat(schema) },
+      system: params.system,
+      messages: params.messages,
+    })
+    .finalMessage();
   await hooks.after(step, response);
   if (response.stop_reason === 'refusal') throw new Error(`${step}: the model refused`);
   if (response.stop_reason === 'max_tokens') throw new Error(`${step}: hit max_tokens`);
