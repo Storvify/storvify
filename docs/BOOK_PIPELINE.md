@@ -276,7 +276,8 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
   kan starte igen.
 - **Godkendelse:** `/books/:id/facts` viser fakta grupperet, med de
   markerede i et kort for sig ("Tjek venligst"), hvor brugeren bekræfter
-  ("Det er rigtigt", gemmes uændret) eller retter hvert. Brugeren retter (`PATCH /books/:id/facts/:factId`) og
+  ("Det er rigtigt", gemmes uændret) eller retter hvert. Citater står ikke
+  på siden, medmindre de er markeret; de bruges stadig, når bogen skrives. Brugeren retter (`PATCH /books/:id/facts/:factId`) og
   godkender (`POST /books/:id/facts/approve`). Derefter er trinnet `outline`.
 - **Pris:** logges i `ai_usage` som trin `story_bible` (Opus) og
   `fact_check` (Jev, ét pr. kald).

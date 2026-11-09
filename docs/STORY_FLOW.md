@@ -51,7 +51,8 @@ login / opret konto
   ved ikke, hvor langt modellen er; stille ved reduceret bevægelse). Siden
   spørger igen hvert 3. sekund. Derefter retter og godkender brugeren
   ("Det passer"). På desktop står de markerede fakta i et kort til venstre
-  og resten i et gitter til højre. Tilbage-linket på fakta og disposition går
+  og resten i et gitter til højre. Citater vises kun, hvis de er markeret:
+  der er intet at rette i dem, og koden har tjekket, at de står ordret. Tilbage-linket på fakta og disposition går
   til bogens overblik (storyflowet, eller minderne i Fortæl frit), ikke til
   bogreolen. Knappen "Gør klar til
   bogen" erstatter "Fortsæt" i storyflowet, når alle emner er fortalt, og

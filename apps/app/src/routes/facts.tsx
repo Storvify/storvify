@@ -157,7 +157,10 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
   const navigate = useNavigate();
   const approve = useApproveFacts(id);
   const toCheck = facts.filter((fact) => !fact.supported && !fact.edited);
+  // Citater har intet at rette: koden har tjekket, at de står ordret i
+  // svarene. De bruges i bogen, men vises kun her, hvis de er markeret.
   const groups = FactKindSchema.options
+    .filter((kind) => kind !== 'quote')
     .map((kind) => ({
       kind,
       facts: facts.filter((fact) => fact.kind === kind && !toCheck.includes(fact)),
@@ -187,7 +190,9 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
             ))}
           </div>
         </div>
-        {facts.length === 0 && <p className="mt-8 text-[17px]">{t('facts.empty')}</p>}
+        {toCheck.length === 0 && groups.length === 0 && (
+          <p className="mt-8 text-[17px]">{t('facts.empty')}</p>
+        )}
       </section>
 
       <div className="sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:justify-end lg:gap-6 lg:px-12">
