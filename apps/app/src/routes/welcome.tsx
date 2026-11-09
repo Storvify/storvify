@@ -17,7 +17,8 @@ import { providerName } from '../lib/user';
 // til ny bog. Kommer brugeren fra Google eller Apple, er fornavnet udfyldt.
 // Fødselsdagen vælges i tre lister som i en app; umulige datoer som 31. april
 // afvises af UpdateProfileSchema. Fluebenet ved vilkår og privatliv er påkrævet,
-// og linkene i det åbner teksten i en modal.
+// og linkene i det åbner teksten i en modal. "Fortsæt" kan først trykkes, når
+// alle felter er udfyldt og fluebenet er sat.
 const pad = (n: number) => String(n).padStart(2, '0');
 const DAYS = Array.from({ length: 31 }, (_, i) => pad(i + 1));
 const MONTHS = Array.from({ length: 12 }, (_, i) => pad(i + 1));
@@ -41,6 +42,8 @@ function WelcomeForm({ user }: { user: User }) {
   const update = useUpdateProfile(userId);
   const [error, setError] = useState<string | null>(null);
   const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
+  // Fluebenet starter tomt, så formularen er aldrig klar fra start.
+  const [ready, setReady] = useState(false);
 
   if (isPending) return null;
   if (profile && isProfileComplete(profile)) return <Navigate to="/" replace />;
@@ -58,10 +61,6 @@ function WelcomeForm({ user }: { user: User }) {
       birthDate,
       acceptTerms: form.get('acceptTerms') === 'on',
     });
-    if (form.get('acceptTerms') !== 'on') {
-      setError(t('welcome.errorTerms'));
-      return;
-    }
     if (!input.success) {
       const tooYoung = birthDate > latestBirthDate();
       setError(tooYoung ? t('welcome.errorTooYoung', { age: MIN_AGE }) : t('welcome.errorInvalid'));
@@ -96,7 +95,11 @@ function WelcomeForm({ user }: { user: User }) {
       }
     >
       <LocaleSync userId={userId} />
-      <form onSubmit={submit} className="flex flex-col gap-2">
+      <form
+        onSubmit={submit}
+        onChange={(event) => setReady(event.currentTarget.checkValidity())}
+        className="flex flex-col gap-2"
+      >
         <fieldset className="fieldset">
           <legend className="fieldset-legend">
             <label htmlFor="welcome-name">{t('welcome.name')}</label>
@@ -170,7 +173,7 @@ function WelcomeForm({ user }: { user: User }) {
         <p className="text-[15px] leading-normal sv-muted">{t('welcome.note')}</p>
 
         <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[var(--radius-input)] border border-base-300 bg-base-100 px-4 py-3.5 text-[15px] leading-normal">
-          <input type="checkbox" name="acceptTerms" className="checkbox checkbox-primary mt-0.5 shrink-0" />
+          <input type="checkbox" name="acceptTerms" required className="checkbox checkbox-primary mt-0.5 shrink-0" />
           <span>
             {t('welcome.termsBefore')}{' '}
             <button type="button" className="link font-medium" onClick={() => setLegalDoc('terms')}>
@@ -188,7 +191,7 @@ function WelcomeForm({ user }: { user: User }) {
         <button
           type="submit"
           className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-4 w-full"
-          disabled={update.isPending}
+          disabled={!ready || update.isPending}
         >
           {t(update.isPending ? 'welcome.submitting' : 'welcome.submit')}
         </button>

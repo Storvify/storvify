@@ -10,7 +10,7 @@ export function legalPageUrl(locale: Locale, doc: LegalDoc) {
 }
 
 // Privatliv eller vilkår oven på login og opret konto. På smalle skærme
-// fylder den hele skærmen; ellers dækker et hvidt lag hele siden, også billedet. Lukkes med krydset, Escape eller et klik
+// fylder den hele skærmen; ellers dækker et lag i base-300 hele siden, også billedet. Lukkes med krydset, Escape eller et klik
 // udenfor, og fokus går tilbage til knappen, der åbnede den. "Se hele siden"
 // åbner landingens side i en ny fane, så man ikke mister det, man var i gang med.
 export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => void }) {
@@ -37,14 +37,14 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-white/80 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-base-300/80 sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="legal-title"
-        className="flex h-dvh w-full flex-col bg-white sm:h-auto sm:max-h-[85dvh] sm:max-w-2xl sm:rounded-box sm:border sm:border-base-300 sm:shadow-2xl"
+        className="flex h-dvh w-full flex-col bg-base-100 sm:h-auto sm:max-h-[85dvh] sm:max-w-2xl sm:rounded-box sm:border sm:border-base-300 sm:shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-4 border-b border-base-300 px-6 pt-6 pb-4 sm:px-8">

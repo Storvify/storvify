@@ -186,7 +186,6 @@
   "welcome.termsLink": "vilkår",
   "welcome.termsMiddle": "og har læst, hvordan I passer på",
   "welcome.privacyLink": "mine data",
-  "welcome.errorTerms": "Sæt flueben ved vilkårene for at fortsætte.",
   "flow.error": "Vi kunne ikke gemme lige nu. Prøv igen om lidt.",
   "progress.label": "Hvor langt bogen er",
   "progress.percent": "{percent} %",

@@ -186,7 +186,6 @@
   "welcome.termsLink": "terms",
   "welcome.termsMiddle": "and have read how you take care of",
   "welcome.privacyLink": "my data",
-  "welcome.errorTerms": "Tick the box to accept the terms and continue.",
   "flow.error": "We couldn't save right now. Try again in a moment.",
   "progress.label": "How far the book is",
   "progress.percent": "{percent}%",

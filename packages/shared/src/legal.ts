@@ -75,7 +75,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Vilkår',
-      updated: 'Senest opdateret 1. november 2026',
+      updated: 'Senest opdateret 9. november 2026',
       sections: [
         {
           heading: 'Om Storvify',
@@ -86,7 +86,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Din konto',
           body: [
-            'Du skal være mindst 18 år eller have en forælders tilladelse. Hold din adgangskode for dig selv. Du er ansvarlig for det, der sker på din konto.',
+            'Du skal være mindst 13 år eller have en forælders tilladelse. Hold din adgangskode for dig selv. Du er ansvarlig for det, der sker på din konto.',
           ],
         },
         {
@@ -177,7 +177,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Terms',
-      updated: 'Last updated 1 November 2026',
+      updated: 'Last updated 9 November 2026',
       sections: [
         {
           heading: 'About Storvify',
@@ -188,7 +188,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Your account',
           body: [
-            'You must be at least 18 or have a parent’s permission. Keep your password to yourself. You are responsible for what happens on your account.',
+            'You must be at least 13 or have a parent’s permission. Keep your password to yourself. You are responsible for what happens on your account.',
           ],
         },
         {
