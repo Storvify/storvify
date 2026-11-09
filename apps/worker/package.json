@@ -9,6 +9,7 @@
     "typecheck": "varlock codegen && tsc --noEmit",
     "lint": "eslint .",
     "eval:book": "varlock run -- tsx src/eval/eval-book.ts",
+    "eval:facts": "varlock run -- tsx src/eval/eval-facts.ts",
     "seed:interview": "varlock run -- tsx src/eval/seed-interview.ts"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "@storvify/prompts": "workspace:*",
     "@storvify/shared": "workspace:*",
     "@supabase/supabase-js": "^2.118.0",
+    "@typesafe-ai/sdk": "^0.7.0",
     "bullmq": "^5.56.0",
     "drizzle-orm": "^0.45.4",
     "reflect-metadata": "^0.2.2",

@@ -513,6 +513,14 @@ Jev er bedst på engelsk. I Bravy ramte den 98,5 % på engelsk og 71 % på dansk
    `apps/worker/src/eval/facts-test-da.json` (68 påstande mod det opdigtede
    interview, hver mod ét svar, også sande fakta med forkert kilde). Et sæt
    fra et rigtigt Scribe-interview mangler.
+   **Første måling (9. nov. 2026, `jev-1.14.0`,
+   `pnpm -F @storvify/worker eval:facts [da|en]`):** 67/68 rigtige, 0
+   forkerte og 1 usikker (mellem 0,3 og 0,7) med både dansk og engelsk
+   spørgsmål. Alle forkerte påstande blev fanget, også forkert kilde. Jev skal
+   have fortællerens navn i state: uden det var tre sande påstande om
+   fortælleren usikre, fordi svarene er i første person. Prisen var ca. 11.000
+   input-tokens for alle 68. Opdigtet og skrevet input, så det er ikke
+   dansk-testen endnu.
 3. Mål Jev på faktatjek og på "emne dækket". Prøv både dansk input og input
    oversat til engelsk først.
 4. Under ca. 95 % på faktatjek: Haiku tager de opgaver i stedet.
