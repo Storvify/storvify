@@ -7,7 +7,8 @@ import {
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
-import { CheckIcon, ChevronLeftIcon } from '../components/icons';
+import { FlowBackBar } from '../components/flow';
+import { CheckIcon } from '../components/icons';
 import { StartFactsButton } from '../components/start-facts-button';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
@@ -48,19 +49,12 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   const ready = telling && topics.length > 0 && done === topics.length;
 
   return (
-    <div className="min-h-dvh">
-      <main className="mx-auto grid min-h-dvh max-w-5xl gap-10 px-4 pt-5 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-14">
-        <div className="flex flex-col lg:sticky lg:top-14 lg:self-start">
-          <Link
-            to="/"
-            className="link link-hover -ml-1 inline-flex items-center gap-1 self-start text-[15px] sv-muted"
-          >
-            <ChevronLeftIcon className="size-4" />
-            {t('story.toOverview')}
-          </Link>
-
+    <div className="flex min-h-dvh flex-col">
+      <FlowBackBar to="/" label={t('story.toOverview')} width="max-w-5xl" />
+      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-10 px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12">
+        <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
           {name && (
-            <p className="sv-eyebrow mt-6 lg:mt-10">
+            <p className="sv-eyebrow">
               {t('story.greeting', { name: name.split(/\s+/)[0] ?? name })}
             </p>
           )}

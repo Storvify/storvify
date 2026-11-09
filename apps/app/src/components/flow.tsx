@@ -11,18 +11,33 @@ import { CheckIcon, ChevronLeftIcon } from './icons';
 export function FlowPage({ book, children }: { book: Book; children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="min-h-dvh">
-      <main className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pt-5 sm:px-8 lg:px-12 lg:pt-10">
-        <Link
-          to={bookOverviewPath(book)}
-          className="link link-hover -ml-1 inline-flex items-center gap-1 self-start text-[15px] sv-muted"
-        >
-          <ChevronLeftIcon className="size-4" />
-          {t('book.toOverview')}
-        </Link>
-        <p className="sv-eyebrow mt-6">{book.title}</p>
+    <div className="flex min-h-dvh flex-col">
+      <FlowBackBar to={bookOverviewPath(book)} label={t('book.toOverview')} width="max-w-6xl" />
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10">
+        <p className="sv-eyebrow">{book.title}</p>
         {children}
       </main>
+    </div>
+  );
+}
+
+/**
+ * Tilbage-linket står fast øverst med sidens baggrund, så man altid kan komme
+ * ud, også langt nede på en lang side. width er sidens max-bredde, så linket
+ * flugter med indholdet.
+ */
+export function FlowBackBar({ to, label, width }: { to: string; label: string; width: string }) {
+  return (
+    <div className="sticky top-0 z-20 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
+      <div className={`mx-auto flex h-14 items-center px-4 sm:px-8 lg:px-12 ${width}`}>
+        <Link
+          to={to}
+          className="link link-hover -ml-1 inline-flex min-h-11 items-center gap-1 text-[15px] sv-muted"
+        >
+          <ChevronLeftIcon className="size-4" />
+          {label}
+        </Link>
+      </div>
     </div>
   );
 }

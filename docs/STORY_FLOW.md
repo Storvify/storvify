@@ -74,6 +74,9 @@ login / opret konto
   bogen igen hvert 5. sekund. Bunden er ens: på mobil knappen i fuld bredde
   med noten under, på desktop noten i midten og knappen til højre.
   Interviewets og mindernes bund er optagepanelet og følger ikke den.
+  Tilbage-linket står fast øverst i en bjælke med sidens baggrund
+  (`FlowBackBar`) på fakta, disposition og storyflowet, så man kan komme ud
+  fra bunden af en lang side.
 - **Bogkortet** viser efter interviewet bogens trin under titlen ("Fakta",
   "Disposition", "Bogen bliver til") i stedet for sidste samtale.
 - **`/books/:id`** er indgangen til en bog. Den sender til siden for bogens

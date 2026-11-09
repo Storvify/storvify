@@ -148,7 +148,7 @@ function CheckCard({ id, facts }: { id: string; facts: Fact[] }) {
   return (
     <section
       aria-labelledby="facts-check"
-      className="rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7 lg:sticky lg:top-10"
+      className="rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7 lg:sticky lg:top-24"
     >
       <h2
         id="facts-check"
