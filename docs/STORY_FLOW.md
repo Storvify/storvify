@@ -45,9 +45,15 @@ login / opret konto
 - **Ingen tom start.** Har brugeren ingen bøger, sender overblikket (`/`)
   direkte til `/books/create`, så man aldrig lander på et overblik med 0 bøger
   og 0 kapitler. Det gælder både lige efter `/welcome` og ved et senere login.
-- **`/books/:id/facts`** er trinnet `facts`: "Tjek navne, steder og årstal".
-  Mens AI'en læser, står der "Vi læser dine svar", og siden spørger igen hvert
-  3. sekund. Derefter retter og godkender brugeren. Knappen "Gør klar til
+- **`/books/:id/facts`** er trinnet `facts` (designet "Tjek fakta"): "Har vi
+  forstået det rigtigt?". Mens AI'en læser, står der "Vi læser dine svar", og
+  bogens emner glider som kort ind i en bog, der skrives (ingen procent, vi
+  ved ikke, hvor langt modellen er; stille ved reduceret bevægelse). Siden
+  spørger igen hvert 3. sekund. Derefter retter og godkender brugeren
+  ("Det passer"). På desktop står de markerede fakta i et kort til venstre
+  og resten i et gitter til højre. Tilbage-linket på fakta og disposition går
+  til bogens overblik (storyflowet, eller minderne i Fortæl frit), ikke til
+  bogreolen. Knappen "Gør klar til
   bogen" erstatter "Fortsæt" i storyflowet, når alle emner er fortalt, og
   står på minder-siden, når minimum er nået.
 - **`/books/:id/outline`** er trinnet `outline`: "Vælg bogens form". Det

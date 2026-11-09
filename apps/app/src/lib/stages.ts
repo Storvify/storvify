@@ -15,6 +15,14 @@ const stagePaths = {
   ready: (book) => `/books/${book.id}/read`,
 } satisfies Record<BookStage, (book: Book) => string>;
 
+/**
+ * Bogens eget overblik, som trinnene efter interviewet går tilbage til:
+ * storyflowet, eller minderne i Fortæl frit, der ikke har et storyflow.
+ */
+export function bookOverviewPath(book: Book): string {
+  return book.flow.includes('memories') ? `/books/${book.id}/memories` : `/books/${book.id}/story`;
+}
+
 /** Siden for bogens aktuelle trin, eller null når appen ikke kender trinnet. */
 export function currentStagePath(book: Book): string | null {
   const stage = book.progress.stage;

@@ -1,13 +1,8 @@
 import type { Locale } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
-import {
-  bookBriefDaV1,
-  bookBriefEnV1,
-  chapterWriterDaV2,
-  chapterWriterEnV2,
-} from './book-writing';
+import { bookBriefDaV1, bookBriefEnV1, chapterWriterDaV2, chapterWriterEnV2 } from './book-writing';
 import { outlineDaV1, outlineEnV1 } from './outline';
-import { storyBibleDaV1, storyBibleEnV1 } from './story-bible';
+import { storyBibleDaV1, storyBibleDaV2, storyBibleEnV1, storyBibleEnV2 } from './story-bible';
 import { freeV1 } from './templates/free';
 import { legacyV1 } from './templates/legacy';
 import { lifeStoryV1 } from './templates/life-story';
@@ -20,6 +15,8 @@ const prompts: PromptDefinition<any>[] = [
   chapterWriterEnV1,
   storyBibleDaV1,
   storyBibleEnV1,
+  storyBibleDaV2,
+  storyBibleEnV2,
   outlineDaV1,
   outlineEnV1,
   bookBriefDaV1,
@@ -52,9 +49,7 @@ export function getTemplate(id: string, version: number) {
 
 /** Nyeste version af en skabelon. Kun til nye bøger. */
 export function getLatestTemplate(id: string) {
-  const template = templates
-    .filter((t) => t.id === id)
-    .sort((a, b) => b.version - a.version)[0];
+  const template = templates.filter((t) => t.id === id).sort((a, b) => b.version - a.version)[0];
   if (!template) throw new Error(`Template not found: ${id}@latest`);
   return template;
 }

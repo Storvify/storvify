@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../components/auth-shell';
 import { ChevronLeftIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
+import { bookOverviewPath } from '../lib/stages';
 
 // Disposition (docs/BOOK_PIPELINE.md, fase 3): AI'en foreslår 2-3 måder at
 // bygge bogen op på, og brugeren vælger én. Forslagene er kort med navn, én
@@ -24,11 +25,11 @@ export function Outline() {
     <div className="min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-5 sm:px-8">
         <Link
-          to="/"
+          to={bookOverviewPath(book)}
           className="link link-hover -ml-1 inline-flex items-center gap-1 self-start text-[15px] sv-muted"
         >
           <ChevronLeftIcon className="size-4" />
-          {t('story.toOverview')}
+          {t('book.toOverview')}
         </Link>
         <p className="sv-eyebrow mt-6">{book.title}</p>
         {status === 'drafting' && <Drafting />}

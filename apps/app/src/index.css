@@ -195,3 +195,52 @@ html {
     animation: none;
   }
 }
+
+/* Fakta-siden, mens AI'en læser: emnerne glider som kort ned i en bog, og
+   linjerne på højre side skrives (designet "Vi skriver din bog"). */
+@keyframes sv-chip-drift {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  10%,
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.4);
+  }
+}
+.sv-chip {
+  opacity: 0;
+  animation: sv-chip-drift 8s ease-in infinite both;
+}
+@keyframes sv-line-grow {
+  0% {
+    transform: scaleX(0);
+  }
+  12%,
+  88% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+.sv-line {
+  transform-origin: left;
+  animation: sv-line-grow 8s ease-out infinite both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-chip {
+    animation: none;
+    opacity: 1;
+  }
+  .sv-line {
+    animation: none;
+    transform: none;
+  }
+}

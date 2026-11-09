@@ -255,7 +255,11 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
   og minder får korte mærker ([S1], [S2] …), og Opus (`claude-opus-5-5`,
   effort `high`) returnerer fakta som personer, steder, tidspunkter,
   begivenheder og citater. Hvert faktum har de svar, det kom fra, og et
-  ordret citat. Prompten er `story-bible` v1 i `@storvify/prompts`.
+  ordret citat. Prompten er `story-bible` v2 i `@storvify/prompts`. v2 gør
+  `detail` kort (højst 8 ord) og uden "fortælleren" eller pronomen ("Else ·
+  mor"), fordi brugeren læser fakta om sig selv, og fordi detail også går
+  videre til dispositionen og kapitlerne, hvor "din" kunne læses som
+  læserens. Et citats value er selve citatet, ikke en overskrift.
 - **Tjek:** koden tjekker, at citatet står i et af svarene
   (`quoteInSource`, uden hensyn til tegnsætning og store bogstaver), og Jev
   får ét ja/nej pr. faktum: står det i de svar, det peger på
@@ -270,8 +274,9 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
   policies, som interviewet. Kører jobbet igen, erstattes fakta.
 - **Fejl:** 3 forsøg. Fejler det sidste, bliver status `failed`, og brugeren
   kan starte igen.
-- **Godkendelse:** `/books/:id/facts` viser fakta grupperet, med "Skal
-  tjekkes" øverst. Brugeren retter (`PATCH /books/:id/facts/:factId`) og
+- **Godkendelse:** `/books/:id/facts` viser fakta grupperet, med de
+  markerede i et kort for sig ("Tjek venligst"), hvor brugeren bekræfter
+  ("Det er rigtigt", gemmes uændret) eller retter hvert. Brugeren retter (`PATCH /books/:id/facts/:factId`) og
   godkender (`POST /books/:id/facts/approve`). Derefter er trinnet `outline`.
 - **Pris:** logges i `ai_usage` som trin `story_bible` (Opus) og
   `fact_check` (Jev, ét pr. kald).

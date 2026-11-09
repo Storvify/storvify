@@ -46,3 +46,29 @@ export const storyBibleEnV1: PromptDefinition<Vars> = {
   render: ({ narrator, transcript }) =>
     `The narrator's name is ${narrator}.\n\nThe answers:\n\n${transcript}`,
 };
+
+// v2: detail er kort og uden "fortælleren", fordi brugeren læser fakta om sig
+// selv på fakta-siden ("Else · mor", ikke "Fortællerens mor"). Ingen pronomen,
+// fordi detail også går videre til dispositionen og kapitlerne, hvor "din"
+// kunne læses som læserens.
+export const storyBibleDaV2: PromptDefinition<Vars> = {
+  ...storyBibleDaV1,
+  version: 2,
+  system: storyBibleDaV1.system.replace(
+    'detail er den sammenhæng, der gør faktum forståeligt (fx "fortællerens mor"), eller tom.',
+    'detail er den korte sammenhæng, der gør faktum forståeligt, på højst 8 ord, eller tom. ' +
+      'Nævn ikke fortælleren og brug ingen pronomen om fortælleren: skriv relationen eller ' +
+      'rollen alene (fx "mor", "mand, mekaniker hos Ford", "bageriet i Fjordgade").',
+  ),
+};
+
+export const storyBibleEnV2: PromptDefinition<Vars> = {
+  ...storyBibleEnV1,
+  version: 2,
+  system: storyBibleEnV1.system.replace(
+    'detail is the context that makes the fact clear (e.g. "the narrator\'s mother"), or empty.',
+    'detail is the short context that makes the fact clear, at most 8 words, or empty. ' +
+      'Do not mention the narrator or use pronouns for the narrator: write the relationship or ' +
+      'role alone (e.g. "mother", "husband, mechanic at Ford", "the bakery on Fjordgade").',
+  ),
+};
