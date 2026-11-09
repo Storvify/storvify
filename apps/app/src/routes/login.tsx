@@ -11,7 +11,10 @@ import { useSession } from '../lib/use-session';
 const RESET_EMAIL_KEY = 'storvify.resetEmail';
 
 // Login med Google, Apple og mail/adgangskode (#11). Er mailen ikke bekræftet,
-// sendes en ny kode, og kodetrinnet vises. Glemt adgangskode skifter visning
+// sendes en ny kode, og kodetrinnet vises. Den indtastede mail følger med til
+// opret konto (router-state, aldrig URL'en), og passer mail og adgangskode
+// ikke, foreslår fejlen også at oprette en konto, da Supabase ikke siger, om
+// mailen findes. Glemt adgangskode skifter visning
 // på samme side: mail, kode, ny adgangskode. Anonym smagsprøve kommer i sin
 // egen ændring.
 export function Login() {
@@ -23,7 +26,10 @@ export function Login() {
   const [unconfirmed, setUnconfirmed] = usePendingEmail(SIGNUP_EMAIL_KEY);
   const [forgot, setForgot] = useState(false);
   const [resetEmail, setResetEmail] = usePendingEmail(RESET_EMAIL_KEY);
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const state = location.state as { from?: string; email?: string } | null;
+  const from = state?.from ?? '/';
+  const [typedEmail, setTypedEmail] = useState(state?.email ?? '');
+  const [noMatch, setNoMatch] = useState(false);
 
   if (session === undefined) return null;
 
@@ -77,6 +83,7 @@ export function Login() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get('email'));
     setError(null);
+    setNoMatch(false);
     setPending(true);
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -91,6 +98,7 @@ export function Login() {
       setUnconfirmed(email);
       return;
     }
+    setNoMatch(error.code === 'invalid_credentials');
     setError(t(error.code === 'invalid_credentials' ? 'login.errorCredentials' : 'login.errorGeneric'));
   }
 
@@ -99,7 +107,7 @@ export function Login() {
       footer={
         <>
           {t('login.noAccount')}{' '}
-          <Link to="/signup" className="link font-medium text-base-content">
+          <Link to="/signup" state={{ email: typedEmail }} className="link font-medium text-base-content">
             {t('login.toSignup')}
           </Link>
         </>
@@ -130,6 +138,8 @@ export function Login() {
             type="email"
             autoComplete="email"
             required
+            value={typedEmail}
+            onChange={(e) => setTypedEmail(e.target.value)}
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
@@ -152,7 +162,18 @@ export function Login() {
         </fieldset>
         {error && (
           <div className="mt-2">
-            <FormError>{error}</FormError>
+            <FormError>
+              {error}
+              {noMatch && (
+                <>
+                  {' '}
+                  {t('login.newHere')}{' '}
+                  <Link to="/signup" state={{ email: typedEmail }} className="link font-medium">
+                    {t('login.signupWithEmail')}
+                  </Link>
+                </>
+              )}
+            </FormError>
           </div>
         )}
         <button type="submit" className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-4 w-full" disabled={pending}>

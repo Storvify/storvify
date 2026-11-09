@@ -6,6 +6,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@storvify/web", "dev"],
       "port": 3000
+    },
+    {
+      "name": "app",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@storvify/app", "dev"],
+      "port": 5173
     }
   ]
 }

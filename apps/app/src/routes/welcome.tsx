@@ -1,9 +1,10 @@
 import { useProfile, useUpdateProfile } from '@storvify/api-client';
-import { isProfileComplete, latestBirthDate, MIN_AGE, UpdateProfileSchema } from '@storvify/shared';
+import { isProfileComplete, latestBirthDate, MIN_AGE, UpdateProfileSchema, type LegalDoc } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { AuthShell, FormError } from '../components/auth-shell';
+import { LegalModal } from '../components/legal-modal';
 import { LocaleSync } from '../components/locale-sync';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
@@ -11,11 +12,12 @@ import { useSession } from '../lib/use-session';
 import { providerName } from '../lib/user';
 
 // Første skærm efter login: navn og fødselsdag, i samme ramme som login og opret
-// konto, så det føles som sidste trin af tilmeldingen. Der er ingen vej udenom
+// konto (men uden billedet), så det føles som sidste trin af tilmeldingen. Der er ingen vej udenom
 // (RequireProfile sender hertil), kun at logge ud, og bagefter går man direkte
 // til ny bog. Kommer brugeren fra Google eller Apple, er fornavnet udfyldt.
 // Fødselsdagen vælges i tre lister som i en app; umulige datoer som 31. april
-// afvises af UpdateProfileSchema.
+// afvises af UpdateProfileSchema. Fluebenet ved vilkår og privatliv er påkrævet,
+// og linkene i det åbner teksten i en modal.
 const pad = (n: number) => String(n).padStart(2, '0');
 const DAYS = Array.from({ length: 31 }, (_, i) => pad(i + 1));
 const MONTHS = Array.from({ length: 12 }, (_, i) => pad(i + 1));
@@ -38,6 +40,7 @@ function WelcomeForm({ user }: { user: User }) {
   const { data: profile, isPending } = useProfile(userId);
   const update = useUpdateProfile(userId);
   const [error, setError] = useState<string | null>(null);
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
 
   if (isPending) return null;
   if (profile && isProfileComplete(profile)) return <Navigate to="/" replace />;
@@ -50,7 +53,15 @@ function WelcomeForm({ user }: { user: User }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const birthDate = `${form.get('year')}-${form.get('month')}-${form.get('day')}`;
-    const input = UpdateProfileSchema.safeParse({ name: form.get('name'), birthDate });
+    const input = UpdateProfileSchema.safeParse({
+      name: form.get('name'),
+      birthDate,
+      acceptTerms: form.get('acceptTerms') === 'on',
+    });
+    if (form.get('acceptTerms') !== 'on') {
+      setError(t('welcome.errorTerms'));
+      return;
+    }
     if (!input.success) {
       const tooYoung = birthDate > latestBirthDate();
       setError(tooYoung ? t('welcome.errorTooYoung', { age: MIN_AGE }) : t('welcome.errorInvalid'));
@@ -65,6 +76,12 @@ function WelcomeForm({ user }: { user: User }) {
 
   return (
     <AuthShell
+      intro={
+        <>
+          <h1 className="sv-display text-4xl lg:text-5xl">{t('welcome.title')}</h1>
+          <p className="mt-3 text-lg sv-muted lg:text-xl">{t('welcome.lead')}</p>
+        </>
+      }
       footer={
         <>
           {t('welcome.signedInAs', { email: user.email ?? '' })}{' '}
@@ -79,10 +96,7 @@ function WelcomeForm({ user }: { user: User }) {
       }
     >
       <LocaleSync userId={userId} />
-      <h1 className="sv-display text-4xl lg:text-3xl 2xl:text-4xl">{t('welcome.title')}</h1>
-      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('welcome.lead')}</p>
-
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-2 sm:mt-8">
+      <form onSubmit={submit} className="flex flex-col gap-2">
         <fieldset className="fieldset">
           <legend className="fieldset-legend">
             <label htmlFor="welcome-name">{t('welcome.name')}</label>
@@ -155,6 +169,21 @@ function WelcomeForm({ user }: { user: User }) {
         </fieldset>
         <p className="text-[15px] leading-normal sv-muted">{t('welcome.note')}</p>
 
+        <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[var(--radius-input)] border border-base-300 bg-base-100 px-4 py-3.5 text-[15px] leading-normal">
+          <input type="checkbox" name="acceptTerms" className="checkbox checkbox-primary mt-0.5 shrink-0" />
+          <span>
+            {t('welcome.termsBefore')}{' '}
+            <button type="button" className="link font-medium" onClick={() => setLegalDoc('terms')}>
+              {t('welcome.termsLink')}
+            </button>{' '}
+            {t('welcome.termsMiddle')}{' '}
+            <button type="button" className="link font-medium" onClick={() => setLegalDoc('privacy')}>
+              {t('welcome.privacyLink')}
+            </button>
+            .
+          </span>
+        </label>
+
         {error && <FormError>{error}</FormError>}
         <button
           type="submit"
@@ -164,6 +193,7 @@ function WelcomeForm({ user }: { user: User }) {
           {t(update.isPending ? 'welcome.submitting' : 'welcome.submit')}
         </button>
       </form>
+      {legalDoc && <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />}
     </AuthShell>
   );
 }

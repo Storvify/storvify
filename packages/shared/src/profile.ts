@@ -10,6 +10,7 @@ export const ProfileSchema = z.object({
   locale: LocaleSchema,
   name: z.string().nullable(),
   birthDate: z.iso.date().nullable(),
+  termsAccepted: z.boolean(),
   textSize: TextSizeSchema,
   highContrast: z.boolean(),
 });
@@ -28,10 +29,12 @@ export function latestBirthDate(today = new Date()): string {
 }
 
 // Brugeren skal være mindst MIN_AGE år, og fødselsdagen kan ikke ligge
-// urealistisk langt tilbage.
+// urealistisk langt tilbage. Vilkår og privatliv skal accepteres med et flueben;
+// tidspunktet sættes af api.
 export const UpdateProfileSchema = z.object({
   name: z.string().trim().min(1).max(100),
   birthDate: z.iso.date().refine((d) => d >= '1900-01-01' && d <= latestBirthDate()),
+  acceptTerms: z.literal(true),
 });
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
@@ -46,7 +49,7 @@ export const UpdateDisplaySchema = z
   .refine((input) => Object.keys(input).length > 0);
 export type UpdateDisplay = z.infer<typeof UpdateDisplaySchema>;
 
-/** Navn og fødselsdag skal udfyldes, før brugeren kommer videre i appen. */
+/** Navn, fødselsdag og accept af vilkår, før brugeren kommer videre i appen. */
 export function isProfileComplete(profile: Profile): boolean {
-  return profile.name !== null && profile.birthDate !== null;
+  return profile.name !== null && profile.birthDate !== null && profile.termsAccepted;
 }

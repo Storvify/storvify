@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { AuthShell, FormError } from '../components/auth-shell';
 import { ProviderButtons } from '../components/provider-buttons';
 import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../components/verify-code';
@@ -10,12 +10,15 @@ import { useSession } from '../lib/use-session';
 // Opret konto med Google, Apple eller mail og adgangskode. Med mail sender
 // Supabase en kode via Brevo (skabelonen "Confirm sign up"), og kodetrinnet
 // vises. Sproget sendes med som user_metadata, så mailen kommer på brugerens sprog.
+// Den indtastede mail følger med til login og tilbage (router-state).
 export function Signup() {
   const session = useSession();
   const { locale, t } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = usePendingEmail(SIGNUP_EMAIL_KEY);
+  const location = useLocation();
+  const [typedEmail, setTypedEmail] = useState((location.state as { email?: string } | null)?.email ?? '');
 
   if (session === undefined) return null;
   if (session) return <Navigate to="/" replace />;
@@ -52,7 +55,7 @@ export function Signup() {
       footer={
         <>
           {t('signup.haveAccount')}{' '}
-          <Link to="/login" className="link font-medium text-base-content">
+          <Link to="/login" state={{ email: typedEmail }} className="link font-medium text-base-content">
             {t('signup.toLogin')}
           </Link>
         </>
@@ -83,6 +86,8 @@ export function Signup() {
             type="email"
             autoComplete="email"
             required
+            value={typedEmail}
+            onChange={(e) => setTypedEmail(e.target.value)}
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
