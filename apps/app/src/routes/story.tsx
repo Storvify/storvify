@@ -49,7 +49,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
   return (
     <div className="min-h-dvh">
-      <main className="mx-auto grid min-h-dvh max-w-5xl gap-10 px-4 pt-5 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-14">
+      <main className="mx-auto grid min-h-dvh max-w-5xl gap-10 px-4 pt-5 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-14">
         <div className="flex flex-col lg:sticky lg:top-14 lg:self-start">
           <Link
             to="/"
@@ -191,6 +191,9 @@ function Journey({ book, topics }: { book: Book; topics: BookStory['topics'] }) 
               >
                 {t(`journey.${stage}`)}
               </p>
+              {stage === 'writing' && state === 'current' && book.chapters.total > 0 && (
+                <WritingProgress done={book.chapters.done} total={book.chapters.total} />
+              )}
               {stage === 'interview' && state === 'current' && topics.length > 0 && (
                 <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">
                   {topics.map((topic) => (
@@ -223,6 +226,28 @@ function Journey({ book, topics }: { book: Book; topics: BookStory['topics'] }) 
         );
       })}
     </ul>
+  );
+}
+
+// Skrivningen kan måles: ét kapitel ad gangen. Siden henter bogen igen hvert
+// 5. sekund, mens der skrives (useBook).
+function WritingProgress({ done, total }: { done: number; total: number }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-3 rounded-box border border-base-300 bg-base-200 p-4">
+      <p role="status" className="text-base font-bold">
+        {done < total
+          ? t('journey.writingProgress', { current: done + 1, total })
+          : t('journey.writingChecking')}
+      </p>
+      <progress
+        className="progress progress-primary mt-3 w-full"
+        value={done}
+        max={total}
+        aria-label={t('journey.writingLabel', { done, total })}
+      />
+      <p className="mt-2 text-sm sv-muted">{t('journey.writingLabel', { done, total })}</p>
+    </div>
   );
 }
 

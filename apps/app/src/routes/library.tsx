@@ -40,6 +40,11 @@ function formatDuration(seconds: number, t: T): string {
 // Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
 function cardSubtitle(book: Book, t: T, locale: string): string {
   if (inProgress.includes(book.status)) {
+    // Efter interviewet siger kortet, hvilket trin bogen er på.
+    const { stage } = book.progress;
+    if (stage !== 'setup' && stage !== 'interview' && stage !== 'memories') {
+      return t(`progress.stage.${stage}`);
+    }
     return book.lastAnswerAt
       ? t('books.lastConversation', { when: sinceDays(book.lastAnswerAt, locale) })
       : t('books.firstConversation');

@@ -26,10 +26,14 @@ export class OutlineService {
         status: bookOutlines.status,
         proposals: bookOutlines.proposals,
         chosen: bookOutlines.chosen,
+        updatedAt: bookOutlines.updatedAt,
       })
       .from(bookOutlines)
       .where(eq(bookOutlines.bookId, bookId));
-    return row ?? { status: null, proposals: [], chosen: null };
+    if (!row) return { status: null, proposals: [], chosen: null, startedAt: null };
+    const { updatedAt, ...outline } = row;
+    // Rækken ændres, når forslagene startes, så updated_at er starttidspunktet.
+    return { ...outline, startedAt: row.status === 'drafting' ? updatedAt.toISOString() : null };
   }
 
   /**

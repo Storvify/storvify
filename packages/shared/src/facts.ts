@@ -30,6 +30,9 @@ export type Fact = z.infer<typeof FactSchema>;
 export const BookFactsSchema = z.object({
   status: StoryBibleStatusSchema.nullable(),
   facts: z.array(FactSchema),
+  // Hvornår AI'en gik i gang, mens den arbejder; ellers null. Ventesiden
+  // bruger det til tidsestimatet. Default, så en ny app tåler en ældre api.
+  startedAt: z.iso.datetime().nullable().default(null),
 });
 export type BookFacts = z.infer<typeof BookFactsSchema>;
 

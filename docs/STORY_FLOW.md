@@ -46,10 +46,9 @@ login / opret konto
   direkte til `/books/create`, så man aldrig lander på et overblik med 0 bøger
   og 0 kapitler. Det gælder både lige efter `/welcome` og ved et senere login.
 - **`/books/:id/facts`** er trinnet `facts` (designet "Tjek fakta"): "Har vi
-  forstået det rigtigt?". Mens AI'en læser, står der "Vi læser dine svar", og
-  bogens emner glider som kort ind i en bog, der skrives (ingen procent, vi
-  ved ikke, hvor langt modellen er; stille ved reduceret bevægelse). Siden
-  spørger igen hvert 3. sekund. Derefter retter og godkender brugeren
+  forstået det rigtigt?". Mens AI'en læser, står der "Vi læser dine svar"
+  på den fælles venteside (se **Ventesider og bund** nedenfor). Siden spørger
+  igen hvert 3. sekund. Derefter retter og godkender brugeren
   ("Det passer"). På desktop står de markerede fakta i et kort til venstre
   og resten i et gitter til højre. Citater vises kun, hvis de er markeret:
   der er intet at rette i dem, og koden har tjekket, at de står ordret. Tilbage-linket på fakta og disposition går
@@ -59,7 +58,24 @@ login / opret konto
   står på minder-siden, når minimum er nået.
 - **`/books/:id/outline`** er trinnet `outline`: "Vælg bogens form". Det
   starter af sig selv, når fakta er godkendt. Mens AI'en foreslår, står der
-  "Vi finder bogens form". Brugeren vælger ét af 2-3 forslag.
+  "Vi finder bogens form" på den fælles venteside. Brugeren vælger ét af 2-3
+  forslag: på mobil bladrer man mellem dem til siden (det forslag, man står
+  på, er det valgte, og prikkerne viser 1 af 3), på desktop står de side om
+  side. Et kort viser stilen, titlen, én sætning og kapitlernes titler;
+  "Se, hvad kapitlerne handler om" folder resuméerne ud på alle kort.
+- **Ventesider og bund** (`components/flow.tsx`). Fakta og disposition deler
+  ramme (`FlowPage`), bund (`FlowFooter`) og venteside (`Waiting`). Ventesiden
+  viser kort, der glider ind i en bog, i en scene, der skalerer med skærmen
+  (cqw), og en linje med tre trin. Ét AI-kald kan ikke måles undervejs, så
+  linjen er et skøn: den følger den typiske varighed fra `startedAt` (fakta
+  90 sek., disposition 60 sek.), standser ved ca. 90 % og når først mål, når
+  siden selv skifter. Skrivningen måles derimod rigtigt: storyflowet viser
+  "Vi skriver kapitel 3 af 6" under trinnet "Bogen bliver til" og henter
+  bogen igen hvert 5. sekund. Bunden er ens: på mobil knappen i fuld bredde
+  med noten under, på desktop noten i midten og knappen til højre.
+  Interviewets og mindernes bund er optagepanelet og følger ikke den.
+- **Bogkortet** viser efter interviewet bogens trin under titlen ("Fakta",
+  "Disposition", "Bogen bliver til") i stedet for sidste samtale.
 - **`/books/:id`** er indgangen til en bog. Den sender til siden for bogens
   aktuelle trin (`apps/app/src/lib/stages.ts`). Biblioteket, opsætningen,
   storyflowet og interviewet sender dertil, når man står det forkerte sted.

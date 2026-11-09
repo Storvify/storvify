@@ -1,0 +1,203 @@
+import type { Book } from '@storvify/shared';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { useI18n } from '../i18n/i18n';
+import { bookOverviewPath } from '../lib/stages';
+import { CheckIcon, ChevronLeftIcon } from './icons';
+
+// Fælles ramme for trinnene efter interviewet (fakta, disposition), så de har
+// samme udtryk: tilbage til bogens overblik, bogens titel, indhold og en bund.
+
+export function FlowPage({ book, children }: { book: Book; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <div className="min-h-dvh">
+      <main className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pt-5 sm:px-8 lg:px-12 lg:pt-10">
+        <Link
+          to={bookOverviewPath(book)}
+          className="link link-hover -ml-1 inline-flex items-center gap-1 self-start text-[15px] sv-muted"
+        >
+          <ChevronLeftIcon className="size-4" />
+          {t('book.toOverview')}
+        </Link>
+        <p className="sv-eyebrow mt-6">{book.title}</p>
+        {children}
+      </main>
+    </div>
+  );
+}
+
+/**
+ * Bunden står fast nederst. Mobil: knappen i fuld bredde med noten under.
+ * Desktop: noten i midten og knappen til højre.
+ */
+export function FlowFooter({
+  note,
+  error,
+  children,
+}: {
+  note?: ReactNode;
+  error?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:gap-6 lg:px-12 lg:pb-6">
+      {error}
+      <div className="flex flex-col lg:order-last lg:ml-auto lg:shrink-0">{children}</div>
+      {note && <p className="text-center text-[15px] sv-muted lg:flex-1">{note}</p>}
+    </div>
+  );
+}
+
+/** Knappens klasser i bunden: fuld bredde på mobil, egen bredde på desktop. */
+export const FLOW_BUTTON = 'btn btn-primary btn-lg w-full text-lg font-medium lg:w-auto lg:px-10';
+
+// Hvor kortene starter i scenen, og hvor langt de glider ned i bogen. Alt er i
+// procent og cqw (scenens bredde), så scenen skalerer med skærmen.
+const CHIPS: { side: 'left' | 'right'; x: string; top: string; dx: string; dy: string }[] = [
+  { side: 'left', x: '2%', top: '0%', dx: '26cqw', dy: '44cqw' },
+  { side: 'right', x: '2%', top: '5%', dx: '-26cqw', dy: '41cqw' },
+  { side: 'left', x: '12%', top: '17%', dx: '18cqw', dy: '33cqw' },
+  { side: 'right', x: '10%', top: '21%', dx: '-18cqw', dy: '30cqw' },
+  { side: 'left', x: '0%', top: '32%', dx: '28cqw', dy: '21cqw' },
+  { side: 'right', x: '0%', top: '35%', dx: '-28cqw', dy: '19cqw' },
+];
+
+export interface WaitingStep {
+  label: string;
+  // Fra hvilken procent trinnet er det aktuelle.
+  from: number;
+}
+
+/**
+ * Mens AI'en arbejder: kort glider ind i en bog, der skrives, og en linje
+ * viser, hvor langt vi cirka er. Ét AI-kald kan ikke måles undervejs, så
+ * linjen følger den typiske varighed fra startedAt og standser lige før mål,
+ * til siden selv skifter. Trinnene er derfor et skøn, ikke en måling.
+ */
+export function Waiting({
+  title,
+  lead,
+  chips,
+  steps,
+  startedAt,
+  expectedSeconds,
+}: {
+  title: string;
+  lead: string;
+  chips: string[];
+  steps: WaitingStep[];
+  startedAt: string | null;
+  expectedSeconds: number;
+}) {
+  const { t } = useI18n();
+  const percent = useEstimate(startedAt, expectedSeconds);
+  const current = steps.reduce((found, step, i) => (percent >= step.from ? i : found), 0);
+  const cycle = Math.max(chips.length, 4) * 1.6;
+
+  return (
+    <section className="sv-step-in mt-2 grid flex-1 content-start gap-10 pb-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-16">
+      <div className="flex flex-col">
+        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{title}</h1>
+        <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">{lead}</p>
+
+        <progress
+          className="progress progress-primary mt-8 h-2.5 w-full"
+          value={percent}
+          max={100}
+          aria-label={t('wait.progress')}
+        />
+        <ol className="mt-4 flex flex-col gap-2.5">
+          {steps.map((step, i) => (
+            <li
+              key={step.label}
+              aria-current={i === current ? 'step' : undefined}
+              className={`flex items-center gap-3 text-[17px] ${i === current ? 'font-bold' : i > current ? 'sv-muted' : ''}`}
+            >
+              {i < current ? (
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
+                  <CheckIcon className="size-3.5" />
+                </span>
+              ) : i === current ? (
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
+                  <span className="sv-now size-2 rounded-full bg-primary" />
+                </span>
+              ) : (
+                <span className="size-6 shrink-0 rounded-full border-2 border-base-300" />
+              )}
+              {step.label}
+            </li>
+          ))}
+        </ol>
+        <p role="status" className="sr-only">
+          {steps[current]?.label}
+        </p>
+      </div>
+
+      <div
+        aria-hidden
+        className="relative mx-auto aspect-[10/7] w-full max-w-xl [container-type:inline-size]"
+      >
+        {chips.slice(0, 12).map((label, i) => {
+          const chip = CHIPS[i % CHIPS.length]!;
+          return (
+            <span
+              key={`${label}-${i}`}
+              className="sv-chip absolute z-10 block max-w-[52cqw] truncate rounded-full border border-base-300 bg-base-200 px-[3.4cqw] text-[3.4cqw] leading-[8.4cqw]"
+              style={
+                {
+                  [chip.side]: chip.x,
+                  top: chip.top,
+                  '--dx': chip.dx,
+                  '--dy': chip.dy,
+                  animationDelay: `${i * 1.6}s`,
+                  animationDuration: `${cycle}s`,
+                } as CSSProperties
+              }
+            >
+              {label}
+            </span>
+          );
+        })}
+
+        <div className="absolute bottom-0 left-1/2 flex h-[50%] w-[78%] -translate-x-1/2 overflow-hidden rounded-[1.6cqw] border border-base-300 bg-white">
+          <div className="flex flex-1 flex-col gap-[2.2cqw] border-r border-base-300 px-[4.5cqw] py-[5cqw]">
+            {[100, 84, 100, 60, 100, 72].map((width, i) => (
+              <span
+                key={i}
+                className="h-[1.3cqw] rounded-full bg-base-300"
+                style={{ width: `${width}%` }}
+              />
+            ))}
+          </div>
+          <div className="flex flex-1 flex-col gap-[2.2cqw] px-[4.5cqw] py-[5cqw]">
+            {[100, 90, 100, 76, 100, 50].map((width, i) => (
+              <span
+                key={i}
+                className="sv-line h-[1.3cqw] rounded-full bg-base-300"
+                style={{ width: `${width}%`, animationDelay: `${i * 0.8}s` }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// Lineært op til 90 % over den typiske varighed, derefter langsomt mod 98 %,
+// så linjen aldrig står helt stille og aldrig når mål, før siden skifter.
+function useEstimate(startedAt: string | null, expectedSeconds: number): number {
+  const [start] = useState(() => (startedAt ? Date.parse(startedAt) : Date.now()));
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = Math.max(0, (now - start) / 1000);
+  const percent =
+    elapsed < expectedSeconds
+      ? (90 * elapsed) / expectedSeconds
+      : 90 + 8 * (1 - Math.exp(-(elapsed - expectedSeconds) / expectedSeconds));
+  return Math.round(percent);
+}

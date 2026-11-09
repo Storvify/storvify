@@ -86,10 +86,10 @@ export class FactsService {
   async get(userId: string, bookId: string): Promise<BookFacts> {
     await this.books.get(userId, bookId);
     const [bible] = await this.db
-      .select({ status: storyBibles.status })
+      .select({ status: storyBibles.status, updatedAt: storyBibles.updatedAt })
       .from(storyBibles)
       .where(eq(storyBibles.bookId, bookId));
-    if (!bible) return { status: null, facts: [] };
+    if (!bible) return { status: null, facts: [], startedAt: null };
     const rows = await this.db
       .select()
       .from(storyFacts)
@@ -111,7 +111,9 @@ export class FactsService {
           Number(a.supported || a.edited) - Number(b.supported || b.edited) ||
           kinds.indexOf(a.kind) - kinds.indexOf(b.kind),
       );
-    return { status: bible.status, facts };
+    // Rækken ændres, når udtrækket starter, så updated_at er starttidspunktet.
+    const startedAt = bible.status === 'extracting' ? bible.updatedAt.toISOString() : null;
+    return { status: bible.status, facts, startedAt };
   }
 
   async update(

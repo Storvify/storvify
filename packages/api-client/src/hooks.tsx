@@ -91,7 +91,17 @@ export function useBooks() {
 
 export function useBook(id: string) {
   const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.books.detail(id), queryFn: () => api.books.get(id) });
+  return useQuery({
+    queryKey: queryKeys.books.detail(id),
+    queryFn: () => api.books.get(id),
+    // Mens kapitlerne skrives, følger siden med uden en genindlæsning.
+    refetchInterval: (query) => {
+      const book = query.state.data;
+      return book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total
+        ? 5000
+        : false;
+    },
+  });
 }
 
 export function useCreateBook() {
