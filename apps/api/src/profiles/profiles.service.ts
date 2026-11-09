@@ -27,8 +27,8 @@ export class ProfilesService {
   }
 
   // Velkomsten: navn og fødselsdag, og accepten gemmes som serverens tidspunkt.
-  complete(userId: string, { acceptTerms: _, ...input }: UpdateProfile): Promise<Profile> {
-    return this.update(userId, { ...input, termsAcceptedAt: new Date() });
+  complete(userId: string, { name, birthDate }: UpdateProfile): Promise<Profile> {
+    return this.update(userId, { name, birthDate, termsAcceptedAt: new Date() });
   }
 
   async update(
