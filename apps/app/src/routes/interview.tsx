@@ -44,10 +44,14 @@ function InterviewScreen({
   answerCount: number;
 }) {
   const { t } = useI18n();
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // Fra "Dine svar" åbnes et bestemt emne (?topic=), ellers det første uden svar.
+  const fromParam = topics.findIndex((topic) => topic.key === params.get('topic'));
   const firstOpen = topics.findIndex((topic) => topic.status !== 'done');
-  const [index, setIndex] = useState(firstOpen === -1 ? topics.length : firstOpen);
-  const [mode, setMode] = useState<Mode>('voice');
+  const [index, setIndex] = useState(
+    fromParam !== -1 ? fromParam : firstOpen === -1 ? topics.length : firstOpen,
+  );
+  const [mode, setMode] = useState<Mode>(params.get('mode') === 'text' ? 'text' : 'voice');
   const [text, setText] = useState('');
   const [checked, setChecked] = useState<number[]>([]);
   const recorder = useRecorder();

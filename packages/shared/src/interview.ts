@@ -46,3 +46,25 @@ export const InterviewAnswerSchema = z.object({
   kind: z.enum(['voice', 'text']),
 });
 export type InterviewAnswer = z.infer<typeof InterviewAnswerSchema>;
+
+/** Et svar, som brugeren ser det i gennemgangen (designet "Gennemgå dine svar"). */
+export const AnswerSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(['voice', 'text']),
+  // Teksten, eller null mens et lydsvar skrives ned.
+  text: z.string().nullable(),
+  durationMs: z.number().int().min(0).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type Answer = z.infer<typeof AnswerSchema>;
+
+export const BookAnswersSchema = z.object({
+  // Svarene kan rettes, mens bogen er i interviewet. Derefter bygger fakta på dem.
+  editable: z.boolean(),
+  topics: z.array(z.object({ key: z.string(), title: z.string(), answers: z.array(AnswerSchema) })),
+});
+export type BookAnswers = z.infer<typeof BookAnswersSchema>;
+
+/** Brugerens rettelse af et svars tekst. Samme grænse som et skrevet svar. */
+export const UpdateAnswerSchema = z.object({ text: z.string().trim().min(1).max(20_000) });
+export type UpdateAnswer = z.infer<typeof UpdateAnswerSchema>;

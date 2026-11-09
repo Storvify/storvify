@@ -62,6 +62,7 @@ export function bookProgress(book: {
     if (book.outlineStatus === 'chosen') {
       // Skrivningen måles i skrevne kapitler. Når alle er skrevet, læser
       // brugeren bogen og godkender den. Så er teksten låst og skal læses op.
+      // Bogen er først klar, når den har lyd.
       const { status, done = 0, total = 0, locked = false } = book.writing ?? {};
       if (status === 'written') return at(locked ? 'voice' : 'review', 0);
       return at('writing', total > 0 ? done / total : 0);

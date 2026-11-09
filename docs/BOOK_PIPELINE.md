@@ -215,6 +215,9 @@ afgør det ikke i én helhedsvurdering. `completeness` = andel dækkede emner.
 
 Navne staves ofte forkert i transskriptionen. Vi retter ikke i den, men samler
 navne, steder og årstal i en liste i fase 2, som brugeren retter én gang.
+Brugeren kan dog selv rette teksten i et svar på `/books/:id/answers/:emne`,
+mens bogen er i interviewet (`docs/STORY_FLOW.md`). Rettelsen overskriver
+`content`; den oprindelige transskription gemmes ikke ved siden af.
 
 ## Fortæl frit i pipelinen (plan)
 

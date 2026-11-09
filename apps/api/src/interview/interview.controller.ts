@@ -2,20 +2,28 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Headers,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   AudioMimeTypeSchema,
+  LocaleSchema,
   SaveAudioAnswerSchema,
   SaveTextAnswerSchema,
+  UpdateAnswerSchema,
+  type Answer,
+  type BookAnswers,
   type InterviewAnswer,
+  type Locale,
   type SaveAudioAnswer,
   type SaveTextAnswer,
+  type UpdateAnswer,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -25,6 +33,25 @@ import { InterviewService } from './interview.service';
 @UseGuards(AuthGuard)
 export class InterviewController {
   constructor(private readonly interview: InterviewService) {}
+
+  @Get('answers')
+  listAnswers(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
+  ): Promise<BookAnswers> {
+    return this.interview.listAnswers(userId, id, locale);
+  }
+
+  @Patch('answers/:answerId')
+  updateAnswer(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('answerId', ParseUUIDPipe) answerId: string,
+    @Body(new ZodValidationPipe(UpdateAnswerSchema)) input: UpdateAnswer,
+  ): Promise<Answer> {
+    return this.interview.updateAnswer(userId, id, answerId, input);
+  }
 
   @Post('answers')
   saveText(

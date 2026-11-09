@@ -8,7 +8,7 @@ import {
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
 import { FlowBackBar } from '../components/flow';
-import { CheckIcon } from '../components/icons';
+import { CheckIcon, ChevronRightIcon } from '../components/icons';
 import { StartFactsButton } from '../components/start-facts-button';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
@@ -95,6 +95,16 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
               )}
             </div>
           </section>
+
+          {answerCount > 0 && (
+            <Link
+              to={`/books/${id}/answers`}
+              className="link link-hover mt-4 inline-flex min-h-11 items-center gap-1 self-start text-[17px] font-medium"
+            >
+              {t('story.seeAnswers')}
+              <ChevronRightIcon className="size-4" />
+            </Link>
+          )}
 
           {telling && (
             <div className="mt-8 hidden flex-col gap-2.5 lg:flex">

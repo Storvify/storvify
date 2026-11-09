@@ -70,9 +70,24 @@ login / opret konto
   "Læs" åbner kapitlet på `/books/:id/review/:nr` med forrige og næste
   kapitel. Hvilke kapitler der er læst, gemmes i browseren på enheden.
   "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
-  `locked_at` på alle kapitler), og bogen går til trinnet `voice`, som ikke
-  er bygget. Rejsen på storyflowet viser knappen "Læs bogen" ved trinnet.
+  `locked_at` på alle kapitler), og bogen går til trinnet `voice`. Bogen er
+  ikke færdig uden lyd, så den står på "Oplæsning", til oplæsningen er
+  bygget. Rejsen på storyflowet viser knappen "Læs bogen" ved trinnet.
   "Bed om en ændring" fra designet er ikke bygget.
+- **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
+  omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås først, når
+  bogen har lyd og er klar. Afspilleren, "Giv bogen som gave" og "Del videre
+  med familien" fra designet kommer med oplæsningen og gaverne.
+- **`/books/:id/answers`** er gennemgangen af svarene (designet "Gennemgå
+  dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",
+  de første linjer af teksten og "Se og ret". Storyflowet linker til den med
+  "Se dine svar", når der er svar. `/books/:id/answers/:emne` (I7) viser
+  emnets svar med ét felt pr. svar, "Fortæl mere" og "Skriv mere i stedet",
+  som åbner interviewet på emnet (`?topic=` og `?mode=text`), og "Gem
+  ændringer" (`PATCH /books/:id/interview/answers/:svarId`). Svarene kan kun
+  rettes, mens bogen er i interviewet; derefter vises de uden felter, fordi
+  fakta bygger på dem. Et lydsvar, der stadig skrives ned, står som "Skrives
+  ned …", og siden spørger igen hvert 5. sekund.
 - **Ventesider og bund** (`components/flow.tsx`). Fakta og disposition deler
   ramme (`FlowPage`), bund (`FlowFooter`) og venteside (`Waiting`). Ventesiden
   viser kort, der glider ind i en bog, i en scene, der skalerer med skærmen

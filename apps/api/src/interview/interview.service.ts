@@ -1,20 +1,31 @@
 import { randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { interviewMessages, interviewSessions, type Db } from '@storvify/db';
 import { getTemplate } from '@storvify/prompts';
 import {
   AUDIO_BUCKET,
   QUEUES,
   storyMethod,
+  type Answer,
   type AudioMimeType,
+  type BookAnswers,
   type InterviewAnswer,
+  type Locale,
   type SaveAudioAnswer,
   type SaveTextAnswer,
   type TranscribeAnswerJob,
+  type UpdateAnswer,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
+import { and, asc, eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
@@ -86,6 +97,83 @@ export class InterviewService {
       },
     );
     return { id, topicKey: input.topicKey ?? null, kind: 'voice' };
+  }
+
+  /**
+   * Svarene pr. emne til gennemgangen (designet "Gennemgå dine svar"). Emnernes
+   * titler er på appens sprog, når det sendes med, ellers på bogens. Svarene
+   * kan rettes, mens bogen er i interviewet; derefter bygger fakta på dem.
+   */
+  async listAnswers(userId: string, bookId: string, locale?: Locale): Promise<BookAnswers> {
+    const book = await this.books.get(userId, bookId);
+    const template = getTemplate(book.templateId, book.templateVersion);
+    const rows = await this.db
+      .select({
+        id: interviewMessages.id,
+        topicKey: interviewMessages.topicKey,
+        content: interviewMessages.content,
+        audioPath: interviewMessages.audioPath,
+        durationMs: interviewMessages.audioDurationMs,
+        createdAt: interviewMessages.createdAt,
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(eq(interviewSessions.bookId, bookId))
+      .orderBy(asc(interviewMessages.createdAt));
+    const toAnswer = (row: (typeof rows)[number]): Answer => ({
+      id: row.id,
+      kind: row.audioPath ? 'voice' : 'text',
+      text: row.content,
+      durationMs: row.durationMs,
+      createdAt: row.createdAt.toISOString(),
+    });
+    return {
+      editable: book.progress.stage === 'interview',
+      topics: template.chapters.map((chapter) => ({
+        key: chapter.key,
+        title: chapter.title[locale ?? book.locale],
+        answers: rows.filter((row) => row.topicKey === chapter.key).map(toAnswer),
+      })),
+    };
+  }
+
+  // Brugeren retter teksten i et svar, mens bogen er i interviewet. Den
+  // oprindelige transskription gemmes ikke ved siden af.
+  async updateAnswer(
+    userId: string,
+    bookId: string,
+    answerId: string,
+    input: UpdateAnswer,
+  ): Promise<Answer> {
+    const book = await this.books.get(userId, bookId);
+    if (book.progress.stage !== 'interview') {
+      throw new ConflictException('Answers can only be edited during the interview');
+    }
+    const [row] = await this.db
+      .select({ content: interviewMessages.content })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(and(eq(interviewSessions.bookId, bookId), eq(interviewMessages.id, answerId)));
+    if (!row) throw new NotFoundException(`Answer ${answerId} not found`);
+    if (row.content === null) throw new ConflictException('The answer is still being transcribed');
+    const [updated] = await this.db
+      .update(interviewMessages)
+      .set({ content: input.text })
+      .where(eq(interviewMessages.id, answerId))
+      .returning({
+        id: interviewMessages.id,
+        content: interviewMessages.content,
+        audioPath: interviewMessages.audioPath,
+        durationMs: interviewMessages.audioDurationMs,
+        createdAt: interviewMessages.createdAt,
+      });
+    return {
+      id: updated!.id,
+      kind: updated!.audioPath ? 'voice' : 'text',
+      text: updated!.content,
+      durationMs: updated!.durationMs,
+      createdAt: updated!.createdAt.toISOString(),
+    };
   }
 
   /**

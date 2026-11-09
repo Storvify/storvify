@@ -9,6 +9,7 @@ import type {
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
+  UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
   UpdateLocale,
@@ -184,6 +185,31 @@ export function useApproveFacts(id: string) {
   return useMutation({
     mutationFn: () => api.books.approveFacts(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+// Svarene pr. emne. Mens et lydsvar skrives ned, spørges der igen, til teksten er der.
+export function useBookAnswers(id: string, locale: Locale) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.answers(id, locale),
+    queryFn: () => api.books.answers(id, locale),
+    refetchInterval: (query) =>
+      query.state.data?.topics.some((topic) => topic.answers.some((answer) => answer.text === null))
+        ? 5000
+        : false,
+  });
+}
+
+export function useUpdateAnswer(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ answerId, input }: { answerId: string; input: UpdateAnswer }) =>
+      api.books.updateAnswer(id, answerId, input),
+    // Svarene findes pr. sprog, så alle udgaver genhentes.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
   });
 }
 

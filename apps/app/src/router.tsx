@@ -17,7 +17,9 @@ import { BookSetupFlow } from './routes/book-setup';
 import { Facts } from './routes/facts';
 import { Interview } from './routes/interview';
 import { Memories } from './routes/memories';
+import { Answers, AnswerTopic } from './routes/answers';
 import { Outline } from './routes/outline';
+import { Ready } from './routes/ready';
 import { Review, ReviewChapter } from './routes/review';
 import { Story } from './routes/story';
 import { Welcome } from './routes/welcome';
@@ -40,6 +42,8 @@ const routes: RouteObject[] = [
       { path: '/books/:id/outline', element: <Outline /> },
       { path: '/books/:id/review', element: <Review /> },
       { path: '/books/:id/review/:number', element: <ReviewChapter /> },
+      { path: '/books/:id/answers', element: <Answers /> },
+      { path: '/books/:id/answers/:topic', element: <AnswerTopic /> },
       {
         element: <AppLayout />,
         children: [
@@ -60,7 +64,7 @@ const routes: RouteObject[] = [
               { path: '/settings/display', element: <SettingsDetail section="display" /> },
               { path: '/family', element: <PlaceholderPage title="account.family" /> },
               { path: '/books/:id/edit', element: <BookPage section="editor" /> },
-              { path: '/books/:id/read', element: <BookPage section="reader" /> },
+              { path: '/books/:id/read', element: <Ready /> },
               { path: '/books/:id/listen', element: <BookPage section="player" /> },
             ],
           },
