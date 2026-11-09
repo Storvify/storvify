@@ -1,4 +1,4 @@
-import { useProfile } from '@storvify/api-client';
+import { ApiError, useProfile } from '@storvify/api-client';
 import { isProfileComplete } from '@storvify/shared';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
@@ -17,10 +17,28 @@ export function RequireProfile() {
 
 function ProfileGate({ userId }: { userId: string }) {
   const { t } = useI18n();
-  const { data: profile, isPending, error } = useProfile(userId);
+  const { data: profile, isPending, error, refetch, isFetching } = useProfile(userId);
 
   if (isPending) return null;
-  if (error) return <p className="p-6">{t('profile.error')}</p>;
+  // Uden et svar fra api'en (ApiError) er det forbindelsen, der fejler.
+  if (error) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-5 text-center">
+        <p className="max-w-md text-lg">
+          {t(error instanceof ApiError ? 'profile.errorServer' : 'profile.errorOffline')}
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary btn-lg text-lg font-medium"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {isFetching && <span className="loading loading-spinner loading-sm" />}
+          {t('profile.retry')}
+        </button>
+      </main>
+    );
+  }
   if (!isProfileComplete(profile)) return <Navigate to="/welcome" replace />;
   return <Outlet />;
 }
