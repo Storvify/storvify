@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { legal, legalSlugs, onPageHost, type LegalDoc, type Locale } from '@storvify/shared';
 import { ENV } from 'varlock/env';
+import { XIcon } from './icons';
 
 // Siden på landingen med samme tekst, på brugerens sprog.
 export function legalPageUrl(locale: Locale, doc: LegalDoc) {
@@ -61,17 +62,7 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
             aria-label={t('legal.close')}
             onClick={onClose}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              aria-hidden
-              className="size-5"
-            >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
+            <XIcon strokeWidth={2} className="size-5" />
           </button>
         </header>
 

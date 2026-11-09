@@ -5,6 +5,7 @@ import logo from '../assets/logo.png';
 import { useI18n } from '../i18n/i18n';
 import type { LegalDoc } from '@storvify/shared';
 import { LegalModal } from './legal-modal';
+import { ChevronLeftIcon } from './icons';
 
 // Rammen om login, opret konto, kodetrinnet og velkomsten. På mobil står
 // formularen direkte på siden uden kort, så det hele kan ses uden at scrolle;
@@ -43,18 +44,7 @@ export function AuthShell({
             href={landing}
             className="link link-hover inline-flex items-center gap-1.5 text-[15px] sv-muted sm:text-base"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-              className="size-4"
-            >
-              <path d="m15 18-6-6 6-6" />
-            </svg>
+            <ChevronLeftIcon strokeWidth={2} className="size-4" />
             {t('auth.toLanding')}
           </a>
         </header>

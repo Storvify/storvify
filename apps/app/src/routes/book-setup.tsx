@@ -20,6 +20,7 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../components/auth-shell';
 import { BookTypePicker } from '../components/book-type-picker';
 import { useI18n } from '../i18n/i18n';
+import { ArrowLeftIcon } from '../components/icons';
 
 // Opsætningen af en ny bog, før storyflowet (routes/story.tsx), i fuld skærm uden header (designet "Storvify -
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Bogen oprettes,
@@ -95,19 +96,7 @@ function SetupScreen({
               aria-label={t('flow.back')}
               className="btn btn-ghost btn-circle -ml-2.5 size-11"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-                className="size-6"
-              >
-                <path d="m12 19-7-7 7-7" />
-                <path d="M19 12H5" />
-              </svg>
+              <ArrowLeftIcon className="size-6" />
             </button>
           )}
         </div>

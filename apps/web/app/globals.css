@@ -52,6 +52,79 @@ html {
   color: color-mix(in oklab, currentColor 75%, transparent);
 }
 
+/* Fade med en smoothstep-kurve, så der hverken er en kant i top eller bund. Fra lilla til sidens baggrund som standard; --sv-fade-from og --sv-fade-to skifter farverne, og --sv-fade-dir vender retningen */
+.sv-fade {
+  background: linear-gradient(
+    var(--sv-fade-dir, to bottom),
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 0%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      0%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 2.8%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      10%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 10.4%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      20%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 21.6%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      30%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 35.2%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      40%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 50%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      50%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 64.8%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      60%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 78.4%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      70%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 89.6%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      80%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 97.2%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      90%,
+    color-mix(
+        in oklab,
+        var(--sv-fade-to, var(--color-base-100)) 100%,
+        var(--sv-fade-from, var(--color-primary))
+      )
+      100%
+  );
+}
+
 .sv-eyebrow {
   font-size: 13px;
   font-weight: 500;

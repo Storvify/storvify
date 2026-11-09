@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL, legalSlugs, LocaleSchema } from '@storvify/shared';
+import { LocaleSchema } from '@storvify/shared';
 import { AccountLink } from '@/components/account-link';
 import {
   BookIcon,
@@ -11,15 +11,23 @@ import {
   PlayIcon,
   ShieldIcon,
 } from '@/components/icons';
+import { MobileNav } from '@/components/mobile-nav';
+import { SiteFooterBar } from '@/components/site-footer';
 import { Wordmark } from '@/components/wordmark';
 import { appUrl } from '@/lib/app-url';
-import { content, siteUrl } from '@/lib/content';
+import { content, giftSlug, siteUrl } from '@/lib/content';
 import Image from 'next/image';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
 
 // Kun design indtil appen er i butikkerne: linkene peger ingen steder hen.
-function StoreBadges({ className, alt }: { className: string; alt: { appStore: string; googlePlay: string } }) {
+function StoreBadges({
+  className,
+  alt,
+}: {
+  className: string;
+  alt: { appStore: string; googlePlay: string };
+}) {
   return (
     <>
       <a href="#" className="inline-flex">
@@ -37,7 +45,8 @@ const trustIcons = [ShieldIcon, MicIcon, PenIcon, LockIcon, GlobeIcon, HomeIcon]
 
 // Fælles bredde og sidekant for alle sektioner.
 const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
-const h2 = 'text-[clamp(32px,4vw,44px)] leading-[1.15] font-bold tracking-[-0.02em]';
+const h2 =
+  'text-[clamp(32px,4vw,44px)] leading-[1.15] font-bold tracking-[-0.02em] max-sm:text-balance';
 const ghostOnDark =
   'btn btn-ghost btn-lg border-primary-content/40 font-medium text-primary-content hover:border-primary-content hover:bg-primary-content/10';
 
@@ -48,47 +57,58 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const otherLocale = locale === 'da' ? 'en' : 'da';
   const app = await appUrl();
   const signupHref = `${app}/signup?lang=${locale}`;
-  const giftHref = `${app}/gifts?lang=${locale}`;
+  const giftPageHref = `${siteUrl[locale]}/${giftSlug[locale]}`;
+  const navLinks = [
+    { href: '#how', label: t.nav.how },
+    { href: '#listen', label: t.nav.listen },
+    { href: giftPageHref, label: t.nav.gift },
+    { href: '#price', label: t.nav.price },
+  ];
 
   return (
     <div className="overflow-hidden text-lg leading-relaxed">
-      <header className="relative overflow-hidden bg-primary text-primary-content">
-        <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}>
+      <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-48">
+        <div
+          className={`${container} relative flex flex-wrap items-center justify-between gap-4 py-6`}
+        >
           <a href="#top" aria-label={t.home}>
             <Wordmark />
           </a>
-          <nav aria-label={t.nav.label} className="flex flex-wrap items-center gap-x-7 gap-y-2 text-base font-medium">
-            <a href="#how" className="link-hover max-md:hidden">
-              {t.nav.how}
-            </a>
-            <a href="#listen" className="link-hover max-md:hidden">
-              {t.nav.listen}
-            </a>
-            <a href="#gift" className="link-hover max-md:hidden">
-              {t.nav.gift}
-            </a>
-            <a href="#price" className="link-hover max-md:hidden">
-              {t.nav.price}
-            </a>
+          <nav
+            aria-label={t.nav.label}
+            className="flex flex-wrap items-center gap-x-7 gap-y-2 text-base font-medium"
+          >
+            {navLinks.map((link) => (
+              <a key={link.href} href={link.href} className="link-hover max-md:hidden">
+                {link.label}
+              </a>
+            ))}
             <AccountLink
               loginHref={`${app}/login?lang=${locale}`}
               appHref={`${app}/?lang=${locale}`}
               loginLabel={t.login}
               appLabel={t.toApp}
             />
+            <MobileNav
+              links={navLinks}
+              openLabel={t.nav.open}
+              closeLabel={t.nav.close}
+              className={container}
+            />
           </nav>
         </div>
 
-        <div id="top" className={`${container} flex flex-col gap-7 pt-22 pb-10`}>
+        <div id="top" className={`${container} flex flex-col gap-6 pt-12 pb-10 sm:gap-7 sm:pt-22`}>
           <span className="sv-eyebrow text-accent">{t.hero.eyebrow}</span>
-          <h1 className="font-display text-[clamp(40px,5.6vw,80px)] leading-[1.06] font-bold tracking-[-0.03em]">
-            <span className="block">{t.hero.headingStart}</span>
-            <span className="block">
+          {/* På mobil flyder overskriften frit med balancerede linjer. Fra sm står de to led på hver sin linje. */}
+          <h1 className="font-display text-[clamp(36px,5.6vw,80px)] leading-[1.06] font-bold tracking-[-0.03em] max-sm:text-balance">
+            <span className="sm:block">{t.hero.headingStart}</span>{' '}
+            <span className="sm:block">
               {t.hero.headingEnd} <span className="sv-grad-text">{t.hero.headingHighlight}</span>
             </span>
           </h1>
-          <p className="sv-muted max-w-2xl text-xl">{t.hero.lead}</p>
-          <div className="flex flex-wrap items-center gap-3">
+          <p className="sv-muted max-w-2xl text-lg sm:text-xl">{t.hero.lead}</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <a href={signupHref} className="btn btn-secondary btn-lg h-14 px-8 font-bold">
               {t.hero.cta}
             </a>
@@ -97,14 +117,17 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               {t.hero.listen}
             </a>
           </div>
-          <a href="#gift" className="sv-muted link self-start text-base">
+          <a
+            href={giftPageHref}
+            className="sv-muted link self-center text-center text-base sm:self-start sm:text-left"
+          >
             {t.hero.giftLink}
           </a>
         </div>
 
         <svg
           aria-hidden="true"
-          className="sv-wave block h-[180px] w-[calc(100%+120px)]"
+          className="sv-wave block h-[110px] w-[calc(100%+120px)] sm:h-[180px]"
           viewBox="0 0 1560 200"
           preserveAspectRatio="none"
           fill="none"
@@ -131,11 +154,18 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             className="sv-voice sv-voice-3"
           />
         </svg>
+        <div
+          aria-hidden="true"
+          className="sv-fade pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-48"
+        />
       </header>
 
       <main>
         {/* 1. Sådan virker det */}
-        <section id="how" className={`${container} flex flex-col gap-10 pt-24 pb-18`}>
+        <section
+          id="how"
+          className={`${container} flex flex-col gap-8 pt-16 pb-12 sm:gap-10 sm:pt-24 sm:pb-18`}
+        >
           <div className="flex max-w-2xl flex-col gap-3">
             <span className="sv-eyebrow sv-muted">{t.how.eyebrow}</span>
             <h2 className={h2}>{t.how.heading}</h2>
@@ -146,13 +176,15 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               const StepIcon = stepIcons[i]!;
               return (
                 <div key={step.title} className="card border border-base-300 bg-base-200">
-                  <div className="card-body gap-3.5 p-8 text-lg">
-                    <span
-                      className={`flex size-14 items-center justify-center rounded-full bg-primary ${i === 0 ? 'text-accent' : 'text-primary-content'}`}
-                    >
-                      <StepIcon className="size-[26px]" />
-                    </span>
-                    <h3 className="text-[26px] font-bold">{step.title}</h3>
+                  <div className="card-body gap-3.5 p-6 text-lg sm:p-8">
+                    <div className="flex items-center gap-4 sm:flex-col sm:items-start sm:gap-3.5">
+                      <span
+                        className={`flex size-12 flex-none items-center justify-center rounded-full bg-primary sm:size-14 ${i === 0 ? 'text-accent' : 'text-primary-content'}`}
+                      >
+                        <StepIcon className="size-6 sm:size-[26px]" />
+                      </span>
+                      <h3 className="text-[22px] font-bold sm:text-[26px]">{step.title}</h3>
+                    </div>
                     <p className="sv-muted">{step.body}</p>
                   </div>
                 </div>
@@ -162,41 +194,56 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </section>
 
         {/* 2. Video */}
-        <section id="video" className={`${container} flex flex-col gap-8 pt-6 pb-18`}>
-          <div className="flex max-w-2xl flex-col gap-3">
-            <span className="sv-eyebrow sv-muted">{t.video.eyebrow}</span>
-            <h2 className={h2}>{t.video.heading}</h2>
-            <p className="sv-muted">{t.video.lead}</p>
+        {/* Videoen er stemning, teksten bærer budskabet. På mobil er klippet højt og opløses i lilla, før teksten begynder under det. Fra sm ligger teksten oven på klippet med en fade bag sig. */}
+        <section id="video" className={`${container} pt-4 pb-12 sm:pt-6 sm:pb-18`}>
+          <div className="relative overflow-hidden rounded-box bg-primary text-primary-content">
+            <div className="relative">
+              <video
+                aria-hidden="true"
+                className="aspect-[3/4] w-full object-cover object-[58%_50%] sm:aspect-[4/3] sm:object-center lg:aspect-video"
+                src="/videos/landing.mp4"
+                poster="/videos/landing-poster.jpg"
+                autoPlay
+                muted
+                loop
+                playsInline
+              />
+              <div
+                aria-hidden="true"
+                className="sv-fade pointer-events-none absolute inset-x-0 bottom-0 h-48 [--sv-fade-from:transparent] [--sv-fade-to:var(--color-primary)] sm:hidden"
+              />
+            </div>
+            <div className="relative -mt-12 flex flex-col gap-3 px-[clamp(24px,5vw,56px)] pb-[clamp(24px,5vw,56px)] sm:absolute sm:inset-x-0 sm:bottom-0 sm:mt-0 sm:bg-linear-to-t sm:from-primary sm:via-primary/80 sm:via-45% sm:to-transparent sm:pt-40">
+              <span className="sv-eyebrow text-accent">{t.video.eyebrow}</span>
+              <h2 className={`${h2} sm:whitespace-nowrap`}>{t.video.heading}</h2>
+              <p className="sv-muted max-w-xl">{t.video.lead}</p>
+            </div>
           </div>
-          <video
-            className="aspect-video w-full rounded-box bg-primary object-cover"
-            src="/videos/landing.mp4"
-            poster="/videos/landing-poster.jpg"
-            aria-label={t.video.label}
-            controls
-            playsInline
-            preload="none"
-          />
         </section>
 
         {/* 3. Gave og pris */}
         <section id="gift" className="border-y border-base-300 bg-base-200">
-          <div id="price" className={`${container} flex flex-wrap items-center gap-12 py-22`}>
+          <div
+            id="price"
+            className={`${container} flex flex-wrap items-center gap-8 py-16 sm:gap-12 sm:py-22`}
+          >
             <div className="flex flex-[1_1_420px] flex-col gap-4">
               <span className="sv-eyebrow sv-muted">{t.gift.eyebrow}</span>
               <h2 className={h2}>{t.gift.heading}</h2>
               <p className="sv-muted">{t.gift.lead}</p>
             </div>
             <div className="card flex-[1_1_340px] border border-base-300 bg-base-100">
-              <div className="card-body gap-5 p-8 text-lg">
+              <div className="card-body gap-5 p-6 text-lg sm:p-8">
                 <span className="sv-eyebrow badge badge-secondary">{t.gift.badge}</span>
                 <p className="flex flex-wrap items-baseline gap-2.5">
                   <span className="sv-muted text-xl">{t.gift.from}</span>
-                  <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">{t.gift.price}</span>
+                  <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">
+                    {t.gift.price}
+                  </span>
                 </p>
                 <p className="sv-muted">{t.gift.priceNote}</p>
-                <div className="card-actions gap-3">
-                  <a href={giftHref} className="btn btn-secondary btn-lg font-bold">
+                <div className="card-actions flex-col items-stretch gap-3 sm:flex-row sm:items-start">
+                  <a href={giftPageHref} className="btn btn-secondary btn-lg font-bold">
                     {t.gift.buyGift}
                   </a>
                   <a href={signupHref} className="btn btn-primary btn-lg font-bold">
@@ -209,8 +256,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </section>
 
         {/* 4. Stemme og lydeksempel */}
-        <section id="listen" className={`${container} pt-6 pb-18`}>
-          <div className="flex flex-wrap items-center gap-12 rounded-box bg-primary p-[clamp(28px,5vw,64px)] text-primary-content">
+        <section id="listen" className={`${container} pt-4 pb-12 sm:pt-6 sm:pb-18`}>
+          <div className="flex flex-wrap items-center gap-8 rounded-box bg-primary p-[clamp(24px,5vw,64px)] text-primary-content sm:gap-12">
             <div className="flex flex-[1_1_360px] flex-col gap-4">
               <span className="sv-eyebrow text-accent">{t.listen.eyebrow}</span>
               <h2 className={h2}>{t.listen.heading}</h2>
@@ -218,7 +265,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               <p className="sv-muted text-[15px]">{t.listen.consent}</p>
             </div>
             {/* Afspilleren er kun tegnet: der er endnu intet lydeksempel. */}
-            <div className="flex flex-[1_1_380px] flex-col gap-5 rounded-box bg-primary-content/5 p-7 ring-1 ring-primary-content/15 ring-inset">
+            <div className="flex flex-[1_1_380px] flex-col gap-5 rounded-box bg-primary-content/5 p-5 ring-1 ring-primary-content/15 ring-inset sm:p-7">
               <div className="flex items-center gap-4">
                 <span
                   aria-hidden="true"
@@ -256,13 +303,16 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </section>
 
         {/* 5. Appen */}
-        <section id="app" className={`${container} flex flex-wrap items-center gap-16 pt-24 pb-18`}>
+        <section
+          id="app"
+          className={`${container} flex flex-wrap items-center gap-10 pt-16 pb-12 sm:gap-16 sm:pt-24 sm:pb-18`}
+        >
           <div className="flex flex-[1_1_400px] flex-col gap-5">
             <span className="sv-eyebrow sv-muted">{t.app.eyebrow}</span>
             <h2 className={h2}>{t.app.heading}</h2>
             <p className="sv-muted">{t.app.lead}</p>
             <div className="flex flex-wrap gap-3">
-              <StoreBadges className="h-14" alt={t.app} />
+              <StoreBadges className="h-11 sm:h-14" alt={t.app} />
             </div>
           </div>
           <div className="relative flex flex-[1_1_320px] justify-center">
@@ -282,7 +332,13 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   <span className="sv-eyebrow sv-muted">{t.app.phoneChapter}</span>
                   <span className="text-2xl leading-snug font-bold">{t.app.phoneQuestion}</span>
                 </div>
-                <svg aria-hidden="true" viewBox="0 0 252 80" className="h-20 w-full" fill="none" strokeLinecap="round">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 252 80"
+                  className="h-20 w-full"
+                  fill="none"
+                  strokeLinecap="round"
+                >
                   <path
                     d="M0 40 C 30 40, 40 18, 62 18 C 86 18, 88 62, 112 62 C 136 62, 140 26, 164 26 C 188 26, 190 54, 212 54 C 230 54, 236 40, 252 40"
                     stroke="var(--color-accent)"
@@ -307,7 +363,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </section>
 
         {/* 6. Tryghed */}
-        <section id="trust" className={`${container} flex flex-col gap-10 py-18`}>
+        <section id="trust" className={`${container} flex flex-col gap-8 py-12 sm:gap-10 sm:py-18`}>
           <div className="flex max-w-2xl flex-col gap-3">
             <span className="sv-eyebrow sv-muted">{t.trust.eyebrow}</span>
             <h2 className={h2}>{t.trust.heading}</h2>
@@ -329,7 +385,10 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </section>
 
         {/* 7. Spørgsmål */}
-        <section id="faq" className={`${container} flex flex-wrap gap-12 pt-6 pb-24`}>
+        <section
+          id="faq"
+          className={`${container} flex flex-wrap gap-8 pt-4 pb-16 sm:gap-12 sm:pt-6 sm:pb-24`}
+        >
           <div className="flex flex-[1_1_280px] flex-col gap-3">
             <span className="sv-eyebrow sv-muted">{t.faq.eyebrow}</span>
             <h2 className={h2}>{t.faq.heading}</h2>
@@ -355,8 +414,14 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </section>
       </main>
 
-      <footer className="bg-primary text-primary-content">
-        <div className={`${container} flex flex-col items-center gap-6 pt-24 pb-16 text-center`}>
+      <footer className="relative bg-primary text-primary-content">
+        <div
+          aria-hidden="true"
+          className="sv-fade pointer-events-none absolute inset-x-0 top-0 h-28 [--sv-fade-dir:to_top] sm:h-48"
+        />
+        <div
+          className={`${container} flex flex-col items-center gap-6 pt-36 pb-12 text-center sm:pt-60 sm:pb-16`}
+        >
           <h2 className="max-w-[18ch] text-[clamp(32px,4.5vw,52px)] leading-[1.15] font-bold tracking-[-0.02em]">
             {t.footer.heading}
           </h2>
@@ -364,28 +429,11 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             {t.hero.cta}
           </a>
         </div>
-        <div
-          className={`${container} sv-muted flex flex-wrap items-center justify-between gap-x-8 gap-y-5 border-t border-primary-content/15 pt-8 pb-10 text-[15px]`}
-        >
-          <span>{t.footer.copyright}</span>
-          <nav aria-label={t.footer.label} className="flex flex-wrap gap-x-6 gap-y-2">
-            <a href={`${siteUrl[locale]}/${legalSlugs[locale].privacy}`} className="link-hover">
-              {t.footer.privacy}
-            </a>
-            <a href={`${siteUrl[locale]}/${legalSlugs[locale].terms}`} className="link-hover">
-              {t.footer.terms}
-            </a>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="link-hover">
-              {t.footer.contact}
-            </a>
-            <a href={siteUrl[otherLocale]} lang={otherLocale} className="link-hover">
-              {t.footer.otherLanguage}
-            </a>
-          </nav>
-          <div className="flex flex-wrap gap-2.5">
-            <StoreBadges className="h-11" alt={t.app} />
-          </div>
-        </div>
+        <SiteFooterBar
+          locale={locale}
+          otherLocaleHref={siteUrl[otherLocale]}
+          className="border-t border-primary-content/15"
+        />
       </footer>
     </div>
   );

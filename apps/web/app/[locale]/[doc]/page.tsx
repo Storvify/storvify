@@ -1,4 +1,11 @@
-import { CONTACT_EMAIL, legal, legalSlugs, LocaleSchema, type LegalDoc, type Locale } from '@storvify/shared';
+import {
+  CONTACT_EMAIL,
+  legal,
+  legalSlugs,
+  LocaleSchema,
+  type LegalDoc,
+  type Locale,
+} from '@storvify/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import {
@@ -11,6 +18,7 @@ import {
   ShieldIcon,
   TrashIcon,
 } from '@/components/icons';
+import { SiteFooterBar } from '@/components/site-footer';
 import { Wordmark } from '@/components/wordmark';
 import { content, siteUrl } from '@/lib/content';
 
@@ -22,7 +30,7 @@ import { content, siteUrl } from '@/lib/content';
 export const dynamicParams = false;
 
 const docs: LegalDoc[] = ['privacy', 'terms'];
-const highlightIcons: Record<LegalDoc, typeof ShieldIcon[]> = {
+const highlightIcons: Record<LegalDoc, (typeof ShieldIcon)[]> = {
   privacy: [ShieldIcon, GlobeIcon, LockIcon, TrashIcon],
   terms: [BookIcon, MicIcon, HeartIcon, HomeIcon],
 };
@@ -131,29 +139,10 @@ export default async function LegalPage({
       </main>
 
       <footer className="bg-primary text-primary-content">
-        <div
-          className={`${container} sv-muted flex flex-wrap items-center justify-between gap-x-8 gap-y-5 py-10 text-[15px]`}
-        >
-          <span>{t.footer.copyright}</span>
-          <nav aria-label={t.footer.label} className="flex flex-wrap gap-x-6 gap-y-2">
-            <a href={`${siteUrl[locale]}/${legalSlugs[locale].privacy}`} className="link-hover">
-              {t.footer.privacy}
-            </a>
-            <a href={`${siteUrl[locale]}/${legalSlugs[locale].terms}`} className="link-hover">
-              {t.footer.terms}
-            </a>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="link-hover">
-              {t.footer.contact}
-            </a>
-            <a
-              href={`${siteUrl[otherLocale]}/${legalSlugs[otherLocale][doc]}`}
-              lang={otherLocale}
-              className="link-hover"
-            >
-              {t.footer.otherLanguage}
-            </a>
-          </nav>
-        </div>
+        <SiteFooterBar
+          locale={locale}
+          otherLocaleHref={`${siteUrl[otherLocale]}/${legalSlugs[otherLocale][doc]}`}
+        />
       </footer>
     </div>
   );

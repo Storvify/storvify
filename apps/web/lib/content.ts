@@ -6,6 +6,9 @@ export const siteUrl: Record<Locale, string> = {
   en: ENV.WEB_URL_EN,
 };
 
+// Gavesidens adresse pr. sprog. Mappenavnene under app/[locale] skal hedde det samme.
+export const giftSlug: Record<Locale, string> = { da: 'gave', en: 'gift' };
+
 // Tekst i [klammer] er pladsholdere fra designet, der endnu ikke har en værdi.
 export const content = {
   da: {
@@ -20,6 +23,8 @@ export const content = {
       listen: 'Hør et eksempel',
       gift: 'Giv som gave',
       price: 'Priser',
+      open: 'Menu',
+      close: 'Luk menu',
     },
     hero: {
       eyebrow: 'Livshistorier, fortalt med din egen stemme',
@@ -33,7 +38,7 @@ export const content = {
     },
     how: {
       eyebrow: 'Sådan virker det',
-      heading: 'Fortæl · Saml · Del videre',
+      heading: 'Fortæl\u00a0· Saml\u00a0· Del videre',
       lead: 'Du behøver ikke skrive et eneste ord. Du fortæller, og vi gør resten.',
       steps: [
         {
@@ -51,10 +56,9 @@ export const content = {
       ],
     },
     video: {
-      eyebrow: 'Se det i brug',
-      heading: 'Fra et spørgsmål til et kapitel',
-      lead: 'Se, hvordan en samtale i appen bliver til en side i bogen.',
-      label: 'Video: en samtale i Storvify bliver til et kapitel',
+      eyebrow: 'Til familien',
+      heading: 'Fortalt én gang. Hørt hele livet.',
+      lead: 'Bogen bliver også en lydbog med den stemme, der fortalte den. Så kan historien høres igen og igen, også ved sengetid.',
     },
     gift: {
       eyebrow: 'Til dig selv eller som gave',
@@ -91,7 +95,10 @@ export const content = {
       eyebrow: 'Tryghed',
       heading: 'Din historie er din',
       items: [
-        { title: 'Du ejer din historie', body: 'Optagelser og bog tilhører dig, og du kan slette dem.' },
+        {
+          title: 'Du ejer din historie',
+          body: 'Optagelser og bog tilhører dig, og du kan slette dem.',
+        },
         {
           title: 'Stemme kun med samtykke',
           body: 'Din stemme bruges kun, hvis du siger ja, og du kan trække samtykket tilbage.',
@@ -121,10 +128,104 @@ export const content = {
       appQ: 'Kan jeg bruge Storvify uden appen?',
       appA: 'Ja. Du kan bruge Storvify uden at hente appen.',
     },
+    giftPage: {
+      title: 'Giv en livshistorie i gave – Storvify',
+      description:
+        'Giv mor, far eller bedste et gavebevis på en bog om deres liv. De fortæller med stemmen, og familien får en bog og en lydbog.',
+      eyebrow: 'Gavebevis',
+      heading: 'En gave, der bliver til en bog om deres liv',
+      lead: 'Giv mor, far eller bedste chancen for at fortælle. De taler, Storvify skriver, og familien får både en bog og en lydbog.',
+      buy: 'Køb gavebevis',
+      howLink: 'Sådan foregår det',
+      card: {
+        label: 'Et gavebevis fra Storvify til mor',
+        title: 'Gavebevis',
+        to: 'Til',
+        toName: 'Mor',
+        from: 'Fra',
+        fromName: 'Sofie',
+        line: 'En bog om dit liv, fortalt med din egen stemme',
+        code: 'Kode',
+      },
+      how: {
+        eyebrow: 'Sådan foregår det',
+        heading: 'Fra gave til bog i tre trin',
+        steps: [
+          {
+            title: 'Du køber gavebeviset',
+            body: 'Du betaler og får gavebeviset med det samme. [Levering: PDF til print, mail på en valgt dato eller begge dele.]',
+          },
+          {
+            title: 'De fortæller i deres eget tempo',
+            body: 'Med koden kommer de i gang på telefon, tablet eller computer. Storvify stiller spørgsmålene, og de svarer med stemmen.',
+          },
+          {
+            title: 'Bogen er klar til familien',
+            body: 'Fortællingerne bliver til kapitler i deres egne ord. Bogen kan også læses op med deres egen stemme.',
+          },
+        ],
+      },
+      easy: {
+        eyebrow: 'Til den, der skal fortælle',
+        heading: 'Kan mor finde ud af det?',
+        lead: 'Ja. Kan hun tale i telefon, kan hun bruge Storvify.',
+        items: [
+          {
+            title: 'Man skal kun tale',
+            body: 'Der er intet at skrive. Storvify spørger, og man svarer med stemmen, som i en samtale.',
+          },
+          {
+            title: 'På telefon, tablet eller computer',
+            body: 'Det virker på den skærm, man allerede bruger.',
+          },
+          {
+            title: 'I sit eget tempo',
+            body: 'Man kan holde pause og fortsætte en anden dag, lige hvor man slap.',
+          },
+          {
+            title: 'De bestemmer over bogen',
+            body: 'Intet bliver færdigt, før de selv har læst og godkendt kapitlerne.',
+          },
+        ],
+      },
+      includes: {
+        eyebrow: 'Det får de',
+        heading: 'En bog og en lydbog om et liv',
+        items: [
+          'En bog om deres liv, skrevet i deres egne ord',
+          'En lydbog, der kan læses op med deres egen stemme',
+          'Optagelser og tekst, der opbevares i EU',
+        ],
+        priceNote: '[Hvad prisen dækker, og om der er mere end én pris.]',
+        delivery: '[Levering: PDF, mail på en valgt dato eller begge dele.]',
+      },
+      faq: {
+        eyebrow: 'Spørgsmål',
+        heading: 'Spørgsmål om gaven',
+        items: [
+          {
+            q: 'Hvor lang tid tager det at lave bogen?',
+            a: 'Det bestemmer de selv. De fortæller, når det passer dem, og når de har fortalt nok, skriver Storvify bogen.',
+          },
+          {
+            q: 'Skal de have en konto?',
+            a: 'Ja, de opretter en gratis konto, når de bruger koden. Det tager et par minutter.',
+          },
+          { q: 'Hvor længe gælder gavebeviset?', a: '[Gyldighed afklares.]' },
+          { q: 'Hvad hvis gaven ikke bliver brugt?', a: '[Fortrydelse og refusion afklares.]' },
+          {
+            q: 'Kan jeg selv se eller høre bogen bagefter?',
+            a: '[Giverens adgang til bogen afklares.]',
+          },
+        ],
+      },
+      finalHeading: 'Giv dem chancen for at fortælle',
+    },
     footer: {
       heading: 'Din historie venter på at blive fortalt',
-      copyright: '© 2026 Storvify · [CVR]',
+      copyright: '© 2026 Storvify. Alle rettigheder forbeholdes.',
       label: 'Sidefod',
+      socialLabel: 'Storvify på sociale medier',
       privacy: 'Privatliv',
       terms: 'Vilkår',
       contact: 'Kontakt',
@@ -133,8 +234,18 @@ export const content = {
     legal: {
       back: 'Til forsiden',
       highlights: {
-        privacy: ['Efter GDPR', 'Data opbevares i EU', 'Ingen sporing eller annoncer', 'Du kan få alt slettet'],
-        terms: ['Din historie er din', 'Stemme kun med samtykke', 'Stop, når du vil', 'Dansk ret gælder'],
+        privacy: [
+          'Efter GDPR',
+          'Data opbevares i EU',
+          'Ingen sporing eller annoncer',
+          'Du kan få alt slettet',
+        ],
+        terms: [
+          'Din historie er din',
+          'Stemme kun med samtykke',
+          'Stop, når du vil',
+          'Dansk ret gælder',
+        ],
       },
       question: 'Har du spørgsmål? Vi svarer gerne.',
       write: 'Skriv til os',
@@ -142,7 +253,8 @@ export const content = {
   },
   en: {
     title: 'Storvify – Preserve life stories as books and audiobooks',
-    description: 'Tell your story in an interview and get it written as a beautiful book with audio.',
+    description:
+      'Tell your story in an interview and get it written as a beautiful book with audio.',
     login: 'Log in',
     toApp: 'Go to my books',
     home: 'Storvify home',
@@ -152,6 +264,8 @@ export const content = {
       listen: 'Hear an example',
       gift: 'Give as a gift',
       price: 'Pricing',
+      open: 'Menu',
+      close: 'Close menu',
     },
     hero: {
       eyebrow: 'Life stories, told in your own voice',
@@ -165,7 +279,7 @@ export const content = {
     },
     how: {
       eyebrow: 'How it works',
-      heading: 'Tell · Gather · Pass on',
+      heading: 'Tell\u00a0· Gather\u00a0· Pass on',
       lead: "You don't have to write a single word. You talk, and we do the rest.",
       steps: [
         {
@@ -183,10 +297,9 @@ export const content = {
       ],
     },
     video: {
-      eyebrow: 'See it in action',
-      heading: 'From a question to a chapter',
-      lead: 'See how a conversation in the app becomes a page in the book.',
-      label: 'Video: a conversation in Storvify becomes a chapter',
+      eyebrow: 'For the family',
+      heading: 'Told once. Heard for a lifetime.',
+      lead: 'The book also becomes an audiobook in the voice that told it, so the story can be heard again and again, even at bedtime.',
     },
     gift: {
       eyebrow: 'For yourself or as a gift',
@@ -223,12 +336,18 @@ export const content = {
       eyebrow: 'Trust',
       heading: 'Your story is yours',
       items: [
-        { title: 'You own your story', body: 'Recordings and book belong to you, and you can delete them.' },
+        {
+          title: 'You own your story',
+          body: 'Recordings and book belong to you, and you can delete them.',
+        },
         {
           title: 'Voice only with consent',
           body: 'Your voice is only used if you say yes, and you can withdraw your consent.',
         },
-        { title: 'Approve before printing', body: 'You read and correct the chapters before the book is finished.' },
+        {
+          title: 'Approve before printing',
+          body: 'You read and correct the chapters before the book is finished.',
+        },
         {
           title: 'Not used for anything else',
           body: 'Your voice and your stories are not used for further development.',
@@ -241,7 +360,8 @@ export const content = {
       eyebrow: 'Questions',
       heading: 'What people often ask',
       writeQ: 'Do I need to be able to write?',
-      writeA: 'No. You tell your story with your voice, and Storvify writes the book from what you say.',
+      writeA:
+        'No. You tell your story with your voice, and Storvify writes the book from what you say.',
       giftQ: 'How does the gift card work?',
       giftSteps: [
         "You choose an amount, write the recipient's name and a greeting if you like, and choose whether the gift is sent now or on a specific date.",
@@ -253,10 +373,104 @@ export const content = {
       appQ: 'Can I use Storvify without the app?',
       appA: 'Yes. You can use Storvify without downloading the app.',
     },
+    giftPage: {
+      title: 'Give a life story as a gift – Storvify',
+      description:
+        'Give mum, dad or grandma a gift card for a book about their life. They tell it by voice, and the family gets a book and an audiobook.',
+      eyebrow: 'Gift card',
+      heading: 'A gift that becomes a book about their life',
+      lead: 'Give mum, dad or grandma the chance to tell their story. They talk, Storvify writes, and the family gets both a book and an audiobook.',
+      buy: 'Buy a gift card',
+      howLink: 'How it works',
+      card: {
+        label: 'A Storvify gift card for mum',
+        title: 'Gift card',
+        to: 'To',
+        toName: 'Mum',
+        from: 'From',
+        fromName: 'Sophie',
+        line: 'A book about your life, told in your own voice',
+        code: 'Code',
+      },
+      how: {
+        eyebrow: 'How it works',
+        heading: 'From gift to book in three steps',
+        steps: [
+          {
+            title: 'You buy the gift card',
+            body: 'You pay and get the gift card right away. [Delivery: PDF to print, email on a chosen date or both.]',
+          },
+          {
+            title: 'They tell their story at their own pace',
+            body: 'With the code they get started on a phone, tablet or computer. Storvify asks the questions, and they answer by voice.',
+          },
+          {
+            title: 'The book is ready for the family',
+            body: 'Their stories become chapters in their own words. The book can also be read aloud in their own voice.',
+          },
+        ],
+      },
+      easy: {
+        eyebrow: 'For the one telling the story',
+        heading: 'Can mum manage it?',
+        lead: 'Yes. If she can talk on the phone, she can use Storvify.',
+        items: [
+          {
+            title: 'All you do is talk',
+            body: 'There is nothing to type. Storvify asks, and you answer by voice, like in a conversation.',
+          },
+          {
+            title: 'On a phone, tablet or computer',
+            body: 'It works on the screen you already use.',
+          },
+          {
+            title: 'At your own pace',
+            body: 'You can take a break and carry on another day, right where you left off.',
+          },
+          {
+            title: 'They decide over the book',
+            body: 'Nothing is finished until they have read and approved the chapters themselves.',
+          },
+        ],
+      },
+      includes: {
+        eyebrow: 'What they get',
+        heading: 'A book and an audiobook about a life',
+        items: [
+          'A book about their life, written in their own words',
+          'An audiobook that can be read aloud in their own voice',
+          'Recordings and text stored in the EU',
+        ],
+        priceNote: '[What the price covers, and whether there is more than one price.]',
+        delivery: '[Delivery: PDF, email on a chosen date or both.]',
+      },
+      faq: {
+        eyebrow: 'Questions',
+        heading: 'Questions about the gift',
+        items: [
+          {
+            q: 'How long does it take to make the book?',
+            a: 'That is up to them. They tell their story when it suits them, and when they have told enough, Storvify writes the book.',
+          },
+          {
+            q: 'Do they need an account?',
+            a: 'Yes, they create a free account when they use the code. It takes a couple of minutes.',
+          },
+          { q: 'How long is the gift card valid?', a: '[Validity to be decided.]' },
+          { q: 'What if the gift is never used?', a: '[Cancellation and refunds to be decided.]' },
+          {
+            q: 'Can I see or hear the book afterwards?',
+            a: "[The giver's access to the book to be decided.]",
+          },
+        ],
+      },
+      finalHeading: 'Give them the chance to tell their story',
+    },
     footer: {
       heading: 'Your story is waiting to be told',
-      copyright: '© 2026 Storvify · [CVR]',
+      copyright: '© 2026 Storvify. All rights reserved.',
       label: 'Footer',
+      socialLabel: 'Storvify on social media',
       privacy: 'Privacy',
       terms: 'Terms',
       contact: 'Contact',
@@ -265,8 +479,18 @@ export const content = {
     legal: {
       back: 'Back to the front page',
       highlights: {
-        privacy: ['GDPR compliant', 'Data stored in the EU', 'No tracking or ads', 'Have everything deleted'],
-        terms: ['Your story is yours', 'Voice only with consent', 'Stop whenever you like', 'Danish law applies'],
+        privacy: [
+          'GDPR compliant',
+          'Data stored in the EU',
+          'No tracking or ads',
+          'Have everything deleted',
+        ],
+        terms: [
+          'Your story is yours',
+          'Voice only with consent',
+          'Stop whenever you like',
+          'Danish law applies',
+        ],
       },
       question: 'Any questions? We are happy to help.',
       write: 'Write to us',
