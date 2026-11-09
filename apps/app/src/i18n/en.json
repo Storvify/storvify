@@ -80,6 +80,7 @@
   "books.new": "Start a new book",
   "books.newHint": "About yourself or someone you love",
   "books.chapters": "{done} of {total} chapters",
+  "books.topics": "{done} of {total} topics told",
   "books.bookAndAudio": "Book and audiobook · {total} chapters",
   "books.progress": "{done} of {total}",
   "books.firstConversation": "Ready for the first conversation",

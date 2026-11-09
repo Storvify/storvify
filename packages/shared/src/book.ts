@@ -21,6 +21,13 @@ export const BookSchema = z.object({
   flow: z.array(SentBookStageSchema),
   // Antal kapitler fra skabelonen og hvor mange der er færdige.
   chapters: z.object({ done: z.number().int().min(0), total: z.number().int().min(0) }),
+  // Emner i skabelonen og hvor mange der har mindst ét svar. 0 af 0 i Fortæl
+  // frit. Default, så en ny app tåler en api, der endnu ikke sender feltet.
+  topics: z
+    .object({ done: z.number().int().min(0), total: z.number().int().min(0) })
+    .default({ done: 0, total: 0 }),
+  // Hvornår det seneste svar eller minde blev gemt, null før det første.
+  lastAnswerAt: z.iso.datetime().nullable().default(null),
   // Lydbogens samlede længde i sekunder, 0 indtil der er lyd.
   audioSeconds: z.number().int().min(0),
   createdAt: z.iso.datetime(),

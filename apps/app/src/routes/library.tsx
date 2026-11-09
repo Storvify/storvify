@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks } from '@storvify/api-client';
-import type { Book, BookStatus } from '@storvify/shared';
+import { BOOK_STAGES, type Book, type BookStatus } from '@storvify/shared';
 import { Link, Navigate, useOutletContext } from 'react-router';
 import { BookMenu } from '../components/book-menu';
 import { CheckIcon, GiftIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
@@ -39,8 +39,11 @@ function formatDuration(seconds: number, t: T): string {
 
 // Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
 function cardSubtitle(book: Book, t: T, locale: string): string {
-  if (book.status === 'draft') return t('books.firstConversation');
-  if (book.status === 'interviewing') return t('books.lastConversation', { when: sinceDays(book.updatedAt, locale) });
+  if (inProgress.includes(book.status)) {
+    return book.lastAnswerAt
+      ? t('books.lastConversation', { when: sinceDays(book.lastAnswerAt, locale) })
+      : t('books.firstConversation');
+  }
   if (book.status === 'ready') return t('books.bookAndAudio', { total: book.chapters.total });
   return t(`status.${book.status}`);
 }
@@ -69,8 +72,13 @@ function CornerBadge({ book }: { book: Book }) {
     );
   }
 
-  const { done, total } = book.chapters;
-  // Uden kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
+  // Indtil skrivningen starter, tæller ringen fortalte emner, derefter skrevne
+  // kapitler. Et ukendt trin (ældre app) tæller kapitler.
+  const writing = BOOK_STAGES.indexOf('writing');
+  const stage = book.progress.stage === 'unknown' ? -1 : BOOK_STAGES.indexOf(book.progress.stage);
+  const counting = stage !== -1 && stage < writing ? 'topics' : 'chapters';
+  const { done, total } = book[counting];
+  // Uden emner eller kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
   if (total === 0) return null;
   return (
     <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
@@ -94,7 +102,7 @@ function CornerBadge({ book }: { book: Book }) {
         </svg>
       )}
       <span aria-hidden>{t('books.progress', { done, total })}</span>
-      <span className="sr-only">{t('books.chapters', { done, total })}</span>
+      <span className="sr-only">{t(`books.${counting}`, { done, total })}</span>
     </span>
   );
 }

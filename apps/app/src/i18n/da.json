@@ -80,6 +80,7 @@
   "books.new": "Begynd en ny bog",
   "books.newHint": "Om dig selv eller en, du holder af",
   "books.chapters": "{done} af {total} kapitler",
+  "books.topics": "{done} af {total} emner fortalt",
   "books.bookAndAudio": "Bog og lydbog · {total} kapitler",
   "books.progress": "{done} af {total}",
   "books.firstConversation": "Klar til første samtale",

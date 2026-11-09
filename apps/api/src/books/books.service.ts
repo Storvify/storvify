@@ -44,7 +44,7 @@ import {
   type WritingStatus,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, count, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
@@ -59,6 +59,9 @@ interface BookState {
   outlineChapters: number | null;
   writingStatus: WritingStatus | null;
   chaptersWritten: number;
+  // Antal svar pr. emne (null er minder i Fortæl frit) og det seneste svar.
+  answers: Map<string | null, number>;
+  lastAnswerAt: Date | null;
 }
 
 // Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
@@ -67,8 +70,8 @@ interface BookState {
 function toBook(row: BookRow, state: BookState): Book {
   const setupStep = nextSetupStep(state.completed);
   const method = storyMethod(row.template);
-  const total =
-    state.outlineChapters ?? getTemplate(row.template, row.templateVersion).chapters.length;
+  const template = getTemplate(row.template, row.templateVersion);
+  const total = state.outlineChapters ?? template.chapters.length;
   return {
     id: row.id,
     title: row.title,
@@ -90,6 +93,15 @@ function toBook(row: BookRow, state: BookState): Book {
     flow: resolveFlow({ method }),
     // Lydens længde kommer, når lyden bygges. Indtil da er den 0.
     chapters: { done: state.chaptersWritten, total },
+    // Et emne er fortalt, når det har mindst ét svar. Fortæl frit har ingen.
+    topics:
+      method === 'free'
+        ? { done: 0, total: 0 }
+        : {
+            done: template.chapters.filter((c) => state.answers.has(c.key)).length,
+            total: template.chapters.length,
+          },
+    lastAnswerAt: state.lastAnswerAt?.toISOString() ?? null,
     audioSeconds: 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -123,6 +135,34 @@ export class BooksService {
     for (const { bookId, step } of rows)
       completed.set(bookId, [...(completed.get(bookId) ?? []), step]);
     return completed;
+  }
+
+  /**
+   * Antal svar pr. emne og det seneste svar pr. bog. Et emne er klaret, når
+   * det har mindst ét svar. Hvornår et emne er dækket nok, afgør
+   * interview-agenten senere (#14).
+   */
+  private async answerRows(bookIds: string[]) {
+    const byBook = new Map<string, { answers: Map<string | null, number>; lastAt: Date | null }>();
+    if (bookIds.length === 0) return byBook;
+    const rows = await this.db
+      .select({
+        bookId: interviewSessions.bookId,
+        topicKey: interviewMessages.topicKey,
+        count: count(),
+        lastAt: max(interviewMessages.createdAt),
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(inArray(interviewSessions.bookId, bookIds))
+      .groupBy(interviewSessions.bookId, interviewMessages.topicKey);
+    for (const row of rows) {
+      const book = byBook.get(row.bookId) ?? { answers: new Map(), lastAt: null };
+      book.answers.set(row.topicKey, row.count);
+      if (row.lastAt && (!book.lastAt || row.lastAt > book.lastAt)) book.lastAt = row.lastAt;
+      byBook.set(row.bookId, book);
+    }
+    return byBook;
   }
 
   // Minderne (svar uden emne) i Fortæl frit-bøger, nyeste først.
@@ -164,13 +204,16 @@ export class BooksService {
           outlineChapters: null,
           writingStatus: null,
           chaptersWritten: 0,
+          answers: new Map(),
+          lastAnswerAt: null,
         },
       ]),
     );
     if (bookIds.length === 0) return states;
-    const [completed, told, bibles, outlines, writings, chapters] = await Promise.all([
+    const [completed, told, answers, bibles, outlines, writings, chapters] = await Promise.all([
       this.completedSteps(bookIds),
       this.toldMinutes(bookIds),
+      this.answerRows(bookIds),
       this.db
         .select({ bookId: storyBibles.bookId, status: storyBibles.status })
         .from(storyBibles)
@@ -197,6 +240,8 @@ export class BooksService {
     for (const [id, state] of states) {
       state.completed = completed.get(id) ?? [];
       state.memoryMinutes = told.get(id) ?? 0;
+      state.answers = answers.get(id)?.answers ?? new Map();
+      state.lastAnswerAt = answers.get(id)?.lastAt ?? null;
     }
     for (const row of bibles) states.get(row.bookId)!.factsStatus = row.status;
     for (const row of outlines) {
@@ -248,23 +293,15 @@ export class BooksService {
   async getStory(userId: string, id: string, locale?: Locale): Promise<BookStory> {
     const book = await this.get(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
-    // Et emne er klaret, når det har mindst ét svar. Hvornår et emne er dækket
-    // nok, afgør interview-agenten senere (#14).
-    const answers = await this.db
-      .select({ topicKey: interviewMessages.topicKey, count: count() })
-      .from(interviewMessages)
-      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
-      .where(eq(interviewSessions.bookId, id))
-      .groupBy(interviewMessages.topicKey);
-    const answered = new Set(answers.map((row) => row.topicKey));
+    const answers = (await this.answerRows([id])).get(id)?.answers ?? new Map();
     return {
       topics: template.chapters.map((chapter) => ({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
         prompts: chapter.prompts[locale ?? book.locale],
-        status: answered.has(chapter.key) ? 'done' : 'todo',
+        status: answers.has(chapter.key) ? 'done' : 'todo',
       })),
-      answerCount: answers.reduce((sum, row) => sum + row.count, 0),
+      answerCount: [...answers.values()].reduce((sum, n) => sum + n, 0),
     };
   }
 
