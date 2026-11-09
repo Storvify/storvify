@@ -26,6 +26,7 @@ import {
   LuPlay,
   LuPlus,
   LuReceipt,
+  LuRotateCcw,
   LuSend,
   LuSettings,
   LuShield,
@@ -36,6 +37,7 @@ import {
   LuUser,
   LuUserPlus,
   LuUsers,
+  LuWifiOff,
   LuX,
 } from 'react-icons/lu';
 import { SiApple } from 'react-icons/si';
@@ -78,6 +80,8 @@ export const TrashIcon = lucide(LuTrash2);
 export const ShieldIcon = lucide(LuShield);
 export const SendIcon = lucide(LuSend);
 export const InfoIcon = lucide(LuInfo);
+export const RetryIcon = lucide(LuRotateCcw);
+export const OfflineIcon = lucide(LuWifiOff);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {

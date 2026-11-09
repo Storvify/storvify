@@ -127,5 +127,10 @@
   "login.showPassword": "Vis adgangskode",
   "login.hidePassword": "Skjul adgangskode",
   "login.pending": "Logger ind …",
-  "login.protected": "Beskyttet af Cloudflare Access og en admin-rolle"
+  "login.protected": "Beskyttet af Cloudflare Access og en admin-rolle",
+  "error.title": "Siden kunne ikke vises",
+  "error.text": "Der skete en fejl, da siden skulle vises. Prøv igen, eller gå til overblikket.",
+  "error.retry": "Prøv igen",
+  "error.home": "Til overblikket",
+  "error.details": "Detaljer"
 }

@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { AppLayout } from './routes/app-layout';
 import { BookPage } from './routes/book-page';
 import { Contact } from './routes/contact';
@@ -9,6 +9,7 @@ import { Library } from './routes/library';
 import { Login } from './routes/login';
 import { PlaceholderPage } from './routes/placeholder-page';
 import { RequireProfile } from './routes/require-profile';
+import { RouteError } from './routes/route-error';
 import { Settings, SettingsDetail } from './routes/settings';
 import { Signup } from './routes/signup';
 import { BookEntry } from './routes/book-entry';
@@ -20,7 +21,7 @@ import { Outline } from './routes/outline';
 import { Story } from './routes/story';
 import { Welcome } from './routes/welcome';
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
@@ -39,25 +40,34 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: [
-          { index: true, element: <Library /> },
-          { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
-          { path: '/help', element: <Help /> },
-          { path: '/contact', element: <Contact /> },
-          { path: '/feedback', element: <Feedback /> },
-          { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
-          { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
-          { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
-          { path: '/settings', element: <Settings /> },
-          { path: '/settings/account', element: <SettingsDetail section="account" /> },
-          { path: '/settings/display', element: <SettingsDetail section="display" /> },
-          { path: '/family', element: <PlaceholderPage title="account.family" /> },
-          { path: '/books/:id/edit', element: <BookPage section="editor" /> },
-          { path: '/books/:id/read', element: <BookPage section="reader" /> },
-          { path: '/books/:id/listen', element: <BookPage section="player" /> },
+          {
+            // Fejler en side i layoutet, bliver menuen stående.
+            errorElement: <RouteError inLayout />,
+            children: [
+              { index: true, element: <Library /> },
+              { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
+              { path: '/help', element: <Help /> },
+              { path: '/contact', element: <Contact /> },
+              { path: '/feedback', element: <Feedback /> },
+              { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
+              { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
+              { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
+              { path: '/settings', element: <Settings /> },
+              { path: '/settings/account', element: <SettingsDetail section="account" /> },
+              { path: '/settings/display', element: <SettingsDetail section="display" /> },
+              { path: '/family', element: <PlaceholderPage title="account.family" /> },
+              { path: '/books/:id/edit', element: <BookPage section="editor" /> },
+              { path: '/books/:id/read', element: <BookPage section="reader" /> },
+              { path: '/books/:id/listen', element: <BookPage section="player" /> },
+            ],
+          },
         ],
       },
     ],
   },
   // Ukendte adresser, også det gamle /library, ender på overblikket.
   { path: '*', element: <Navigate to="/" replace /> },
-]);
+];
+
+// Fejlsiden øverst fanger alt, der ikke står i layoutet, også login og bogens trin.
+export const router = createBrowserRouter([{ errorElement: <RouteError />, children: routes }]);

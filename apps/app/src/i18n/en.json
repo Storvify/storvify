@@ -408,5 +408,13 @@
   "contact.emailTitle": "Rather write yourself?",
   "contact.sentTitle": "Thank you for your message",
   "contact.sentText": "We will reply to {email} within 2 working days.",
-  "support.breadcrumb": "Breadcrumb"
+  "support.breadcrumb": "Breadcrumb",
+  "error.title": "This page couldn't be shown",
+  "error.text": "Something went wrong while showing this page. Try again. If it keeps happening, write to us and we'll look into it.",
+  "error.retry": "Try again",
+  "error.home": "Go to your library",
+  "error.contact": "Write to us",
+  "error.offlineTitle": "You're offline",
+  "error.offlineText": "The page can't load without a connection. It will try again by itself as soon as you're back online.",
+  "error.details": "Details for developers"
 }

@@ -127,5 +127,10 @@
   "login.showPassword": "Show password",
   "login.hidePassword": "Hide password",
   "login.pending": "Logging in …",
-  "login.protected": "Protected by Cloudflare Access and an admin role"
+  "login.protected": "Protected by Cloudflare Access and an admin role",
+  "error.title": "This page couldn't be shown",
+  "error.text": "Something went wrong while showing this page. Try again, or go to the overview.",
+  "error.retry": "Try again",
+  "error.home": "Go to the overview",
+  "error.details": "Details"
 }

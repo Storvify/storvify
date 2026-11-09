@@ -408,5 +408,13 @@
   "contact.emailTitle": "Hellere skrive selv?",
   "contact.sentTitle": "Tak for din besked",
   "contact.sentText": "Vi svarer på {email} inden for 2 hverdage.",
-  "support.breadcrumb": "Brødkrummer"
+  "support.breadcrumb": "Brødkrummer",
+  "error.title": "Siden kunne ikke vises",
+  "error.text": "Der skete en fejl, da siden skulle vises. Prøv igen. Sker det igen, så skriv til os, så kigger vi på det.",
+  "error.retry": "Prøv igen",
+  "error.home": "Til dit bibliotek",
+  "error.contact": "Skriv til os",
+  "error.offlineTitle": "Du er ikke på nettet",
+  "error.offlineText": "Siden kan ikke hentes uden forbindelse. Den prøver igen af sig selv, så snart du er online.",
+  "error.details": "Detaljer til udviklere"
 }
