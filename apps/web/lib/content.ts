@@ -35,6 +35,7 @@ export const content = {
       cta: 'Begynd din historie',
       listen: 'Hør et eksempel',
       giftLink: 'Vil du give en bog til en, du holder af? Se gavebeviset',
+      bookTitle: 'Det, jeg vil give videre',
     },
     how: {
       eyebrow: 'Sådan virker det',
@@ -250,6 +251,14 @@ export const content = {
       question: 'Har du spørgsmål? Vi svarer gerne.',
       write: 'Skriv til os',
     },
+    notFound: {
+      title: 'Siden findes ikke – Storvify',
+      eyebrow: 'Fejl 404',
+      heading: 'Her mangler et kapitel',
+      lead: 'Siden, du leder efter, findes ikke. Måske er linket gammelt, eller der har sneget sig en stavefejl ind.',
+      home: 'Til forsiden',
+      gift: 'Se gavebeviset',
+    },
   },
   en: {
     title: 'Storvify – Preserve life stories as books and audiobooks',
@@ -276,6 +285,7 @@ export const content = {
       cta: 'Start your story',
       listen: 'Hear an example',
       giftLink: 'Want to give a book to someone you love? See the gift card',
+      bookTitle: 'What I want to pass on',
     },
     how: {
       eyebrow: 'How it works',
@@ -494,6 +504,14 @@ export const content = {
       },
       question: 'Any questions? We are happy to help.',
       write: 'Write to us',
+    },
+    notFound: {
+      title: 'Page not found – Storvify',
+      eyebrow: 'Error 404',
+      heading: 'A chapter is missing here',
+      lead: 'The page you are looking for does not exist. Perhaps the link is old, or a typo has crept in.',
+      home: 'Go to the front page',
+      gift: 'See the gift card',
     },
   },
 } satisfies Record<Locale, unknown>;

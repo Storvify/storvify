@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { localeFromHost } from '@/lib/host-locale';
 
 /**
  * storvify.dk → dansk, storvify.com → engelsk. Domænet bestemmer sproget,
@@ -8,8 +9,7 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (/^\/(da|en)(\/|$)/.test(pathname)) return NextResponse.next();
 
-  const host = request.headers.get('host') ?? '';
-  const locale = host.endsWith('storvify.com') ? 'en' : 'da';
+  const locale = localeFromHost(request.headers.get('host') ?? '');
   const url = request.nextUrl.clone();
   url.pathname = `/${locale}${pathname === '/' ? '' : pathname}`;
   return NextResponse.rewrite(url);
