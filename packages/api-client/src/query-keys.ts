@@ -23,5 +23,6 @@ export const queryKeys = {
     feedback: (filter: object) => ['admin', 'support', 'feedback', filter] as const,
     contactRequests: (filter: object) => ['admin', 'support', 'contact', filter] as const,
     contactRequest: (id: string) => ['admin', 'support', 'contact', id] as const,
+    replies: (target: string, id: string) => ['admin', 'support', 'replies', target, id] as const,
   },
 };

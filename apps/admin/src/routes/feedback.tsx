@@ -1,6 +1,7 @@
 import { useAdminFeedback, useMarkFeedbackRead } from '@storvify/api-client';
 import {
   FeedbackTopicSchema,
+  supportReplySubject,
   type AdminFeedback,
   type FeedbackStats,
   type FeedbackTopic,
@@ -8,7 +9,7 @@ import {
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Card } from '../components/card';
-import { MailIcon } from '../components/icons';
+import { ReplyThread } from '../components/reply-thread';
 import { StatTile } from '../components/stat-tile';
 import { FilterChips, formatDateTime, LoadState, PageHeader, Pager, UnreadDot } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
@@ -152,13 +153,12 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
       </button>
       {open && item.mayContact && item.user.email && (
         <div className="-mt-1 px-4 pb-4 sm:px-5">
-          <a
-            href={`mailto:${item.user.email}`}
-            className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-stone-200 hover:bg-stone-100 dark:ring-stone-700 dark:hover:bg-stone-800"
-          >
-            <MailIcon className="size-4" />
-            {t('feedback.writeTo')}
-          </a>
+          <ReplyThread
+            target="feedback"
+            id={item.id}
+            to={item.user.email}
+            defaultSubject={supportReplySubject(item.locale, 'feedback')}
+          />
         </div>
       )}
     </li>

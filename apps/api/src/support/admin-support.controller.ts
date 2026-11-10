@@ -2,16 +2,19 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Que
 import {
   AdminContactFilterSchema,
   AdminFeedbackFilterSchema,
+  SendSupportReplySchema,
   UpdateAdminContactRequestSchema,
   type AdminContactFilter,
   type AdminContactRequest,
   type AdminContactRequestList,
   type AdminFeedbackFilter,
   type AdminFeedbackList,
+  type SendSupportReply,
+  type SupportReply,
   type SupportUnread,
   type UpdateAdminContactRequest,
 } from '@storvify/shared';
-import { AuthGuard, StaffGuard } from '../common/auth.guard';
+import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminSupportService } from './admin-support.service';
 
@@ -39,6 +42,20 @@ export class AdminSupportController {
     return this.support.markFeedbackRead(id);
   }
 
+  @Get('feedback/:id/replies')
+  feedbackReplies(@Param('id', ParseUUIDPipe) id: string): Promise<SupportReply[]> {
+    return this.support.replies('feedback', id);
+  }
+
+  @Post('feedback/:id/replies')
+  replyToFeedback(
+    @UserId() staffId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(SendSupportReplySchema)) input: SendSupportReply,
+  ): Promise<SupportReply> {
+    return this.support.sendReply('feedback', id, staffId, input);
+  }
+
   @Get('contact-requests')
   contactRequests(
     @Query(new ZodValidationPipe(AdminContactFilterSchema)) filter: AdminContactFilter,
@@ -49,6 +66,20 @@ export class AdminSupportController {
   @Get('contact-requests/:id')
   contactRequest(@Param('id', ParseUUIDPipe) id: string): Promise<AdminContactRequest> {
     return this.support.contactRequest(id);
+  }
+
+  @Get('contact-requests/:id/replies')
+  contactReplies(@Param('id', ParseUUIDPipe) id: string): Promise<SupportReply[]> {
+    return this.support.replies('contact', id);
+  }
+
+  @Post('contact-requests/:id/replies')
+  replyToContactRequest(
+    @UserId() staffId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(SendSupportReplySchema)) input: SendSupportReply,
+  ): Promise<SupportReply> {
+    return this.support.sendReply('contact', id, staffId, input);
   }
 
   @Patch('contact-requests/:id')

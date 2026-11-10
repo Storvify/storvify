@@ -12,6 +12,8 @@ import type {
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
+  SendSupportReply,
+  SupportReplyTarget,
   UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
@@ -430,6 +432,24 @@ export function useMarkFeedbackRead() {
   return useMutation({
     mutationFn: (id: string) => api.admin.support.markFeedbackRead(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
+export function useSupportReplies(target: SupportReplyTarget, id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.replies(target, id),
+    queryFn: () => api.admin.support.replies(target, id),
+  });
+}
+
+/** Sender et svar. Henvendelsen bliver besvaret, så listerne hentes igen. */
+export function useSendSupportReply(target: SupportReplyTarget, id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SendSupportReply) => api.admin.support.sendReply(target, id, input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
   });
 }
 

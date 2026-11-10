@@ -2,7 +2,11 @@ import {
   AdminContactRequestListSchema,
   AdminContactRequestSchema,
   AdminFeedbackListSchema,
+  SupportReplySchema,
   SupportUnreadSchema,
+  type SendSupportReply,
+  type SupportReply,
+  type SupportReplyTarget,
   type AdminContactFilter,
   type AdminContactRequest,
   type AdminContactRequestList,
@@ -91,6 +95,8 @@ function query(filter: Record<string, string | number | undefined>): string {
   const text = params.toString();
   return text ? `?${text}` : '';
 }
+
+const replyPath: Record<SupportReplyTarget, string> = { contact: 'contact-requests', feedback: 'feedback' };
 
 export function createApiClient(options: ApiClientOptions) {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -250,6 +256,13 @@ export function createApiClient(options: ApiClientOptions) {
         updateContactRequest: (id: string, input: UpdateAdminContactRequest): Promise<AdminContactRequest> =>
           request(AdminContactRequestSchema, `/admin/contact-requests/${id}`, {
             method: 'PATCH',
+            body: JSON.stringify(input),
+          }),
+        replies: (target: SupportReplyTarget, id: string): Promise<SupportReply[]> =>
+          request(z.array(SupportReplySchema), `/admin/${replyPath[target]}/${id}/replies`),
+        sendReply: (target: SupportReplyTarget, id: string, input: SendSupportReply): Promise<SupportReply> =>
+          request(SupportReplySchema, `/admin/${replyPath[target]}/${id}/replies`, {
+            method: 'POST',
             body: JSON.stringify(input),
           }),
       },

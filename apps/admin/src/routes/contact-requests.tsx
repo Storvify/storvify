@@ -2,13 +2,15 @@ import { ApiError, useAdminContactRequest, useAdminContactRequests, useUpdateCon
 import {
   ContactStatusSchema,
   ContactTopicSchema,
+  supportReplySubject,
   type AdminContactRequest,
   type ContactStatus,
 } from '@storvify/shared';
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
-import { CheckIcon, ChevronLeftIcon, ReplyIcon, UndoIcon } from '../components/icons';
+import { CheckIcon, ChevronLeftIcon, UndoIcon } from '../components/icons';
+import { ReplyThread } from '../components/reply-thread';
 import {
   FilterChips,
   formatDateTime,
@@ -124,7 +126,9 @@ function ListRow({ item, selected, search }: { item: AdminContactRequest; select
       >
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className={`truncate text-sm ${status === 'new' ? 'font-semibold' : 'font-medium'}`}>{item.name}</span>
+            <span className={`truncate text-sm ${status === 'new' ? 'font-semibold' : 'font-medium'}`}>
+              <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span> {item.name}
+            </span>
             <span className="shrink-0 text-xs text-stone-400 dark:text-stone-500">{formatDateTime(item.createdAt, locale)}</span>
           </span>
           <span className="line-clamp-2 block break-words text-sm text-stone-600 dark:text-stone-300">{item.message}</span>
@@ -185,7 +189,6 @@ function Detail({ id, search }: { id: string; search: string }) {
 
   const status = statusOf(item);
   const handled = status === 'handled';
-  const reply = `mailto:${item.email}?subject=${encodeURIComponent(t('contact.replySubject'))}`;
 
   return (
     <div className="space-y-3">
@@ -198,7 +201,9 @@ function Detail({ id, search }: { id: string; search: string }) {
             </span>
             <span className={`rounded-full px-2 py-0.5 text-xs ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
           </div>
-          <h2 className="text-xl font-semibold tracking-tight">{item.name}</h2>
+          <h2 className="text-xl font-semibold tracking-tight">
+            <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span> {item.name}
+          </h2>
           <p className="break-all text-sm">
             <a href={`mailto:${item.email}`} className="text-stone-600 underline-offset-2 hover:underline dark:text-stone-300">
               {item.email}
@@ -212,14 +217,15 @@ function Detail({ id, search }: { id: string; search: string }) {
         <p className="whitespace-pre-wrap break-words border-t border-stone-100 pt-5 text-[15px] leading-relaxed dark:border-stone-800">
           {item.message}
         </p>
+        <div className="border-t border-stone-100 pt-5 dark:border-stone-800">
+          <ReplyThread
+            target="contact"
+            id={item.id}
+            to={item.email}
+            defaultSubject={supportReplySubject(item.locale, 'contact', item.number)}
+          />
+        </div>
         <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-5 dark:border-stone-800">
-          <a
-            href={reply}
-            className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-stone-900 px-4 py-2 sm:flex-none text-sm font-medium text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
-          >
-            <ReplyIcon className="size-4" />
-            {t('contact.reply')}
-          </a>
           <button
             type="button"
             disabled={update.isPending}

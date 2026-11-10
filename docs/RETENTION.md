@@ -58,6 +58,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Anonym smagsprøve | Supabase Auth | 30 dage uden konto | Plan | Nej |
 | Feedback | `feedback` | Følger brugeren | Cascade | Ja |
 | Kontakthenvendelser | `contact_requests` | Ikke besluttet. Forslag: 12 måneder efter sidste svar | Plan | Nej |
+| Vores svar fra admin | `support_replies` | Følger henvendelsen eller feedbacken, de hører til, og brugeren | Cascade | Ja |
 
 ## Drift
 
@@ -75,6 +76,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | ElevenLabs | Rå lyd (transskription), tekst og stemmeprøve (oplæsning) | Træner som standard, indtil "Data use" fravælges på kontoen. EU-vilkår §4(h) forbyder art. 9-data "except as permitted by applicable law", og samtykke 1 er grundlaget. DPA gælder automatisk på betalte planer, når kontoen står i virksomhedens navn. Overførsel: EU-US DPF eller SCC. Afklares skriftligt: dækker fravalget API'en, hvornår slettes prøver efter `DELETE` af en klon, og gælder "op til 3 år" for stemmedata, når de er databehandler |
 | TypeSafe (Jev) | Påstande og fakta, når Jev tages i brug | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
+| Brevo | Vores svar fra admin: modtagerens mail, emne og tekst (ren tekst) | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
 
 ## Når teksten låses
 

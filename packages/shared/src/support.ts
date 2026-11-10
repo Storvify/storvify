@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LocaleSchema } from './locale';
+import { LocaleSchema, type Locale } from './locale';
 
 /**
  * Feedback og henvendelser fra hjælpesiden. De gemmes hver for sig, så admin
@@ -75,6 +75,7 @@ export type ContactStatus = z.infer<typeof ContactStatusSchema>;
 
 export const AdminContactRequestSchema = z.object({
   id: z.uuid(),
+  number: z.number().int(),
   userId: z.uuid(),
   name: z.string(),
   email: z.string(),
@@ -113,3 +114,42 @@ export type SupportUnread = z.infer<typeof SupportUnreadSchema>;
 
 /** Antal rækker pr. side i admin. */
 export const ADMIN_PAGE_SIZE = 50;
+
+/** Det, et svar fra admin hører til: en henvendelse eller en feedback. */
+export type SupportReplyTarget = 'contact' | 'feedback';
+
+/** Et svar sendt fra admin: gemt, sendt af Brevo, eller fejlet hos Brevo. */
+export const SupportReplyStatusSchema = z.enum(['sending', 'sent', 'failed']);
+export type SupportReplyStatus = z.infer<typeof SupportReplyStatusSchema>;
+
+export const SupportReplySchema = z.object({
+  id: z.uuid(),
+  toEmail: z.string(),
+  subject: z.string(),
+  body: z.string(),
+  status: SupportReplyStatusSchema,
+  // Navn eller mail på den af os, der sendte det. Null, hvis vedkommende er slettet.
+  sentBy: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type SupportReply = z.infer<typeof SupportReplySchema>;
+
+export const SendSupportReplySchema = z.object({
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(20000),
+});
+export type SendSupportReply = z.infer<typeof SendSupportReplySchema>;
+
+/** Afsender og reply-to på vores svar. Brugerens svar lander her, indtil #58. */
+export const SUPPORT_EMAIL = 'support@storvify.com';
+
+// Emnet, editoren foreslår, på brugerens sprog. Sagsnummeret står i emnet, så
+// brugeren kan henvise til det, og så svar kan findes igen (#58).
+const replySubjects: Record<Locale, { contact: string; feedback: string }> = {
+  da: { contact: 'Din henvendelse #{number}', feedback: 'Din feedback til Storvify' },
+  en: { contact: 'Your enquiry #{number}', feedback: 'Your feedback to Storvify' },
+};
+
+export function supportReplySubject(locale: Locale, kind: 'contact' | 'feedback', number?: number): string {
+  return replySubjects[locale][kind].replace('{number}', String(number ?? ''));
+}
