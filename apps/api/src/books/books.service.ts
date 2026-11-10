@@ -36,6 +36,7 @@ import {
   type BookStory,
   type CreateBook,
   type Locale,
+  type RenameBook,
   type SaveSetupStep,
   type SetupStep,
   type OutlineStatus,
@@ -59,6 +60,8 @@ interface BookState {
   outlineChapters: number | null;
   writingStatus: WritingStatus | null;
   chaptersWritten: number;
+  // Kapitler, brugeren har godkendt og dermed låst. Alle låses på én gang.
+  chaptersLocked: number;
   // Antal svar pr. emne (null er minder i Fortæl frit) og det seneste svar.
   answers: Map<string | null, number>;
   lastAnswerAt: Date | null;
@@ -87,7 +90,12 @@ function toBook(row: BookRow, state: BookState): Book {
       factsStatus: state.factsStatus,
       outlineStatus: state.outlineStatus,
       writing: state.writingStatus
-        ? { status: state.writingStatus, done: state.chaptersWritten, total }
+        ? {
+            status: state.writingStatus,
+            done: state.chaptersWritten,
+            total,
+            locked: state.chaptersWritten > 0 && state.chaptersLocked === state.chaptersWritten,
+          }
         : null,
     }),
     flow: resolveFlow({ method }),
@@ -204,6 +212,7 @@ export class BooksService {
           outlineChapters: null,
           writingStatus: null,
           chaptersWritten: 0,
+          chaptersLocked: 0,
           answers: new Map(),
           lastAnswerAt: null,
         },
@@ -232,7 +241,11 @@ export class BooksService {
         .from(bookWritings)
         .where(inArray(bookWritings.bookId, bookIds)),
       this.db
-        .select({ bookId: bookChapters.bookId, count: count() })
+        .select({
+          bookId: bookChapters.bookId,
+          count: count(),
+          locked: count(bookChapters.lockedAt),
+        })
         .from(bookChapters)
         .where(inArray(bookChapters.bookId, bookIds))
         .groupBy(bookChapters.bookId),
@@ -251,7 +264,11 @@ export class BooksService {
         state.outlineChapters = row.proposals[row.chosen]?.chapters.length ?? null;
     }
     for (const row of writings) states.get(row.bookId)!.writingStatus = row.status;
-    for (const row of chapters) states.get(row.bookId)!.chaptersWritten = row.count;
+    for (const row of chapters) {
+      const state = states.get(row.bookId)!;
+      state.chaptersWritten = row.count;
+      state.chaptersLocked = row.locked;
+    }
     return states;
   }
 
@@ -323,8 +340,8 @@ export class BooksService {
   }
 
   // Bogen oprettes, når brugeren har valgt bogtype, så det trin er klaret med
-  // det samme. Titlen er skabelonens navn på brugerens sprog, indtil den kan
-  // ændres.
+  // det samme. Titlen er skabelonens navn på brugerens sprog, indtil brugeren
+  // omdøber bogen.
   async create(userId: string, input: CreateBook): Promise<Book> {
     const template = getLatestTemplate(input.templateId);
     const id = await this.db.transaction(async (tx) => {
@@ -388,6 +405,19 @@ export class BooksService {
         )
         .where(eq(books.id, id));
     });
+    return this.get(userId, id);
+  }
+
+  // Kun skaberen kan omdøbe bogen.
+  async rename(userId: string, id: string, input: RenameBook): Promise<Book> {
+    const [row] = await this.db
+      .select({ role: bookAccess.role })
+      .from(books)
+      .innerJoin(bookAccess, hasAccess(userId))
+      .where(eq(books.id, id));
+    if (!row) throw new NotFoundException(`Book ${id} not found`);
+    if (row.role !== 'creator') throw new ForbiddenException('Only the creator can rename a book');
+    await this.db.update(books).set({ title: input.title }).where(eq(books.id, id));
     return this.get(userId, id);
   }
 

@@ -21,7 +21,7 @@ export function BookEntry() {
       <h1 className="sv-display text-[32px] leading-tight">{t('book.updateApp.title')}</h1>
       <p className="text-[17px] leading-relaxed sv-muted">{t('book.updateApp.lead')}</p>
       <Link to="/" className="btn btn-primary btn-lg mt-4 w-full text-lg font-medium">
-        {t('story.toOverview')}
+        {t('nav.toLibrary')}
       </Link>
     </main>
   );

@@ -1,19 +1,15 @@
-import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
 import { DeleteBookDialog } from './delete-book-dialog';
 import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PencilIcon, TrashIcon } from './icons';
-
-// Omdøb og download har ingen backend endnu, så de vises, men er slået fra.
-const pending: { label: 'books.menu.rename' | 'books.menu.download'; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { label: 'books.menu.rename', icon: PencilIcon },
-  { label: 'books.menu.download', icon: DownloadIcon },
-];
+import { RenameBookDialog } from './rename-book-dialog';
 
 // ⋯-knappen på bogkortet: dropdown fra md og op, bottom sheet på mobil. Lukker
 // ved klik udenfor, Escape og enhver navigation, ligesom profilmenuen.
 // Første punkt fortsætter bogen, indtil den er færdig. Derefter åbner det den.
-// "Slet bog" lukker menuen og beder om en bekræftelse.
+// "Omdøb" og "Slet bog" lukker menuen og åbner hver sin dialog. Download har
+// ingen backend endnu, så den vises, men er slået fra.
 export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title: string; subtitle: string; to: string; ready: boolean }) {
   const { t } = useI18n();
   const { key } = useLocation();
@@ -23,6 +19,11 @@ export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title
   if (openOn !== null && openOn !== key) setOpenOn(null);
   const open = openOn === key;
   const setOpen = (value: boolean) => setOpenOn(value ? key : null);
+  const [renaming, setRenaming] = useState(false);
+  const askRename = () => {
+    setOpen(false);
+    setRenaming(true);
+  };
   const [confirmDelete, setConfirmDelete] = useState(false);
   const askDelete = () => {
     setOpen(false);
@@ -72,12 +73,14 @@ export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title
               <MainIcon className="size-5" />
               {mainLabel}
             </Link>
-            {pending.map(({ label, icon: Icon }) => (
-              <button key={label} type="button" role="menuitem" disabled className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium opacity-50">
-                <Icon className="size-5" />
-                {t(label)}
-              </button>
-            ))}
+            <button type="button" role="menuitem" onClick={askRename} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
+              <PencilIcon className="size-5" />
+              {t('books.menu.rename')}
+            </button>
+            <button type="button" role="menuitem" disabled className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium opacity-50">
+              <DownloadIcon className="size-5" />
+              {t('books.menu.download')}
+            </button>
             <div className="mx-1.5 my-1.5 h-px bg-base-300" />
             <button type="button" role="menuitem" onClick={askDelete} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-bold text-error hover:bg-base-200 focus-visible:bg-base-200">
               <TrashIcon className="size-5" />
@@ -108,12 +111,14 @@ export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title
                   <MainIcon className="size-[22px]" />
                   {mainLabel}
                 </Link>
-                {pending.map(({ label, icon: Icon }) => (
-                  <button key={label} type="button" role="menuitem" disabled className="flex min-h-14 items-center gap-3.5 px-1 text-left font-medium opacity-50">
-                    <Icon className="size-[22px]" />
-                    {t(label)}
-                  </button>
-                ))}
+                <button type="button" role="menuitem" onClick={askRename} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
+                  <PencilIcon className="size-[22px]" />
+                  {t('books.menu.rename')}
+                </button>
+                <button type="button" role="menuitem" disabled className="flex min-h-14 items-center gap-3.5 px-1 text-left font-medium opacity-50">
+                  <DownloadIcon className="size-[22px]" />
+                  {t('books.menu.download')}
+                </button>
                 <div className="my-1.5 h-px bg-base-300" />
                 <button type="button" role="menuitem" onClick={askDelete} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-bold text-error">
                   <TrashIcon className="size-[22px]" />
@@ -132,6 +137,7 @@ export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title
         </>
       )}
 
+      {renaming && <RenameBookDialog id={id} title={title} onClose={() => setRenaming(false)} />}
       {confirmDelete && <DeleteBookDialog id={id} title={title} onClose={() => setConfirmDelete(false)} />}
     </div>
   );

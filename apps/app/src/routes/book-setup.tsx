@@ -20,14 +20,15 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../components/auth-shell';
 import { BookTypePicker } from '../components/book-type-picker';
 import { useI18n } from '../i18n/i18n';
-import { ArrowLeftIcon } from '../components/icons';
+import { FlowBackBar } from '../components/flow';
+import { ChevronRightIcon } from '../components/icons';
 
 // Opsætningen af en ny bog, før storyflowet (routes/story.tsx), i fuld skærm uden header (designet "Storvify -
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Bogen oprettes,
 // når bogtypen er valgt, og så fortsætter man i storyflowet. Opsætningen viser
-// ingen trin; trin og fremskridt hører til interviewet. Tilbagepilen går til
-// overblikket og vises kun, når der er bøger at gå tilbage til; ellers sender
-// overblikket lige tilbage hertil.
+// ingen trin; trin og fremskridt hører til interviewet. Linket "Til biblioteket"
+// vises kun, når der er bøger at gå tilbage til; ellers sender biblioteket
+// lige tilbage hertil.
 export function BookSetupFlow() {
   const { id, step } = useParams();
   if (!id) return <SetupScreen step="type" />;
@@ -86,39 +87,38 @@ function SetupScreen({
   }
 
   return (
-    <div className="min-h-dvh">
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3">
-        <div className="flex min-h-11 items-center">
-          {books && books.length > 0 && (
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              aria-label={t('flow.back')}
-              className="btn btn-ghost btn-circle -ml-2.5 size-11"
-            >
-              <ArrowLeftIcon className="size-6" />
-            </button>
-          )}
-        </div>
+    <div className="flex min-h-dvh flex-col">
+      {/* Samme topbjælke som storyflowet. Uden bøger er der intet at gå tilbage til. */}
+      {books && books.length > 0 ? (
+        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md lg:max-w-6xl" />
+      ) : (
+        <div className="h-14 pt-[env(safe-area-inset-top)]" />
+      )}
 
-        <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col">
-          <h1 className="sv-display text-[32px] leading-tight">{t(`flow.${step}.title`)}</h1>
-          <p className="mt-2 text-[17px] leading-relaxed sv-muted">{t(`flow.${step}.lead`)}</p>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 lg:max-w-6xl lg:px-12">
+        <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
+          <h1 className="sv-display text-[32px] leading-tight lg:text-[44px]">
+            {t(`flow.${step}.title`)}
+          </h1>
+          <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 lg:text-[19px]">
+            {t(`flow.${step}.lead`)}
+          </p>
           {step === 'type' && <BookTypePicker value={templateId} onChange={setTemplateId} />}
         </section>
 
         {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre.
             Valgene toner ud bag dem i stedet for at blive skåret af en streg. */}
-        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-base-100 before:to-transparent pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:items-end lg:px-0 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-base-100 before:to-transparent pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
           {error && <FormError>{t('flow.error')}</FormError>}
           {step === 'type' && (
             <button
               type="button"
               onClick={() => save({ step, answers: { templateId } })}
               disabled={pending}
-              className="btn btn-primary btn-lg w-full text-lg font-medium"
+              className="btn btn-primary btn-lg w-full text-lg font-medium lg:w-auto lg:px-10"
             >
               {t('flow.start')}
+              <ChevronRightIcon className="hidden size-5 lg:block" />
             </button>
           )}
         </div>

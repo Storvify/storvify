@@ -10,6 +10,9 @@ import {
   type AdminFeedbackList,
   type SupportUnread,
   type UpdateAdminContactRequest,
+  AnswerSchema,
+  BookAnswersSchema,
+  BookChaptersSchema,
   BookFactsSchema,
   BookMemoriesSchema,
   BookOutlineSchema,
@@ -24,7 +27,10 @@ import {
   TranslateMissingResultSchema,
   TranslationUsageSchema,
   SharedBookSchema,
+  type Answer,
   type Book,
+  type BookAnswers,
+  type BookChapters,
   type BookFacts,
   type BookMemories,
   type BookOutline,
@@ -40,6 +46,7 @@ import {
   type Profile,
   type Question,
   type QuestionBank,
+  type RenameBook,
   type SharedBook,
   type SaveAudioAnswer,
   type SaveSetupStep,
@@ -47,6 +54,7 @@ import {
   type UpdateFact,
   type TranslateMissingResult,
   type TranslationUsage,
+  type UpdateAnswer,
   type UpdateDisplay,
   type UpdateLocale,
   type UpdateProfile,
@@ -125,6 +133,8 @@ export function createApiClient(options: ApiClientOptions) {
       get: (id: string): Promise<Book> => request(BookSchema, `/books/${id}`),
       create: (input: CreateBook): Promise<Book> =>
         request(BookSchema, '/books', { method: 'POST', body: JSON.stringify(input) }),
+      rename: (id: string, input: RenameBook): Promise<Book> =>
+        request(BookSchema, `/books/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
       delete: (id: string): Promise<void> =>
         request(z.undefined(), `/books/${id}`, { method: 'DELETE' }),
       setup: (id: string): Promise<BookSetup> => request(BookSetupSchema, `/books/${id}/setup`),
@@ -152,6 +162,18 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       memories: (id: string): Promise<BookMemories> =>
         request(BookMemoriesSchema, `/books/${id}/memories`),
+      chapters: (id: string): Promise<BookChapters> =>
+        request(BookChaptersSchema, `/books/${id}/chapters`),
+      approveChapters: (id: string): Promise<BookChapters> =>
+        request(BookChaptersSchema, `/books/${id}/chapters/approve`, { method: 'POST' }),
+      // Emnernes titler på appens sprog, som kan være et andet end bogens.
+      answers: (id: string, locale: Locale): Promise<BookAnswers> =>
+        request(BookAnswersSchema, `/books/${id}/interview/answers?locale=${locale}`),
+      updateAnswer: (id: string, answerId: string, input: UpdateAnswer): Promise<Answer> =>
+        request(AnswerSchema, `/books/${id}/interview/answers/${answerId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        }),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
       saveTextAnswer: (id: string, input: SaveTextAnswer): Promise<InterviewAnswer> =>

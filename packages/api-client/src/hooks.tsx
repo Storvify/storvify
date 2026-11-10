@@ -8,9 +8,11 @@ import type {
   CreateFeedback,
   CreateQuestion,
   Locale,
+  RenameBook,
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
+  UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
   UpdateLocale,
@@ -94,7 +96,17 @@ export function useBooks() {
 
 export function useBook(id: string) {
   const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.books.detail(id), queryFn: () => api.books.get(id) });
+  return useQuery({
+    queryKey: queryKeys.books.detail(id),
+    queryFn: () => api.books.get(id),
+    // Mens kapitlerne skrives, følger siden med uden en genindlæsning.
+    refetchInterval: (query) => {
+      const book = query.state.data;
+      return book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total
+        ? 5000
+        : false;
+    },
+  });
 }
 
 export function useCreateBook() {
@@ -103,6 +115,18 @@ export function useCreateBook() {
   return useMutation({
     mutationFn: (input: CreateBook) => api.books.create(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.all }),
+  });
+}
+
+export function useRenameBook() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: RenameBook & { id: string }) => api.books.rename(id, input),
+    onSuccess: (book) => {
+      queryClient.setQueryData(queryKeys.books.detail(book.id), book);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });
+    },
   });
 }
 
@@ -164,6 +188,53 @@ export function useApproveFacts(id: string) {
   return useMutation({
     mutationFn: () => api.books.approveFacts(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+// Svarene pr. emne. Mens et lydsvar skrives ned, spørges der igen, til teksten er der.
+export function useBookAnswers(id: string, locale: Locale) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.answers(id, locale),
+    queryFn: () => api.books.answers(id, locale),
+    refetchInterval: (query) =>
+      query.state.data?.topics.some((topic) => topic.answers.some((answer) => answer.text === null))
+        ? 5000
+        : false,
+  });
+}
+
+export function useUpdateAnswer(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ answerId, input }: { answerId: string; input: UpdateAnswer }) =>
+      api.books.updateAnswer(id, answerId, input),
+    // Svarene findes pr. sprog, så alle udgaver genhentes.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+  });
+}
+
+// Bogens tekst til gennemlæsningen.
+export function useBookChapters(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.chapters(id),
+    queryFn: () => api.books.chapters(id),
+  });
+}
+
+// Godkendelsen låser teksten og ændrer bogens trin, så hele bogen genhentes.
+export function useApproveChapters(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.approveChapters(id),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.chapters(id), data);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
   });
 }
 

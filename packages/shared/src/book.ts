@@ -43,6 +43,10 @@ export type BookRole = z.infer<typeof BookRoleSchema>;
 export const CreateBookSchema = z.object({ templateId: BookTemplateIdSchema });
 export type CreateBook = z.infer<typeof CreateBookSchema>;
 
+/** Ny titel fra brugeren. Samme grænse som bogens titel. */
+export const RenameBookSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export type RenameBook = z.infer<typeof RenameBookSchema>;
+
 /** En slettet bog skjules straks og slettes helt af workeren efter så mange dage. */
 export const DELETED_BOOK_PURGE_DAYS = 30;
 

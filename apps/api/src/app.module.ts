@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ENV } from 'varlock/env';
 import { AssetsModule } from './assets/assets.module';
 import { BooksModule } from './books/books.module';
+import { ChaptersModule } from './chapters/chapters.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { FactsModule } from './facts/facts.module';
@@ -21,6 +22,7 @@ import { SupportModule } from './support/support.module';
     DbModule,
     HealthModule,
     BooksModule,
+    ChaptersModule,
     InterviewModule,
     FactsModule,
     OutlineModule,

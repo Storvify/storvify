@@ -46,10 +46,9 @@ login / opret konto
   direkte til `/books/create`, så man aldrig lander på et overblik med 0 bøger
   og 0 kapitler. Det gælder både lige efter `/welcome` og ved et senere login.
 - **`/books/:id/facts`** er trinnet `facts` (designet "Tjek fakta"): "Har vi
-  forstået det rigtigt?". Mens AI'en læser, står der "Vi læser dine svar", og
-  bogens emner glider som kort ind i en bog, der skrives (ingen procent, vi
-  ved ikke, hvor langt modellen er; stille ved reduceret bevægelse). Siden
-  spørger igen hvert 3. sekund. Derefter retter og godkender brugeren
+  forstået det rigtigt?". Mens AI'en læser, står der "Vi læser dine svar"
+  på den fælles venteside (se **Ventesider og bund** nedenfor). Siden spørger
+  igen hvert 3. sekund. Derefter retter og godkender brugeren
   ("Det passer"). På desktop står de markerede fakta i et kort til venstre
   og resten i et gitter til højre. Citater vises kun, hvis de er markeret:
   der er intet at rette i dem, og koden har tjekket, at de står ordret. Tilbage-linket på fakta og disposition går
@@ -59,16 +58,65 @@ login / opret konto
   står på minder-siden, når minimum er nået.
 - **`/books/:id/outline`** er trinnet `outline`: "Vælg bogens form". Det
   starter af sig selv, når fakta er godkendt. Mens AI'en foreslår, står der
-  "Vi finder bogens form". Brugeren vælger ét af 2-3 forslag.
+  "Vi finder bogens form" på den fælles venteside. Brugeren vælger ét af 2-3
+  forslag: på mobil bladrer man mellem dem til siden (det forslag, man står
+  på, er det valgte, og prikkerne viser 1 af 3), på desktop står de side om
+  side. Et kort viser stilen, titlen, én sætning og kapitlernes titler;
+  "Se, hvad kapitlerne handler om" folder resuméerne ud på alle kort.
+- **`/books/:id/review`** er trinnet `review` (designet "Læs og godkend"):
+  "Læs din bog". Bogen kommer dertil, så snart alle kapitler er skrevet og
+  har været gennem kodetjekket (`book_writings.status = written`). Kapitlerne
+  står som kort med nummer, titel og sidetal (ca. 250 ord pr. side), og
+  "Læs" åbner kapitlet på `/books/:id/review/:nr` med forrige og næste
+  kapitel. Hvilke kapitler der er læst, gemmes i browseren på enheden.
+  "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
+  `locked_at` på alle kapitler), og bogen går til trinnet `voice`. Bogen er
+  ikke færdig uden lyd, så den står på "Oplæsning", til oplæsningen er
+  bygget. Rejsen på storyflowet viser knappen "Læs bogen" ved trinnet.
+  "Bed om en ændring" fra designet er ikke bygget.
+- **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
+  omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås først, når
+  bogen har lyd og er klar. Afspilleren, "Giv bogen som gave" og "Del videre
+  med familien" fra designet kommer med oplæsningen og gaverne.
+- **`/books/:id/answers`** er gennemgangen af svarene (designet "Gennemgå
+  dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",
+  de første linjer af teksten og "Se og ret". Storyflowet linker til den med
+  "Se dine svar", når der er svar. `/books/:id/answers/:emne` (I7) viser
+  emnets svar med ét felt pr. svar, "Fortæl mere" og "Skriv mere i stedet",
+  som åbner interviewet på emnet (`?topic=` og `?mode=text`), og "Gem
+  ændringer" (`PATCH /books/:id/interview/answers/:svarId`). Svarene kan kun
+  rettes, mens bogen er i interviewet; derefter vises de uden felter, fordi
+  fakta bygger på dem. Et lydsvar, der stadig skrives ned, står som "Skrives
+  ned …", og siden spørger igen hvert 5. sekund.
+- **Ventesider og bund** (`components/flow.tsx`). Fakta og disposition deler
+  ramme (`FlowPage`), bund (`FlowFooter`) og venteside (`Waiting`). Ventesiden
+  viser kort, der glider ind i en bog, i en scene, der skalerer med skærmen
+  (cqw), og en linje med tre trin. Ét AI-kald kan ikke måles undervejs, så
+  linjen er et skøn: den følger den typiske varighed fra `startedAt` (fakta
+  90 sek., disposition 60 sek.), standser ved ca. 90 % og når først mål, når
+  siden selv skifter. Skrivningen måles derimod rigtigt: storyflowet viser
+  "Vi skriver kapitel 3 af 6" under trinnet "Bogen bliver til" og henter
+  bogen igen hvert 5. sekund. Bunden er ens: på mobil knappen i fuld bredde
+  med noten under, på desktop noten i midten og knappen til højre.
+  Interviewets og mindernes bund er optagepanelet og følger ikke den.
+  Tilbage-linket står fast øverst i en bjælke med sidens baggrund
+  (`FlowBackBar`) på fakta, disposition og storyflowet, så man kan komme ud
+  fra bunden af en lang side.
+- **Bogkortet** viser efter interviewet bogens trin under titlen ("Fakta",
+  "Disposition", "Bogen bliver til") i stedet for sidste samtale. Fra kortets
+  ⋯-menu kan skaberen omdøbe bogen (`PATCH /books/:id`) i en dialog som
+  slet-dialogen. Titlen er skabelonens navn, indtil den omdøbes.
 - **`/books/:id`** er indgangen til en bog. Den sender til siden for bogens
   aktuelle trin (`apps/app/src/lib/stages.ts`). Biblioteket, opsætningen,
   storyflowet og interviewet sender dertil, når man står det forkerte sted.
   Kender appen ikke trinnet, beder den om en opdatering.
 - **Storyflowet** (`/books/:id/story`, designet "Din historie") viser
-  bogtypen, hvor mange emner der er fortalt, antal svar og emnelisten fra
-  skabelonen (`GET /books/:id/story`). Bogens rejse tegnes fra `book.flow`. Indtil interviewet bygges, er alle emner
-  `todo`. En bog åbnes altid det rigtige sted: opsætningen, hvis den ikke er
-  færdig, ellers storyflowet.
+  bogens titel med bogtypen som overlinje, hvor mange emner der er fortalt,
+  antal svar og emnelisten fra skabelonen (`GET /books/:id/story`). Under
+  interviewet står det næste emne (det første uden svar) i kortet og er
+  markeret "Næste" i listen. Bogens rejse tegnes fra `book.flow`. Indtil
+  interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
+  sted: opsætningen, hvis den ikke er færdig, ellers storyflowet.
 
 - **Mini-guiden** åbner oven på interviewet, første gang man skal fortælle med
   stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (sådan

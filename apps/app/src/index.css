@@ -244,3 +244,28 @@ html {
     transform: none;
   }
 }
+
+/* Det aktuelle trin på ventesiden pulserer blidt. */
+@keyframes sv-now-pulse {
+  from {
+    transform: scale(0.8);
+  }
+  to {
+    transform: scale(1.2);
+  }
+}
+.sv-now {
+  animation: sv-now-pulse 1.2s ease-in-out infinite alternate;
+}
+/* Forslagene bladres til siden uden synlig scrollbar. */
+.sv-slides {
+  scrollbar-width: none;
+}
+.sv-slides::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-now {
+    animation: none;
+  }
+}

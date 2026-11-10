@@ -3,7 +3,7 @@ import { useBooks } from '@storvify/api-client';
 import { BOOK_STAGES, type Book, type BookStatus } from '@storvify/shared';
 import { Link, Navigate, useOutletContext } from 'react-router';
 import { BookMenu } from '../components/book-menu';
-import { CheckIcon, GiftIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
+import { BookOpenIcon, CheckIcon, GiftIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { initials, useDisplayName } from '../lib/user';
 
@@ -40,11 +40,21 @@ function formatDuration(seconds: number, t: T): string {
 // Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
 function cardSubtitle(book: Book, t: T, locale: string): string {
   if (inProgress.includes(book.status)) {
+    // Efter interviewet siger kortet, hvilket trin bogen er på.
+    const { stage } = book.progress;
+    if (stage !== 'setup' && stage !== 'interview' && stage !== 'memories') {
+      return t(`progress.stage.${stage}`);
+    }
     return book.lastAnswerAt
       ? t('books.lastConversation', { when: sinceDays(book.lastAnswerAt, locale) })
       : t('books.firstConversation');
   }
-  if (book.status === 'ready') return t('books.bookAndAudio', { total: book.chapters.total });
+  // Uden lyd er bogen kun en bog, indtil oplæsningen er bygget.
+  if (book.status === 'ready') {
+    return t(book.audioSeconds > 0 ? 'books.bookAndAudio' : 'books.bookOnly', {
+      total: book.chapters.total,
+    });
+  }
   return t(`status.${book.status}`);
 }
 
@@ -60,6 +70,15 @@ function CornerBadge({ book }: { book: Book }) {
   // Varigheden er bredere end "4 af 8", så lyt-knappen er strammere på mobil
   // for at holde afstand til ⋯-knappen. Af samme grund følger badgens tekst
   // ikke tekststørrelsen på mobil (text-[13px]), hvor kortet er fast i bredden.
+  // Uden lyd åbner hjørnet bogen til læsning, indtil oplæsningen er bygget.
+  if (book.status === 'ready' && book.audioSeconds === 0) {
+    return (
+      <Link to={`/books/${book.id}/read`} aria-label={t('books.read', { title: book.title })} className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+        <BookOpenIcon className="size-3.5 md:size-4" />
+        {t('books.readBadge')}
+      </Link>
+    );
+  }
   if (book.status === 'ready') {
     const duration = formatDuration(book.audioSeconds, t);
     return (
@@ -156,7 +175,7 @@ export function Library() {
       {current && (
         <section
           aria-labelledby="fortsaet"
-          className="grid gap-4 rounded-box bg-primary p-5 text-primary-content md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] md:gap-x-10 md:gap-y-5 md:px-10 md:py-8"
+          className="grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8"
         >
           <div className="flex flex-col gap-3 md:gap-4">
             <span className="sv-eyebrow">{t('continue.eyebrow')}</span>
@@ -171,7 +190,7 @@ export function Library() {
                   : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 md:max-w-lg">
               <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
                 <span>
                   {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
@@ -185,28 +204,6 @@ export function Library() {
                 aria-label={t('progress.label')}
               />
             </div>
-          </div>
-          {/* Kun fra md: på mobil fylder den for meget, og knappen nedenfor gør det samme. */}
-          <div className="relative hidden items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:flex md:min-h-36">
-            <svg
-              viewBox="0 0 520 260"
-              preserveAspectRatio="none"
-              fill="none"
-              strokeLinecap="round"
-              aria-hidden
-              className="absolute inset-0 size-full"
-            >
-              <path d="M0 130 C 60 70, 110 70, 170 130 S 280 190, 340 130 S 450 70, 520 130" stroke="#FCE7E2" strokeOpacity="0.55" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-              <path d="M0 130 C 50 100, 100 160, 160 130 S 270 80, 330 130 S 440 170, 520 130" stroke="#FF665E" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-              <path d="M0 130 C 70 160, 120 90, 190 130 S 300 170, 360 130 S 460 95, 520 130" stroke="#18D8B6" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <Link
-              to={bookLink(current)}
-              aria-label={t('continue.record')}
-              className="relative box-content flex size-14 items-center justify-center rounded-full border-[6px] border-primary bg-accent text-accent-content md:size-20 md:border-8"
-            >
-              <MicIcon className="size-6 md:size-8" />
-            </Link>
           </div>
           <div className="flex">
             <Link
@@ -237,8 +234,8 @@ export function Library() {
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
                   >
-                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen. */}
-                    <span className="sv-display text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
+                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen og klippes efter fem linjer. */}
+                    <span className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
                     <span className="flex gap-[3px]" aria-hidden>
                       {cover.dots.map((dot) => (
                         <span key={dot} className={`size-[5px] rounded-full md:size-1.5 ${dot}`} />

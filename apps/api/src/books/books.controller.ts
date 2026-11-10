@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -13,6 +14,7 @@ import {
 import {
   CreateBookSchema,
   LocaleSchema,
+  RenameBookSchema,
   SaveSetupStepSchema,
   type Book,
   type BookSetup,
@@ -20,6 +22,7 @@ import {
   type BookStory,
   type CreateBook,
   type Locale,
+  type RenameBook,
   type SaveSetupStep,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
@@ -79,6 +82,15 @@ export class BooksController {
     @Body(new ZodValidationPipe(SaveSetupStepSchema)) input: SaveSetupStep,
   ): Promise<Book> {
     return this.books.saveSetupStep(userId, id, input);
+  }
+
+  @Patch(':id')
+  rename(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(RenameBookSchema)) input: RenameBook,
+  ): Promise<Book> {
+    return this.books.rename(userId, id, input);
   }
 
   @Delete(':id')

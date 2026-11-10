@@ -2,7 +2,6 @@ import { PlaceholderPage } from './placeholder-page';
 
 const titles = {
   editor: 'book.editor',
-  reader: 'book.reader',
   player: 'book.player',
 } as const;
 

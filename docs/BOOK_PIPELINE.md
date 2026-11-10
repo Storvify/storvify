@@ -215,6 +215,9 @@ afgør det ikke i én helhedsvurdering. `completeness` = andel dækkede emner.
 
 Navne staves ofte forkert i transskriptionen. Vi retter ikke i den, men samler
 navne, steder og årstal i en liste i fase 2, som brugeren retter én gang.
+Brugeren kan dog selv rette teksten i et svar på `/books/:id/answers/:emne`,
+mens bogen er i interviewet (`docs/STORY_FLOW.md`). Rettelsen overskriver
+`content`; den oprindelige transskription gemmes ikke ved siden af.
 
 ## Fortæl frit i pipelinen (plan)
 
@@ -380,7 +383,9 @@ af sig selv, når dispositionen er valgt, og kan startes igen med
 `book_chapters` med afsnit og fundene fra kodetjekket. Afvigelse fra planen:
 hvert kapitel får de forrige kapitler i fuld længde i stedet for et resumé
 fra Haiku, fordi 10-20 sider er kort nok, og det giver bedre sammenhæng.
-Kunden ser ikke teksten endnu: den venter på 5b-d, 6 og kvalitetskøen.
+Kunden læser teksten, så snart kodetjekket er kørt (`/books/:id/review`, se
+"Gennemlæsning og lås"). 5b-d, 6 og kvalitetskøen er ikke bygget, så indtil
+da står kodetjekket alene mellem Opus og kunden.
 
 **4a. Skrivebrief (Opus, én gang pr. bog).** Ud fra story bible og alle
 svar: fortællerens stemme (typiske ord og vendinger, sætningslængde, humor),
@@ -428,7 +433,9 @@ afsnit går gennem 5a-b igen.
 **Gennemlæsning og lås.** Brugeren læser bogen og kan bede om ændringer
 ("gør kapitel 3 kortere"): Jev vælger handling og afsnit, Opus udfører, 5a-b
 kører på det ændrede. Brugeren godkender, og teksten låses (`locked_at`).
-Først derefter laves lyd.
+Først derefter laves lyd. Bygget: læsningen og låsen (`GET /books/:id/chapters`
+og `POST /books/:id/chapters/approve`, siden i `docs/STORY_FLOW.md`). Ønsker
+om ændringer er ikke bygget.
 
 ### Hvem gør hvad
 

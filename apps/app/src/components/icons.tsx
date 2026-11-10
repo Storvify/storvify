@@ -17,6 +17,7 @@ import {
   LuHeart,
   LuInfo,
   LuLaugh,
+  LuLock,
   LuLogOut,
   LuMail,
   LuMeh,
@@ -77,6 +78,7 @@ export const PencilIcon = lucide(LuPencil);
 export const MessageIcon = lucide(LuMessageCircle);
 export const DownloadIcon = lucide(LuDownload);
 export const TrashIcon = lucide(LuTrash2);
+export const LockIcon = lucide(LuLock);
 export const ShieldIcon = lucide(LuShield);
 export const SendIcon = lucide(LuSend);
 export const InfoIcon = lucide(LuInfo);
