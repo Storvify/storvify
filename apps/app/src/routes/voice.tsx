@@ -250,7 +250,7 @@ function Record({ book, onBack }: { book: Book; onBack: () => void }) {
           <RecordingPanel
             analyser={recorder.analyser}
             time={formatTime(recorder.seconds)}
-            onStop={recorder.stop}
+            onStop={() => recorder.stop()}
           />
         )}
 

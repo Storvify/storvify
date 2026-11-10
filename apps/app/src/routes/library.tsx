@@ -138,13 +138,71 @@ function CornerBadge({ book }: { book: Book }) {
   );
 }
 
+// Gavebanneret afhænger ikke af bøgerne, så det står der også, mens de hentes.
+function GiftBanner() {
+  const { t } = useI18n();
+  return (
+    <section
+      aria-labelledby="gave"
+      className="flex flex-col gap-4 rounded-box bg-base-200 p-6 md:-mx-6 md:-mb-16 md:mt-auto md:flex-row md:items-center md:gap-10 md:rounded-none md:px-6 md:py-14 lg:-mx-12 lg:px-12 xl:-mx-24 xl:px-24"
+    >
+      <div className="flex max-w-[640px] flex-col gap-1 md:gap-1.5">
+        <h2 id="gave" className="text-21 font-bold leading-tight md:text-26">
+          {t('gift.title')}
+        </h2>
+        <p className="sv-muted text-base md:text-lg">{t('gift.text')}</p>
+      </div>
+      <Link to="/gifts" className="btn btn-secondary h-auto min-h-[52px] shrink-0 px-7 text-17 font-bold md:ml-auto md:min-h-14">
+        <GiftIcon className="size-5" />
+        {t('gift.button')}
+      </Link>
+    </section>
+  );
+}
+
+// Skelettet følger overblikkets layout (hilsen, fortsæt-kort, bogkort), så siden ikke hopper, når bøgerne kommer.
+function LibrarySkeleton() {
+  const { t } = useI18n();
+  return (
+    <div aria-busy className="flex flex-1 flex-col gap-7 md:gap-10">
+      <span className="sr-only" role="status">{t('library.loading')}</span>
+      <section aria-hidden className="flex items-center gap-4">
+        <div className="skeleton hidden size-14 shrink-0 rounded-full md:block" />
+        <div className="flex flex-col gap-2.5">
+          <div className="skeleton h-8 w-56 md:h-10 md:w-80" />
+          <div className="skeleton h-4 w-48 md:w-64" />
+        </div>
+      </section>
+      <div aria-hidden className="skeleton h-[248px] rounded-box md:h-[236px]" />
+      <section aria-hidden className="flex flex-col gap-[18px] md:gap-6">
+        <div className="flex items-baseline justify-between">
+          <div className="skeleton h-7 w-28 md:h-8" />
+          <div className="skeleton h-4 w-16" />
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`flex flex-col gap-2.5 md:gap-4 ${i === 3 ? 'max-lg:hidden' : ''} ${i === 2 ? 'max-md:hidden' : ''}`}>
+              <div className="skeleton h-[224px] rounded-[20px] md:h-[288px] md:rounded-box" />
+              <div className="flex flex-col gap-1.5">
+                <div className="skeleton h-5 w-3/4" />
+                <div className="skeleton h-4 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      <GiftBanner />
+    </div>
+  );
+}
+
 export function Library() {
   const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
   const { data: books, isPending, error } = useBooks();
   const name = useDisplayName(session.user);
 
-  if (isPending) return <p className="sv-muted">{t('library.loading')}</p>;
+  if (isPending) return <LibrarySkeleton />;
   if (error) return <p>{t('library.error')}</p>;
   // Uden bøger er overblikket tomt (0 bøger, 0 kapitler), så man går direkte i gang med den første.
   if (books.length === 0) return <Navigate to="/books/create" replace />;
@@ -295,21 +353,7 @@ export function Library() {
         </div>
       </section>
 
-      <section
-        aria-labelledby="gave"
-        className="flex flex-col gap-4 rounded-box bg-base-200 p-6 md:-mx-6 md:-mb-16 md:mt-auto md:flex-row md:items-center md:gap-10 md:rounded-none md:px-6 md:py-14 lg:-mx-12 lg:px-12 xl:-mx-24 xl:px-24"
-      >
-        <div className="flex max-w-[640px] flex-col gap-1 md:gap-1.5">
-          <h2 id="gave" className="text-21 font-bold leading-tight md:text-26">
-            {t('gift.title')}
-          </h2>
-          <p className="sv-muted text-base md:text-lg">{t('gift.text')}</p>
-        </div>
-        <Link to="/gifts" className="btn btn-secondary h-auto min-h-[52px] shrink-0 px-7 text-17 font-bold md:ml-auto md:min-h-14">
-          <GiftIcon className="size-5" />
-          {t('gift.button')}
-        </Link>
-      </section>
+      <GiftBanner />
     </div>
   );
 }

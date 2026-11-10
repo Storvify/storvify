@@ -178,7 +178,7 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
             <RecordingPanel
               analyser={recorder.analyser}
               time={formatTime(recorder.seconds)}
-              onStop={recorder.stop}
+              onStop={() => recorder.stop()}
             />
           )}
 

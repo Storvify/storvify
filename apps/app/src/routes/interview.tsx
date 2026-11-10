@@ -1,20 +1,29 @@
-import { useBook, useBookStory, useSaveAudioAnswer, useSaveTextAnswer } from '@storvify/api-client';
+import {
+  useBook,
+  useBookStory,
+  useSaveAudioAnswer,
+  useSaveTextAnswer,
+  useStartFacts,
+} from '@storvify/api-client';
 import type { BookStory } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router';
-import { CheckIcon, HelpIcon, MicIcon, XIcon } from '../components/icons';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { FormError } from '../components/auth-shell';
+import { FLOW_WIDTH } from '../components/flow';
+import { CheckIcon, HelpIcon, KeyboardIcon, MicIcon, XIcon } from '../components/icons';
 import { guideSeen, InterviewGuide } from '../components/interview-guide';
-import { RecordingPanel } from '../components/recording-panel';
+import { RecordingCard } from '../components/recording-card';
 import { useI18n } from '../i18n/i18n';
-import { useRecorder } from '../lib/use-recorder';
+import { useRecorder, type Recording } from '../lib/use-recorder';
 
-// Interviewet i fuld skærm uden header, ligesom opsætningen (docs/STORY_FLOW.md).
-// Ét emne ad gangen: spørgsmålet stort, optageknappen fast nederst og "Skriv i
-// stedet" som andet valg. Under spørgsmålet står emnets ledende spørgsmål som
-// en tjekliste, man selv sætter flueben i, så man ikke går i stå. Første gang åbner mini-guiden oven på skærmen,
-// og hjælpeknappen øverst åbner den igen. "Gem svar" sender lyden eller teksten
-// til api'en og går videre til næste emne. Spørgsmålet er stadig bygget af
-// emnets titel; transskription og AI-spørgsmål kommer i de næste faser.
+// Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
+// Start/StoryFlow, I2-I5). Ét emne ad gangen: spørgsmålet stort, emnets ledende
+// spørgsmål som en tjekliste og mikrofonen fast i bunden, med "Skriv i stedet"
+// som andet valg for dette spørgsmål. Under optagelsen viser et mørkt kort tid
+// og bølge; på pause vælger man forfra, fortsæt eller færdig, og "Færdig med
+// svaret" gemmer og går videre. Første gang åbner mini-guiden oven på skærmen,
+// og hjælpeknappen øverst åbner den igen. Designets I4 (ret det skrevne lige
+// efter optagelsen) venter på transskriptionen og er ikke bygget.
 export function Interview() {
   const { id = '' } = useParams();
   const { locale } = useI18n();
@@ -80,9 +89,11 @@ function InterviewScreen({
     saveAudio.reset();
     saveText.reset();
   }
+  // Næste spørgsmål starter igen med mikrofonen.
   function next() {
     reset();
     setChecked([]);
+    setMode('voice');
     setIndex((i) => i + 1);
   }
   function save() {
@@ -90,223 +101,275 @@ function InterviewScreen({
     if (mode === 'text') {
       saveText.mutate({ topicKey: topic.key, text }, { onSuccess: next });
     } else if (recorder.recording) {
-      const { blob, durationMs } = recorder.recording;
-      saveAudio.mutate(
-        { input: { topicKey: topic.key, durationMs }, audio: blob },
-        { onSuccess: next },
-      );
+      saveRecording(recorder.recording);
     }
+  }
+  function saveRecording({ blob, durationMs }: Recording) {
+    if (!topic) return;
+    saveAudio.mutate({ input: { topicKey: topic.key, durationMs }, audio: blob }, { onSuccess: next });
   }
   function switchMode(next: Mode) {
     reset();
     setMode(next);
   }
 
+  const done = topics.filter((item) => item.status === 'done').length;
+
   return (
-    <div className="min-h-dvh">
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 sm:px-8">
-        {/* Headeren står fast øverst, så "Gem og luk" altid kan nås. */}
-        <div className="sticky top-0 z-20 -mx-4 flex items-center bg-base-100 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:-mx-8 sm:px-8 gap-3">
+    <div className="flex min-h-dvh flex-col">
+      {/* Headeren står fast øverst, så "Gem og luk" altid kan nås. */}
+      <header className="sticky top-0 z-20 bg-base-100 pt-[env(safe-area-inset-top)]">
+        <div className={`mx-auto flex h-16 items-center gap-3 px-4 sm:px-8 lg:px-12 ${FLOW_WIDTH}`}>
           <Link
             to={`/books/${id}/story`}
+            aria-label={t('interview.close')}
             className="btn btn-ghost -ml-3 gap-1.5 px-3 text-[15px] font-medium"
           >
             <XIcon className="size-5" />
-            {t('interview.close')}
+            <span className="max-sm:hidden">{t('interview.close')}</span>
           </Link>
-          <div className="flex flex-1 gap-1.5" aria-hidden>
-            {topics.map((item, i) => (
-              <span
-                key={item.key}
-                className={
-                  i < index || item.status === 'done'
-                    ? 'h-1 flex-1 rounded-full bg-primary transition-colors duration-300'
-                    : i === index
-                      ? 'h-1 flex-1 rounded-full bg-primary/40 transition-colors duration-300'
-                      : 'h-1 flex-1 rounded-full bg-base-300 transition-colors duration-300'
-                }
-              />
-            ))}
+          <div className="flex flex-1 justify-center">
+            {topic && (
+              <span className="rounded-full border border-base-300 bg-base-200 px-4 py-1.5 text-[15px] font-medium">
+                <span className="max-sm:hidden">{topic.title} · </span>
+                {t(
+                  'interview.topic',
+                  { current: index + 1, total: topics.length },
+                )}
+              </span>
+            )}
           </div>
           <button
             type="button"
             onClick={() => setParams({ guide: '1' }, { replace: true })}
             aria-label={t('interview.howItWorks')}
             title={t('interview.howItWorks')}
-            className="btn btn-ghost btn-circle -mr-2 sv-muted"
+            className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted"
           >
-            <HelpIcon className="size-6" />
+            <HelpIcon className="size-5" />
           </button>
         </div>
+      </header>
 
+      <main className={`mx-auto flex w-full flex-1 flex-col px-4 sm:px-8 lg:px-12 ${FLOW_WIDTH}`}>
         {topic ? (
-          <section key={topic.key} className="sv-step-in mt-10 flex flex-1 flex-col lg:mt-16">
-            <p className="text-[15px] sv-muted">
-              {t('interview.topic', { current: index + 1, total: topics.length })} · {topic.title}
-            </p>
-            <h1 className="sv-display mt-2 text-[32px] leading-tight lg:text-5xl">
+          <section key={topic.key} className="sv-step-in mt-8 flex flex-col lg:mt-14">
+            <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
               {t('interview.question', { topic: lowerFirst(topic.title) })}
             </h1>
-            <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('interview.lead')}</p>
 
             {topic.prompts.length > 0 && (
-              <div className="mt-6 rounded-box bg-base-200 p-5">
-                <p className="text-[15px] font-medium">{t('interview.promptsTitle')}</p>
-                <ul className="mt-3 flex flex-col gap-3">
-                  {topic.prompts.map((prompt, i) => (
-                    <li key={prompt}>
-                      <label className="flex cursor-pointer items-start gap-3 text-[17px] leading-snug">
-                        <input
-                          type="checkbox"
-                          checked={checked.includes(i)}
-                          onChange={(event) =>
-                            setChecked((current) =>
-                              event.target.checked
-                                ? [...current, i]
-                                : current.filter((item) => item !== i),
-                            )
-                          }
-                          className="checkbox checkbox-primary checkbox-sm mt-0.5"
-                        />
-                        <span className={checked.includes(i) ? 'sv-muted line-through' : undefined}>
-                          {prompt}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {mode === 'text' && (
-              <fieldset className="fieldset mt-8">
-                <label className="label text-[15px]" htmlFor="answer">
-                  {t('interview.answerLabel')}
-                </label>
-                <textarea
-                  id="answer"
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  placeholder={t('interview.answerPlaceholder')}
-                  className="textarea h-48 w-full text-[17px] leading-relaxed"
-                />
+              <fieldset className="mt-8 flex flex-col gap-4 lg:mt-10">
+                <legend className="sv-eyebrow mb-4">{t('interview.promptsTitle')}</legend>
+                {topic.prompts.map((prompt, i) => (
+                  <label
+                    key={prompt}
+                    className="flex cursor-pointer items-start gap-3.5 text-[19px] leading-snug"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked.includes(i)}
+                      onChange={(event) =>
+                        setChecked((current) =>
+                          event.target.checked
+                            ? [...current, i]
+                            : current.filter((item) => item !== i),
+                        )
+                      }
+                      className="checkbox checkbox-primary mt-0.5"
+                    />
+                    {prompt}
+                  </label>
+                ))}
               </fieldset>
             )}
           </section>
         ) : (
-          <section className="sv-step-in mt-16 flex flex-1 flex-col items-center text-center">
-            <span className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-content">
-              <CheckIcon className="size-8" />
-            </span>
-            <h1 className="sv-display mt-6 text-[32px] leading-tight">{t('interview.done')}</h1>
-            <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('interview.doneLead')}</p>
-          </section>
+          <Finished id={id} topics={done} total={topics.length} answers={answerCount} />
         )}
-
-        {/* Handlingerne står fast nederst, så de kan nås, uanset hvor langt svaret er.
-            Under optagelsen viser feltet bølgen på samme cremefarvede bund. */}
-        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
-          {(recorder.error || saveFailed) && (
-            <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
-              {t(
-                saveFailed
-                  ? 'interview.saveError'
-                  : recorder.error === 'denied'
-                    ? 'interview.micDenied'
-                    : 'interview.micFailed',
-              )}
-            </div>
-          )}
-
-          {!topic && (
-            <Link
-              to={`/books/${id}/story`}
-              className="btn btn-primary btn-lg w-full text-lg font-medium"
-            >
-              {t('interview.toStory')}
-            </Link>
-          )}
-
-          {topic && mode === 'voice' && recording === 'recording' && (
-            <RecordingPanel
-              analyser={recorder.analyser}
-              time={formatTime(seconds)}
-              onStop={recorder.stop}
-            />
-          )}
-
-          {topic && mode === 'voice' && recording === 'idle' && (
-            <>
-              <p className="flex h-6 items-center text-[15px] sv-muted">{t('interview.record')}</p>
-              <button
-                type="button"
-                onClick={() => void recorder.start()}
-                aria-label={t('interview.record')}
-                className="btn btn-primary btn-circle size-20"
-              >
-                <MicIcon className="size-8" />
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('text')}
-                className="btn btn-ghost w-full text-base font-medium"
-              >
-                {t('interview.writeInstead')}
-              </button>
-            </>
-          )}
-
-          {topic && mode === 'voice' && recording === 'recorded' && (
-            <>
-              <p className="text-[15px]" aria-live="polite">
-                {t('interview.recorded')}{' '}
-                <span className="tabular-nums sv-muted">{formatTime(seconds)}</span>
-              </p>
-              <button
-                type="button"
-                onClick={save}
-                disabled={saving}
-                className="btn btn-primary btn-lg w-full text-lg font-medium"
-              >
-                {saving && <span className="loading loading-spinner loading-sm" />}
-                {t(saving ? 'interview.saving' : 'interview.save')}
-              </button>
-              <button
-                type="button"
-                onClick={reset}
-                disabled={saving}
-                className="btn btn-ghost w-full text-base font-medium"
-              >
-                {t('interview.redo')}
-              </button>
-            </>
-          )}
-
-          {topic && mode === 'text' && (
-            <>
-              <button
-                type="button"
-                onClick={save}
-                disabled={!text.trim() || saving}
-                className="btn btn-primary btn-lg w-full text-lg font-medium"
-              >
-                {saving && <span className="loading loading-spinner loading-sm" />}
-                {t(saving ? 'interview.saving' : 'interview.save')}
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('voice')}
-                disabled={saving}
-                className="btn btn-ghost w-full text-base font-medium"
-              >
-                {t('interview.speakInstead')}
-              </button>
-            </>
-          )}
-        </div>
       </main>
+
+      {/* Handlingerne står fast nederst på en sandfarvet bund, så de kan nås,
+          uanset hvor langt svaret er. */}
+      {topic && (
+        <div className="sticky bottom-0 mt-10 border-t border-base-300 bg-base-200 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className={`mx-auto flex flex-col items-center gap-3 px-4 pt-5 sm:px-8 lg:px-12 ${FLOW_WIDTH}`}>
+            {(recorder.error || saveFailed) && (
+              <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+                {t(
+                  saveFailed
+                    ? 'interview.saveError'
+                    : recorder.error === 'denied'
+                      ? 'interview.micDenied'
+                      : 'interview.micFailed',
+                )}
+              </div>
+            )}
+
+            {mode === 'voice' && (recording === 'recording' || recording === 'paused') && (
+              <RecordingCard
+                analyser={recorder.analyser}
+                time={formatTime(seconds)}
+                paused={recording === 'paused'}
+                onPause={recorder.pause}
+                onResume={recorder.resume}
+                onRestart={recorder.discard}
+                // "Færdig med svaret" stopper optagelsen og gemmer lyden, når den er klar.
+                onFinish={() => recorder.stop(saveRecording)}
+              />
+            )}
+
+            {mode === 'voice' && recording === 'idle' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void recorder.start()}
+                  aria-label={t('interview.record')}
+                  className="btn btn-accent btn-circle size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
+                >
+                  <MicIcon className="size-10" />
+                </button>
+                <p className="text-[19px] font-medium">{t('interview.record')}</p>
+                <button
+                  type="button"
+                  onClick={() => switchMode('text')}
+                  className="btn btn-ghost gap-2 text-base font-medium sv-muted"
+                >
+                  <KeyboardIcon className="size-5" />
+                  {t('interview.writeInstead')}
+                </button>
+              </>
+            )}
+
+            {/* Lyden gemmes af sig selv efter "Færdig med svaret". Fejler det,
+                kan man prøve igen eller optage forfra. */}
+            {mode === 'voice' && recording === 'recorded' && (
+              <div className="flex w-full flex-col items-center gap-3 py-2" aria-live="polite">
+                {saving ? (
+                  <p className="flex items-center gap-2 text-[17px]">
+                    <span className="loading loading-spinner loading-sm" />
+                    {t('interview.saving')}
+                  </p>
+                ) : (
+                  <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={reset}
+                      className="btn btn-ghost btn-lg text-base font-medium"
+                    >
+                      {t('interview.redo')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={save}
+                      className="btn btn-primary btn-lg rounded-full px-10 text-lg font-medium"
+                    >
+                      {t('interview.save')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {mode === 'text' && (
+              <div className="flex w-full flex-col gap-3">
+                <label className="text-[15px] font-bold" htmlFor="answer">
+                  {t('interview.answerLabel')}
+                </label>
+                <textarea
+                  id="answer"
+                  rows={5}
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                  placeholder={t('interview.answerPlaceholder')}
+                  className="textarea w-full rounded-xl border-2 border-primary bg-base-100 px-4 py-3 text-[17px] leading-relaxed"
+                />
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('voice')}
+                    disabled={saving}
+                    className="btn btn-ghost btn-lg gap-3 rounded-full pl-1.5 text-base font-medium"
+                  >
+                    <span className="flex size-10 items-center justify-center rounded-full bg-accent text-accent-content">
+                      <MicIcon className="size-5" />
+                    </span>
+                    {t('interview.speakInstead')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={save}
+                    disabled={!text.trim() || saving}
+                    className="btn btn-primary btn-lg h-[52px] rounded-full px-10 text-lg font-medium"
+                  >
+                    {saving && <span className="loading loading-spinner loading-sm" />}
+                    {t(saving ? 'interview.saving' : 'interview.save')}
+                  </button>
+                </div>
+                <p className="text-sm sv-muted">{t('interview.textOnlyNote')}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       <InterviewGuide />
     </div>
+  );
+}
+
+// Alle emner er fortalt (designet I5): man kan gå svarene igennem først eller
+// samle bogen med det samme.
+function Finished({
+  id,
+  topics,
+  total,
+  answers,
+}: {
+  id: string;
+  topics: number;
+  total: number;
+  answers: number;
+}) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const start = useStartFacts(id);
+  return (
+    <section className="sv-step-in mx-auto mt-14 flex w-full max-w-2xl flex-col items-center pb-16 text-center lg:mt-20">
+      <span className="flex size-20 items-center justify-center rounded-full bg-primary text-primary-content">
+        <CheckIcon className="size-10" />
+      </span>
+      <h1 className="sv-display mt-7 text-[32px] leading-tight lg:text-5xl">{t('interview.done')}</h1>
+      <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">
+        {t('interview.doneLead', { topics, total })}
+      </p>
+      <p className="mt-1 text-[15px] sv-muted">{t('interview.doneStats', { topics, answers })}</p>
+      <div className="mt-10 flex w-full flex-col items-center gap-5 rounded-3xl border border-base-300 bg-base-200 p-6 sm:p-8">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[19px] font-bold">{t('interview.reviewTitle')}</p>
+          <p className="text-[17px] leading-relaxed sv-muted">{t('interview.reviewLead')}</p>
+        </div>
+        {start.isError && <FormError>{t('facts.startError')}</FormError>}
+        <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:gap-5">
+          <Link
+            to={`/books/${id}/answers`}
+            className="btn btn-primary btn-lg w-full rounded-full px-10 text-lg font-medium sm:w-auto"
+          >
+            {t('interview.reviewAnswers')}
+          </Link>
+          <button
+            type="button"
+            onClick={() =>
+              start.mutate(undefined, { onSuccess: () => navigate(`/books/${id}/facts`) })
+            }
+            disabled={start.isPending}
+            className="btn btn-ghost btn-lg text-base font-medium"
+          >
+            {start.isPending && <span className="loading loading-spinner loading-sm" />}
+            {t('interview.buildNow')}
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
