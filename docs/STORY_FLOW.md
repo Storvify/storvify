@@ -260,14 +260,15 @@ Regler for procenten:
 - Hvert synligt trin har en vægt, så procenten afspejler tid og arbejde for
   brugeren. Inde i et trin bevæger den sig, når noget kan måles (fx dækkede
   emner i interviewet).
-- Den går aldrig baglæns og bliver først 100, når bogen er klar.
+- Den går aldrig baglæns og bliver først 100, når bogen er lavet (smagsprøven, før købet).
 
 Trinene, deres vægte og hvis tur det er står i `STAGES` i
 `packages/shared/src/flow.ts`, og `bookProgress` udregner procenten ud fra
 vægtene i bogens flow (`resolveFlow`). Opsætningen vejer 5 %. Når den er
 færdig, skifter `stage` til `interview` eller `memories`. Interviewet måles
-ikke endnu, så der er **5 % loftet**. Valget af stemme og smagsprøven vejer 5 %
-hver, så bogen først er 100 %, når den er betalt. Minderne i Fortæl frit måles i
+ikke endnu, så der er **5 % loftet**. Valget af stemme vejer 10 %. Smagsprøven
+vejer 0 %: bogen er 100 %, når den er lavet, men låst, til den er købt
+(besluttet 10. nov. 2026). Biblioteket viser den som "Låst". Minderne i Fortæl frit måles i
 fortalte minutter op til minimum (se **Fortæl frit**).
 
 ## Plan (udkast)
@@ -283,12 +284,12 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Disposition | `outline_review` | 5 % | Din | |
 | Bogen bliver til | `writing` | 15 % | Vores | Kapitler skrevet |
 | Gennemlæsning | `text_review` | 15 % | Din | |
-| Din stemme | `voice_setup` | 5 % | Din | |
-| Smagsprøve og betaling | `awaiting_payment` | 5 % | Din | |
+| Din stemme | `voice_setup` | 10 % | Din | |
+| Smagsprøve og betaling | `awaiting_payment` | 0 % (bogen er lavet, men låst) | Din | |
 | Klar | `ready` | = 100 % | | |
 
-- **Stemmen og smagsprøven er to trin.** `STAGES` har `voice` (5 %) og
-  `sample` (5 %), begge din tur. Oplæsningen af hele bogen sker efter
+- **Stemmen og smagsprøven er to trin.** `STAGES` har `voice` (10 %) og
+  `sample` (0 %), begge din tur. Oplæsningen af hele bogen sker efter
   betalingen og har intet trin endnu (10. nov. 2026).
 - **Mini-guide i stedet for smagsprøve.** Guiden er bygget (se **Forløb**).
   Smagsprøven fra `docs/DOMAIN.md` er ikke en del af flowet nu. Hvordan og om

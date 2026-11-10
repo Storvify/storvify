@@ -79,8 +79,8 @@ describe('fremskridt i skrivningen', () => {
         readAloud,
         paid,
       });
-    expect(chosen('voice', false)).toEqual({ stage: 'sample', percent: 95, actor: 'user' });
-    expect(chosen('text', false)).toEqual({ stage: 'sample', percent: 95, actor: 'user' });
+    expect(chosen('voice', false)).toEqual({ stage: 'sample', percent: 100, actor: 'user' });
+    expect(chosen('text', false)).toEqual({ stage: 'sample', percent: 100, actor: 'user' });
     expect(chosen('voice', true)).toEqual({ stage: 'ready', percent: 100, actor: 'user' });
   });
 });

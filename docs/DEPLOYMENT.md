@@ -92,8 +92,10 @@ og `STRIPE_WEBHOOK_SECRET` ligger i Infisical under både Development og
 Production. Webhooken i Stripe peger på `https://api.storvify.com/stripe/webhook`
 med hændelserne `checkout.session.completed` og
 `checkout.session.async_payment_succeeded`. Lokalt sender `stripe listen
+--events checkout.session.completed,checkout.session.async_payment_succeeded
 --forward-to localhost:4000/stripe/webhook` hændelserne videre og viser sin
-egen `whsec_`, som skal stå i Development.
+egen `whsec_`, som skal stå i Development. CLI'en skal være logget ind på
+Storvify sandbox (`stripe login`).
 
 ### worker
 

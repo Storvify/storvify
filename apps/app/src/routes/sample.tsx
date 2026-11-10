@@ -7,7 +7,6 @@ import {
 } from '@storvify/api-client';
 import type { BookSample, SampleTrack, SampleVoice, SampleWord } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import type { User } from '@supabase/supabase-js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { FormError } from '../components/auth-shell';
@@ -24,8 +23,6 @@ import {
   UsersIcon,
 } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
-import { useSession } from '../lib/use-session';
-import { useDisplayName } from '../lib/user';
 
 // Smagsprøven og købet (designet "Smagsprøve og betaling" i Kundedashboard):
 // omslaget og afspilleren til venstre, teksten læst med og muren til højre.
@@ -33,18 +30,11 @@ import { useDisplayName } from '../lib/user';
 // Stripe (?paid=1), venter siden på webhooken.
 export function Sample() {
   const { id = '' } = useParams();
-  const session = useSession();
-  if (!session) return null;
-  return <SamplePage id={id} user={session.user} />;
-}
-
-function SamplePage({ id, user }: { id: string; user: User }) {
   const { t } = useI18n();
   const [params] = useSearchParams();
   const returned = params.get('paid') === '1';
   const { data: book, isPending, error } = useBook(id);
   const sample = useBookSample(id, { awaitingPayment: returned });
-  const name = useDisplayName(user);
   const queryClient = useQueryClient();
   const paid = sample.data?.paid ?? false;
 
@@ -63,12 +53,11 @@ function SamplePage({ id, user }: { id: string; user: User }) {
         className={`mx-auto flex w-full flex-1 flex-col gap-10 px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${FLOW_WIDTH}`}
       >
         {returned ? (
-          <Thanks id={id} title={book.title} author={name} paid={paid} />
+          <Thanks id={id} title={book.title} paid={paid} />
         ) : (
           <Listen
             id={id}
             title={book.title}
-            author={name}
             locale={book.locale}
             sample={sample.data}
           />
@@ -78,24 +67,23 @@ function SamplePage({ id, user }: { id: string; user: User }) {
   );
 }
 
-function Cover({ title, author }: { title: string; author: string | null }) {
-  const { t } = useI18n();
+// Omslaget er en tegning som på "Bogen er klar", så titlen følger ikke
+// tekststørrelsen. Storvifys S står i hjørnet i stedet for fortælleren, så
+// titlen ikke gentages.
+function Cover({ title }: { title: string }) {
   return (
     <div className="flex h-72 items-center justify-center rounded-3xl bg-base-200 lg:h-[340px]">
-      {/* Omslaget er en tegning som på "Bogen er klar", så titlen følger ikke tekststørrelsen. */}
       <div
         aria-hidden
         className="flex h-[230px] w-[170px] flex-col rounded-[6px_16px_16px_6px] border-l-8 border-black/35 bg-primary px-5 py-6 text-primary-content shadow-[0_18px_40px_-18px_rgba(69,6,42,0.55)] lg:h-[270px] lg:w-[200px]"
       >
-        {author && (
-          <span className="sv-eyebrow text-[11px] text-primary-content/80">
-            {t('ready.by', { name: author.split(/\s+/)[0] ?? author })}
+        <span className="sv-display text-[24px] leading-[1.1] lg:text-[28px]">{title}</span>
+        <span className="mt-auto flex items-end justify-between">
+          <span className="flex gap-1.5">
+            <span className="size-[7px] rounded-full bg-secondary" />
+            <span className="size-[7px] rounded-full bg-primary-content" />
           </span>
-        )}
-        <span className="sv-display mt-3 text-[24px] leading-[1.1] lg:text-[28px]">{title}</span>
-        <span className="mt-auto flex gap-1.5">
-          <span className="size-[7px] rounded-full bg-secondary" />
-          <span className="size-[7px] rounded-full bg-primary-content" />
+          <img src="/favicon.png" alt="" className="size-6 lg:size-7" />
         </span>
       </div>
     </div>
@@ -105,13 +93,11 @@ function Cover({ title, author }: { title: string; author: string | null }) {
 function Listen({
   id,
   title,
-  author,
   locale,
   sample,
 }: {
   id: string;
   title: string;
-  author: string | null;
   locale: string;
   sample: BookSample;
 }) {
@@ -138,15 +124,16 @@ function Listen({
 
   return (
     <>
-      <header className="sv-step-in flex max-w-2xl flex-col gap-2.5">
+      <header className="sv-step-in flex flex-col gap-2.5">
         <p className="sv-eyebrow">{t('sample.eyebrow')}</p>
-        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{title}</h1>
+        {/* Bogens titel står på omslaget, så overskriften siger, hvad man gør her. */}
+        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('sample.title')}</h1>
         <p className="mt-1 text-[17px] leading-relaxed sv-muted lg:text-xl">{t('sample.lead')}</p>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-14">
         <div className="flex flex-col gap-5 lg:sticky lg:top-20">
-          <Cover title={title} author={author} />
+          <Cover title={title} />
           <section
             aria-label={t('sample.player')}
             className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
@@ -457,18 +444,16 @@ function Paywall({ id, sample, locale }: { id: string; sample: BookSample; local
 function Thanks({
   id,
   title,
-  author,
   paid,
 }: {
   id: string;
   title: string;
-  author: string | null;
   paid: boolean;
 }) {
   const { t } = useI18n();
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
-      <Cover title={title} author={author} />
+      <Cover title={title} />
       <section className="sv-step-in flex flex-col gap-3">
         <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
         <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('sample.thanksTitle')}</h1>

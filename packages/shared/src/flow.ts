@@ -78,9 +78,9 @@ export const STAGES: Record<BookStage, StageDefinition> = {
   writing: { weight: 15, actor: 'storvify' },
   review: { weight: 15, actor: 'user' },
   // Brugeren vælger egen stemme eller kun tekst.
-  voice: { weight: 5, actor: 'user' },
-  // Brugeren lytter til begyndelsen og køber bogen.
-  sample: { weight: 5, actor: 'user' },
+  voice: { weight: 10, actor: 'user' },
+  // Bogen er lavet (100 %) men låst, til brugeren køber den.
+  sample: { weight: 0, actor: 'user' },
   ready: { weight: 0, actor: 'user' },
 };
 

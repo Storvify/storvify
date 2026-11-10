@@ -3,7 +3,7 @@ import { useBooks } from '@storvify/api-client';
 import { BOOK_STAGES, type Book, type BookStatus, type SentBookStage } from '@storvify/shared';
 import { Link, Navigate, useOutletContext } from 'react-router';
 import { BookMenu } from '../components/book-menu';
-import { BookOpenIcon, CheckIcon, GiftIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
+import { BookOpenIcon, CheckIcon, GiftIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { initials, useDisplayName } from '../lib/user';
 
@@ -74,6 +74,15 @@ function CornerBadge({ book }: { book: Book }) {
   // for at holde afstand til ⋯-knappen. Af samme grund følger badgens tekst
   // ikke tekststørrelsen på mobil (text-[13px]), hvor kortet er fast i bredden.
   // Uden lyd åbner hjørnet bogen til læsning, indtil oplæsningen er bygget.
+  // Bogen er lavet, men låst, til den er købt.
+  if (book.progress.stage === 'sample') {
+    return (
+      <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+        <LockIcon className="size-3.5 md:size-4" />
+        {t('books.lockedBadge')}
+      </span>
+    );
+  }
   if (book.status === 'ready' && book.audioSeconds === 0) {
     return (
       <Link to={`/books/${book.id}/read`} aria-label={t('books.read', { title: book.title })} className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
@@ -187,18 +196,29 @@ export function Library() {
                 {current.title}
               </h2>
               <p className="text-15 text-primary-content/80 md:text-lg">
-                {/* En Fortæl frit-bog har ingen kapitler, før AI'en finder dem. */}
-                {current.chapters.total > 0
+                {/* En Fortæl frit-bog har ingen kapitler, før AI'en finder dem, og en
+                    færdig bog har ikke et kapitel, man er nået til. */}
+                {current.chapters.total > 0 && current.progress.stage !== 'sample'
                   ? t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })
                   : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
             <div className="flex flex-col gap-2 md:max-w-lg">
               <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
-                <span>
-                  {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
+                {current.progress.stage === 'sample' ? (
+                  <span className="flex items-center gap-1.5">
+                    <LockIcon className="size-4" />
+                    {t('continue.locked')}
+                  </span>
+                ) : (
+                  <span>
+                    {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
+                  </span>
+                )}
+                <span className="flex items-center gap-1.5">
+                  {current.progress.percent === 100 && <CheckIcon className="size-4" />}
+                  {t('progress.percent', { percent: current.progress.percent })}
                 </span>
-                <span>{t('progress.percent', { percent: current.progress.percent })}</span>
               </div>
               <progress
                 className="progress progress-accent h-2 w-full"
@@ -214,7 +234,13 @@ export function Library() {
               className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
             >
               {/* Knappen følger bogens aktuelle trin: mikrofon, hvor brugeren taler, ellers bogen. */}
-              {talking.includes(current.progress.stage) ? <MicIcon className="size-5" /> : <BookOpenIcon className="size-5" />}
+              {current.progress.stage === 'sample' ? (
+                <LockIcon className="size-5" />
+              ) : talking.includes(current.progress.stage) ? (
+                <MicIcon className="size-5" />
+              ) : (
+                <BookOpenIcon className="size-5" />
+              )}
               {t(`continue.button.${current.progress.stage}`)}
             </Link>
           </div>
