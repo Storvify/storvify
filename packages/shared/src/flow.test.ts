@@ -67,4 +67,18 @@ describe('fremskridt i skrivningen', () => {
   it('går til oplæsningen, når brugeren har godkendt og låst teksten', () => {
     expect(progress(4, true)).toEqual({ stage: 'voice', percent: 90, actor: 'user' });
   });
+
+  it('er vores tur, når stemmen er indtalt, og bogen er klar, når brugeren vælger kun tekst', () => {
+    const chosen = (readAloud: 'voice' | 'text') =>
+      bookProgress({
+        method: 'guided',
+        setupStep: null,
+        factsStatus: 'approved',
+        outlineStatus: 'chosen',
+        writing: { status: 'written', done: 4, total: 4, locked: true },
+        readAloud,
+      });
+    expect(chosen('voice')).toEqual({ stage: 'voice', percent: 90, actor: 'storvify' });
+    expect(chosen('text')).toEqual({ stage: 'ready', percent: 100, actor: 'user' });
+  });
 });

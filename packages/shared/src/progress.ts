@@ -10,6 +10,7 @@ import {
 import type { StoryBibleStatus } from './facts';
 import type { OutlineStatus } from './outline';
 import type { WritingStatus } from './writing';
+import type { ReadAloud } from './voice';
 import { FREE_TALK_MINIMUM_MINUTES } from './memories';
 import { SETUP_STEPS, type SetupStep } from './setup';
 
@@ -43,6 +44,8 @@ export function bookProgress(book: {
   // Skrivningen: status og skrevne kapitler ud af dispositionens, og om
   // brugeren har godkendt og dermed låst teksten.
   writing?: { status: WritingStatus; done: number; total: number; locked?: boolean } | null;
+  // Brugerens valg efter gennemlæsningen: egen stemme eller kun tekst.
+  readAloud?: ReadAloud | null;
 }): BookProgress {
   const flow = resolveFlow(book);
   const total = flow.reduce((sum, stage) => sum + STAGES[stage].weight, 0);
@@ -62,9 +65,14 @@ export function bookProgress(book: {
     if (book.outlineStatus === 'chosen') {
       // Skrivningen måles i skrevne kapitler. Når alle er skrevet, læser
       // brugeren bogen og godkender den. Så er teksten låst og skal læses op.
-      // Bogen er først klar, når den har lyd.
+      // Vælger brugeren kun tekst, er bogen klar. Har brugeren indtalt sin
+      // stemme, er det vores tur at læse bogen op.
       const { status, done = 0, total = 0, locked = false } = book.writing ?? {};
-      if (status === 'written') return at(locked ? 'voice' : 'review', 0);
+      if (status === 'written' && !locked) return at('review', 0);
+      if (status === 'written') {
+        if (book.readAloud === 'text') return at('ready', 0);
+        return at('voice', 0, book.readAloud === 'voice' ? 'storvify' : 'user');
+      }
       return at('writing', total > 0 ? done / total : 0);
     }
     const choosing = book.outlineStatus === 'choosing' || book.outlineStatus === 'failed';

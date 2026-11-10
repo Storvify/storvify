@@ -3,7 +3,7 @@ import { pageCount, type Book, type BookChapters } from '@storvify/shared';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../components/auth-shell';
-import { FLOW_BUTTON, FlowBackBar, FlowFooter, FlowPage } from '../components/flow';
+import { FLOW_BUTTON, FLOW_WIDTH, FlowBackBar, FlowFooter, FlowPage } from '../components/flow';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 
@@ -168,12 +168,13 @@ export function ReviewChapter() {
       <FlowBackBar
         to={`/books/${book.id}/review`}
         label={t('review.toChapters')}
-        width="max-w-3xl"
+        width={FLOW_WIDTH}
       />
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-6 pb-16 sm:px-8 lg:pt-10">
+      <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-10 ${FLOW_WIDTH}`}>
         <p className="sv-eyebrow">{t('review.chapter', { current: index + 1, total })}</p>
         <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{chapter.title}</h1>
-        <div className="mt-8 flex flex-col gap-5 text-[19px] leading-[1.7] lg:text-[21px]">
+        {/* Teksten holder en læsevenlig linjelængde inde i den fælles bredde. */}
+        <div className="mt-8 flex max-w-3xl flex-col gap-5 text-[19px] leading-[1.7] lg:text-[21px]">
           {chapter.paragraphs.map((paragraph) => (
             <p key={paragraph.id}>{paragraph.text}</p>
           ))}

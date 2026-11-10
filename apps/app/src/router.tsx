@@ -22,6 +22,7 @@ import { Outline } from './routes/outline';
 import { Ready } from './routes/ready';
 import { Review, ReviewChapter } from './routes/review';
 import { Story } from './routes/story';
+import { Voice } from './routes/voice';
 import { Welcome } from './routes/welcome';
 
 const routes: RouteObject[] = [
@@ -44,6 +45,7 @@ const routes: RouteObject[] = [
       { path: '/books/:id/review/:number', element: <ReviewChapter /> },
       { path: '/books/:id/answers', element: <Answers /> },
       { path: '/books/:id/answers/:topic', element: <AnswerTopic /> },
+      { path: '/books/:id/voice', element: <Voice /> },
       {
         element: <AppLayout />,
         children: [

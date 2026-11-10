@@ -16,6 +16,7 @@ import {
   LuGift,
   LuHeart,
   LuInfo,
+  LuKeyboard,
   LuLaugh,
   LuLock,
   LuLogOut,
@@ -82,6 +83,7 @@ export const LockIcon = lucide(LuLock);
 export const ShieldIcon = lucide(LuShield);
 export const SendIcon = lucide(LuSend);
 export const InfoIcon = lucide(LuInfo);
+export const KeyboardIcon = lucide(LuKeyboard);
 export const RetryIcon = lucide(LuRotateCcw);
 export const OfflineIcon = lucide(LuWifiOff);
 

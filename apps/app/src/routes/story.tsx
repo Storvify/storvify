@@ -1,5 +1,6 @@
 import { useBook, useBookStory } from '@storvify/api-client';
 import {
+  answersEditable,
   BookTemplateIdSchema,
   type Book,
   type BookStory,
@@ -7,8 +8,8 @@ import {
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
-import { FlowBackBar } from '../components/flow';
-import { CheckIcon, ChevronRightIcon } from '../components/icons';
+import { FLOW_WIDTH, FlowBackBar } from '../components/flow';
+import { CheckIcon, PencilIcon } from '../components/icons';
 import { StartFactsButton } from '../components/start-facts-button';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
@@ -52,11 +53,13 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   const ready = telling && topics.length > 0 && done === topics.length;
   // Det emne, interviewet fortsætter med: det første uden svar (routes/interview.tsx).
   const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
+  // Teksten er låst, og bogen venter på, at brugeren vælger oplæsning.
+  const awaitingVoice = book.progress.stage === 'voice' && book.progress.actor === 'user';
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-5xl" />
-      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-10 px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12">
+      <FlowBackBar to="/" label={t('nav.toLibrary')} width={FLOW_WIDTH} />
+      <main className={`mx-auto grid w-full flex-1 gap-10 ${FLOW_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}>
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
           {name && (
             <p className="sv-eyebrow">
@@ -72,7 +75,13 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           <section className="card mt-6 border border-base-300 bg-base-200">
             <div className="card-body gap-0 p-5">
               {showType && <p className="sv-eyebrow">{typeName}</p>}
-              <div className={showType ? 'mt-1 flex items-baseline justify-between gap-3' : 'flex items-baseline justify-between gap-3'}>
+              <div
+                className={
+                  showType
+                    ? 'mt-1 flex items-baseline justify-between gap-3'
+                    : 'flex items-baseline justify-between gap-3'
+                }
+              >
                 <h2 className="text-xl font-bold leading-snug">{book.title}</h2>
                 <span className="shrink-0 text-sm sv-muted">
                   {t('story.topics', { done, total: topics.length })}
@@ -99,16 +108,21 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           {answerCount > 0 && (
             <Link
               to={`/books/${id}/answers`}
-              className="link link-hover mt-4 inline-flex min-h-11 items-center gap-1 self-start text-[17px] font-medium"
+              className="btn btn-lg mt-4 w-full border-base-300 bg-base-200 text-[17px] font-medium"
             >
-              {t('story.seeAnswers')}
-              <ChevronRightIcon className="size-4" />
+              {answersEditable(book) && <PencilIcon className="size-5" />}
+              {t(answersEditable(book) ? 'story.editAnswers' : 'story.seeAnswers')}
             </Link>
           )}
 
           {telling && (
             <div className="mt-8 hidden flex-col gap-2.5 lg:flex">
               <StartButton id={id} answerCount={answerCount} ready={ready} />
+            </div>
+          )}
+          {awaitingVoice && (
+            <div className="mt-8 hidden flex-col gap-2.5 lg:flex">
+              <VoiceButton id={id} />
             </div>
           )}
         </div>
@@ -121,9 +135,13 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
         </section>
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
-        {telling && (
+        {(telling || awaitingVoice) && (
           <div className="sticky bottom-0 -mx-4 flex flex-col gap-2.5 border-t border-base-300 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden">
-            <StartButton id={id} answerCount={answerCount} ready={ready} />
+            {telling ? (
+              <StartButton id={id} answerCount={answerCount} ready={ready} />
+            ) : (
+              <VoiceButton id={id} />
+            )}
           </div>
         )}
       </main>
@@ -151,6 +169,19 @@ function StartButton({
         {t(answerCount > 0 ? 'story.continue' : 'story.start')}
       </Link>
       <p className="text-center text-[15px] sv-muted">{t('story.note')}</p>
+    </>
+  );
+}
+
+// Når teksten er låst: videre til oplæsningen (routes/voice.tsx).
+function VoiceButton({ id }: { id: string }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Link to={`/books/${id}/voice`} className="btn btn-primary btn-lg w-full text-lg font-medium">
+        {t('voice.start')}
+      </Link>
+      <p className="text-center text-[15px] sv-muted">{t('voice.startNote')}</p>
     </>
   );
 }
@@ -224,6 +255,14 @@ function Journey({
                 >
                   {t('journey.readBook')}
                 </Link>
+              )}
+              {stage === 'voice' && state === 'current' && book.progress.actor === 'storvify' && (
+                <p
+                  role="status"
+                  className="mt-3 rounded-box border border-base-300 bg-base-200 p-4 text-base font-bold"
+                >
+                  {t('voice.waiting')}
+                </p>
               )}
               {stage === 'interview' && state === 'current' && topics.length > 0 && (
                 <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">

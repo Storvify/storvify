@@ -2,10 +2,12 @@ import {
   BookRoleSchema,
   BookStatusSchema,
   LocaleSchema,
+  ReadAloudSchema,
   SetupStepSchema,
   type BookRole,
   type BookStatus,
   type Locale,
+  type ReadAloud,
   type SetupStep,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
@@ -47,6 +49,9 @@ export const books = pgTable(
     language: text().$type<Locale>().notNull(),
     // Sættes når skrivningen starter, så bogen kan genskabes med samme prompts.
     promptVersion: text(),
+    // Brugerens valg efter gennemlæsningen: læses op med egen stemme eller kun
+    // tekst. Null, før der er valgt.
+    readAloud: text().$type<ReadAloud>(),
     // Sat når skaberen sletter bogen. Bogen skjules for alle med adgang, og
     // workeren sletter den helt efter DELETED_BOOK_PURGE_DAYS.
     deletedAt: timestamp({ withTimezone: true }),
@@ -58,6 +63,7 @@ export const books = pgTable(
     check('books_status_check', oneOf('status', BookStatusSchema.options)),
     check('books_language_check', oneOf('language', LocaleSchema.options)),
     check('books_setup_step_check', oneOf('setup_step', SetupStepSchema.options)),
+    check('books_read_aloud_check', oneOf('read_aloud', ReadAloudSchema.options)),
     // book_access skrives som rå SQL, fordi tabellen refererer books, og en
     // reference tilbage giver en cirkulær type.
     pgPolicy('books_select_with_access', {

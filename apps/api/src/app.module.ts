@@ -12,6 +12,7 @@ import { OutlineModule } from './outline/outline.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
 import { SupportModule } from './support/support.module';
+import { VoiceModule } from './voice/voice.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { SupportModule } from './support/support.module';
     ProfilesModule,
     QuestionsModule,
     SupportModule,
+    VoiceModule,
   ],
 })
 export class AppModule {}

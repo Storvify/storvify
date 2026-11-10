@@ -264,8 +264,28 @@ html {
 .sv-slides::-webkit-scrollbar {
   display: none;
 }
+/* Stemmebølgen på oplæsningssiden ånder roligt. */
+@keyframes sv-breath {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  35% {
+    transform: scaleY(1);
+  }
+  65% {
+    transform: scaleY(0.6);
+  }
+}
+.sv-breath {
+  animation: sv-breath 1.8s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .sv-now {
     animation: none;
+  }
+  .sv-breath {
+    animation: none;
+    transform: scaleY(0.8);
   }
 }

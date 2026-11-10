@@ -70,13 +70,26 @@ login / opret konto
   "Læs" åbner kapitlet på `/books/:id/review/:nr` med forrige og næste
   kapitel. Hvilke kapitler der er læst, gemmes i browseren på enheden.
   "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
-  `locked_at` på alle kapitler), og bogen går til trinnet `voice`. Bogen er
-  ikke færdig uden lyd, så den står på "Oplæsning", til oplæsningen er
-  bygget. Rejsen på storyflowet viser knappen "Læs bogen" ved trinnet.
-  "Bed om en ændring" fra designet er ikke bygget.
+  `locked_at` på alle kapitler), og bogen går til trinnet `voice`. Rejsen på
+  storyflowet viser knappen "Læs bogen" ved gennemlæsningen. "Bed om en
+  ændring" fra designet er ikke bygget.
+- **`/books/:id/voice`** er trinnet `voice` (designet "Skal bogen læses op
+  med din stemme?", D5). Storyflowet har knappen "Begynd oplæsning" fast i
+  bunden, ligesom under interviewet. Siden har et mørkt kort med en stemmebølge,
+  tre punkter om stemmen og fluebenet for samtykke 2, som aldrig er sat på
+  forhånd. "Begynd oplæsning" og "Ikke nu, kun tekst" har samme størrelse.
+  Ja fører til en optagelse, hvor brugeren læser ca. 150 ord fra bogens
+  begyndelse op, mindst 30 sekunder. `POST /books/:id/voice/sample` gemmer
+  samtykket (tidspunkt og `VOICE_CONSENT_VERSION`) i `voices` og prøven i
+  bucket'en `voice-samples`, og `books.read_aloud` bliver `voice`. Så er det
+  vores tur, og rejsen siger "Din stemme er gemt. Vi læser bogen op". Kun
+  tekst (`POST /books/:id/voice/text`) sætter `read_aloud` til `text` og
+  `books.status` til `ready`, og bogen er klar. Samtykketeksten er et udkast,
+  som en jurist skal læse. Kloningen og lydjobbet er ikke bygget, og "Hør et
+  eksempel" mangler en demo-lydfil.
 - **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
-  omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås først, når
-  bogen har lyd og er klar. Afspilleren, "Giv bogen som gave" og "Del videre
+  omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås, når bogen har
+  lyd, eller når brugeren har valgt kun tekst. Afspilleren, "Giv bogen som gave" og "Del videre
   med familien" fra designet kommer med oplæsningen og gaverne.
 - **`/books/:id/answers`** er gennemgangen af svarene (designet "Gennemgå
   dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",

@@ -9,6 +9,7 @@ import type {
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
+  SaveVoiceSample,
   UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
@@ -210,6 +211,38 @@ export function useUpdateAnswer(id: string) {
     // Svarene findes pr. sprog, så alle udgaver genhentes.
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+  });
+}
+
+// Bogens oplæsning: brugerens valg og stemmeprøve.
+export function useBookVoice(id: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.books.voice(id), queryFn: () => api.books.voice(id) });
+}
+
+// Valget ændrer bogens trin, så hele bogen genhentes.
+export function useChooseTextOnly(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.chooseTextOnly(id),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.voice(id), data);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
+  });
+}
+
+export function useSaveVoiceSample(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ input, audio }: { input: SaveVoiceSample; audio: Blob }) =>
+      api.books.saveVoiceSample(id, input, audio),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.voice(id), data);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
   });
 }
 

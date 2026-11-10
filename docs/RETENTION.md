@@ -51,9 +51,9 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 
 | Data | Hvor | Lever til | Slettes af | Bygget |
 | --- | --- | --- | --- | --- |
-| Stemmeprøve (1-2 min) | Privat bucket | Til bogen er læst op og genindspilningerne er brugt, 30 dage uden køb, til samtykke 2 trækkes tilbage, eller til kontoen slettes. Længere kun med opt-in | Plan | Nej |
+| Stemmeprøve (1-2 min) | Bucket `voice-samples`, `voices.sample_path` | Til bogen er læst op og genindspilningerne er brugt, 30 dage uden køb, til samtykke 2 trækkes tilbage, eller til kontoen slettes. Længere kun med opt-in | En ny prøve sletter den gamle. Resten: plan | Delvist: gemmes, ingen sletning endnu |
 | Stemmeklon | ElevenLabs | Kun under ét lydjob. Oprydningsjobbet sletter forældreløse efter en time | Plan: `finally` i lydjobbet + oprydningsjob | Nej |
-| Samtykker | `profiles` (fortællingen), `voices` (stemmen) | Tidspunkt og tekstversion, så længe kontoen findes | Cascade med kontoen | Nej (kun vilkår, `terms_accepted_at`) |
+| Samtykker | `profiles` (fortællingen), `voices` (stemmen) | Tidspunkt og tekstversion, så længe kontoen findes | Cascade med kontoen | Stemmen: ja (`voices.consent_at`, `consent_version`). Fortællingen: kun vilkår, `terms_accepted_at` |
 | Profil og konto | `profiles`, Supabase Auth | Til brugeren sletter kontoen | Plan: sletning af konto med alle bøger | Nej |
 | Anonym smagsprøve | Supabase Auth | 30 dage uden konto | Plan | Nej |
 | Feedback | `feedback` | Følger brugeren | Cascade | Ja |
