@@ -5,6 +5,7 @@ import {
   BOOK_AUDIO_BUCKET,
   QUEUES,
   STOCK_VOICES,
+  TEASER_SHOWN_CHARS,
   teaserText,
   type BookSample,
   type Checkout,
@@ -102,7 +103,7 @@ export class SampleService {
 
     return {
       chapterTitle: chapter.title,
-      text: teaserText(chapter.content),
+      text: teaserText(chapter.content, TEASER_SHOWN_CHARS),
       readAloud,
       voices: choices,
       tracks,

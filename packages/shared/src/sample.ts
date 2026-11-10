@@ -18,17 +18,26 @@ export const STOCK_VOICES = ['ida', 'mads'] as const satisfies readonly SampleVo
 export const TEASER_MAX_CHARS = 700;
 
 /**
- * Teaserens tekst: kapitlets begyndelse, skåret ved den sidste hele sætning
- * inden for loftet. Api'en viser den, og workeren læser den op, så de altid er
- * ens.
+ * Så meget af teaseren vises på siden, så købsboksen kommer højere op.
+ * Oplæsningen er stadig hele teaseren og fortsætter efter den viste tekst.
  */
-export function teaserText(paragraphs: readonly { text: string }[]): string {
+export const TEASER_SHOWN_CHARS = 480;
+
+/**
+ * Teaserens tekst: kapitlets begyndelse, skåret ved den sidste hele sætning
+ * inden for loftet. Workeren læser den op, og api'en viser begyndelsen af den
+ * samme tekst, så ordenes placering i oplæsningen passer.
+ */
+export function teaserText(
+  paragraphs: readonly { text: string }[],
+  maxChars: number = TEASER_MAX_CHARS,
+): string {
   const full = paragraphs
     .map((paragraph) => paragraph.text.trim())
     .filter(Boolean)
     .join('\n\n');
-  if (full.length <= TEASER_MAX_CHARS) return full;
-  const head = full.slice(0, TEASER_MAX_CHARS);
+  if (full.length <= maxChars) return full;
+  const head = full.slice(0, maxChars);
   const sentenceEnd = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
   if (sentenceEnd > 0) return head.slice(0, sentenceEnd + 1);
   const space = head.lastIndexOf(' ');
