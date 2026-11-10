@@ -1,19 +1,18 @@
 import {
-  AdminContactRequestListSchema,
-  AdminContactRequestSchema,
+  AdminFeedbackThreadSchema,
+  AdminThreadDetailSchema,
+  AdminThreadListSchema,
   AdminFeedbackListSchema,
-  SupportReplySchema,
   SupportUnreadSchema,
-  type SendSupportReply,
-  type SupportReply,
-  type SupportReplyTarget,
-  type AdminContactFilter,
-  type AdminContactRequest,
-  type AdminContactRequestList,
+  type SendSupportMessage,
+  type AdminFeedbackThread,
+  type AdminThreadDetail,
+  type AdminThreadFilter,
+  type AdminThreadList,
   type AdminFeedbackFilter,
   type AdminFeedbackList,
   type SupportUnread,
-  type UpdateAdminContactRequest,
+  type UpdateAdminThread,
   AnswerSchema,
   BookAnswersSchema,
   BookChaptersSchema,
@@ -95,8 +94,6 @@ function query(filter: Record<string, string | number | undefined>): string {
   const text = params.toString();
   return text ? `?${text}` : '';
 }
-
-const replyPath: Record<SupportReplyTarget, string> = { contact: 'contact-requests', feedback: 'feedback' };
 
 export function createApiClient(options: ApiClientOptions) {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -249,19 +246,21 @@ export function createApiClient(options: ApiClientOptions) {
           request(AdminFeedbackListSchema, `/admin/feedback${query(filter)}`),
         markFeedbackRead: (id: string): Promise<void> =>
           request(z.undefined(), `/admin/feedback/${id}/read`, { method: 'POST' }),
-        contactRequests: (filter: Partial<AdminContactFilter>): Promise<AdminContactRequestList> =>
-          request(AdminContactRequestListSchema, `/admin/contact-requests${query(filter)}`),
-        contactRequest: (id: string): Promise<AdminContactRequest> =>
-          request(AdminContactRequestSchema, `/admin/contact-requests/${id}`),
-        updateContactRequest: (id: string, input: UpdateAdminContactRequest): Promise<AdminContactRequest> =>
-          request(AdminContactRequestSchema, `/admin/contact-requests/${id}`, {
-            method: 'PATCH',
+        threads: (filter: Partial<AdminThreadFilter>): Promise<AdminThreadList> =>
+          request(AdminThreadListSchema, `/admin/threads${query(filter)}`),
+        thread: (id: string): Promise<AdminThreadDetail> => request(AdminThreadDetailSchema, `/admin/threads/${id}`),
+        updateThread: (id: string, input: UpdateAdminThread): Promise<AdminThreadDetail> =>
+          request(AdminThreadDetailSchema, `/admin/threads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        sendMessage: (id: string, input: SendSupportMessage): Promise<AdminThreadDetail> =>
+          request(AdminThreadDetailSchema, `/admin/threads/${id}/messages`, {
+            method: 'POST',
             body: JSON.stringify(input),
           }),
-        replies: (target: SupportReplyTarget, id: string): Promise<SupportReply[]> =>
-          request(z.array(SupportReplySchema), `/admin/${replyPath[target]}/${id}/replies`),
-        sendReply: (target: SupportReplyTarget, id: string, input: SendSupportReply): Promise<SupportReply> =>
-          request(SupportReplySchema, `/admin/${replyPath[target]}/${id}/replies`, {
+        feedbackThread: (feedbackId: string): Promise<AdminFeedbackThread> =>
+          request(AdminFeedbackThreadSchema, `/admin/feedback/${feedbackId}/thread`),
+        // Første svar på en feedback opretter tråden.
+        replyToFeedback: (feedbackId: string, input: SendSupportMessage): Promise<AdminThreadDetail> =>
+          request(AdminThreadDetailSchema, `/admin/feedback/${feedbackId}/thread/messages`, {
             method: 'POST',
             body: JSON.stringify(input),
           }),

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  AdminContactFilter,
+  AdminThreadFilter,
   AdminFeedbackFilter,
-  UpdateAdminContactRequest,
+  UpdateAdminThread,
   CreateBook,
   CreateContactRequest,
   CreateFeedback,
@@ -12,8 +12,7 @@ import type {
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
-  SendSupportReply,
-  SupportReplyTarget,
+  SendSupportMessage,
   UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
@@ -409,19 +408,27 @@ export function useAdminFeedback(filter: Partial<AdminFeedbackFilter>) {
   });
 }
 
-export function useAdminContactRequests(filter: Partial<AdminContactFilter>) {
+export function useAdminThreads(filter: Partial<AdminThreadFilter>) {
   const api = useApiClient();
   return useQuery({
-    queryKey: queryKeys.admin.contactRequests(filter),
-    queryFn: () => api.admin.support.contactRequests(filter),
+    queryKey: queryKeys.admin.threads(filter),
+    queryFn: () => api.admin.support.threads(filter),
   });
 }
 
-export function useAdminContactRequest(id: string) {
+export function useAdminThread(id: string) {
   const api = useApiClient();
   return useQuery({
-    queryKey: queryKeys.admin.contactRequest(id),
-    queryFn: () => api.admin.support.contactRequest(id),
+    queryKey: queryKeys.admin.thread(id),
+    queryFn: () => api.admin.support.thread(id),
+  });
+}
+
+export function useFeedbackThread(feedbackId: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.feedbackThread(feedbackId),
+    queryFn: () => api.admin.support.feedbackThread(feedbackId),
   });
 }
 
@@ -435,30 +442,27 @@ export function useMarkFeedbackRead() {
   });
 }
 
-export function useSupportReplies(target: SupportReplyTarget, id: string) {
-  const api = useApiClient();
-  return useQuery({
-    queryKey: queryKeys.admin.replies(target, id),
-    queryFn: () => api.admin.support.replies(target, id),
-  });
-}
+/** Hvor et svar skal hen: en tråd, eller en feedback, hvis første svar opretter tråden. */
+export type MessageTarget = { thread: string } | { feedback: string };
 
-/** Sender et svar. Henvendelsen bliver besvaret, så listerne hentes igen. */
-export function useSendSupportReply(target: SupportReplyTarget, id: string) {
+/** Sender et svar. Tråden bliver besvaret, så lister og badge hentes igen. */
+export function useSendSupportMessage(target: MessageTarget) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: SendSupportReply) => api.admin.support.sendReply(target, id, input),
+    mutationFn: (input: SendSupportMessage) =>
+      'thread' in target
+        ? api.admin.support.sendMessage(target.thread, input)
+        : api.admin.support.replyToFeedback(target.feedback, input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
   });
 }
 
-export function useUpdateContactRequest() {
+export function useUpdateThread() {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateAdminContactRequest }) =>
-      api.admin.support.updateContactRequest(id, input),
+    mutationFn: ({ id, input }: { id: string; input: UpdateAdminThread }) => api.admin.support.updateThread(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
   });
 }

@@ -8,7 +8,8 @@
     "build": "varlock codegen && nest build",
     "start": "varlock run -- node dist/main.js",
     "typecheck": "varlock codegen && tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@nestjs/bullmq": "^11.0.0",
@@ -22,16 +23,20 @@
     "bullmq": "^5.56.0",
     "deepl-node": "^1.29.0",
     "drizzle-orm": "^0.45.4",
+    "email-reply-parser": "^2.3.9",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "varlock": "^1.24.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.16",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
-    "typescript": "~5.9.0"
+    "drizzle-kit": "^0.31.11",
+    "typescript": "~5.9.0",
+    "vitest": "^3.2.7"
   }
 }

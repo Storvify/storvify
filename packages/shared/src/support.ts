@@ -73,41 +73,6 @@ export type AdminFeedbackFilter = z.infer<typeof AdminFeedbackFilterSchema>;
 export const ContactStatusSchema = z.enum(['new', 'read', 'handled']);
 export type ContactStatus = z.infer<typeof ContactStatusSchema>;
 
-export const AdminContactRequestSchema = z.object({
-  id: z.uuid(),
-  number: z.number().int(),
-  userId: z.uuid(),
-  name: z.string(),
-  email: z.string(),
-  topic: ContactTopicSchema,
-  message: z.string(),
-  locale: LocaleSchema,
-  createdAt: z.iso.datetime(),
-  readAt: z.iso.datetime().nullable(),
-  handledAt: z.iso.datetime().nullable(),
-});
-export type AdminContactRequest = z.infer<typeof AdminContactRequestSchema>;
-
-export const AdminContactRequestListSchema = z.object({
-  items: z.array(AdminContactRequestSchema),
-  total: z.number().int(),
-});
-export type AdminContactRequestList = z.infer<typeof AdminContactRequestListSchema>;
-
-export const AdminContactFilterSchema = z.object({
-  status: ContactStatusSchema.optional(),
-  topic: ContactTopicSchema.optional(),
-  offset: z.coerce.number().int().min(0).default(0),
-});
-export type AdminContactFilter = z.infer<typeof AdminContactFilterSchema>;
-
-/** Markér læst, eller besvaret og ubesvaret igen. */
-export const UpdateAdminContactRequestSchema = z
-  .object({ read: z.literal(true), handled: z.boolean() })
-  .partial()
-  .refine((input) => Object.keys(input).length > 0);
-export type UpdateAdminContactRequest = z.infer<typeof UpdateAdminContactRequestSchema>;
-
 /** Ulæste til badgen i admin-menuen. */
 export const SupportUnreadSchema = z.object({ feedback: z.number().int(), contact: z.number().int() });
 export type SupportUnread = z.infer<typeof SupportUnreadSchema>;
@@ -115,32 +80,97 @@ export type SupportUnread = z.infer<typeof SupportUnreadSchema>;
 /** Antal rækker pr. side i admin. */
 export const ADMIN_PAGE_SIZE = 50;
 
-/** Det, et svar fra admin hører til: en henvendelse eller en feedback. */
-export type SupportReplyTarget = 'contact' | 'feedback';
+/**
+ * Hvor en tråd startede: "Skriv til os", vores svar på en feedback, eller en
+ * mail sendt direkte til support@.
+ */
+export const SupportThreadOriginSchema = z.enum(['contact', 'feedback', 'mail']);
+export type SupportThreadOrigin = z.infer<typeof SupportThreadOriginSchema>;
 
-/** Et svar sendt fra admin: gemt, sendt af Brevo, eller fejlet hos Brevo. */
-export const SupportReplyStatusSchema = z.enum(['sending', 'sent', 'failed']);
-export type SupportReplyStatus = z.infer<typeof SupportReplyStatusSchema>;
-
-export const SupportReplySchema = z.object({
+/** Admin: én tråd med en kunde. Status udledes af read_at og handled_at. */
+export const AdminThreadSchema = z.object({
   id: z.uuid(),
-  toEmail: z.string(),
+  number: z.number().int(),
+  origin: SupportThreadOriginSchema,
   subject: z.string(),
-  body: z.string(),
-  status: SupportReplyStatusSchema,
-  // Navn eller mail på den af os, der sendte det. Null, hvis vedkommende er slettet.
+  customerEmail: z.string(),
+  customerName: z.string().nullable(),
+  // Null, når mailen ikke matcher en bruger.
+  userId: z.uuid().nullable(),
+  // Kun tråde fra "Skriv til os" har et emne.
+  topic: ContactTopicSchema.nullable(),
+  // Kundens sprog, når vi kender det.
+  locale: LocaleSchema.nullable(),
+  // Starten af den seneste besked.
+  preview: z.string(),
+  lastMessageAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  readAt: z.iso.datetime().nullable(),
+  handledAt: z.iso.datetime().nullable(),
+});
+export type AdminThread = z.infer<typeof AdminThreadSchema>;
+
+export const AdminThreadListSchema = z.object({
+  items: z.array(AdminThreadSchema),
+  total: z.number().int(),
+});
+export type AdminThreadList = z.infer<typeof AdminThreadListSchema>;
+
+export const AdminThreadFilterSchema = z.object({
+  status: ContactStatusSchema.optional(),
+  topic: ContactTopicSchema.optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type AdminThreadFilter = z.infer<typeof AdminThreadFilterSchema>;
+
+/** Markér læst, eller besvaret og ubesvaret igen. */
+export const UpdateAdminThreadSchema = z
+  .object({ read: z.literal(true), handled: z.boolean() })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0);
+export type UpdateAdminThread = z.infer<typeof UpdateAdminThreadSchema>;
+
+export const SupportMessageDirectionSchema = z.enum(['in', 'out']);
+export type SupportMessageDirection = z.infer<typeof SupportMessageDirectionSchema>;
+
+/**
+ * Indgående beskeder er modtaget. Udgående er gemt (sending), sendt af Brevo
+ * eller fejlet hos Brevo.
+ */
+export const SupportMessageStatusSchema = z.enum(['received', 'sending', 'sent', 'failed']);
+export type SupportMessageStatus = z.infer<typeof SupportMessageStatusSchema>;
+
+export const SupportMessageSchema = z.object({
+  id: z.uuid(),
+  direction: SupportMessageDirectionSchema,
+  status: SupportMessageStatusSchema,
+  fromEmail: z.string(),
+  fromName: z.string().nullable(),
+  subject: z.string(),
+  // Det nye i beskeden, uden citeret tidligere mail.
+  text: z.string(),
+  // Hele teksten, når der er skrællet et citat af. Ellers null.
+  fullText: z.string().nullable(),
+  // Navn eller mail på den af os, der sendte en udgående besked.
   sentBy: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });
-export type SupportReply = z.infer<typeof SupportReplySchema>;
+export type SupportMessage = z.infer<typeof SupportMessageSchema>;
 
-export const SendSupportReplySchema = z.object({
+export const AdminThreadDetailSchema = AdminThreadSchema.extend({ messages: z.array(SupportMessageSchema) });
+export type AdminThreadDetail = z.infer<typeof AdminThreadDetailSchema>;
+
+/** Tråden for en feedback, hvis vi har svaret på den. */
+export const AdminFeedbackThreadSchema = z.object({ thread: AdminThreadDetailSchema.nullable() });
+export type AdminFeedbackThread = z.infer<typeof AdminFeedbackThreadSchema>;
+
+export const SendSupportMessageSchema = z.object({
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(20000),
 });
-export type SendSupportReply = z.infer<typeof SendSupportReplySchema>;
+export type SendSupportMessage = z.infer<typeof SendSupportMessageSchema>;
 
-/** Afsender og reply-to på vores svar. Brugerens svar lander her, indtil #58. */
+/** Afsender på vores svar. Reply-to er replyAddress(token), så svaret finder tråden. */
 export const SUPPORT_EMAIL = 'support@storvify.com';
 
 // Emnet, editoren foreslår, på brugerens sprog. Sagsnummeret står i emnet, så
@@ -152,4 +182,45 @@ const replySubjects: Record<Locale, { contact: string; feedback: string }> = {
 
 export function supportReplySubject(locale: Locale, kind: 'contact' | 'feedback', number?: number): string {
   return replySubjects[locale][kind].replace('{number}', String(number ?? ''));
+}
+
+/**
+ * Mail fra Cloudflare-Workeren til POST /inbound-mail. Kontrakten deles med
+ * apps/inbound-mail.
+ */
+export const InboundMailSchema = z.object({
+  to: z.string(),
+  from: z.string(),
+  fromName: z.string().nullable(),
+  subject: z.string(),
+  text: z.string(),
+  html: z.string().nullable(),
+  messageId: z.string().min(1),
+  inReplyTo: z.string().nullable(),
+  references: z.array(z.string()),
+});
+export type InboundMail = z.infer<typeof InboundMailSchema>;
+
+/**
+ * Tokenet i reply-adressen (support+<token>@storvify.com). Kun a-z og 0-9,
+ * fordi mailklienter kan lave store bogstaver om til små.
+ */
+export const REPLY_TOKEN_PATTERN = /^[a-z0-9]{12}$/;
+
+export function replyAddress(token: string): string {
+  const [local, domain] = SUPPORT_EMAIL.split('@');
+  return `${local}+${token}@${domain}`;
+}
+
+/** Tokenet fra en reply-adresse, eller null. Tåler navn og vinkelparenteser. */
+export function parseReplyToken(to: string): string | null {
+  const [local, domain] = SUPPORT_EMAIL.split('@');
+  const match = new RegExp(`${local}\\+([a-z0-9]+)@${domain!.replace('.', '\\.')}`, 'i').exec(to);
+  const token = match?.[1]?.toLowerCase() ?? null;
+  return token && REPLY_TOKEN_PATTERN.test(token) ? token : null;
+}
+
+/** Message-ID uden vinkelparenteser og mellemrum, så de kan sammenlignes. */
+export function normalizeMessageId(id: string): string {
+  return id.trim().replace(/^<|>$/g, '');
 }

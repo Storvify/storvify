@@ -1,0 +1,283 @@
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
+import {
+  ADMIN_PAGE_SIZE,
+  replyAddress,
+  SUPPORT_EMAIL,
+  type AdminFeedbackThread,
+  type AdminThread,
+  type AdminThreadDetail,
+  type AdminThreadFilter,
+  type AdminThreadList,
+  type ContactStatus,
+  type Locale,
+  type SendSupportMessage,
+  type SupportMessage,
+  type SupportThreadOrigin,
+  type UpdateAdminThread,
+} from '@storvify/shared';
+import { and, asc, count, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
+import EmailReplyParser from 'email-reply-parser';
+import { DB } from '../db/db.module';
+import { BrevoService } from './brevo.service';
+
+/** Db eller en transaktion fra db.transaction(). */
+export type Tx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
+
+const iso = (date: Date | null) => date?.toISOString() ?? null;
+
+// Status udledes af tidsstemplerne: besvaret vinder over læst.
+const statusWhere: Record<ContactStatus, SQL | undefined> = {
+  new: and(isNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
+  read: and(isNotNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
+  handled: isNotNull(supportThreads.handledAt),
+};
+
+const TOKEN_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/** 12 tegn a-z0-9 (REPLY_TOKEN_PATTERN). */
+function newReplyToken(): string {
+  return Array.from(randomBytes(12), (byte) => TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length]).join('');
+}
+
+const threadColumns = {
+  thread: supportThreads,
+  topic: contactRequests.topic,
+  preview: sql<string>`coalesce((
+    select left(m.body, 300) from ${supportMessages} m
+    where m.thread_id = ${supportThreads.id}
+    order by m.created_at desc limit 1
+  ), '')`,
+};
+
+export interface NewThread {
+  origin: SupportThreadOrigin;
+  customerEmail: string;
+  customerName?: string | null;
+  userId?: string | null;
+  contactRequestId?: string;
+  feedbackId?: string;
+  subject: string;
+  locale?: Locale | null;
+}
+
+/**
+ * Tråde med kunder: henvendelser fra "Skriv til os", vores svar på feedback og
+ * mails sendt direkte til support@. Svar sendes via Brevo med trådens
+ * reply-adresse, så kundens svar kommer ind i samme tråd (#58).
+ */
+@Injectable()
+export class SupportThreadsService {
+  private readonly parser = new EmailReplyParser();
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly brevo: BrevoService,
+  ) {}
+
+  async create(tx: Tx, input: NewThread): Promise<typeof supportThreads.$inferSelect> {
+    const [thread] = await tx
+      .insert(supportThreads)
+      .values({ ...input, replyToken: newReplyToken() })
+      .returning();
+    return thread!;
+  }
+
+  async list(filter: AdminThreadFilter): Promise<AdminThreadList> {
+    const where = and(
+      filter.status ? statusWhere[filter.status] : undefined,
+      filter.topic ? eq(contactRequests.topic, filter.topic) : undefined,
+    );
+    const [rows, [total]] = await Promise.all([
+      this.db
+        .select(threadColumns)
+        .from(supportThreads)
+        .leftJoin(contactRequests, eq(contactRequests.id, supportThreads.contactRequestId))
+        .where(where)
+        .orderBy(desc(supportThreads.lastMessageAt))
+        .limit(ADMIN_PAGE_SIZE)
+        .offset(filter.offset),
+      this.db
+        .select({ count: count() })
+        .from(supportThreads)
+        .leftJoin(contactRequests, eq(contactRequests.id, supportThreads.contactRequestId))
+        .where(where),
+    ]);
+    return { items: rows.map(toThread), total: total?.count ?? 0 };
+  }
+
+  async detail(id: string): Promise<AdminThreadDetail> {
+    const [row] = await this.db
+      .select(threadColumns)
+      .from(supportThreads)
+      .leftJoin(contactRequests, eq(contactRequests.id, supportThreads.contactRequestId))
+      .where(eq(supportThreads.id, id));
+    if (!row) throw new NotFoundException();
+    return { ...toThread(row), messages: await this.messages(id) };
+  }
+
+  async update(id: string, input: UpdateAdminThread): Promise<AdminThreadDetail> {
+    const [row] = await this.db
+      .update(supportThreads)
+      .set({
+        // Er den besvaret, er den også læst.
+        ...(input.read || input.handled ? { readAt: sql`coalesce(${supportThreads.readAt}, now())` } : {}),
+        ...(input.handled !== undefined ? { handledAt: input.handled ? sql`now()` : null } : {}),
+      })
+      .where(eq(supportThreads.id, id))
+      .returning({ id: supportThreads.id });
+    if (!row) throw new NotFoundException();
+    return this.detail(id);
+  }
+
+  async newCount(): Promise<number> {
+    const [row] = await this.db.select({ count: count() }).from(supportThreads).where(statusWhere.new);
+    return row?.count ?? 0;
+  }
+
+  async reply(id: string, staffId: string, input: SendSupportMessage): Promise<AdminThreadDetail> {
+    const [thread] = await this.db.select().from(supportThreads).where(eq(supportThreads.id, id));
+    if (!thread) throw new NotFoundException();
+    return this.send(thread, staffId, input);
+  }
+
+  async feedbackThread(feedbackId: string): Promise<AdminFeedbackThread> {
+    const [thread] = await this.db
+      .select({ id: supportThreads.id })
+      .from(supportThreads)
+      .where(eq(supportThreads.feedbackId, feedbackId));
+    return { thread: thread ? await this.detail(thread.id) : null };
+  }
+
+  /**
+   * Svar på en feedback. Første svar opretter tråden. Kun når brugeren har
+   * sagt ja til at blive kontaktet; svaret går til login-mailen.
+   */
+  async replyToFeedback(feedbackId: string, staffId: string, input: SendSupportMessage): Promise<AdminThreadDetail> {
+    const [existing] = await this.db.select().from(supportThreads).where(eq(supportThreads.feedbackId, feedbackId));
+    if (existing) return this.send(existing, staffId, input);
+
+    const [row] = await this.db
+      .select({
+        userId: feedback.userId,
+        mayContact: feedback.mayContact,
+        locale: feedback.locale,
+        name: profiles.name,
+        // auth.users ligger uden for vores skema; api'en forbinder som postgres og må læse den.
+        email: sql<string | null>`(select email from auth.users where id = ${feedback.userId})`,
+      })
+      .from(feedback)
+      .leftJoin(profiles, eq(profiles.id, feedback.userId))
+      .where(eq(feedback.id, feedbackId));
+    if (!row) throw new NotFoundException();
+    if (!row.mayContact || !row.email) throw new ForbiddenException();
+    const thread = await this.create(this.db, {
+      origin: 'feedback',
+      customerEmail: row.email,
+      customerName: row.name,
+      userId: row.userId,
+      feedbackId,
+      subject: input.subject,
+      locale: row.locale,
+    });
+    return this.send(thread, staffId, input);
+  }
+
+  /**
+   * Gemmer beskeden og sender den via Brevo. Rækken gemmes først, så teksten
+   * ikke går tabt, hvis Brevo fejler; status viser så "failed" i admin.
+   */
+  private async send(
+    thread: typeof supportThreads.$inferSelect,
+    staffId: string,
+    input: SendSupportMessage,
+  ): Promise<AdminThreadDetail> {
+    const [saved] = await this.db
+      .insert(supportMessages)
+      .values({
+        threadId: thread.id,
+        direction: 'out',
+        status: 'sending',
+        fromEmail: SUPPORT_EMAIL,
+        fromName: 'Storvify',
+        subject: input.subject,
+        body: input.body,
+        sentBy: staffId,
+      })
+      .returning({ id: supportMessages.id });
+    const messageId = await this.brevo.send({
+      to: thread.customerEmail,
+      subject: input.subject,
+      body: input.body,
+      replyTo: replyAddress(thread.replyToken),
+    });
+    await this.db
+      .update(supportMessages)
+      .set(messageId ? { status: 'sent', messageId } : { status: 'failed' })
+      .where(eq(supportMessages.id, saved!.id));
+    await this.db
+      .update(supportThreads)
+      .set({
+        lastMessageAt: sql`now()`,
+        ...(messageId ? { readAt: sql`coalesce(${supportThreads.readAt}, now())`, handledAt: sql`now()` } : {}),
+      })
+      .where(eq(supportThreads.id, thread.id));
+    return this.detail(thread.id);
+  }
+
+  private async messages(threadId: string): Promise<SupportMessage[]> {
+    const rows = await this.db
+      .select({
+        row: supportMessages,
+        sentBy: sql<string | null>`coalesce(${profiles.name}, (select email from auth.users where id = ${supportMessages.sentBy}))`,
+      })
+      .from(supportMessages)
+      .leftJoin(profiles, eq(profiles.id, supportMessages.sentBy))
+      .where(eq(supportMessages.threadId, threadId))
+      .orderBy(asc(supportMessages.createdAt));
+    return rows.map(({ row, sentBy }) => {
+      // Kun mails har citater. Beskeder fra "Skriv til os" vises, som de er.
+      const text = row.direction === 'in' && row.messageId ? this.parser.parseReply(row.body).trim() || row.body : row.body;
+      return {
+        id: row.id,
+        direction: row.direction,
+        status: row.status,
+        fromEmail: row.fromEmail,
+        fromName: row.fromName,
+        subject: row.subject,
+        text,
+        fullText: text.trim() === row.body.trim() ? null : row.body,
+        sentBy: row.direction === 'out' ? sentBy : null,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+  }
+}
+
+function toThread({
+  thread,
+  topic,
+  preview,
+}: {
+  thread: typeof supportThreads.$inferSelect;
+  topic: (typeof contactRequests.$inferSelect)['topic'] | null;
+  preview: string;
+}): AdminThread {
+  return {
+    id: thread.id,
+    number: thread.number,
+    origin: thread.origin,
+    subject: thread.subject,
+    customerEmail: thread.customerEmail,
+    customerName: thread.customerName,
+    userId: thread.userId,
+    topic,
+    locale: thread.locale,
+    preview,
+    lastMessageAt: thread.lastMessageAt.toISOString(),
+    createdAt: thread.createdAt.toISOString(),
+    readAt: iso(thread.readAt),
+    handledAt: iso(thread.handledAt),
+  };
+}

@@ -148,6 +148,20 @@
       "when": 1794309627580,
       "tag": "0020_support_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794311947748,
+      "tag": "0021_support_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794311965462,
+      "tag": "0022_support_threads_backfill",
+      "breakpoints": true
     }
   ]
 }

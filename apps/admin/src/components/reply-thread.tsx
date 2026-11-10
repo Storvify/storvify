@@ -1,11 +1,11 @@
-import { useSendSupportReply, useSupportReplies } from '@storvify/api-client';
-import { SUPPORT_EMAIL, type SupportReply, type SupportReplyStatus, type SupportReplyTarget } from '@storvify/shared';
+import { useSendSupportMessage, type MessageTarget } from '@storvify/api-client';
+import { SUPPORT_EMAIL, type SupportMessage, type SupportMessageStatus } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { ReplyIcon } from './icons';
 import { formatDateTime } from './support-parts';
 
-const statusBadge: Record<SupportReplyStatus, string> = {
+const statusBadge: Record<Exclude<SupportMessageStatus, 'received'>, string> = {
   sending: 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300',
   sent: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   failed: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
@@ -15,38 +15,35 @@ const field =
   'w-full rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-stone-200 focus:outline-none focus:ring-2 focus:ring-stone-900 dark:bg-stone-900 dark:ring-stone-700 dark:focus:ring-stone-100';
 
 /**
- * Svar sendt fra admin og en editor til et nyt. Mailen går via Brevo fra
- * support@storvify.com; brugerens svar lander i den indbakke, indtil #58.
+ * Beskederne i en tråd og en editor til et svar. Svaret sendes via Brevo fra
+ * support@storvify.com med trådens reply-adresse, så kundens svar kommer ind
+ * i samme tråd (#58).
  */
 export function ReplyThread({
+  messages,
   target,
-  id,
   to,
   defaultSubject,
 }: {
-  target: SupportReplyTarget;
-  id: string;
+  messages: SupportMessage[];
+  target: MessageTarget;
   to: string;
   defaultSubject: string;
 }) {
   const { t } = useI18n();
-  const replies = useSupportReplies(target, id);
   const [writing, setWriting] = useState(false);
 
   return (
     <div className="space-y-4">
-      {replies.data && replies.data.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold">{t('reply.thread')}</h3>
-          <ol className="space-y-3">
-            {replies.data.map((reply) => (
-              <ReplyItem key={reply.id} reply={reply} />
-            ))}
-          </ol>
-        </section>
+      {messages.length > 0 && (
+        <ol aria-label={t('reply.thread')} className="space-y-3">
+          {messages.map((message) => (
+            <MessageItem key={message.id} message={message} />
+          ))}
+        </ol>
       )}
       {writing ? (
-        <Editor target={target} id={id} to={to} defaultSubject={defaultSubject} onDone={() => setWriting(false)} />
+        <Editor target={target} to={to} defaultSubject={defaultSubject} onDone={() => setWriting(false)} />
       ) : (
         <button
           type="button"
@@ -61,21 +58,41 @@ export function ReplyThread({
   );
 }
 
-function ReplyItem({ reply }: { reply: SupportReply }) {
+// Kundens beskeder står til venstre på hvidt, vores til højre på gråt.
+function MessageItem({ message }: { message: SupportMessage }) {
   const { t, locale } = useI18n();
+  const [full, setFull] = useState(false);
+  const ours = message.direction === 'out';
+  const who = ours ? (message.sentBy ?? t('reply.unknownSender')) : (message.fromName ?? message.fromEmail);
+
   return (
-    <li className="space-y-2 rounded-xl bg-stone-50 p-4 dark:bg-stone-800/50">
+    <li
+      className={`space-y-2 rounded-xl p-4 ${
+        ours ? 'ml-6 bg-stone-100 dark:bg-stone-800/70' : 'mr-6 ring-1 ring-stone-200 dark:ring-stone-700'
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-        <span className={`rounded-full px-2 py-0.5 ${statusBadge[reply.status]}`}>{t(`reply.status.${reply.status}`)}</span>
-        <span>
-          {t('reply.sentBy', {
-            name: reply.sentBy ?? t('reply.unknownSender'),
-            date: formatDateTime(reply.createdAt, locale),
-          })}
-        </span>
+        {message.status !== 'received' && (
+          <span className={`rounded-full px-2 py-0.5 ${statusBadge[message.status]}`}>
+            {t(`reply.status.${message.status}`)}
+          </span>
+        )}
+        <span>{t('reply.sentBy', { name: who, date: formatDateTime(message.createdAt, locale) })}</span>
       </div>
-      <p className="text-sm font-medium">{reply.subject}</p>
-      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700 dark:text-stone-200">{reply.body}</p>
+      {message.subject && <p className="text-sm font-medium">{message.subject}</p>}
+      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700 dark:text-stone-200">
+        {full && message.fullText ? message.fullText : message.text}
+      </p>
+      {message.fullText && (
+        <button
+          type="button"
+          onClick={() => setFull(!full)}
+          aria-expanded={full}
+          className="text-xs font-medium text-stone-500 underline-offset-2 hover:underline dark:text-stone-400"
+        >
+          {t(full ? 'reply.hideQuoted' : 'reply.showQuoted')}
+        </button>
+      )}
     </li>
   );
 }
@@ -83,30 +100,29 @@ function ReplyItem({ reply }: { reply: SupportReply }) {
 // Teksten bliver stående, hvis mailen ikke kom afsted, så den kan sendes igen.
 function Editor({
   target,
-  id,
   to,
   defaultSubject,
   onDone,
 }: {
-  target: SupportReplyTarget;
-  id: string;
+  target: MessageTarget;
   to: string;
   defaultSubject: string;
   onDone: () => void;
 }) {
   const { t } = useI18n();
-  const send = useSendSupportReply(target, id);
+  const send = useSendSupportMessage(target);
   const [subject, setSubject] = useState(defaultSubject);
   const [body, setBody] = useState('');
-  const failed = send.isError || send.data?.status === 'failed';
+  const sent = send.data?.messages.at(-1);
+  const failed = send.isError || sent?.status === 'failed';
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     send.mutate(
       { subject, body },
       {
-        onSuccess: (reply) => {
-          if (reply.status === 'sent') onDone();
+        onSuccess: (thread) => {
+          if (thread.messages.at(-1)?.status === 'sent') onDone();
         },
       },
     );

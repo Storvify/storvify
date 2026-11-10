@@ -1,11 +1,5 @@
-import { ApiError, useAdminContactRequest, useAdminContactRequests, useUpdateContactRequest } from '@storvify/api-client';
-import {
-  ContactStatusSchema,
-  ContactTopicSchema,
-  supportReplySubject,
-  type AdminContactRequest,
-  type ContactStatus,
-} from '@storvify/shared';
+import { ApiError, useAdminThread, useAdminThreads, useUpdateThread } from '@storvify/api-client';
+import { ContactStatusSchema, ContactTopicSchema, type AdminThread, type ContactStatus } from '@storvify/shared';
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
@@ -28,14 +22,31 @@ const statusBadge: Record<ContactStatus, string> = {
   handled: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
 };
 
-function statusOf(item: AdminContactRequest): ContactStatus {
+function statusOf(item: AdminThread): ContactStatus {
   if (item.handledAt) return 'handled';
   return item.readAt ? 'read' : 'new';
 }
 
-// Henvendelser fra appens /contact. Listen til venstre og den valgte til højre
-// fra lg og op; på mindre skærme enten listen eller den valgte. Filteret står i
-// adressen og følger med, når man åbner en henvendelse og går tilbage.
+// Emnet, editoren foreslår: henvendelsens eget ("Din henvendelse #1042"), ellers "Re: <emne>".
+function replySubject(item: AdminThread): string {
+  if (item.origin === 'contact' || /^re:/i.test(item.subject)) return item.subject;
+  return `Re: ${item.subject}`.trim();
+}
+
+/** Emnet fra "Skriv til os", ellers hvor tråden startede (feedback eller mail). */
+function OriginBadge({ item }: { item: AdminThread }) {
+  const { t } = useI18n();
+  return (
+    <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+      {item.topic ? t(`contact.topic.${item.topic}`) : t(`contact.origin.${item.origin}`)}
+    </span>
+  );
+}
+
+// Tråde med kunder: henvendelser fra appens /contact, svar på feedback og mails
+// til support@. Nyeste besked øverst. Listen til venstre og den valgte til
+// højre fra lg og op; på mindre skærme enten listen eller den valgte. Filteret
+// står i adressen og følger med, når man åbner en tråd og går tilbage.
 export function ContactRequests() {
   const { t } = useI18n();
   const { id } = useParams();
@@ -43,7 +54,7 @@ export function ContactRequests() {
   const status = ContactStatusSchema.safeParse(params.get('status')).data;
   const topic = ContactTopicSchema.safeParse(params.get('topic')).data;
   const offset = Number(params.get('offset')) || 0;
-  const list = useAdminContactRequests({ status, topic, offset });
+  const list = useAdminThreads({ status, topic, offset });
   const search = params.toString() ? `?${params}` : '';
 
   const setFilter = (key: string, value: string | number | undefined) =>
@@ -114,7 +125,7 @@ export function ContactRequests() {
   );
 }
 
-function ListRow({ item, selected, search }: { item: AdminContactRequest; selected: boolean; search: string }) {
+function ListRow({ item, selected, search }: { item: AdminThread; selected: boolean; search: string }) {
   const { t, locale } = useI18n();
   const status = statusOf(item);
   return (
@@ -127,15 +138,14 @@ function ListRow({ item, selected, search }: { item: AdminContactRequest; select
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex items-baseline justify-between gap-3">
             <span className={`truncate text-sm ${status === 'new' ? 'font-semibold' : 'font-medium'}`}>
-              <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span> {item.name}
+              <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span>{' '}
+              {item.customerName ?? item.customerEmail}
             </span>
-            <span className="shrink-0 text-xs text-stone-400 dark:text-stone-500">{formatDateTime(item.createdAt, locale)}</span>
+            <span className="shrink-0 text-xs text-stone-400 dark:text-stone-500">{formatDateTime(item.lastMessageAt, locale)}</span>
           </span>
-          <span className="line-clamp-2 block break-words text-sm text-stone-600 dark:text-stone-300">{item.message}</span>
+          <span className="line-clamp-2 block break-words text-sm text-stone-600 dark:text-stone-300">{item.preview}</span>
           <span className="flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-              {t(`contact.topic.${item.topic}`)}
-            </span>
+            <OriginBadge item={item} />
             <span className={`rounded-full px-2 py-0.5 text-xs ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
           </span>
         </span>
@@ -145,11 +155,11 @@ function ListRow({ item, selected, search }: { item: AdminContactRequest; select
   );
 }
 
-// Den valgte henvendelse. Den markeres som læst, når den åbnes.
+// Den valgte tråd. Den markeres som læst, når den åbnes.
 function Detail({ id, search }: { id: string; search: string }) {
   const { t, locale } = useI18n();
-  const query = useAdminContactRequest(id);
-  const update = useUpdateContactRequest();
+  const query = useAdminThread(id);
+  const update = useUpdateThread();
   const item = query.data;
   const unread = item?.readAt === null;
   const { mutate } = update;
@@ -196,33 +206,28 @@ function Detail({ id, search }: { id: string; search: string }) {
       <article className="space-y-5 rounded-2xl bg-white p-5 ring-1 ring-stone-900/5 sm:p-6 dark:bg-stone-900 dark:ring-white/10">
         <header className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-              {t(`contact.topic.${item.topic}`)}
-            </span>
+            <OriginBadge item={item} />
             <span className={`rounded-full px-2 py-0.5 text-xs ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
           </div>
           <h2 className="text-xl font-semibold tracking-tight">
-            <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span> {item.name}
+            <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span>{' '}
+            {item.subject || t('contact.noSubject')}
           </h2>
           <p className="break-all text-sm">
-            <a href={`mailto:${item.email}`} className="text-stone-600 underline-offset-2 hover:underline dark:text-stone-300">
-              {item.email}
-            </a>
+            {item.customerName && <span className="font-medium">{item.customerName} · </span>}
+            <span className="text-stone-600 dark:text-stone-300">{item.customerEmail}</span>
           </p>
           <p className="text-xs text-stone-500 dark:text-stone-400">
-            {t('contact.received', { date: formatDateTime(item.createdAt, locale) })} ·{' '}
-            {t('contact.language', { language: t(`support.locale.${item.locale}`).toLowerCase() })}
+            {t('contact.received', { date: formatDateTime(item.createdAt, locale) })}
+            {item.locale && ` · ${t('contact.language', { language: t(`support.locale.${item.locale}`).toLowerCase() })}`}
           </p>
         </header>
-        <p className="whitespace-pre-wrap break-words border-t border-stone-100 pt-5 text-[15px] leading-relaxed dark:border-stone-800">
-          {item.message}
-        </p>
         <div className="border-t border-stone-100 pt-5 dark:border-stone-800">
           <ReplyThread
-            target="contact"
-            id={item.id}
-            to={item.email}
-            defaultSubject={supportReplySubject(item.locale, 'contact', item.number)}
+            messages={item.messages}
+            target={{ thread: item.id }}
+            to={item.customerEmail}
+            defaultSubject={replySubject(item)}
           />
         </div>
         <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-5 dark:border-stone-800">

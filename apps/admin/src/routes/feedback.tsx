@@ -1,4 +1,4 @@
-import { useAdminFeedback, useMarkFeedbackRead } from '@storvify/api-client';
+import { useAdminFeedback, useFeedbackThread, useMarkFeedbackRead } from '@storvify/api-client';
 import {
   FeedbackTopicSchema,
   supportReplySubject,
@@ -151,16 +151,24 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
         </span>
         {unread && <UnreadDot />}
       </button>
-      {open && item.mayContact && item.user.email && (
-        <div className="-mt-1 px-4 pb-4 sm:px-5">
-          <ReplyThread
-            target="feedback"
-            id={item.id}
-            to={item.user.email}
-            defaultSubject={supportReplySubject(item.locale, 'feedback')}
-          />
-        </div>
-      )}
+      {open && item.mayContact && item.user.email && <FeedbackThread item={item} email={item.user.email} />}
     </li>
+  );
+}
+
+// Tråden med brugeren om feedbacken. Første svar opretter den; svar fra
+// brugeren lander også under Henvendelser.
+function FeedbackThread({ item, email }: { item: AdminFeedback; email: string }) {
+  const thread = useFeedbackThread(item.id);
+  if (!thread.data) return null;
+  return (
+    <div className="-mt-1 px-4 pb-4 sm:px-5">
+      <ReplyThread
+        messages={thread.data.thread?.messages ?? []}
+        target={thread.data.thread ? { thread: thread.data.thread.id } : { feedback: item.id }}
+        to={email}
+        defaultSubject={supportReplySubject(item.locale, 'feedback')}
+      />
+    </div>
   );
 }

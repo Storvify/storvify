@@ -21,8 +21,8 @@ export const queryKeys = {
     support: ['admin', 'support'] as const,
     supportUnread: ['admin', 'support', 'unread'] as const,
     feedback: (filter: object) => ['admin', 'support', 'feedback', filter] as const,
-    contactRequests: (filter: object) => ['admin', 'support', 'contact', filter] as const,
-    contactRequest: (id: string) => ['admin', 'support', 'contact', id] as const,
-    replies: (target: string, id: string) => ['admin', 'support', 'replies', target, id] as const,
+    threads: (filter: object) => ['admin', 'support', 'threads', filter] as const,
+    thread: (id: string) => ['admin', 'support', 'threads', id] as const,
+    feedbackThread: (feedbackId: string) => ['admin', 'support', 'feedback-thread', feedbackId] as const,
   },
 };
