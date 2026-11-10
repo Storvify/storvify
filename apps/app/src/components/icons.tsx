@@ -16,7 +16,6 @@ import {
   LuHeart,
   LuInfo,
   LuKeyboard,
-  LuLaugh,
   LuLock,
   LuLogOut,
   LuMail,
