@@ -97,7 +97,10 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    `ai_usage` for bogen (`bookAiHooks` i `apps/worker/src/ai/budget.ts`).
    Over $15 (`AI_BUDGET_PER_BOOK_USD`) stopper jobbet uden nye forsøg
    (`UnrecoverableError`), trinnet får status `failed` med grunden, og
-   workeren logger en fejl. Besked til os ud over loggen er ikke bygget.
+   workeren logger en fejl. Det kald, der krydser loftet, sender også en mail
+   til `support@storvify.com` med bog, trin og beløb, så beskeden kommer én
+   gang pr. bog (`sendMail` i `apps/worker/src/mail/mail.ts`, Brevos HTTP-API
+   med `BREVO_API_KEY`).
 2. ✅ **Eval-script.** Bygget: `pnpm -F @storvify/worker eval:book
    [interview.json] [forslag-nr]` kører fakta, disposition, skrivebrief,
    kapitler og kodetjek på et interview fra en fil, mod den rigtige API, uden
