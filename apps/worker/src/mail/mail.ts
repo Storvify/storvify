@@ -29,12 +29,16 @@ export async function sendMail(mail: Mail): Promise<boolean> {
       }),
     });
     if (!response.ok) {
-      logger.error(`Brevo rejected the mail "${mail.subject}": ${response.status} ${await response.text()}`);
+      logger.error(
+        `Brevo rejected the mail "${mail.subject}": ${response.status} ${await response.text()}`,
+      );
       return false;
     }
     return true;
   } catch (err) {
-    logger.error(`Could not send the mail "${mail.subject}": ${err instanceof Error ? err.message : String(err)}`);
+    logger.error(
+      `Could not send the mail "${mail.subject}": ${err instanceof Error ? err.message : String(err)}`,
+    );
     return false;
   }
 }

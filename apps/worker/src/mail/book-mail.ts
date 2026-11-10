@@ -25,7 +25,12 @@ export type BookMail = 'facts' | 'outline' | 'written';
  */
 export async function sendBookMail(db: Db, bookId: string, mail: BookMail): Promise<void> {
   const [row] = await db
-    .select({ title: books.title, creatorId: books.creatorId, name: profiles.name, locale: profiles.locale })
+    .select({
+      title: books.title,
+      creatorId: books.creatorId,
+      name: profiles.name,
+      locale: profiles.locale,
+    })
     .from(books)
     .innerJoin(profiles, eq(profiles.id, books.creatorId))
     .where(eq(books.id, bookId));

@@ -6,6 +6,8 @@ import { BookTemplateIdSchema, LocaleSchema, TARGET_WORDS, type Paragraph } from
 import { z } from 'zod';
 import {
   bookContext,
+  chapterCodeCheck,
+  wordCount,
   draftOutline,
   extractFacts,
   writeBrief,
@@ -14,6 +16,7 @@ import {
   type Answer,
   type LabelledFact,
 } from '../ai/steps';
+import { polishChapter, readBook } from '../ai/review';
 
 /**
  * Kører bogpipelinen (fakta, disposition, skrivebrief, kapitler og kodetjek)
@@ -129,14 +132,42 @@ async function main() {
       answers,
       banned: BANNED_PHRASES[interview.locale],
     });
+    const polished = await polishChapter(hooks, {
+      locale: interview.locale,
+      context,
+      narrator: interview.narrator,
+      brief,
+      title: chapter.title,
+      paragraphs: written.paragraphs,
+      codeCheck: chapterCodeCheck({
+        narrator: interview.narrator,
+        chapter,
+        words,
+        facts,
+        answers,
+        banned: BANNED_PHRASES[interview.locale],
+      }),
+      facts,
+      answers,
+    });
     chapters.push({
       title: chapter.title,
-      content: written.paragraphs,
-      issues: written.issues,
-      words: written.wordCount,
+      content: polished.paragraphs,
+      issues: polished.issues,
+      words: wordCount(polished.paragraphs),
       target: words,
     });
   }
+
+  console.log('Helhedslæsning …');
+  const read = await readBook(hooks, { locale: interview.locale, context, chapters, facts });
+  read.chapters.forEach((content, i) => {
+    chapters[i]!.content = content;
+    chapters[i]!.words = wordCount(content);
+  });
+  console.log(
+    `${read.changed.size} afsnit rettet i helhedslæsningen: ${[...read.changed].join(', ')}`,
+  );
 
   const label = new Map(facts.map((f) => [f.id, f.label]));
   const report = [

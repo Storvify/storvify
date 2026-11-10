@@ -128,8 +128,9 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    `written` sender, så et job, der kører igen, ikke giver to mails. En fejl
    logges og stopper ikke bogen. Når svar fra admin bygges i api'en, flyttes
    `sendMail` (`apps/worker/src/mail/mail.ts`), så begge bruger den samme.
-6. **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og helhedslæsning,
-   som beskrevet nedenfor.
+6. ✅ **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og
+   helhedslæsning, som beskrevet nedenfor. Bygget, men ikke kørt mod den
+   rigtige API endnu.
 7. **Data og levetid hele vejen:** hvert skridt svarer på spørgsmålene i
    `docs/RETENTION.md` for det data, det gemmer, og ser listen over udfasning
    igennem.
@@ -385,15 +386,26 @@ bruger dem.
 
 ### Trin for trin
 
-**Bygget:** 4a, 4b og 5a (`apps/worker/src/writing`, migration 0016). Starter
+**Bygget:** 4a-6 (`apps/worker/src/writing`, `apps/worker/src/ai/review.ts`,
+migration 0016). Starter
 af sig selv, når dispositionen er valgt, og kan startes igen med
 `POST /books/:id/write`, når den er fejlet. Kapitlerne ligger i
 `book_chapters` med afsnit og fundene fra kodetjekket. Afvigelse fra planen:
 hvert kapitel får de forrige kapitler i fuld længde i stedet for et resumé
 fra Haiku, fordi 10-20 sider er kort nok, og det giver bedre sammenhæng.
-Kunden læser teksten, så snart kodetjekket er kørt (`/books/:id/review`, se
-"Gennemlæsning og lås"). 5b-d, 6 og kvalitetskøen er ikke bygget, så indtil
-da står kodetjekket alene mellem Opus og kunden.
+Kunden læser teksten, når helhedslæsningen er kørt (`/books/:id/review`, se
+"Gennemlæsning og lås"). Kvalitetskøen er ikke bygget.
+
+Sådan er 5b-6 bygget: Jev tjekker påstandene (dansk-testen af faktatjek gav
+67/68), og Haiku deler kun afsnittene op. Overgange uden fakta tjekkes ikke.
+Dommerens mål på 1-2 og de afsnit, den vil have skrevet om, gemmes som fund
+af typen `quality`, og en påstand, Jev ikke finder, som `unsupported_claim`.
+Efter 2 runder med rettelser gemmes de fund, der er tilbage, med kapitlet.
+Dommeren er ikke kalibreret mod mennesker endnu, så den markerer og får
+afsnit skrevet om, men stopper aldrig et kapitel. Prompterne er `claims`,
+`chapter-judge`, `paragraph-revise` og `book-read` v1
+(`packages/prompts/src/book-review.ts`). Eval-scriptet kører de samme trin.
+Ingen af dem er kørt mod den rigtige API endnu.
 
 **4a. Skrivebrief (Opus, én gang pr. bog).** Ud fra story bible og alle
 svar: fortællerens stemme (typiske ord og vendinger, sætningslængde, humor),

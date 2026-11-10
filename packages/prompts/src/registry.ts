@@ -1,5 +1,15 @@
 import type { Locale } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
+import {
+  bookReadDaV1,
+  bookReadEnV1,
+  chapterJudgeDaV1,
+  chapterJudgeEnV1,
+  claimsDaV1,
+  claimsEnV1,
+  paragraphReviseDaV1,
+  paragraphReviseEnV1,
+} from './book-review';
 import { bookBriefDaV1, bookBriefEnV1, chapterWriterDaV2, chapterWriterEnV2 } from './book-writing';
 import { outlineDaV1, outlineEnV1 } from './outline';
 import { storyBibleDaV1, storyBibleDaV2, storyBibleEnV1, storyBibleEnV2 } from './story-bible';
@@ -23,6 +33,14 @@ const prompts: PromptDefinition<any>[] = [
   bookBriefEnV1,
   chapterWriterDaV2,
   chapterWriterEnV2,
+  claimsDaV1,
+  claimsEnV1,
+  chapterJudgeDaV1,
+  chapterJudgeEnV1,
+  paragraphReviseDaV1,
+  paragraphReviseEnV1,
+  bookReadDaV1,
+  bookReadEnV1,
 ];
 const templates: BookTemplate[] = [oneChapterV1, lifeStoryV1, legacyV1, freeV1];
 
