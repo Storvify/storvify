@@ -18,6 +18,7 @@ import {
   BookOutlineSchema,
   BookSchema,
   BookSetupSchema,
+  DeviceSessionSchema,
   BookStorySchema,
   HealthSchema,
   InterviewAnswerSchema,
@@ -39,6 +40,7 @@ import {
   type CreateBook,
   type CreateContactRequest,
   type CreateFeedback,
+  type DeviceSession,
   type CreateQuestion,
   type Health,
   type InterviewAnswer,
@@ -127,6 +129,11 @@ export function createApiClient(options: ApiClientOptions) {
         request(ProfileSchema, '/me/locale', { method: 'PATCH', body: JSON.stringify(input) }),
       updateDisplay: (input: UpdateDisplay): Promise<Profile> =>
         request(ProfileSchema, '/me/display', { method: 'PATCH', body: JSON.stringify(input) }),
+      sessions: (): Promise<DeviceSession[]> => request(z.array(DeviceSessionSchema), '/me/sessions'),
+      signOutSession: (id: string): Promise<void> =>
+        request(z.undefined(), `/me/sessions/${id}`, { method: 'DELETE' }),
+      signOutOtherSessions: (): Promise<void> =>
+        request(z.undefined(), '/me/sessions', { method: 'DELETE' }),
     },
     books: {
       list: (): Promise<Book[]> => request(z.array(BookSchema), '/books'),

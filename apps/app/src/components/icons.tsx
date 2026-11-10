@@ -19,6 +19,8 @@ import {
   LuMail,
   LuMessageCircle,
   LuMic,
+  LuMonitor,
+  LuMonitorSmartphone,
   LuPencil,
   LuPlay,
   LuPlus,
@@ -27,7 +29,9 @@ import {
   LuSend,
   LuSettings,
   LuShield,
+  LuSmartphone,
   LuSquare,
+  LuTablet,
   LuTrash2,
   LuType,
   LuUser,
@@ -79,6 +83,10 @@ export const SendIcon = lucide(LuSend);
 export const InfoIcon = lucide(LuInfo);
 export const RetryIcon = lucide(LuRotateCcw);
 export const OfflineIcon = lucide(LuWifiOff);
+export const DevicesIcon = lucide(LuMonitorSmartphone);
+export const ComputerIcon = lucide(LuMonitor);
+export const PhoneIcon = lucide(LuSmartphone);
+export const TabletIcon = lucide(LuTablet);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {

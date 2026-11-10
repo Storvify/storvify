@@ -1,9 +1,20 @@
-import { useProfile, useUpdateDisplay, useUpdateLocale } from '@storvify/api-client';
-import { LocaleSchema, type Locale, type UpdateDisplay } from '@storvify/shared';
+import { useProfile, useSessions, useSignOutSession, useUpdateDisplay, useUpdateLocale } from '@storvify/api-client';
+import { LocaleSchema, type DeviceSession, type Locale, type UpdateDisplay } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LogOutIcon, TypeIcon, UserIcon } from '../components/icons';
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ComputerIcon,
+  DevicesIcon,
+  LogOutIcon,
+  PhoneIcon,
+  TabletIcon,
+  TypeIcon,
+  UserIcon,
+} from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { initials, useDisplayName } from '../lib/user';
@@ -11,11 +22,12 @@ import { initials, useDisplayName } from '../lib/user';
 // Sprog og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
 // taler" er stadig kun design.
 
-type SectionKey = 'account' | 'display';
+type SectionKey = 'account' | 'display' | 'devices';
 
 const sections: { key: SectionKey; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { key: 'account', icon: UserIcon },
   { key: 'display', icon: TypeIcon },
+  { key: 'devices', icon: DevicesIcon },
 ];
 
 function Card({ id, children }: { id?: SectionKey; children: ReactNode }) {
@@ -24,7 +36,7 @@ function Card({ id, children }: { id?: SectionKey; children: ReactNode }) {
     <section
       id={id}
       aria-labelledby={id && `${id}-title`}
-      className="flex scroll-mt-24 flex-col rounded-[20px] border border-base-300 px-4 md:rounded-box md:px-8 md:pb-2"
+      className="flex flex-col rounded-[20px] border border-base-300 px-4 md:rounded-box md:px-8 md:pb-2"
     >
       {id && (
         <div className="flex flex-col gap-1 pb-5 pt-7">
@@ -245,8 +257,96 @@ function DisplayRows({ name, userId }: { name: string; userId: string }) {
   );
 }
 
-// Desktop og tablet: alle sektioner på én side. Mobil: oversigt med undersider.
-export function Settings() {
+const deviceIcons = { phone: PhoneIcon, tablet: TabletIcon, computer: ComputerIcon };
+
+function deviceName(session: DeviceSession, t: ReturnType<typeof useI18n>['t']): string {
+  if (session.browser && session.os) return t('settings.deviceOn', { browser: session.browser, os: session.os });
+  return session.browser ?? session.os ?? t('settings.unknownDevice');
+}
+
+// "for 5 minutter siden", "for 2 timer siden", "i går".
+function since(iso: string, locale: string): string {
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const minutes = Math.round((Date.parse(iso) - Date.now()) / 60_000);
+  if (minutes > -60) return format.format(Math.min(minutes, 0), 'minute');
+  if (minutes > -24 * 60) return format.format(Math.round(minutes / 60), 'hour');
+  return format.format(Math.round(minutes / (24 * 60)), 'day');
+}
+
+// Enhederne kommer fra Supabases auth.sessions. Denne enhed står øverst og
+// logges ud med Log ud, så den har ingen knap her.
+function DevicesRows({ userId }: { userId: string }) {
+  const { t, locale } = useI18n();
+  const { data: sessions, isError } = useSessions(userId);
+  const signOut = useSignOutSession(userId);
+
+  if (isError) return <p className="sv-muted border-t border-base-300 py-5 text-15">{t('settings.devicesError')}</p>;
+  if (!sessions) return null;
+  const others = sessions.filter((session) => !session.current);
+
+  return (
+    <>
+      {signOut.isError && (
+        <p role="alert" className="border-t border-base-300 py-4 text-15 text-error">
+          {t('settings.signOutError')}
+        </p>
+      )}
+      {sessions.map((session) => {
+        const Icon = session.kind ? deviceIcons[session.kind] : DevicesIcon;
+        const name = deviceName(session, t);
+        return (
+          <div key={session.id} className="flex items-center gap-3 border-t border-base-300 py-[18px] md:gap-6 md:py-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-base-200">
+              <Icon className="size-5" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-17 font-bold leading-snug">{name}</span>
+              <span className="sv-muted text-15 leading-snug">
+                {session.current
+                  ? t('settings.thisDevice')
+                  : t('settings.lastActive', { when: since(session.lastActiveAt, locale) })}
+              </span>
+            </div>
+            {!session.current && (
+              <button
+                type="button"
+                onClick={() => signOut.mutate(session.id)}
+                disabled={signOut.isPending}
+                aria-label={t('settings.signOutDevice', { device: name })}
+                className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-5 text-15 font-bold"
+              >
+                {t('logout')}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {others.length > 1 && (
+        <Row label={t('settings.signOutOthers')} hint={t('settings.signOutOthersHint')}>
+          <button
+            type="button"
+            onClick={() => signOut.mutate(undefined)}
+            disabled={signOut.isPending}
+            className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-5 text-15 font-bold"
+          >
+            {t('logout')}
+          </button>
+        </Row>
+      )}
+    </>
+  );
+}
+
+// DisplayRows får et navn, fordi desktop og mobil står i DOM'en samtidig.
+function SectionRows({ section, session, name }: { section: SectionKey; session: Session; name: string }) {
+  if (section === 'account') return <AccountRows session={session} />;
+  if (section === 'display') return <DisplayRows name={name} userId={session.user.id} />;
+  return <DevicesRows userId={session.user.id} />;
+}
+
+// Desktop og tablet: menu i siden, der viser én sektion ad gangen (Konto på
+// /settings). Mobil: oversigt med undersider.
+export function Settings({ section = 'account' }: { section?: SectionKey }) {
   const { t } = useI18n();
   const session = useOutletContext<Session>();
   const name = useDisplayName(session.user);
@@ -264,24 +364,21 @@ export function Settings() {
             aria-label={t('settings.title')}
             className="sticky top-0 z-10 flex flex-wrap gap-2 bg-base-100 py-3 lg:top-6 lg:flex-col lg:gap-1 lg:py-0"
           >
-            {sections.map(({ key, icon: Icon }, index) => (
-              <a
+            {sections.map(({ key, icon: Icon }) => (
+              <Link
                 key={key}
-                href={`#${key}`}
-                aria-current={index === 0 ? 'true' : undefined}
+                to={`/settings/${key}`}
+                aria-current={key === section ? 'page' : undefined}
                 className="flex min-h-11 items-center gap-2.5 rounded-field border border-base-300 px-[18px] text-base font-medium aria-[current]:bg-base-200 aria-[current]:font-bold lg:min-h-12 lg:gap-3.5 lg:rounded-[14px] lg:border-0 lg:px-4"
               >
                 <Icon className="size-5" />
                 {t(`settings.${key}.title`)}
-              </a>
+              </Link>
             ))}
           </nav>
           <div className="flex max-w-[880px] flex-col gap-8">
-            <Card id="account">
-              <AccountRows session={session} />
-            </Card>
-            <Card id="display">
-              <DisplayRows name="tekst" userId={session.user.id} />
+            <Card id={section}>
+              <SectionRows section={section} session={session} name="tekst" />
             </Card>
           </div>
         </div>
@@ -298,6 +395,16 @@ export function Settings() {
             <span className="sv-muted truncate text-15">{t('settings.account.summary')}</span>
           </span>
           <ChevronRightIcon className="size-5 shrink-0" />
+        </Link>
+        <Link to="/settings/devices" className="flex min-h-[72px] items-center gap-3.5 rounded-[20px] border border-base-300 px-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-base-200">
+            <DevicesIcon className="size-5" />
+          </span>
+          <span className="flex flex-1 flex-col">
+            <span className="text-17 font-bold leading-snug">{t('settings.devices.title')}</span>
+            <span className="sv-muted text-sm">{t('settings.devices.summary')}</span>
+          </span>
+          <ChevronRightIcon className="size-5" />
         </Link>
         <nav aria-label={t('settings.app')} className="flex flex-col">
           <span className="sv-eyebrow px-1 pb-1.5 text-xs">{t('settings.app')}</span>
@@ -327,7 +434,8 @@ export function Settings() {
   );
 }
 
-// Mobilens underside for én sektion. Fra md og op vises hele indstillingssiden.
+// Mobilens underside for én sektion. Fra md og op vises indstillingssiden med
+// sektionen valgt i menuen.
 export function SettingsDetail({ section }: { section: SectionKey }) {
   const { t } = useI18n();
   const session = useOutletContext<Session>();
@@ -335,7 +443,7 @@ export function SettingsDetail({ section }: { section: SectionKey }) {
   return (
     <>
       <div className="hidden md:block">
-        <Settings />
+        <Settings section={section} />
       </div>
       <div className="flex flex-col gap-5 md:hidden">
         <Link to="/settings" className="-ml-1.5 -mt-3 flex min-h-11 items-center gap-1 self-start text-base font-bold">
@@ -346,11 +454,15 @@ export function SettingsDetail({ section }: { section: SectionKey }) {
           <h1 className="sv-display text-3xl leading-tight">{t(`settings.${section}.title`)}</h1>
           <p className="sv-muted text-base">{t(`settings.${section}.description`)}</p>
         </div>
-        <Card>{section === 'account' ? <AccountRows session={session} /> : <DisplayRows name="tekst-m" userId={session.user.id} />}</Card>
-        <p role="status" className="sv-muted flex items-center gap-2 self-center text-15">
-          <CheckIcon className="size-[18px]" />
-          {t('settings.autosave')}
-        </p>
+        <Card>
+          <SectionRows section={section} session={session} name="tekst-m" />
+        </Card>
+        {section !== 'devices' && (
+          <p role="status" className="sv-muted flex items-center gap-2 self-center text-15">
+            <CheckIcon className="size-[18px]" />
+            {t('settings.autosave')}
+          </p>
+        )}
       </div>
     </>
   );

@@ -21,3 +21,4 @@ export * from './writing';
 export * from './chapters';
 export * from './dev-host';
 export * from './support';
+export * from './session';

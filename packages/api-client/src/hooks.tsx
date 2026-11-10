@@ -89,6 +89,21 @@ export function useUpdateDisplay(userId: string) {
   });
 }
 
+export function useSessions(userId: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.sessions(userId), queryFn: () => api.me.sessions() });
+}
+
+/** Logger én anden enhed ud, eller alle andre uden et id. */
+export function useSignOutSession(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id?: string) => (id ? api.me.signOutSession(id) : api.me.signOutOtherSessions()),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions(userId) }),
+  });
+}
+
 export function useBooks() {
   const api = useApiClient();
   return useQuery({ queryKey: queryKeys.books.all, queryFn: () => api.books.list() });
