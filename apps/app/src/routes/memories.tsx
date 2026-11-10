@@ -69,8 +69,9 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
 
   return (
     <div className="min-h-dvh">
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-3 sm:px-8">
-        <div className="flex items-center">
+      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 sm:px-8">
+        {/* Headeren står fast øverst, så "Gem og luk" altid kan nås. */}
+        <div className="sticky top-0 z-20 -mx-4 flex items-center bg-base-100 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 sm:-mx-8 sm:px-8">
           <Link to="/" className="btn btn-ghost -ml-3 gap-1.5 px-3 text-[15px] font-medium">
             <XIcon className="size-5" />
             {t('interview.close')}

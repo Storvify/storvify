@@ -16,9 +16,20 @@ function signOutWhenRejected(error: Error) {
   if (error instanceof ApiError && error.status === 401) void supabase.auth.signOut({ scope: 'local' });
 }
 
+// Svarer serveren ikke, eller fejler den (5xx), prøves der igen i ca. 30
+// sekunder, fx mens api'en starter i dev eller genstarter ved et deploy.
+// Andre fejl (fx 404) prøves 3 gange som før.
+const unavailable = (error: Error) => !(error instanceof ApiError) || error.status >= 500;
+
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: signOutWhenRejected }),
   mutationCache: new MutationCache({ onError: signOutWhenRejected }),
+  defaultOptions: {
+    queries: {
+      retry: (failures, error) => failures < (unavailable(error) ? 8 : 3),
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
+    },
+  },
 });
 syncSignedInHint();
 
