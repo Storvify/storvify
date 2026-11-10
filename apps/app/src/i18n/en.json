@@ -424,19 +424,11 @@
   "help.faq.saved.a": "No. Every answer is saved, so you can stop and continue whenever it suits you.",
   "help.faq.gift.q": "I've received a gift card. What do I do?",
   "help.faq.gift.a": "Open the link in the email or text message, and log in or sign up. The amount is then on your account and is used when you buy.",
-  "support.optional": "(optional)",
   "support.backToHelp": "Back to Help",
   "support.error": "We could not send it. Please try again in a moment.",
   "support.sending": "Sending…",
   "feedback.title": "Give feedback",
   "feedback.lead": "Help us make Storvify better. It only takes a moment.",
-  "feedback.ratingLabel": "How is it to use Storvify?",
-  "feedback.ratingMissing": "Choose one of the faces.",
-  "feedback.rating.1": "Hard",
-  "feedback.rating.2": "A bit hard",
-  "feedback.rating.3": "Okay",
-  "feedback.rating.4": "Good",
-  "feedback.rating.5": "Really good",
   "feedback.topicsLabel": "What is it about?",
   "feedback.topicsHint": "Choose as many as you like.",
   "feedback.topic.conversations": "The conversations",
@@ -485,5 +477,7 @@
   "error.offlineTitle": "You're offline",
   "error.offlineText": "The page can't load without a connection. It will try again by itself as soon as you're back online.",
   "error.details": "Details for developers",
-  "support.tooMany": "You have sent a lot in a short time. Please try again in an hour."
+  "support.tooMany": "You have sent a lot in a short time. Please try again in an hour.",
+  "feedback.topicsMissing": "Choose at least one topic.",
+  "feedback.messageMissing": "Write a few words about your experience."
 }

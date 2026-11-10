@@ -22,9 +22,8 @@ export class SupportService {
     await this.db.insert(feedback).values({
       userId,
       locale,
-      rating: input.rating,
       topics: [...new Set(input.topics)],
-      message: input.message || null,
+      message: input.message,
       mayContact: input.mayContact,
     });
   }

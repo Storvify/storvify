@@ -82,8 +82,42 @@ export function Contact() {
 
   return (
     <SupportPage title={t('contact.title')} lead={t('contact.lead')}>
-      <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-16 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-[72px]">
-        <form onSubmit={submit} noValidate aria-label={t('contact.title')} className="flex min-w-0 flex-col gap-7">
+      {/* På mobil: svarene først, så formularen, så mailen (som i designet). Fra lg
+          står formularen til venstre og de to kasser over hinanden til højre. */}
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16 lg:gap-y-5 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-x-[72px]">
+        <section
+          aria-labelledby="contact-faq-title"
+          className="flex flex-col gap-3 rounded-box bg-base-200 px-6 py-6 md:px-8 md:py-7 lg:col-start-2 lg:row-start-1"
+        >
+          <div className="flex items-center gap-2.5">
+            <HelpIcon className="size-[22px]" />
+            <h2 id="contact-faq-title" className="text-xl font-medium leading-snug">
+              {t('contact.faqTitle')}
+            </h2>
+          </div>
+          <div className="flex flex-col">
+            {faq.map((key) => (
+              <Link
+                key={key}
+                to={`/help#faq-${key}`}
+                className="flex min-h-13 items-center justify-between gap-3 border-t border-base-300 py-2.5 text-base font-medium leading-snug"
+              >
+                {t(`help.faq.${key}.q`)}
+                <ChevronRightIcon className="size-[18px] shrink-0" />
+              </Link>
+            ))}
+          </div>
+          <Link to="/help#faq" className="text-base font-bold underline underline-offset-[3px]">
+            {t('contact.faqAll')}
+          </Link>
+        </section>
+
+        <form
+          onSubmit={submit}
+          noValidate
+          aria-label={t('contact.title')}
+          className="flex min-w-0 flex-col gap-7 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+        >
           <div className="grid gap-5 md:grid-cols-2">
             {field('name', t('contact.name'), (props) => (
               <input
@@ -158,36 +192,18 @@ export function Contact() {
           </div>
         </form>
 
-        <aside className="flex flex-col gap-5">
-          <div className="flex flex-col gap-3 rounded-box bg-base-200 px-6 py-6 md:px-8 md:py-7">
-            <div className="flex items-center gap-2.5">
-              <HelpIcon className="size-[22px]" />
-              <h2 className="text-xl font-medium leading-snug">{t('contact.faqTitle')}</h2>
-            </div>
-            <div className="flex flex-col">
-              {faq.map((key) => (
-                <Link
-                  key={key}
-                  to={`/help#faq-${key}`}
-                  className="flex min-h-13 items-center justify-between gap-3 border-t border-base-300 py-2.5 text-base font-medium leading-snug"
-                >
-                  {t(`help.faq.${key}.q`)}
-                  <ChevronRightIcon className="size-[18px] shrink-0" />
-                </Link>
-              ))}
-            </div>
-            <Link to="/help#faq" className="text-base font-bold underline underline-offset-[3px]">
-              {t('contact.faqAll')}
-            </Link>
-          </div>
-          <div className="flex flex-col gap-1.5 rounded-box border border-base-300 px-6 py-6 md:px-8 md:py-7">
-            <h2 className="text-xl font-medium leading-snug">{t('contact.emailTitle')}</h2>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2 text-17 font-bold underline underline-offset-[3px]">
-              <MailIcon className="size-5" />
-              {CONTACT_EMAIL}
-            </a>
-          </div>
-        </aside>
+        <section
+          aria-labelledby="contact-email-title"
+          className="flex flex-col gap-1.5 rounded-box border border-base-300 px-6 py-6 md:px-8 md:py-7 lg:col-start-2 lg:row-start-2"
+        >
+          <h2 id="contact-email-title" className="text-xl font-medium leading-snug">
+            {t('contact.emailTitle')}
+          </h2>
+          <a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2 text-17 font-bold underline underline-offset-[3px]">
+            <MailIcon className="size-5" />
+            {CONTACT_EMAIL}
+          </a>
+        </section>
       </div>
     </SupportPage>
   );

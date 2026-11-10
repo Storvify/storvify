@@ -31,10 +31,7 @@ export class AdminSupportService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async feedback(filter: AdminFeedbackFilter): Promise<AdminFeedbackList> {
-    const where = and(
-      filter.rating ? eq(feedback.rating, filter.rating) : undefined,
-      filter.topic ? arrayContains(feedback.topics, [filter.topic]) : undefined,
-    );
+    const where = filter.topic ? arrayContains(feedback.topics, [filter.topic]) : undefined;
     const [rows, [total], stats] = await Promise.all([
       this.db
         .select({
@@ -55,7 +52,6 @@ export class AdminSupportService {
     return {
       items: rows.map(({ row, name, email }) => ({
         id: row.id,
-        rating: row.rating,
         topics: row.topics,
         message: row.message,
         mayContact: row.mayContact,
@@ -129,11 +125,8 @@ export class AdminSupportService {
       this.db
         .select({
           total: count(),
-          average: sql<string | null>`avg(${feedback.rating})`,
-          ratings: sql<number[]>`array[${sql.join(
-            [1, 2, 3, 4, 5].map((r) => sql`count(*) filter (where ${feedback.rating} = ${r})::int`),
-            sql`, `,
-          )}]`,
+          unread: sql<number>`count(*) filter (where ${feedback.readAt} is null)::int`,
+          mayContact: sql<number>`count(*) filter (where ${feedback.mayContact})::int`,
         })
         .from(feedback),
       this.db
@@ -144,8 +137,8 @@ export class AdminSupportService {
     ]);
     return {
       total: totals?.total ?? 0,
-      average: totals?.average == null ? null : Number(totals.average),
-      ratings: totals?.ratings ?? [0, 0, 0, 0, 0],
+      unread: totals?.unread ?? 0,
+      mayContact: totals?.mayContact ?? 0,
       topics: topicRows.flatMap(({ topic, count }) => {
         const parsed = FeedbackTopicSchema.safeParse(topic);
         return parsed.success ? [{ topic: parsed.data, count }] : [];

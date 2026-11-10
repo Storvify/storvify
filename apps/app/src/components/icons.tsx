@@ -1,7 +1,6 @@
 import type { IconBaseProps, IconType } from 'react-icons';
 import { FcGoogle } from 'react-icons/fc';
 import {
-  LuAnnoyed,
   LuArrowLeft,
   LuBookOpen,
   LuCheck,
@@ -12,15 +11,12 @@ import {
   LuCreditCard,
   LuDownload,
   LuEllipsis,
-  LuFrown,
   LuGift,
   LuHeart,
   LuInfo,
-  LuLaugh,
   LuLock,
   LuLogOut,
   LuMail,
-  LuMeh,
   LuMessageCircle,
   LuMic,
   LuPencil,
@@ -31,7 +27,6 @@ import {
   LuSend,
   LuSettings,
   LuShield,
-  LuSmile,
   LuSquare,
   LuTrash2,
   LuType,
@@ -97,12 +92,4 @@ export function GoogleIcon(props: IconBaseProps) {
 
 export function AppleIcon(props: IconBaseProps) {
   return <SiApple aria-hidden {...props} />;
-}
-
-// Ansigterne på feedbacksiden, fra Svært (1) til Rigtig godt (5).
-const moods = [LuFrown, LuAnnoyed, LuMeh, LuSmile, LuLaugh];
-
-export function MoodIcon({ rating, ...props }: IconBaseProps & { rating: number }) {
-  const Mood = moods[rating - 1] ?? LuMeh;
-  return <Mood strokeWidth={1.8} aria-hidden {...props} />;
 }

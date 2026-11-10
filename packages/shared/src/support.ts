@@ -6,16 +6,14 @@ import { LocaleSchema } from './locale';
  * kan vise dem på hver sin side (#54).
  */
 
-/** Hvordan er det at bruge Storvify? 1 er Svært, 5 er Rigtig godt. */
-export const FeedbackRatingSchema = z.number().int().min(1).max(5);
-
 export const FeedbackTopicSchema = z.enum(['conversations', 'questions', 'book', 'audiobook', 'app', 'other']);
 export type FeedbackTopic = z.infer<typeof FeedbackTopicSchema>;
 
+// Mindst ét emne og en tekst er påkrævet. Karakteren (fem ansigter) er fjernet
+// fra designet; ældre klienter, der stadig sender den, får den bare fjernet af zod.
 export const CreateFeedbackSchema = z.object({
-  rating: FeedbackRatingSchema,
-  topics: z.array(FeedbackTopicSchema).max(FeedbackTopicSchema.options.length),
-  message: z.string().trim().max(5000).nullable(),
+  topics: z.array(FeedbackTopicSchema).min(1).max(FeedbackTopicSchema.options.length),
+  message: z.string().trim().min(1).max(5000),
   mayContact: z.boolean(),
 });
 export type CreateFeedback = z.infer<typeof CreateFeedbackSchema>;
@@ -38,8 +36,8 @@ export const SUPPORT_RATE_LIMIT_PER_HOUR = 10;
 /** Admin: én feedback med den bruger, der skrev den. */
 export const AdminFeedbackSchema = z.object({
   id: z.uuid(),
-  rating: FeedbackRatingSchema,
   topics: z.array(FeedbackTopicSchema),
+  // Null kun i feedback fra før teksten blev påkrævet.
   message: z.string().nullable(),
   mayContact: z.boolean(),
   locale: LocaleSchema,
@@ -49,12 +47,11 @@ export const AdminFeedbackSchema = z.object({
 });
 export type AdminFeedback = z.infer<typeof AdminFeedbackSchema>;
 
-/** Gennemsnit og fordeling over al feedback, uanset filter. */
+/** Tal over al feedback, uanset filter. */
 export const FeedbackStatsSchema = z.object({
   total: z.number().int(),
-  average: z.number().nullable(),
-  // Antal pr. karakter, indeks 0 er karakter 1.
-  ratings: z.array(z.number().int()).length(5),
+  unread: z.number().int(),
+  mayContact: z.number().int(),
   topics: z.array(z.object({ topic: FeedbackTopicSchema, count: z.number().int() })),
 });
 export type FeedbackStats = z.infer<typeof FeedbackStatsSchema>;
@@ -67,7 +64,6 @@ export const AdminFeedbackListSchema = z.object({
 export type AdminFeedbackList = z.infer<typeof AdminFeedbackListSchema>;
 
 export const AdminFeedbackFilterSchema = z.object({
-  rating: z.coerce.number().pipe(FeedbackRatingSchema).optional(),
   topic: FeedbackTopicSchema.optional(),
   offset: z.coerce.number().int().min(0).default(0),
 });

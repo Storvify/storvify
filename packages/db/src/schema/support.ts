@@ -22,8 +22,9 @@ export const feedback = pgTable(
     userId: uuid()
       .notNull()
       .references(() => authUsers.id, { onDelete: 'cascade' }),
-    // 1 er Svært, 5 er Rigtig godt.
-    rating: smallint().notNull(),
+    // Udgået: de fem ansigter er fjernet fra formularen. Kolonnen er valgfri nu
+    // og fjernes i en senere migration (udvid, så træk sammen).
+    rating: smallint(),
     topics: text().array().$type<FeedbackTopic[]>().notNull().default(sql`'{}'`),
     message: text(),
     // Brugeren har sagt ja til, at vi må kontakte dem om feedbacken.

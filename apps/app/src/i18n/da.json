@@ -424,19 +424,11 @@
   "help.faq.saved.a": "Nej. Hvert svar bliver gemt, så du kan stoppe og fortsætte, når det passer dig.",
   "help.faq.gift.q": "Jeg har fået et gavebevis. Hvad gør jeg?",
   "help.faq.gift.a": "Åbn linket i mailen eller sms'en, og log ind eller opret dig. Så ligger beløbet på din konto og bliver brugt, når du køber.",
-  "support.optional": "(valgfrit)",
   "support.backToHelp": "Tilbage til Hjælp",
   "support.error": "Det gik ikke at sende. Prøv igen om lidt.",
   "support.sending": "Sender…",
   "feedback.title": "Giv feedback",
   "feedback.lead": "Hjælp os med at gøre Storvify bedre. Det tager kun et øjeblik.",
-  "feedback.ratingLabel": "Hvordan er det at bruge Storvify?",
-  "feedback.ratingMissing": "Vælg et af ansigterne.",
-  "feedback.rating.1": "Svært",
-  "feedback.rating.2": "Lidt svært",
-  "feedback.rating.3": "Okay",
-  "feedback.rating.4": "Godt",
-  "feedback.rating.5": "Rigtig godt",
   "feedback.topicsLabel": "Hvad handler det om?",
   "feedback.topicsHint": "Vælg gerne flere.",
   "feedback.topic.conversations": "Samtalerne",
@@ -485,5 +477,7 @@
   "error.offlineTitle": "Du er ikke på nettet",
   "error.offlineText": "Siden kan ikke hentes uden forbindelse. Den prøver igen af sig selv, så snart du er online.",
   "error.details": "Detaljer til udviklere",
-  "support.tooMany": "Du har sendt mange på kort tid. Prøv igen om en time."
+  "support.tooMany": "Du har sendt mange på kort tid. Prøv igen om en time.",
+  "feedback.topicsMissing": "Vælg mindst ét emne.",
+  "feedback.messageMissing": "Skriv et par ord om din oplevelse."
 }
