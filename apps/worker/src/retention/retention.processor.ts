@@ -1,15 +1,16 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
-import { books, interviewMessages, type Db } from '@storvify/db';
+import { audioTracks, books, interviewMessages, type Db } from '@storvify/db';
 import {
   AUDIO_BUCKET,
+  BOOK_AUDIO_BUCKET,
   DELETED_BOOK_PURGE_DAYS,
   QUEUES,
   RAW_AUDIO_MAX_AGE_DAYS,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
-import { and, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 
@@ -28,9 +29,10 @@ const BATCH = 1000;
 @Processor(QUEUES.retention)
 export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   private readonly logger = new Logger(RetentionProcessor.name);
-  private readonly audio = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
+  private readonly storage = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(AUDIO_BUCKET);
+  }).storage;
+  private readonly audio = this.storage.from(AUDIO_BUCKET);
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -51,10 +53,20 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   }
 
   // Svar, sessioner, opsætning, jobs og ai_usage følger med via cascade. Den
-  // rå lyd er allerede væk efter 7 dage, så der er intet i Storage at rydde.
-  // Kommer der filer pr. bog (book_assets), skal de slettes her først.
+  // rå lyd er allerede væk efter 7 dage. Bogens lyd (book-audio) slettes
+  // først, fordi cascade kun tager rækkerne.
   private async purgeDeletedBooks(): Promise<void> {
     const cutoff = new Date(Date.now() - DELETED_BOOK_PURGE_DAYS * 24 * 60 * 60 * 1000);
+    const files = await this.db
+      .select({ path: audioTracks.storagePath })
+      .from(audioTracks)
+      .innerJoin(books, sql`${books.id} = ${audioTracks.bookId}`)
+      .where(and(lt(books.deletedAt, cutoff), isNotNull(audioTracks.storagePath)));
+    const paths = files.flatMap((file) => (file.path ? [file.path] : []));
+    if (paths.length > 0) {
+      const { error } = await this.storage.from(BOOK_AUDIO_BUCKET).remove(paths);
+      if (error) throw error;
+    }
     const purged = await this.db
       .delete(books)
       .where(lt(books.deletedAt, cutoff))

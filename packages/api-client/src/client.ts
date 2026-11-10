@@ -9,6 +9,8 @@ import {
   BookSetupSchema,
   BookStorySchema,
   BookVoiceSchema,
+  BookSampleSchema,
+  CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
   ProfileSchema,
@@ -27,6 +29,9 @@ import {
   type BookSetup,
   type BookStory,
   type BookVoice,
+  type BookSample,
+  type Checkout,
+  type SampleVoice,
   type CreateBook,
   type CreateContactRequest,
   type CreateFeedback,
@@ -149,6 +154,11 @@ export function createApiClient(options: ApiClientOptions) {
       approveChapters: (id: string): Promise<BookChapters> =>
         request(BookChaptersSchema, `/books/${id}/chapters/approve`, { method: 'POST' }),
       voice: (id: string): Promise<BookVoice> => request(BookVoiceSchema, `/books/${id}/voice`),
+      sample: (id: string): Promise<BookSample> => request(BookSampleSchema, `/books/${id}/sample`),
+      requestSampleVoice: (id: string, voice: SampleVoice): Promise<BookSample> =>
+        request(BookSampleSchema, `/books/${id}/sample/voices/${voice}`, { method: 'POST' }),
+      checkout: (id: string): Promise<Checkout> =>
+        request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST' }),
       chooseTextOnly: (id: string): Promise<BookVoice> =>
         request(BookVoiceSchema, `/books/${id}/voice/text`, { method: 'POST' }),
       saveVoiceSample: (id: string, input: SaveVoiceSample, audio: Blob): Promise<BookVoice> =>

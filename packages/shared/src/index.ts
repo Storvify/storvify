@@ -20,5 +20,6 @@ export * from './outline';
 export * from './writing';
 export * from './chapters';
 export * from './voice';
+export * from './sample';
 export * from './dev-host';
 export * from './support';

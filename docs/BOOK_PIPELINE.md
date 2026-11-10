@@ -524,6 +524,14 @@ samtykke 2 (`docs/DOMAIN.md`, "Samtykke").
    til et job i gang og er ældre end en time, så et nedbrud ikke lækker
    pladser.
 
+Bygget: teaseren til smagsprøven (`apps/worker/src/audio/audio.processor.ts`).
+Ét job pr. bog og stemme på køen `audio`: `eleven_multilingual_v2` med
+timestamps pr. tegn, som laves om til tider pr. ord (`audio_tracks.words`).
+Egen stemme klones fra stemmeprøven og slettes i `finally`. Storvifys stemmer
+(Ida og Mads) er ElevenLabs' standardstemmer og skal lyttes igennem på dansk.
+Prisen logges i `ai_usage` som `preview_teaser` og tæller med i loftet pr. bog.
+Ikke bygget: loftet over køen (punkt 2) og oprydningsjobbet (punkt 4).
+
 Ikke tjekket: om ElevenLabs-planen har et månedligt loft over nye stemmer.
 Findes det, tæller hver klon med, og så er det loftet og ikke pladserne, der
 begrænser. `GET /v1/user/subscription` viser det.

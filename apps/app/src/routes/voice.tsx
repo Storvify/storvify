@@ -12,7 +12,7 @@ import {
   type Book,
 } from '@storvify/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../components/auth-shell';
 import { FLOW_BUTTON, FlowFooter, FlowPage } from '../components/flow';
 import { CheckIcon, ChevronLeftIcon, MicIcon } from '../components/icons';
@@ -25,7 +25,7 @@ import { useRecorder } from '../lib/use-recorder';
 // læs et stykke af bogen op, så vi kan lære stemmen (samtykke 2), eller kun
 // tekst. Ja og nej har samme vægt, og fluebenet er aldrig sat på forhånd
 // (docs/DOMAIN.md, "Samtykke"). Samtykketeksten er et udkast, som en jurist
-// skal læse. Kloningen og lyden er ikke bygget endnu.
+// skal læse. Bagefter hører brugeren smagsprøven (routes/sample.tsx).
 export function Voice() {
   const { id = '' } = useParams();
   const { data: book, isPending, error } = useBook(id);
@@ -37,7 +37,7 @@ export function Voice() {
 
   return (
     <FlowPage book={book}>
-      {book.progress.actor === 'storvify' ? <Saved id={id} /> : <Choose book={book} />}
+      <Choose book={book} />
     </FlowPage>
   );
 }
@@ -285,28 +285,6 @@ function Record({ book, onBack }: { book: Book; onBack: () => void }) {
         )}
       </div>
     </>
-  );
-}
-
-// Stemmen er gemt; nu er det vores tur. Lydjobbet er ikke bygget endnu.
-function Saved({ id }: { id: string }) {
-  const { t } = useI18n();
-  return (
-    <section className="sv-step-in mt-2 flex max-w-xl flex-col gap-3">
-      <span className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-content">
-        <CheckIcon className="size-7" />
-      </span>
-      <h1 className="sv-display mt-3 text-[32px] leading-tight lg:text-5xl">
-        {t('voice.savedTitle')}
-      </h1>
-      <p className="text-[17px] leading-relaxed sv-muted lg:text-xl">{t('voice.waiting')}</p>
-      <Link
-        to={`/books/${id}`}
-        className="btn btn-primary btn-lg mt-4 w-full text-lg font-medium sm:w-auto sm:px-8"
-      >
-        {t('book.toOverview')}
-      </Link>
-    </section>
   );
 }
 

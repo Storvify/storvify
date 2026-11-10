@@ -256,13 +256,13 @@ function Journey({
                   {t('journey.readBook')}
                 </Link>
               )}
-              {stage === 'voice' && state === 'current' && book.progress.actor === 'storvify' && (
-                <p
-                  role="status"
-                  className="mt-3 rounded-box border border-base-300 bg-base-200 p-4 text-base font-bold"
+              {stage === 'sample' && state === 'current' && (
+                <Link
+                  to={`/books/${book.id}/sample`}
+                  className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
                 >
-                  {t('voice.waiting')}
-                </p>
+                  {t('journey.hearSample')}
+                </Link>
               )}
               {stage === 'interview' && state === 'current' && topics.length > 0 && (
                 <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">

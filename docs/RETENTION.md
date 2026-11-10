@@ -45,6 +45,8 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Kapitler | `book_chapters` | Så længe bogen findes | Cascade | Ja |
 | Fund fra tjek | `book_chapters.issues` | Til fejlene er rettet og kvalitetskøen har set dem | Plan: ryddes ved lås | Nej |
 | Pris pr. kald | `ai_usage` | Så længe bogen findes. Indeholder intet indhold | Cascade | Ja |
+| Smagsprøvens lyd | Bucket `book-audio`, `audio_tracks` (lyd og tider pr. ord) | Så længe bogen findes | Rækkerne via cascade. Filerne af retention-jobbet, før bogen purges | Ja |
+| Køb | `orders` (Stripes session-id, beløb, valuta, betalt-tidspunkt), `books.paid_at` | Så længe bogen findes. Kortdata og kvitteringer ligger hos Stripe | Cascade med bogen og kontoen. Afklares: bogføringslovens 5 år gælder Stripes data, ikke rækken | Ja |
 | Slettet bog | `books.deleted_at` | 30 dage (`DELETED_BOOK_PURGE_DAYS`) | Retention-jobbet dagligt | Ja |
 
 ## Brugerens data
@@ -73,6 +75,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | --- | --- | --- |
 | Anthropic | Svar, fakta og bogens tekst | Træner ikke på API-data (Commercial Terms). Gemmer som standard ikke prompts og svar, undtagen markeret indhold (op til 2 år). Opus 5.5 og Haiku 5.5 er ikke "Covered Models" med 30 dages opbevaring. Afklares: databehandleraftalen, og om nul-opbevaring er relevant |
 | ElevenLabs | Rå lyd (transskription), tekst og stemmeprøve (oplæsning) | Træner som standard, indtil "Data use" fravælges på kontoen. EU-vilkår §4(h) forbyder art. 9-data "except as permitted by applicable law", og samtykke 1 er grundlaget. DPA gælder automatisk på betalte planer, når kontoen står i virksomhedens navn. Overførsel: EU-US DPF eller SCC. Afklares skriftligt: dækker fravalget API'en, hvornår slettes prøver efter `DELETE` af en klon, og gælder "op til 3 år" for stemmedata, når de er databehandler |
+| Stripe | Bogens id, brugerens id og betalingen (kort og mail indtaster brugeren hos Stripe) | Databehandleraftale og opbevaring af betalingsdata (bogføring). Ingen indhold fra bogen sendes |
 | TypeSafe (Jev) | Påstande og fakta, når Jev tages i brug | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
 

@@ -68,8 +68,8 @@ describe('fremskridt i skrivningen', () => {
     expect(progress(4, true)).toEqual({ stage: 'voice', percent: 90, actor: 'user' });
   });
 
-  it('er vores tur, når stemmen er indtalt, og bogen er klar, når brugeren vælger kun tekst', () => {
-    const chosen = (readAloud: 'voice' | 'text') =>
+  it('viser smagsprøven, når brugeren har valgt stemme, og bogen er klar, når den er betalt', () => {
+    const chosen = (readAloud: 'voice' | 'text', paid: boolean) =>
       bookProgress({
         method: 'guided',
         setupStep: null,
@@ -77,8 +77,10 @@ describe('fremskridt i skrivningen', () => {
         outlineStatus: 'chosen',
         writing: { status: 'written', done: 4, total: 4, locked: true },
         readAloud,
+        paid,
       });
-    expect(chosen('voice')).toEqual({ stage: 'voice', percent: 90, actor: 'storvify' });
-    expect(chosen('text')).toEqual({ stage: 'ready', percent: 100, actor: 'user' });
+    expect(chosen('voice', false)).toEqual({ stage: 'sample', percent: 95, actor: 'user' });
+    expect(chosen('text', false)).toEqual({ stage: 'sample', percent: 95, actor: 'user' });
+    expect(chosen('voice', true)).toEqual({ stage: 'ready', percent: 100, actor: 'user' });
   });
 });

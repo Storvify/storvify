@@ -6,7 +6,8 @@ import { ENV } from 'varlock/env';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody: Stripe-webhooken tjekker signaturen over den rå body.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const origins = [ENV.APP_URL, ENV.ADMIN_URL, ENV.WEB_URL_DA, ENV.WEB_URL_EN].map(
     (url) => new URL(url).origin,
   );

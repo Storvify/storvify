@@ -12,6 +12,7 @@ export const queryKeys = {
     outline: (id: string) => ['books', id, 'outline'] as const,
     chapters: (id: string) => ['books', id, 'chapters'] as const,
     voice: (id: string) => ['books', id, 'voice'] as const,
+    sample: (id: string) => ['books', id, 'sample'] as const,
     answers: (id: string, locale: string) => ['books', id, 'answers', locale] as const,
   },
   shared: (slug: string) => ['shared', slug] as const,

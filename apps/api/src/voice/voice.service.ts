@@ -60,13 +60,13 @@ export class VoiceService {
     }
   }
 
-  // Kun tekst: bogen får ingen lyd og er klar. Et nej her er endeligt
-  // (docs/STORY_FLOW.md, "Samtykke").
+  // Kun tekst: bogen får ingen lyd med egen stemme og går videre til
+  // smagsprøven. Et nej her er endeligt (docs/STORY_FLOW.md, "Samtykke").
   async chooseText(userId: string, bookId: string): Promise<BookVoice> {
     await this.inVoiceStep(userId, bookId);
     await this.db
       .update(books)
-      .set({ readAloud: 'text', status: 'ready' })
+      .set({ readAloud: 'text' })
       .where(eq(books.id, bookId));
     return this.get(userId, bookId);
   }

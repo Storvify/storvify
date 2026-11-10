@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SampleVoiceSchema } from './sample';
 
 /** BullMQ-køer delt mellem api (producer) og worker (consumer). */
 export const QUEUES = {
@@ -21,10 +22,12 @@ export const WriteBookJobSchema = z.object({
 });
 export type WriteBookJob = z.infer<typeof WriteBookJobSchema>;
 
-export const GenerateAudioJobSchema = z.object({
+// Smagsprøvens teaser med én stemme (docs/BOOK_PIPELINE.md, "Oplæsning").
+export const TeaserAudioJobSchema = z.object({
   bookId: z.uuid(),
+  voice: SampleVoiceSchema,
 });
-export type GenerateAudioJob = z.infer<typeof GenerateAudioJobSchema>;
+export type TeaserAudioJob = z.infer<typeof TeaserAudioJobSchema>;
 
 export const TranscribeAnswerJobSchema = z.object({
   messageId: z.uuid(),

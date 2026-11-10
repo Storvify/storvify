@@ -10,6 +10,7 @@ import type {
   SaveSetupStep,
   SaveTextAnswer,
   SaveVoiceSample,
+  SampleVoice,
   UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
@@ -244,6 +245,37 @@ export function useSaveVoiceSample(id: string) {
       return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
     },
   });
+}
+
+// Smagsprøven. Mens en teaser laves, eller købet ikke er bekræftet efter
+// Stripe, spørges der igen hvert 3. sekund.
+export function useBookSample(id: string, { awaitingPayment = false } = {}) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.sample(id),
+    queryFn: () => api.books.sample(id),
+    refetchInterval: (query) => {
+      const sample = query.state.data;
+      if (!sample) return false;
+      const making = sample.tracks.some((track) => track.status === 'queued');
+      return making || (awaitingPayment && !sample.paid) ? 3000 : false;
+    },
+  });
+}
+
+export function useRequestSampleVoice(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (voice: SampleVoice) => api.books.requestSampleVoice(id, voice),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.sample(id), data),
+  });
+}
+
+// Brugeren sendes videre til Stripe Checkout med den returnerede URL.
+export function useCheckout(id: string) {
+  const api = useApiClient();
+  return useMutation({ mutationFn: () => api.books.checkout(id) });
 }
 
 // Bogens tekst til gennemlæsningen.

@@ -86,6 +86,15 @@ er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
 (`INFISICAL_CLIENT_SECRET` som literal). Serveren henter imaget, fordi root er
 logget ind på GHCR med et classic token med kun `read:packages`.
 
+Stripe (smagsprøvens betaling): `STRIPE_SECRET_KEY` (begrænset `rk_`-nøgle
+med Checkout Sessions: Write og Prices: Read), `STRIPE_PRICE_ID` (bogens pris)
+og `STRIPE_WEBHOOK_SECRET` ligger i Infisical under både Development og
+Production. Webhooken i Stripe peger på `https://api.storvify.com/stripe/webhook`
+med hændelserne `checkout.session.completed` og
+`checkout.session.async_payment_succeeded`. Lokalt sender `stripe listen
+--forward-to localhost:4000/stripe/webhook` hændelserne videre og viser sin
+egen `whsec_`, som skal stå i Development.
+
 ### worker
 
 `.github/workflows/deploy-worker.yml` kører ved push til `main`, når worker,

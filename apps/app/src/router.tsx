@@ -21,6 +21,7 @@ import { Answers, AnswerTopic } from './routes/answers';
 import { Outline } from './routes/outline';
 import { Ready } from './routes/ready';
 import { Review, ReviewChapter } from './routes/review';
+import { Sample } from './routes/sample';
 import { Story } from './routes/story';
 import { Voice } from './routes/voice';
 import { Welcome } from './routes/welcome';
@@ -46,6 +47,7 @@ const routes: RouteObject[] = [
       { path: '/books/:id/answers', element: <Answers /> },
       { path: '/books/:id/answers/:topic', element: <AnswerTopic /> },
       { path: '/books/:id/voice', element: <Voice /> },
+      { path: '/books/:id/sample', element: <Sample /> },
       {
         element: <AppLayout />,
         children: [

@@ -52,6 +52,8 @@ export const books = pgTable(
     // Brugerens valg efter gennemlæsningen: læses op med egen stemme eller kun
     // tekst. Null, før der er valgt.
     readAloud: text().$type<ReadAloud>(),
+    // Sat af Stripe-webhooken, når bogen er købt. Null: kun smagsprøven.
+    paidAt: timestamp({ withTimezone: true }),
     // Sat når skaberen sletter bogen. Bogen skjules for alle med adgang, og
     // workeren sletter den helt efter DELETED_BOOK_PURGE_DAYS.
     deletedAt: timestamp({ withTimezone: true }),

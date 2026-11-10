@@ -11,6 +11,7 @@ import { InterviewModule } from './interview/interview.module';
 import { OutlineModule } from './outline/outline.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
+import { SampleModule } from './sample/sample.module';
 import { SupportModule } from './support/support.module';
 import { VoiceModule } from './voice/voice.module';
 
@@ -29,6 +30,7 @@ import { VoiceModule } from './voice/voice.module';
     OutlineModule,
     ProfilesModule,
     QuestionsModule,
+    SampleModule,
     SupportModule,
     VoiceModule,
   ],

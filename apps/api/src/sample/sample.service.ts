@@ -1,0 +1,212 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
+import { audioTracks, bookChapters, books, orders, voices, type Db } from '@storvify/db';
+import {
+  BOOK_AUDIO_BUCKET,
+  QUEUES,
+  STOCK_VOICES,
+  teaserText,
+  type BookSample,
+  type Checkout,
+  type SampleVoice,
+  type TeaserAudioJob,
+} from '@storvify/shared';
+import { createClient } from '@supabase/supabase-js';
+import type { Queue } from 'bullmq';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import Stripe from 'stripe';
+import { ENV } from 'varlock/env';
+import { BooksService } from '../books/books.service';
+import { DB } from '../db/db.module';
+
+// Signerede lyd-URL'er holder en time; siden henter nye, når den åbnes igen.
+const SIGNED_URL_SECONDS = 60 * 60;
+
+/**
+ * Smagsprøven og købet (docs/DOMAIN.md, "Smagsprøve og betaling"): brugeren
+ * hører begyndelsen af kapitel 1 med egen stemme eller en af Storvifys,
+ * og køber bogen med Stripe Checkout. Kun webhooken markerer bogen betalt.
+ */
+@Injectable()
+export class SampleService {
+  private readonly logger = new Logger(SampleService.name);
+  private readonly stripe = new Stripe(ENV.STRIPE_SECRET_KEY);
+  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
+  private readonly audio = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }).storage.from(BOOK_AUDIO_BUCKET);
+  // Prisen ændres sjældent, så den hentes én gang pr. proces.
+  private price: Promise<BookSample['price']> | null = null;
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly books: BooksService,
+    @InjectQueue(QUEUES.audio) private readonly queue: Queue<TeaserAudioJob>,
+  ) {}
+
+  // Smagsprøven findes, når brugeren har valgt oplæsning, og bliver ved efter købet.
+  private async sampleBook(userId: string, bookId: string) {
+    const book = await this.books.get(userId, bookId);
+    if (book.progress.stage !== 'sample' && book.progress.stage !== 'ready') {
+      throw new ConflictException('The book has no sample yet');
+    }
+    const [row] = await this.db
+      .select({ readAloud: books.readAloud, paidAt: books.paidAt, creatorId: books.creatorId })
+      .from(books)
+      .where(eq(books.id, bookId));
+    if (!row?.readAloud) throw new ConflictException('The book has no read-aloud choice');
+    // Egen stemme kun, når skaberen har valgt den og har en stemmeprøve.
+    const [voice] =
+      row.readAloud === 'voice'
+        ? await this.db
+            .select({ userId: voices.userId })
+            .from(voices)
+            .where(and(eq(voices.userId, row.creatorId), isNotNull(voices.samplePath)))
+        : [];
+    const choices: SampleVoice[] = voice ? ['own', ...STOCK_VOICES] : [...STOCK_VOICES];
+    return { book, readAloud: row.readAloud, paid: row.paidAt !== null, choices };
+  }
+
+  async get(userId: string, bookId: string): Promise<BookSample> {
+    const { readAloud, paid, choices } = await this.sampleBook(userId, bookId);
+    const [chapter] = await this.db
+      .select({ title: bookChapters.title, content: bookChapters.content })
+      .from(bookChapters)
+      .where(eq(bookChapters.bookId, bookId))
+      .orderBy(asc(bookChapters.index))
+      .limit(1);
+    if (!chapter) throw new ConflictException('The book has no chapters');
+
+    const rows = await this.db
+      .select()
+      .from(audioTracks)
+      .where(eq(audioTracks.bookId, bookId));
+    const tracks = await Promise.all(
+      rows
+        .filter((track) => choices.includes(track.voice))
+        .map(async (track) => {
+          let url: string | null = null;
+          if (track.status === 'ready' && track.storagePath) {
+            const { data } = await this.audio.createSignedUrl(track.storagePath, SIGNED_URL_SECONDS);
+            url = data?.signedUrl ?? null;
+          }
+          return {
+            voice: track.voice,
+            status: track.status,
+            url,
+            durationMs: track.durationMs,
+            words: track.words,
+          };
+        }),
+    );
+
+    return {
+      chapterTitle: chapter.title,
+      text: teaserText(chapter.content),
+      readAloud,
+      voices: choices,
+      tracks,
+      price: await this.bookPrice(),
+      paid,
+    };
+  }
+
+  // Bestiller teaseren med en stemme. Findes den, sker der intet; er den
+  // fejlet, prøves den igen.
+  async requestVoice(userId: string, bookId: string, voice: SampleVoice): Promise<BookSample> {
+    const { choices } = await this.sampleBook(userId, bookId);
+    if (!choices.includes(voice)) throw new BadRequestException('The voice is not available');
+    const [queued] = await this.db
+      .insert(audioTracks)
+      .values({ bookId, voice })
+      .onConflictDoUpdate({
+        target: [audioTracks.bookId, audioTracks.voice],
+        set: { status: 'queued', error: null },
+        setWhere: eq(audioTracks.status, 'failed'),
+      })
+      .returning({ id: audioTracks.id });
+    if (queued) {
+      // Samme job-id for samme bog og stemme, så et dobbeltklik ikke laver lyden to gange.
+      await this.queue.add(
+        'teaser',
+        { bookId, voice },
+        {
+          jobId: `teaser_${bookId}_${voice}`,
+          attempts: 2,
+          backoff: { type: 'exponential', delay: 10_000 },
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      );
+    }
+    return this.get(userId, bookId);
+  }
+
+  // Stripe Checkout for bogen. Ordren gemmes med sessionens id, så webhooken
+  // kan finde den.
+  async checkout(userId: string, bookId: string): Promise<Checkout> {
+    const { book, paid } = await this.sampleBook(userId, bookId);
+    if (paid) throw new ConflictException('The book is already paid');
+    const back = `${ENV.APP_URL}/books/${bookId}/sample`;
+    const session = await this.stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: [{ price: ENV.STRIPE_PRICE_ID, quantity: 1 }],
+      success_url: `${back}?paid=1`,
+      cancel_url: back,
+      locale: book.locale,
+      client_reference_id: bookId,
+      metadata: { bookId, userId },
+    });
+    if (!session.url) throw new Error('Stripe returned no checkout URL');
+    await this.db.insert(orders).values({ bookId, userId, stripeSessionId: session.id });
+    return { url: session.url };
+  }
+
+  // Webhooken er eneste sandhed for betaling (docs/DOMAIN.md). Idempotent:
+  // Stripe kan sende samme hændelse flere gange.
+  async webhook(payload: Buffer, signature: string): Promise<void> {
+    let event: Stripe.Event;
+    try {
+      event = this.stripe.webhooks.constructEvent(payload, signature, ENV.STRIPE_WEBHOOK_SECRET);
+    } catch {
+      throw new BadRequestException('Invalid signature');
+    }
+    if (
+      event.type !== 'checkout.session.completed' &&
+      event.type !== 'checkout.session.async_payment_succeeded'
+    ) {
+      return;
+    }
+    const session = event.data.object;
+    if (session.payment_status !== 'paid') return;
+
+    const paidAt = new Date();
+    await this.db.transaction(async (tx) => {
+      const [order] = await tx
+        .update(orders)
+        .set({ paidAt, amount: session.amount_total, currency: session.currency })
+        .where(and(eq(orders.stripeSessionId, session.id), isNull(orders.paidAt)))
+        .returning({ bookId: orders.bookId });
+      if (!order) return;
+      await tx
+        .update(books)
+        .set({ paidAt, status: 'ready' })
+        .where(and(eq(books.id, order.bookId), isNull(books.paidAt)));
+      this.logger.log(`Book ${order.bookId} is paid`);
+    });
+  }
+
+  private bookPrice(): Promise<BookSample['price']> {
+    this.price ??= this.stripe.prices
+      .retrieve(ENV.STRIPE_PRICE_ID)
+      .then((price) =>
+        price.unit_amount === null ? null : { amount: price.unit_amount, currency: price.currency },
+      )
+      .catch((err: unknown) => {
+        this.logger.error(`Could not fetch the book price: ${String(err)}`);
+        this.price = null;
+        return null;
+      });
+    return this.price;
+  }
+}

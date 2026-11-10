@@ -14,6 +14,7 @@ import {
   LuEllipsis,
   LuFrown,
   LuGift,
+  LuHeadphones,
   LuHeart,
   LuInfo,
   LuKeyboard,
@@ -24,6 +25,7 @@ import {
   LuMeh,
   LuMessageCircle,
   LuMic,
+  LuPause,
   LuPencil,
   LuPlay,
   LuPlus,
@@ -84,12 +86,17 @@ export const ShieldIcon = lucide(LuShield);
 export const SendIcon = lucide(LuSend);
 export const InfoIcon = lucide(LuInfo);
 export const KeyboardIcon = lucide(LuKeyboard);
+export const HeadphonesIcon = lucide(LuHeadphones);
 export const RetryIcon = lucide(LuRotateCcw);
 export const OfflineIcon = lucide(LuWifiOff);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {
   return <LuPlay fill="currentColor" aria-hidden {...props} />;
+}
+
+export function PauseIcon(props: IconBaseProps) {
+  return <LuPause fill="currentColor" aria-hidden {...props} />;
 }
 
 // Udbydernes egne mærker. Google og Apple kræver deres logo uændret på login-knapper.

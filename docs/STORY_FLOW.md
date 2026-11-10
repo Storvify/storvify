@@ -81,16 +81,26 @@ login / opret konto
   Ja fører til en optagelse, hvor brugeren læser ca. 150 ord fra bogens
   begyndelse op, mindst 30 sekunder. `POST /books/:id/voice/sample` gemmer
   samtykket (tidspunkt og `VOICE_CONSENT_VERSION`) i `voices` og prøven i
-  bucket'en `voice-samples`, og `books.read_aloud` bliver `voice`. Så er det
-  vores tur, og rejsen siger "Din stemme er gemt. Vi læser bogen op". Kun
-  tekst (`POST /books/:id/voice/text`) sætter `read_aloud` til `text` og
-  `books.status` til `ready`, og bogen er klar. Samtykketeksten er et udkast,
-  som en jurist skal læse. Kloningen og lydjobbet er ikke bygget, og "Hør et
-  eksempel" mangler en demo-lydfil.
+  bucket'en `voice-samples`, og `books.read_aloud` bliver `voice`. Kun tekst
+  (`POST /books/:id/voice/text`) sætter `read_aloud` til `text`. Begge går
+  videre til smagsprøven. Samtykketeksten er et udkast, som en jurist skal
+  læse, og "Hør et eksempel" mangler en demo-lydfil.
+- **`/books/:id/sample`** er trinnet `sample` (designet "Smagsprøve og
+  betaling" i Kundedashboard): omslaget og en afspiller, der læser
+  begyndelsen af kapitel 1 op (ca. 45 sekunder, `teaserText`), med teksten
+  ved siden af, hvor det ord, der siges, fremhæves. Brugeren skifter mellem
+  "Din stemme" (kun med en stemmeprøve) og Storvifys stemmer Ida og Mads.
+  Lyden laves først, når en stemme vælges (`POST
+  /books/:id/sample/voices/:voice`), og siden viser "Vi gør oplæsningen
+  klar …" imens. Under teksten står betalingsmuren: "Få hele bogen" med
+  prisen fra Stripe og "Køb bogen", som sender til Stripe Checkout (`POST
+  /books/:id/sample/checkout`). Tilbage fra Stripe (`?paid=1`) venter siden
+  på webhooken og viser "Åbn bogen", når bogen er betalt. Regler i
+  `docs/DOMAIN.md` ("Smagsprøve og betaling").
 - **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
-  omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås, når bogen har
-  lyd, eller når brugeren har valgt kun tekst. Afspilleren, "Giv bogen som gave" og "Del videre
-  med familien" fra designet kommer med oplæsningen og gaverne.
+  omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås, når bogen er
+  betalt. Afspilleren, "Giv bogen som gave" og "Del videre med familien" fra
+  designet kommer med oplæsningen af hele bogen og gaverne.
 - **`/books/:id/answers`** er gennemgangen af svarene (designet "Gennemgå
   dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",
   de første linjer af teksten og "Se og ret". Storyflowet linker til den med
@@ -256,7 +266,8 @@ Trinene, deres vægte og hvis tur det er står i `STAGES` i
 `packages/shared/src/flow.ts`, og `bookProgress` udregner procenten ud fra
 vægtene i bogens flow (`resolveFlow`). Opsætningen vejer 5 %. Når den er
 færdig, skifter `stage` til `interview` eller `memories`. Interviewet måles
-ikke endnu, så der er **5 % loftet**. Minderne i Fortæl frit måles i
+ikke endnu, så der er **5 % loftet**. Valget af stemme og smagsprøven vejer 5 %
+hver, så bogen først er 100 %, når den er betalt. Minderne i Fortæl frit måles i
 fortalte minutter op til minimum (se **Fortæl frit**).
 
 ## Plan (udkast)
@@ -273,12 +284,12 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Bogen bliver til | `writing` | 15 % | Vores | Kapitler skrevet |
 | Gennemlæsning | `text_review` | 15 % | Din | |
 | Din stemme | `voice_setup` | 5 % | Din | |
-| Bogen bliver læst op | `voicing` | 5 % | Vores | Kapitler indtalt |
+| Smagsprøve og betaling | `awaiting_payment` | 5 % | Din | |
 | Klar | `ready` | = 100 % | | |
 
-- **Stemmen er to trin.** "Din stemme" er brugerens tur, "Bogen bliver læst
-  op" er vores. `STAGES` har i dag ét trin `voice` (10 %, din tur), som deles,
-  når trinene bygges.
+- **Stemmen og smagsprøven er to trin.** `STAGES` har `voice` (5 %) og
+  `sample` (5 %), begge din tur. Oplæsningen af hele bogen sker efter
+  betalingen og har intet trin endnu (10. nov. 2026).
 - **Mini-guide i stedet for smagsprøve.** Guiden er bygget (se **Forløb**).
   Smagsprøven fra `docs/DOMAIN.md` er ikke en del af flowet nu. Hvordan og om
   den kommer tilbage, er ikke afklaret.
