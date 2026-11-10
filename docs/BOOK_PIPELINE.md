@@ -97,7 +97,10 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    `ai_usage` for bogen (`bookAiHooks` i `apps/worker/src/ai/budget.ts`).
    Over $15 (`AI_BUDGET_PER_BOOK_USD`) stopper jobbet uden nye forsøg
    (`UnrecoverableError`), trinnet får status `failed` med grunden, og
-   workeren logger en fejl. Besked til os ud over loggen er ikke bygget.
+   workeren logger en fejl. Det kald, der krydser loftet, sender også en mail
+   til `support@storvify.com` med bog, trin og beløb, så beskeden kommer én
+   gang pr. bog (`sendMail` i `apps/worker/src/mail/mail.ts`, Brevos HTTP-API
+   med `BREVO_API_KEY`).
 2. ✅ **Eval-script.** Bygget: `pnpm -F @storvify/worker eval:book
    [interview.json] [forslag-nr]` kører fakta, disposition, skrivebrief,
    kapitler og kodetjek på et interview fra en fil, mod den rigtige API, uden
@@ -117,11 +120,17 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    lugte?", Jev eller Haiku vurderer, om svaret er konkret nok) giver
    formentlig mere kvalitet pr. krone end Jev og kvalitetsdommeren. Se
    "Svarene" og "Opfølgningsstigen" i Notion.
-5. **Besked, når bogen er klar.** Fakta, disposition og skrivning tager
+5. ✅ **Besked, når bogen er klar.** Fakta, disposition og skrivning tager
    10-20 minutter. Brugeren får en mail (Brevo, på dansk og engelsk), når der
    er noget at gøre: fakta at tjekke, en form at vælge, en bog at læse.
-6. **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og helhedslæsning,
-   som beskrevet nedenfor.
+   Bygget: `sendBookMail` i `apps/worker/src/mail/book-mail.ts`, teksterne i
+   `apps/worker/src/mail/i18n`. Kun skiftet til `review`, `choosing` eller
+   `written` sender, så et job, der kører igen, ikke giver to mails. En fejl
+   logges og stopper ikke bogen. Når svar fra admin bygges i api'en, flyttes
+   `sendMail` (`apps/worker/src/mail/mail.ts`), så begge bruger den samme.
+6. ✅ **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og
+   helhedslæsning, som beskrevet nedenfor. Bygget, men ikke kørt mod den
+   rigtige API endnu.
 7. **Data og levetid hele vejen:** hvert skridt svarer på spørgsmålene i
    `docs/RETENTION.md` for det data, det gemmer, og ser listen over udfasning
    igennem.
@@ -377,15 +386,26 @@ bruger dem.
 
 ### Trin for trin
 
-**Bygget:** 4a, 4b og 5a (`apps/worker/src/writing`, migration 0016). Starter
+**Bygget:** 4a-6 (`apps/worker/src/writing`, `apps/worker/src/ai/review.ts`,
+migration 0016). Starter
 af sig selv, når dispositionen er valgt, og kan startes igen med
 `POST /books/:id/write`, når den er fejlet. Kapitlerne ligger i
 `book_chapters` med afsnit og fundene fra kodetjekket. Afvigelse fra planen:
 hvert kapitel får de forrige kapitler i fuld længde i stedet for et resumé
 fra Haiku, fordi 10-20 sider er kort nok, og det giver bedre sammenhæng.
-Kunden læser teksten, så snart kodetjekket er kørt (`/books/:id/review`, se
-"Gennemlæsning og lås"). 5b-d, 6 og kvalitetskøen er ikke bygget, så indtil
-da står kodetjekket alene mellem Opus og kunden.
+Kunden læser teksten, når helhedslæsningen er kørt (`/books/:id/review`, se
+"Gennemlæsning og lås"). Kvalitetskøen er ikke bygget.
+
+Sådan er 5b-6 bygget: Jev tjekker påstandene (dansk-testen af faktatjek gav
+67/68), og Haiku deler kun afsnittene op. Overgange uden fakta tjekkes ikke.
+Dommerens mål på 1-2 og de afsnit, den vil have skrevet om, gemmes som fund
+af typen `quality`, og en påstand, Jev ikke finder, som `unsupported_claim`.
+Efter 2 runder med rettelser gemmes de fund, der er tilbage, med kapitlet.
+Dommeren er ikke kalibreret mod mennesker endnu, så den markerer og får
+afsnit skrevet om, men stopper aldrig et kapitel. Prompterne er `claims`,
+`chapter-judge`, `paragraph-revise` og `book-read` v1
+(`packages/prompts/src/book-review.ts`). Eval-scriptet kører de samme trin.
+Ingen af dem er kørt mod den rigtige API endnu.
 
 **4a. Skrivebrief (Opus, én gang pr. bog).** Ud fra story bible og alle
 svar: fortællerens stemme (typiske ord og vendinger, sætningslængde, humor),
@@ -503,6 +523,14 @@ samtykke 2 (`docs/DOMAIN.md`, "Samtykke").
 4. **Oprydning:** et job sletter jævnligt stemmer på kontoen, der ikke hører
    til et job i gang og er ældre end en time, så et nedbrud ikke lækker
    pladser.
+
+Bygget: teaseren til smagsprøven (`apps/worker/src/audio/audio.processor.ts`).
+Ét job pr. bog og stemme på køen `audio`: `eleven_multilingual_v2` med
+timestamps pr. tegn, som laves om til tider pr. ord (`audio_tracks.words`).
+Egen stemme klones fra stemmeprøven og slettes i `finally`. Storvifys stemmer
+(Ida og Mads) er ElevenLabs' standardstemmer og skal lyttes igennem på dansk.
+Prisen logges i `ai_usage` som `preview_teaser` og tæller med i loftet pr. bog.
+Ikke bygget: loftet over køen (punkt 2) og oprydningsjobbet (punkt 4).
 
 Ikke tjekket: om ElevenLabs-planen har et månedligt loft over nye stemmer.
 Findes det, tæller hver klon med, og så er det loftet og ikke pladserne, der

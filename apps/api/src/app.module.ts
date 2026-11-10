@@ -11,8 +11,10 @@ import { InterviewModule } from './interview/interview.module';
 import { OutlineModule } from './outline/outline.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
+import { SampleModule } from './sample/sample.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SupportModule } from './support/support.module';
+import { VoiceModule } from './voice/voice.module';
 
 @Module({
   imports: [
@@ -29,8 +31,10 @@ import { SupportModule } from './support/support.module';
     OutlineModule,
     ProfilesModule,
     QuestionsModule,
+    SampleModule,
     SessionsModule,
     SupportModule,
+    VoiceModule,
   ],
 })
 export class AppModule {}

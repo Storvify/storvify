@@ -12,6 +12,7 @@ const stagePaths = {
   writing: (book) => `/books/${book.id}/story`,
   review: (book) => `/books/${book.id}/review`,
   voice: (book) => `/books/${book.id}/story`,
+  sample: (book) => `/books/${book.id}/sample`,
   ready: (book) => `/books/${book.id}/read`,
 } satisfies Record<BookStage, (book: Book) => string>;
 

@@ -1,6 +1,6 @@
 {
-  "id": "c5d55321-656c-48bf-ada2-d2ef780e4051",
-  "prevId": "e1cfda1a-81fe-4c59-9eaa-62ae8901a9fb",
+  "id": "e1cfda1a-81fe-4c59-9eaa-62ae8901a9fb",
+  "prevId": "424619ab-d7fe-4c08-886b-d52867a7af08",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1395,7 +1395,7 @@
           "name": "rating",
           "type": "smallint",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "topics": {
           "name": "topics",

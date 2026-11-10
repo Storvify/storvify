@@ -10,6 +10,7 @@ import {
 import { interviewMessages, interviewSessions, type Db } from '@storvify/db';
 import { getTemplate } from '@storvify/prompts';
 import {
+  answersEditable,
   AUDIO_BUCKET,
   QUEUES,
   storyMethod,
@@ -128,7 +129,7 @@ export class InterviewService {
       createdAt: row.createdAt.toISOString(),
     });
     return {
-      editable: book.progress.stage === 'interview',
+      editable: answersEditable(book),
       topics: template.chapters.map((chapter) => ({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
@@ -146,7 +147,7 @@ export class InterviewService {
     input: UpdateAnswer,
   ): Promise<Answer> {
     const book = await this.books.get(userId, bookId);
-    if (book.progress.stage !== 'interview') {
+    if (!answersEditable(book)) {
       throw new ConflictException('Answers can only be edited during the interview');
     }
     const [row] = await this.db

@@ -2,6 +2,7 @@ import type { Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
 import { CheckIcon, ClockIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/icons';
 import { SiteFooterBar } from '@/components/site-footer';
+import { WaveEdge } from '@/components/wave-edge';
 import { Wordmark } from '@/components/wordmark';
 import { appUrl } from '@/lib/app-url';
 import { content, giftSlug, siteUrl } from '@/lib/content';
@@ -118,10 +119,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
           <GiftCard locale={locale} />
         </div>
 
-        <div
-          aria-hidden="true"
-          className="sv-fade pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-40"
-        />
+        <WaveEdge position="bottom" />
       </header>
 
       <main>
@@ -235,10 +233,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
       </main>
 
       <footer className="relative bg-primary text-primary-content">
-        <div
-          aria-hidden="true"
-          className="sv-fade pointer-events-none absolute inset-x-0 top-0 h-28 [--sv-fade-dir:to_top] sm:h-48"
-        />
+        <WaveEdge position="top" />
         <div
           className={`${container} flex flex-col items-center gap-6 pt-36 pb-12 text-center sm:pt-60 sm:pb-16`}
         >

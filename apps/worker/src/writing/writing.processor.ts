@@ -10,17 +10,27 @@ import {
   type Paragraph,
 } from '@storvify/shared';
 import type { Job } from 'bullmq';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import { loadAnswers, loadBook, loadFacts } from '../ai/book-context';
 import { bookAiHooks, isFinalFailure } from '../ai/budget';
-import { bookContext, BriefSchema, writeBrief, writeChapter } from '../ai/steps';
+import { factCheck, polishChapter, readBook } from '../ai/review';
+import {
+  bookContext,
+  BriefSchema,
+  chapterCodeCheck,
+  wordCount,
+  writeBrief,
+  writeChapter,
+} from '../ai/steps';
 import { DB } from '../db/db.module';
+import { sendBookMail } from '../mail/book-mail';
 
 /**
- * Skriver bogen (docs/BOOK_PIPELINE.md, fase 4): først en skrivebrief, så
- * kapitlerne efter hinanden, hvert med kodetjekket (fase 5a). Selve trinene
- * er writeBrief og writeChapter i ai/steps.ts. Stopper jobbet, fortsætter
- * næste forsøg fra det første manglende kapitel, og briefen laves ikke igen.
+ * Skriver bogen (docs/BOOK_PIPELINE.md, fase 4-6): først en skrivebrief, så
+ * kapitlerne efter hinanden, hvert med kodetjek, faktatjek, dommer og
+ * rettelser (fase 5), og til sidst helhedslæsningen (fase 6). Trinene ligger
+ * i ai/steps.ts og ai/review.ts. Stopper jobbet, fortsætter næste forsøg fra
+ * det første manglende kapitel, og briefen laves ikke igen.
  */
 @Processor(QUEUES.writing)
 export class WritingProcessor extends WorkerHost {
@@ -91,12 +101,28 @@ export class WritingProcessor extends WorkerHost {
       .where(eq(bookChapters.bookId, bookId))
       .orderBy(asc(bookChapters.index));
 
-    let promptVersion = '';
-    for (const [index, chapter] of proposal.chapters.entries()) {
-      if (done.some((c) => c.index === index)) continue;
+    const chapterInput = (index: number) => {
       const words =
         brief.chapters[index]?.words ??
         Math.round(TARGET_WORDS[template] / proposal.chapters.length);
+      return {
+        chapter: proposal.chapters[index]!,
+        words,
+        codeCheck: chapterCodeCheck({
+          narrator: book.narrator,
+          chapter: proposal.chapters[index]!,
+          words,
+          facts,
+          answers,
+          banned: BANNED_PHRASES[book.language],
+        }),
+      };
+    };
+
+    let promptVersion = '';
+    for (const [index, chapter] of proposal.chapters.entries()) {
+      if (done.some((c) => c.index === index)) continue;
+      const { words, codeCheck } = chapterInput(index);
       const written = await writeChapter(hooks, {
         locale: book.language,
         context,
@@ -110,28 +136,76 @@ export class WritingProcessor extends WorkerHost {
         answers,
         banned: BANNED_PHRASES[book.language],
       });
+      // Fase 5b-d: faktatjek, dommer og rettelser af det, der fejler.
+      const polished = await polishChapter(hooks, {
+        locale: book.language,
+        context,
+        narrator: book.narrator,
+        brief,
+        title: chapter.title,
+        paragraphs: written.paragraphs,
+        codeCheck,
+        facts,
+        answers,
+      });
       promptVersion = written.promptVersion;
       await this.db.insert(bookChapters).values({
         bookId,
         index,
         title: chapter.title,
-        content: written.paragraphs,
-        issues: written.issues,
-        wordCount: written.wordCount,
+        content: polished.paragraphs,
+        issues: polished.issues,
+        wordCount: wordCount(polished.paragraphs),
         promptVersion,
       });
-      done.push({ index, title: chapter.title, content: written.paragraphs });
+      done.push({ index, title: chapter.title, content: polished.paragraphs });
       this.logger.log(
-        `Wrote chapter ${index + 1} of book ${bookId} (${written.issues.length} issues)`,
+        `Wrote chapter ${index + 1} of book ${bookId} (${polished.issues.length} issues)`,
       );
     }
 
-    await this.db
+    // Fase 6: helhedslæsning. De ændrede afsnit tjekkes igen af 5a-b.
+    const read = await readBook(hooks, { locale: book.language, context, chapters: done, facts });
+    for (const [i, content] of read.chapters.entries()) {
+      const changed = content.filter((p) => read.changed.has(p.id));
+      if (changed.length === 0) continue;
+      const index = done[i]!.index;
+      const [stored] = await this.db
+        .select({ issues: bookChapters.issues })
+        .from(bookChapters)
+        .where(and(eq(bookChapters.bookId, bookId), eq(bookChapters.index, index)));
+      // Kodetjekket køres forfra. Dommerens fund og faktatjekket af uændrede afsnit beholdes.
+      const kept = (stored?.issues ?? []).filter(
+        (issue) =>
+          issue.kind === 'quality' ||
+          (issue.kind === 'unsupported_claim' && !read.changed.has(issue.paragraphId ?? '')),
+      );
+      const issues = [
+        ...chapterInput(index).codeCheck(content),
+        ...kept,
+        ...(await factCheck(hooks, {
+          locale: book.language,
+          narrator: book.narrator,
+          paragraphs: changed,
+          facts,
+          answers,
+        })),
+      ];
+      await this.db
+        .update(bookChapters)
+        .set({ content, issues, wordCount: wordCount(content) })
+        .where(and(eq(bookChapters.bookId, bookId), eq(bookChapters.index, index)));
+    }
+    this.logger.log(`Read book ${bookId} as a whole (${read.changed.size} paragraphs changed)`);
+
+    const finished = await this.db
       .update(bookWritings)
       .set({ status: 'written', error: null })
-      .where(eq(bookWritings.bookId, bookId));
+      .where(and(eq(bookWritings.bookId, bookId), ne(bookWritings.status, 'written')))
+      .returning({ bookId: bookWritings.bookId });
     if (promptVersion) {
       await this.db.update(books).set({ promptVersion }).where(eq(books.id, bookId));
     }
+    if (finished.length > 0) await sendBookMail(this.db, bookId, 'written');
   }
 }

@@ -79,6 +79,28 @@ Regler:
 Forventet pris pr. smagsprøve ca. $0,60-0,85 (4-6 kr.), hvoraf stemmen er
 halvdelen. Udregning i `docs/BOOK_PIPELINE.md`.
 
+## Smagsprøve og betaling
+
+Besluttet 10. nov. 2026, og det gælder, indtil smagsprøven ovenfor bygges:
+betalingsmuren står efter oplæsningsvalget, når hele bogen er skrevet og
+godkendt. Det betyder, at en bruger, der ikke køber, har kostet en hel bog i
+AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
+1, er stadig målet.
+
+- **Brugeren hører begyndelsen af kapitel 1**, ca. 45 sekunder
+  (`teaserText`, `TEASER_MAX_CHARS`), med egen stemme, hvis de har indtalt en
+  stemmeprøve, ellers med en af Storvifys stemmer. De kan skifte stemme. Hver
+  stemme laves én gang pr. bog og gemmes.
+- **Betaling med Stripe Checkout.** Prisen er én Stripe-pris
+  (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Webhooken
+  (`checkout.session.completed`) sætter `orders.paid_at` og `books.paid_at`.
+  Kun den markerer en bog betalt.
+- **Betalt er bogen klar** (trinnet `ready`). Oplæsningen af hele bogen
+  kommer bagefter (#19).
+- **Ikke bygget:** gavemodtagere springer muren over, når gavebeviset er
+  bygget (#21). Gennemlæsningen viser stadig hele teksten før betaling, så
+  "Læs hele bogen" er allerede set; PDF, download og deling findes ikke endnu.
+
 ## Samtykke
 
 Besluttet 9. nov. 2026. Skærmene og reglerne for UI'et står i

@@ -13,6 +13,8 @@ import type {
   SaveSetupStep,
   SaveTextAnswer,
   SendSupportMessage,
+  SaveVoiceSample,
+  SampleVoice,
   UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
@@ -230,6 +232,69 @@ export function useUpdateAnswer(id: string) {
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
   });
+}
+
+// Bogens oplæsning: brugerens valg og stemmeprøve.
+export function useBookVoice(id: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.books.voice(id), queryFn: () => api.books.voice(id) });
+}
+
+// Valget ændrer bogens trin, så hele bogen genhentes.
+export function useChooseTextOnly(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.chooseTextOnly(id),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.voice(id), data);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
+  });
+}
+
+export function useSaveVoiceSample(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ input, audio }: { input: SaveVoiceSample; audio: Blob }) =>
+      api.books.saveVoiceSample(id, input, audio),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.voice(id), data);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
+  });
+}
+
+// Smagsprøven. Mens en teaser laves, eller købet ikke er bekræftet efter
+// Stripe, spørges der igen hvert 3. sekund.
+export function useBookSample(id: string, { awaitingPayment = false } = {}) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.sample(id),
+    queryFn: () => api.books.sample(id),
+    refetchInterval: (query) => {
+      const sample = query.state.data;
+      if (!sample) return false;
+      const making = sample.tracks.some((track) => track.status === 'queued');
+      return making || (awaitingPayment && !sample.paid) ? 3000 : false;
+    },
+  });
+}
+
+export function useRequestSampleVoice(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (voice: SampleVoice) => api.books.requestSampleVoice(id, voice),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.sample(id), data),
+  });
+}
+
+// Brugeren sendes videre til Stripe Checkout med den returnerede URL.
+export function useCheckout(id: string) {
+  const api = useApiClient();
+  return useMutation({ mutationFn: () => api.books.checkout(id) });
 }
 
 // Bogens tekst til gennemlæsningen.

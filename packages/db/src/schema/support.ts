@@ -84,7 +84,7 @@ export const contactRequests = pgTable(
 ).enableRLS();
 
 /**
- * Udfaset: afløst af support_threads og support_messages (migration 0021
+ * Udfaset: afløst af support_threads og support_messages (migration 0023
  * flyttede rækkerne). Tabellen fjernes i en senere migration (udvid, så træk
  * sammen).
  */

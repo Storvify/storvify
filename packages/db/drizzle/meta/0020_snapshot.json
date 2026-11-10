@@ -1,6 +1,6 @@
 {
-  "id": "3449ab5f-b766-4d7e-b343-9d4f9ed833aa",
-  "prevId": "c5d55321-656c-48bf-ada2-d2ef780e4051",
+  "id": "c5d55321-656c-48bf-ada2-d2ef780e4051",
+  "prevId": "e1cfda1a-81fe-4c59-9eaa-62ae8901a9fb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1249,23 +1249,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "contact_requests_number_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1001",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
-        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -1377,15 +1360,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "contact_requests_number_unique": {
-          "name": "contact_requests_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "number"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "contact_requests_topic_check": {
@@ -1530,182 +1505,6 @@
         "feedback_locale_check": {
           "name": "feedback_locale_check",
           "value": "locale in ('da', 'en')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.support_replies": {
-      "name": "support_replies",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_request_id": {
-          "name": "contact_request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "feedback_id": {
-          "name": "feedback_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_email": {
-          "name": "to_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sent_by": {
-          "name": "sent_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider_message_id": {
-          "name": "provider_message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "support_replies_contact_request_id_idx": {
-          "name": "support_replies_contact_request_id_idx",
-          "columns": [
-            {
-              "expression": "contact_request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "support_replies_feedback_id_idx": {
-          "name": "support_replies_feedback_id_idx",
-          "columns": [
-            {
-              "expression": "feedback_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "support_replies_user_id_users_id_fk": {
-          "name": "support_replies_user_id_users_id_fk",
-          "tableFrom": "support_replies",
-          "tableTo": "users",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "support_replies_contact_request_id_contact_requests_id_fk": {
-          "name": "support_replies_contact_request_id_contact_requests_id_fk",
-          "tableFrom": "support_replies",
-          "tableTo": "contact_requests",
-          "columnsFrom": [
-            "contact_request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "support_replies_feedback_id_feedback_id_fk": {
-          "name": "support_replies_feedback_id_feedback_id_fk",
-          "tableFrom": "support_replies",
-          "tableTo": "feedback",
-          "columnsFrom": [
-            "feedback_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "support_replies_sent_by_users_id_fk": {
-          "name": "support_replies_sent_by_users_id_fk",
-          "tableFrom": "support_replies",
-          "tableTo": "users",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "sent_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "support_replies_status_check": {
-          "name": "support_replies_status_check",
-          "value": "status in ('sending', 'sent', 'failed')"
-        },
-        "support_replies_target_check": {
-          "name": "support_replies_target_check",
-          "value": "num_nonnulls(\"support_replies\".\"contact_request_id\", \"support_replies\".\"feedback_id\") = 1"
         }
       },
       "isRLSEnabled": true

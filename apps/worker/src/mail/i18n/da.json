@@ -1,0 +1,8 @@
+{
+  "facts.subject": "Tjek fakta i \"{title}\"",
+  "facts.text": "Hej {name}\n\nVi har samlet navne, steder og årstal fra det, du har fortalt. Tjek, at de er rigtige, før vi går videre med bogen.\n\n{url}\n\nVenlig hilsen\nStorvify",
+  "outline.subject": "Vælg formen på \"{title}\"",
+  "outline.text": "Hej {name}\n\nVi har lavet forslag til, hvordan bogen kan bygges op. Vælg det, du bedst kan lide, så begynder vi at skrive.\n\n{url}\n\nVenlig hilsen\nStorvify",
+  "written.subject": "\"{title}\" er klar til at blive læst",
+  "written.text": "Hej {name}\n\nBogen er skrevet. Læs den igennem, og godkend den, når du er tilfreds.\n\n{url}\n\nVenlig hilsen\nStorvify"
+}

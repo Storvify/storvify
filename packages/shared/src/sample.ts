@@ -1,0 +1,79 @@
+import { z } from 'zod';
+import { ReadAloudSchema } from './voice';
+
+/**
+ * Smagsprøven efter oplæsningsvalget (docs/DOMAIN.md, "Smagsprøve og
+ * betaling"): brugeren hører begyndelsen af kapitel 1 læst op, kan skifte
+ * stemme og køber bogen for at læse, lytte, downloade og dele den.
+ */
+
+/** own: brugerens egen stemme (kræver en stemmeprøve). De andre er Storvifys faste stemmer. */
+export const SampleVoiceSchema = z.enum(['own', 'ida', 'mads']);
+export type SampleVoice = z.infer<typeof SampleVoiceSchema>;
+
+/** Storvifys faste stemmer. ElevenLabs-id'erne står i workeren. */
+export const STOCK_VOICES = ['ida', 'mads'] as const satisfies readonly SampleVoice[];
+
+/** Ca. 45 sekunders oplæsning (docs/DOMAIN.md: 30-60 sekunder). */
+export const TEASER_MAX_CHARS = 700;
+
+/**
+ * Teaserens tekst: kapitlets begyndelse, skåret ved den sidste hele sætning
+ * inden for loftet. Api'en viser den, og workeren læser den op, så de altid er
+ * ens.
+ */
+export function teaserText(paragraphs: readonly { text: string }[]): string {
+  const full = paragraphs
+    .map((paragraph) => paragraph.text.trim())
+    .filter(Boolean)
+    .join('\n\n');
+  if (full.length <= TEASER_MAX_CHARS) return full;
+  const head = full.slice(0, TEASER_MAX_CHARS);
+  const sentenceEnd = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+  if (sentenceEnd > 0) return head.slice(0, sentenceEnd + 1);
+  const space = head.lastIndexOf(' ');
+  return space > 0 ? `${head.slice(0, space)} …` : head;
+}
+
+/** Et ord i teaseren: tegnene from-to i teksten og hvornår det siges (sekunder). */
+export const SampleWordSchema = z.object({
+  from: z.number().int().min(0),
+  to: z.number().int().min(0),
+  start: z.number().min(0),
+  end: z.number().min(0),
+});
+export type SampleWord = z.infer<typeof SampleWordSchema>;
+
+export const AudioTrackStatusSchema = z.enum(['queued', 'ready', 'failed']);
+export type AudioTrackStatus = z.infer<typeof AudioTrackStatusSchema>;
+
+export const SampleTrackSchema = z.object({
+  voice: SampleVoiceSchema,
+  status: AudioTrackStatusSchema,
+  // Signeret URL til lyden, når den er klar.
+  url: z.string().nullable(),
+  durationMs: z.number().int().min(0),
+  words: z.array(SampleWordSchema),
+});
+export type SampleTrack = z.infer<typeof SampleTrackSchema>;
+
+export const BookSampleSchema = z.object({
+  chapterTitle: z.string(),
+  text: z.string(),
+  readAloud: ReadAloudSchema,
+  // Stemmerne, brugeren kan vælge imellem. Egen stemme kun med en stemmeprøve.
+  voices: z.array(SampleVoiceSchema),
+  // Lydene, der er bestilt. En stemme uden spor er ikke lavet endnu.
+  tracks: z.array(SampleTrackSchema),
+  // Prisen fra Stripe i mindste enhed (øre). Null, hvis den ikke kunne hentes.
+  price: z.object({ amount: z.number().int(), currency: z.string() }).nullable(),
+  paid: z.boolean(),
+});
+export type BookSample = z.infer<typeof BookSampleSchema>;
+
+/** Svaret på et køb: Stripe Checkouts side, som brugeren sendes til. */
+export const CheckoutSchema = z.object({ url: z.string() });
+export type Checkout = z.infer<typeof CheckoutSchema>;
+
+/** Privat bucket til bøgernes lyd: `{bogId}/{spor-id}.mp3`. */
+export const BOOK_AUDIO_BUCKET = 'book-audio';

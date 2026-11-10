@@ -13,12 +13,13 @@ import {
 } from '@/components/icons';
 import { MobileNav } from '@/components/mobile-nav';
 import { SiteFooterBar } from '@/components/site-footer';
-import { Wordmark } from '@/components/wordmark';
+import { WaveEdge } from '@/components/wave-edge';
 import { appUrl } from '@/lib/app-url';
 import { content, giftSlug, siteUrl } from '@/lib/content';
 import Image from 'next/image';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
+import logo from '../assets/logo.png';
 
 // Kun design indtil appen er i butikkerne: linkene peger ingen steder hen.
 function StoreBadges({
@@ -47,8 +48,6 @@ const trustIcons = [ShieldIcon, MicIcon, PenIcon, LockIcon, GlobeIcon, HomeIcon]
 const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
 const h2 =
   'text-[clamp(32px,4vw,44px)] leading-[1.15] font-bold tracking-[-0.02em] max-sm:text-balance';
-const ghostOnDark =
-  'btn btn-ghost btn-lg border-primary-content/40 font-medium text-primary-content hover:border-primary-content hover:bg-primary-content/10';
 
 // Appen kender ikke landingens domæne, så sproget sendes med i linket.
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
@@ -67,12 +66,22 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
   return (
     <div className="overflow-hidden text-lg leading-relaxed">
-      <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-48">
+      {/* Hvid hero med mailens logo. Nav-knapperne er tegnet til mørk baggrund, så
+          primary og primary-content byttes om i toplinjen i stedet for at ændre dem. */}
+      <header className="relative overflow-hidden bg-white pb-16 text-base-content sm:pb-32">
         <div
-          className={`${container} relative flex flex-wrap items-center justify-between gap-4 py-6`}
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-40 -right-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(255,102,94,0.16),transparent_65%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-40 -left-60 size-[560px] rounded-full bg-[radial-gradient(circle,rgba(24,216,182,0.10),transparent_65%)]"
+        />
+        <div
+          className={`${container} relative flex flex-wrap items-center justify-between gap-4 py-6 [--color-primary:#fff] [--color-primary-content:#45062a]`}
         >
           <a href="#top" aria-label={t.home}>
-            <Wordmark />
+            <Image src={logo} alt="" priority className="h-9 w-auto sm:h-10" />
           </a>
           <nav
             aria-label={t.nav.label}
@@ -98,45 +107,111 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           </nav>
         </div>
 
-        <div id="top" className={`${container} flex flex-col gap-6 pt-12 pb-10 sm:gap-7 sm:pt-22`}>
-          <span className="sv-eyebrow text-accent">{t.hero.eyebrow}</span>
-          {/* På mobil flyder overskriften frit med balancerede linjer. Fra sm står de to led på hver sin linje. */}
-          <h1 className="font-display text-[clamp(36px,5.6vw,80px)] leading-[1.06] font-bold tracking-[-0.03em] max-sm:text-balance">
-            <span className="sm:block">{t.hero.headingStart}</span>{' '}
-            <span className="sm:block">
-              {t.hero.headingEnd} <span className="sv-grad-text">{t.hero.headingHighlight}</span>
-            </span>
-          </h1>
-          <p className="sv-muted max-w-2xl text-lg sm:text-xl">{t.hero.lead}</p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <a href={signupHref} className="btn btn-secondary btn-lg h-14 px-8 font-bold">
-              {t.hero.cta}
-            </a>
-            <a href="#listen" className={`${ghostOnDark} h-14 px-7`}>
-              <PlayIcon className="size-[18px] text-accent" />
-              {t.hero.listen}
+        <div
+          id="top"
+          className={`${container} relative flex flex-wrap items-center gap-12 pt-10 pb-6 sm:pt-18 lg:flex-nowrap`}
+        >
+          <div className="flex min-w-0 flex-[1_1_560px] flex-col gap-6 sm:gap-7">
+            <span className="sv-eyebrow text-secondary">{t.hero.eyebrow}</span>
+            <h1 className="font-display text-[clamp(36px,4.6vw,64px)] leading-[1.06] font-bold tracking-[-0.03em] max-sm:text-balance lg:whitespace-nowrap">
+              <span className="sm:block">{t.hero.headingStart}</span>{' '}
+              <span className="sm:block">
+                {t.hero.headingEnd}{' '}
+                <span className="bg-linear-to-r from-[#ff665e] via-[#c0264f] to-[#6b0f3a] bg-clip-text text-transparent">
+                  {t.hero.headingHighlight}
+                </span>
+              </span>
+            </h1>
+            <p className="sv-muted max-w-2xl text-lg sm:text-xl">{t.hero.lead}</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <a href={signupHref} className="btn btn-primary btn-lg h-14 px-8 font-bold">
+                {t.hero.cta}
+              </a>
+              <a
+                href="#listen"
+                className="btn btn-ghost btn-lg h-14 border-base-content/25 px-7 font-medium hover:border-base-content hover:bg-base-content/5"
+              >
+                <PlayIcon className="size-[18px] text-secondary" />
+                {t.hero.listen}
+              </a>
+            </div>
+            <a
+              href={giftPageHref}
+              className="sv-muted link self-center text-center text-base sm:self-start sm:text-left"
+            >
+              {t.hero.giftLink}
             </a>
           </div>
-          <a
-            href={giftPageHref}
-            className="sv-muted link self-center text-center text-base sm:self-start sm:text-left"
-          >
-            {t.hero.giftLink}
-          </a>
+
+          {/* Pynt: en indbundet bog med sideskår, ryg, prægning, S'et som forlagsmærke
+              og et bogmærkebånd. Mikrofonen ved siden af lytter. */}
+          <div aria-hidden="true" className="relative mx-auto flex-[0_0_auto] max-lg:hidden">
+            <div className="relative rotate-[4deg] transition-transform duration-500 ease-out hover:rotate-[1deg]">
+              {/* Sideskår: papirets kant stikker ud til højre og forneden. */}
+              <span className="absolute inset-0 translate-x-[7px] translate-y-[6px] rounded-[6px_14px_14px_6px] bg-[repeating-linear-gradient(90deg,#fcf6ea_0_2px,#e9dcc6_2px_3px)] shadow-[0_40px_70px_-30px_rgba(69,6,42,0.55)]" />
+              <span className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-[6px_16px_16px_6px] bg-[#f5ecdc]" />
+
+              {/* Bogmærkebånd, der hænger ud forneden. */}
+              <span className="absolute right-9 -bottom-7 h-14 w-3.5 bg-accent [clip-path:polygon(0_0,100%_0,100%_100%,50%_78%,0_100%)]" />
+
+              <div className="relative flex h-[320px] w-[236px] flex-col items-center overflow-hidden rounded-[8px_18px_18px_8px] bg-linear-to-br from-[#ff665e] via-[#a41d4b] to-[#45062a] px-8 pt-14 pb-7 text-center text-[#fcf6ea]">
+                {/* Ryggen: skygge, fals og et lys langs kanten. */}
+                <span className="absolute inset-y-0 left-0 w-6 bg-linear-to-r from-black/35 to-transparent" />
+                <span className="absolute inset-y-0 left-3 w-px bg-white/30" />
+                <span className="absolute inset-y-0 left-[13px] w-px bg-black/20" />
+                {/* Glans hen over omslaget. */}
+                <span className="absolute inset-0 bg-linear-to-br from-white/20 via-transparent via-40% to-transparent" />
+                {/* Prægning: en tynd ramme med små hjørnepunkter. */}
+                <span className="absolute inset-y-3 right-3 left-6 rounded-[10px] border border-[#fcf6ea]/25" />
+                <span className="absolute top-[18px] left-[30px] size-1 rounded-full bg-[#fcf6ea]/50" />
+                <span className="absolute top-[18px] right-[18px] size-1 rounded-full bg-[#fcf6ea]/50" />
+                <span className="absolute bottom-[18px] left-[30px] size-1 rounded-full bg-[#fcf6ea]/50" />
+
+                <span className="relative flex gap-1.5">
+                  <span className="size-1 rounded-full bg-[#fcf6ea]/60" />
+                  <span className="size-1 rounded-full bg-[#fcf6ea]/60" />
+                  <span className="size-1 rounded-full bg-[#fcf6ea]/60" />
+                </span>
+                <span className="relative mt-5 font-display text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-balance drop-shadow-[0_1px_0_rgba(0,0,0,0.15)]">
+                  {t.hero.bookTitle}
+                </span>
+                <span className="relative mt-5 h-px w-12 bg-[#fcf6ea]/50" />
+
+                {/* S'et fra logoet som forlagsmærke i nederste højre hjørne. */}
+                <svg
+                  className="absolute right-[26px] bottom-[24px] h-5 w-auto opacity-80"
+                  viewBox="12.5 10.5 65 79.5"
+                >
+                  <path
+                    d="M 72 25 C 66 17, 55 14, 45 15.5 C 32 17.5, 26 28, 31.5 37 C 37 46, 63 47.5, 69 58.5 C 75 69.5, 67 83.5, 51.5 84.5 C 42 85, 35 82, 30 77.5"
+                    fill="none"
+                    stroke="#fcf6ea"
+                    strokeWidth="11"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="21.6" cy="69.6" r="5.4" fill="#fcf6ea" />
+                  <circle cx="14.8" cy="60.6" r="3.5" fill="#fcf6ea" opacity="0.65" />
+                </svg>
+              </div>
+            </div>
+            <span className="absolute -bottom-5 -left-8 flex size-20 items-center justify-center rounded-full bg-accent text-accent-content shadow-[0_20px_40px_-15px_rgba(24,216,182,0.7)]">
+              <MicIcon className="size-8" />
+            </span>
+          </div>
         </div>
 
         <svg
           aria-hidden="true"
-          className="sv-wave block h-[110px] w-[calc(100%+120px)] sm:h-[180px]"
+          className="sv-wave relative mt-6 block h-[90px] w-[calc(100%+120px)] sm:h-[140px]"
           viewBox="0 0 1560 200"
           preserveAspectRatio="none"
           fill="none"
         >
           <path
             d="M0 100 C 120 100, 160 60, 220 60 C 300 60, 300 140, 380 140 C 470 140, 460 30, 560 30 C 660 30, 650 170, 760 170 C 860 170, 850 50, 950 50 C 1040 50, 1040 130, 1120 130 C 1200 130, 1210 85, 1290 85 C 1380 85, 1420 100, 1560 100"
-            stroke="#FFD0CB"
+            stroke="var(--color-primary)"
             strokeWidth="2.5"
-            opacity="0.5"
+            opacity="0.25"
             className="sv-voice"
           />
           <path
@@ -150,13 +225,13 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             d="M0 104 C 160 104, 200 92, 260 92 C 340 92, 350 118, 420 118 C 500 118, 510 82, 600 82 C 690 82, 690 128, 790 128 C 890 128, 880 90, 980 90 C 1070 90, 1070 112, 1150 112 C 1230 112, 1250 104, 1320 104 C 1410 104, 1460 104, 1560 104"
             stroke="var(--color-accent)"
             strokeWidth="2"
-            opacity="0.6"
+            opacity="0.7"
             className="sv-voice sv-voice-3"
           />
         </svg>
         <div
           aria-hidden="true"
-          className="sv-fade pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-48"
+          className="sv-fade pointer-events-none absolute inset-x-0 bottom-0 h-16 [--sv-fade-from:#fff] sm:h-32"
         />
       </header>
 
@@ -415,10 +490,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       </main>
 
       <footer className="relative bg-primary text-primary-content">
-        <div
-          aria-hidden="true"
-          className="sv-fade pointer-events-none absolute inset-x-0 top-0 h-28 [--sv-fade-dir:to_top] sm:h-48"
-        />
+        <WaveEdge position="top" />
         <div
           className={`${container} flex flex-col items-center gap-6 pt-36 pb-12 text-center sm:pt-60 sm:pb-16`}
         >

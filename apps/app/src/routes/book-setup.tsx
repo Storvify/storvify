@@ -90,12 +90,12 @@ function SetupScreen({
     <div className="flex min-h-dvh flex-col">
       {/* Samme topbjælke som storyflowet. Uden bøger er der intet at gå tilbage til. */}
       {books && books.length > 0 ? (
-        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md lg:max-w-6xl" />
+        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md lg:max-w-5xl" />
       ) : (
         <div className="h-14 pt-[env(safe-area-inset-top)]" />
       )}
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 lg:max-w-6xl lg:px-12">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 lg:max-w-5xl lg:px-12">
         <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
           <h1 className="sv-display text-[32px] leading-tight lg:text-[44px]">
             {t(`flow.${step}.title`)}

@@ -23,6 +23,9 @@ import {
   BookSetupSchema,
   DeviceSessionSchema,
   BookStorySchema,
+  BookVoiceSchema,
+  BookSampleSchema,
+  CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
   ProfileSchema,
@@ -40,6 +43,10 @@ import {
   type BookOutline,
   type BookSetup,
   type BookStory,
+  type BookVoice,
+  type BookSample,
+  type Checkout,
+  type SampleVoice,
   type CreateBook,
   type CreateContactRequest,
   type CreateFeedback,
@@ -56,6 +63,7 @@ import {
   type SaveAudioAnswer,
   type SaveSetupStep,
   type SaveTextAnswer,
+  type SaveVoiceSample,
   type UpdateFact,
   type TranslateMissingResult,
   type TranslationUsage,
@@ -176,6 +184,23 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookChaptersSchema, `/books/${id}/chapters`),
       approveChapters: (id: string): Promise<BookChapters> =>
         request(BookChaptersSchema, `/books/${id}/chapters/approve`, { method: 'POST' }),
+      voice: (id: string): Promise<BookVoice> => request(BookVoiceSchema, `/books/${id}/voice`),
+      sample: (id: string): Promise<BookSample> => request(BookSampleSchema, `/books/${id}/sample`),
+      requestSampleVoice: (id: string, voice: SampleVoice): Promise<BookSample> =>
+        request(BookSampleSchema, `/books/${id}/sample/voices/${voice}`, { method: 'POST' }),
+      checkout: (id: string): Promise<Checkout> =>
+        request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST' }),
+      chooseTextOnly: (id: string): Promise<BookVoice> =>
+        request(BookVoiceSchema, `/books/${id}/voice/text`, { method: 'POST' }),
+      saveVoiceSample: (id: string, input: SaveVoiceSample, audio: Blob): Promise<BookVoice> =>
+        request(
+          BookVoiceSchema,
+          `/books/${id}/voice/sample?${new URLSearchParams({
+            consentVersion: input.consentVersion,
+            durationMs: String(input.durationMs),
+          })}`,
+          { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
+        ),
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       answers: (id: string, locale: Locale): Promise<BookAnswers> =>
         request(BookAnswersSchema, `/books/${id}/interview/answers?locale=${locale}`),

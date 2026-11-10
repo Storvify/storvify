@@ -8,12 +8,15 @@ import { CheckIcon, ChevronLeftIcon } from './icons';
 // Fælles ramme for trinnene efter interviewet (fakta, disposition), så de har
 // samme udtryk: tilbage til bogens overblik, bogens titel, indhold og en bund.
 
+/** Bredden på alle sider i bogens flow, samme som storyflowet (overblikket). */
+export const FLOW_WIDTH = 'max-w-5xl';
+
 export function FlowPage({ book, children }: { book: Book; children: ReactNode }) {
   const { t } = useI18n();
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to={bookOverviewPath(book)} label={t('book.toOverview')} width="max-w-6xl" />
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10">
+      <FlowBackBar to={bookOverviewPath(book)} label={t('book.toOverview')} width={FLOW_WIDTH} />
+      <main className={`mx-auto flex w-full flex-1 ${FLOW_WIDTH} flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10`}>
         <p className="sv-eyebrow">{book.title}</p>
         {children}
       </main>

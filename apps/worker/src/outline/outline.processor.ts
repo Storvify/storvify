@@ -3,11 +3,12 @@ import { Inject, Logger } from '@nestjs/common';
 import { bookOutlines, type Db } from '@storvify/db';
 import { DraftOutlineJobSchema, QUEUES } from '@storvify/shared';
 import type { Job } from 'bullmq';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { loadBook, loadFacts } from '../ai/book-context';
 import { bookAiHooks, isFinalFailure } from '../ai/budget';
 import { draftOutline } from '../ai/steps';
 import { DB } from '../db/db.module';
+import { sendBookMail } from '../mail/book-mail';
 
 /**
  * Foreslår 2-3 dispositioner ud fra den godkendte story bible
@@ -49,10 +50,12 @@ export class OutlineProcessor extends WorkerHost {
       facts,
     });
 
-    await this.db
+    const choosing = await this.db
       .update(bookOutlines)
       .set({ status: 'choosing', proposals, chosen: null, error: null, promptVersion })
-      .where(eq(bookOutlines.bookId, bookId));
+      .where(and(eq(bookOutlines.bookId, bookId), ne(bookOutlines.status, 'choosing')))
+      .returning({ bookId: bookOutlines.bookId });
+    if (choosing.length > 0) await sendBookMail(this.db, bookId, 'outline');
     this.logger.log(`Drafted ${proposals.length} outlines for book ${bookId}`);
   }
 }

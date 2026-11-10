@@ -58,8 +58,12 @@ export const AnswerSchema = z.object({
 });
 export type Answer = z.infer<typeof AnswerSchema>;
 
+/** Svarene kan rettes, mens bogen er i interviewet. Derefter bygger fakta på dem. */
+export function answersEditable(book: { progress: { stage: string } }): boolean {
+  return book.progress.stage === 'interview';
+}
+
 export const BookAnswersSchema = z.object({
-  // Svarene kan rettes, mens bogen er i interviewet. Derefter bygger fakta på dem.
   editable: z.boolean(),
   topics: z.array(z.object({ key: z.string(), title: z.string(), answers: z.array(AnswerSchema) })),
 });

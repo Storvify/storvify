@@ -41,6 +41,10 @@ export const ChapterIssueSchema = z.object({
     'quote_not_found',
     'unused_fact',
     'banned',
+    // Fase 5b: en påstand, Jev ikke finder i afsnittets fakta og svar.
+    'unsupported_claim',
+    // Fase 5c: dommeren vil have afsnittet skrevet om, eller giver et mål 1-2.
+    'quality',
   ]),
   paragraphId: z.string().nullable(),
   detail: z.string(),

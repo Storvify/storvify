@@ -97,6 +97,8 @@ function toBook(row: BookRow, state: BookState): Book {
             locked: state.chaptersWritten > 0 && state.chaptersLocked === state.chaptersWritten,
           }
         : null,
+      readAloud: row.readAloud,
+      paid: row.paidAt !== null,
     }),
     flow: resolveFlow({ method }),
     // Lydens længde kommer, når lyden bygges. Indtil da er den 0.

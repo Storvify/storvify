@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { aiUsage, type Db } from '@storvify/db';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { eq, sum } from 'drizzle-orm';
+import { sendMail, SUPPORT_EMAIL } from '../mail/mail';
 import type { AiHooks } from './steps';
 
 /**
@@ -20,11 +21,7 @@ const logger = new Logger('AiBudget');
 export function bookAiHooks(db: Db, bookId: string): AiHooks {
   return {
     async before() {
-      const [row] = await db
-        .select({ spent: sum(aiUsage.cost) })
-        .from(aiUsage)
-        .where(eq(aiUsage.bookId, bookId));
-      const spent = Number(row?.spent ?? 0);
+      const spent = await spentOn(db, bookId);
       if (spent >= AI_BUDGET_PER_BOOK_USD) {
         logger.error(`Book ${bookId} reached the AI budget: $${spent.toFixed(2)}`);
         throw new UnrecoverableError(`AI budget reached ($${spent.toFixed(2)})`);
@@ -32,8 +29,25 @@ export function bookAiHooks(db: Db, bookId: string): AiHooks {
     },
     async after(step, call) {
       await db.insert(aiUsage).values({ bookId, step, ...call });
+      // Besked til os, kun i det kald, der krydser loftet, så det sker én gang pr. bog.
+      const spent = await spentOn(db, bookId);
+      if (spent >= AI_BUDGET_PER_BOOK_USD && spent - Number(call.cost) < AI_BUDGET_PER_BOOK_USD) {
+        await sendMail({
+          to: SUPPORT_EMAIL,
+          subject: `Loftet pr. bog er nået: ${bookId}`,
+          text: `Bogen ${bookId} har brugt $${spent.toFixed(2)} på AI og har nået loftet på $${AI_BUDGET_PER_BOOK_USD}. Det sidste trin var "${step}". Bogens jobs stopper nu uden nye forsøg.`,
+        });
+      }
     },
   };
+}
+
+async function spentOn(db: Db, bookId: string): Promise<number> {
+  const [row] = await db
+    .select({ spent: sum(aiUsage.cost) })
+    .from(aiUsage)
+    .where(eq(aiUsage.bookId, bookId));
+  return Number(row?.spent ?? 0);
 }
 
 /** Sidste forsøg: loftet er nået, eller der er ikke flere forsøg tilbage. */

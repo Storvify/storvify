@@ -16,7 +16,7 @@ import {
   type Paragraph,
 } from '@storvify/shared';
 import { z } from 'zod';
-import { claude, CLAUDE_MODEL, claudeCost } from './claude';
+import { claude, CLAUDE_MODEL, claudeCost, HAIKU_MODEL } from './claude';
 import { checkClaims, SUPPORTED } from './jev';
 
 /**
@@ -69,10 +69,11 @@ export function renderFacts(facts: LabelledFact[]): string {
     .join('\n');
 }
 
-// Ét kald med struktureret svar. Afviser modellen, kører API'et det samme
-// kald på en anden model (server-side fallback). Kaldet streames, fordi SDK'et
-// afviser ikke-streamede kald, der kan tage over 10 minutter.
-async function parse<T extends z.ZodType>(
+// Ét kald med struktureret svar. Afviser Opus, kører API'et det samme kald
+// på en anden model (server-side fallback). Haiku har ingen fallback og kører
+// med lav effort. Kaldet streames, fordi SDK'et afviser ikke-streamede kald,
+// der kan tage over 10 minutter.
+export async function parse<T extends z.ZodType>(
   hooks: AiHooks,
   step: string,
   schema: T,
@@ -80,16 +81,22 @@ async function parse<T extends z.ZodType>(
     system: string;
     messages: Anthropic.Beta.BetaMessageParam[];
     maxTokens?: number;
+    haiku?: boolean;
   },
 ) {
   await hooks.before();
+  const model = params.haiku ? HAIKU_MODEL : CLAUDE_MODEL;
   const response = await claude.beta.messages
     .stream({
-      model: CLAUDE_MODEL,
+      model,
       max_tokens: params.maxTokens ?? 32000,
-      betas: ['server-side-fallback-2026-07-01', 'structured-outputs-2025-12-15'],
-      fallbacks: 'default',
-      output_config: { effort: 'high', format: betaZodOutputFormat(schema) },
+      ...(params.haiku
+        ? { betas: ['structured-outputs-2025-12-15'] }
+        : {
+            betas: ['server-side-fallback-2026-07-01', 'structured-outputs-2025-12-15'],
+            fallbacks: 'default',
+          }),
+      output_config: { effort: params.haiku ? 'low' : 'high', format: betaZodOutputFormat(schema) },
       system: params.system,
       messages: params.messages,
     })
@@ -99,7 +106,7 @@ async function parse<T extends z.ZodType>(
     model: response.model,
     inputTokens: response.usage.input_tokens,
     outputTokens: response.usage.output_tokens,
-    cost: claudeCost(response.usage),
+    cost: claudeCost(response.usage, response.model),
   });
   if (response.stop_reason === 'refusal') throw new Error(`${step}: the model refused`);
   if (response.stop_reason === 'max_tokens') throw new Error(`${step}: hit max_tokens`);
@@ -365,24 +372,40 @@ export async function writeChapter(
     text: p.text,
     factIds: p.facts.flatMap((label) => factsByLabel.get(label)?.id ?? []),
   }));
+  return {
+    paragraphs,
+    issues: chapterCodeCheck(input)(paragraphs),
+    wordCount: wordCount(paragraphs),
+    promptVersion: `${prompt.id}@${prompt.version}`,
+  };
+}
+
+export const wordCount = (paragraphs: Paragraph[]) =>
+  paragraphs.reduce((sum, p) => sum + countWords(p.text), 0);
+
+/** Kodetjekket (fase 5a) for ét kapitel, så det kan køres igen efter rettelser. */
+export function chapterCodeCheck(input: {
+  narrator: string;
+  chapter: OutlineProposal['chapters'][number];
+  words: number;
+  facts: LabelledFact[];
+  answers: Answer[];
+  banned: readonly string[];
+}): (paragraphs: Paragraph[]) => ChapterIssue[] {
+  const factsById = new Map(input.facts.map((f) => [f.id, f]));
   const chapterFacts = input.chapter.factIds.flatMap((id) => factsById.get(id) ?? []);
   const sources = input.answers.filter((a) =>
     chapterFacts.some((f) => f.sourceMessageIds.includes(a.id)),
   );
-  const issues = checkChapter({
-    paragraphs,
-    targetWords: input.words,
-    knownText: `${input.narrator}\n${renderFacts(input.facts)}\n${renderAnswers(input.answers)}`,
-    sources: (sources.length > 0 ? sources : input.answers).map((a) => a.content),
-    requiredFactIds: chapterFacts
-      .filter((f) => f.kind === 'event' || f.kind === 'quote')
-      .map((f) => f.id),
-    banned: input.banned,
-  });
-  return {
-    paragraphs,
-    issues,
-    wordCount: paragraphs.reduce((sum, p) => sum + countWords(p.text), 0),
-    promptVersion: `${prompt.id}@${prompt.version}`,
-  };
+  return (paragraphs) =>
+    checkChapter({
+      paragraphs,
+      targetWords: input.words,
+      knownText: `${input.narrator}\n${renderFacts(input.facts)}\n${renderAnswers(input.answers)}`,
+      sources: (sources.length > 0 ? sources : input.answers).map((a) => a.content),
+      requiredFactIds: chapterFacts
+        .filter((f) => f.kind === 'event' || f.kind === 'quote')
+        .map((f) => f.id),
+      banned: input.banned,
+    });
 }

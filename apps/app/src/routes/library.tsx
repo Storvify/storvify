@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks } from '@storvify/api-client';
-import { BOOK_STAGES, type Book, type BookStatus } from '@storvify/shared';
+import { BOOK_STAGES, type Book, type BookStatus, type SentBookStage } from '@storvify/shared';
 import { Link, Navigate, useOutletContext } from 'react-router';
 import { BookMenu } from '../components/book-menu';
 import { BookOpenIcon, CheckIcon, GiftIcon, MicIcon, PlayIcon, PlusIcon } from '../components/icons';
@@ -15,6 +15,9 @@ const covers = [
 ];
 
 const inProgress: BookStatus[] = ['draft', 'interviewing'];
+
+// Trin, hvor brugeren taler, så knappen viser en mikrofon.
+const talking: SentBookStage[] = ['interview', 'memories', 'voice'];
 
 function bookLink(book: Book): string {
   // Bøger, der stadig laves, åbnes på deres aktuelle trin (routes/book-entry.tsx).
@@ -210,8 +213,9 @@ export function Library() {
               to={bookLink(current)}
               className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
             >
-              <MicIcon className="size-5" />
-              {t('continue.button')}
+              {/* Knappen følger bogens aktuelle trin: mikrofon, hvor brugeren taler, ellers bogen. */}
+              {talking.includes(current.progress.stage) ? <MicIcon className="size-5" /> : <BookOpenIcon className="size-5" />}
+              {t(`continue.button.${current.progress.stage}`)}
             </Link>
           </div>
         </section>

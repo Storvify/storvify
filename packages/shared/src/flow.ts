@@ -39,6 +39,7 @@ export const BookStageSchema = z.enum([
   'writing',
   'review',
   'voice',
+  'sample',
   'ready',
 ]);
 export type BookStage = z.infer<typeof BookStageSchema>;
@@ -76,8 +77,10 @@ export const STAGES: Record<BookStage, StageDefinition> = {
   outline: { weight: 5, actor: 'user' },
   writing: { weight: 15, actor: 'storvify' },
   review: { weight: 15, actor: 'user' },
-  // Begge: brugeren giver samtykke, vi indtaler. Afklares, når trinnet bygges.
-  voice: { weight: 10, actor: 'user' },
+  // Brugeren vælger egen stemme eller kun tekst.
+  voice: { weight: 5, actor: 'user' },
+  // Brugeren lytter til begyndelsen og køber bogen.
+  sample: { weight: 5, actor: 'user' },
   ready: { weight: 0, actor: 'user' },
 };
 
