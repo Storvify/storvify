@@ -15,5 +15,10 @@ export const queryKeys = {
   admin: {
     questions: ['admin', 'questions'] as const,
     translationUsage: ['admin', 'questions', 'usage'] as const,
+    support: ['admin', 'support'] as const,
+    supportUnread: ['admin', 'support', 'unread'] as const,
+    feedback: (filter: object) => ['admin', 'support', 'feedback', filter] as const,
+    contactRequests: (filter: object) => ['admin', 'support', 'contact', filter] as const,
+    contactRequest: (id: string) => ['admin', 'support', 'contact', id] as const,
   },
 };

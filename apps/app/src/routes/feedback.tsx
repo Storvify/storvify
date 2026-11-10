@@ -3,7 +3,7 @@ import { FeedbackTopicSchema, type FeedbackTopic } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { CheckIcon, InfoIcon, MoodIcon, SendIcon } from '../components/icons';
-import { choiceClass, fieldClass, labelClass, SentMessage, SupportPage } from '../components/support-page';
+import { choiceClass, fieldClass, labelClass, sendErrorKey, SentMessage, SupportPage } from '../components/support-page';
 import { useI18n } from '../i18n/i18n';
 
 const ratings = [1, 2, 3, 4, 5] as const;
@@ -121,7 +121,7 @@ export function Feedback() {
 
         {send.isError && (
           <p role="alert" className="text-15 font-medium text-error">
-            {t('support.error')}
+            {t(sendErrorKey(send.error))}
           </p>
         )}
         <button

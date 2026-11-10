@@ -1,3 +1,4 @@
+import { ApiError } from '@storvify/api-client';
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/i18n';
@@ -68,3 +69,8 @@ export const fieldClass =
   'w-full rounded-[12px] border border-base-content/50 bg-base-100 px-4 text-17 aria-invalid:border-error focus:outline-2 focus:outline-offset-2 focus:outline-primary';
 
 export const labelClass = 'text-base font-bold leading-snug';
+
+/** Fejlteksten efter en mislykket afsendelse. 429 er api'ens rate-limit. */
+export function sendErrorKey(error: unknown): 'support.tooMany' | 'support.error' {
+  return error instanceof ApiError && error.status === 429 ? 'support.tooMany' : 'support.error';
+}

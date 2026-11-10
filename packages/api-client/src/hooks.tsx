@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AdminContactFilter,
+  AdminFeedbackFilter,
+  UpdateAdminContactRequest,
   CreateBook,
   CreateContactRequest,
   CreateFeedback,
@@ -297,4 +300,59 @@ export function useUpdateTranslation() {
 export function useTranslateMissing() {
   const api = useApiClient();
   return useTranslationMutation(() => api.admin.questions.translateMissing());
+}
+
+// Ulæste til badgen i admin-menuen. Hentes, når vinduet får fokus, og hvert minut.
+export function useSupportUnread({ enabled = true }: { enabled?: boolean } = {}) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.supportUnread,
+    queryFn: () => api.admin.support.unread(),
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
+export function useAdminFeedback(filter: Partial<AdminFeedbackFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.feedback(filter),
+    queryFn: () => api.admin.support.feedback(filter),
+  });
+}
+
+export function useAdminContactRequests(filter: Partial<AdminContactFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.contactRequests(filter),
+    queryFn: () => api.admin.support.contactRequests(filter),
+  });
+}
+
+export function useAdminContactRequest(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.contactRequest(id),
+    queryFn: () => api.admin.support.contactRequest(id),
+  });
+}
+
+// Læst og besvaret ændrer lister og badge, så alt under support hentes igen.
+export function useMarkFeedbackRead() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.admin.support.markFeedbackRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
+export function useUpdateContactRequest() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateAdminContactRequest }) =>
+      api.admin.support.updateContactRequest(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
 }

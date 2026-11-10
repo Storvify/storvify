@@ -1,4 +1,15 @@
 import {
+  AdminContactRequestListSchema,
+  AdminContactRequestSchema,
+  AdminFeedbackListSchema,
+  SupportUnreadSchema,
+  type AdminContactFilter,
+  type AdminContactRequest,
+  type AdminContactRequestList,
+  type AdminFeedbackFilter,
+  type AdminFeedbackList,
+  type SupportUnread,
+  type UpdateAdminContactRequest,
   BookFactsSchema,
   BookMemoriesSchema,
   BookOutlineSchema,
@@ -59,6 +70,16 @@ export class ApiError extends Error {
     super(`API request failed with status ${status}`);
     this.name = 'ApiError';
   }
+}
+
+/** Filter til en query string. Tomme værdier udelades. */
+function query(filter: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : '';
 }
 
 export function createApiClient(options: ApiClientOptions) {
@@ -186,6 +207,22 @@ export function createApiClient(options: ApiClientOptions) {
           }),
         usage: (): Promise<TranslationUsage> =>
           request(TranslationUsageSchema, '/admin/questions/usage'),
+      },
+      support: {
+        unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),
+        feedback: (filter: Partial<AdminFeedbackFilter>): Promise<AdminFeedbackList> =>
+          request(AdminFeedbackListSchema, `/admin/feedback${query(filter)}`),
+        markFeedbackRead: (id: string): Promise<void> =>
+          request(z.undefined(), `/admin/feedback/${id}/read`, { method: 'POST' }),
+        contactRequests: (filter: Partial<AdminContactFilter>): Promise<AdminContactRequestList> =>
+          request(AdminContactRequestListSchema, `/admin/contact-requests${query(filter)}`),
+        contactRequest: (id: string): Promise<AdminContactRequest> =>
+          request(AdminContactRequestSchema, `/admin/contact-requests/${id}`),
+        updateContactRequest: (id: string, input: UpdateAdminContactRequest): Promise<AdminContactRequest> =>
+          request(AdminContactRequestSchema, `/admin/contact-requests/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(input),
+          }),
       },
     },
     shared: {

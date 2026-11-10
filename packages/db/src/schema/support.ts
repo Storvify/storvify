@@ -7,7 +7,7 @@ import {
   type Locale,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, pgTable, smallint, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, pgTable, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { authUsers } from 'drizzle-orm/supabase';
 import { createdAt, oneOf } from './columns';
 
@@ -31,9 +31,13 @@ export const feedback = pgTable(
     // Sproget brugeren skrev på.
     locale: text().$type<Locale>().notNull(),
     createdAt: createdAt(),
+    // Sat, når en af os har åbnet den i admin. Null tæller som ulæst.
+    readAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     index('feedback_created_at_idx').on(t.createdAt),
+    // Rate-limit tæller brugerens rækker den seneste time.
+    index('feedback_user_id_created_at_idx').on(t.userId, t.createdAt),
     check('feedback_rating_check', sql`${t.rating} between 1 and 5`),
     check(
       'feedback_topics_check',
@@ -58,9 +62,13 @@ export const contactRequests = pgTable(
     // Vi svarer på det sprog, brugeren skrev på.
     locale: text().$type<Locale>().notNull(),
     createdAt: createdAt(),
+    // Status i admin: ny (begge null), læst, besvaret.
+    readAt: timestamp({ withTimezone: true }),
+    handledAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     index('contact_requests_created_at_idx').on(t.createdAt),
+    index('contact_requests_user_id_created_at_idx').on(t.userId, t.createdAt),
     check('contact_requests_topic_check', oneOf('topic', ContactTopicSchema.options)),
     check('contact_requests_locale_check', oneOf('locale', LocaleSchema.options)),
   ],

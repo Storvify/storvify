@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { AdminLayout } from './routes/admin-layout';
+import { ContactRequests } from './routes/contact-requests';
+import { Feedback } from './routes/feedback';
 import { Login } from './routes/login';
 import { Overview } from './routes/overview';
 import { Questions } from './routes/questions';
@@ -19,6 +21,9 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <Overview /> },
               { path: '/questions', element: <Questions /> },
+              { path: '/feedback', element: <Feedback /> },
+              { path: '/contact-requests', element: <ContactRequests /> },
+              { path: '/contact-requests/:id', element: <ContactRequests /> },
             ],
           },
         ],

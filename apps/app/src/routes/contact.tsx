@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { ChevronRightIcon, HelpIcon, MailIcon, SendIcon } from '../components/icons';
-import { choiceClass, fieldClass, labelClass, SentMessage, SupportPage } from '../components/support-page';
+import { choiceClass, fieldClass, labelClass, sendErrorKey, SentMessage, SupportPage } from '../components/support-page';
 import { useI18n } from '../i18n/i18n';
 
 const faq = ['record', 'microphone', 'gift'] as const;
@@ -146,7 +146,7 @@ export function Contact() {
 
           {send.isError && (
             <p role="alert" className="text-15 font-medium text-error">
-              {t('support.error')}
+              {t(sendErrorKey(send.error))}
             </p>
           )}
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">

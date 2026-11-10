@@ -416,5 +416,6 @@
   "error.contact": "Write to us",
   "error.offlineTitle": "You're offline",
   "error.offlineText": "The page can't load without a connection. It will try again by itself as soon as you're back online.",
-  "error.details": "Details for developers"
+  "error.details": "Details for developers",
+  "support.tooMany": "You have sent a lot in a short time. Please try again in an hour."
 }

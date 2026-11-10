@@ -416,5 +416,6 @@
   "error.contact": "Skriv til os",
   "error.offlineTitle": "Du er ikke på nettet",
   "error.offlineText": "Siden kan ikke hentes uden forbindelse. Den prøver igen af sig selv, så snart du er online.",
-  "error.details": "Detaljer til udviklere"
+  "error.details": "Detaljer til udviklere",
+  "support.tooMany": "Du har sendt mange på kort tid. Prøv igen om en time."
 }
