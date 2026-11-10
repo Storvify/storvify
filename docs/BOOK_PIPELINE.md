@@ -120,9 +120,14 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    lugte?", Jev eller Haiku vurderer, om svaret er konkret nok) giver
    formentlig mere kvalitet pr. krone end Jev og kvalitetsdommeren. Se
    "Svarene" og "Opfølgningsstigen" i Notion.
-5. **Besked, når bogen er klar.** Fakta, disposition og skrivning tager
+5. ✅ **Besked, når bogen er klar.** Fakta, disposition og skrivning tager
    10-20 minutter. Brugeren får en mail (Brevo, på dansk og engelsk), når der
    er noget at gøre: fakta at tjekke, en form at vælge, en bog at læse.
+   Bygget: `sendBookMail` i `apps/worker/src/mail/book-mail.ts`, teksterne i
+   `apps/worker/src/mail/i18n`. Kun skiftet til `review`, `choosing` eller
+   `written` sender, så et job, der kører igen, ikke giver to mails. En fejl
+   logges og stopper ikke bogen. Når svar fra admin bygges i api'en, flyttes
+   `sendMail` (`apps/worker/src/mail/mail.ts`), så begge bruger den samme.
 6. **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og helhedslæsning,
    som beskrevet nedenfor.
 7. **Data og levetid hele vejen:** hvert skridt svarer på spørgsmålene i

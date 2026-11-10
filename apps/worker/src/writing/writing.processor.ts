@@ -10,11 +10,12 @@ import {
   type Paragraph,
 } from '@storvify/shared';
 import type { Job } from 'bullmq';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import { loadAnswers, loadBook, loadFacts } from '../ai/book-context';
 import { bookAiHooks, isFinalFailure } from '../ai/budget';
 import { bookContext, BriefSchema, writeBrief, writeChapter } from '../ai/steps';
 import { DB } from '../db/db.module';
+import { sendBookMail } from '../mail/book-mail';
 
 /**
  * Skriver bogen (docs/BOOK_PIPELINE.md, fase 4): først en skrivebrief, så
@@ -126,12 +127,14 @@ export class WritingProcessor extends WorkerHost {
       );
     }
 
-    await this.db
+    const finished = await this.db
       .update(bookWritings)
       .set({ status: 'written', error: null })
-      .where(eq(bookWritings.bookId, bookId));
+      .where(and(eq(bookWritings.bookId, bookId), ne(bookWritings.status, 'written')))
+      .returning({ bookId: bookWritings.bookId });
     if (promptVersion) {
       await this.db.update(books).set({ promptVersion }).where(eq(books.id, bookId));
     }
+    if (finished.length > 0) await sendBookMail(this.db, bookId, 'written');
   }
 }
