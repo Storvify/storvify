@@ -1,7 +1,6 @@
 import type { IconBaseProps, IconType } from 'react-icons';
 import { FcGoogle } from 'react-icons/fc';
 import {
-  LuAnnoyed,
   LuArrowLeft,
   LuBookOpen,
   LuCheck,
@@ -12,19 +11,18 @@ import {
   LuCreditCard,
   LuDownload,
   LuEllipsis,
-  LuFrown,
   LuGift,
   LuHeadphones,
   LuHeart,
   LuInfo,
   LuKeyboard,
-  LuLaugh,
   LuLock,
   LuLogOut,
   LuMail,
-  LuMeh,
   LuMessageCircle,
   LuMic,
+  LuMonitor,
+  LuMonitorSmartphone,
   LuPause,
   LuPencil,
   LuPlay,
@@ -34,8 +32,9 @@ import {
   LuSend,
   LuSettings,
   LuShield,
-  LuSmile,
+  LuSmartphone,
   LuSquare,
+  LuTablet,
   LuTrash2,
   LuType,
   LuUser,
@@ -89,6 +88,10 @@ export const KeyboardIcon = lucide(LuKeyboard);
 export const HeadphonesIcon = lucide(LuHeadphones);
 export const RetryIcon = lucide(LuRotateCcw);
 export const OfflineIcon = lucide(LuWifiOff);
+export const DevicesIcon = lucide(LuMonitorSmartphone);
+export const ComputerIcon = lucide(LuMonitor);
+export const PhoneIcon = lucide(LuSmartphone);
+export const TabletIcon = lucide(LuTablet);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {
@@ -106,12 +109,4 @@ export function GoogleIcon(props: IconBaseProps) {
 
 export function AppleIcon(props: IconBaseProps) {
   return <SiApple aria-hidden {...props} />;
-}
-
-// Ansigterne på feedbacksiden, fra Svært (1) til Rigtig godt (5).
-const moods = [LuFrown, LuAnnoyed, LuMeh, LuSmile, LuLaugh];
-
-export function MoodIcon({ rating, ...props }: IconBaseProps & { rating: number }) {
-  const Mood = moods[rating - 1] ?? LuMeh;
-  return <Mood strokeWidth={1.8} aria-hidden {...props} />;
 }

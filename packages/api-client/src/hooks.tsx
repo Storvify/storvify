@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AdminThreadFilter,
+  AdminFeedbackFilter,
+  UpdateAdminThread,
   CreateBook,
   CreateContactRequest,
   CreateFeedback,
@@ -9,6 +12,7 @@ import type {
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
+  SendSupportMessage,
   SaveVoiceSample,
   SampleVoice,
   UpdateAnswer,
@@ -85,6 +89,21 @@ export function useUpdateDisplay(userId: string) {
   return useMutation({
     mutationFn: (input: UpdateDisplay) => api.me.updateDisplay(input),
     onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
+export function useSessions(userId: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.sessions(userId), queryFn: () => api.me.sessions() });
+}
+
+/** Logger én anden enhed ud, eller alle andre uden et id. */
+export function useSignOutSession(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id?: string) => (id ? api.me.signOutSession(id) : api.me.signOutOtherSessions()),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions(userId) }),
   });
 }
 
@@ -433,4 +452,82 @@ export function useUpdateTranslation() {
 export function useTranslateMissing() {
   const api = useApiClient();
   return useTranslationMutation(() => api.admin.questions.translateMissing());
+}
+
+// Ulæste til badgen i admin-menuen. Hentes, når vinduet får fokus, og hvert minut.
+export function useSupportUnread({ enabled = true }: { enabled?: boolean } = {}) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.supportUnread,
+    queryFn: () => api.admin.support.unread(),
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
+export function useAdminFeedback(filter: Partial<AdminFeedbackFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.feedback(filter),
+    queryFn: () => api.admin.support.feedback(filter),
+  });
+}
+
+export function useAdminThreads(filter: Partial<AdminThreadFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.threads(filter),
+    queryFn: () => api.admin.support.threads(filter),
+  });
+}
+
+export function useAdminThread(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.thread(id),
+    queryFn: () => api.admin.support.thread(id),
+  });
+}
+
+export function useFeedbackThread(feedbackId: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.feedbackThread(feedbackId),
+    queryFn: () => api.admin.support.feedbackThread(feedbackId),
+  });
+}
+
+// Læst og besvaret ændrer lister og badge, så alt under support hentes igen.
+export function useMarkFeedbackRead() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.admin.support.markFeedbackRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
+/** Hvor et svar skal hen: en tråd, eller en feedback, hvis første svar opretter tråden. */
+export type MessageTarget = { thread: string } | { feedback: string };
+
+/** Sender et svar. Tråden bliver besvaret, så lister og badge hentes igen. */
+export function useSendSupportMessage(target: MessageTarget) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SendSupportMessage) =>
+      'thread' in target
+        ? api.admin.support.sendMessage(target.thread, input)
+        : api.admin.support.replyToFeedback(target.feedback, input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
+export function useUpdateThread() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateAdminThread }) => api.admin.support.updateThread(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
 }

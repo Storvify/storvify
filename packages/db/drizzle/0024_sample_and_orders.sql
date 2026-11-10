@@ -1,3 +1,6 @@
+-- Oprindeligt 0019_sample_and_orders på main. Flyttet til 0024 ved merge af
+-- dashboard: dens tidsstempel var ældre end dashboards migrationer, der allerede
+-- var kørt, så Drizzle ville springe den over.
 CREATE TABLE "audio_tracks" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"book_id" uuid NOT NULL,

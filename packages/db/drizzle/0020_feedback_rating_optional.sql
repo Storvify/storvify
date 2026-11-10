@@ -1,0 +1,1 @@
+ALTER TABLE "feedback" ALTER COLUMN "rating" DROP NOT NULL;

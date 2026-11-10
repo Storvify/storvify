@@ -1,4 +1,18 @@
 import {
+  AdminFeedbackThreadSchema,
+  AdminThreadDetailSchema,
+  AdminThreadListSchema,
+  AdminFeedbackListSchema,
+  SupportUnreadSchema,
+  type SendSupportMessage,
+  type AdminFeedbackThread,
+  type AdminThreadDetail,
+  type AdminThreadFilter,
+  type AdminThreadList,
+  type AdminFeedbackFilter,
+  type AdminFeedbackList,
+  type SupportUnread,
+  type UpdateAdminThread,
   AnswerSchema,
   BookAnswersSchema,
   BookChaptersSchema,
@@ -7,6 +21,7 @@ import {
   BookOutlineSchema,
   BookSchema,
   BookSetupSchema,
+  DeviceSessionSchema,
   BookStorySchema,
   BookVoiceSchema,
   BookSampleSchema,
@@ -35,6 +50,7 @@ import {
   type CreateBook,
   type CreateContactRequest,
   type CreateFeedback,
+  type DeviceSession,
   type CreateQuestion,
   type Health,
   type InterviewAnswer,
@@ -77,6 +93,16 @@ export class ApiError extends Error {
   }
 }
 
+/** Filter til en query string. Tomme værdier udelades. */
+function query(filter: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
 export function createApiClient(options: ApiClientOptions) {
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
 
@@ -114,6 +140,11 @@ export function createApiClient(options: ApiClientOptions) {
         request(ProfileSchema, '/me/locale', { method: 'PATCH', body: JSON.stringify(input) }),
       updateDisplay: (input: UpdateDisplay): Promise<Profile> =>
         request(ProfileSchema, '/me/display', { method: 'PATCH', body: JSON.stringify(input) }),
+      sessions: (): Promise<DeviceSession[]> => request(z.array(DeviceSessionSchema), '/me/sessions'),
+      signOutSession: (id: string): Promise<void> =>
+        request(z.undefined(), `/me/sessions/${id}`, { method: 'DELETE' }),
+      signOutOtherSessions: (): Promise<void> =>
+        request(z.undefined(), '/me/sessions', { method: 'DELETE' }),
     },
     books: {
       list: (): Promise<Book[]> => request(z.array(BookSchema), '/books'),
@@ -233,6 +264,31 @@ export function createApiClient(options: ApiClientOptions) {
           }),
         usage: (): Promise<TranslationUsage> =>
           request(TranslationUsageSchema, '/admin/questions/usage'),
+      },
+      support: {
+        unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),
+        feedback: (filter: Partial<AdminFeedbackFilter>): Promise<AdminFeedbackList> =>
+          request(AdminFeedbackListSchema, `/admin/feedback${query(filter)}`),
+        markFeedbackRead: (id: string): Promise<void> =>
+          request(z.undefined(), `/admin/feedback/${id}/read`, { method: 'POST' }),
+        threads: (filter: Partial<AdminThreadFilter>): Promise<AdminThreadList> =>
+          request(AdminThreadListSchema, `/admin/threads${query(filter)}`),
+        thread: (id: string): Promise<AdminThreadDetail> => request(AdminThreadDetailSchema, `/admin/threads/${id}`),
+        updateThread: (id: string, input: UpdateAdminThread): Promise<AdminThreadDetail> =>
+          request(AdminThreadDetailSchema, `/admin/threads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        sendMessage: (id: string, input: SendSupportMessage): Promise<AdminThreadDetail> =>
+          request(AdminThreadDetailSchema, `/admin/threads/${id}/messages`, {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
+        feedbackThread: (feedbackId: string): Promise<AdminFeedbackThread> =>
+          request(AdminFeedbackThreadSchema, `/admin/feedback/${feedbackId}/thread`),
+        // Første svar på en feedback opretter tråden.
+        replyToFeedback: (feedbackId: string, input: SendSupportMessage): Promise<AdminThreadDetail> =>
+          request(AdminThreadDetailSchema, `/admin/feedback/${feedbackId}/thread/messages`, {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
       },
     },
     shared: {

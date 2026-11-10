@@ -1,22 +1,30 @@
 import {
   createParamDecorator,
   ForbiddenException,
+  Inject,
   Injectable,
   UnauthorizedException,
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
+import type { Db } from '@storvify/db';
 import { StaffRoleSchema } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
+import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 import { ENV } from 'varlock/env';
+import { authSessions } from '../db/auth-sessions';
+import { DB } from '../db/db.module';
 
-type AuthedRequest = Request & { userId?: string; role?: unknown };
+type AuthedRequest = Request & { userId?: string; sessionId?: string; role?: unknown };
 
 /**
  * Kræver et gyldigt Supabase access token i `Authorization: Bearer`. getClaims
  * tjekker signaturen mod projektets JWKS og spørger kun Auth-serveren, hvis
  * projektet stadig bruger den gamle fælles JWT-nøgle.
+ *
+ * Tokenets session skal også stadig findes i auth.sessions. Ellers ville en
+ * enhed, der er logget ud fra Indstillinger, virke til tokenet udløber.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -24,13 +32,27 @@ export class AuthGuard implements CanActivate {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  constructor(@Inject(DB) private readonly db: Db) {}
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<AuthedRequest>();
     const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
     if (!token) throw new UnauthorizedException();
     const { data, error } = await this.supabase.auth.getClaims(token);
     if (error || !data) throw new UnauthorizedException();
+    const [session] = await this.db
+      .select({ id: authSessions.id })
+      .from(authSessions)
+      .where(
+        and(
+          eq(authSessions.id, data.claims.session_id),
+          eq(authSessions.userId, data.claims.sub),
+          or(isNull(authSessions.notAfter), gt(authSessions.notAfter, sql`now()`)),
+        ),
+      );
+    if (!session) throw new UnauthorizedException();
     req.userId = data.claims.sub;
+    req.sessionId = data.claims.session_id;
     req.role = data.claims.app_metadata?.role;
     return true;
   }
@@ -53,4 +75,10 @@ export class StaffGuard implements CanActivate {
 export const UserId = createParamDecorator(
   (_: unknown, context: ExecutionContext): string =>
     context.switchToHttp().getRequest<AuthedRequest>().userId!,
+);
+
+/** Id på den session i auth.sessions, som access tokenet hører til. */
+export const SessionId = createParamDecorator(
+  (_: unknown, context: ExecutionContext): string =>
+    context.switchToHttp().getRequest<AuthedRequest>().sessionId!,
 );

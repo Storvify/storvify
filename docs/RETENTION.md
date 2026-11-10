@@ -60,6 +60,8 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Anonym smagsprøve | Supabase Auth | 30 dage uden konto | Plan | Nej |
 | Feedback | `feedback` | Følger brugeren | Cascade | Ja |
 | Kontakthenvendelser | `contact_requests` | Ikke besluttet. Forslag: 12 måneder efter sidste svar | Plan | Nej |
+| Tråde med kunder | `support_threads` | Følger brugeren, henvendelsen eller feedbacken. Tråde fra en mail uden bruger: ikke besluttet. Forslag: 12 måneder efter sidste besked | Cascade; tråde uden bruger: Plan | Delvist |
+| Beskeder i tråde (ind og ud, hele teksten og HTML) | `support_messages` | Følger tråden | Cascade | Ja |
 
 ## Drift
 
@@ -78,6 +80,8 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Stripe | Bogens id, brugerens id og betalingen (kort og mail indtaster brugeren hos Stripe) | Databehandleraftale og opbevaring af betalingsdata (bogføring). Ingen indhold fra bogen sendes |
 | TypeSafe (Jev) | Påstande og fakta, når Jev tages i brug | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
+| Brevo | Udgående: vores svar fra admin med modtagerens mail, emne og tekst (ren tekst) | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
+| Cloudflare | Indgående: mails til support@storvify.com (Email Routing og Workeren i apps/inbound-mail), inkl. tekst og HTML | Workeren sender videre til api'en og gemmer ikke selv. Afklares: om Cloudflare logger indholdet, hvor længe en mail ligger i Workerens kø ved fejl, og databehandleraftalen |
 
 ## Når teksten låses
 
@@ -102,3 +106,5 @@ fjerner det.
 | `books.status` (stillads) | Sættes ikke; bogkortet viser derfor "Klar til første samtale" for alle | Når bogkortet bruger `progress` og `flow` |
 | `chapter-writer` v1 | Aldrig brugt af en bog | Nu |
 | `ANTHROPIC_MODEL` | Bruges ikke; modellen står i koden pr. opgave | Nu (også i Infisical) |
+| `support_replies` | Afløst af `support_threads` og `support_messages`; migration 0023 flyttede rækkerne | Næste migration efter deploy |
+| `contact_requests.number`, `read_at`, `handled_at` | Sagsnummer og status ligger nu på tråden | Samme migration |

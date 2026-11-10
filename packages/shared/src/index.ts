@@ -23,3 +23,4 @@ export * from './voice';
 export * from './sample';
 export * from './dev-host';
 export * from './support';
+export * from './session';

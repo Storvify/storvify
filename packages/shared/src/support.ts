@@ -1,20 +1,19 @@
 import { z } from 'zod';
+import { LocaleSchema, type Locale } from './locale';
 
 /**
  * Feedback og henvendelser fra hjælpesiden. De gemmes hver for sig, så admin
  * kan vise dem på hver sin side (#54).
  */
 
-/** Hvordan er det at bruge Storvify? 1 er Svært, 5 er Rigtig godt. */
-export const FeedbackRatingSchema = z.number().int().min(1).max(5);
-
 export const FeedbackTopicSchema = z.enum(['conversations', 'questions', 'book', 'audiobook', 'app', 'other']);
 export type FeedbackTopic = z.infer<typeof FeedbackTopicSchema>;
 
+// Mindst ét emne og en tekst er påkrævet. Karakteren (fem ansigter) er fjernet
+// fra designet; ældre klienter, der stadig sender den, får den bare fjernet af zod.
 export const CreateFeedbackSchema = z.object({
-  rating: FeedbackRatingSchema,
-  topics: z.array(FeedbackTopicSchema).max(FeedbackTopicSchema.options.length),
-  message: z.string().trim().max(5000).nullable(),
+  topics: z.array(FeedbackTopicSchema).min(1).max(FeedbackTopicSchema.options.length),
+  message: z.string().trim().min(1).max(5000),
   mayContact: z.boolean(),
 });
 export type CreateFeedback = z.infer<typeof CreateFeedbackSchema>;
@@ -30,3 +29,198 @@ export const CreateContactRequestSchema = z.object({
   message: z.string().trim().min(1).max(5000),
 });
 export type CreateContactRequest = z.infer<typeof CreateContactRequestSchema>;
+
+/** Højst så mange af hver slags pr. bruger i timen. */
+export const SUPPORT_RATE_LIMIT_PER_HOUR = 10;
+
+/** Admin: én feedback med den bruger, der skrev den. */
+export const AdminFeedbackSchema = z.object({
+  id: z.uuid(),
+  topics: z.array(FeedbackTopicSchema),
+  // Null kun i feedback fra før teksten blev påkrævet.
+  message: z.string().nullable(),
+  mayContact: z.boolean(),
+  locale: LocaleSchema,
+  createdAt: z.iso.datetime(),
+  readAt: z.iso.datetime().nullable(),
+  user: z.object({ id: z.uuid(), name: z.string().nullable(), email: z.string().nullable() }),
+});
+export type AdminFeedback = z.infer<typeof AdminFeedbackSchema>;
+
+/** Tal over al feedback, uanset filter. */
+export const FeedbackStatsSchema = z.object({
+  total: z.number().int(),
+  unread: z.number().int(),
+  mayContact: z.number().int(),
+  topics: z.array(z.object({ topic: FeedbackTopicSchema, count: z.number().int() })),
+});
+export type FeedbackStats = z.infer<typeof FeedbackStatsSchema>;
+
+export const AdminFeedbackListSchema = z.object({
+  items: z.array(AdminFeedbackSchema),
+  total: z.number().int(),
+  stats: FeedbackStatsSchema,
+});
+export type AdminFeedbackList = z.infer<typeof AdminFeedbackListSchema>;
+
+export const AdminFeedbackFilterSchema = z.object({
+  topic: FeedbackTopicSchema.optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type AdminFeedbackFilter = z.infer<typeof AdminFeedbackFilterSchema>;
+
+/** Henvendelsens status i admin, udledt af read_at og handled_at. */
+export const ContactStatusSchema = z.enum(['new', 'read', 'handled']);
+export type ContactStatus = z.infer<typeof ContactStatusSchema>;
+
+/** Ulæste til badgen i admin-menuen. */
+export const SupportUnreadSchema = z.object({ feedback: z.number().int(), contact: z.number().int() });
+export type SupportUnread = z.infer<typeof SupportUnreadSchema>;
+
+/** Antal rækker pr. side i admin. */
+export const ADMIN_PAGE_SIZE = 50;
+
+/**
+ * Hvor en tråd startede: "Skriv til os", vores svar på en feedback, eller en
+ * mail sendt direkte til support@.
+ */
+export const SupportThreadOriginSchema = z.enum(['contact', 'feedback', 'mail']);
+export type SupportThreadOrigin = z.infer<typeof SupportThreadOriginSchema>;
+
+/** Admin: én tråd med en kunde. Status udledes af read_at og handled_at. */
+export const AdminThreadSchema = z.object({
+  id: z.uuid(),
+  number: z.number().int(),
+  origin: SupportThreadOriginSchema,
+  subject: z.string(),
+  customerEmail: z.string(),
+  customerName: z.string().nullable(),
+  // Null, når mailen ikke matcher en bruger.
+  userId: z.uuid().nullable(),
+  // Kun tråde fra "Skriv til os" har et emne.
+  topic: ContactTopicSchema.nullable(),
+  // Kundens sprog, når vi kender det.
+  locale: LocaleSchema.nullable(),
+  // Starten af den seneste besked.
+  preview: z.string(),
+  lastMessageAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  readAt: z.iso.datetime().nullable(),
+  handledAt: z.iso.datetime().nullable(),
+});
+export type AdminThread = z.infer<typeof AdminThreadSchema>;
+
+export const AdminThreadListSchema = z.object({
+  items: z.array(AdminThreadSchema),
+  total: z.number().int(),
+});
+export type AdminThreadList = z.infer<typeof AdminThreadListSchema>;
+
+export const AdminThreadFilterSchema = z.object({
+  status: ContactStatusSchema.optional(),
+  topic: ContactTopicSchema.optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type AdminThreadFilter = z.infer<typeof AdminThreadFilterSchema>;
+
+/** Markér læst, eller besvaret og ubesvaret igen. */
+export const UpdateAdminThreadSchema = z
+  .object({ read: z.literal(true), handled: z.boolean() })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0);
+export type UpdateAdminThread = z.infer<typeof UpdateAdminThreadSchema>;
+
+export const SupportMessageDirectionSchema = z.enum(['in', 'out']);
+export type SupportMessageDirection = z.infer<typeof SupportMessageDirectionSchema>;
+
+/**
+ * Indgående beskeder er modtaget. Udgående er gemt (sending), sendt af Brevo
+ * eller fejlet hos Brevo.
+ */
+export const SupportMessageStatusSchema = z.enum(['received', 'sending', 'sent', 'failed']);
+export type SupportMessageStatus = z.infer<typeof SupportMessageStatusSchema>;
+
+export const SupportMessageSchema = z.object({
+  id: z.uuid(),
+  direction: SupportMessageDirectionSchema,
+  status: SupportMessageStatusSchema,
+  fromEmail: z.string(),
+  fromName: z.string().nullable(),
+  subject: z.string(),
+  // Det nye i beskeden, uden citeret tidligere mail.
+  text: z.string(),
+  // Hele teksten, når der er skrællet et citat af. Ellers null.
+  fullText: z.string().nullable(),
+  // Navn eller mail på den af os, der sendte en udgående besked.
+  sentBy: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type SupportMessage = z.infer<typeof SupportMessageSchema>;
+
+export const AdminThreadDetailSchema = AdminThreadSchema.extend({ messages: z.array(SupportMessageSchema) });
+export type AdminThreadDetail = z.infer<typeof AdminThreadDetailSchema>;
+
+/** Tråden for en feedback, hvis vi har svaret på den. */
+export const AdminFeedbackThreadSchema = z.object({ thread: AdminThreadDetailSchema.nullable() });
+export type AdminFeedbackThread = z.infer<typeof AdminFeedbackThreadSchema>;
+
+export const SendSupportMessageSchema = z.object({
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(20000),
+});
+export type SendSupportMessage = z.infer<typeof SendSupportMessageSchema>;
+
+/** Afsender på vores svar. Reply-to er replyAddress(token), så svaret finder tråden. */
+export const SUPPORT_EMAIL = 'support@storvify.com';
+
+// Emnet, editoren foreslår, på brugerens sprog. Sagsnummeret står i emnet, så
+// brugeren kan henvise til det, og så svar kan findes igen (#58).
+const replySubjects: Record<Locale, { contact: string; feedback: string }> = {
+  da: { contact: 'Din henvendelse #{number}', feedback: 'Din feedback til Storvify' },
+  en: { contact: 'Your enquiry #{number}', feedback: 'Your feedback to Storvify' },
+};
+
+export function supportReplySubject(locale: Locale, kind: 'contact' | 'feedback', number?: number): string {
+  return replySubjects[locale][kind].replace('{number}', String(number ?? ''));
+}
+
+/**
+ * Mail fra Cloudflare-Workeren til POST /inbound-mail. Kontrakten deles med
+ * apps/inbound-mail.
+ */
+export const InboundMailSchema = z.object({
+  to: z.string(),
+  from: z.string(),
+  fromName: z.string().nullable(),
+  subject: z.string(),
+  text: z.string(),
+  html: z.string().nullable(),
+  messageId: z.string().min(1),
+  inReplyTo: z.string().nullable(),
+  references: z.array(z.string()),
+});
+export type InboundMail = z.infer<typeof InboundMailSchema>;
+
+/**
+ * Tokenet i reply-adressen (support+<token>@storvify.com). Kun a-z og 0-9,
+ * fordi mailklienter kan lave store bogstaver om til små.
+ */
+export const REPLY_TOKEN_PATTERN = /^[a-z0-9]{12}$/;
+
+export function replyAddress(token: string): string {
+  const [local, domain] = SUPPORT_EMAIL.split('@');
+  return `${local}+${token}@${domain}`;
+}
+
+/** Tokenet fra en reply-adresse, eller null. Tåler navn og vinkelparenteser. */
+export function parseReplyToken(to: string): string | null {
+  const [local, domain] = SUPPORT_EMAIL.split('@');
+  const match = new RegExp(`${local}\\+([a-z0-9]+)@${domain!.replace('.', '\\.')}`, 'i').exec(to);
+  const token = match?.[1]?.toLowerCase() ?? null;
+  return token && REPLY_TOKEN_PATTERN.test(token) ? token : null;
+}
+
+/** Message-ID uden vinkelparenteser og mellemrum, så de kan sammenlignes. */
+export function normalizeMessageId(id: string): string {
+  return id.trim().replace(/^<|>$/g, '');
+}

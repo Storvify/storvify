@@ -138,8 +138,43 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1794310930177,
-      "tag": "0019_sample_and_orders",
+      "when": 1794297543755,
+      "tag": "0019_support_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794299957984,
+      "tag": "0020_feedback_rating_optional",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794309627580,
+      "tag": "0021_support_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794311947748,
+      "tag": "0022_support_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794311965462,
+      "tag": "0023_support_threads_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794313701528,
+      "tag": "0024_sample_and_orders",
       "breakpoints": true
     }
   ]

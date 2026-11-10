@@ -2,6 +2,7 @@ export const queryKeys = {
   health: ['health'] as const,
   // Pr. bruger, så et nyt login ikke ser den forriges profil fra cachen.
   me: (userId: string) => ['me', userId] as const,
+  sessions: (userId: string) => ['me', userId, 'sessions'] as const,
   books: {
     all: ['books'] as const,
     detail: (id: string) => ['books', id] as const,
@@ -19,5 +20,11 @@ export const queryKeys = {
   admin: {
     questions: ['admin', 'questions'] as const,
     translationUsage: ['admin', 'questions', 'usage'] as const,
+    support: ['admin', 'support'] as const,
+    supportUnread: ['admin', 'support', 'unread'] as const,
+    feedback: (filter: object) => ['admin', 'support', 'feedback', filter] as const,
+    threads: (filter: object) => ['admin', 'support', 'threads', filter] as const,
+    thread: (id: string) => ['admin', 'support', 'threads', id] as const,
+    feedbackThread: (feedbackId: string) => ['admin', 'support', 'feedback-thread', feedbackId] as const,
   },
 };

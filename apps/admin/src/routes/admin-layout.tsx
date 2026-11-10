@@ -1,3 +1,4 @@
+import { useSupportUnread } from '@storvify/api-client';
 import { useState } from 'react';
 import { Navigate, Outlet } from 'react-router';
 import logoHvid from '../assets/logo-hvid.png';
@@ -15,6 +16,8 @@ export function AdminLayout() {
   const { t, locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const unread = useSupportUnread({ enabled: !!session && isStaff(session) }).data;
+  const hasUnread = !!unread && unread.feedback + unread.contact > 0;
 
   if (session === undefined) return null;
   // Login logger brugere uden rolle ud og siger hvorfor.
@@ -31,9 +34,11 @@ export function AdminLayout() {
           onClick={() => setMenuOpen((open) => !open)}
           aria-label={t('nav.toggle')}
           aria-expanded={menuOpen}
-          className={`${iconButton} md:hidden`}
+          className={`${iconButton} relative md:hidden`}
         >
           <MenuIcon className="size-5" />
+          {/* Menuen er skjult på mobil, så ulæste vises som en prik på knappen. */}
+          {hasUnread && <span aria-hidden className="absolute right-2 top-1.5 size-2 rounded-full bg-blue-500" />}
         </button>
         <span className="flex items-center gap-2 px-1">
           <img src={logo} alt="Storvify" className="h-6 dark:hidden" />

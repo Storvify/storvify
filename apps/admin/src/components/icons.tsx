@@ -1,20 +1,27 @@
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
   LuChartNoAxesColumn,
+  LuCheck,
+  LuChevronLeft,
+  LuChevronRight,
   LuCircleAlert,
   LuEye,
   LuEyeOff,
   LuGlobe,
+  LuInbox,
   LuLock,
   LuLogOut,
   LuMail,
   LuMenu,
   LuMessageCircleQuestion,
+  LuMessageSquareHeart,
   LuMoon,
   LuPlus,
+  LuReply,
   LuSearch,
   LuShieldCheck,
   LuSun,
+  LuUndo2,
   LuX,
 } from 'react-icons/lu';
 
@@ -42,3 +49,11 @@ export const EyeIcon = lucide(LuEye);
 export const EyeOffIcon = lucide(LuEyeOff);
 export const ShieldIcon = lucide(LuShieldCheck);
 export const AlertIcon = lucide(LuCircleAlert);
+
+export const FeedbackIcon = lucide(LuMessageSquareHeart);
+export const InboxIcon = lucide(LuInbox);
+export const ReplyIcon = lucide(LuReply);
+export const CheckIcon = lucide(LuCheck);
+export const UndoIcon = lucide(LuUndo2);
+export const ChevronLeftIcon = lucide(LuChevronLeft);
+export const ChevronRightIcon = lucide(LuChevronRight);

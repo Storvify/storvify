@@ -31,6 +31,10 @@ async function bootstrap() {
   // Lydsvar sendes som rå body (kun audio/*). Større filer afvises med 413,
   // før de rammer controlleren.
   app.useBodyParser('raw', { type: 'audio/*', limit: MAX_AUDIO_BYTES });
+  // Indgående mails (POST /inbound-mail) har hele teksten og HTML med og kan
+  // være langt over standardgrænsen på 100 kB. En 413 ville tabe mailen, fordi
+  // Workeren kun prøver igen ved 5xx.
+  app.useBodyParser('json', { limit: '10mb' });
   app.enableShutdownHooks();
 
   await app.listen(ENV.PORT);

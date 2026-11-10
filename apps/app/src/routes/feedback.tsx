@@ -1,19 +1,17 @@
 import { useSendFeedback } from '@storvify/api-client';
-import { FeedbackTopicSchema, type FeedbackTopic } from '@storvify/shared';
+import { CreateFeedbackSchema, FeedbackTopicSchema, type FeedbackTopic } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { CheckIcon, InfoIcon, MoodIcon, SendIcon } from '../components/icons';
-import { choiceClass, fieldClass, labelClass, SentMessage, SupportPage } from '../components/support-page';
+import { CheckIcon, InfoIcon, SendIcon } from '../components/icons';
+import { choiceClass, fieldClass, labelClass, sendErrorKey, SentMessage, SupportPage } from '../components/support-page';
 import { useI18n } from '../i18n/i18n';
 
-const ratings = [1, 2, 3, 4, 5] as const;
-
 // Giv feedback (kundedashboard-canvasset). Gemmes i tabellen feedback, som
-// admin viser for sig (#54). Vi svarer ikke på feedback; hjælp går via kontakt.
+// admin viser for sig. Mindst ét emne og en tekst er påkrævet. Vi svarer ikke
+// på feedback; hjælp går via kontakt.
 export function Feedback() {
   const { t } = useI18n();
   const send = useSendFeedback();
-  const [rating, setRating] = useState<number | null>(null);
   const [topics, setTopics] = useState<FeedbackTopic[]>([]);
   const [message, setMessage] = useState('');
   const [mayContact, setMayContact] = useState(false);
@@ -30,58 +28,35 @@ export function Feedback() {
   const toggleTopic = (topic: FeedbackTopic) =>
     setTopics((current) => (current.includes(topic) ? current.filter((x) => x !== topic) : [...current, topic]));
 
+  // Samme skema som api'en, så reglerne kun står ét sted.
+  const parsed = CreateFeedbackSchema.safeParse({ topics, message, mayContact });
+  const invalid = new Set(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0]));
+  const topicsMissing = showErrors && invalid.has('topics');
+  const messageMissing = showErrors && invalid.has('message');
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (rating === null) {
+    if (!parsed.success) {
       setShowErrors(true);
-      document.getElementById('feedback-rating-1')?.focus();
+      document.getElementById(invalid.has('topics') ? 'feedback-topic-0' : 'feedback-message')?.focus();
       return;
     }
-    send.mutate({ rating, topics, message: message.trim() || null, mayContact });
+    send.mutate(parsed.data);
   };
-
-  const ratingMissing = showErrors && rating === null;
 
   return (
     <SupportPage narrow title={t('feedback.title')} lead={t('feedback.lead')}>
       <form onSubmit={submit} noValidate aria-label={t('feedback.title')} className="flex flex-col gap-8">
-        <fieldset aria-describedby={ratingMissing ? 'feedback-rating-error' : undefined} className="flex flex-col">
-          <legend className="mb-3.5 text-lg font-bold leading-snug">{t('feedback.ratingLabel')}</legend>
-          <div className="grid grid-cols-5 gap-1.5 md:gap-3">
-            {ratings.map((value) => (
-              <label
-                key={value}
-                className={`relative flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-[16px] border px-0.5 py-2.5 text-center text-13 font-medium leading-tight has-checked:border-primary has-checked:bg-primary has-checked:font-bold has-checked:text-primary-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary md:min-h-[120px] md:rounded-[20px] md:px-2 md:py-4 md:text-base ${ratingMissing ? 'border-error' : 'border-base-content/50'}`}
-              >
-                <input
-                  id={`feedback-rating-${value}`}
-                  type="radio"
-                  name="rating"
-                  checked={rating === value}
-                  onChange={() => setRating(value)}
-                  className="absolute size-px opacity-0"
-                />
-                <MoodIcon rating={value} className="size-8 md:size-9" />
-                {t(`feedback.rating.${value}`)}
-              </label>
-            ))}
-          </div>
-          {ratingMissing && (
-            <p id="feedback-rating-error" className="mt-2 text-15 font-medium text-error">
-              {t('feedback.ratingMissing')}
-            </p>
-          )}
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-2.5">
-          <legend className={`${labelClass} mb-2.5`}>
-            {t('feedback.topicsLabel')} <span className="sv-muted font-normal">{t('support.optional')}</span>
-          </legend>
-          <span className="sv-muted text-15">{t('feedback.topicsHint')}</span>
+        <fieldset aria-describedby={topicsMissing ? 'feedback-topics-error' : 'feedback-topics-hint'} className="flex flex-col gap-2.5">
+          <legend className={`${labelClass} mb-2.5`}>{t('feedback.topicsLabel')}</legend>
+          <span id="feedback-topics-hint" className="sv-muted text-15">
+            {t('feedback.topicsHint')}
+          </span>
           <div className="flex flex-wrap gap-2">
-            {FeedbackTopicSchema.options.map((topic) => (
-              <label key={topic} className={choiceClass}>
+            {FeedbackTopicSchema.options.map((topic, index) => (
+              <label key={topic} className={`${choiceClass} ${topicsMissing ? 'border-error' : ''}`}>
                 <input
+                  id={`feedback-topic-${index}`}
                   type="checkbox"
                   checked={topics.includes(topic)}
                   onChange={() => toggleTopic(topic)}
@@ -92,11 +67,16 @@ export function Feedback() {
               </label>
             ))}
           </div>
+          {topicsMissing && (
+            <p id="feedback-topics-error" className="text-15 font-medium text-error">
+              {t('feedback.topicsMissing')}
+            </p>
+          )}
         </fieldset>
 
         <div className="flex flex-col gap-2">
           <label htmlFor="feedback-message" className={labelClass}>
-            {t('feedback.messageLabel')} <span className="sv-muted font-normal">{t('support.optional')}</span>
+            {t('feedback.messageLabel')}
           </label>
           <textarea
             id="feedback-message"
@@ -105,8 +85,15 @@ export function Feedback() {
             placeholder={t('feedback.messagePlaceholder')}
             maxLength={5000}
             rows={5}
+            aria-invalid={messageMissing || undefined}
+            aria-describedby={messageMissing ? 'feedback-message-error' : undefined}
             className={`${fieldClass} min-h-40 resize-y py-3.5 leading-relaxed`}
           />
+          {messageMissing && (
+            <p id="feedback-message-error" className="text-15 font-medium text-error">
+              {t('feedback.messageMissing')}
+            </p>
+          )}
         </div>
 
         <label className="flex cursor-pointer items-start gap-3 text-base leading-normal">
@@ -121,7 +108,7 @@ export function Feedback() {
 
         {send.isError && (
           <p role="alert" className="text-15 font-medium text-error">
-            {t('support.error')}
+            {t(sendErrorKey(send.error))}
           </p>
         )}
         <button
