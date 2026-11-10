@@ -1,7 +1,7 @@
 import { CONTACT_EMAIL } from '@storvify/shared';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ChevronRightIcon, HelpIcon, MailIcon, MessageIcon, ShieldIcon } from '../components/icons';
+import { ChevronRightIcon, MailIcon, MessageIcon, ShieldIcon, TypeIcon } from '../components/icons';
 import { legalPageUrl } from '../components/legal-modal';
 import { useI18n } from '../i18n/i18n';
 
@@ -24,7 +24,7 @@ export function Help() {
   }, [hash]);
 
   const shortcuts = [
-    { icon: HelpIcon, label: t('help.faqTitle'), to: '#faq' },
+    { icon: TypeIcon, label: t('help.textSize'), to: '/settings/display' },
     { icon: MailIcon, label: t('help.write'), to: '/contact' },
     { icon: MessageIcon, label: t('help.feedback'), to: '/feedback' },
     { icon: ShieldIcon, label: t('help.legalTitle'), to: '#legal' },

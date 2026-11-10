@@ -423,6 +423,7 @@
   "settings.signOutError": "We couldn't sign the device out. Please try again shortly.",
   "help.lead": "Find answers to common questions, write to us, or read our terms.",
   "help.faqTitle": "Questions and answers",
+  "help.textSize": "Larger text",
   "help.write": "Write to us",
   "help.feedback": "Give feedback",
   "help.legalTitle": "Privacy and terms",
