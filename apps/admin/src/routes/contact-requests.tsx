@@ -20,9 +20,11 @@ const statusBadge: Record<ContactStatus, string> = {
   new: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
   read: 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300',
   handled: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  closed: 'bg-stone-100 text-stone-400 dark:bg-stone-800 dark:text-stone-500',
 };
 
 function statusOf(item: AdminThread): ContactStatus {
+  if (item.closedAt) return 'closed';
   if (item.handledAt) return 'handled';
   return item.readAt ? 'read' : 'new';
 }

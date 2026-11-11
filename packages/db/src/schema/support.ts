@@ -3,11 +3,13 @@ import {
   FeedbackTopicSchema,
   LocaleSchema,
   SupportMessageDirectionSchema,
+  SupportAttachmentMimeSchema,
   SupportMessageStatusSchema,
   SupportThreadOriginSchema,
   type ContactTopic,
   type FeedbackTopic,
   type Locale,
+  type SupportAttachmentMime,
   type SupportMessageDirection,
   type SupportMessageStatus,
   type SupportThreadOrigin,
@@ -151,6 +153,10 @@ export const supportThreads = pgTable(
     // nulstiller begge.
     readAt: timestamp({ withTimezone: true }),
     handledAt: timestamp({ withTimezone: true }),
+    // Sat, når vi lukker sagen i admin. En ny besked åbner den igen.
+    closedAt: timestamp({ withTimezone: true }),
+    // Sidst kunden åbnede sagen i appen. Nyere svar fra os vises som ulæste.
+    customerReadAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     index('support_threads_last_message_at_idx').on(t.lastMessageAt),
@@ -190,5 +196,33 @@ export const supportMessages = pgTable(
     uniqueIndex('support_messages_message_id_idx').on(t.messageId),
     check('support_messages_direction_check', oneOf('direction', SupportMessageDirectionSchema.options)),
     check('support_messages_status_check', oneOf('status', SupportMessageStatusSchema.options)),
+  ],
+).enableRLS();
+
+/**
+ * En fil, kunden har vedhæftet en besked i sin sag. Filen ligger i den private
+ * bucket support-attachments som `{trådId}/{id}`. message_id er null, fra
+ * filen er uploadet, til beskeden sendes; retention-jobbet sletter dem, der
+ * aldrig blev sendt, og filer uden række.
+ */
+export const supportAttachments = pgTable(
+  'support_attachments',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    threadId: uuid()
+      .notNull()
+      .references(() => supportThreads.id, { onDelete: 'cascade' }),
+    messageId: uuid().references(() => supportMessages.id, { onDelete: 'cascade' }),
+    // Filnavnet, som kunden havde det.
+    name: text().notNull(),
+    mimeType: text().$type<SupportAttachmentMime>().notNull(),
+    size: integer().notNull(),
+    storagePath: text().notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('support_attachments_thread_id_idx').on(t.threadId),
+    index('support_attachments_message_id_idx').on(t.messageId),
+    check('support_attachments_mime_type_check', oneOf('mime_type', SupportAttachmentMimeSchema.options)),
   ],
 ).enableRLS();

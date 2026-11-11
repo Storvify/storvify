@@ -187,6 +187,7 @@
   "contact.status.new": "Ny",
   "contact.status.read": "Læst",
   "contact.status.handled": "Besvaret",
+  "contact.status.closed": "Lukket",
   "contact.allTopics": "Alle emner",
   "contact.topic.book": "Min bog",
   "contact.topic.audiobook": "Lydbog",

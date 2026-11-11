@@ -190,6 +190,20 @@
       "when": 1794403838846,
       "tag": "0026_gift_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1794405486116,
+      "tag": "0027_support_cases",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794405489404,
+      "tag": "0028_support_attachments_bucket",
+      "breakpoints": true
     }
   ]
 }

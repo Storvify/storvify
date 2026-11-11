@@ -35,6 +35,7 @@ const statusWhere: Record<ContactStatus, SQL | undefined> = {
   new: and(isNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
   read: and(isNotNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
   handled: isNotNull(supportThreads.handledAt),
+  closed: isNotNull(supportThreads.closedAt),
 };
 
 const TOKEN_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -258,6 +259,7 @@ export class SupportThreadsService {
         fullText: text.trim() === row.body.trim() ? null : row.body,
         sentBy: row.direction === 'out' ? sentBy : null,
         createdAt: row.createdAt.toISOString(),
+        attachments: [],
       };
     });
   }
@@ -287,5 +289,6 @@ function toThread({
     createdAt: thread.createdAt.toISOString(),
     readAt: iso(thread.readAt),
     handledAt: iso(thread.handledAt),
+    closedAt: iso(thread.closedAt),
   };
 }

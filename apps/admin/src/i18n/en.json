@@ -187,6 +187,7 @@
   "contact.status.new": "New",
   "contact.status.read": "Read",
   "contact.status.handled": "Answered",
+  "contact.status.closed": "Closed",
   "contact.allTopics": "All topics",
   "contact.topic.book": "My book",
   "contact.topic.audiobook": "Audiobook",
