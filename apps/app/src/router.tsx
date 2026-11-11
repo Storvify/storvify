@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { AppLayout } from './routes/app-layout';
 import { BookPage } from './routes/book-page';
+import { Case } from './routes/case';
 import { Contact } from './routes/contact';
 import { Feedback } from './routes/feedback';
 import { GiftCertificate } from './routes/gift-certificate';
@@ -61,6 +62,7 @@ const routes: RouteObject[] = [
               { index: true, element: <Library /> },
               { path: '/gifts', element: <Gifts /> },
               { path: '/help', element: <Help /> },
+              { path: '/help/cases/:number', element: <Case /> },
               { path: '/contact', element: <Contact /> },
               { path: '/feedback', element: <Feedback /> },
               { path: '/orders', element: <PlaceholderPage title="account.orders" /> },

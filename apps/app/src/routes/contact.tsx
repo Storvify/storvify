@@ -1,4 +1,4 @@
-import { useProfile, useSendContactRequest } from '@storvify/api-client';
+import { useCreateCase, useProfile } from '@storvify/api-client';
 import { CONTACT_EMAIL, ContactTopicSchema, CreateContactRequestSchema, type ContactTopic } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -10,13 +10,13 @@ import { useI18n } from '../i18n/i18n';
 const faq = ['record', 'microphone', 'gift'] as const;
 type Field = 'name' | 'email' | 'message';
 
-// Skriv til os (kundedashboard-canvasset). Gemmes i contact_requests, som
-// admin viser for sig (#54). Vi svarer på den email, der står i formularen.
+// Skriv til os (kundedashboard-canvasset). Bliver en sag, kunden kan følge
+// under Hjælp. Vi svarer på den email, der står i formularen.
 export function Contact() {
   const { t } = useI18n();
   const session = useOutletContext<Session>();
   const { data: profile } = useProfile(session.user.id);
-  const send = useSendContactRequest();
+  const send = useCreateCase();
   // Navn og email er udfyldt fra profilen, indtil brugeren retter dem.
   const [name, setName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
@@ -34,7 +34,11 @@ export function Contact() {
   if (send.isSuccess) {
     return (
       <SupportPage title={t('contact.title')} lead={t('contact.lead')}>
-        <SentMessage title={t('contact.sentTitle')} text={t('contact.sentText', { email: input.email.trim() })} />
+        <SentMessage
+          title={t('contact.sentTitle')}
+          text={t('contact.sentText', { email: input.email.trim(), number: send.data.number })}
+          action={{ to: `/help/cases/${send.data.number}`, label: t('contact.viewCase') }}
+        />
       </SupportPage>
     );
   }

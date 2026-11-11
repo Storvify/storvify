@@ -58,6 +58,16 @@ import {
   type SampleVoice,
   type CreateBook,
   type CreateContactRequest,
+  type CreateCase,
+  type CustomerCase,
+  type CustomerCaseDetail,
+  CustomerCaseSchema,
+  CustomerCaseDetailSchema,
+  type ReplyCase,
+  type SupportAttachment,
+  SupportAttachmentSchema,
+  type AttachmentUrl,
+  AttachmentUrlSchema,
   type CreateFeedback,
   type DeviceSession,
   type CreateQuestion,
@@ -149,6 +159,28 @@ export function createApiClient(options: ApiClientOptions) {
         request(z.undefined(), '/feedback', { method: 'POST', body: JSON.stringify(input) }),
       contact: (input: CreateContactRequest): Promise<void> =>
         request(z.undefined(), '/contact', { method: 'POST', body: JSON.stringify(input) }),
+    },
+    // Kundens sager under Hjælp.
+    cases: {
+      create: (input: CreateCase): Promise<CustomerCase> =>
+        request(CustomerCaseSchema, '/support/cases', { method: 'POST', body: JSON.stringify(input) }),
+      list: (): Promise<CustomerCase[]> => request(z.array(CustomerCaseSchema), '/support/cases'),
+      get: (number: number): Promise<CustomerCaseDetail> =>
+        request(CustomerCaseDetailSchema, `/support/cases/${number}`),
+      reply: (number: number, input: ReplyCase): Promise<CustomerCaseDetail> =>
+        request(CustomerCaseDetailSchema, `/support/cases/${number}/messages`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      // Filen er selve body'en med sin egen Content-Type. Navnet URL-encodes, fordi headere kun må have ASCII.
+      upload: (number: number, file: File): Promise<SupportAttachment> =>
+        request(SupportAttachmentSchema, `/support/cases/${number}/attachments`, {
+          method: 'POST',
+          body: file,
+          headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+        }),
+      attachmentUrl: (id: string): Promise<AttachmentUrl> =>
+        request(AttachmentUrlSchema, `/support/attachments/${id}`),
     },
     me: {
       get: (): Promise<Profile> => request(ProfileSchema, '/me'),

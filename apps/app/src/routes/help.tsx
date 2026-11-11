@@ -1,12 +1,14 @@
+import { useCases } from '@storvify/api-client';
 import { CONTACT_EMAIL } from '@storvify/shared';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ChevronRightIcon, MailIcon, MessageIcon, ShieldIcon, TypeIcon } from '../components/icons';
 import { legalPageUrl } from '../components/legal-modal';
 import { useI18n } from '../i18n/i18n';
+import { CaseMeta } from './case';
 
-// Hjælp: genveje med ikoner øverst, korte svar på det, folk spørger om, og
-// links til privatliv og vilkår på landingen. Kontakt og feedback er hver sin
+// Hjælp: genveje med ikoner øverst, kundens sager, korte svar på det, folk
+// spørger om, og links til privatliv og vilkår på landingen. Kontakt og feedback er hver sin
 // formular (/contact og /feedback).
 
 const faq = ['record', 'microphone', 'saved', 'gift'] as const;
@@ -52,6 +54,8 @@ export function Help() {
           </li>
         ))}
       </ul>
+
+      <Cases />
 
       <section id="faq" aria-labelledby="faq-title" className="flex scroll-mt-24 flex-col">
         <h2 id="faq-title" className="text-2xl font-bold leading-tight">
@@ -104,5 +108,41 @@ export function Help() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Kundens sager, nyeste først. Vises kun, når der er nogen. */
+function Cases() {
+  const { t } = useI18n();
+  const { data: cases } = useCases();
+  if (!cases?.length) return null;
+  return (
+    <section aria-labelledby="cases-title" className="flex flex-col">
+      <h2 id="cases-title" className="text-2xl font-bold leading-tight">
+        {t('help.casesTitle')}
+      </h2>
+      <ul className="mt-4">
+        {cases.map((item) => (
+          <li key={item.number} className="border-t border-base-300 last:border-b">
+            <Link to={`/help/cases/${item.number}`} className="flex items-center gap-3 py-[18px]">
+              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span className="flex items-center gap-2 text-[17px] font-bold">
+                  {item.unread && (
+                    <span className="size-2.5 shrink-0 rounded-full bg-primary">
+                      <span className="sr-only">{t('cases.newReply')}</span>
+                    </span>
+                  )}
+                  <span className="truncate">{item.subject}</span>
+                </span>
+                <span className="sv-muted text-15">
+                  <CaseMeta item={item} date="last" />
+                </span>
+              </span>
+              <ChevronRightIcon className="size-5 shrink-0 sv-muted" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

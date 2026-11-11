@@ -20,6 +20,10 @@ export const queryKeys = {
     all: ['gifts'] as const,
     preview: (code: string) => ['gifts', 'redeem', code] as const,
   },
+  cases: {
+    all: ['cases'] as const,
+    detail: (number: number) => ['cases', number] as const,
+  },
   shared: (slug: string) => ['shared', slug] as const,
   admin: {
     questions: ['admin', 'questions'] as const,
