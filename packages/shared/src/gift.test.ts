@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { CreateGiftSchema, formatGiftCode, GiftCodeSchema, giftExpiresOn, isGiftSendTime } from './gift';
+
+describe('gavekodens format og gyldighed', () => {
+  it('læser en kode skrevet af fra kortet', () => {
+    expect(GiftCodeSchema.parse(' abcd-efgh 2345 ')).toBe('ABCDEFGH2345');
+  });
+
+  it('viser koden i grupper af fire', () => {
+    expect(formatGiftCode('ABCDEFGH2345')).toBe('ABCD-EFGH-2345');
+  });
+
+  it('udløber tre år efter betalingen, regnet i dansk tid', () => {
+    expect(giftExpiresOn(new Date('2026-12-31T23:30:00Z'))).toBe('2030-01-01');
+  });
+
+  it('sender gavemails fra kl. 8 dansk tid', () => {
+    expect(isGiftSendTime(new Date('2026-12-24T06:59:00Z'))).toBe(false); // 07:59 i København
+    expect(isGiftSendTime(new Date('2026-12-24T07:00:00Z'))).toBe(true);
+  });
+
+  it('kræver modtagerens mail, når gaven sendes på mail', () => {
+    const base = {
+      recipientName: 'Karen',
+      fromName: 'Mette',
+      message: null,
+      deliverOn: '2026-12-24',
+      copyToBuyer: false,
+    };
+    expect(CreateGiftSchema.safeParse({ ...base, delivery: 'email', recipientEmail: null }).success).toBe(false);
+    expect(CreateGiftSchema.safeParse({ ...base, delivery: 'print', recipientEmail: null }).success).toBe(true);
+  });
+});
