@@ -19,6 +19,7 @@ import { CheckIcon, ChevronLeftIcon, MicIcon } from '../../components/icons';
 import { RecordingPanel } from '../../components/recording/recording-panel';
 import { useI18n } from '../../i18n/i18n';
 import { useRecorder } from '../../lib/use-recorder';
+import { bookPath } from '../../lib/stages';
 
 // Oplæsningen (docs/STORY_FLOW.md, "Din stemme"), bygget på designet "Skal
 // bogen læses op med din stemme?" (D5). Teksten er låst, og brugeren vælger:
@@ -127,7 +128,7 @@ function Offer({ book, onAccept }: { book: Book; onAccept: () => void }) {
           <button
             type="button"
             onClick={() =>
-              textOnly.mutate(undefined, { onSuccess: () => navigate(`/books/${book.id}`) })
+              textOnly.mutate(undefined, { onSuccess: () => navigate(bookPath(book)) })
             }
             disabled={textOnly.isPending}
             className="btn btn-lg w-full border-base-300 bg-base-100 text-lg font-medium lg:w-auto lg:px-8"
@@ -189,7 +190,7 @@ function Record({ book, onBack }: { book: Book; onBack: () => void }) {
         input: { consentVersion: VOICE_CONSENT_VERSION, durationMs: recording.durationMs },
         audio: recording.blob,
       },
-      { onSuccess: () => navigate(`/books/${book.id}`) },
+      { onSuccess: () => navigate(bookPath(book)) },
     );
   }
 

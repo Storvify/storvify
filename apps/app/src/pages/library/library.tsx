@@ -6,6 +6,7 @@ import { BookMenu } from '../../components/book/book-menu';
 import { BookOpenIcon, CheckIcon, GiftIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 import { initials, useDisplayName } from '../../lib/user';
+import { bookPath } from '../../lib/stages';
 
 // De tre omslag fra canvasset, skiftevis efter placering.
 const covers = [
@@ -29,9 +30,9 @@ const talking: SentBookStage[] = ['interview', 'memories', 'voice'];
 
 function bookLink(book: Book): string {
   // Bøger, der stadig laves, åbnes på deres aktuelle trin (routes/book-entry.tsx).
-  if (book.setupStep || inProgress.includes(book.status)) return `/books/${book.id}`;
-  if (book.status === 'editing') return `/books/${book.id}/edit`;
-  return `/books/${book.id}/read`;
+  if (book.setupStep || inProgress.includes(book.status)) return bookPath(book);
+  if (book.status === 'editing') return `${bookPath(book)}/edit`;
+  return `${bookPath(book)}/read`;
 }
 
 function sinceDays(iso: string, locale: string): string {
@@ -93,7 +94,7 @@ function CornerBadge({ book }: { book: Book }) {
   }
   if (book.status === 'ready' && book.audioSeconds === 0) {
     return (
-      <Link to={`/books/${book.id}/read`} aria-label={t('books.read', { title: book.title })} className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+      <Link to={`${bookPath(book)}/read`} aria-label={t('books.read', { title: book.title })} className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
         <BookOpenIcon className="size-3.5 md:size-4" />
         {t('books.readBadge')}
       </Link>
@@ -102,7 +103,7 @@ function CornerBadge({ book }: { book: Book }) {
   if (book.status === 'ready') {
     const duration = formatDuration(book.audioSeconds, t);
     return (
-      <Link to={`/books/${book.id}/listen`} aria-label={t('books.listen', { title: book.title, duration })} className={`${base} gap-1 pl-[3px] pr-2 md:pl-1.5 md:pr-4`}>
+      <Link to={`${bookPath(book)}/listen`} aria-label={t('books.listen', { title: book.title, duration })} className={`${base} gap-1 pl-[3px] pr-2 md:pl-1.5 md:pr-4`}>
         <span className="flex size-5 items-center justify-center rounded-full bg-accent text-accent-content md:size-8">
           <PlayIcon className="size-2 md:size-3" />
         </span>

@@ -8,6 +8,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { PROMPT_MIN_SHOWN } from '@storvify/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BookIdPipe } from './book-id.pipe';
 import { BooksService } from './books.service';
 
 // Adgang til bøger (#43) mod en rigtig Postgres i processen. auth.users ejes af
@@ -46,6 +47,18 @@ describe('adgang til bøger', () => {
     expect((await service.list(OWNER_ID)).map((b) => b.id)).toEqual([book.id]);
     expect(await service.list(OTHER_ID)).toEqual([]);
     await expect(service.get(OTHER_ID, book.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('bogens korte kode', () => {
+  it('koden og uuid\'en finder samme bog, og en ukendt kode giver 404', async () => {
+    const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+    const pipe = new BookIdPipe(db);
+
+    expect(book.code).toMatch(/^[a-z2-9]{8}$/);
+    expect(await pipe.transform(book.code!)).toBe(book.id);
+    expect(await pipe.transform(book.id)).toBe(book.id);
+    await expect(pipe.transform('zzzzzzzz')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
@@ -105,7 +118,7 @@ describe('bogens emner', () => {
     db.update(schema.profiles).set({ birthDate }).where(eq(schema.profiles.id, OWNER_ID));
   const keys = async (bookId: string) =>
     (await service.getStory(OWNER_ID, bookId)).topics.map((t) => t.key);
-  const answer = async (bookId: string, topicKey: string) => {
+  const answer = async (bookId: string, topicKey: string, content = 'Svar') => {
     const [session] = await db
       .insert(schema.interviewSessions)
       .values({ bookId })
@@ -113,7 +126,7 @@ describe('bogens emner', () => {
       .returning();
     await db
       .insert(schema.interviewMessages)
-      .values({ sessionId: session!.id, topicKey, content: 'Svar' });
+      .values({ sessionId: session!.id, topicKey, content });
   };
   const custom = (topics: string[]) => ({
     step: 'topics' as const,
@@ -164,6 +177,22 @@ describe('bogens emner', () => {
     ).rejects.toThrow();
     await service.updateTopics(OWNER_ID, id, { topics: ['core', 'work', 'today'] });
     expect(await keys(id)).toEqual(['core', 'work', 'today']);
+  });
+
+  it('et emne er først fortalt, når der står noget i et af svarene', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today']));
+    const core = async () =>
+      (await service.getStory(OWNER_ID, id)).topics.find((t) => t.key === 'core')!.status;
+
+    // En tavs optagelse bliver skrevet ned som tom tekst.
+    await answer(id, 'core', '  ');
+    expect(await core()).toBe('todo');
+    expect((await service.get(OWNER_ID, id)).topics.done).toBe(0);
+
+    await answer(id, 'core', 'Jeg voksede op ved havnen.');
+    expect(await core()).toBe('done');
+    expect((await service.get(OWNER_ID, id)).topics.done).toBe(1);
   });
 
   it('et andet spørgsmål bliver stående, indtil emnet har svar', async () => {

@@ -30,6 +30,9 @@ export const books = pgTable(
   'books',
   {
     id: uuid().primaryKey().defaultRandom(),
+    // Kort kode til adresser (BookCodeSchema). Nullable, indtil en senere
+    // migration gør den påkrævet (udvid, træk sammen).
+    code: text().unique(),
     creatorId: uuid()
       .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),

@@ -5,7 +5,6 @@ import {
   Get,
   Headers,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
   UseGuards,
@@ -19,6 +18,7 @@ import {
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { VoiceService } from './voice.service';
+import { BookIdPipe } from '../books/book-id.pipe';
 
 @Controller('books/:id/voice')
 @UseGuards(AuthGuard)
@@ -26,12 +26,12 @@ export class VoiceController {
   constructor(private readonly voice: VoiceService) {}
 
   @Get()
-  get(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookVoice> {
+  get(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookVoice> {
     return this.voice.get(userId, id);
   }
 
   @Post('text')
-  chooseText(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookVoice> {
+  chooseText(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookVoice> {
     return this.voice.chooseText(userId, id);
   }
 
@@ -39,7 +39,7 @@ export class VoiceController {
   @Post('sample')
   saveSample(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Query(new ZodValidationPipe(SaveVoiceSampleSchema)) input: SaveVoiceSample,
     @Headers('content-type') contentType: string | undefined,
     @Body() audio: unknown,

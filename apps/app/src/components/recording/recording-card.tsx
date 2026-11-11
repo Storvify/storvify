@@ -72,7 +72,7 @@ export function RecordingCard({
       </div>
 
       {!paused && (
-        <div className="flex h-[88px] flex-1 items-center justify-center gap-1" aria-hidden>
+        <div className="sv-wave-fade flex h-[88px] w-full items-center justify-center gap-1 lg:w-auto lg:flex-1" aria-hidden>
           {Array.from({ length: BARS }, (_, i) => {
             const distance = Math.abs(i - HALF) / HALF;
             // Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.

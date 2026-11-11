@@ -8,6 +8,12 @@ import { z } from 'zod';
 /** Så meget skal der fortælles, før der er nok til en bog på 10 sider. */
 export const FREE_TALK_MINIMUM_MINUTES = 45;
 
+/**
+ * Så meget bør der fortælles under ét emne i et interview, før emnet har nok
+ * til bogen. Et første bud; det er kun vejledende og låser ikke noget.
+ */
+export const TOPIC_ENOUGH_MINUTES = 5;
+
 /** Tale er ca. 130 ord i minuttet. */
 const WORDS_PER_MINUTE = 130;
 
@@ -21,6 +27,14 @@ export function memoryMinutes(memory: { content: string | null; durationMs: numb
     return words / WORDS_PER_MINUTE;
   }
   return (memory.durationMs ?? 0) / 60_000;
+}
+
+/** Minutterne under et emne: summen af svarene, talt som minder. */
+export function topicMinutes(answers: { text: string | null; durationMs: number | null }[]) {
+  return answers.reduce(
+    (sum, answer) => sum + memoryMinutes({ content: answer.text, durationMs: answer.durationMs }),
+    0,
+  );
 }
 
 export const MemorySchema = z.object({

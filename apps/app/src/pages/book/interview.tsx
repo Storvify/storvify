@@ -33,6 +33,7 @@ import { guideSeen, InterviewGuide } from '../../components/book/interview-guide
 import { RecordingCard } from '../../components/recording/recording-card';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
+import { topicQuestion } from '../../lib/question';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
@@ -64,6 +65,7 @@ export function Interview() {
   return (
     <InterviewScreen
       id={id}
+      bookId={book.id}
       userId={session.user.id}
       topics={story.data.topics}
       answerCount={story.data.answerCount}
@@ -75,11 +77,15 @@ type Mode = 'voice' | 'text';
 
 function InterviewScreen({
   id,
+  bookId,
   userId,
   topics,
   answerCount,
 }: {
+  // id er bogen i adressen (koden eller uuid'en); kladderne gemmes under
+  // uuid'en, så de findes, uanset hvilken adresse interviewet åbnes fra.
   id: string;
+  bookId: string;
   userId: string;
   topics: BookStory['topics'];
   answerCount: number;
@@ -127,7 +133,7 @@ function InterviewScreen({
   useEffect(() => {
     if (fromParam !== -1) return;
     let active = true;
-    void latestDraftTopic(userId, id).then((key) => {
+    void latestDraftTopic(userId, bookId).then((key) => {
       const found = topics.findIndex((item) => item.key === key);
       if (active && found !== -1) setIndex((current) => (current === initialIndex ? found : current));
     });
@@ -142,7 +148,7 @@ function InterviewScreen({
   useEffect(() => {
     if (!topicKey || mode !== 'voice') return;
     let active = true;
-    const key = { userId, bookId: id, topicKey };
+    const key = { userId, bookId, topicKey };
     void loadDraft(key).then((saved) => {
       if (!active || !saved) return;
       recorder.restore(saved, key);
@@ -153,7 +159,7 @@ function InterviewScreen({
     };
     // recorder skifter identitet ved hver render; restore ser selv på optagerens tilstand.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, id, topicKey, mode]);
+  }, [userId, bookId, topicKey, mode]);
 
   function reset() {
     recorder.reset();
@@ -189,7 +195,7 @@ function InterviewScreen({
   async function continueDraft() {
     const saved = recorder.recording;
     if (!topic || !saved) return;
-    const key = { userId, bookId: id, topicKey: topic.key };
+    const key = { userId, bookId, topicKey: topic.key };
     // Åbnes mikrofonen ikke, bliver kladden stående, som den var.
     if (!(await recorder.start(key, seconds))) return;
     setRestored(false);
@@ -253,7 +259,7 @@ function InterviewScreen({
         {topic ? (
           <section key={topic.key} className="sv-step-in mt-8 flex flex-col lg:mt-14">
             <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
-              {topic.question ?? t('interview.question', { topic: lowerFirst(topic.title) })}
+              {topicQuestion(topic, t)}
             </h1>
 
             {/* Ledetrådene er hjælp, ikke en tjekliste: man fortæller frit og
@@ -357,7 +363,7 @@ function InterviewScreen({
               <>
                 <button
                   type="button"
-                  onClick={() => topic && void recorder.start({ userId, bookId: id, topicKey: topic.key })}
+                  onClick={() => topic && void recorder.start({ userId, bookId, topicKey: topic.key })}
                   aria-label={t('interview.record')}
                   className="btn btn-accent btn-circle size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
                 >
@@ -521,11 +527,6 @@ function Finished({
       </div>
     </section>
   );
-}
-
-// Emnetitlen står midt i en sætning ("Fortæl om hjemmet").
-function lowerFirst(value: string) {
-  return value.charAt(0).toLowerCase() + value.slice(1);
 }
 
 function formatTime(total: number) {

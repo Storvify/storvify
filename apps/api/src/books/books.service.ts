@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
@@ -34,6 +35,8 @@ import {
 } from '@storvify/prompts';
 import {
   answersEditable,
+  BOOK_CODE_ALPHABET,
+  BOOK_CODE_LENGTH,
   BookSetupSchema,
   bookProgress,
   choosePrompt,
@@ -77,13 +80,24 @@ import {
   isNull,
   lt,
   max,
+  ne,
   notInArray,
   or,
+  sql,
   sum,
 } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
+
+// En tilfældig kode til bogens adresse. 32 tegn, så hver byte giver ét tegn
+// uden skævhed. Et sammenfald rammer den unikke constraint; med 10^12 koder
+// sker det ikke i praksis.
+function newBookCode(): string {
+  return Array.from(randomBytes(BOOK_CODE_LENGTH), (byte) => BOOK_CODE_ALPHABET[byte % 32]).join(
+    '',
+  );
+}
 
 // Det, der afgør en bogs trin og fremskridt, hentet samlet for flere bøger.
 interface BookState {
@@ -115,6 +129,7 @@ function toBook(row: BookRow, state: BookState): Book {
   const total = state.outlineChapters ?? topics.length;
   return {
     id: row.id,
+    code: row.code,
     title: row.title,
     locale: row.language,
     status: row.status,
@@ -141,7 +156,8 @@ function toBook(row: BookRow, state: BookState): Book {
     flow: resolveFlow({ method }),
     // Lydens længde kommer, når lyden bygges. Indtil da er den 0.
     chapters: { done: state.chaptersWritten, total },
-    // Et emne er fortalt, når det har mindst ét svar. Fortæl frit har ingen.
+    // Et emne er fortalt, når det har mindst ét svar med indhold (answerRows).
+    // Fortæl frit har ingen.
     topics:
       method === 'free'
         ? { done: 0, total: 0 }
@@ -221,8 +237,10 @@ export class BooksService {
 
   /**
    * Antal svar pr. emne og det seneste svar pr. bog. Et emne er klaret, når
-   * det har mindst ét svar. Hvornår et emne er dækket nok, afgør
-   * interview-agenten senere (#14).
+   * det har mindst ét svar med indhold: tekst, eller et lydsvar, der stadig
+   * skrives ned. En tavs optagelse bliver til tom tekst og tæller ikke, og det
+   * gør et afsnit, brugeren har slettet, heller ikke. Hvornår et emne er dækket
+   * nok, afgør interview-agenten senere (#14).
    */
   private async answerRows(bookIds: string[]) {
     const byBook = new Map<string, { answers: Map<string | null, number>; lastAt: Date | null }>();
@@ -236,7 +254,15 @@ export class BooksService {
       })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
-      .where(inArray(interviewSessions.bookId, bookIds))
+      .where(
+        and(
+          inArray(interviewSessions.bookId, bookIds),
+          or(
+            and(isNull(interviewMessages.content), isNull(interviewMessages.audioDeletedAt)),
+            ne(sql`btrim(${interviewMessages.content})`, ''),
+          ),
+        ),
+      )
       .groupBy(interviewSessions.bookId, interviewMessages.topicKey);
     for (const row of rows) {
       const book = byBook.get(row.bookId) ?? { answers: new Map(), lastAt: null };
@@ -702,6 +728,7 @@ export class BooksService {
         .insert(books)
         .values({
           creatorId: userId,
+          code: newBookCode(),
           title: template.name[profile.locale],
           template: template.id,
           templateVersion: template.version,

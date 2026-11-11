@@ -63,7 +63,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'childhood',
     group: 'youth',
-    title: { da: 'Barndommen', en: 'Childhood' },
+    title: { da: 'Da du var barn', en: 'When you were a child' },
     question: [
       {
         key: 'ten',
@@ -92,7 +92,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'home',
     group: 'youth',
-    title: { da: 'Hjemmet', en: 'Home' },
+    title: { da: 'Der, hvor du voksede op', en: 'Where you grew up' },
     question: [
       {
         key: 'looked',
@@ -118,7 +118,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'school',
     group: 'youth',
-    title: { da: 'Skoletiden', en: 'School' },
+    title: { da: 'Dine skoleår', en: 'Your school years' },
     question: [
       {
         key: 'best-worst',
@@ -144,7 +144,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'teens',
     group: 'youth',
-    title: { da: 'Teenageårene', en: 'The teenage years' },
+    title: { da: 'Da du var teenager', en: 'When you were a teenager' },
     question: [
       {
         key: 'time',
@@ -173,7 +173,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'leaving-home',
     group: 'adult',
-    title: { da: 'At flytte hjemmefra', en: 'Leaving home' },
+    title: { da: 'Da du flyttede hjemmefra', en: 'When you left home' },
     question: [
       {
         key: 'how',
@@ -202,7 +202,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'love',
     group: 'adult',
-    title: { da: 'Kærligheden', en: 'Love' },
+    title: { da: 'Dem, du har elsket', en: 'The people you have loved' },
     question: [
       {
         key: 'met',
@@ -231,7 +231,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'work',
     group: 'adult',
-    title: { da: 'Arbejdet', en: 'Work' },
+    title: { da: 'Det, du har arbejdet med', en: 'The work you have done' },
     // Nutid til dem, der står midt i det, datid til de ældste.
     question: [
       {
@@ -270,7 +270,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'parenthood',
     group: 'adult',
-    title: { da: 'At blive forælder', en: 'Becoming a parent' },
+    title: { da: 'Da du blev forælder', en: 'When you became a parent' },
     stages: ['middle', 'senior'],
     question: [
       {
@@ -297,7 +297,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'people',
     group: 'life',
-    title: { da: 'Menneskene', en: 'The people' },
+    title: { da: 'Dem, der har betydet mest', en: 'The people who mattered most' },
     question: [
       {
         key: 'most',
@@ -346,7 +346,7 @@ export const topicCatalog: TemplateTopic[] = [
   {
     key: 'turning-point',
     group: 'life',
-    title: { da: 'Et vendepunkt', en: 'A turning point' },
+    title: { da: 'Da dit liv tog en ny retning', en: 'When your life took a new turn' },
     question: [
       {
         key: 'direction',

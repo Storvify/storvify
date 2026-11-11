@@ -33,6 +33,7 @@ import { TopicModePicker } from '../../components/book/topic-mode-picker';
 import { useI18n } from '../../i18n/i18n';
 import { FlowBackBar } from '../../components/book/flow';
 import { ChevronRightIcon } from '../../components/icons';
+import { bookPath } from '../../lib/stages';
 
 // Opsætningen af en ny bog, før storyflowet (routes/story.tsx), i fuld skærm uden header (designet "Storvify -
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Bogen oprettes,
@@ -80,7 +81,7 @@ function SetupScreen({
   // Når opsætningen er færdig, fortsætter man direkte i storyflowet.
   function goTo(next: Book) {
     const path = next.setupStep ? `setup/${next.setupStep}` : 'story';
-    navigate(`/books/${next.id}/${path}`, { replace: true });
+    navigate(`${bookPath(next)}/${path}`, { replace: true });
   }
 
   // Første gang bogtypen gemmes, oprettes bogen. Derefter gemmes hvert trin på bogen.
@@ -150,7 +151,7 @@ function TopicsStep({ book, answers, save, pending, error }: StepProps & { book:
     <SetupShell
       step="topics"
       error={error}
-      back={`/books/${book.id}/setup/type`}
+      back={`${bookPath(book)}/setup/type`}
       action={
         <>
           {mode === 'custom' && (

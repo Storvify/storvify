@@ -161,7 +161,8 @@ login / opret konto
   stopknap og en bølge i bordeaux og koral, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
   Optagelsen stopper af sig selv efter 10 minutter. Overskriften er emnets
   hovedspørgsmål (`question` i skabelonen), og et emne er klaret, når det har
-  ét svar. Bøger fra før hovedspørgsmålene (skabelonversion 1) viser "Fortæl
+  ét svar med indhold. En tavs optagelse (tom tekst) eller et afsnit, brugeren
+  har slettet, tæller ikke. Bøger fra før hovedspørgsmålene (skabelonversion 1) viser "Fortæl
   om <emne>". Under spørgsmålet står emnets 2-3 ledetråde (`prompts` i
   `packages/prompts/src/templates`) under "Hvis du går i stå", som hjælp og
   ikke som en tjekliste, så man selv bestemmer retningen.
@@ -242,6 +243,7 @@ ikke tæller med i udvælgelsen.
 | --- | --- | --- |
 | `profiles` | `name`, `birth_date` | Udfyldes på `/welcome`. Mindst `MIN_AGE` (13) år |
 | `books` | `template`, `title` | Sættes ud fra bogtypen |
+| `books` | `code` | Kort kode til adressen (`/books/k7qm2xpa`). Api'ens `BookIdPipe` tager imod koden eller uuid'en og giver uuid'en videre, så gamle links virker. Uuid'en er stadig bogens id overalt indenfor |
 | `book_setup_steps` | `answers`, `completed_at` | Én række pr. bog og trin. Svarene gives til AI'en, når bogen skrives |
 | `book_access` | række med `role = creator` | Oprettes sammen med bogen. Styrer hvem der ser den |
 

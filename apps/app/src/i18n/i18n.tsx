@@ -3,7 +3,7 @@ import da from './da.json';
 import en from './en.json';
 
 export type Locale = 'da' | 'en';
-type Key = keyof typeof da;
+export type Key = keyof typeof da;
 
 // en skal have præcis de samme nøgler som da; typecheck fanger en manglende.
 const messages: Record<Locale, Record<Key, string>> = { da, en };

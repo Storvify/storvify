@@ -5,7 +5,6 @@ import {
   Headers,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Post,
   Req,
   UseGuards,
@@ -16,6 +15,7 @@ import type { Request } from 'express';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { SampleService } from './sample.service';
+import { BookIdPipe } from '../books/book-id.pipe';
 
 @Controller('books/:id/sample')
 @UseGuards(AuthGuard)
@@ -23,21 +23,21 @@ export class SampleController {
   constructor(private readonly sample: SampleService) {}
 
   @Get()
-  get(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookSample> {
+  get(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookSample> {
     return this.sample.get(userId, id);
   }
 
   @Post('voices/:voice')
   requestVoice(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Param('voice', new ZodValidationPipe(SampleVoiceSchema)) voice: SampleVoice,
   ): Promise<BookSample> {
     return this.sample.requestVoice(userId, id, voice);
   }
 
   @Post('checkout')
-  checkout(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<Checkout> {
+  checkout(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<Checkout> {
     return this.sample.checkout(userId, id);
   }
 }

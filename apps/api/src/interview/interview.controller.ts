@@ -29,6 +29,7 @@ import {
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { InterviewService } from './interview.service';
+import { BookIdPipe } from '../books/book-id.pipe';
 
 @Controller('books/:id/interview')
 @UseGuards(AuthGuard)
@@ -38,7 +39,7 @@ export class InterviewController {
   @Get('answers')
   listAnswers(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
   ): Promise<BookAnswers> {
     return this.interview.listAnswers(userId, id, locale);
@@ -47,7 +48,7 @@ export class InterviewController {
   @Patch('answers/:answerId')
   updateAnswer(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Param('answerId', ParseUUIDPipe) answerId: string,
     @Body(new ZodValidationPipe(UpdateAnswerSchema)) input: UpdateAnswer,
   ): Promise<Answer> {
@@ -58,7 +59,7 @@ export class InterviewController {
   @HttpCode(204)
   retryTranscription(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Param('answerId', ParseUUIDPipe) answerId: string,
   ): Promise<void> {
     return this.interview.retryTranscription(userId, id, answerId);
@@ -67,7 +68,7 @@ export class InterviewController {
   @Post('answers')
   saveText(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Body(new ZodValidationPipe(SaveTextAnswerSchema)) input: SaveTextAnswer,
   ): Promise<InterviewAnswer> {
     return this.interview.saveText(userId, id, input);
@@ -78,7 +79,7 @@ export class InterviewController {
   @Post('answers/audio')
   saveAudio(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Query(new ZodValidationPipe(SaveAudioAnswerSchema)) input: SaveAudioAnswer,
     @Headers('content-type') contentType: string | undefined,
     @Body() audio: unknown,

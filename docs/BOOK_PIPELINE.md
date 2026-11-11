@@ -10,7 +10,7 @@ Forslag, ikke bygget endnu. Udspringer af issue #2, #14, #16 og #17.
 | Claude Opus 5.5 (`claude-opus-5-5`) | Story bible, disposition, kapitler, omskrivninger, gennemlæsning | $4 ind / $20 ud pr. mio. tokens, cached input $0,20 |
 | Claude Haiku 5.5 (`claude-haiku-5-5`) | Små tekstopgaver: formulerer interviewspørgsmål | $0,10 ind / $0,50 ud pr. mio. tokens |
 | Jev (TypeSafe, `@typesafe-ai/sdk`) | Beslutninger: vælger, scorer, tjekker | $0,042 pr. mio. input-tokens, output gratis |
-| ElevenLabs Scribe | Tale til tekst | ca. $0,22 pr. time lyd |
+| ElevenLabs Scribe | Tale til tekst | ca. $0,29 pr. time lyd (inkl. 30 % for `no_verbatim`) |
 | ElevenLabs Instant Voice Cloning + TTS | Oplæsning med brugerens stemme, med timestamps | pr. tegn, ca. $3-4 pr. 10-siders bog |
 
 Claude kaldes med Anthropics officielle SDK (`@anthropic-ai/sdk`) i workeren,
@@ -222,7 +222,8 @@ skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højs
 
 Når lydsvaret er gemt, lægger api'en et job i køen `transcription` med svarets
 id som job-id. Workeren henter lyden, sender den til Scribe (`scribe_v2`, med
-bogens sprog som `language_code`) og gemmer teksten i `content`, kun hvis den
+bogens sprog som `language_code` og `no_verbatim`, der fjerner fyldord som
+"øh", gentagelser og falske starter) og gemmer teksten i `content`, kun hvis den
 stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler
 kaldet, prøver BullMQ igen op til 5 gange. Nøglen `ELEVENLABS_API_KEY` ligger
 kun i workerens pick-liste. Lyden bliver liggende, til udklipningen af
@@ -231,8 +232,9 @@ endnu.
 
 For hvert svar:
 
-1. Lyden uploades til Storage, og Scribe transskriberer. Den rå transskription
-   gemmes uændret i `content`. AI'en arbejder kun på teksten, aldrig på lyden.
+1. Lyden uploades til Storage, og Scribe transskriberer uden fyldord
+   (`no_verbatim`). Transskriptionen gemmes uændret i `content`; vi renser
+   ikke selv teksten bagefter. AI'en arbejder kun på teksten, aldrig på lyden.
    Den rå lyd slettes, når svaret er transskriberet og stemmeprøven klippet ud
    (eller brugeren har sagt nej), og senest 7 dage efter upload
    (`docs/DOMAIN.md`).

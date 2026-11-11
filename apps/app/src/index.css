@@ -289,3 +289,8 @@ html {
     transform: scaleY(0.8);
   }
 }
+
+/* Lydbølgerne toner ud mod siderne, så de glider ind i baggrunden. */
+.sv-wave-fade {
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.08), #000 35%, #000 65%, rgb(0 0 0 / 0.08));
+}

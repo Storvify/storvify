@@ -6,8 +6,21 @@ import { SetupStepSchema } from './setup';
 import { BookStatusSchema } from './status';
 import { BookTemplateIdSchema } from './template';
 
+/**
+ * Bogens korte kode til adresser (`/books/k7qm2xpa`). Uuid'en er stadig bogens
+ * id overalt indenfor; koden er kun til at vise. 8 tegn fra 32, uden tegn der
+ * ligner hinanden (0/o, 1/l), giver omkring 10^12 koder.
+ */
+export const BOOK_CODE_ALPHABET = '23456789abcdefghijkmnpqrstuvwxyz';
+export const BOOK_CODE_LENGTH = 8;
+export const BookCodeSchema = z
+  .string()
+  .regex(new RegExp(`^[${BOOK_CODE_ALPHABET}]{${BOOK_CODE_LENGTH}}$`));
+
 export const BookSchema = z.object({
   id: z.uuid(),
+  // Null, indtil alle bøger har fået en kode, og for en api, der ikke sender den.
+  code: BookCodeSchema.nullable().default(null),
   title: z.string().min(1).max(200),
   locale: LocaleSchema,
   status: BookStatusSchema,

@@ -8,16 +8,13 @@ import {
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
-import { FlowBackBar } from '../../components/book/flow';
+import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { CheckIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
 import { useDisplayName } from '../../lib/user';
-
-// Samme bredde som biblioteket (layout/app-layout.tsx), så overblikket ikke
-// springer ind, når man går fra biblioteket til en bog.
-const STORY_WIDTH = 'max-w-[1440px] xl:px-24';
+import { bookPath } from '../../lib/stages';
 
 // Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie".
 // Til venstre hvor langt interviewet er og knappen videre; til højre en lodret
@@ -195,7 +192,7 @@ function AnswersButton({ book, className }: { book: Book; className: string }) {
   const { t } = useI18n();
   return (
     <Link
-      to={`/books/${book.id}/answers`}
+      to={`${bookPath(book)}/answers`}
       className={`btn btn-lg border-base-300 bg-base-200 text-[17px] font-medium ${className}`}
     >
       {answersEditable(book) && <PencilIcon className="size-5" />}
@@ -280,7 +277,7 @@ function Journey({
               )}
               {stage === 'review' && state === 'current' && (
                 <Link
-                  to={`/books/${book.id}/review`}
+                  to={`${bookPath(book)}/review`}
                   className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
                 >
                   {t('journey.readBook')}
@@ -288,7 +285,7 @@ function Journey({
               )}
               {stage === 'sample' && state === 'current' && (
                 <Link
-                  to={`/books/${book.id}/sample`}
+                  to={`${bookPath(book)}/sample`}
                   className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
                 >
                   {t('journey.hearSample')}
@@ -323,7 +320,7 @@ function Journey({
               )}
               {stage === 'interview' && state === 'current' && editable && (
                 <Link
-                  to={`/books/${book.id}/topics`}
+                  to={`${bookPath(book)}/topics`}
                   className="btn btn-ghost mt-2 -ml-3 gap-2 text-[15px] font-medium"
                 >
                   <PencilIcon className="size-4" />

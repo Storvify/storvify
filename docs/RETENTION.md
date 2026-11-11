@@ -108,6 +108,7 @@ fjerner det.
 | --- | --- | --- |
 | `books.setup_step` | Næste trin udledes af `book_setup_steps` | Næste migration |
 | `'voice'` i `book_setup_steps` | Trinnet er udgået | Samme migration |
+| `books.code` nullable | Alle bøger har fået en kode i migration 0031, og nye får én ved oprettelsen. Skal være `not null` | Næste migration, efter 0031 er deployet |
 | `generation_jobs` | Bruges ikke; hvert trin har sin egen status | Sammen med status-tabellerne nedenfor |
 | `story_bibles`, `book_outlines`, `book_writings` | Samme mønster tre gange. Måske én tabel med ét trin pr. række | Når fase 5-6 viser, om mønsteret passer |
 | `books.status` (stillads) | Sættes ikke; bogkortet viser derfor "Klar til første samtale" for alle | Når bogkortet bruger `progress` og `flow` |
