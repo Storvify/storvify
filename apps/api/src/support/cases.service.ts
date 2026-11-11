@@ -11,6 +11,7 @@ import {
 import { contactRequests, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
   SUPPORT_ATTACHMENT_MAX_BYTES,
+  SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR,
   SUPPORT_RATE_LIMIT_PER_HOUR,
   SupportAttachmentMimeSchema,
   type AttachmentUrl,
@@ -142,6 +143,7 @@ export class CasesService {
     if (!mimeType.success) throw new UnsupportedMediaTypeException();
     if (upload.file.length === 0) throw new BadRequestException('Empty file');
     if (upload.file.length > SUPPORT_ATTACHMENT_MAX_BYTES) throw new PayloadTooLargeException();
+    await this.limitUploads(userId);
     const id = randomUUID();
     const storagePath = `${thread.id}/${id}`;
     await this.storage.upload(storagePath, upload.file, mimeType.data);
@@ -195,6 +197,21 @@ export class CasesService {
       .where(and(this.own(userId), eq(supportThreads.number, number)));
     if (!row) throw new NotFoundException();
     return toCase(row);
+  }
+
+  // Højst SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR filer den seneste time på tværs
+  // af kundens sager, sendt eller ej.
+  private async limitUploads(userId: string): Promise<void> {
+    const [row] = await this.db
+      .select({ count: count() })
+      .from(supportAttachments)
+      .innerJoin(supportThreads, eq(supportThreads.id, supportAttachments.threadId))
+      .where(
+        and(eq(supportThreads.userId, userId), gt(supportAttachments.createdAt, sql`now() - interval '1 hour'`)),
+      );
+    if ((row?.count ?? 0) >= SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR) {
+      throw new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
+    }
   }
 
   // Højst SUPPORT_RATE_LIMIT_PER_HOUR beskeder fra appen (uden Message-ID) den

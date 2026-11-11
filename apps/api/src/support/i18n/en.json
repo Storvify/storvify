@@ -1,5 +1,7 @@
 {
   "confirmation.subject": "We have received your enquiry #{number}",
-  "confirmation.text": "Hi {name}\n\nThank you for writing to us. Your case number is #{number}, and we will reply as soon as we can.\n\nYou can follow the case and write more in it here:\n{url}\n\nBest regards\nStorvify",
+  "confirmation.greeting": "Hi {name}",
+  "confirmation.greetingNoName": "Hi",
+  "confirmation.text": "{greeting}\n\nThank you for writing to us. Your case number is #{number}, and we will reply as soon as we can.\n\nYou can follow the case and write more in it here:\n{url}\n\nBest regards\nStorvify",
   "reply.footer": "\n\n—\nPlease reply through your case, so everything is in one place and you can attach files:\n{url}\n\nYou can also reply to this email."
 }

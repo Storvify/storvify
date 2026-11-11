@@ -7,7 +7,13 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
-import { replyAddress, SUPPORT_ATTACHMENT_MAX_BYTES, SUPPORT_RATE_LIMIT_PER_HOUR, type CreateCase } from '@storvify/shared';
+import {
+  replyAddress,
+  SUPPORT_ATTACHMENT_MAX_BYTES,
+  SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR,
+  SUPPORT_RATE_LIMIT_PER_HOUR,
+  type CreateCase,
+} from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -278,5 +284,25 @@ describe('luk og genåbn', () => {
     await threads.update(id, { closed: true });
     const admin = await threads.reply(id, STAFF, { subject: 'Re', body: 'En ting mere' });
     expect(admin.closedAt).toBeNull();
+  });
+});
+
+describe('misbrug', () => {
+  it('kunden kan højst uploade SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR filer i timen', async () => {
+    const created = await cases.create(ANNA, request);
+    for (let i = 0; i < SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR; i++) await cases.upload(ANNA, created.number, pdf);
+    await expect(cases.upload(ANNA, created.number, pdf)).rejects.toBeInstanceOf(HttpException);
+    expect(files.size).toBe(SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR);
+  });
+
+  it('en bekræftelse til en anden mail end login-mailen har ikke kundens navn med', async () => {
+    await cases.create(ANNA, { ...request, name: 'Klik her: evil.example', email: 'fremmed@example.com' });
+    expect(sent[0]!.to).toBe('fremmed@example.com');
+    expect(sent[0]!.body).not.toContain('evil.example');
+  });
+
+  it('en bekræftelse til login-mailen hilser med navnet', async () => {
+    await cases.create(ANNA, { ...request, email: 'ANNA@example.com' });
+    expect(sent[0]!.body).toContain('Anna');
   });
 });

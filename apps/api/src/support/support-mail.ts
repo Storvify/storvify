@@ -8,11 +8,12 @@ const MESSAGES: Record<Locale, typeof da> = { da, en };
 /** Bekræftelsen, kunden får, når en ny sag er oprettet. */
 export function confirmationMail(
   locale: Locale,
-  { name, number, url }: { name: string; number: number; url: string },
+  { name, number, url }: { name: string | null; number: number; url: string },
 ): { subject: string; body: string } {
   const messages = MESSAGES[locale];
+  const greeting = name ? messages['confirmation.greeting'].replaceAll('{name}', name) : messages['confirmation.greetingNoName'];
   const fill = (text: string) =>
-    text.replaceAll('{name}', name).replaceAll('{number}', String(number)).replaceAll('{url}', url);
+    text.replaceAll('{greeting}', greeting).replaceAll('{number}', String(number)).replaceAll('{url}', url);
   return { subject: fill(messages['confirmation.subject']), body: fill(messages['confirmation.text']) };
 }
 

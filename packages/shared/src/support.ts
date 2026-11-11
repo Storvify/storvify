@@ -146,6 +146,8 @@ export const SUPPORT_ATTACHMENT_BUCKET = 'support-attachments';
 /** Grænserne gælder både i api'en og i bucket'en (migrationen). */
 export const SUPPORT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const SUPPORT_ATTACHMENTS_PER_MESSAGE = 3;
+/** Højst så mange uploads pr. kunde i timen, så bucket'en ikke kan fyldes. */
+export const SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR = SUPPORT_ATTACHMENTS_PER_MESSAGE * SUPPORT_RATE_LIMIT_PER_HOUR;
 export const SupportAttachmentMimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf']);
 export type SupportAttachmentMime = z.infer<typeof SupportAttachmentMimeSchema>;
 
