@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
-import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
+import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { replyAddress, type InboundMail } from '@storvify/shared';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -54,7 +55,7 @@ beforeEach(async () => {
     insert into auth.users values ('${USER_ID}', 'Kunde@Example.com'), ('${STAFF_ID}', 'os@storvify.com');
   `);
   // Tabellerne laves fra Drizzle-skemaet med samme casing som createDb.
-  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages };
+  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages, supportAttachments };
   const statements = await generateMigration(
     generateDrizzleJson({}),
     generateDrizzleJson(tables, undefined, undefined, 'snake_case'),
@@ -96,6 +97,28 @@ describe('indgående mail', () => {
     expect(result).toBe('new');
     const [thread] = await db.select().from(supportThreads);
     expect(thread).toMatchObject({ origin: 'mail', customerEmail: 'kunde@example.com', userId: USER_ID });
+  });
+
+  it('et svar på en feedback bliver på Feedback og kommer aldrig ind under Henvendelser', async () => {
+    const [fb] = await db
+      .insert(feedback)
+      .values({ userId: USER_ID, message: 'Ros', mayContact: true, locale: 'da', readAt: new Date() })
+      .returning();
+    const detail = await threads.replyToFeedback(fb!.id, STAFF_ID, { subject: 'Tak', body: 'Tak for din feedback' });
+    const [thread] = await db.select().from(supportThreads).where(eq(supportThreads.id, detail.id));
+    await inbound.receive(mail({ to: replyAddress(thread!.replyToken) }));
+
+    expect((await threads.list({ offset: 0 })).items).toEqual([]);
+    expect(await threads.newCount()).toBe(0);
+    const [after] = await db.select().from(feedback).where(eq(feedback.id, fb!.id));
+    expect(after!.readAt).toBeNull();
+  });
+
+  it('kundens svar på mail genåbner en lukket sag', async () => {
+    const { thread } = await answeredThread();
+    await threads.update(thread.id, { closed: true });
+    await inbound.receive(mail({ to: replyAddress(thread.replyToken) }));
+    expect((await threads.detail(thread.id)).closedAt).toBeNull();
   });
 
   it('den samme mail to gange gemmes kun én gang', async () => {

@@ -3,8 +3,12 @@ import { z } from 'zod';
 export const DeviceKindSchema = z.enum(['phone', 'tablet', 'computer']);
 export type DeviceKind = z.infer<typeof DeviceKindSchema>;
 
-/** En enhed, brugeren er logget ind på (en række i Supabases auth.sessions). */
+/**
+ * En enhed, brugeren er logget ind på: Supabases sessioner (auth.sessions)
+ * samlet pr. browser, styresystem og type, så hvert login ikke står for sig.
+ */
 export const DeviceSessionSchema = z.object({
+  // En af enhedens sessioner. Log ud med den logger hele enheden ud.
   id: z.uuid(),
   /** Den enhed, der spørger. Den logges ud med Log ud, ikke herfra. */
   current: z.boolean(),

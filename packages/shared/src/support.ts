@@ -69,8 +69,8 @@ export const AdminFeedbackFilterSchema = z.object({
 });
 export type AdminFeedbackFilter = z.infer<typeof AdminFeedbackFilterSchema>;
 
-/** Henvendelsens status i admin, udledt af read_at og handled_at. */
-export const ContactStatusSchema = z.enum(['new', 'read', 'handled']);
+/** Henvendelsens status i admin, udledt af read_at, handled_at og closed_at. */
+export const ContactStatusSchema = z.enum(['new', 'read', 'handled', 'closed']);
 export type ContactStatus = z.infer<typeof ContactStatusSchema>;
 
 /** Ulæste til badgen i admin-menuen. */
@@ -107,6 +107,7 @@ export const AdminThreadSchema = z.object({
   createdAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),
   handledAt: z.iso.datetime().nullable(),
+  closedAt: z.iso.datetime().nullable(),
 });
 export type AdminThread = z.infer<typeof AdminThreadSchema>;
 
@@ -123,9 +124,9 @@ export const AdminThreadFilterSchema = z.object({
 });
 export type AdminThreadFilter = z.infer<typeof AdminThreadFilterSchema>;
 
-/** Markér læst, eller besvaret og ubesvaret igen. */
+/** Markér læst, besvaret og ubesvaret igen, eller luk og genåbn. */
 export const UpdateAdminThreadSchema = z
-  .object({ read: z.literal(true), handled: z.boolean() })
+  .object({ read: z.literal(true), handled: z.boolean(), closed: z.boolean() })
   .partial()
   .refine((input) => Object.keys(input).length > 0);
 export type UpdateAdminThread = z.infer<typeof UpdateAdminThreadSchema>;
@@ -139,6 +140,28 @@ export type SupportMessageDirection = z.infer<typeof SupportMessageDirectionSche
  */
 export const SupportMessageStatusSchema = z.enum(['received', 'sending', 'sent', 'failed']);
 export type SupportMessageStatus = z.infer<typeof SupportMessageStatusSchema>;
+
+/** Privat bucket til filer, kunden vedhæfter i en sag: `{trådId}/{vedhæftningsId}`. */
+export const SUPPORT_ATTACHMENT_BUCKET = 'support-attachments';
+/** Grænserne gælder både i api'en og i bucket'en (migrationen). */
+export const SUPPORT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const SUPPORT_ATTACHMENTS_PER_MESSAGE = 3;
+/** Højst så mange uploads pr. kunde i timen, så bucket'en ikke kan fyldes. */
+export const SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR = SUPPORT_ATTACHMENTS_PER_MESSAGE * SUPPORT_RATE_LIMIT_PER_HOUR;
+export const SupportAttachmentMimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf']);
+export type SupportAttachmentMime = z.infer<typeof SupportAttachmentMimeSchema>;
+
+export const SupportAttachmentSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  mimeType: SupportAttachmentMimeSchema,
+  size: z.number().int(),
+});
+export type SupportAttachment = z.infer<typeof SupportAttachmentSchema>;
+
+/** En signeret URL til en vedhæftning. Virker kort tid. */
+export const AttachmentUrlSchema = z.object({ url: z.string() });
+export type AttachmentUrl = z.infer<typeof AttachmentUrlSchema>;
 
 export const SupportMessageSchema = z.object({
   id: z.uuid(),
@@ -154,6 +177,7 @@ export const SupportMessageSchema = z.object({
   // Navn eller mail på den af os, der sendte en udgående besked.
   sentBy: z.string().nullable(),
   createdAt: z.iso.datetime(),
+  attachments: z.array(SupportAttachmentSchema),
 });
 export type SupportMessage = z.infer<typeof SupportMessageSchema>;
 
@@ -223,4 +247,55 @@ export function parseReplyToken(to: string): string | null {
 /** Message-ID uden vinkelparenteser og mellemrum, så de kan sammenlignes. */
 export function normalizeMessageId(id: string): string {
   return id.trim().replace(/^<|>$/g, '');
+}
+
+/**
+ * Kundens sager under Hjælp: henvendelser og mails til support@ fra kundens
+ * login-mail. Tråde om en feedback vises ikke. Status: lukket, hvis vi har
+ * lukket den; ellers venter kunden på os, hvis seneste synlige besked er
+ * kundens, og er besvaret, hvis den er vores.
+ */
+export const CaseStatusSchema = z.enum(['waiting', 'answered', 'closed']);
+export type CaseStatus = z.infer<typeof CaseStatusSchema>;
+
+export const CustomerCaseSchema = z.object({
+  number: z.number().int(),
+  subject: z.string(),
+  // Kun sager fra "Skriv til os" har et emne.
+  topic: ContactTopicSchema.nullable(),
+  status: CaseStatusSchema,
+  // Der er et svar fra os, kunden ikke har set.
+  unread: z.boolean(),
+  createdAt: z.iso.datetime(),
+  lastMessageAt: z.iso.datetime(),
+});
+export type CustomerCase = z.infer<typeof CustomerCaseSchema>;
+
+/** En besked, som kunden ser den: kun teksten, vores vises som "Storvify". */
+export const CustomerCaseMessageSchema = z.object({
+  id: z.uuid(),
+  direction: SupportMessageDirectionSchema,
+  text: z.string(),
+  createdAt: z.iso.datetime(),
+  attachments: z.array(SupportAttachmentSchema),
+});
+export type CustomerCaseMessage = z.infer<typeof CustomerCaseMessageSchema>;
+
+export const CustomerCaseDetailSchema = CustomerCaseSchema.extend({ messages: z.array(CustomerCaseMessageSchema) });
+export type CustomerCaseDetail = z.infer<typeof CustomerCaseDetailSchema>;
+
+/** En ny sag fra "Skriv til os". Samme felter som den gamle POST /contact. */
+export const CreateCaseSchema = CreateContactRequestSchema;
+export type CreateCase = CreateContactRequest;
+
+/** Kundens svar i en sag, med op til tre uploadede vedhæftninger. */
+export const ReplyCaseSchema = z.object({
+  body: z.string().trim().min(1).max(5000),
+  attachmentIds: z.array(z.uuid()).max(SUPPORT_ATTACHMENTS_PER_MESSAGE).default([]),
+});
+export type ReplyCase = z.infer<typeof ReplyCaseSchema>;
+
+/** Sagens side i appen. Står i mails, så den må ikke ændres uden en omdirigering. */
+export function caseUrl(appUrl: string, number: number): string {
+  return `${appUrl}/help/cases/${number}`;
 }

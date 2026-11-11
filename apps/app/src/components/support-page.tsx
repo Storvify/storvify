@@ -13,7 +13,7 @@ export function SupportPage({
   children,
 }: {
   title: string;
-  lead: string;
+  lead: ReactNode;
   /** Feedback er én smal kolonne i midten; kontakt har en sidekolonne. */
   narrow?: boolean;
   children: ReactNode;
@@ -41,7 +41,16 @@ export function SupportPage({
   );
 }
 
-export function SentMessage({ title, text }: { title: string; text: string }) {
+/** Tak-beskeden. Uden action er knappen "Tilbage til Hjælp". */
+export function SentMessage({
+  title,
+  text,
+  action,
+}: {
+  title: string;
+  text: string;
+  action?: { to: string; label: string };
+}) {
   const { t } = useI18n();
   // Formularen forsvinder, så beskeden skal ses fra toppen.
   useEffect(() => {
@@ -54,8 +63,8 @@ export function SentMessage({ title, text }: { title: string; text: string }) {
         <h2 className="text-2xl font-bold leading-tight">{title}</h2>
         <p className="sv-muted text-17">{text}</p>
       </div>
-      <Link to="/help" className="btn btn-primary h-auto min-h-12 px-6 text-base font-bold">
-        {t('support.backToHelp')}
+      <Link to={action?.to ?? '/help'} className="btn btn-primary h-auto min-h-12 px-6 text-base font-bold">
+        {action?.label ?? t('support.backToHelp')}
       </Link>
     </div>
   );

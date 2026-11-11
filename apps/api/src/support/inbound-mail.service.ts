@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { supportMessages, supportThreads, type Db } from '@storvify/db';
+import { feedback, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { normalizeMessageId, parseReplyToken, type InboundMail } from '@storvify/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { authUsersWithEmail } from '../db/auth-users';
@@ -47,11 +47,17 @@ export class InboundMailService {
           .returning({ id: supportMessages.id });
         // En anden levering af samme mail nåede først. Rul en evt. ny tråd tilbage.
         if (!inserted) throw new Duplicate();
-        // Et nyt svar fra kunden gør tråden ny igen i admin.
-        await tx
+        // Et nyt svar fra kunden gør tråden ny igen i admin og åbner en lukket
+        // sag igen. Hører tråden til
+        // en feedback, vises den kun på Feedback, så feedbacken bliver ulæst.
+        const [thread] = await tx
           .update(supportThreads)
-          .set({ lastMessageAt: sql`now()`, readAt: null, handledAt: null })
-          .where(eq(supportThreads.id, threadId));
+          .set({ lastMessageAt: sql`now()`, readAt: null, handledAt: null, closedAt: null })
+          .where(eq(supportThreads.id, threadId))
+          .returning({ feedbackId: supportThreads.feedbackId });
+        if (thread?.feedbackId) {
+          await tx.update(feedback).set({ readAt: null }).where(eq(feedback.id, thread.feedbackId));
+        }
         return result;
       });
     } catch (error) {

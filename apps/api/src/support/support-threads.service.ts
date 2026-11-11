@@ -1,7 +1,16 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
+import {
+  contactRequests,
+  feedback,
+  profiles,
+  supportAttachments,
+  supportMessages,
+  supportThreads,
+  type Db,
+} from '@storvify/db';
 import {
   ADMIN_PAGE_SIZE,
+  caseUrl,
   replyAddress,
   SUPPORT_EMAIL,
   type AdminFeedbackThread,
@@ -16,22 +25,29 @@ import {
   type SupportThreadOrigin,
   type UpdateAdminThread,
 } from '@storvify/shared';
-import { and, asc, count, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
+import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { BrevoService } from './brevo.service';
+import { replyFooter } from './support-mail';
 
 /** Db eller en transaktion fra db.transaction(). */
 export type Tx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
-// Status udledes af tidsstemplerne: besvaret vinder over læst.
+// Tråde om en feedback hører til Feedback og vises aldrig under Henvendelser.
+const notFeedback = ne(supportThreads.origin, 'feedback');
+
+// Status udledes af tidsstemplerne: lukket vinder over besvaret, der vinder over læst.
+const open = isNull(supportThreads.closedAt);
 const statusWhere: Record<ContactStatus, SQL | undefined> = {
-  new: and(isNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
-  read: and(isNotNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
-  handled: isNotNull(supportThreads.handledAt),
+  new: and(open, isNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
+  read: and(open, isNotNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
+  handled: and(open, isNotNull(supportThreads.handledAt)),
+  closed: isNotNull(supportThreads.closedAt),
 };
 
 const TOKEN_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -84,8 +100,10 @@ export class SupportThreadsService {
     return thread!;
   }
 
+  // Henvendelser: kontaktformularen og nye mails til support@.
   async list(filter: AdminThreadFilter): Promise<AdminThreadList> {
     const where = and(
+      notFeedback,
       filter.status ? statusWhere[filter.status] : undefined,
       filter.topic ? eq(contactRequests.topic, filter.topic) : undefined,
     );
@@ -121,9 +139,10 @@ export class SupportThreadsService {
     const [row] = await this.db
       .update(supportThreads)
       .set({
-        // Er den besvaret, er den også læst.
-        ...(input.read || input.handled ? { readAt: sql`coalesce(${supportThreads.readAt}, now())` } : {}),
+        // Er den besvaret eller lukket, er den også læst.
+        ...(input.read || input.handled || input.closed ? { readAt: sql`coalesce(${supportThreads.readAt}, now())` } : {}),
         ...(input.handled !== undefined ? { handledAt: input.handled ? sql`now()` : null } : {}),
+        ...(input.closed !== undefined ? { closedAt: input.closed ? sql`now()` : null } : {}),
       })
       .where(eq(supportThreads.id, id))
       .returning({ id: supportThreads.id });
@@ -132,7 +151,10 @@ export class SupportThreadsService {
   }
 
   async newCount(): Promise<number> {
-    const [row] = await this.db.select({ count: count() }).from(supportThreads).where(statusWhere.new);
+    const [row] = await this.db
+      .select({ count: count() })
+      .from(supportThreads)
+      .where(and(notFeedback, statusWhere.new));
     return row?.count ?? 0;
   }
 
@@ -206,10 +228,16 @@ export class SupportThreadsService {
         sentBy: staffId,
       })
       .returning({ id: supportMessages.id });
+    // Kan kunden se sagen i appen, beder mailen dem svare der. Linket gemmes
+    // ikke i beskeden.
+    const footer =
+      thread.userId && thread.origin !== 'feedback'
+        ? replyFooter(thread.locale ?? 'da', caseUrl(ENV.APP_URL, thread.number))
+        : '';
     const messageId = await this.brevo.send({
       to: thread.customerEmail,
       subject: input.subject,
-      body: input.body,
+      body: input.body + footer,
       replyTo: replyAddress(thread.replyToken),
     });
     await this.db
@@ -220,13 +248,15 @@ export class SupportThreadsService {
       .update(supportThreads)
       .set({
         lastMessageAt: sql`now()`,
+        // En ny besked åbner en lukket sag igen.
+        closedAt: null,
         ...(messageId ? { readAt: sql`coalesce(${supportThreads.readAt}, now())`, handledAt: sql`now()` } : {}),
       })
       .where(eq(supportThreads.id, thread.id));
     return this.detail(thread.id);
   }
 
-  private async messages(threadId: string): Promise<SupportMessage[]> {
+  async messages(threadId: string): Promise<SupportMessage[]> {
     const rows = await this.db
       .select({
         row: supportMessages,
@@ -236,6 +266,13 @@ export class SupportThreadsService {
       .leftJoin(profiles, eq(profiles.id, supportMessages.sentBy))
       .where(eq(supportMessages.threadId, threadId))
       .orderBy(asc(supportMessages.createdAt));
+    const attachments = rows.length
+      ? await this.db
+          .select()
+          .from(supportAttachments)
+          .where(inArray(supportAttachments.messageId, rows.map(({ row }) => row.id)))
+          .orderBy(asc(supportAttachments.createdAt))
+      : [];
     return rows.map(({ row, sentBy }) => {
       // Kun mails har citater. Beskeder fra "Skriv til os" vises, som de er.
       const text = row.direction === 'in' && row.messageId ? this.parser.parseReply(row.body).trim() || row.body : row.body;
@@ -250,6 +287,9 @@ export class SupportThreadsService {
         fullText: text.trim() === row.body.trim() ? null : row.body,
         sentBy: row.direction === 'out' ? sentBy : null,
         createdAt: row.createdAt.toISOString(),
+        attachments: attachments
+          .filter((a) => a.messageId === row.id)
+          .map(({ id, name, mimeType, size }) => ({ id, name, mimeType, size })),
       };
     });
   }
@@ -279,5 +319,6 @@ function toThread({
     createdAt: thread.createdAt.toISOString(),
     readAt: iso(thread.readAt),
     handledAt: iso(thread.handledAt),
+    closedAt: iso(thread.closedAt),
   };
 }

@@ -26,6 +26,8 @@ import {
   BookStorySchema,
   BookVoiceSchema,
   BookSampleSchema,
+  GiftPreviewSchema,
+  GiftsSchema,
   CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
@@ -49,10 +51,23 @@ import {
   type BookStory,
   type BookVoice,
   type BookSample,
+  type CreateGift,
+  type GiftPreview,
+  type Gifts,
   type Checkout,
   type SampleVoice,
   type CreateBook,
   type CreateContactRequest,
+  type CreateCase,
+  type CustomerCase,
+  type CustomerCaseDetail,
+  CustomerCaseSchema,
+  CustomerCaseDetailSchema,
+  type ReplyCase,
+  type SupportAttachment,
+  SupportAttachmentSchema,
+  type AttachmentUrl,
+  AttachmentUrlSchema,
   type CreateFeedback,
   type DeviceSession,
   type CreateQuestion,
@@ -130,11 +145,42 @@ export function createApiClient(options: ApiClientOptions) {
 
   return {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
+    gifts: {
+      list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),
+      checkout: (input: CreateGift): Promise<Checkout> =>
+        request(CheckoutSchema, '/gifts/checkout', { method: 'POST', body: JSON.stringify(input) }),
+      preview: (code: string): Promise<GiftPreview> =>
+        request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`),
+      redeem: (code: string): Promise<GiftPreview> =>
+        request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`, { method: 'POST' }),
+    },
     support: {
       feedback: (input: CreateFeedback): Promise<void> =>
         request(z.undefined(), '/feedback', { method: 'POST', body: JSON.stringify(input) }),
       contact: (input: CreateContactRequest): Promise<void> =>
         request(z.undefined(), '/contact', { method: 'POST', body: JSON.stringify(input) }),
+    },
+    // Kundens sager under Hjælp.
+    cases: {
+      create: (input: CreateCase): Promise<CustomerCase> =>
+        request(CustomerCaseSchema, '/support/cases', { method: 'POST', body: JSON.stringify(input) }),
+      list: (): Promise<CustomerCase[]> => request(z.array(CustomerCaseSchema), '/support/cases'),
+      get: (number: number): Promise<CustomerCaseDetail> =>
+        request(CustomerCaseDetailSchema, `/support/cases/${number}`),
+      reply: (number: number, input: ReplyCase): Promise<CustomerCaseDetail> =>
+        request(CustomerCaseDetailSchema, `/support/cases/${number}/messages`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      // Filen er selve body'en med sin egen Content-Type. Navnet URL-encodes, fordi headere kun må have ASCII.
+      upload: (number: number, file: File): Promise<SupportAttachment> =>
+        request(SupportAttachmentSchema, `/support/cases/${number}/attachments`, {
+          method: 'POST',
+          body: file,
+          headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+        }),
+      attachmentUrl: (id: string): Promise<AttachmentUrl> =>
+        request(AttachmentUrlSchema, `/support/attachments/${id}`),
     },
     me: {
       get: (): Promise<Profile> => request(ProfileSchema, '/me'),
@@ -309,6 +355,8 @@ export function createApiClient(options: ApiClientOptions) {
         threads: (filter: Partial<AdminThreadFilter>): Promise<AdminThreadList> =>
           request(AdminThreadListSchema, `/admin/threads${query(filter)}`),
         thread: (id: string): Promise<AdminThreadDetail> => request(AdminThreadDetailSchema, `/admin/threads/${id}`),
+        attachmentUrl: (id: string): Promise<AttachmentUrl> =>
+          request(AttachmentUrlSchema, `/admin/support/attachments/${id}`),
         updateThread: (id: string, input: UpdateAdminThread): Promise<AdminThreadDetail> =>
           request(AdminThreadDetailSchema, `/admin/threads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
         sendMessage: (id: string, input: SendSupportMessage): Promise<AdminThreadDetail> =>

@@ -1,7 +1,12 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { isLocalDevHost, MAX_AUDIO_BYTES } from '@storvify/shared';
+import {
+  isLocalDevHost,
+  MAX_AUDIO_BYTES,
+  SUPPORT_ATTACHMENT_MAX_BYTES,
+  SupportAttachmentMimeSchema,
+} from '@storvify/shared';
 import { ENV } from 'varlock/env';
 import { AppModule } from './app.module';
 
@@ -31,6 +36,8 @@ async function bootstrap() {
   // Lydsvar sendes som rå body (kun audio/*). Større filer afvises med 413,
   // før de rammer controlleren.
   app.useBodyParser('raw', { type: 'audio/*', limit: MAX_AUDIO_BYTES });
+  // Vedhæftninger i sager sendes også som rå body, kun de tilladte typer.
+  app.useBodyParser('raw', { type: SupportAttachmentMimeSchema.options, limit: SUPPORT_ATTACHMENT_MAX_BYTES });
   // Indgående mails (POST /inbound-mail) har hele teksten og HTML med og kan
   // være langt over standardgrænsen på 100 kB. En 413 ville tabe mailen, fordi
   // Workeren kun prøver igen ved 5xx.

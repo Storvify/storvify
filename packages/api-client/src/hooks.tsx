@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  CreateGift,
   AdminThreadFilter,
   AdminFeedbackFilter,
   UpdateAdminThread,
   CreateBook,
   CreateContactRequest,
+  CreateCase,
+  ReplyCase,
   CreateFeedback,
   CreateQuestion,
   Locale,
@@ -58,6 +61,77 @@ export function useSendFeedback() {
 export function useSendContactRequest() {
   const api = useApiClient();
   return useMutation({ mutationFn: (input: CreateContactRequest) => api.support.contact(input) });
+}
+
+export function useCases() {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.cases.all, queryFn: () => api.cases.list() });
+}
+
+// At åbne sagen markerer svarene som læst, så listen hentes igen bagefter.
+export function useCase(number: number) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: queryKeys.cases.detail(number),
+    queryFn: async () => {
+      const detail = await api.cases.get(number);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cases.all, exact: true });
+      return detail;
+    },
+  });
+}
+
+export function useCreateCase() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCase) => api.cases.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.cases.all, exact: true }),
+  });
+}
+
+export function useReplyCase(number: number) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReplyCase) => api.cases.reply(number, input),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(queryKeys.cases.detail(number), detail);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cases.all, exact: true });
+    },
+  });
+}
+
+export function useUploadCaseAttachment(number: number) {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (file: File) => api.cases.upload(number, file) });
+}
+
+/**
+ * Åbner en vedhæftning i en ny fane. Fanen åbnes før kaldet efter den korte
+ * URL, ellers blokerer browseren den som popup.
+ */
+async function openInNewTab(getUrl: () => Promise<{ url: string }>): Promise<void> {
+  const tab = window.open('', '_blank');
+  try {
+    const { url } = await getUrl();
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
+export function useOpenAttachment() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (id: string) => openInNewTab(() => api.cases.attachmentUrl(id)) });
+}
+
+export function useOpenAdminAttachment() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (id: string) => openInNewTab(() => api.admin.support.attachmentUrl(id)) });
 }
 
 export function useProfile(userId: string) {
@@ -295,6 +369,37 @@ export function useRequestSampleVoice(id: string) {
 export function useCheckout(id: string) {
   const api = useApiClient();
   return useMutation({ mutationFn: () => api.books.checkout(id) });
+}
+
+// Køberens betalte gavebeviser og prisen på en bog.
+export function useGifts() {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.gifts.all, queryFn: () => api.gifts.list() });
+}
+
+export function useGiftCheckout() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: CreateGift) => api.gifts.checkout(input) });
+}
+
+// Gaven bag en kode, før den indløses. En forkert kode giver 404, og det skal
+// ikke prøves igen (opslaget er rate-limitet).
+export function useGiftPreview(code: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.gifts.preview(code),
+    queryFn: () => api.gifts.preview(code),
+    retry: false,
+  });
+}
+
+export function useRedeemGift(code: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.gifts.redeem(code),
+    onSuccess: (preview) => queryClient.setQueryData(queryKeys.gifts.preview(code), preview),
+  });
 }
 
 // Bogens tekst til gennemlæsningen.

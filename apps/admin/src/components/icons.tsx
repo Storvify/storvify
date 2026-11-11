@@ -16,6 +16,7 @@ import {
   LuMessageCircleQuestion,
   LuMessageSquareHeart,
   LuMoon,
+  LuPaperclip,
   LuPlus,
   LuReply,
   LuSearch,
@@ -55,5 +56,6 @@ export const InboxIcon = lucide(LuInbox);
 export const ReplyIcon = lucide(LuReply);
 export const CheckIcon = lucide(LuCheck);
 export const UndoIcon = lucide(LuUndo2);
+export const PaperclipIcon = lucide(LuPaperclip);
 export const ChevronLeftIcon = lucide(LuChevronLeft);
 export const ChevronRightIcon = lucide(LuChevronRight);

@@ -3,7 +3,7 @@ import { ContactStatusSchema, ContactTopicSchema, type AdminThread, type Contact
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
-import { CheckIcon, ChevronLeftIcon, UndoIcon } from '../components/icons';
+import { CheckIcon, ChevronLeftIcon, LockIcon, UndoIcon } from '../components/icons';
 import { ReplyThread } from '../components/reply-thread';
 import {
   FilterChips,
@@ -20,9 +20,11 @@ const statusBadge: Record<ContactStatus, string> = {
   new: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
   read: 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300',
   handled: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  closed: 'bg-stone-100 text-stone-400 dark:bg-stone-800 dark:text-stone-500',
 };
 
 function statusOf(item: AdminThread): ContactStatus {
+  if (item.closedAt) return 'closed';
   if (item.handledAt) return 'handled';
   return item.readAt ? 'read' : 'new';
 }
@@ -199,6 +201,7 @@ function Detail({ id, search }: { id: string; search: string }) {
 
   const status = statusOf(item);
   const handled = status === 'handled';
+  const closed = item.closedAt !== null;
 
   return (
     <div className="space-y-3">
@@ -239,6 +242,15 @@ function Detail({ id, search }: { id: string; search: string }) {
           >
             {handled ? <UndoIcon className="size-4" /> : <CheckIcon className="size-4" />}
             {t(handled ? 'contact.markUnhandled' : 'contact.markHandled')}
+          </button>
+          <button
+            type="button"
+            disabled={update.isPending}
+            onClick={() => update.mutate({ id, input: { closed: !closed } })}
+            className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ring-1 sm:flex-none ring-stone-200 hover:bg-stone-100 disabled:opacity-50 dark:ring-stone-700 dark:hover:bg-stone-800"
+          >
+            {closed ? <UndoIcon className="size-4" /> : <LockIcon className="size-4" />}
+            {t(closed ? 'contact.reopen' : 'contact.close')}
           </button>
         </div>
       </article>

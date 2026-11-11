@@ -59,11 +59,13 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Stemmeklon | ElevenLabs | Kun under ét lydjob. Oprydningsjobbet sletter forældreløse efter en time | Plan: `finally` i lydjobbet + oprydningsjob | Nej |
 | Samtykker | `profiles` (fortællingen), `voices` (stemmen) | Tidspunkt og tekstversion, så længe kontoen findes | Cascade med kontoen | Stemmen: ja (`voices.consent_at`, `consent_version`). Fortællingen: kun vilkår, `terms_accepted_at` |
 | Profil og konto | `profiles`, Supabase Auth | Til brugeren sletter kontoen | Plan: sletning af konto med alle bøger | Nej |
+| Gavebevis | `gift_cards` (modtagerens navn og mail, fra-navn, hilsen, Stripes session-id, beløb) | Så længe gaven kan indløses eller bruges. Modtagerens mail bruges kun til at sende beviset. Kortdata og kvitteringer ligger hos Stripe; mailen sendes via Brevo | Køberens og modtagerens konto sættes til null ved sletning, så gaven gælder stadig. Plan: slet eller anonymisér modtagerens mail og hilsen, når gaven er indløst eller udløbet | Delvist: gemmes, ingen sletning endnu |
 | Anonym smagsprøve | Supabase Auth | 30 dage uden konto | Plan | Nej |
 | Feedback | `feedback` | Følger brugeren | Cascade | Ja |
 | Kontakthenvendelser | `contact_requests` | Ikke besluttet. Forslag: 12 måneder efter sidste svar | Plan | Nej |
 | Tråde med kunder | `support_threads` | Følger brugeren, henvendelsen eller feedbacken. Tråde fra en mail uden bruger: ikke besluttet. Forslag: 12 måneder efter sidste besked | Cascade; tråde uden bruger: Plan | Delvist |
 | Beskeder i tråde (ind og ud, hele teksten og HTML) | `support_messages` | Følger tråden | Cascade | Ja |
+| Vedhæftninger i sager (billeder og PDF fra kunden) | `support_attachments`, Storage `support-attachments` | Følger tråden. En fil, hvis besked aldrig blev sendt: 24 timer | Cascade tager rækken; retention-jobbet sletter rækker uden besked efter 24 timer og filer uden række efter en time | Ja |
 
 ## Drift
 
@@ -82,7 +84,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Stripe | Bogens id, brugerens id og betalingen (kort og mail indtaster brugeren hos Stripe) | Databehandleraftale og opbevaring af betalingsdata (bogføring). Ingen indhold fra bogen sendes |
 | TypeSafe (Jev) | Påstande og fakta, når Jev tages i brug | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
-| Brevo | Udgående: vores svar fra admin med modtagerens mail, emne og tekst (ren tekst) | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
+| Brevo | Udgående: vores svar fra admin og bekræftelsen på en ny sag, med modtagerens mail, emne, tekst (ren tekst) og link til sagen | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
 | Cloudflare | Indgående: mails til support@storvify.com (Email Routing og Workeren i apps/inbound-mail), inkl. tekst og HTML | Workeren sender videre til api'en og gemmer ikke selv. Afklares: om Cloudflare logger indholdet, hvor længe en mail ligger i Workerens kø ved fejl, og databehandleraftalen |
 
 ## Når teksten låses

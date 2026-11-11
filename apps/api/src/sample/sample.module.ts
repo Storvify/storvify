@@ -9,5 +9,6 @@ import { SampleService } from './sample.service';
   imports: [BooksModule, BullModule.registerQueue({ name: QUEUES.audio })],
   controllers: [SampleController, StripeController],
   providers: [SampleService],
+  exports: [SampleService],
 })
 export class SampleModule {}

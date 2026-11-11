@@ -97,8 +97,9 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
   Kun den markerer en bog betalt.
 - **Betalt er bogen klar** (trinnet `ready`). Oplæsningen af hele bogen
   kommer bagefter (#19).
-- **Ikke bygget:** gavemodtagere springer muren over, når gavebeviset er
-  bygget (#21). Gennemlæsningen viser stadig hele teksten før betaling, så
+- **Gavemodtagere springer muren over:** en indløst gave gør modtagerens
+  næste nye bog betalt (se "Gavekort").
+- **Ikke bygget:** gennemlæsningen viser stadig hele teksten før betaling, så
   "Læs hele bogen" er allerede set; PDF, download og deling findes ikke endnu.
 
 ## Samtykke
@@ -221,16 +222,48 @@ når der skal laves lyd.
 
 ## Gavekort
 
-- Kode: lang, tilfældig, engangs.
-- Rate-limit på aktiveringsendpointet.
-- NFC-kortet indeholder kun en URL, fx `storvify.dk/g/{code}`. Al validering
-  sker server-side.
-- Ved aktivering oprettes `book_access` med role recipient.
+Bygget 11. nov. 2026 (#21), kun digitalt.
+
+- **Køb kræver login.** Køberen udfylder modtagerens navn og mail, fra-navn,
+  en valgfri hilsen og en dato (højst et år frem) på `/gifts` og betaler med
+  Stripe Checkout til samme pris som en bog. Webhooken sætter
+  `gift_cards.paid_at`; kun den markerer et gavebevis betalt. Stripe sender
+  kvitteringen.
+- **Levering:** workeren mailer koden og linket til modtageren, når datoen er
+  nået i dansk tid (job hvert 5. minut), på køberens sprog. En gave, der er
+  indløst før datoen, sendes ikke. Køberen kan også printe beviset med
+  QR-kode fra `/gifts/{id}`.
+- **Kode:** 12 tegn uden 0/O og 1/I (60 bit), engangs.
+- **Indløsning** på `my.storvify.com/gift/{code}` (`storvify.dk/g/{code}`
+  viderestiller). Kræver login; en ny bruger kommer tilbage til gaven efter
+  konto og profil. Højst 10 forkerte koder pr. bruger i timen.
+- **Modtageren laver sin egen bog:** den indløste gave gør modtagerens næste
+  nye bog betalt (`gift_cards.book_id`), og modtageren er dens skaber. Bogen
+  er klar, så snart oplæsningen er valgt, uden smagsprøve og betaling.
+- **Ikke bygget:** PDF, NFC-kort, og at køberen eller familien får adgang til
+  modtagerens bog (role recipient i `book_access`).
 
 ## Delte bøger
 
 Privat (standard), kun med link, eller offentlig. Vises på
 `storvify.com/b/{slug}`.
+
+## Sager
+
+En henvendelse fra "Skriv til os" eller en mail til support@ er en sag
+(`support_threads`). Kunden ser sine sager under Hjælp (`/help/cases/:nummer`),
+når tråden hører til kundens konto; tråde om en feedback vises kun i admin.
+
+- **Status for kunden:** Lukket, hvis vi har lukket sagen. Ellers "Venter på
+  os", når seneste besked er kundens, og "Besvaret", når den er vores. En mail,
+  Brevo ikke fik sendt, vises ikke for kunden.
+- **En ny besked åbner sagen igen**, uanset om den kommer fra kunden i appen,
+  fra kunden på mail eller fra os.
+- **Mails:** en ny sag giver en bekræftelse med link til sagen. Vores svar har
+  hele teksten og, når kunden kan se sagen i appen, et link, der beder dem svare
+  der. Svar på mailen lander stadig i tråden.
+- **Vedhæftninger:** kun fra kunden i appen. Højst 3 pr. besked, 10 MB pr. fil,
+  billeder og PDF.
 
 ## Datamodel
 
@@ -254,7 +287,7 @@ oprettes med den feature, der bruger dem.
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |
 | `book_assets` | fotos, omslag, PDF i Storage |
 | `orders` | stripe_session_id, antal bøger, beløb |
-| `gift_cards` | code, book_id, purchaser_id, type (digital / nfc), status (active / redeemed), redeemed_by, redeemed_at |
+| `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, from_name, message, deliver_on, sent_at, redeemed_by, redeemed_at, book_id |
 | `book_access` | book_id, user_id, role (creator / recipient), archived_at |
 | `subscriptions` | user_id, stripe_id, plan (monthly / yearly), status, period_end |
 

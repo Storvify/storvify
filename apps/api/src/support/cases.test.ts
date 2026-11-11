@@ -1,0 +1,308 @@
+import { PGlite } from '@electric-sql/pglite';
+import {
+  BadRequestException,
+  HttpException,
+  NotFoundException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
+import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
+import {
+  replyAddress,
+  SUPPORT_ATTACHMENT_MAX_BYTES,
+  SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR,
+  SUPPORT_RATE_LIMIT_PER_HOUR,
+  type CreateCase,
+} from '@storvify/shared';
+import { drizzle } from 'drizzle-orm/pglite';
+import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BrevoService, SupportMail } from './brevo.service';
+import { CasesService } from './cases.service';
+import { SupportThreadsService } from './support-threads.service';
+import type { SupportStorage } from './support-storage';
+import { SupportService } from './support.service';
+
+vi.mock('varlock/env', () => ({ ENV: { APP_URL: 'http://app.test' } }));
+
+// Kundens sager under Hjælp mod en rigtig Postgres i processen. auth.users
+// ejes af Supabase og laves her i hånden med de kolonner, vi læser.
+
+const ANNA = '00000000-0000-4000-8000-000000000001';
+const BO = '00000000-0000-4000-8000-000000000002';
+const STAFF = '00000000-0000-4000-8000-000000000003';
+
+let db: Db;
+let threads: SupportThreadsService;
+let cases: CasesService;
+let sent: SupportMail[];
+let brevoFails: boolean;
+
+const brevo = {
+  send: async (mail: SupportMail) => {
+    if (brevoFails) return null;
+    sent.push(mail);
+    return `brevo-${sent.length}@smtp-relay.mailin.fr`;
+  },
+} as unknown as BrevoService;
+
+// Bucket'en som et Map: sti → indhold.
+let files: Map<string, Buffer>;
+const storage = {
+  upload: async (path: string, file: Buffer) => void files.set(path, file),
+  signedUrl: async (path: string) => `https://storage.test/${path}`,
+  remove: async (paths: string[]) => paths.forEach((path) => files.delete(path)),
+} as unknown as SupportStorage;
+
+const pdf = { name: 'kvittering.pdf', mimeType: 'application/pdf', file: Buffer.from('%PDF-1.4') };
+
+const request: CreateCase = { name: 'Anna', email: 'anna@example.com', topic: 'payment', message: 'Trukket to gange' };
+
+beforeEach(async () => {
+  sent = [];
+  brevoFails = false;
+  files = new Map();
+  const client = new PGlite();
+  await client.exec(`
+    create schema auth;
+    create table auth.users (id uuid primary key, email text);
+    create role authenticated;
+    create function auth.uid() returns uuid language sql as 'select null::uuid';
+    insert into auth.users values ('${ANNA}', 'anna@example.com'), ('${BO}', 'bo@example.com'), ('${STAFF}', 'os@storvify.com');
+  `);
+  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages, supportAttachments };
+  const statements = await generateMigration(
+    generateDrizzleJson({}),
+    generateDrizzleJson(tables, undefined, undefined, 'snake_case'),
+  );
+  for (const statement of statements) await client.exec(statement);
+  db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
+  await db.insert(profiles).values([{ id: ANNA }, { id: BO }, { id: STAFF }]);
+  threads = new SupportThreadsService(db, brevo);
+  cases = new CasesService(db, new SupportService(db, threads, brevo), threads, storage);
+});
+
+/** Id'et på tråden bag et sagsnummer, til admin-kaldene. */
+async function threadId(number: number): Promise<string> {
+  const rows = await db.select().from(supportThreads);
+  return rows.find((row) => row.number === number)!.id;
+}
+
+describe('kundens sager', () => {
+  it('kunden ser kun sine egne henvendelser og mails, ikke feedback-tråde', async () => {
+    const contact = await cases.create(ANNA, request);
+    const mail = await threads.create(db, { origin: 'mail', customerEmail: 'anna@example.com', userId: ANNA, subject: 'Login' });
+    const [fb] = await db.insert(feedback).values({ userId: ANNA, message: 'Ros', mayContact: true, locale: 'da' }).returning();
+    await threads.replyToFeedback(fb!.id, STAFF, { subject: 'Tak', body: 'Tak' });
+    await cases.create(BO, { ...request, name: 'Bo', email: 'bo@example.com' });
+
+    expect((await cases.list(ANNA)).map((c) => c.number)).toEqual([mail.number, contact.number]);
+  });
+
+  it('en andens sag, en feedback-tråd og en ukendt sag giver 404', async () => {
+    const bo = await cases.create(BO, request);
+    const [fb] = await db.insert(feedback).values({ userId: ANNA, message: 'Ros', mayContact: true, locale: 'da' }).returning();
+    const feedbackThread = await threads.replyToFeedback(fb!.id, STAFF, { subject: 'Tak', body: 'Tak' });
+
+    await expect(cases.detail(ANNA, bo.number)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.detail(ANNA, feedbackThread.number)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.detail(ANNA, 99999)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.reply(ANNA, bo.number, { body: 'Hej', attachmentIds: [] })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('status følger seneste synlige besked og lukning', async () => {
+    const created = await cases.create(ANNA, request);
+    expect(created.status).toBe('waiting');
+    const id = await threadId(created.number);
+    await threads.reply(id, STAFF, { subject: 'Re', body: 'Vi har refunderet' });
+    expect((await cases.detail(ANNA, created.number)).status).toBe('answered');
+    await threads.update(id, { closed: true });
+    expect((await cases.detail(ANNA, created.number)).status).toBe('closed');
+  });
+
+  it('en fejlet udgående besked vises ikke for kunden', async () => {
+    const created = await cases.create(ANNA, request);
+    brevoFails = true;
+    await threads.reply(await threadId(created.number), STAFF, { subject: 'Re', body: 'Svar' });
+
+    const detail = await cases.detail(ANNA, created.number);
+    expect(detail.messages.map((m) => m.direction)).toEqual(['in']);
+    expect(detail.status).toBe('waiting');
+  });
+
+  it('nyt svar er ulæst, indtil kunden åbner sagen', async () => {
+    const created = await cases.create(ANNA, request);
+    expect(created.unread).toBe(false);
+    await threads.reply(await threadId(created.number), STAFF, { subject: 'Re', body: 'Svar' });
+    expect((await cases.list(ANNA))[0]!.unread).toBe(true);
+    await cases.detail(ANNA, created.number);
+    expect((await cases.list(ANNA))[0]!.unread).toBe(false);
+  });
+
+  it('kundens svar gør sagen ny i admin', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    await threads.update(id, { handled: true });
+
+    const detail = await cases.reply(ANNA, created.number, { body: 'Det hjalp ikke', attachmentIds: [] });
+    expect(detail.messages.map((m) => m.text)).toEqual(['Trukket to gange', 'Det hjalp ikke']);
+    const admin = await threads.detail(id);
+    expect(admin.readAt).toBeNull();
+    expect(admin.handledAt).toBeNull();
+  });
+
+  it('kunden kan højst sende SUPPORT_RATE_LIMIT_PER_HOUR beskeder fra appen i timen', async () => {
+    // Den første besked i sagen tæller med.
+    const created = await cases.create(ANNA, request);
+    for (let i = 1; i < SUPPORT_RATE_LIMIT_PER_HOUR; i++) {
+      await cases.reply(ANNA, created.number, { body: `Svar ${i}`, attachmentIds: [] });
+    }
+    await expect(cases.reply(ANNA, created.number, { body: 'En for meget', attachmentIds: [] })).rejects.toBeInstanceOf(
+      HttpException,
+    );
+  });
+});
+
+describe('vedhæftede filer', () => {
+  it('en vedhæftning kommer med på beskeden og kan hentes af kunden og admin', async () => {
+    const created = await cases.create(ANNA, request);
+    const attachment = await cases.upload(ANNA, created.number, pdf);
+    expect(attachment).toMatchObject({ name: 'kvittering.pdf', mimeType: 'application/pdf', size: 8 });
+    expect(files.size).toBe(1);
+
+    const detail = await cases.reply(ANNA, created.number, { body: 'Se vedhæftet', attachmentIds: [attachment.id] });
+    expect(detail.messages.at(-1)!.attachments.map((a) => a.id)).toEqual([attachment.id]);
+    const admin = await threads.detail(await threadId(created.number));
+    expect(admin.messages.at(-1)!.attachments.map((a) => a.id)).toEqual([attachment.id]);
+
+    const path = [...files.keys()][0];
+    expect((await cases.attachmentUrl(ANNA, attachment.id)).url).toBe(`https://storage.test/${path}`);
+    expect((await cases.staffAttachmentUrl(attachment.id)).url).toBe(`https://storage.test/${path}`);
+  });
+
+  it('en vedhæftning fra en anden tråd eller én, der allerede er brugt, afvises', async () => {
+    const first = await cases.create(ANNA, request);
+    const second = await cases.create(ANNA, request);
+    const foreign = await cases.upload(ANNA, second.number, pdf);
+    await expect(
+      cases.reply(ANNA, first.number, { body: 'x', attachmentIds: [foreign.id] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const own = await cases.upload(ANNA, first.number, pdf);
+    await cases.reply(ANNA, first.number, { body: 'x', attachmentIds: [own.id] });
+    await expect(cases.reply(ANNA, first.number, { body: 'igen', attachmentIds: [own.id] })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('en anden kunde får ikke en URL til filen og kan ikke uploade til sagen', async () => {
+    const created = await cases.create(ANNA, request);
+    const attachment = await cases.upload(ANNA, created.number, pdf);
+    await expect(cases.attachmentUrl(BO, attachment.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.upload(BO, created.number, pdf)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('forkert filtype, tom fil og for stor fil afvises', async () => {
+    const created = await cases.create(ANNA, request);
+    await expect(cases.upload(ANNA, created.number, { ...pdf, mimeType: 'text/html' })).rejects.toBeInstanceOf(
+      UnsupportedMediaTypeException,
+    );
+    await expect(cases.upload(ANNA, created.number, { ...pdf, file: Buffer.alloc(0) })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(
+      cases.upload(ANNA, created.number, { ...pdf, file: Buffer.alloc(SUPPORT_ATTACHMENT_MAX_BYTES + 1) }),
+    ).rejects.toBeInstanceOf(PayloadTooLargeException);
+    expect(files.size).toBe(0);
+  });
+});
+
+describe('mails med link til sagen', () => {
+  it('en ny sag sender en bekræftelse med link til sagen', async () => {
+    const created = await cases.create(ANNA, request);
+    const [thread] = await db.select().from(supportThreads);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('anna@example.com');
+    expect(sent[0]!.subject).toContain(`#${created.number}`);
+    expect(sent[0]!.body).toContain(`http://app.test/help/cases/${created.number}`);
+    expect(sent[0]!.replyTo).toBe(replyAddress(thread!.replyToken));
+    // Bekræftelsen er ikke en besked i sagen.
+    expect((await cases.detail(ANNA, created.number)).messages).toHaveLength(1);
+  });
+
+  it('vores svar har hele teksten og link til sagen, men den gemte besked har ikke linket', async () => {
+    const created = await cases.create(ANNA, request);
+    await threads.reply(await threadId(created.number), STAFF, { subject: 'Re', body: 'Vi har refunderet' });
+
+    const reply = sent.at(-1)!;
+    expect(reply.body).toContain('Vi har refunderet');
+    expect(reply.body).toContain(`http://app.test/help/cases/${created.number}`);
+    const detail = await cases.detail(ANNA, created.number);
+    expect(detail.messages.at(-1)!.text).toBe('Vi har refunderet');
+  });
+
+  it('svar på en mail fra en ukendt afsender har intet link', async () => {
+    const thread = await threads.create(db, { origin: 'mail', customerEmail: 'fremmed@example.com', subject: 'Hej' });
+    await threads.reply(thread.id, STAFF, { subject: 'Re: Hej', body: 'Svar' });
+    expect(sent.at(-1)!.body).toBe('Svar');
+  });
+
+  it('sagen oprettes, selv om bekræftelsen ikke kan sendes', async () => {
+    brevoFails = true;
+    const created = await cases.create(ANNA, request);
+    expect((await cases.list(ANNA)).map((c) => c.number)).toEqual([created.number]);
+  });
+});
+
+describe('luk og genåbn', () => {
+  it('en lukket sag vises under Lukket og tæller ikke som ny', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    expect(await threads.newCount()).toBe(1);
+    await threads.update(id, { handled: true });
+    await threads.update(id, { closed: true });
+    expect((await threads.list({ status: 'handled', offset: 0 })).items).toEqual([]);
+
+    expect(await threads.newCount()).toBe(0);
+    expect((await threads.list({ status: 'new', offset: 0 })).items).toEqual([]);
+    expect((await threads.list({ status: 'closed', offset: 0 })).items.map((t) => t.id)).toEqual([id]);
+    await threads.update(id, { closed: false });
+    expect((await threads.list({ status: 'closed', offset: 0 })).items).toEqual([]);
+  });
+
+  it('kundens svar i appen genåbner en lukket sag', async () => {
+    const created = await cases.create(ANNA, request);
+    await threads.update(await threadId(created.number), { closed: true });
+    const detail = await cases.reply(ANNA, created.number, { body: 'Igen', attachmentIds: [] });
+    expect(detail.status).toBe('waiting');
+  });
+
+  it('vores svar i en lukket sag genåbner den', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    await threads.update(id, { closed: true });
+    const admin = await threads.reply(id, STAFF, { subject: 'Re', body: 'En ting mere' });
+    expect(admin.closedAt).toBeNull();
+  });
+});
+
+describe('misbrug', () => {
+  it('kunden kan højst uploade SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR filer i timen', async () => {
+    const created = await cases.create(ANNA, request);
+    for (let i = 0; i < SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR; i++) await cases.upload(ANNA, created.number, pdf);
+    await expect(cases.upload(ANNA, created.number, pdf)).rejects.toBeInstanceOf(HttpException);
+    expect(files.size).toBe(SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR);
+  });
+
+  it('en bekræftelse til en anden mail end login-mailen har ikke kundens navn med', async () => {
+    await cases.create(ANNA, { ...request, name: 'Klik her: evil.example', email: 'fremmed@example.com' });
+    expect(sent[0]!.to).toBe('fremmed@example.com');
+    expect(sent[0]!.body).not.toContain('evil.example');
+  });
+
+  it('en bekræftelse til login-mailen hilser med navnet', async () => {
+    await cases.create(ANNA, { ...request, email: 'ANNA@example.com' });
+    expect(sent[0]!.body).toContain('Anna');
+  });
+});

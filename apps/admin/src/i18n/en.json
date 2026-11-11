@@ -187,6 +187,7 @@
   "contact.status.new": "New",
   "contact.status.read": "Read",
   "contact.status.handled": "Answered",
+  "contact.status.closed": "Closed",
   "contact.allTopics": "All topics",
   "contact.topic.book": "My book",
   "contact.topic.audiobook": "Audiobook",
@@ -210,5 +211,8 @@
   "reply.showQuoted": "Show full email",
   "reply.hideQuoted": "Hide quoted text",
   "feedback.unread": "Unread",
-  "feedback.mayContactCount": "May be contacted"
+  "feedback.mayContactCount": "May be contacted",
+  "contact.close": "Close case",
+  "contact.reopen": "Reopen case",
+  "reply.attachmentError": "The file could not be opened. Try again."
 }

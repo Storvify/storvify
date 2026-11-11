@@ -13,6 +13,8 @@ export const QUEUES = {
   outline: 'outline',
   // Faste oprydningsjob, fx sletning af rå lyd (docs/DOMAIN.md).
   retention: 'retention',
+  // Gavebeviser, der skal sendes til modtageren på den valgte dato (docs/DOMAIN.md, "Gavekort").
+  gifts: 'gifts',
   // Ønsker om ændringer i et kapitel under gennemlæsningen (#17).
   chapterRequests: 'chapter-requests',
 } as const;

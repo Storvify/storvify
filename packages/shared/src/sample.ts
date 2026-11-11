@@ -66,6 +66,10 @@ export const SampleTrackSchema = z.object({
 });
 export type SampleTrack = z.infer<typeof SampleTrackSchema>;
 
+/** Prisen på en bog fra Stripe i mindste enhed (øre). Null, hvis den ikke kunne hentes. */
+export const BookPriceSchema = z.object({ amount: z.number().int(), currency: z.string() }).nullable();
+export type BookPrice = z.infer<typeof BookPriceSchema>;
+
 export const BookSampleSchema = z.object({
   chapterTitle: z.string(),
   text: z.string(),
@@ -74,8 +78,7 @@ export const BookSampleSchema = z.object({
   voices: z.array(SampleVoiceSchema),
   // Lydene, der er bestilt. En stemme uden spor er ikke lavet endnu.
   tracks: z.array(SampleTrackSchema),
-  // Prisen fra Stripe i mindste enhed (øre). Null, hvis den ikke kunne hentes.
-  price: z.object({ amount: z.number().int(), currency: z.string() }).nullable(),
+  price: BookPriceSchema,
   paid: z.boolean(),
 });
 export type BookSample = z.infer<typeof BookSampleSchema>;

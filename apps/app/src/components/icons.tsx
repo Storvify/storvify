@@ -6,6 +6,7 @@ import {
   LuCheck,
   LuChevronLeft,
   LuChevronRight,
+  LuPaperclip,
   LuCircleCheck,
   LuCircleHelp,
   LuCreditCard,
@@ -83,6 +84,7 @@ export const TrashIcon = lucide(LuTrash2);
 export const LockIcon = lucide(LuLock);
 export const ShieldIcon = lucide(LuShield);
 export const SendIcon = lucide(LuSend);
+export const PaperclipIcon = lucide(LuPaperclip);
 export const InfoIcon = lucide(LuInfo);
 export const KeyboardIcon = lucide(LuKeyboard);
 export const HeadphonesIcon = lucide(LuHeadphones);

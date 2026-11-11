@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL } from '@storvify/shared';
+import { SUPPORT_EMAIL } from '@storvify/shared';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Link, useRouteError } from 'react-router';
 import logo from '../assets/logo.png';
@@ -68,7 +68,7 @@ export function RouteError({ inLayout = false }: { inLayout?: boolean }) {
         </div>
       )}
       {online && (
-        <a href={`mailto:${CONTACT_EMAIL}`} className="link sv-muted text-base">
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="link sv-muted text-base">
           {t('error.contact')}
         </a>
       )}
