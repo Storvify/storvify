@@ -25,6 +25,7 @@ import type {
   UpdateProfile,
   UpdateQuestion,
   UpdateTranslation,
+  UpdateTopics,
 } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
@@ -241,6 +242,34 @@ export function useBookStory(id: string, locale: Locale) {
   return useQuery({
     queryKey: queryKeys.books.story(id, locale),
     queryFn: () => api.books.story(id, locale),
+  });
+}
+
+export function useBookTopics(id: string, locale: Locale) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.topics(id, locale),
+    queryFn: () => api.books.topics(id, locale),
+  });
+}
+
+// Bogens emner ændrer både historien, fremskridtet og kataloget, så hele bogen
+// hentes igen.
+export function useUpdateTopics(id: string, locale: Locale) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateTopics) => api.books.updateTopics(id, input, locale),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+export function useSwapQuestion(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (topicKey: string) => api.books.swapQuestion(id, topicKey),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
   });
 }
 

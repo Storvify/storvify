@@ -36,8 +36,8 @@ login / opret konto
   eller accept af vilkår (`isProfileComplete`), sendes brugeren til
   `/welcome`, uanset hvilken adresse der åbnes.
 - **Opsætningen** er i fuld skærm uden header (designet "Storvify -
-  Start/StoryFlow"). Den er ét view uden trin og fremskridt, kun med en
-  tilbagepil til overblikket. Pilen vises kun, når brugeren har bøger. Trin og fremskridt hører til interviewet.
+  Start/StoryFlow"). Den viser ikke trin og fremskridt, kun en tilbagepil til
+  overblikket, eller til bogtypen på emnetrinnet. Pilen vises kun, når brugeren har bøger. Trin og fremskridt hører til interviewet.
   Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
   udgangspunktet, og samtykket til stemmekloning gives midt i interviewet (se
   **Samtykke** under Plan).
@@ -176,9 +176,9 @@ hvor du slap").
 Bogtypen vælges blandt fire kort (`BookTemplateIdSchema` i `@storvify/shared`).
 De tre første er guidede (interview med faste emner), den fjerde er fri:
 
-- `one-chapter` (standard): "Ét kapitel af livet". Én periode eller én
-  historie fortalt godt, det der passer til grundproduktet på 10 sider. Første
-  emne vælger selv perioden.
+- `one-chapter` (standard): "Ét kapitel af livet". Få emner fortalt godt, det
+  der passer til grundproduktet på 10 sider. Emnerne må gerne spænde over
+  flere perioder.
 - `life-story`: hele livet. Bliver først godt med flere sider.
 - `legacy`: det, man vil give videre, til de næste generationer.
 - `free`: "Fortæl frit". Ingen emner. Man indtaler minder, når man vil, og
@@ -196,7 +196,37 @@ kategorier som "kommer senere" (`LATER_QUESTION_CATEGORIES`). `childhood`,
 `love-story` og `working-life` er udgået, og bøger med dem er flyttet til
 `one-chapter` (migration 0009).
 
-Bogtypen kan ikke skiftes, når den er valgt, for så er opsætningen færdig.
+Bogtypen kan ikke skiftes, når opsætningen er færdig.
+
+### Emnerne (trin 2)
+
+"Ét kapitel af livet" og "Livshistorie" har fra skabelonversion 2 et
+emnekatalog (`choice` i skabelonen), og opsætningen spørger "Hvordan vil du
+lave bogen?":
+
+- **Hjælp mig på vej** (`suggested`): api'en vælger skabelonens forslag, der
+  passer til brugerens livsfase (`suggestedTopics`). Fx får man under 30 år
+  ikke "At blive forælder".
+- **Jeg vælger selv** (`custom`): kataloget med flueben, hvert emne med sit
+  hovedspørgsmål. Ét kapitel tillader 3-8 emner, Livshistorie 3 til hele
+  kataloget.
+
+Ingen af dem bruger AI. Bogens emner er de valgte i katalogets rækkefølge
+(`bookTopics`), og api, interview og worker læser dem samme sted fra.
+Eftermæle og Fortæl frit har ikke trinnet, og bøger fra version 1 heller
+ikke: de beholder skabelonens faste emner.
+
+**Undervejs** kan brugeren ændre retning, mens bogen er i interviewet:
+
+- **Ret emner** på storyflowet (`/books/:id/topics`) vælger emner til og fra.
+- **Spring emnet over** i interviewet fjerner emnet fra bogen.
+- **Et andet spørgsmål** i interviewet bytter hovedspørgsmålet til næste
+  formulering, der passer til livsfasen.
+
+Et emne med svar kan hverken fravælges eller få et andet spørgsmål, så intet
+svar forsvinder, og svarene hører til det spørgsmål, der blev stillet. Et
+fravalgt emne mister sit valg af formulering i `book_prompt_choices`, så det
+ikke tæller med i udvælgelsen.
 
 ### Data
 
@@ -215,13 +245,15 @@ ikke en ny kolonne (check-constrainten på `step` skal dog udvides).
 | Trin | Svar |
 | --- | --- |
 | `type` | `{ templateId }` |
+| `topics` | `{ mode: 'suggested' \| 'custom', topics }`. Kun bogtyper med emnekatalog. "Ret emner" skriver `mode: 'custom'` |
 
 `voice` (`{ readAloud }`) er udgået. Gamle rækker ligger der stadig, og
 check-constrainten tillader dem, indtil de fjernes sammen i en senere migration.
 
 **Check og genoptagelse.** `completed_at` er markeringen af, at et trin er
-klaret. Næste trin er det første i `SETUP_STEPS` uden `completed_at`
-(`nextSetupStep`), og det sendes med hver bog som `setupStep`. Overblikkets
+klaret. Næste trin er det første af bogens trin uden `completed_at`
+(`nextSetupStep`). Bogens trin følger af skabelonen: `type`, og `topics` når
+den har et emnekatalog, og det sendes med hver bog som `setupStep`. Overblikkets
 "Fortsæt hvor du slap" og `/books/:id/setup/:step` bruger det til at åbne det
 rigtige trin.
 
@@ -242,7 +274,10 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `GET /books`, `GET /books/:id` | Kun bøger med adgang i `book_access` |
 | `POST /books` | Opretter bogen med første trin klaret |
 | `GET /books/:id/setup` | Svarene fra de klarede trin |
-| `GET /books/:id/story` | Emnerne fra skabelonen med status og antal svar |
+| `GET /books/:id/story` | Bogens emner med hovedspørgsmål, ledetråde, status og antal svar |
+| `GET /books/:id/topics` | Emnekataloget med valgte, foreslåede og besvarede emner |
+| `PUT /books/:id/topics` | Retter bogens emner, mens den er i interviewet |
+| `POST /books/:id/topics/:emne/question` | Bytter emnets hovedspørgsmål, før emnet har svar |
 | `POST /books/:id/setup` | Gemmer et trins svar og markerer det klaret. Kan gemme et nået trin igen, ikke springe frem |
 | `GET`, `POST /books/:id/facts` | Bogens story bible, og start af udtrækket. Se `docs/BOOK_PIPELINE.md`, fase 2 |
 | `GET /books/:id/memories` | Minderne i Fortæl frit med taletid og minimum |

@@ -1,0 +1,2 @@
+ALTER TABLE "book_setup_steps" DROP CONSTRAINT "book_setup_steps_step_check";--> statement-breakpoint
+ALTER TABLE "book_setup_steps" ADD CONSTRAINT "book_setup_steps_step_check" CHECK (step in ('type', 'topics', 'voice'));

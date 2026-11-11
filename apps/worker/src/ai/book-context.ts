@@ -1,5 +1,6 @@
 import {
   books,
+  bookSetupSteps,
   interviewMessages,
   interviewSessions,
   profiles,
@@ -8,6 +9,7 @@ import {
 } from '@storvify/db';
 import { bookTopics, getTemplate } from '@storvify/prompts';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import type { SetupAnswers } from '@storvify/shared';
 import type { Answer, LabelledFact } from './steps';
 
 /** Det, AI-trinnene skal vide om en bog, hentet fra databasen. */
@@ -24,11 +26,20 @@ export async function loadBook(db: Db, bookId: string) {
     .where(eq(books.id, bookId));
   if (!book) return null;
   const template = getTemplate(book.template, book.templateVersion);
+  // Emnerne fra opsætningen, når bogtypen lader brugeren vælge dem.
+  const [setup] = await db
+    .select({ answers: bookSetupSteps.answers })
+    .from(bookSetupSteps)
+    .where(and(eq(bookSetupSteps.bookId, bookId), eq(bookSetupSteps.step, 'topics')));
+  const chosen = setup ? (setup.answers as SetupAnswers['topics']).topics : undefined;
   return {
     ...book,
     narrator: book.narrator ?? '',
     // Bogens emner i rækkefølge, som titler på bogens sprog.
-    topics: bookTopics(template).map((c) => ({ key: c.key, title: c.title[book.language] })),
+    topics: bookTopics(template, chosen).map((c) => ({
+      key: c.key,
+      title: c.title[book.language],
+    })),
   };
 }
 export type LoadedBook = NonNullable<Awaited<ReturnType<typeof loadBook>>>;

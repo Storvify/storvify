@@ -3,7 +3,6 @@ import {
   BookStatusSchema,
   LocaleSchema,
   ReadAloudSchema,
-  SetupStepSchema,
   type BookRole,
   type BookStatus,
   type Locale,
@@ -64,7 +63,8 @@ export const books = pgTable(
     index('books_creator_id_idx').on(t.creatorId),
     check('books_status_check', oneOf('status', BookStatusSchema.options)),
     check('books_language_check', oneOf('language', LocaleSchema.options)),
-    check('books_setup_step_check', oneOf('setup_step', SetupStepSchema.options)),
+    // Kolonnen er udfaset og skrives ikke længere, så den kender kun det første trin.
+    check('books_setup_step_check', oneOf('setup_step', ['type'])),
     check('books_read_aloud_check', oneOf('read_aloud', ReadAloudSchema.options)),
     // book_access skrives som rå SQL, fordi tabellen refererer books, og en
     // reference tilbage giver en cirkulær type.

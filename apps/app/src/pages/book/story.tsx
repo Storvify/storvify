@@ -132,7 +132,12 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           <h2 id="rejsen" className="text-[22px] font-bold leading-tight">
             {t('journey.title')}
           </h2>
-          <Journey book={book} topics={topics} nextKey={nextTopic?.key} />
+          <Journey
+            book={book}
+            topics={topics}
+            nextKey={nextTopic?.key}
+            editable={story.data.editable}
+          />
         </section>
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
@@ -197,10 +202,12 @@ function Journey({
   book,
   topics,
   nextKey,
+  editable,
 }: {
   book: Book;
   topics: BookStory['topics'];
   nextKey: string | undefined;
+  editable: boolean;
 }) {
   const { t } = useI18n();
   const { flow } = book;
@@ -291,6 +298,15 @@ function Journey({
                     );
                   })}
                 </ul>
+              )}
+              {stage === 'interview' && state === 'current' && editable && (
+                <Link
+                  to={`/books/${book.id}/topics`}
+                  className="btn btn-ghost mt-2 -ml-3 gap-2 text-[15px] font-medium"
+                >
+                  <PencilIcon className="size-4" />
+                  {t('story.editTopics')}
+                </Link>
               )}
             </div>
             {index < flow.length - 1 && (

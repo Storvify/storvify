@@ -108,6 +108,7 @@ export class InterviewService {
   async listAnswers(userId: string, bookId: string, locale?: Locale): Promise<BookAnswers> {
     const book = await this.books.get(userId, bookId);
     const template = getTemplate(book.templateId, book.templateVersion);
+    const topics = bookTopics(template, await this.books.chosenTopics(bookId));
     const rows = await this.db
       .select({
         id: interviewMessages.id,
@@ -130,7 +131,7 @@ export class InterviewService {
     });
     return {
       editable: answersEditable(book),
-      topics: bookTopics(template).map((chapter) => ({
+      topics: topics.map((chapter) => ({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
         answers: rows.filter((row) => row.topicKey === chapter.key).map(toAnswer),
@@ -191,7 +192,8 @@ export class InterviewService {
       if (topicKey !== undefined) throw new BadRequestException('A memory has no topic');
     } else {
       const template = getTemplate(book.templateId, book.templateVersion);
-      if (!bookTopics(template).some((chapter) => chapter.key === topicKey)) {
+      const topics = bookTopics(template, await this.books.chosenTopics(bookId));
+      if (!topics.some((chapter) => chapter.key === topicKey)) {
         throw new BadRequestException(`Unknown topic ${topicKey}`);
       }
     }

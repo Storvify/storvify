@@ -1,4 +1,4 @@
-import type { Locale } from '@storvify/shared';
+import type { LifeStage, Locale } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
 import {
   bookReadDaV1,
@@ -92,6 +92,19 @@ export function bookTopics(template: BookTemplate, chosen?: readonly string[]): 
   if (!template.choice) return template.chapters;
   const keys = chosen ?? template.choice.suggested;
   return template.chapters.filter((topic) => keys.includes(topic.key));
+}
+
+/** Et emne eller en formulering passer til livsfasen. Uden `stages`: alle. */
+export function fitsStage(item: { stages?: LifeStage[] }, stage: LifeStage): boolean {
+  return !item.stages || item.stages.includes(stage);
+}
+
+/** De emner, "Hjælp mig på vej" vælger: skabelonens forslag, der passer til livsfasen. */
+export function suggestedTopics(template: BookTemplate, stage: LifeStage): string[] {
+  const suggested = template.choice?.suggested ?? [];
+  return template.chapters
+    .filter((topic) => suggested.includes(topic.key) && fitsStage(topic, stage))
+    .map((topic) => topic.key);
 }
 
 export function listTemplates() {

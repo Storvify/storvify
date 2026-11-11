@@ -211,6 +211,13 @@
       "when": 1794411166632,
       "tag": "0029_book_prompt_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794428160091,
+      "tag": "0030_topics_setup_step",
+      "breakpoints": true
     }
   ]
 }

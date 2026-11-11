@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -16,14 +17,17 @@ import {
   LocaleSchema,
   RenameBookSchema,
   SaveSetupStepSchema,
+  UpdateTopicsSchema,
   type Book,
   type BookSetup,
   type BookMemories,
   type BookStory,
+  type BookTopics,
   type CreateBook,
   type Locale,
   type RenameBook,
   type SaveSetupStep,
+  type UpdateTopics,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -59,6 +63,35 @@ export class BooksController {
     @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
   ): Promise<BookStory> {
     return this.books.getStory(userId, id, locale);
+  }
+
+  @Get(':id/topics')
+  getTopics(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
+  ): Promise<BookTopics> {
+    return this.books.getTopics(userId, id, locale);
+  }
+
+  @Put(':id/topics')
+  updateTopics(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(UpdateTopicsSchema)) input: UpdateTopics,
+    @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
+  ): Promise<BookTopics> {
+    return this.books.updateTopics(userId, id, input, locale);
+  }
+
+  @Post(':id/topics/:topic/question')
+  @HttpCode(204)
+  swapQuestion(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('topic') topic: string,
+  ): Promise<void> {
+    return this.books.swapQuestion(userId, id, topic);
   }
 
   @Get(':id/memories')

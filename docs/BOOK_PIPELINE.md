@@ -202,6 +202,9 @@ de fleste hovedspørgsmål i kataloget:
   ikke, og et emne uden svar tæller som 0 efter 7 dage.
 - Tallene er pr. skabelon, emne og livsfase. Der er ingen oversigt i admin
   endnu.
+- Bytter brugeren spørgsmål ("Et andet spørgsmål"), overskrives valget, og
+  svarene tæller for den nye formulering. At nogen byttede væk, tæller ikke
+  som et signal endnu.
 Banken bruges til AI-interviewets opfølgende spørgsmål (#14), og indtil emner
 kan kobles direkte, kobles hvert emne til den nærmeste kategori.
 

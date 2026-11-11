@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TopicKeysSchema, TopicModeSchema } from './setup';
 
 /** Hvor langt et emne i interviewet er (designet "Din historie"). */
 export const TopicStatusSchema = z.enum(['todo', 'active', 'done']);
@@ -19,8 +20,43 @@ export const BookStorySchema = z.object({
       question: z.string().nullable(),
       prompts: z.array(z.string()),
       status: TopicStatusSchema,
+      // Emnet kan springes over: emnerne kan rettes, det har intet svar, og
+      // bogen har flere end det mindste antal emner.
+      skippable: z.boolean(),
+      // Hovedspørgsmålet kan byttes til en anden formulering, så længe emnet
+      // ikke har svar.
+      swappable: z.boolean(),
     }),
   ),
   answerCount: z.number().int().min(0),
+  // Bogens emner kan rettes: skabelonen har et katalog, og bogen er i interviewet.
+  editable: z.boolean(),
 });
 export type BookStory = z.infer<typeof BookStorySchema>;
+
+/**
+ * Emnekataloget for en bog, til opsætningen og "Ret emner". `question` er en
+ * smagsprøve på emnets hovedspørgsmål. Et emne med svar (`answered`) kan ikke
+ * fravælges, så intet svar forsvinder. `mode` er null, før emnerne er valgt.
+ */
+export const BookTopicsSchema = z.object({
+  mode: TopicModeSchema.nullable(),
+  min: z.number().int().min(1),
+  max: z.number().int().min(1),
+  editable: z.boolean(),
+  topics: z.array(
+    z.object({
+      key: z.string(),
+      title: z.string(),
+      question: z.string(),
+      selected: z.boolean(),
+      suggested: z.boolean(),
+      answered: z.boolean(),
+    }),
+  ),
+});
+export type BookTopics = z.infer<typeof BookTopicsSchema>;
+
+/** Bogens emner efter opsætningen, fra "Ret emner" eller "Spring emnet over". */
+export const UpdateTopicsSchema = z.object({ topics: TopicKeysSchema });
+export type UpdateTopics = z.infer<typeof UpdateTopicsSchema>;

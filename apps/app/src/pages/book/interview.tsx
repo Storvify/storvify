@@ -4,6 +4,8 @@ import {
   useSaveAudioAnswer,
   useSaveTextAnswer,
   useStartFacts,
+  useSwapQuestion,
+  useUpdateTopics,
 } from '@storvify/api-client';
 import { MAX_ANSWER_SECONDS, type BookStory } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
@@ -18,7 +20,15 @@ import {
 } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FLOW_WIDTH } from '../../components/book/flow';
-import { CheckIcon, HelpIcon, KeyboardIcon, MicIcon, XIcon } from '../../components/icons';
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  HelpIcon,
+  KeyboardIcon,
+  MicIcon,
+  RetryIcon,
+  XIcon,
+} from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { RecordingCard } from '../../components/recording/recording-card';
 import { useI18n } from '../../i18n/i18n';
@@ -74,7 +84,7 @@ function InterviewScreen({
   topics: BookStory['topics'];
   answerCount: number;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
   // Fra "Dine svar" åbnes et bestemt emne (?topic=), ellers det første uden svar.
   const fromParam = topics.findIndex((topic) => topic.key === params.get('topic'));
@@ -93,6 +103,8 @@ function InterviewScreen({
   // Kladdens del gemmes i baggrunden, mens man fortsætter, så den har sin egen
   // tilstand og ikke nulstilles, når man går videre.
   const saveDraftPart = useSaveAudioAnswer(id);
+  const skip = useUpdateTopics(id, locale);
+  const swap = useSwapQuestion(id);
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
 
@@ -186,6 +198,14 @@ function InterviewScreen({
       audio: saved.blob,
     });
   }
+  // Emnet fjernes fra bogen. Listen bliver kortere, så samme plads viser
+  // næste emne.
+  function skipTopic() {
+    if (!topic) return;
+    reset();
+    setMode('voice');
+    skip.mutate({ topics: topics.filter((item) => item !== topic).map((item) => item.key) });
+  }
   function switchMode(next: Mode) {
     reset();
     setMode(next);
@@ -249,6 +269,40 @@ function InterviewScreen({
                   ))}
                 </ul>
               </section>
+            )}
+
+            {/* Man bestemmer selv retningen: et andet spørgsmål eller et andet
+                emne, så længe man ikke er i gang med at svare. */}
+            {recording === 'idle' && !text && (topic.swappable || topic.skippable) && (
+              <div className="mt-8 flex flex-wrap gap-2 lg:mt-10">
+                {topic.swappable && (
+                  <button
+                    type="button"
+                    onClick={() => swap.mutate(topic.key)}
+                    disabled={swap.isPending || skip.isPending}
+                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                  >
+                    <RetryIcon className="size-4" />
+                    {t('interview.swap')}
+                  </button>
+                )}
+                {topic.skippable && (
+                  <button
+                    type="button"
+                    onClick={skipTopic}
+                    disabled={swap.isPending || skip.isPending}
+                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                  >
+                    <ChevronRightIcon className="size-4" />
+                    {t('interview.skip')}
+                  </button>
+                )}
+              </div>
+            )}
+            {(swap.isError || skip.isError) && (
+              <div role="alert" className="alert alert-error alert-soft mt-4 text-[15px]">
+                {t('flow.error')}
+              </div>
             )}
           </section>
         ) : (

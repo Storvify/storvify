@@ -99,3 +99,86 @@ describe('ledende spørgsmål efter alder', () => {
     expect(await opener(await newBook())).toContain('tænker du oftest tilbage på');
   });
 });
+
+describe('bogens emner', () => {
+  const born = (birthDate: string) =>
+    db.update(schema.profiles).set({ birthDate }).where(eq(schema.profiles.id, OWNER_ID));
+  const keys = async (bookId: string) =>
+    (await service.getStory(OWNER_ID, bookId)).topics.map((t) => t.key);
+  const answer = async (bookId: string, topicKey: string) => {
+    const [session] = await db
+      .insert(schema.interviewSessions)
+      .values({ bookId })
+      .onConflictDoUpdate({ target: schema.interviewSessions.bookId, set: { bookId } })
+      .returning();
+    await db
+      .insert(schema.interviewMessages)
+      .values({ sessionId: session!.id, topicKey, content: 'Svar' });
+  };
+  const custom = (topics: string[]) => ({
+    step: 'topics' as const,
+    answers: { mode: 'custom' as const, topics },
+  });
+
+  it('emnerne vælges i opsætningen, men ikke i bøger fra før kataloget', async () => {
+    const book = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    expect(book.setupStep).toBe('topics');
+
+    const old = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await db.update(schema.books).set({ templateVersion: 1 }).where(eq(schema.books.id, old.id));
+    expect((await service.get(OWNER_ID, old.id)).setupStep).toBeNull();
+  });
+
+  it('"Hjælp mig på vej" vælger emner, der passer til alderen', async () => {
+    const suggested = async () => {
+      const { id } = await service.create(OWNER_ID, { templateId: 'life-story' });
+      await service.saveSetupStep(OWNER_ID, id, {
+        step: 'topics',
+        answers: { mode: 'suggested', topics: ['core'] },
+      });
+      return keys(id);
+    };
+    await born('2001-01-01');
+    expect(await suggested()).not.toContain('parenthood');
+    await born('1970-01-01');
+    expect(await suggested()).toContain('parenthood');
+  });
+
+  it('bogen har de valgte emner i katalogets rækkefølge, inden for grænserne', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await expect(service.saveSetupStep(OWNER_ID, id, custom(['love', 'core']))).rejects.toThrow();
+
+    const book = await service.saveSetupStep(OWNER_ID, id, custom(['today', 'love', 'core']));
+    expect(book.setupStep).toBeNull();
+    expect(await keys(id)).toEqual(['core', 'love', 'today']);
+    expect(book.topics.total).toBe(3);
+  });
+
+  it('et emne med svar kan ikke fravælges, et uden svar kan', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'work', 'today']));
+    await answer(id, 'core');
+
+    await expect(
+      service.updateTopics(OWNER_ID, id, { topics: ['love', 'work', 'today'] }),
+    ).rejects.toThrow();
+    await service.updateTopics(OWNER_ID, id, { topics: ['core', 'work', 'today'] });
+    expect(await keys(id)).toEqual(['core', 'work', 'today']);
+  });
+
+  it('et andet spørgsmål bliver stående, indtil emnet har svar', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today']));
+    const question = async () =>
+      (await service.getStory(OWNER_ID, id)).topics.find((t) => t.key === 'love')!.question;
+
+    const first = await question();
+    await service.swapQuestion(OWNER_ID, id, 'love');
+    const second = await question();
+    expect(second).not.toBe(first);
+    expect(await question()).toBe(second);
+
+    await answer(id, 'love');
+    await expect(service.swapQuestion(OWNER_ID, id, 'love')).rejects.toThrow();
+  });
+});
