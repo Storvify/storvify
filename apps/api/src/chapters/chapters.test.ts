@@ -1,0 +1,130 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { PGlite } from '@electric-sql/pglite';
+import * as schema from '@storvify/db';
+import { bookChapters, bookWritings, chapterRequests, type Db } from '@storvify/db';
+import type { Queue } from 'bullmq';
+import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/pglite';
+import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BooksService } from '../books/books.service';
+import { ChaptersService } from './chapters.service';
+
+// Ønsker om ændringer i gennemlæsningen (#17) mod en rigtig Postgres i
+// processen, som books.test.ts. Køen er en attrap: AI-delen kører i workeren.
+
+const OWNER_ID = '00000000-0000-4000-8000-000000000001';
+const OTHER_ID = '00000000-0000-4000-8000-000000000002';
+
+let db: Db;
+let service: ChaptersService;
+let bookId: string;
+let chapterId: string;
+
+beforeEach(async () => {
+  const client = new PGlite();
+  await client.exec(`
+    create schema auth;
+    create table auth.users (id uuid primary key, email text);
+    create role authenticated;
+    create function auth.uid() returns uuid language sql as 'select null::uuid';
+    insert into auth.users values ('${OWNER_ID}', 'ejer@example.com'), ('${OTHER_ID}', 'anden@example.com');
+  `);
+  const statements = await generateMigration(
+    generateDrizzleJson({}),
+    generateDrizzleJson(schema, undefined, undefined, 'snake_case'),
+  );
+  for (const statement of statements) await client.exec(statement);
+  await client.exec(`insert into profiles (id) values ('${OWNER_ID}'), ('${OTHER_ID}')`);
+  db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
+
+  const books = new BooksService(db, {} as Queue);
+  service = new ChaptersService(db, books, { add: vi.fn() } as unknown as Queue);
+  bookId = (await books.create(OWNER_ID, { templateId: 'life-story' })).id;
+  await db.insert(bookWritings).values({ bookId, status: 'written' });
+  const [chapter] = await db
+    .insert(bookChapters)
+    .values({
+      bookId,
+      index: 0,
+      title: 'Bageriet',
+      content: [
+        { id: 'p1', text: 'Vi flyttede til Vejle i 1964.', factIds: [] },
+        { id: 'p2', text: 'Bageriet lå på hjørnet, og der duftede altid af brød.', factIds: [] },
+      ],
+      wordCount: 15,
+      promptVersion: 'test',
+    })
+    .returning({ id: bookChapters.id });
+  chapterId = chapter!.id;
+});
+
+// Som workeren efterlader et ønske, når Opus har et forslag til p2.
+async function propose(requestId: string) {
+  await db
+    .update(chapterRequests)
+    .set({
+      status: 'proposed',
+      action: 'shorten',
+      paragraphs: [{ id: 'p2', text: 'Bageriet lå på hjørnet.', factIds: [] }],
+    })
+    .where(eq(chapterRequests.id, requestId));
+}
+
+const chapterRow = async () =>
+  (await db.select().from(bookChapters).where(eq(bookChapters.id, chapterId)))[0]!;
+
+describe('ønsker om ændringer', () => {
+  it('en bruger kan ikke bede om ændringer i en anden brugers bog', async () => {
+    await expect(
+      service.createRequest(OTHER_ID, bookId, 0, { wish: 'Gør det kortere' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('et kapitel har højst ét åbent ønske ad gangen', async () => {
+    await service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere' });
+    await expect(
+      service.createRequest(OWNER_ID, bookId, 0, { wish: 'Og mere om bageren' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('et låst kapitel kan ikke ændres', async () => {
+    await db.update(bookChapters).set({ lockedAt: new Date() }).where(eq(bookChapters.id, chapterId));
+    await expect(
+      service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('et forslag kan ikke beholdes, når kapitlet er ændret siden', async () => {
+    const request = await service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere' });
+    await propose(request.id);
+    await db.update(bookChapters).set({ version: 2 }).where(eq(bookChapters.id, chapterId));
+
+    await expect(service.keep(OWNER_ID, bookId, request.id)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    const chapter = await chapterRow();
+    expect(chapter.content[1]!.text).toBe('Bageriet lå på hjørnet, og der duftede altid af brød.');
+    const text = await service.get(OWNER_ID, bookId);
+    expect(text.chapters[0]!.request?.status).toBe('discarded');
+  });
+
+  it('Behold skriver forslaget ind og lader de andre afsnit være', async () => {
+    const request = await service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere' });
+    await propose(request.id);
+
+    const text = await service.keep(OWNER_ID, bookId, request.id);
+
+    expect(text.chapters[0]!.paragraphs).toEqual([
+      { id: 'p1', text: 'Vi flyttede til Vejle i 1964.' },
+      { id: 'p2', text: 'Bageriet lå på hjørnet.' },
+    ]);
+    expect(text.chapters[0]!.request?.status).toBe('kept');
+    expect((await chapterRow()).version).toBe(2);
+  });
+
+  it('bogen kan ikke godkendes, mens et ønske er åbent', async () => {
+    await service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere' });
+    await expect(service.approve(OWNER_ID, bookId)).rejects.toBeInstanceOf(ConflictException);
+  });
+});
