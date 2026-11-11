@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isProfileComplete, UpdateProfileSchema, type Profile } from './profile';
+import { isProfileComplete, lifeStage, UpdateProfileSchema, type Profile } from './profile';
 
 const profile: Profile = {
   id: '00000000-0000-4000-8000-000000000000',
@@ -21,5 +21,15 @@ describe('vilkår på velkomsten', () => {
   it('en profil uden accepterede vilkår sender brugeren til velkomsten', () => {
     expect(isProfileComplete({ ...profile, termsAccepted: false })).toBe(false);
     expect(isProfileComplete(profile)).toBe(true);
+  });
+});
+
+describe('livsfase', () => {
+  it('skifter på 30- og 65-årsdagen', () => {
+    const today = new Date('2026-11-11T12:00:00Z');
+    expect(lifeStage('1996-11-12', today)).toBe('young');
+    expect(lifeStage('1996-11-11', today)).toBe('middle');
+    expect(lifeStage('1961-11-12', today)).toBe('middle');
+    expect(lifeStage('1961-11-11', today)).toBe('senior');
   });
 });

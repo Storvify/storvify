@@ -174,7 +174,15 @@ Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
 længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
 
 De ledende spørgsmål, interviewet viser under hvert emne, kommer ikke fra
-banken. De står fast på emnet i skabelonen (`prompts`, dansk og engelsk).
+banken. De står på emnet i skabelonen (`prompts`, dansk og engelsk).
+
+En ledetråd kan have flere formuleringer, hver med de **livsfaser**, den passer
+til. Livsfasen kommer fra fødselsdagen på profilen (`lifeStage` i
+`packages/shared/src/profile.ts`): under 30 år, 30-64 år og fra 65 år. Så bliver
+kun de ældste spurgt om deres oldebarn, og yngre får "Hvad arbejder du med" i
+nutid. Api'en vælger formuleringen i `getStory`, og appen får bare teksten.
+Alderen er brugerens egen, så det passer kun, så længe bogen handler om
+fortælleren selv.
 Banken bruges til AI-interviewets opfølgende spørgsmål (#14), og indtil emner
 kan kobles direkte, kobles hvert emne til den nærmeste kategori.
 

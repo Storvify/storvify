@@ -20,7 +20,7 @@ import {
   storyBibles,
   type Db,
 } from '@storvify/db';
-import { getLatestTemplate, getTemplate } from '@storvify/prompts';
+import { getLatestTemplate, getTemplate, type PromptOption } from '@storvify/prompts';
 import {
   BookSetupSchema,
   bookProgress,
@@ -30,12 +30,14 @@ import {
   storyMethod,
   memoryMinutes,
   FREE_TALK_MINIMUM_MINUTES,
+  lifeStage,
   SETUP_STEPS,
   type Book,
   type BookMemories,
   type BookSetup,
   type BookStory,
   type CreateBook,
+  type LifeStage,
   type Locale,
   type RenameBook,
   type SaveSetupStep,
@@ -128,6 +130,10 @@ const hasAccess = (userId: string) =>
     isNull(bookAccess.archivedAt),
     isNull(books.deletedAt),
   );
+
+// De formuleringer af en ledetråd, der passer til livsfasen.
+const fitting = (options: PromptOption[], stage: LifeStage) =>
+  options.filter((option) => !option.stages || option.stages.includes(stage));
 
 @Injectable()
 export class BooksService {
@@ -306,6 +312,15 @@ export class BooksService {
     return BookSetupSchema.parse(Object.fromEntries(rows.map((r) => [r.step, r.answers])));
   }
 
+  // Uden fødselsdag (profilen er ikke udfyldt endnu) bruges den midterste fase.
+  private async lifeStage(userId: string): Promise<LifeStage> {
+    const [profile] = await this.db
+      .select({ birthDate: profiles.birthDate })
+      .from(profiles)
+      .where(eq(profiles.id, userId));
+    return profile?.birthDate ? lifeStage(profile.birthDate) : 'middle';
+  }
+
   /**
    * Oversigten "Din historie": emnerne fra bogens skabelon. Titler og ledende
    * spørgsmål er på appens sprog, når det sendes med, ellers på bogens.
@@ -314,11 +329,17 @@ export class BooksService {
     const book = await this.get(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
     const answers = (await this.answerRows([id])).get(id)?.answers ?? new Map();
+    const stage = await this.lifeStage(userId);
     return {
       topics: template.chapters.map((chapter) => ({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
-        prompts: chapter.prompts[locale ?? book.locale],
+        prompts: chapter.prompts.map(
+          (prompt) =>
+            (Array.isArray(prompt) ? fitting(prompt, stage)[0]!.text : prompt)[
+              locale ?? book.locale
+            ],
+        ),
         status: answers.has(chapter.key) ? 'done' : 'todo',
       })),
       answerCount: [...answers.values()].reduce((sum, n) => sum + n, 0),

@@ -8,66 +8,105 @@ export const lifeStoryV1: BookTemplate = {
     {
       key: 'childhood',
       title: { da: 'Barndom', en: 'Childhood' },
-      prompts: {
-        da: [
-          'Hvor voksede du op, og hvordan så der ud?',
-          'Hvem var de vigtigste mennesker omkring dig?',
-          'Hvilket minde kan du stadig se tydeligt for dig?',
-        ],
-        en: [
-          'Where did you grow up, and what was it like?',
-          'Who were the most important people around you?',
-          'Which memory can you still see clearly?',
-        ],
-      },
+      prompts: [
+        {
+          da: 'Hvor voksede du op, og hvordan så der ud?',
+          en: 'Where did you grow up, and what was it like?',
+        },
+        {
+          da: 'Hvem var de vigtigste mennesker omkring dig?',
+          en: 'Who were the most important people around you?',
+        },
+        {
+          da: 'Hvilket minde kan du stadig se tydeligt for dig?',
+          en: 'Which memory can you still see clearly?',
+        },
+      ],
     },
     {
       key: 'youth',
       title: { da: 'Ungdom', en: 'Youth' },
-      prompts: {
-        da: [
-          'Hvad fyldte mest, da du var teenager?',
-          'Hvem var dine venner, og hvad lavede I?',
-          'Hvornår flyttede du hjemmefra, og hvordan var det?',
-        ],
-        en: [
-          'What mattered most to you as a teenager?',
-          'Who were your friends, and what did you do together?',
-          'When did you leave home, and what was it like?',
-        ],
-      },
+      prompts: [
+        {
+          da: 'Hvad fyldte mest, da du var teenager?',
+          en: 'What mattered most to you as a teenager?',
+        },
+        {
+          da: 'Hvem var dine venner, og hvad lavede I?',
+          en: 'Who were your friends, and what did you do together?',
+        },
+        {
+          da: 'Hvornår flyttede du hjemmefra, og hvordan var det?',
+          en: 'When did you leave home, and what was it like?',
+        },
+      ],
     },
     {
       key: 'adulthood',
       title: { da: 'Voksenliv', en: 'Adulthood' },
-      prompts: {
-        da: [
-          'Hvad arbejdede du med, og hvordan endte du der?',
-          'Hvem delte du livet med?',
-          'Hvilken beslutning ændrede mest for dig?',
+      prompts: [
+        // Nutid til dem, der står midt i det, datid til de ældste.
+        [
+          {
+            key: 'work-now',
+            stages: ['young', 'middle'],
+            text: {
+              da: 'Hvad arbejder du med, og hvordan endte du der?',
+              en: 'What do you work with, and how did you end up there?',
+            },
+          },
+          {
+            key: 'work-then',
+            stages: ['senior'],
+            text: {
+              da: 'Hvad arbejdede du med, og hvordan endte du der?',
+              en: 'What did you work with, and how did you end up there?',
+            },
+          },
         ],
-        en: [
-          'What did you work with, and how did you end up there?',
-          'Who did you share your life with?',
-          'Which decision changed the most for you?',
+        [
+          {
+            key: 'partner-now',
+            stages: ['young', 'middle'],
+            text: { da: 'Hvem deler du livet med?', en: 'Who do you share your life with?' },
+          },
+          {
+            key: 'partner-then',
+            stages: ['senior'],
+            text: { da: 'Hvem delte du livet med?', en: 'Who did you share your life with?' },
+          },
         ],
-      },
+        {
+          da: 'Hvilken beslutning ændrede mest for dig?',
+          en: 'Which decision changed the most for you?',
+        },
+      ],
     },
     {
       key: 'reflections',
       title: { da: 'Refleksioner', en: 'Reflections' },
-      prompts: {
-        da: [
-          'Hvad er du mest stolt af?',
-          'Hvad ville du sige til dig selv som ung?',
-          'Hvad har livet lært dig?',
+      prompts: [
+        { da: 'Hvad er du mest stolt af?', en: 'What are you most proud of?' },
+        [
+          {
+            key: 'self-child',
+            stages: ['young'],
+            text: {
+              da: 'Hvad ville du sige til dig selv som barn?',
+              en: 'What would you tell yourself as a child?',
+            },
+          },
+          {
+            key: 'self-young',
+            stages: ['middle', 'senior'],
+            text: {
+              da: 'Hvad ville du sige til dig selv som ung?',
+              en: 'What would you tell your younger self?',
+            },
+          },
         ],
-        en: [
-          'What are you most proud of?',
-          'What would you tell your younger self?',
-          'What has life taught you?',
-        ],
-      },
+        { da: 'Hvad har livet lært dig?', en: 'What has life taught you?' },
+      ],
     },
   ],
 };
