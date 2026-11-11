@@ -70,7 +70,7 @@ export function GiftCard({ recipientName, message, fromName, code, state, qr, si
   const { t } = useI18n();
   const redeemed = state === 'redeemed';
   return (
-    <div className={`@container w-full ${WIDTH[size]} ${className ?? ''}`}>
+    <div className={`@container w-full text-left ${WIDTH[size]} ${className ?? ''}`}>
       <div
         className={`relative flex aspect-[16/10] w-full flex-col justify-between overflow-hidden rounded-[4cqw] px-[5.6cqw] py-[5.3cqw] ${redeemed ? 'opacity-60' : ''}`}
         style={{ background: GIFT_PLUM, color: GIFT_CREME }}

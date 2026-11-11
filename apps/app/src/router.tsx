@@ -5,7 +5,7 @@ import { Case } from './pages/support/case';
 import { Contact } from './pages/support/contact';
 import { Feedback } from './pages/support/feedback';
 import { GiftBuy } from './pages/gifts/gift-buy';
-import { GiftCertificate } from './pages/gifts/gift-certificate';
+import { GiftDetail } from './pages/gifts/gift-detail';
 import { GiftRedeem } from './pages/gifts/gift-redeem';
 import { Gifts } from './pages/gifts/gifts';
 import { Help } from './pages/support/help';
@@ -39,7 +39,6 @@ const routes: RouteObject[] = [
     element: <RequireProfile />,
     children: [
       { path: '/books/create', element: <BookSetupFlow /> },
-      { path: '/gifts/:id', element: <GiftCertificate /> },
       { path: '/books/:id', element: <BookEntry /> },
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },
@@ -63,6 +62,7 @@ const routes: RouteObject[] = [
               { index: true, element: <Library /> },
               { path: '/gifts', element: <Gifts /> },
               { path: '/gifts/new', element: <GiftBuy /> },
+              { path: '/gifts/:id', element: <GiftDetail /> },
               { path: '/help', element: <Help /> },
               { path: '/help/cases/:number', element: <Case /> },
               { path: '/contact', element: <Contact /> },
