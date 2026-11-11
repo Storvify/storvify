@@ -1,10 +1,26 @@
 import {
+  ChapterRequestActionSchema,
+  ChapterRequestStatusSchema,
+  OPEN_REQUEST_STATUSES,
   WritingStatusSchema,
+  type ChapterRequestAction,
+  type ChapterRequestStatus,
   type ChapterIssue,
   type Paragraph,
   type WritingStatus,
 } from '@storvify/shared';
-import { check, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
 
@@ -53,4 +69,42 @@ export const bookChapters = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [unique('book_chapters_book_index_unique').on(t.bookId, t.index)],
+).enableRLS();
+
+/**
+ * Et ønske om en ændring i ét kapitel under gennemlæsningen (#17). Jev vælger
+ * handling og afsnit, Opus omskriver dem, og forslaget (paragraphs, kun de
+ * ændrede afsnit) venter på Behold eller Fortryd. base_version er kapitlets
+ * version, da ønsket blev sendt, så et forældet forslag ikke kan beholdes.
+ * Lyden fra et indtalt ønske slettes, når den er transskriberet. Højst ét
+ * åbent ønske pr. kapitel.
+ */
+export const chapterRequests = pgTable(
+  'chapter_requests',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    chapterId: uuid()
+      .notNull()
+      .references(() => bookChapters.id, { onDelete: 'cascade' }),
+    input: text().$type<'text' | 'audio'>().notNull(),
+    wish: text(),
+    audioPath: text(),
+    audioDurationMs: integer(),
+    status: text().$type<ChapterRequestStatus>().notNull().default('pending'),
+    action: text().$type<ChapterRequestAction>(),
+    paragraphs: jsonb().$type<Paragraph[]>(),
+    issues: jsonb().$type<ChapterIssue[]>().notNull().default([]),
+    baseVersion: integer().notNull(),
+    error: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('chapter_requests_input_check', oneOf('input', ['text', 'audio'])),
+    check('chapter_requests_status_check', oneOf('status', ChapterRequestStatusSchema.options)),
+    check('chapter_requests_action_check', oneOf('action', ChapterRequestActionSchema.options)),
+    uniqueIndex('chapter_requests_open_unique')
+      .on(t.chapterId)
+      .where(sql.raw(`status in (${OPEN_REQUEST_STATUSES.map((s) => `'${s}'`).join(', ')})`)),
+  ],
 ).enableRLS();
