@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, type RouteObject } from 'react-router';
 import { AppLayout } from './routes/app-layout';
 import { BookPage } from './routes/book-page';
 import { Case } from './routes/case';
@@ -85,5 +85,16 @@ const routes: RouteObject[] = [
   { path: '*', element: <Navigate to="/" replace /> },
 ];
 
+// En ny side starter altid øverst, også når man kom fra bunden af den forrige
+// (fx via menuen på telefonen). Tilbage-knappen finder stedet, man var.
+function Root() {
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
+
 // Fejlsiden øverst fanger alt, der ikke står i layoutet, også login og bogens trin.
-export const router = createBrowserRouter([{ errorElement: <RouteError />, children: routes }]);
+export const router = createBrowserRouter([{ element: <Root />, errorElement: <RouteError />, children: routes }]);
