@@ -1,23 +1,29 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
 import { giftCards, type Db } from '@storvify/db';
-import { giftToday, QUEUES, type Locale } from '@storvify/shared';
-import type { Queue } from 'bullmq';
+import { giftToday, isGiftSendTime, QUEUES } from '@storvify/shared';
+import { createClient } from '@supabase/supabase-js';
+import type { Job, Queue } from 'bullmq';
 import { and, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
-import da from '../mail/i18n/da.json';
-import en from '../mail/i18n/en.json';
 import { sendMail } from '../mail/mail';
+import { giftCopyMail, giftMail, giftThanksMail } from './gift-mail';
 
 const SEND_DUE_GIFTS = 'send-due-gifts';
-const MESSAGES: Record<Locale, Record<string, string>> = { da, en };
+// Lægges af api'en, når en gave indløses første gang.
+const GIFT_REDEEMED = 'gift-redeemed';
+
+const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 
 /**
- * Sender betalte gavebeviser til modtageren, når den valgte dato (dansk tid)
- * er nået (docs/DOMAIN.md, "Gavekort"). Kører hvert 5. minut, så en gave til
- * i dag kommer kort efter betalingen. En mail, der fejler, prøves igen næste
- * gang. En gave, der er indløst før datoen, sendes ikke.
+ * Gavekortenes mails (docs/DOMAIN.md, "Gavekort"). Hvert 5. minut sendes
+ * betalte gaver, der skal på mail, når den valgte dato (dansk tid) er nået og
+ * klokken er 8. En mail, der fejler, prøves igen næste gang. En gave, der er
+ * indløst før datoen, sendes ikke, og en print-gave sendes aldrig. Køberen
+ * får en kopi, hvis køberen bad om det, og en tak-mail, når gaven indløses.
  */
 @Processor(QUEUES.gifts)
 export class GiftsProcessor extends WorkerHost implements OnModuleInit {
@@ -34,7 +40,13 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
     await this.queue.upsertJobScheduler(SEND_DUE_GIFTS, { every: 5 * 60 * 1000 });
   }
 
-  async process(): Promise<void> {
+  async process(job: Job<{ giftId?: string }>): Promise<void> {
+    if (job.name === GIFT_REDEEMED && job.data.giftId) return this.thank(job.data.giftId);
+    if (job.name === SEND_DUE_GIFTS) return this.sendDue();
+  }
+
+  private async sendDue(): Promise<void> {
+    if (!isGiftSendTime()) return;
     const due = await this.db
       .select()
       .from(giftCards)
@@ -43,27 +55,37 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
           isNotNull(giftCards.paidAt),
           isNull(giftCards.sentAt),
           isNull(giftCards.redeemedAt),
+          eq(giftCards.delivery, 'email'),
           lte(giftCards.deliverOn, giftToday()),
         ),
       );
     for (const gift of due) {
-      const messages = MESSAGES[gift.locale];
-      const fill = (key: string) =>
-        (messages[key] ?? '')
-          .replaceAll('{from}', gift.fromName)
-          .replaceAll('{recipient}', gift.recipientName)
-          .replaceAll('{code}', gift.code)
-          .replaceAll('{url}', `${ENV.APP_URL}/gift/${gift.code}`);
-      // Køberens hilsen står under indledningen, kun hvis der er en.
-      const note = gift.message ? `\n\n${fill('gift.message')}\n${gift.message}` : '';
-      const sent = await sendMail({
-        to: gift.recipientEmail,
-        subject: fill('gift.subject'),
-        text: fill('gift.text').replace('{message}', note),
-      });
+      if (!gift.recipientEmail) continue;
+      const sent = await sendMail({ to: gift.recipientEmail, ...giftMail(gift, ENV.APP_URL) });
       if (!sent) continue;
       await this.db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.id, gift.id));
       this.logger.log(`Sent gift card ${gift.id}`);
+      if (gift.copyToBuyer && gift.purchaserId) {
+        const email = await this.buyerEmail(gift.purchaserId);
+        // Kopien er en ekstra; går den galt, er gaven stadig sendt.
+        if (email) await sendMail({ to: email, ...giftCopyMail(gift, ENV.APP_URL) });
+      }
     }
+  }
+
+  private async thank(giftId: string): Promise<void> {
+    const [gift] = await this.db.select().from(giftCards).where(eq(giftCards.id, giftId));
+    if (!gift?.purchaserId) return;
+    const email = await this.buyerEmail(gift.purchaserId);
+    if (email) await sendMail({ to: email, ...giftThanksMail(gift, ENV.APP_URL) });
+  }
+
+  private async buyerEmail(userId: string): Promise<string | null> {
+    const { data, error } = await supabase.auth.admin.getUserById(userId);
+    if (!data.user?.email) {
+      this.logger.error(`No email for user ${userId}: ${error?.message ?? 'no email'}`);
+      return null;
+    }
+    return data.user.email;
   }
 }
