@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
+import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { replyAddress, type InboundMail } from '@storvify/shared';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -55,7 +55,7 @@ beforeEach(async () => {
     insert into auth.users values ('${USER_ID}', 'Kunde@Example.com'), ('${STAFF_ID}', 'os@storvify.com');
   `);
   // Tabellerne laves fra Drizzle-skemaet med samme casing som createDb.
-  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages };
+  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages, supportAttachments };
   const statements = await generateMigration(
     generateDrizzleJson({}),
     generateDrizzleJson(tables, undefined, undefined, 'snake_case'),
