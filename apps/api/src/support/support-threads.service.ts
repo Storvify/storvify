@@ -41,11 +41,12 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 // Tråde om en feedback hører til Feedback og vises aldrig under Henvendelser.
 const notFeedback = ne(supportThreads.origin, 'feedback');
 
-// Status udledes af tidsstemplerne: besvaret vinder over læst.
+// Status udledes af tidsstemplerne: lukket vinder over besvaret, der vinder over læst.
+const open = isNull(supportThreads.closedAt);
 const statusWhere: Record<ContactStatus, SQL | undefined> = {
-  new: and(isNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
-  read: and(isNotNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
-  handled: isNotNull(supportThreads.handledAt),
+  new: and(open, isNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
+  read: and(open, isNotNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
+  handled: and(open, isNotNull(supportThreads.handledAt)),
   closed: isNotNull(supportThreads.closedAt),
 };
 
@@ -247,6 +248,8 @@ export class SupportThreadsService {
       .update(supportThreads)
       .set({
         lastMessageAt: sql`now()`,
+        // En ny besked åbner en lukket sag igen.
+        closedAt: null,
         ...(messageId ? { readAt: sql`coalesce(${supportThreads.readAt}, now())`, handledAt: sql`now()` } : {}),
       })
       .where(eq(supportThreads.id, thread.id));

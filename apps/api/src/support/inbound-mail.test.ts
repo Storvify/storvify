@@ -114,6 +114,13 @@ describe('indgående mail', () => {
     expect(after!.readAt).toBeNull();
   });
 
+  it('kundens svar på mail genåbner en lukket sag', async () => {
+    const { thread } = await answeredThread();
+    await threads.update(thread.id, { closed: true });
+    await inbound.receive(mail({ to: replyAddress(thread.replyToken) }));
+    expect((await threads.detail(thread.id)).closedAt).toBeNull();
+  });
+
   it('den samme mail to gange gemmes kun én gang', async () => {
     const once = mail();
     expect(await inbound.receive(once)).toBe('new');

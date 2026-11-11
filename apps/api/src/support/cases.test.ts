@@ -248,3 +248,35 @@ describe('mails med link til sagen', () => {
     expect((await cases.list(ANNA)).map((c) => c.number)).toEqual([created.number]);
   });
 });
+
+describe('luk og genåbn', () => {
+  it('en lukket sag vises under Lukket og tæller ikke som ny', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    expect(await threads.newCount()).toBe(1);
+    await threads.update(id, { handled: true });
+    await threads.update(id, { closed: true });
+    expect((await threads.list({ status: 'handled', offset: 0 })).items).toEqual([]);
+
+    expect(await threads.newCount()).toBe(0);
+    expect((await threads.list({ status: 'new', offset: 0 })).items).toEqual([]);
+    expect((await threads.list({ status: 'closed', offset: 0 })).items.map((t) => t.id)).toEqual([id]);
+    await threads.update(id, { closed: false });
+    expect((await threads.list({ status: 'closed', offset: 0 })).items).toEqual([]);
+  });
+
+  it('kundens svar i appen genåbner en lukket sag', async () => {
+    const created = await cases.create(ANNA, request);
+    await threads.update(await threadId(created.number), { closed: true });
+    const detail = await cases.reply(ANNA, created.number, { body: 'Igen', attachmentIds: [] });
+    expect(detail.status).toBe('waiting');
+  });
+
+  it('vores svar i en lukket sag genåbner den', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    await threads.update(id, { closed: true });
+    const admin = await threads.reply(id, STAFF, { subject: 'Re', body: 'En ting mere' });
+    expect(admin.closedAt).toBeNull();
+  });
+});

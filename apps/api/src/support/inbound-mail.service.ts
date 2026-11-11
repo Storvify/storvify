@@ -47,11 +47,12 @@ export class InboundMailService {
           .returning({ id: supportMessages.id });
         // En anden levering af samme mail nåede først. Rul en evt. ny tråd tilbage.
         if (!inserted) throw new Duplicate();
-        // Et nyt svar fra kunden gør tråden ny igen i admin. Hører tråden til
+        // Et nyt svar fra kunden gør tråden ny igen i admin og åbner en lukket
+        // sag igen. Hører tråden til
         // en feedback, vises den kun på Feedback, så feedbacken bliver ulæst.
         const [thread] = await tx
           .update(supportThreads)
-          .set({ lastMessageAt: sql`now()`, readAt: null, handledAt: null })
+          .set({ lastMessageAt: sql`now()`, readAt: null, handledAt: null, closedAt: null })
           .where(eq(supportThreads.id, threadId))
           .returning({ feedbackId: supportThreads.feedbackId });
         if (thread?.feedbackId) {
