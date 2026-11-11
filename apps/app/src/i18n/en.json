@@ -216,6 +216,7 @@
   "bookType.free.title": "Tell it freely",
   "bookType.free.text": "Tell a memory whenever it comes to mind",
   "book.toOverview": "To the book's overview",
+  "book.toBook": "To the book",
   "story.greeting": "Hi {name}",
   "story.title": "Your story",
   "story.topics": "{done} of {total} topics",

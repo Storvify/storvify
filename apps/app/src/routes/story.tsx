@@ -36,7 +36,8 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
   // Fortæl frit har ingen emner; mens der fortælles, hører bogen til sine minder.
-  if (book.setupStep || book.progress.stage === 'memories') {
+  // En færdig bog viser ikke sin konstruktion igen.
+  if (book.setupStep || book.progress.stage === 'memories' || book.progress.stage === 'ready') {
     return <Navigate to={`/books/${id}`} replace />;
   }
 

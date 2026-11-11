@@ -13,9 +13,15 @@ export const FLOW_WIDTH = 'max-w-5xl';
 
 export function FlowPage({ book, children }: { book: Book; children: ReactNode }) {
   const { t } = useI18n();
+  // En færdig bog har intet overblik over konstruktionen; vejen tilbage er bogen.
+  const ready = book.progress.stage === 'ready';
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to={bookOverviewPath(book)} label={t('book.toOverview')} width={FLOW_WIDTH} />
+      <FlowBackBar
+        to={ready ? `/books/${book.id}/read` : bookOverviewPath(book)}
+        label={t(ready ? 'book.toBook' : 'book.toOverview')}
+        width={FLOW_WIDTH}
+      />
       <main className={`mx-auto flex w-full flex-1 ${FLOW_WIDTH} flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10`}>
         <p className="sv-eyebrow">{book.title}</p>
         {children}

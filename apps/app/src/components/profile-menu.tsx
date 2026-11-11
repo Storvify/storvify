@@ -73,9 +73,9 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="profilmenu"
-        className={`flex size-11 cursor-pointer items-center justify-center rounded-full bg-secondary text-15 font-bold text-secondary-content ring-primary ring-offset-2 ring-offset-base-100 hover:ring-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-12 md:text-base ${open ? 'ring-2' : ''}`}
+        className={`flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-13 font-bold text-secondary-content ring-primary ring-offset-2 ring-offset-base-100 hover:ring-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-10 md:text-sm ${open ? 'ring-2' : ''}`}
       >
-        {name ? initials(name) : <UserIcon className="size-5" />}
+        {name ? initials(name) : <UserIcon className="size-4" />}
       </button>
       {!open && (
         <span

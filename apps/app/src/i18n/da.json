@@ -216,6 +216,7 @@
   "bookType.free.title": "Fortæl frit",
   "bookType.free.text": "Fortæl et minde, når du kommer i tanke om det",
   "book.toOverview": "Til bogens overblik",
+  "book.toBook": "Til bogen",
   "story.greeting": "Hej {name}",
   "story.title": "Din historie",
   "story.topics": "{done} af {total} emner",

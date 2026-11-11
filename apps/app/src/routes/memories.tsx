@@ -23,7 +23,8 @@ export function Memories() {
 
   if (isPending || memories.isPending) return null;
   if (error || memories.error) return <Navigate to="/" replace />;
-  if (!book.flow.includes('memories') || book.setupStep) {
+  // En færdig bog viser ikke sin konstruktion igen.
+  if (!book.flow.includes('memories') || book.setupStep || book.progress.stage === 'ready') {
     return <Navigate to={`/books/${id}`} replace />;
   }
   return <MemoriesScreen id={id} data={memories.data} />;

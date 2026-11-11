@@ -32,8 +32,9 @@ export function Interview() {
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
-  // Fortæl frit har ingen emner; den bog hører til sine minder.
-  if (book.setupStep || book.flow.includes('memories')) {
+  // Fortæl frit har ingen emner; den bog hører til sine minder. En færdig bog
+  // viser ikke sin konstruktion igen.
+  if (book.setupStep || book.flow.includes('memories') || book.progress.stage === 'ready') {
     return <Navigate to={`/books/${id}`} replace />;
   }
   return (
