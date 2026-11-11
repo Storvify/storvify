@@ -47,10 +47,11 @@ export const CreateGiftSchema = z
     recipientName: z.string().trim().min(1).max(80),
     fromName: z.string().trim().min(1).max(80),
     message: z.string().trim().max(GIFT_MESSAGE_MAX).nullable(),
-    delivery: GiftDeliverySchema,
+    // Defaults, så app-versioner fra før levering og kopi stadig kan købe.
+    delivery: GiftDeliverySchema.default('email'),
     recipientEmail: z.email().trim().toLowerCase().nullable(),
     deliverOn: z.iso.date(),
-    copyToBuyer: z.boolean(),
+    copyToBuyer: z.boolean().default(false),
   })
   .superRefine((gift, ctx) => {
     if (gift.delivery === 'email' && !gift.recipientEmail) {

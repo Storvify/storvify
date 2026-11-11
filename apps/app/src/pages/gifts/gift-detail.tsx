@@ -19,8 +19,11 @@ export function GiftDetail() {
   const [params] = useSearchParams();
   const paid = params.get('paid') === '1';
   const { t } = useI18n();
-  const { data } = useGifts({ pollUntilPaid: paid ? id : undefined });
-  // Hvor mange gange listen er hentet; siden tegnes igen ved hver hentning.
+  // dataUpdatedAt skifter ved hver hentning, så siden tegnes igen, selv når
+  // listen er uændret, og tælleren nedenfor følger med.
+  const { data, dataUpdatedAt } = useGifts({ pollUntilPaid: paid ? id : undefined });
+  void dataUpdatedAt;
+  // Hvor mange gange listen er hentet.
   const fetches = useQueryClient().getQueryState(queryKeys.gifts.all)?.dataUpdateCount ?? 0;
   const gift = data?.gifts.find((g) => g.id === id);
 

@@ -5,12 +5,16 @@ import { GiftCard } from '../../components/gifts/gift-card';
 import { ArrowLeftIcon } from '../../components/icons';
 import { fieldClass, labelClass } from '../../components/support/support-page';
 import { useI18n } from '../../i18n/i18n';
+import { useSession } from '../../lib/use-session';
+import { Page } from './gift-redeem';
 
 // Skriv koden fra gavekortet (designet "Gavekort - indløsning", Indløs 2).
 // Koden læses uanset store og små bogstaver, mellemrum og bindestreger, og
-// siden fra QR-koden tager over derfra.
+// siden fra QR-koden tager over derfra. Kræver ikke login: storvify.com/indlos
+// lander her, også for modtagere uden konto.
 export function GiftCode() {
   const { t } = useI18n();
+  const session = useSession();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -26,12 +30,15 @@ export function GiftCode() {
     navigate(`/gift/${parsed.data}`);
   };
 
+  if (session === undefined) return null;
   return (
-    <div className="mx-auto flex w-full max-w-[560px] flex-col gap-8">
-      <Link to="/gifts" className="btn btn-ghost h-11 gap-2 self-start px-3 text-base font-bold">
-        <ArrowLeftIcon className="size-5" />
-        {t('nav.gifts')}
-      </Link>
+    <Page signedIn={!!session}>
+      {session && (
+        <Link to="/gifts" className="btn btn-ghost h-11 gap-2 self-start px-3 text-base font-bold">
+          <ArrowLeftIcon className="size-5" />
+          {t('nav.gifts')}
+        </Link>
+      )}
       <div className="flex flex-col gap-2">
         <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('giftCode.title')}</h1>
         <p className="sv-muted text-19">{t('giftCode.lead')}</p>
@@ -73,6 +80,6 @@ export function GiftCode() {
           {t('giftCode.submit')}
         </button>
       </form>
-    </div>
+    </Page>
   );
 }

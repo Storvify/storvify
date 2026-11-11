@@ -33,7 +33,8 @@ export function GiftRedeem() {
   return <SignedIn code={parsed.data} />;
 }
 
-function Page({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
+/** Siderne for modtageren, der kan åbnes uden login: logo og evt. "Log ind". */
+export function Page({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
   const { t } = useI18n();
   return (
     <div className="flex min-h-dvh flex-col">

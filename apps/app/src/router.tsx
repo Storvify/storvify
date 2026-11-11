@@ -36,6 +36,7 @@ const routes: RouteObject[] = [
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
+  { path: '/gifts/redeem', element: <GiftCode /> },
   { path: '/welcome', element: <Welcome /> },
   {
     element: <RequireProfile />,
@@ -65,7 +66,6 @@ const routes: RouteObject[] = [
               { index: true, element: <Library /> },
               { path: '/gifts', element: <Gifts /> },
               { path: '/gifts/new', element: <GiftBuy /> },
-              { path: '/gifts/redeem', element: <GiftCode /> },
               { path: '/gifts/:id', element: <GiftDetail /> },
               { path: '/help', element: <Help /> },
               { path: '/help/cases/:number', element: <Case /> },

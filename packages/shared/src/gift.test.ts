@@ -31,3 +31,12 @@ describe('gavekodens format og gyldighed', () => {
     expect(CreateGiftSchema.safeParse({ ...base, delivery: 'print', recipientEmail: null }).success).toBe(true);
   });
 });
+
+describe('gamle app-versioner', () => {
+  it('kan stadig købe en gave på mail uden de nye felter', () => {
+    const old = { recipientName: 'Karen', recipientEmail: 'k@example.com', fromName: 'Mette', message: null, deliverOn: '2026-12-24' };
+    const parsed = CreateGiftSchema.parse(old);
+    expect(parsed.delivery).toBe('email');
+    expect(parsed.copyToBuyer).toBe(false);
+  });
+});

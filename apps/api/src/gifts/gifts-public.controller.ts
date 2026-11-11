@@ -5,10 +5,14 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { GiftsService } from './gifts.service';
 
 /**
- * Klientens IP til rate-limit. Traefik lægger den adresse, den ser, sidst i
- * x-forwarded-for; de første værdier kan klienten selv skrive.
+ * Klientens IP til rate-limit. api.storvify.com ligger bag Cloudflare, som
+ * sætter cf-connecting-ip til den besøgendes adresse. Ellers lægger Traefik
+ * den adresse, den ser, sidst i x-forwarded-for; de første værdier kan
+ * klienten selv skrive.
  */
-function clientIp(req: Request): string {
+export function clientIp(req: Request): string {
+  const cloudflare = req.headers['cf-connecting-ip'];
+  if (typeof cloudflare === 'string' && cloudflare) return cloudflare;
   const header = req.headers['x-forwarded-for'];
   const last = (Array.isArray(header) ? header.join(',') : header)?.split(',').at(-1)?.trim();
   return last || req.socket.remoteAddress || 'unknown';
