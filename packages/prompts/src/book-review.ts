@@ -124,3 +124,44 @@ export const bookReadEnV1: PromptDefinition<ReadVars> = {
     'reason. If the book is fine, the list is empty.',
   render: ({ book }) => `# The book\n\n${book}`,
 };
+
+// Gennemlæsning og lås: brugerens ønske om en ændring i ét kapitel. Jev har
+// valgt handlingen og afsnittene; Opus omskriver kun dem.
+type RequestVars = { brief: string; chapter: string; action: string; wish: string; targets: string };
+
+const ACTIONS_DA: Record<string, string> = {
+  shorten: 'forkort',
+  expand: 'uddyb',
+  tone: 'ret tonen',
+  facts: 'ret fakta',
+};
+
+export const chapterRequestDaV1: PromptDefinition<RequestVars> = {
+  id: 'chapter-request',
+  version: 1,
+  locale: 'da',
+  system:
+    'Du ændrer et kapitel i en personlig bog, fordi fortælleren har bedt om det. Bogen er i ' +
+    'jeg-form med fortællerens egen stemme. Skriv kun de afsnit om, der står under "Skriv ' +
+    'disse afsnit om", og gør det, ønsket beder om. Brug kun det, der står i fakta, svarene og ' +
+    'ønsket: ønsket er fortællerens egne ord og vinder over fakta, hvor de siger noget ' +
+    'forskelligt. Opfind intet. Behold afsnittenes rækkefølge og id. Angiv for hvert afsnit ' +
+    'de fakta, det bygger på (fx F3).',
+  render: ({ brief, chapter, action, wish, targets }) =>
+    `# Skrivebrief\n\n${brief}\n\n# Kapitlet\n\n${chapter}\n\n# Ønsket (${ACTIONS_DA[action] ?? action})\n\n${wish}\n\n# Skriv disse afsnit om\n\n${targets}`,
+};
+
+export const chapterRequestEnV1: PromptDefinition<RequestVars> = {
+  id: 'chapter-request',
+  version: 1,
+  locale: 'en',
+  system:
+    'You change a chapter of a personal book because the narrator asked for it. The book is ' +
+    "in the first person with the narrator's own voice. Only rewrite the paragraphs under " +
+    '"Rewrite these paragraphs", and do what the request asks. Only use what is in the ' +
+    "facts, the answers and the request: the request is the narrator's own words and wins " +
+    'over the facts where they differ. Invent nothing. Keep the order and id of the ' +
+    'paragraphs. For each paragraph, list the facts it builds on (e.g. F3).',
+  render: ({ brief, chapter, action, wish, targets }) =>
+    `# Writing brief\n\n${brief}\n\n# The chapter\n\n${chapter}\n\n# The request (${action})\n\n${wish}\n\n# Rewrite these paragraphs\n\n${targets}`,
+};

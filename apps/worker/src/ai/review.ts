@@ -1,5 +1,5 @@
 import { getPrompt } from '@storvify/prompts';
-import type { ChapterIssue, Locale, Paragraph } from '@storvify/shared';
+import type { ChapterIssue, ChapterRequestAction, Locale, Paragraph } from '@storvify/shared';
 import { z } from 'zod';
 import { checkClaims, SUPPORTED } from './jev';
 import {
@@ -44,6 +44,8 @@ export async function factCheck(
     paragraphs: Paragraph[];
     facts: LabelledFact[];
     answers: Answer[];
+    // Kilder ud over fakta og svar, fx brugerens ønske om en ændring.
+    extra?: { label: string; text: string }[];
   },
 ): Promise<ChapterIssue[]> {
   const checked = input.paragraphs.filter((p) => p.factIds.length > 0);
@@ -71,6 +73,7 @@ export async function factCheck(
       sources: [
         { label: 'facts', text: renderFacts(facts) },
         ...answers.map((a) => ({ label: a.label, text: a.content })),
+        ...(input.extra ?? []),
       ],
     };
   });
@@ -192,6 +195,58 @@ export async function reviseParagraphs(
     ],
   });
   return applyRevisions(input.paragraphs, output.paragraphs, input.facts, new Set(problems.keys()));
+}
+
+/**
+ * Gennemlæsning og lås: Opus omskriver de afsnit, Jev har valgt ud fra
+ * brugerens ønske. Returnerer hele kapitlet med de omskrevne afsnit sat ind;
+ * andre afsnit og nye id'er fra modellen kasseres.
+ */
+export async function rewriteForRequest(
+  hooks: AiHooks,
+  input: {
+    locale: Locale;
+    context: string;
+    brief: Brief;
+    paragraphs: Paragraph[];
+    action: ChapterRequestAction;
+    wish: string;
+    targets: string[];
+    facts: LabelledFact[];
+  },
+): Promise<Paragraph[]> {
+  const prompt = getPrompt('chapter-request', input.locale);
+  const targets = new Set(input.targets);
+  const { output } = await parse(hooks, 'chapter_request_rewrite', RevisedSchema, {
+    maxTokens: 16000,
+    system: prompt.system,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: input.context, cache_control: { type: 'ephemeral' } },
+          {
+            type: 'text',
+            text: prompt.render({
+              brief: JSON.stringify({
+                voice: input.brief.voice,
+                phrases: input.brief.phrases,
+                tone: input.brief.tone,
+              }),
+              chapter: renderParagraphs(input.paragraphs),
+              action: input.action,
+              wish: input.wish,
+              targets: input.paragraphs
+                .filter((p) => targets.has(p.id))
+                .map((p) => `[${p.id}]`)
+                .join('\n'),
+            }),
+          },
+        ],
+      },
+    ],
+  });
+  return applyRevisions(input.paragraphs, output.paragraphs, input.facts, targets);
 }
 
 /** Skifter de rettede afsnit ud. Kun afsnit, der fandtes og måtte rettes, tæller. */

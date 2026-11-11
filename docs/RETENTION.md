@@ -44,6 +44,8 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Skrivebrief | `book_writings.brief` | Bruges kun under skrivningen | Plan: ryddes ved lås | Nej |
 | Kapitler | `book_chapters` | Så længe bogen findes | Cascade | Ja |
 | Fund fra tjek | `book_chapters.issues` | Til fejlene er rettet og kvalitetskøen har set dem | Plan: ryddes ved lås | Nej |
+| Ønsker om ændringer | `chapter_requests` (ønsket som tekst, forslaget og fundene) | Så længe bogen findes. Ønsket er kilde for de afsnit, der blev beholdt | Cascade med kapitlet og bogen | Ja |
+| Lyd fra ønsker | Storage `audio`, `chapter_requests.audio_path` | Til den er transskriberet, senest 7 dage | Jobbet sletter den lige efter transskription. Retention-jobbet rydder hele bucket'en efter 7 dage | Ja |
 | Pris pr. kald | `ai_usage` | Så længe bogen findes. Indeholder intet indhold | Cascade | Ja |
 | Smagsprøvens lyd | Bucket `book-audio`, `audio_tracks` (lyd og tider pr. ord) | Så længe bogen findes | Rækkerne via cascade. Filerne af retention-jobbet, før bogen purges | Ja |
 | Køb | `orders` (Stripes session-id, beløb, valuta, betalt-tidspunkt), `books.paid_at` | Så længe bogen findes. Kortdata og kvitteringer ligger hos Stripe | Cascade med bogen og kontoen. Afklares: bogføringslovens 5 år gælder Stripes data, ikke rækken | Ja |

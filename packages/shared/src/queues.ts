@@ -15,6 +15,8 @@ export const QUEUES = {
   retention: 'retention',
   // Gavebeviser, der skal sendes til modtageren på den valgte dato (docs/DOMAIN.md, "Gavekort").
   gifts: 'gifts',
+  // Ønsker om ændringer i et kapitel under gennemlæsningen (#17).
+  chapterRequests: 'chapter-requests',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -45,3 +47,8 @@ export const DraftOutlineJobSchema = z.object({
   bookId: z.uuid(),
 });
 export type DraftOutlineJob = z.infer<typeof DraftOutlineJobSchema>;
+
+export const ChapterRequestJobSchema = z.object({
+  requestId: z.uuid(),
+});
+export type ChapterRequestJob = z.infer<typeof ChapterRequestJobSchema>;

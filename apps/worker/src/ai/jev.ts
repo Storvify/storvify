@@ -1,4 +1,5 @@
-import { noul, TypeSafeClient } from '@typesafe-ai/sdk';
+import type { ChapterRequestAction } from '@storvify/shared';
+import { choice, noul, TypeSafeClient } from '@typesafe-ai/sdk';
 import { ENV } from 'varlock/env';
 import type { AiHooks } from './steps';
 
@@ -63,4 +64,62 @@ export async function checkClaims(
     for (const i of indexes) result[i] = response.answers[`c${i}`]!.noul;
   }
   return result;
+}
+
+/** Under denne sandsynlighed gætter vi ikke på, hvad et ønske betyder. */
+export const ROUTE_THRESHOLD = 0.7;
+
+/**
+ * Hvad et ønske om en ændring handler om, og hvilke afsnit det rører
+ * (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"). Ét kald: et valg for
+ * handlingen og ja/nej pr. afsnit. null, når Jev er for usikker på handlingen,
+ * eller intet afsnit tydeligt skal ændres.
+ */
+export async function routeRequest(
+  hooks: AiHooks,
+  input: { narrator: string; wish: string; paragraphs: { id: string; text: string }[] },
+): Promise<{ action: ChapterRequestAction; paragraphIds: string[] } | null> {
+  await hooks.before();
+  const questions = {
+    action: choice('Hvad beder `wish` om at få ændret i `chapter`?', {
+      shorten: 'Gøre teksten kortere eller fjerne noget.',
+      expand: 'Uddybe, fortælle mere om noget eller tilføje detaljer.',
+      tone: 'Ændre tonen, stilen eller ordvalget uden at ændre, hvad der skete.',
+      facts: 'Rette noget, der er forkert: et navn, et årstal, et sted eller hvad der skete.',
+    }),
+    ...Object.fromEntries(
+      input.paragraphs.map((p) => [
+        `p_${p.id}`,
+        noul(
+          `Skal afsnittet med id "${p.id}" i \`chapter\` ændres for at opfylde \`wish\`?`,
+          {
+            true: 'Ønsket handler om dette afsnit, eller om hele kapitlet.',
+            false: 'Ønsket handler om noget andet end dette afsnit.',
+          },
+        ),
+      ]),
+    ),
+  };
+  const response = await client.systemOne({
+    state: { narrator: input.narrator, wish: input.wish, chapter: input.paragraphs },
+    questions,
+  });
+  const inputTokens = response.usage.input_tokens ?? 0;
+  await hooks.after('chapter_request_route', {
+    model: response.model,
+    inputTokens,
+    outputTokens: response.usage.output_tokens ?? 0,
+    cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+  });
+
+  const answers = response.answers as Record<string, { noul: number }> & {
+    action: (typeof response.answers)['action'];
+  };
+  const action = answers.action;
+  if (action.probabilities[action.choice] < ROUTE_THRESHOLD) return null;
+  const paragraphIds = input.paragraphs
+    .filter((p) => answers[`p_${p.id}`]!.noul > ROUTE_THRESHOLD)
+    .map((p) => p.id);
+  if (paragraphIds.length === 0) return null;
+  return { action: action.choice, paragraphIds };
 }

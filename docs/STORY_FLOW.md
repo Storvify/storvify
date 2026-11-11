@@ -72,7 +72,11 @@ login / opret konto
   "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
   `locked_at` på alle kapitler), og bogen går til trinnet `voice`. Rejsen på
   storyflowet viser knappen "Læs bogen" ved gennemlæsningen. "Bed om en
-  ændring" fra designet er ikke bygget.
+  ændring" nederst på kapitlet åbner et felt, hvor brugeren fortæller eller
+  skriver sit ønske (#17, `docs/BOOK_PIPELINE.md`). Mens AI'en arbejder, står
+  "Vi skriver kapitlet om", og siden spørger igen hvert 3. sekund. Forslaget
+  vises i teksten med de ændrede afsnit markeret, og "Behold ændringen" eller
+  "Fortryd" afgør det. "Godkend bogen" er slået fra, mens et ønske er åbent.
 - **`/books/:id/voice`** er trinnet `voice` (designet "Skal bogen læses op
   med din stemme?", D5). Storyflowet har knappen "Begynd oplæsning" fast i
   bunden, ligesom under interviewet. Siden har et mørkt kort med en stemmebølge,

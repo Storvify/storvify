@@ -7,10 +7,7 @@ import type { Job } from 'bullmq';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
-
-const MODEL = 'scribe_v2';
-// USD pr. time lyd (elevenlabs.io/pricing/api), til ai_usage.
-const PRICE_PER_HOUR = 0.22;
+import { SCRIBE_MODEL, scribeCost, transcribe } from './scribe';
 
 /**
  * Transskriberer ét lydsvar med ElevenLabs Scribe og gemmer teksten uændret i
@@ -54,39 +51,24 @@ export class TranscriptionProcessor extends WorkerHost {
     const { data: audio, error } = await this.audio.download(message.audioPath);
     if (error) throw error;
 
-    const form = new FormData();
-    form.append('model_id', MODEL);
-    // Bogens sprog, så korte svar ikke gættes som fx norsk.
-    form.append('language_code', message.language);
-    form.append('tag_audio_events', 'false');
-    form.append('file', audio, message.audioPath.split('/').pop());
-    const response = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
-      method: 'POST',
-      headers: { 'xi-api-key': ENV.ELEVENLABS_API_KEY },
-      body: form,
-    });
-    if (!response.ok) {
-      throw new Error(`Scribe failed with ${response.status}: ${await response.text()}`);
-    }
-    const { text } = (await response.json()) as { text: string };
+    const text = await transcribe(audio, message.audioPath.split('/').pop()!, message.language);
 
     // Kun hvis content stadig er tom, så et job der kører to gange ikke
     // overskriver noget.
     const updated = await this.db
       .update(interviewMessages)
-      .set({ content: text.trim() })
+      .set({ content: text })
       .where(and(eq(interviewMessages.id, messageId), isNull(interviewMessages.content)))
       .returning({ id: interviewMessages.id });
     if (updated.length === 0) return;
 
-    const hours = (message.audioDurationMs ?? 0) / 3_600_000;
     await this.db.insert(aiUsage).values({
       bookId: message.bookId,
       step: 'transcription',
-      model: MODEL,
+      model: SCRIBE_MODEL,
       inputTokens: 0,
       outputTokens: 0,
-      cost: (hours * PRICE_PER_HOUR).toFixed(6),
+      cost: scribeCost(message.audioDurationMs),
     });
     this.logger.log(`Transcribed answer ${messageId}`);
   }

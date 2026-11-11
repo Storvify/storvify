@@ -1,8 +1,14 @@
 import { useApproveChapters, useBook, useBookChapters } from '@storvify/api-client';
-import { pageCount, type Book, type BookChapters } from '@storvify/shared';
+import {
+  OPEN_REQUEST_STATUSES,
+  pageCount,
+  type Book,
+  type BookChapters,
+} from '@storvify/shared';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../components/auth-shell';
+import { ChapterRequestPanel } from '../components/chapter-request';
 import { FLOW_BUTTON, FLOW_WIDTH, FlowBackBar, FlowFooter, FlowPage } from '../components/flow';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
@@ -60,6 +66,12 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
   const readCount = chapters.filter((chapter) => read.has(chapter.index)).length;
   const pages = chapters.reduce((sum, chapter) => sum + pageCount(chapter.wordCount), 0);
   const readLabel = t('review.readCount', { read: readCount, total: chapters.length });
+  // Et ønske, der er i gang eller venter på Behold/Fortryd, skal afgøres før låsen.
+  const openRequest = chapters.some(
+    (chapter) =>
+      chapter.request &&
+      (OPEN_REQUEST_STATUSES as readonly string[]).includes(chapter.request.status),
+  );
 
   return (
     <>
@@ -123,7 +135,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
 
       {!locked && (
         <FlowFooter
-          note={t('review.lockNote')}
+          note={t(openRequest ? 'review.requestOpen' : 'review.lockNote')}
           error={approve.isError && <FormError>{t('review.approveError')}</FormError>}
         >
           <button
@@ -131,7 +143,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
             onClick={() =>
               approve.mutate(undefined, { onSuccess: () => navigate(`/books/${book.id}`) })
             }
-            disabled={approve.isPending}
+            disabled={approve.isPending || openRequest}
             className={FLOW_BUTTON}
           >
             {approve.isPending && <span className="loading loading-spinner loading-sm" />}
@@ -162,6 +174,11 @@ export function ReviewChapter() {
   if (error || chapters.error) return <Navigate to="/" replace />;
   if (!chapter) return <Navigate to={`/books/${id}/review`} replace />;
   const total = chapters.data.chapters.length;
+  const proposal = new Map(
+    chapter.request?.status === 'proposed'
+      ? chapter.request.paragraphs.map((p) => [p.id, p.text])
+      : [],
+  );
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -175,10 +192,25 @@ export function ReviewChapter() {
         <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{chapter.title}</h1>
         {/* Teksten holder en læsevenlig linjelængde inde i den fælles bredde. */}
         <div className="mt-8 flex max-w-3xl flex-col gap-5 text-[19px] leading-[1.7] lg:text-[21px]">
-          {chapter.paragraphs.map((paragraph) => (
-            <p key={paragraph.id}>{paragraph.text}</p>
-          ))}
+          {chapter.paragraphs.map((paragraph) => {
+            // Et forslag vises i teksten, fremhævet, til brugeren beholder eller fortryder det.
+            const proposed = proposal.get(paragraph.id);
+            return proposed === undefined ? (
+              <p key={paragraph.id}>{paragraph.text}</p>
+            ) : (
+              <p
+                key={paragraph.id}
+                className="-mx-3 rounded-2xl border-l-4 border-primary bg-base-200 px-3 py-2"
+              >
+                <span className="sr-only">{t('request.changed')} </span>
+                {proposed}
+              </p>
+            );
+          })}
         </div>
+        {!chapters.data.locked && (
+          <ChapterRequestPanel bookId={id} index={chapter.index} request={chapter.request} />
+        )}
         <nav
           aria-label={t('review.chapterNav')}
           className="mt-12 flex flex-col gap-3 border-t border-base-300 pt-6 sm:flex-row sm:justify-between"
