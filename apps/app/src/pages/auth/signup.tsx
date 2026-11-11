@@ -1,10 +1,14 @@
+import { usePublicGift } from '@storvify/api-client';
+import { formatGiftCode } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthShell } from '../../components/auth/auth-shell';
 import { FormError } from '../../components/ui/form-error';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../../components/auth/verify-code';
+import { GiftIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
+import { getPendingGift } from '../../lib/pending-gift';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 
@@ -20,6 +24,9 @@ export function Signup() {
   const [email, setEmail] = usePendingEmail(SIGNUP_EMAIL_KEY);
   const location = useLocation();
   const [typedEmail, setTypedEmail] = useState((location.state as { email?: string } | null)?.email ?? '');
+  // Kommer brugeren fra en gave (designet Indløs 4), vises gaven over formularen.
+  const [giftCode] = useState(getPendingGift);
+  const gift = usePublicGift(giftCode);
 
   if (session === undefined) return null;
   if (session) return <Navigate to="/" replace />;
@@ -62,8 +69,22 @@ export function Signup() {
         </>
       }
     >
-      <h1 className="sv-display text-3xl sm:text-4xl lg:text-3xl 2xl:text-4xl">{t('signup.title')}</h1>
-      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('signup.lead')}</p>
+      <h1 className="sv-display text-3xl sm:text-4xl lg:text-3xl 2xl:text-4xl">
+        {t(giftCode ? 'giftRedeem.signupTitle' : 'signup.title')}
+      </h1>
+      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t(giftCode ? 'giftRedeem.signupLead' : 'signup.lead')}</p>
+      {giftCode && gift.data && (
+        <div className="mt-5 flex items-center gap-3 rounded-box bg-base-200 px-4 py-3">
+          <GiftIcon className="size-6 shrink-0 text-primary" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-bold">{t('giftRedeem.signupGift', { from: gift.data.fromName })}</span>
+            <span className="sv-muted font-mono text-15 tracking-[0.14em]">{formatGiftCode(giftCode)}</span>
+          </div>
+          {gift.data.state === 'open' && (
+            <span className="rounded-full bg-accent px-3 py-0.5 text-13 font-medium text-accent-content">{t('giftRedeem.valid')}</span>
+          )}
+        </div>
+      )}
 
       <div className="mt-6 sm:mt-8">
         <ProviderButtons

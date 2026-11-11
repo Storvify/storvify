@@ -1,106 +1,210 @@
-import { ApiError, useGiftPreview, useRedeemGift } from '@storvify/api-client';
+import { ApiError, useGiftPreview, usePublicGift, useRedeemGift } from '@storvify/api-client';
 import { GiftCodeSchema } from '@storvify/shared';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AuthShell } from '../../components/auth/auth-shell';
+import logo from '../../assets/logo.png';
+import { GiftCard } from '../../components/gifts/gift-card';
+import { CheckIcon, GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
-import { GiftIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
+import { formatDay } from '../../lib/format-day';
 import { setPendingGift } from '../../lib/pending-gift';
 import { useSession } from '../../lib/use-session';
 
-// Indløsning af et gavebevis (docs/DOMAIN.md, "Gavekort"). Linket i mailen og
-// storvify.dk/g/{kode} lander her. Uden login gemmes koden, så en ny bruger
-// kommer tilbage hertil efter konto og profil (RequireProfile). Indløst gør
-// den modtagerens næste nye bog betalt.
+interface ShownGift {
+  recipientName: string;
+  fromName: string;
+  message: string | null;
+}
+
+// Indløsning af et gavekort (designet "Gavekort - indløsning", Indløs 3 og 5;
+// docs/DOMAIN.md, "Gavekort"). QR-koden, mailen og /gifts/redeem lander her.
+// Uden login vises gaven fra det offentlige opslag, og koden gemmes, så en ny
+// bruger kommer tilbage hertil efter konto og profil (RequireProfile). Med
+// login indløses den direkte, og modtagerens næste nye bog er betalt.
 export function GiftRedeem() {
   const { t } = useI18n();
   const session = useSession();
   const parsed = GiftCodeSchema.safeParse(useParams().code);
 
-  if (!parsed.success) return <GiftShell title={t('giftRedeem.invalid')} />;
+  if (!parsed.success) return <Notice title={t('giftRedeem.invalid')} signedIn={!!session} />;
   if (session === undefined) return null;
   if (!session) return <SignedOut code={parsed.data} />;
   return <SignedIn code={parsed.data} />;
 }
 
-function GiftShell({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
+function Page({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
+  const { t } = useI18n();
   return (
-    <AuthShell
-      intro={
-        <>
-          <GiftIcon className="size-10 text-primary" />
-          <h1 className="sv-display mt-4 text-[34px] leading-tight sm:text-5xl">{title}</h1>
-          {lead && <p className="mt-3 text-lg sv-muted lg:text-xl">{lead}</p>}
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">{children}</div>
-    </AuthShell>
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex h-16 items-center justify-between border-b border-base-300 px-4 sm:px-8">
+        <Link to="/" aria-label={t('giftRedeem.home')}>
+          <img src={logo} alt="Storvify" className="h-6 md:h-7" />
+        </Link>
+        {!signedIn && (
+          <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">
+            {t('giftRedeem.signIn')}
+          </Link>
+        )}
+      </header>
+      <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col gap-7 px-4 pt-7 pb-10 sm:px-8 sm:pt-12">{children}</main>
+    </div>
+  );
+}
+
+/** En gave, der ikke kan indløses (ukendt, brugt, udløbet), eller en fejl. */
+function Notice({ title, lead, signedIn }: { title: string; lead?: string; signedIn: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Page signedIn={signedIn}>
+      <GiftIcon className="size-10 text-primary" />
+      <div className="flex flex-col gap-2">
+        <h1 className="sv-display text-34 leading-tight sm:text-5xl">{title}</h1>
+        {lead && <p className="sv-muted text-19">{lead}</p>}
+      </div>
+      <Link to="/" className="btn btn-outline h-14 self-start rounded-full px-7 text-17 font-bold">
+        {t(signedIn ? 'nav.toLibrary' : 'giftRedeem.toFront')}
+      </Link>
+    </Page>
+  );
+}
+
+function errorTitle(error: unknown, t: ReturnType<typeof useI18n>['t']): string {
+  if (error instanceof ApiError && error.status === 429) return t('giftRedeem.tooMany');
+  if (error instanceof ApiError && error.status === 404) return t('giftRedeem.unknown');
+  return t('giftRedeem.error');
+}
+
+/** "En gave til dig": gavekortet, hvad gaven er, og knappen. */
+function Landing({ code, gift, action }: { code: string; gift: ShownGift; action: ReactNode }) {
+  const { t } = useI18n();
+  const steps = [
+    { icon: MicIcon, key: 'tell' },
+    { icon: BookOpenIcon, key: 'gather' },
+    { icon: UsersIcon, key: 'share' },
+  ] as const;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <span className="text-13 font-bold tracking-[0.08em] text-secondary uppercase">{t('giftRedeem.kicker')}</span>
+        <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.title', { recipient: gift.recipientName })}</h1>
+      </div>
+      <GiftCard recipientName={gift.recipientName} message={gift.message} fromName={gift.fromName} code={code} state="active" size="lg" />
+      <p className="text-19">{t('giftRedeem.lead', { from: gift.fromName })}</p>
+      <ol className="flex flex-col gap-4">
+        {steps.map(({ icon: Icon, key }, index) => (
+          <li key={key} className="flex items-start gap-4">
+            <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${index === 0 ? 'bg-accent text-accent-content' : 'bg-base-200'}`}>
+              <Icon className="size-5" />
+            </span>
+            <span className="flex flex-col">
+              <span className="text-17 font-bold">{t(`giftRedeem.${key}`)}</span>
+              <span className="sv-muted text-15">{t(`giftRedeem.${key}Text`)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {action}
+    </>
   );
 }
 
 function SignedOut({ code }: { code: string }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const navigate = useNavigate();
+  const preview = usePublicGift(code);
+  // Koden huskes, så signup eller login kommer tilbage hertil (RequireProfile).
   useEffect(() => setPendingGift(code), [code]);
+
+  if (preview.isPending) return <Page signedIn={false}>{null}</Page>;
+  if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn={false} />;
+  const gift = preview.data;
+  if (gift.state === 'redeemed') return <Notice title={t('giftRedeem.taken')} lead={t('giftRedeem.takenLead')} signedIn={false} />;
+  if (gift.state === 'expired') {
+    return <Notice title={t('giftRedeem.expired')} lead={t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) })} signedIn={false} />;
+  }
+
   return (
-    <GiftShell title={t('giftRedeem.title')} lead={t('giftRedeem.signInLead')}>
-      <Link to="/signup" className="btn btn-primary btn-lg w-full text-lg font-bold">
-        {t('giftRedeem.signUp')}
-      </Link>
-      <Link to="/login" state={{ from: `/gift/${code}` }} className="btn btn-outline btn-lg w-full text-lg">
-        {t('giftRedeem.signIn')}
-      </Link>
-    </GiftShell>
+    <Page signedIn={false}>
+      <Landing
+        code={code}
+        gift={gift}
+        action={
+          <div className="flex flex-col gap-3">
+            <button type="button" onClick={() => navigate('/signup')} className="btn btn-primary h-14 rounded-full text-17 font-bold">
+              {t('giftRedeem.redeem')}
+            </button>
+            <p className="text-center text-base">
+              {t('giftRedeem.haveAccount')}{' '}
+              <Link to="/login" className="link font-bold">
+                {t('giftRedeem.signIn')}
+              </Link>
+            </p>
+          </div>
+        }
+      />
+    </Page>
   );
 }
 
 function SignedIn({ code }: { code: string }) {
-  const { t } = useI18n();
-  const navigate = useNavigate();
+  const { locale, t } = useI18n();
   const preview = useGiftPreview(code);
   const redeem = useRedeemGift(code);
   // Siden er set, så RequireProfile skal ikke sende brugeren hertil igen.
   useEffect(() => setPendingGift(null), []);
 
-  if (preview.isPending) return <GiftShell title={t('giftRedeem.title')} />;
-  if (preview.isError) {
-    const tooMany = preview.error instanceof ApiError && preview.error.status === 429;
-    return <GiftShell title={t(tooMany ? 'giftRedeem.tooMany' : 'giftRedeem.unknown')} />;
-  }
-
+  if (preview.isPending) return <Page signedIn>{null}</Page>;
+  if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn />;
   const gift = preview.data;
-  if (gift.redeemed === 'byOther') return <GiftShell title={t('giftRedeem.taken')} />;
-  if (gift.redeemed === 'byYou') {
-    return (
-      <GiftShell title={t('giftRedeem.done')} lead={t('giftRedeem.doneLead')}>
-        <Link to="/" className="btn btn-primary btn-lg w-full text-lg font-bold">
-          {t('nav.toLibrary')}
-        </Link>
-      </GiftShell>
-    );
+  const expiredLead = t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) });
+  if (gift.redeemed === 'byOther') return <Notice title={t('giftRedeem.taken')} signedIn />;
+  if (gift.redeemed === 'expired') return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
+  if (redeem.error instanceof ApiError && redeem.error.status === 410) {
+    return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
   }
+  if (gift.redeemed === 'byYou') return <Yours code={code} gift={gift} />;
 
   return (
-    <GiftShell
-      title={t('giftRedeem.fromTitle', { from: gift.fromName })}
-      lead={t('giftRedeem.lead', { recipient: gift.recipientName })}
-    >
-      {gift.message && (
-        <blockquote className="whitespace-pre-line rounded-box bg-base-200 px-5 py-4 text-17 italic">
-          {gift.message}
-        </blockquote>
-      )}
-      {redeem.isError && <FormError>{t('giftRedeem.error')}</FormError>}
-      <button
-        type="button"
-        disabled={redeem.isPending}
-        onClick={() => redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') })}
-        className="btn btn-primary btn-lg w-full text-lg font-bold"
-      >
-        {redeem.isPending && <span className="loading loading-spinner loading-sm" />}
-        {t('giftRedeem.redeem')}
-      </button>
-    </GiftShell>
+    <Page signedIn>
+      <Landing
+        code={code}
+        gift={gift}
+        action={
+          <div className="flex flex-col gap-3">
+            {redeem.isError && <FormError>{t('giftRedeem.redeemError')}</FormError>}
+            <button type="button" disabled={redeem.isPending} onClick={() => redeem.mutate()} className="btn btn-primary h-14 rounded-full text-17 font-bold">
+              {redeem.isPending && <span className="loading loading-spinner loading-sm" />}
+              {t('giftRedeem.redeem')}
+            </button>
+          </div>
+        }
+      />
+    </Page>
+  );
+}
+
+/** "Gaven er din": efter indløsningen, og når modtageren åbner linket igen. */
+function Yours({ code, gift }: { code: string; gift: ShownGift }) {
+  const { t } = useI18n();
+  return (
+    <Page signedIn>
+      <span aria-hidden="true" className="flex size-[72px] items-center justify-center rounded-full bg-base-200">
+        <CheckIcon className="size-8 text-primary" />
+      </span>
+      <div className="flex flex-col gap-2">
+        <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.yours', { recipient: gift.recipientName })}</h1>
+        <p className="sv-muted text-19">{t('giftRedeem.yoursLead', { from: gift.fromName })}</p>
+      </div>
+      <GiftCard recipientName={gift.recipientName} message={gift.message} fromName={gift.fromName} code={code} state="redeemed" size="lg" />
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Link to="/books/create" className="btn btn-primary h-14 flex-1 rounded-full text-17 font-bold">
+          {t('giftRedeem.start')}
+        </Link>
+        <Link to="/" className="btn btn-outline h-14 flex-1 rounded-full text-17 font-bold">
+          {t('giftRedeem.library')}
+        </Link>
+      </div>
+    </Page>
   );
 }
