@@ -25,6 +25,28 @@ export const oneChapterV1: BookTemplate = {
             },
           },
           {
+            key: 'asked-again',
+            stages: ['senior'],
+            text: {
+              da: 'Hvad er det, dine børn eller børnebørn altid beder dig fortælle igen?',
+              en: 'What do your children or grandchildren always ask you to tell again?',
+            },
+          },
+          {
+            key: 'told-most',
+            text: {
+              da: 'Hvilken historie har du fortalt flest gange i dit liv?',
+              en: 'Which story have you told the most times in your life?',
+            },
+          },
+          {
+            key: 'think-back',
+            text: {
+              da: 'Hvilken tid i dit liv tænker du oftest tilbage på?',
+              en: 'Which time in your life do you think back on most often?',
+            },
+          },
+          {
             key: 'remembered',
             text: {
               da: 'Hvis kun én historie fra dit liv skulle huskes, hvilken skulle det så være?',

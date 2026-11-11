@@ -183,6 +183,20 @@ kun de ældste spurgt om deres oldebarn, og yngre får "Hvad arbejder du med" i
 nutid. Api'en vælger formuleringen i `getStory`, og appen får bare teksten.
 Alderen er brugerens egen, så det passer kun, så længe bogen handler om
 fortælleren selv.
+
+Passer flere formuleringer til livsfasen, vælger api'en mellem dem og lærer af
+svarene (`choosePrompt` i `packages/shared/src/prompt-choice.ts`). I dag gælder
+det kun åbneren i "Ét kapitel af livet":
+
+- Valget gemmes i `book_prompt_choices`, første gang emnerne hentes, så bogen
+  beholder sin formulering.
+- En formulering, der er vist til færre end 5 bøger i livsfasen, vælges først.
+- Ellers vælges den, hvor der er fortalt længst under emnet pr. bog, og i 20 %
+  af tilfældene en af de andre, så de bliver ved med at blive prøvet.
+- Målet er lydens længde (`audio_duration_ms`) under emnet. Skrevne svar tæller
+  ikke, og et emne uden svar tæller som 0 efter 7 dage.
+- Tallene er pr. skabelon, emne og livsfase. Der er ingen oversigt i admin
+  endnu.
 Banken bruges til AI-interviewets opfølgende spørgsmål (#14), og indtil emner
 kan kobles direkte, kobles hvert emne til den nærmeste kategori.
 

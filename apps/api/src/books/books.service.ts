@@ -11,6 +11,7 @@ import {
   giftCards,
   bookChapters,
   bookOutlines,
+  bookPromptChoices,
   bookWritings,
   books,
   bookSetupSteps,
@@ -24,6 +25,7 @@ import { getLatestTemplate, getTemplate, type PromptOption } from '@storvify/pro
 import {
   BookSetupSchema,
   bookProgress,
+  choosePrompt,
   nextSetupStep,
   QUEUES,
   resolveFlow,
@@ -31,6 +33,7 @@ import {
   memoryMinutes,
   FREE_TALK_MINIMUM_MINUTES,
   lifeStage,
+  PROMPT_UNANSWERED_DAYS,
   SETUP_STEPS,
   type Book,
   type BookMemories,
@@ -43,12 +46,26 @@ import {
   type SaveSetupStep,
   type SetupStep,
   type OutlineStatus,
+  type PromptStats,
   type StoryBibleStatus,
   type WriteBookJob,
   type WritingStatus,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, count, desc, eq, inArray, isNotNull, isNull, max } from 'drizzle-orm';
+import {
+  and,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  max,
+  or,
+  sum,
+} from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
@@ -322,6 +339,73 @@ export class BooksService {
   }
 
   /**
+   * Vælger en formulering til bogen og gemmer valget, så brugeren ser samme
+   * spørgsmål hver gang. Grundlaget er, hvor længe andre bøger med samme
+   * skabelon og livsfase har fortalt under emnet. Et valg tæller med, når
+   * emnet har et svar, eller når det er PROMPT_UNANSWERED_DAYS gammelt.
+   */
+  private async choosePrompt(
+    book: Book,
+    topicKey: string,
+    slot: number,
+    options: PromptOption[],
+    stage: LifeStage,
+  ): Promise<PromptOption> {
+    const cutoff = new Date(Date.now() - PROMPT_UNANSWERED_DAYS * 24 * 60 * 60 * 1000);
+    const rows = await this.db
+      .select({
+        optionKey: bookPromptChoices.optionKey,
+        shown: countDistinct(bookPromptChoices.bookId),
+        durationMs: sum(interviewMessages.audioDurationMs),
+      })
+      .from(bookPromptChoices)
+      .innerJoin(books, eq(books.id, bookPromptChoices.bookId))
+      .leftJoin(interviewSessions, eq(interviewSessions.bookId, bookPromptChoices.bookId))
+      .leftJoin(
+        interviewMessages,
+        and(
+          eq(interviewMessages.sessionId, interviewSessions.id),
+          eq(interviewMessages.topicKey, bookPromptChoices.topicKey),
+        ),
+      )
+      .where(
+        and(
+          eq(books.template, book.templateId),
+          eq(bookPromptChoices.topicKey, topicKey),
+          eq(bookPromptChoices.slot, slot),
+          eq(bookPromptChoices.lifeStage, stage),
+          or(isNotNull(interviewMessages.id), lt(bookPromptChoices.createdAt, cutoff)),
+        ),
+      )
+      .groupBy(bookPromptChoices.optionKey);
+    const stats = new Map<string, PromptStats>(
+      rows.map((r) => [
+        r.optionKey,
+        { shown: r.shown, minutes: Number(r.durationMs ?? 0) / 60_000 },
+      ]),
+    );
+    const option = choosePrompt(options, stats);
+    // To samtidige kald må ikke give hver sin formulering: den første vinder.
+    const [saved] = await this.db
+      .insert(bookPromptChoices)
+      .values({ bookId: book.id, topicKey, slot, optionKey: option.key, lifeStage: stage })
+      .onConflictDoNothing()
+      .returning();
+    if (saved) return option;
+    const [winner] = await this.db
+      .select({ optionKey: bookPromptChoices.optionKey })
+      .from(bookPromptChoices)
+      .where(
+        and(
+          eq(bookPromptChoices.bookId, book.id),
+          eq(bookPromptChoices.topicKey, topicKey),
+          eq(bookPromptChoices.slot, slot),
+        ),
+      );
+    return options.find((o) => o.key === winner?.optionKey) ?? option;
+  }
+
+  /**
    * Oversigten "Din historie": emnerne fra bogens skabelon. Titler og ledende
    * spørgsmål er på appens sprog, når det sendes med, ellers på bogens.
    */
@@ -330,18 +414,36 @@ export class BooksService {
     const template = getTemplate(book.templateId, book.templateVersion);
     const answers = (await this.answerRows([id])).get(id)?.answers ?? new Map();
     const stage = await this.lifeStage(userId);
-    return {
-      topics: template.chapters.map((chapter) => ({
+    const chosen = await this.db
+      .select()
+      .from(bookPromptChoices)
+      .where(eq(bookPromptChoices.bookId, id));
+    const topics: BookStory['topics'] = [];
+    for (const chapter of template.chapters) {
+      const prompts: string[] = [];
+      for (const [slot, prompt] of chapter.prompts.entries()) {
+        if (!Array.isArray(prompt)) {
+          prompts.push(prompt[locale ?? book.locale]);
+          continue;
+        }
+        const options = fitting(prompt, stage);
+        const stored = chosen.find((c) => c.topicKey === chapter.key && c.slot === slot);
+        const option =
+          options.length === 1
+            ? options[0]!
+            : (options.find((o) => o.key === stored?.optionKey) ??
+              (await this.choosePrompt(book, chapter.key, slot, options, stage)));
+        prompts.push(option.text[locale ?? book.locale]);
+      }
+      topics.push({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
-        prompts: chapter.prompts.map(
-          (prompt) =>
-            (Array.isArray(prompt) ? fitting(prompt, stage)[0]!.text : prompt)[
-              locale ?? book.locale
-            ],
-        ),
+        prompts,
         status: answers.has(chapter.key) ? 'done' : 'todo',
-      })),
+      });
+    }
+    return {
+      topics,
       answerCount: [...answers.values()].reduce((sum, n) => sum + n, 0),
     };
   }
