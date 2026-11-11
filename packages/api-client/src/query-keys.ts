@@ -19,6 +19,7 @@ export const queryKeys = {
   gifts: {
     all: ['gifts'] as const,
     preview: (code: string) => ['gifts', 'redeem', code] as const,
+    public: (code: string) => ['gifts', 'public', code] as const,
   },
   cases: {
     all: ['cases'] as const,

@@ -371,10 +371,24 @@ export function useCheckout(id: string) {
   return useMutation({ mutationFn: () => api.books.checkout(id) });
 }
 
-// Køberens betalte gavebeviser og prisen på en bog.
-export function useGifts() {
+// Hvor mange gange listen hentes, mens vi venter på Stripes webhook.
+export const GIFT_PAID_POLLS = 30;
+
+// Køberens betalte gavebeviser og prisen på en bog. Med pollUntilPaid hentes
+// listen hvert andet sekund, til gaven med det id er betalt (højst 30 gange).
+export function useGifts(options: { pollUntilPaid?: string } = {}) {
   const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.gifts.all, queryFn: () => api.gifts.list() });
+  const { pollUntilPaid } = options;
+  return useQuery({
+    queryKey: queryKeys.gifts.all,
+    queryFn: () => api.gifts.list(),
+    refetchInterval: (query) =>
+      pollUntilPaid &&
+      !query.state.data?.gifts.some((gift) => gift.id === pollUntilPaid) &&
+      query.state.dataUpdateCount < GIFT_PAID_POLLS
+        ? 2000
+        : false,
+  });
 }
 
 export function useGiftCheckout() {
@@ -393,12 +407,26 @@ export function useGiftPreview(code: string) {
   });
 }
 
+// Gaven bag en kode uden login. 404, 410 og 429 prøves ikke igen.
+export function usePublicGift(code: string | null) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.gifts.public(code ?? ''),
+    queryFn: () => api.gifts.publicPreview(code!),
+    enabled: !!code,
+    retry: false,
+  });
+}
+
 export function useRedeemGift(code: string) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.gifts.redeem(code),
-    onSuccess: (preview) => queryClient.setQueryData(queryKeys.gifts.preview(code), preview),
+    onSuccess: (preview) => {
+      queryClient.setQueryData(queryKeys.gifts.preview(code), preview);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.gifts.all, exact: true });
+    },
   });
 }
 

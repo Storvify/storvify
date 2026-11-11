@@ -27,6 +27,7 @@ import {
   BookVoiceSchema,
   BookSampleSchema,
   GiftPreviewSchema,
+  PublicGiftSchema,
   GiftsSchema,
   CheckoutSchema,
   HealthSchema,
@@ -53,6 +54,7 @@ import {
   type BookSample,
   type CreateGift,
   type GiftPreview,
+  type PublicGift,
   type Gifts,
   type Checkout,
   type SampleVoice,
@@ -153,6 +155,9 @@ export function createApiClient(options: ApiClientOptions) {
         request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`),
       redeem: (code: string): Promise<GiftPreview> =>
         request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`, { method: 'POST' }),
+      // Uden login: landingssiden fra QR-koden.
+      publicPreview: (code: string): Promise<PublicGift> =>
+        request(PublicGiftSchema, `/gifts/public/${encodeURIComponent(code)}`),
     },
     support: {
       feedback: (input: CreateFeedback): Promise<void> =>
