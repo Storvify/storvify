@@ -1,0 +1,359 @@
+import type { Session } from '@supabase/supabase-js';
+import { useBooks } from '@storvify/api-client';
+import { BOOK_STAGES, type Book, type BookStatus, type SentBookStage } from '@storvify/shared';
+import { Link, Navigate, useOutletContext } from 'react-router';
+import { BookMenu } from '../../components/book/book-menu';
+import { BookOpenIcon, CheckIcon, GiftIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
+import { useI18n } from '../../i18n/i18n';
+import { initials, useDisplayName } from '../../lib/user';
+
+// De tre omslag fra canvasset, skiftevis efter placering.
+const covers = [
+  { book: 'bg-primary text-primary-content border-black/35', dots: ['bg-secondary', 'bg-primary-content'] },
+  { book: 'bg-secondary text-secondary-content border-black/15', dots: ['bg-primary', 'bg-base-100'] },
+  { book: 'bg-base-100 text-base-content border-base-300 outline outline-base-300', dots: ['bg-secondary', 'bg-primary'] },
+];
+
+const inProgress: BookStatus[] = ['draft', 'interviewing'];
+
+// Trin, hvor brugeren taler, så knappen viser en mikrofon.
+const talking: SentBookStage[] = ['interview', 'memories', 'voice'];
+
+function bookLink(book: Book): string {
+  // Bøger, der stadig laves, åbnes på deres aktuelle trin (routes/book-entry.tsx).
+  if (book.setupStep || inProgress.includes(book.status)) return `/books/${book.id}`;
+  if (book.status === 'editing') return `/books/${book.id}/edit`;
+  return `/books/${book.id}/read`;
+}
+
+function sinceDays(iso: string, locale: string): string {
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
+}
+
+type T = ReturnType<typeof useI18n>['t'];
+
+function formatDuration(seconds: number, t: T): string {
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0
+    ? t('duration.hoursMinutes', { hours, minutes: minutes % 60 })
+    : t('duration.minutes', { minutes });
+}
+
+// Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
+function cardSubtitle(book: Book, t: T, locale: string): string {
+  if (inProgress.includes(book.status)) {
+    // Efter interviewet siger kortet, hvilket trin bogen er på.
+    const { stage } = book.progress;
+    if (stage !== 'setup' && stage !== 'interview' && stage !== 'memories') {
+      return t(`progress.stage.${stage}`);
+    }
+    return book.lastAnswerAt
+      ? t('books.lastConversation', { when: sinceDays(book.lastAnswerAt, locale) })
+      : t('books.firstConversation');
+  }
+  // Uden lyd er bogen kun en bog, indtil oplæsningen er bygget.
+  if (book.status === 'ready') {
+    return t(book.audioSeconds > 0 ? 'books.bookAndAudio' : 'books.bookOnly', {
+      total: book.chapters.total,
+    });
+  }
+  return t(`status.${book.status}`);
+}
+
+const RING = 2 * Math.PI * 7;
+
+// Hjørnet øverst til venstre: en ring med færdige kapitler, mens bogen laves,
+// og en lyt-knap med lydbogens længde, når den er klar.
+function CornerBadge({ book }: { book: Book }) {
+  const { t } = useI18n();
+  const base =
+    'absolute left-1.5 top-4 flex h-9 items-center whitespace-nowrap rounded-field border border-base-300 bg-base-100 text-[13px] font-medium leading-none md:left-3 md:h-11 md:gap-2 md:text-15';
+
+  // Varigheden er bredere end "4 af 8", så lyt-knappen er strammere på mobil
+  // for at holde afstand til ⋯-knappen. Af samme grund følger badgens tekst
+  // ikke tekststørrelsen på mobil (text-[13px]), hvor kortet er fast i bredden.
+  // Uden lyd åbner hjørnet bogen til læsning, indtil oplæsningen er bygget.
+  // Bogen er lavet, men låst, til den er købt.
+  if (book.progress.stage === 'sample') {
+    return (
+      <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+        <LockIcon className="size-3.5 md:size-4" />
+        {t('books.lockedBadge')}
+      </span>
+    );
+  }
+  if (book.status === 'ready' && book.audioSeconds === 0) {
+    return (
+      <Link to={`/books/${book.id}/read`} aria-label={t('books.read', { title: book.title })} className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+        <BookOpenIcon className="size-3.5 md:size-4" />
+        {t('books.readBadge')}
+      </Link>
+    );
+  }
+  if (book.status === 'ready') {
+    const duration = formatDuration(book.audioSeconds, t);
+    return (
+      <Link to={`/books/${book.id}/listen`} aria-label={t('books.listen', { title: book.title, duration })} className={`${base} gap-1 pl-[3px] pr-2 md:pl-1.5 md:pr-4`}>
+        <span className="flex size-5 items-center justify-center rounded-full bg-accent text-accent-content md:size-8">
+          <PlayIcon className="size-2 md:size-3" />
+        </span>
+        {duration}
+      </Link>
+    );
+  }
+
+  // Indtil skrivningen starter, tæller ringen fortalte emner, derefter skrevne
+  // kapitler. Et ukendt trin (ældre app) tæller kapitler.
+  const writing = BOOK_STAGES.indexOf('writing');
+  const stage = book.progress.stage === 'unknown' ? -1 : BOOK_STAGES.indexOf(book.progress.stage);
+  const counting = stage !== -1 && stage < writing ? 'topics' : 'chapters';
+  const { done, total } = book[counting];
+  // Uden emner eller kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
+  if (total === 0) return null;
+  return (
+    <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+      {total > 0 && done >= total ? (
+        <span aria-hidden className="flex size-4 items-center justify-center rounded-full bg-primary text-primary-content md:size-[18px]">
+          <CheckIcon className="size-2.5 md:size-3" />
+        </span>
+      ) : (
+        <svg viewBox="0 0 18 18" aria-hidden className="size-4 -rotate-90 md:size-[18px]">
+          <circle cx="9" cy="9" r="7" fill="none" strokeWidth="2.5" className="stroke-base-300" />
+          <circle
+            cx="9"
+            cy="9"
+            r="7"
+            fill="none"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray={`${total > 0 ? (RING * done) / total : 0} ${RING}`}
+            className="stroke-primary"
+          />
+        </svg>
+      )}
+      <span aria-hidden>{t('books.progress', { done, total })}</span>
+      <span className="sr-only">{t(`books.${counting}`, { done, total })}</span>
+    </span>
+  );
+}
+
+// Gavebanneret afhænger ikke af bøgerne, så det står der også, mens de hentes.
+function GiftBanner() {
+  const { t } = useI18n();
+  return (
+    <section
+      aria-labelledby="gave"
+      className="flex flex-col gap-4 rounded-box bg-base-200 p-6 md:-mx-6 md:-mb-16 md:mt-auto md:flex-row md:items-center md:gap-10 md:rounded-none md:px-6 md:py-14 lg:-mx-12 lg:px-12 xl:-mx-24 xl:px-24"
+    >
+      <div className="flex max-w-[640px] flex-col gap-1 md:gap-1.5">
+        <h2 id="gave" className="text-21 font-bold leading-tight md:text-26">
+          {t('gift.title')}
+        </h2>
+        <p className="sv-muted text-base md:text-lg">{t('gift.text')}</p>
+      </div>
+      <Link to="/gifts" className="btn btn-secondary h-auto min-h-[52px] shrink-0 px-7 text-17 font-bold md:ml-auto md:min-h-14">
+        <GiftIcon className="size-5" />
+        {t('gift.button')}
+      </Link>
+    </section>
+  );
+}
+
+// Skelettet følger overblikkets layout (hilsen, fortsæt-kort, bogkort), så siden ikke hopper, når bøgerne kommer.
+function LibrarySkeleton() {
+  const { t } = useI18n();
+  return (
+    <div aria-busy className="flex flex-1 flex-col gap-7 md:gap-10">
+      <span className="sr-only" role="status">{t('library.loading')}</span>
+      <section aria-hidden className="flex items-center gap-4">
+        <div className="skeleton hidden size-14 shrink-0 rounded-full md:block" />
+        <div className="flex flex-col gap-2.5">
+          <div className="skeleton h-8 w-56 md:h-10 md:w-80" />
+          <div className="skeleton h-4 w-48 md:w-64" />
+        </div>
+      </section>
+      <div aria-hidden className="skeleton h-[248px] rounded-box md:h-[236px]" />
+      <section aria-hidden className="flex flex-col gap-[18px] md:gap-6">
+        <div className="flex items-baseline justify-between">
+          <div className="skeleton h-7 w-28 md:h-8" />
+          <div className="skeleton h-4 w-16" />
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`flex flex-col gap-2.5 md:gap-4 ${i === 3 ? 'max-lg:hidden' : ''} ${i === 2 ? 'max-md:hidden' : ''}`}>
+              <div className="skeleton h-[224px] rounded-[20px] md:h-[288px] md:rounded-box" />
+              <div className="flex flex-col gap-1.5">
+                <div className="skeleton h-5 w-3/4" />
+                <div className="skeleton h-4 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      <GiftBanner />
+    </div>
+  );
+}
+
+export function Library() {
+  const { t, locale } = useI18n();
+  const session = useOutletContext<Session>();
+  const { data: books, isPending, error } = useBooks();
+  const name = useDisplayName(session.user);
+
+  if (isPending) return <LibrarySkeleton />;
+  if (error) return <p>{t('library.error')}</p>;
+  // Uden bøger er overblikket tomt (0 bøger, 0 kapitler), så man går direkte i gang med den første.
+  if (books.length === 0) return <Navigate to="/books/create" replace />;
+
+  const current = books
+    .filter((book) => inProgress.includes(book.status))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  const bookCount = t(books.length === 1 ? 'library.bookCount.one' : 'library.bookCount.other', {
+    count: books.length,
+  });
+  const chaptersDone = books.reduce((sum, book) => sum + book.chapters.done, 0);
+  const chapterCount = t(chaptersDone === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', {
+    count: chaptersDone,
+  });
+  const audio = formatDuration(
+    books.reduce((sum, book) => sum + book.audioSeconds, 0),
+    t,
+  );
+
+  return (
+    <div className="flex flex-1 flex-col gap-7 text-17 leading-relaxed md:gap-10 md:text-lg">
+      <section className="flex items-center gap-4">
+        {name && (
+          <div className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-xl font-bold text-secondary-content md:flex">
+            {initials(name)}
+          </div>
+        )}
+        <div className="flex flex-col">
+          <h1 className="sv-display text-28 leading-tight md:text-4xl">
+            {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}
+          </h1>
+          <p className="sv-muted flex flex-wrap gap-x-4 text-15 md:gap-x-7 md:text-base">
+            <span>{bookCount}</span>
+            <span>{chapterCount}</span>
+            <span>{t('library.audio', { duration: audio })}</span>
+          </p>
+        </div>
+      </section>
+
+      {current && (
+        <section
+          aria-labelledby="fortsaet"
+          className="grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8"
+        >
+          <div className="flex flex-col gap-3 md:gap-4">
+            <span className="sv-eyebrow">{t('continue.eyebrow')}</span>
+            <div className="flex flex-col gap-0.5">
+              <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
+                {current.title}
+              </h2>
+              <p className="text-15 text-primary-content/80 md:text-lg">
+                {/* En Fortæl frit-bog har ingen kapitler, før AI'en finder dem, og en
+                    færdig bog har ikke et kapitel, man er nået til. */}
+                {current.chapters.total > 0 && current.progress.stage !== 'sample'
+                  ? t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })
+                  : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 md:max-w-lg">
+              <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
+                {current.progress.stage === 'sample' ? (
+                  <span className="flex items-center gap-1.5">
+                    <LockIcon className="size-4" />
+                    {t('continue.locked')}
+                  </span>
+                ) : (
+                  <span>
+                    {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
+                  </span>
+                )}
+                <span className="flex items-center gap-1.5">
+                  {current.progress.percent === 100 && <CheckIcon className="size-4" />}
+                  {t('progress.percent', { percent: current.progress.percent })}
+                </span>
+              </div>
+              <progress
+                className="progress progress-accent h-2 w-full"
+                value={current.progress.percent}
+                max={100}
+                aria-label={t('progress.label')}
+              />
+            </div>
+          </div>
+          <div className="flex">
+            <Link
+              to={bookLink(current)}
+              className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
+            >
+              {/* Knappen følger bogens aktuelle trin: mikrofon, hvor brugeren taler, ellers bogen. */}
+              {current.progress.stage === 'sample' ? (
+                <LockIcon className="size-5" />
+              ) : talking.includes(current.progress.stage) ? (
+                <MicIcon className="size-5" />
+              ) : (
+                <BookOpenIcon className="size-5" />
+              )}
+              {t(`continue.button.${current.progress.stage}`)}
+            </Link>
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="boeger" className="flex flex-col gap-[18px] md:gap-6">
+        <div className="flex items-baseline justify-between">
+          <h2 id="boeger" className="text-22 font-bold leading-tight md:text-28">
+            {t('books.title')}
+          </h2>
+          <span className="sv-muted text-15">{bookCount}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
+          {books.map((book, index) => {
+            const cover = covers[index % covers.length]!;
+            return (
+              <div key={book.id} className="relative">
+              <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
+                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-2.5 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:rounded-box md:pb-4">
+                  <div
+                    className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
+                  >
+                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen og klippes efter fem linjer. */}
+                    <span className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
+                    <span className="flex gap-[3px]" aria-hidden>
+                      {cover.dots.map((dot) => (
+                        <span key={dot} className={`size-[5px] rounded-full md:size-1.5 ${dot}`} />
+                      ))}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-0.5 md:gap-1">
+                  <span className="text-base font-bold leading-snug md:text-lg">{book.title}</span>
+                  <span className="sv-muted text-sm md:text-15">{cardSubtitle(book, t, locale)}</span>
+                </div>
+              </Link>
+              <CornerBadge book={book} />
+              <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} />
+              </div>
+            );
+          })}
+          <Link to="/books/create" className="flex flex-col gap-2.5 md:gap-4">
+            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center md:h-[288px] md:gap-3.5 md:rounded-box">
+              <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
+                <PlusIcon className="size-[22px] md:size-6" />
+              </span>
+              <span className="text-base font-bold leading-snug md:text-17">{t('books.new')}</span>
+            </div>
+            <span className="sv-muted hidden text-15 md:block">{t('books.newHint')}</span>
+          </Link>
+        </div>
+      </section>
+
+      <GiftBanner />
+    </div>
+  );
+}

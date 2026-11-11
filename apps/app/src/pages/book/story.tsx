@@ -1,0 +1,363 @@
+import { useBook, useBookStory } from '@storvify/api-client';
+import {
+  answersEditable,
+  BookTemplateIdSchema,
+  type Book,
+  type BookStory,
+  type TopicStatus,
+} from '@storvify/shared';
+import type { User } from '@supabase/supabase-js';
+import { Link, Navigate, useParams } from 'react-router';
+import { FLOW_WIDTH, FlowBackBar } from '../../components/book/flow';
+import { CheckIcon, PencilIcon } from '../../components/icons';
+import { StartFactsButton } from '../../components/book/start-facts-button';
+import { useI18n } from '../../i18n/i18n';
+import { useSession } from '../../lib/use-session';
+import { useDisplayName } from '../../lib/user';
+
+// Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie".
+// Til venstre hvor langt interviewet er og knappen videre; til højre en lodret
+// tidslinje over hele bogens rejse, hvor interviewets emner ligger i det
+// aktuelle trin. På mobil står de under hinanden. Knappen går til interviewet
+// (routes/interview.tsx).
+export function Story() {
+  const { id = '' } = useParams();
+  const session = useSession();
+  if (!session) return null;
+  return <StoryOverview id={id} user={session.user} />;
+}
+
+function StoryOverview({ id, user }: { id: string; user: User }) {
+  const { t, locale } = useI18n();
+  const name = useDisplayName(user);
+  const { data: book, isPending, error } = useBook(id);
+  const story = useBookStory(id, locale);
+
+  if (isPending || story.isPending) return null;
+  if (error || story.error) return <Navigate to="/" replace />;
+  // Fortæl frit har ingen emner; mens der fortælles, hører bogen til sine minder.
+  // En færdig bog viser ikke sin konstruktion igen.
+  if (book.setupStep || book.progress.stage === 'memories' || book.progress.stage === 'ready') {
+    return <Navigate to={`/books/${id}`} replace />;
+  }
+
+  const { topics, answerCount } = story.data;
+  const done = topics.filter((topic) => topic.status === 'done').length;
+  const percent = topics.length ? Math.round((100 * done) / topics.length) : 0;
+  const templateId = BookTemplateIdSchema.safeParse(book.templateId).data;
+  // Bogtypen står over titlen, medmindre bogen stadig hedder det samme som typen.
+  const typeName = templateId ? t(`bookType.${templateId}.title`) : null;
+  const showType = typeName !== null && typeName !== book.title;
+  // Knappen hører til interviewet. Bagefter viser siden kun rejsen.
+  const telling = book.progress.stage === 'interview';
+  // Alle emner er fortalt: næste skridt er at gøre klar til bogen (fakta).
+  const ready = telling && topics.length > 0 && done === topics.length;
+  // Det emne, interviewet fortsætter med: det første uden svar (routes/interview.tsx).
+  const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
+  // Teksten er låst, og bogen venter på, at brugeren vælger oplæsning.
+  const awaitingVoice = book.progress.stage === 'voice' && book.progress.actor === 'user';
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <FlowBackBar to="/" label={t('nav.toLibrary')} width={FLOW_WIDTH} />
+      <main className={`mx-auto grid w-full flex-1 gap-10 ${FLOW_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}>
+        <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
+          {name && (
+            <p className="sv-eyebrow">
+              {t('story.greeting', { name: name.split(/\s+/)[0] ?? name })}
+            </p>
+          )}
+          <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">
+            {t('story.title')}
+          </h1>
+          <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('story.lead')}</p>
+
+          {/* Bogtypen står som overlinje, og bogens egen titel er kortets overskrift. */}
+          <section className="card mt-6 border border-base-300 bg-base-200">
+            <div className="card-body gap-0 p-5">
+              {showType && <p className="sv-eyebrow">{typeName}</p>}
+              <div
+                className={
+                  showType
+                    ? 'mt-1 flex items-baseline justify-between gap-3'
+                    : 'flex items-baseline justify-between gap-3'
+                }
+              >
+                <h2 className="text-xl font-bold leading-snug">{book.title}</h2>
+                <span className="shrink-0 text-sm sv-muted">
+                  {t('story.topics', { done, total: topics.length })}
+                </span>
+              </div>
+              <progress
+                className="progress mt-3 w-full"
+                value={percent}
+                max={100}
+                aria-label={t('story.topics', { done, total: topics.length })}
+              />
+              <p className="mt-2.5 text-[15px] sv-muted">
+                {t('story.answers', { count: answerCount })}
+              </p>
+              {nextTopic && (
+                <>
+                  <p className="sv-eyebrow mt-6">{t('story.nextTopic')}</p>
+                  <p className="mt-1 text-lg font-bold leading-snug">{nextTopic.title}</p>
+                </>
+              )}
+            </div>
+          </section>
+
+          {answerCount > 0 && (
+            <Link
+              to={`/books/${id}/answers`}
+              className="btn btn-lg mt-4 w-full border-base-300 bg-base-200 text-[17px] font-medium"
+            >
+              {answersEditable(book) && <PencilIcon className="size-5" />}
+              {t(answersEditable(book) ? 'story.editAnswers' : 'story.seeAnswers')}
+            </Link>
+          )}
+
+          {telling && (
+            <div className="mt-8 hidden flex-col gap-2.5 lg:flex">
+              <StartButton id={id} answerCount={answerCount} ready={ready} />
+            </div>
+          )}
+          {awaitingVoice && (
+            <div className="mt-8 hidden flex-col gap-2.5 lg:flex">
+              <VoiceButton id={id} />
+            </div>
+          )}
+        </div>
+
+        <section aria-labelledby="rejsen" className="flex flex-col lg:max-w-md">
+          <h2 id="rejsen" className="text-[22px] font-bold leading-tight">
+            {t('journey.title')}
+          </h2>
+          <Journey book={book} topics={topics} nextKey={nextTopic?.key} />
+        </section>
+
+        {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
+        {(telling || awaitingVoice) && (
+          <div className="sticky bottom-0 -mx-4 flex flex-col gap-2.5 border-t border-base-300 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden">
+            {telling ? (
+              <StartButton id={id} answerCount={answerCount} ready={ready} />
+            ) : (
+              <VoiceButton id={id} />
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function StartButton({
+  id,
+  answerCount,
+  ready,
+}: {
+  id: string;
+  answerCount: number;
+  ready: boolean;
+}) {
+  const { t } = useI18n();
+  if (ready) return <StartFactsButton id={id} />;
+  return (
+    <>
+      <Link
+        to={`/books/${id}/interview`}
+        className="btn btn-primary btn-lg w-full text-lg font-medium"
+      >
+        {t(answerCount > 0 ? 'story.continue' : 'story.start')}
+      </Link>
+      <p className="text-center text-[15px] sv-muted">{t('story.note')}</p>
+    </>
+  );
+}
+
+// Når teksten er låst: videre til oplæsningen (routes/voice.tsx).
+function VoiceButton({ id }: { id: string }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Link to={`/books/${id}/voice`} className="btn btn-primary btn-lg w-full text-lg font-medium">
+        {t('voice.start')}
+      </Link>
+      <p className="text-center text-[15px] sv-muted">{t('voice.startNote')}</p>
+    </>
+  );
+}
+
+type StageState = 'done' | 'current' | 'upcoming';
+
+// Hele bogens rejse som en lodret daisyUI-tidslinje. Stregen er udfyldt op til
+// det aktuelle trin, og hvert trins tilstand står også som tekst, så den ikke
+// kun vises med farve. På mobil er den kortere: mindre luft, og kommende
+// trin viser kun navnet. Det næste emne i interviewet er markeret "Næste".
+function Journey({
+  book,
+  topics,
+  nextKey,
+}: {
+  book: Book;
+  topics: BookStory['topics'];
+  nextKey: string | undefined;
+}) {
+  const { t } = useI18n();
+  const { flow } = book;
+  const currentIndex = flow.indexOf(book.progress.stage);
+
+  return (
+    <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon mt-5">
+      {flow.map((stage, index) => {
+        const state: StageState =
+          index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'upcoming';
+        return (
+          // timeline-snap-icon giver en tom venstrekolonne, der skubber
+          // tidslinjen væk fra overskriften. Den fjernes, så tidslinjen står
+          // lige under "Bogens rejse".
+          <li key={stage} className="[--timeline-col-start:0]">
+            {index > 0 && <hr className={index <= currentIndex ? 'bg-primary' : 'bg-base-300'} />}
+            <div className="timeline-middle">
+              <StageMark state={state} />
+            </div>
+            <div
+              className={
+                index < flow.length - 1
+                  ? 'timeline-end mb-4 w-full pl-1 lg:mb-7'
+                  : 'timeline-end w-full pl-1'
+              }
+            >
+              <p className="sr-only">{t(`journey.state.${state}`)}</p>
+              <h3
+                className={
+                  state === 'upcoming'
+                    ? 'text-[17px] leading-snug sv-muted'
+                    : 'text-[17px] font-bold leading-snug'
+                }
+              >
+                {t(`progress.stage.${stage}`)}
+              </h3>
+              <p
+                className={
+                  state === 'upcoming'
+                    ? 'mt-0.5 hidden text-[15px] leading-snug sv-muted lg:block'
+                    : 'mt-0.5 text-[15px] leading-snug sv-muted'
+                }
+              >
+                {t(`journey.${stage}`)}
+              </p>
+              {stage === 'writing' && state === 'current' && book.chapters.total > 0 && (
+                <WritingProgress done={book.chapters.done} total={book.chapters.total} />
+              )}
+              {stage === 'review' && state === 'current' && (
+                <Link
+                  to={`/books/${book.id}/review`}
+                  className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
+                >
+                  {t('journey.readBook')}
+                </Link>
+              )}
+              {stage === 'sample' && state === 'current' && (
+                <Link
+                  to={`/books/${book.id}/sample`}
+                  className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
+                >
+                  {t('journey.hearSample')}
+                </Link>
+              )}
+              {stage === 'interview' && state === 'current' && topics.length > 0 && (
+                <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">
+                  {topics.map((topic) => {
+                    const status = topic.key === nextKey ? 'next' : topic.status;
+                    return (
+                      <li
+                        key={topic.key}
+                        className="flex items-center gap-3 border-b border-base-300 py-2.5 last:border-b-0"
+                      >
+                        <TopicMark status={status} />
+                        <span
+                          className={
+                            status === 'todo' || status === 'done'
+                              ? 'flex-1 text-base'
+                              : 'flex-1 text-base font-bold'
+                          }
+                        >
+                          {topic.title}
+                        </span>
+                        {status !== 'todo' && (
+                          <span className="text-sm sv-muted">{t(`story.topic.${status}`)}</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            {index < flow.length - 1 && (
+              <hr className={index < currentIndex ? 'bg-primary' : 'bg-base-300'} />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Skrivningen kan måles: ét kapitel ad gangen. Siden henter bogen igen hvert
+// 5. sekund, mens der skrives (useBook).
+function WritingProgress({ done, total }: { done: number; total: number }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-3 rounded-box border border-base-300 bg-base-200 p-4">
+      <p role="status" className="text-base font-bold">
+        {done < total
+          ? t('journey.writingProgress', { current: done + 1, total })
+          : t('journey.writingChecking')}
+      </p>
+      <progress
+        className="progress progress-primary mt-3 w-full"
+        value={done}
+        max={total}
+        aria-label={t('journey.writingLabel', { done, total })}
+      />
+      <p className="mt-2 text-sm sv-muted">{t('journey.writingLabel', { done, total })}</p>
+    </div>
+  );
+}
+
+function StageMark({ state }: { state: StageState }) {
+  if (state === 'done') {
+    return (
+      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
+        <CheckIcon className="size-4" />
+      </span>
+    );
+  }
+  if (state === 'current') {
+    return (
+      <span className="flex size-7 items-center justify-center rounded-full border-2 border-primary bg-base-100">
+        <span className="size-2.5 rounded-full bg-primary" />
+      </span>
+    );
+  }
+  return <span className="block size-7 rounded-full border-2 border-base-300 bg-base-100" />;
+}
+
+// Emnets status fra api'en, eller "next" for det emne, interviewet fortsætter med.
+function TopicMark({ status }: { status: TopicStatus | 'next' }) {
+  if (status === 'done') {
+    return (
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
+        <CheckIcon className="size-3.5" />
+      </span>
+    );
+  }
+  if (status === 'active' || status === 'next') {
+    return (
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
+        <span className="size-2 rounded-full bg-primary" />
+      </span>
+    );
+  }
+  return <span className="size-6 shrink-0 rounded-full border border-base-300 bg-base-100" />;
+}

@@ -1,0 +1,123 @@
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation } from 'react-router';
+import { AuthShell } from '../../components/auth/auth-shell';
+import { FormError } from '../../components/ui/form-error';
+import { ProviderButtons } from '../../components/auth/provider-buttons';
+import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../../components/auth/verify-code';
+import { useI18n } from '../../i18n/i18n';
+import { supabase } from '../../lib/supabase';
+import { useSession } from '../../lib/use-session';
+
+// Opret konto med Google, Apple eller mail og adgangskode. Med mail sender
+// Supabase en kode via Brevo (skabelonen "Confirm sign up"), og kodetrinnet
+// vises. Sproget sendes med som user_metadata, så mailen kommer på brugerens sprog.
+// Den indtastede mail følger med til login og tilbage (router-state).
+export function Signup() {
+  const session = useSession();
+  const { locale, t } = useI18n();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = usePendingEmail(SIGNUP_EMAIL_KEY);
+  const location = useLocation();
+  const [typedEmail, setTypedEmail] = useState((location.state as { email?: string } | null)?.email ?? '');
+
+  if (session === undefined) return null;
+  if (session) return <Navigate to="/" replace />;
+
+  if (email) {
+    return (
+      <AuthShell>
+        <VerifyCode email={email} type="signup" onBack={() => setEmail(null)} onVerified={() => setEmail(null)} />
+      </AuthShell>
+    );
+  }
+
+  async function signUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const address = String(form.get('email'));
+    setError(null);
+    setPending(true);
+    const { error } = await supabase.auth.signUp({
+      email: address,
+      password: String(form.get('password')),
+      options: { data: { locale } },
+    });
+    setPending(false);
+    if (error) {
+      setError(t(error.code === 'weak_password' ? 'signup.errorWeakPassword' : 'signup.errorGeneric'));
+      return;
+    }
+    setEmail(address);
+  }
+
+  return (
+    <AuthShell
+      footer={
+        <>
+          {t('signup.haveAccount')}{' '}
+          <Link to="/login" state={{ email: typedEmail }} className="link font-medium text-base-content">
+            {t('signup.toLogin')}
+          </Link>
+        </>
+      }
+    >
+      <h1 className="sv-display text-3xl sm:text-4xl lg:text-3xl 2xl:text-4xl">{t('signup.title')}</h1>
+      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('signup.lead')}</p>
+
+      <div className="mt-6 sm:mt-8">
+        <ProviderButtons
+          redirectTo="/"
+          disabled={pending}
+          onStart={() => setError(null)}
+          onError={() => setError(t('signup.errorGeneric'))}
+        />
+      </div>
+
+      <div className="divider my-4 text-sm sv-muted sm:my-6">{t('login.or')}</div>
+
+      <form onSubmit={signUp} className="flex flex-col gap-2">
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">
+            <label htmlFor="signup-email">{t('login.email')}</label>
+          </legend>
+          <input
+            id="signup-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={typedEmail}
+            onChange={(e) => setTypedEmail(e.target.value)}
+            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            placeholder={t('login.emailPlaceholder')}
+          />
+        </fieldset>
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">
+            <label htmlFor="signup-password">{t('signup.password')}</label>
+          </legend>
+          <input
+            id="signup-password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            minLength={6}
+            required
+            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+          />
+          <p className="label">{t('signup.passwordHint')}</p>
+        </fieldset>
+        {error && (
+          <div className="mt-2">
+            <FormError>{error}</FormError>
+          </div>
+        )}
+        <button type="submit" className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-4 w-full" disabled={pending}>
+          {pending && <span className="loading loading-spinner loading-sm" />}
+          {pending ? t('signup.submitting') : t('signup.submit')}
+        </button>
+      </form>
+    </AuthShell>
+  );
+}
