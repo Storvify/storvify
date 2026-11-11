@@ -91,6 +91,9 @@ function InterviewScreen({
   const seconds = recorder.seconds;
   const saveAudio = useSaveAudioAnswer(id);
   const saveText = useSaveTextAnswer(id);
+  // Kladdens del gemmes i baggrunden, mens man fortsætter, så den har sin egen
+  // tilstand og ikke nulstilles, når man går videre.
+  const saveDraftPart = useSaveAudioAnswer(id);
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
 
@@ -169,22 +172,21 @@ function InterviewScreen({
   }
   // Fortsæt på en kladde. To optagelser kan ikke sættes sammen til én fil i
   // browseren, så den gemte del gemmes som et svar, og optagelsen fortsætter som
-  // et nyt svar til samme emne, med tiden, hvor den slap. Fejler gemningen,
-  // bliver kladden liggende, og man kan prøve igen.
-  function continueDraft() {
+  // et nyt svar til samme emne, med tiden, hvor den slap. Optagelsen starter med
+  // det samme, og delen gemmes i baggrunden. Den nye optagelse skriver over
+  // kladden på enheden, så fejler gemningen, findes delen kun i hukommelsen, og
+  // man kan prøve igen derfra.
+  async function continueDraft() {
     const saved = recorder.recording;
     if (!topic || !saved) return;
-    const offset = seconds;
     const key = { userId, bookId: id, topicKey: topic.key };
-    saveAudio.mutate(
-      { input: { topicKey: topic.key, durationMs: saved.durationMs }, audio: saved.blob },
-      {
-        onSuccess: () => {
-          reset();
-          void recorder.start(key, offset);
-        },
-      },
-    );
+    // Åbnes mikrofonen ikke, bliver kladden stående, som den var.
+    if (!(await recorder.start(key, seconds))) return;
+    setRestored(false);
+    saveDraftPart.mutate({
+      input: { topicKey: topic.key, durationMs: saved.durationMs },
+      audio: saved.blob,
+    });
   }
   function switchMode(next: Mode) {
     reset();
@@ -284,6 +286,19 @@ function InterviewScreen({
               </div>
             )}
 
+            {saveDraftPart.isError && (
+              <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+                <span>{t('interview.draftPartError')}</span>
+                <button
+                  type="button"
+                  onClick={() => saveDraftPart.variables && saveDraftPart.mutate(saveDraftPart.variables)}
+                  className="btn btn-sm"
+                >
+                  {t('interview.retry')}
+                </button>
+              </div>
+            )}
+
             {mode === 'voice' && (recording === 'recording' || recording === 'paused') && (
               <RecordingCard
                 analyser={recorder.analyser}
@@ -328,7 +343,7 @@ function InterviewScreen({
                   time={formatTime(seconds)}
                   paused
                   onPause={() => undefined}
-                  onResume={seconds < MAX_ANSWER_SECONDS ? continueDraft : undefined}
+                  onResume={seconds < MAX_ANSWER_SECONDS ? () => void continueDraft() : undefined}
                   onRestart={reset}
                   onFinish={save}
                 />

@@ -10,8 +10,8 @@ const HALF = (BARS - 1) / 2;
 const REST = 0.12;
 
 // Interviewets optagelse (designet I3 og I3.1 i Start/StoryFlow): et mørkt kort
-// med tiden, en mint bølge, der følger stemmen, og pause. På pause står bølgen
-// stille, og man vælger forfra, fortsæt eller færdig. Søjlerne opdateres
+// med tiden, en mint bølge, der følger stemmen, og pause. På pause skjules
+// bølgen, og man vælger forfra, fortsæt eller færdig. Søjlerne opdateres
 // direkte i DOM'en hver frame, ikke via React, så telefonen ikke skal rendere
 // 60 gange i sekundet.
 export function RecordingCard({
@@ -55,8 +55,10 @@ export function RecordingCard({
     return () => cancelAnimationFrame(frame);
   }, [analyser, paused]);
 
+  // Fast minimumshøjde, så kortet ikke hopper, når bølgen og pauseknappen
+  // skifter til knapperne på pause og tilbage.
   return (
-    <div className="flex w-full flex-col items-center gap-6 rounded-3xl bg-primary px-6 py-7 text-primary-content lg:flex-row lg:gap-10 lg:px-10">
+    <div className="flex w-full flex-col items-center gap-6 rounded-3xl bg-primary px-6 py-7 text-primary-content lg:min-h-40 lg:flex-row lg:justify-between lg:gap-10 lg:px-10">
       <div className="flex flex-col items-center gap-1.5 lg:w-40 lg:items-start" aria-live="polite">
         <p className="sv-eyebrow flex items-center gap-2 text-primary-content/80">
           {paused ? (
@@ -69,26 +71,25 @@ export function RecordingCard({
         <p className="sv-display text-[44px] leading-none tabular-nums lg:text-4xl">{time}</p>
       </div>
 
-      <div
-        className={`flex h-[88px] flex-1 items-center justify-center gap-1 ${paused ? 'opacity-50' : ''}`}
-        aria-hidden
-      >
-        {Array.from({ length: BARS }, (_, i) => {
-          const distance = Math.abs(i - HALF) / HALF;
-          // Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.
-          const resting = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
-          return (
-            <span
-              key={i}
-              ref={(el) => {
-                bars.current[i] = el;
-              }}
-              className="h-full w-1.5 rounded-full bg-gradient-to-b from-accent to-[#9FEBDD] transition-transform duration-75"
-              style={{ transform: `scaleY(${resting})` }}
-            />
-          );
-        })}
-      </div>
+      {!paused && (
+        <div className="flex h-[88px] flex-1 items-center justify-center gap-1" aria-hidden>
+          {Array.from({ length: BARS }, (_, i) => {
+            const distance = Math.abs(i - HALF) / HALF;
+            // Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.
+            const resting = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
+            return (
+              <span
+                key={i}
+                ref={(el) => {
+                  bars.current[i] = el;
+                }}
+                className="h-full w-1.5 rounded-full bg-gradient-to-b from-accent to-[#9FEBDD] transition-transform duration-75"
+                style={{ transform: `scaleY(${resting})` }}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {paused ? (
         <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
@@ -120,16 +121,19 @@ export function RecordingCard({
           </button>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={onPause}
-            aria-label={t('interview.pause')}
-            className="flex size-[68px] items-center justify-center rounded-full bg-primary-content text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content"
-          >
-            <PauseIcon className="size-7" />
-          </button>
-          <span className="text-[15px] text-primary-content/80">{t('interview.pause')}</span>
+        // Samme bredde som tiden til venstre, så bølgen står midt i kortet.
+        <div className="flex justify-end lg:w-40">
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={onPause}
+              aria-label={t('interview.pause')}
+              className="flex size-[68px] items-center justify-center rounded-full bg-primary-content text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content"
+            >
+              <PauseIcon className="size-7" />
+            </button>
+            <span className="text-[15px] text-primary-content/80">{t('interview.pause')}</span>
+          </div>
         </div>
       )}
     </div>

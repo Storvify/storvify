@@ -387,6 +387,8 @@
   "interview.save": "Gem svar",
   "interview.saving": "Gemmer",
   "interview.saveError": "Dit svar blev ikke gemt. Prøv igen.",
+  "interview.draftPartError": "Den første del af din optagelse blev ikke gemt.",
+  "interview.retry": "Prøv igen",
   "interview.micDenied": "Vi har ikke lov til at bruge mikrofonen. Giv lov i browserens indstillinger, eller skriv dit svar i stedet.",
   "interview.micFailed": "Mikrofonen kunne ikke starte. Prøv igen, eller skriv dit svar i stedet.",
   "interview.redo": "Optag igen",

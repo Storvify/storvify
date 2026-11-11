@@ -59,14 +59,15 @@ export function useRecorder() {
 
   // offsetSeconds lader tiden fortsætte, hvor en tidligere del slap. Loftet
   // gælder så for delene tilsammen; den nye dels længde regnes for sig.
-  async function start(draftKey?: DraftKey, offsetSeconds = 0) {
+  // Svarer om mikrofonen blev åbnet.
+  async function start(draftKey?: DraftKey, offsetSeconds = 0): Promise<boolean> {
     setError(null);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (err) {
       setError(err instanceof DOMException && err.name === 'NotAllowedError' ? 'denied' : 'failed');
-      return;
+      return false;
     }
     const mimeType = MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
     const media = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -120,6 +121,7 @@ export function useRecorder() {
     setAnalyser(node);
     setSeconds(offsetSeconds);
     setState('recording');
+    return true;
   }
 
   function stop(then?: (recording: Recording) => void) {
