@@ -355,6 +355,8 @@ export function createApiClient(options: ApiClientOptions) {
         threads: (filter: Partial<AdminThreadFilter>): Promise<AdminThreadList> =>
           request(AdminThreadListSchema, `/admin/threads${query(filter)}`),
         thread: (id: string): Promise<AdminThreadDetail> => request(AdminThreadDetailSchema, `/admin/threads/${id}`),
+        attachmentUrl: (id: string): Promise<AttachmentUrl> =>
+          request(AttachmentUrlSchema, `/admin/support/attachments/${id}`),
         updateThread: (id: string, input: UpdateAdminThread): Promise<AdminThreadDetail> =>
           request(AdminThreadDetailSchema, `/admin/threads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
         sendMessage: (id: string, input: SendSupportMessage): Promise<AdminThreadDetail> =>

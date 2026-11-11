@@ -108,23 +108,30 @@ export function useUploadCaseAttachment(number: number) {
   return useMutation({ mutationFn: (file: File) => api.cases.upload(number, file) });
 }
 
-/** Henter en kort URL til en vedhæftning og åbner den. */
+/**
+ * Åbner en vedhæftning i en ny fane. Fanen åbnes før kaldet efter den korte
+ * URL, ellers blokerer browseren den som popup.
+ */
+async function openInNewTab(getUrl: () => Promise<{ url: string }>): Promise<void> {
+  const tab = window.open('', '_blank');
+  try {
+    const { url } = await getUrl();
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
 export function useOpenAttachment() {
   const api = useApiClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      // Fanen åbnes før kaldet, ellers blokerer browseren den som popup.
-      const tab = window.open('', '_blank');
-      try {
-        const { url } = await api.cases.attachmentUrl(id);
-        if (tab) tab.location.href = url;
-        else window.location.href = url;
-      } catch (error) {
-        tab?.close();
-        throw error;
-      }
-    },
-  });
+  return useMutation({ mutationFn: (id: string) => openInNewTab(() => api.cases.attachmentUrl(id)) });
+}
+
+export function useOpenAdminAttachment() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (id: string) => openInNewTab(() => api.admin.support.attachmentUrl(id)) });
 }
 
 export function useProfile(userId: string) {

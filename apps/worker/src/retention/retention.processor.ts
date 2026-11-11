@@ -1,12 +1,13 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
-import { audioTracks, books, interviewMessages, type Db } from '@storvify/db';
+import { audioTracks, books, interviewMessages, supportAttachments, type Db } from '@storvify/db';
 import {
   AUDIO_BUCKET,
   BOOK_AUDIO_BUCKET,
   DELETED_BOOK_PURGE_DAYS,
   QUEUES,
   RAW_AUDIO_MAX_AGE_DAYS,
+  SUPPORT_ATTACHMENT_BUCKET,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
@@ -16,6 +17,7 @@ import { DB } from '../db/db.module';
 
 const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
 const PURGE_DELETED_BOOKS = 'purge-deleted-books';
+const DELETE_ORPHAN_ATTACHMENTS = 'delete-orphan-support-attachments';
 // Storage sletter højst 1000 filer pr. kald; resten tages næste time.
 const BATCH = 1000;
 
@@ -45,10 +47,12 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   async onModuleInit() {
     await this.queue.upsertJobScheduler(DELETE_EXPIRED_AUDIO, { every: 60 * 60 * 1000 });
     await this.queue.upsertJobScheduler(PURGE_DELETED_BOOKS, { every: 24 * 60 * 60 * 1000 });
+    await this.queue.upsertJobScheduler(DELETE_ORPHAN_ATTACHMENTS, { every: 60 * 60 * 1000 });
   }
 
   async process(job: Job): Promise<void> {
     if (job.name === PURGE_DELETED_BOOKS) return this.purgeDeletedBooks();
+    if (job.name === DELETE_ORPHAN_ATTACHMENTS) return this.deleteOrphanAttachments();
     return this.deleteExpiredAudio();
   }
 
@@ -72,6 +76,35 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
       .where(lt(books.deletedAt, cutoff))
       .returning({ id: books.id });
     if (purged.length > 0) this.logger.log(`Purged ${purged.length} deleted books`);
+  }
+
+  /**
+   * Vedhæftninger i sager (docs/RETENTION.md). Rækker, hvis besked aldrig blev
+   * sendt, slettes efter 24 timer. Filer uden række (cascade fra en slettet
+   * tråd eller bruger, eller en upload, hvis række aldrig blev skrevet)
+   * slettes, når de er over en time gamle.
+   */
+  private async deleteOrphanAttachments(): Promise<void> {
+    await this.db
+      .delete(supportAttachments)
+      .where(
+        and(
+          isNull(supportAttachments.messageId),
+          lt(supportAttachments.createdAt, sql`now() - interval '24 hours'`),
+        ),
+      );
+    const orphans = await this.db.execute<{ name: string }>(sql`
+      select o.name from storage.objects o
+      where o.bucket_id = ${SUPPORT_ATTACHMENT_BUCKET}
+        and o.created_at < now() - interval '1 hour'
+        and not exists (select 1 from ${supportAttachments} a where a.storage_path = o.name)
+      limit ${BATCH}
+    `);
+    const paths = orphans.map((row) => row.name);
+    if (paths.length === 0) return;
+    const { error } = await this.storage.from(SUPPORT_ATTACHMENT_BUCKET).remove(paths);
+    if (error) throw error;
+    this.logger.log(`Deleted ${paths.length} support attachments without a message`);
   }
 
   private async deleteExpiredAudio(): Promise<void> {

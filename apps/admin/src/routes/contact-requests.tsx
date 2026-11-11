@@ -3,7 +3,7 @@ import { ContactStatusSchema, ContactTopicSchema, type AdminThread, type Contact
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
-import { CheckIcon, ChevronLeftIcon, UndoIcon } from '../components/icons';
+import { CheckIcon, ChevronLeftIcon, LockIcon, UndoIcon } from '../components/icons';
 import { ReplyThread } from '../components/reply-thread';
 import {
   FilterChips,
@@ -201,6 +201,7 @@ function Detail({ id, search }: { id: string; search: string }) {
 
   const status = statusOf(item);
   const handled = status === 'handled';
+  const closed = item.closedAt !== null;
 
   return (
     <div className="space-y-3">
@@ -241,6 +242,15 @@ function Detail({ id, search }: { id: string; search: string }) {
           >
             {handled ? <UndoIcon className="size-4" /> : <CheckIcon className="size-4" />}
             {t(handled ? 'contact.markUnhandled' : 'contact.markHandled')}
+          </button>
+          <button
+            type="button"
+            disabled={update.isPending}
+            onClick={() => update.mutate({ id, input: { closed: !closed } })}
+            className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ring-1 sm:flex-none ring-stone-200 hover:bg-stone-100 disabled:opacity-50 dark:ring-stone-700 dark:hover:bg-stone-800"
+          >
+            {closed ? <UndoIcon className="size-4" /> : <LockIcon className="size-4" />}
+            {t(closed ? 'contact.reopen' : 'contact.close')}
           </button>
         </div>
       </article>

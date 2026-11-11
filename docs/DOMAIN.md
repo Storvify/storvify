@@ -248,6 +248,23 @@ Bygget 11. nov. 2026 (#21), kun digitalt.
 Privat (standard), kun med link, eller offentlig. Vises på
 `storvify.com/b/{slug}`.
 
+## Sager
+
+En henvendelse fra "Skriv til os" eller en mail til support@ er en sag
+(`support_threads`). Kunden ser sine sager under Hjælp (`/help/cases/:nummer`),
+når tråden hører til kundens konto; tråde om en feedback vises kun i admin.
+
+- **Status for kunden:** Lukket, hvis vi har lukket sagen. Ellers "Venter på
+  os", når seneste besked er kundens, og "Besvaret", når den er vores. En mail,
+  Brevo ikke fik sendt, vises ikke for kunden.
+- **En ny besked åbner sagen igen**, uanset om den kommer fra kunden i appen,
+  fra kunden på mail eller fra os.
+- **Mails:** en ny sag giver en bekræftelse med link til sagen. Vores svar har
+  hele teksten og, når kunden kan se sagen i appen, et link, der beder dem svare
+  der. Svar på mailen lander stadig i tråden.
+- **Vedhæftninger:** kun fra kunden i appen. Højst 3 pr. besked, 10 MB pr. fil,
+  billeder og PDF.
+
 ## Datamodel
 
 Bygget (#10): `profiles`, `books`, `book_access`, `generation_jobs`, `ai_usage`

@@ -211,5 +211,8 @@
   "reply.showQuoted": "Vis hele mailen",
   "reply.hideQuoted": "Skjul citeret tekst",
   "feedback.unread": "Ulæste",
-  "feedback.mayContactCount": "Må kontaktes"
+  "feedback.mayContactCount": "Må kontaktes",
+  "contact.close": "Luk sag",
+  "contact.reopen": "Genåbn sag",
+  "reply.attachmentError": "Filen kunne ikke åbnes. Prøv igen."
 }

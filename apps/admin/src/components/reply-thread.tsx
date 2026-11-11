@@ -1,8 +1,8 @@
-import { useSendSupportMessage, type MessageTarget } from '@storvify/api-client';
+import { useOpenAdminAttachment, useSendSupportMessage, type MessageTarget } from '@storvify/api-client';
 import { SUPPORT_EMAIL, type SupportMessage, type SupportMessageStatus } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { ReplyIcon } from './icons';
+import { PaperclipIcon, ReplyIcon } from './icons';
 import { formatDateTime } from './support-parts';
 
 const statusBadge: Record<Exclude<SupportMessageStatus, 'received'>, string> = {
@@ -93,7 +93,33 @@ function MessageItem({ message }: { message: SupportMessage }) {
           {t(full ? 'reply.hideQuoted' : 'reply.showQuoted')}
         </button>
       )}
+      {message.attachments.length > 0 && <Attachments attachments={message.attachments} />}
     </li>
+  );
+}
+
+// Filer, kunden har vedhæftet i appen. Åbnes med en kort URL i en ny fane.
+function Attachments({ attachments }: { attachments: SupportMessage['attachments'] }) {
+  const { t } = useI18n();
+  const open = useOpenAdminAttachment();
+  return (
+    <div className="space-y-1">
+      <ul className="flex flex-wrap gap-2">
+        {attachments.map((attachment) => (
+          <li key={attachment.id}>
+            <button
+              type="button"
+              onClick={() => open.mutate(attachment.id)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-stone-200 hover:bg-stone-100 dark:ring-stone-700 dark:hover:bg-stone-800"
+            >
+              <PaperclipIcon className="size-3.5" />
+              <span className="break-all">{attachment.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open.isError && <p className="text-xs text-red-600 dark:text-red-400">{t('reply.attachmentError')}</p>}
+    </div>
   );
 }
 
