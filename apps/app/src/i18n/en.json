@@ -727,5 +727,11 @@
   "gifts.print.step2": "Create an account",
   "gifts.print.step3": "Start telling",
   "gifts.print.orCode": "Or enter the code at storvify.com/redeem",
-  "gifts.print.validUntil": "Valid until {date}"
+  "gifts.print.validUntil": "Valid until {date}",
+  "giftCode.title": "Redeem gift card",
+  "giftCode.lead": "The code is at the bottom of the gift card.",
+  "giftCode.label": "Gift code",
+  "giftCode.hint": "Upper and lower case both work.",
+  "giftCode.invalid": "The code has 12 characters, e.g. ABCD-EFGH-2345.",
+  "giftCode.submit": "Redeem and start"
 }

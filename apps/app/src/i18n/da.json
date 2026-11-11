@@ -727,5 +727,11 @@
   "gifts.print.step2": "Opret en konto",
   "gifts.print.step3": "Begynd at fortælle",
   "gifts.print.orCode": "Eller skriv koden på storvify.com/indlos",
-  "gifts.print.validUntil": "Gyldig til {date}"
+  "gifts.print.validUntil": "Gyldig til {date}",
+  "giftCode.title": "Indløs gavekort",
+  "giftCode.lead": "Koden står nederst på gavekortet.",
+  "giftCode.label": "Gavekode",
+  "giftCode.hint": "Store og små bogstaver er lige gode.",
+  "giftCode.invalid": "Koden har 12 tegn, fx ABCD-EFGH-2345.",
+  "giftCode.submit": "Indløs og begynd"
 }

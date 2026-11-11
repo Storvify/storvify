@@ -5,6 +5,7 @@ import { Case } from './pages/support/case';
 import { Contact } from './pages/support/contact';
 import { Feedback } from './pages/support/feedback';
 import { GiftBuy } from './pages/gifts/gift-buy';
+import { GiftCode } from './pages/gifts/gift-code';
 import { GiftDetail } from './pages/gifts/gift-detail';
 import { GiftPrint } from './pages/gifts/gift-print';
 import { GiftRedeem } from './pages/gifts/gift-redeem';
@@ -64,6 +65,7 @@ const routes: RouteObject[] = [
               { index: true, element: <Library /> },
               { path: '/gifts', element: <Gifts /> },
               { path: '/gifts/new', element: <GiftBuy /> },
+              { path: '/gifts/redeem', element: <GiftCode /> },
               { path: '/gifts/:id', element: <GiftDetail /> },
               { path: '/help', element: <Help /> },
               { path: '/help/cases/:number', element: <Case /> },
