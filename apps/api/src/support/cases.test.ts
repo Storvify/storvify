@@ -1,13 +1,20 @@
 import { PGlite } from '@electric-sql/pglite';
-import { HttpException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  NotFoundException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
 import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
-import { SUPPORT_RATE_LIMIT_PER_HOUR, type CreateCase } from '@storvify/shared';
+import { SUPPORT_ATTACHMENT_MAX_BYTES, SUPPORT_RATE_LIMIT_PER_HOUR, type CreateCase } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrevoService, SupportMail } from './brevo.service';
 import { CasesService } from './cases.service';
 import { SupportThreadsService } from './support-threads.service';
+import type { SupportStorage } from './support-storage';
 import { SupportService } from './support.service';
 
 vi.mock('varlock/env', () => ({ ENV: { APP_URL: 'http://app.test' } }));
@@ -33,11 +40,22 @@ const brevo = {
   },
 } as unknown as BrevoService;
 
+// Bucket'en som et Map: sti → indhold.
+let files: Map<string, Buffer>;
+const storage = {
+  upload: async (path: string, file: Buffer) => void files.set(path, file),
+  signedUrl: async (path: string) => `https://storage.test/${path}`,
+  remove: async (paths: string[]) => paths.forEach((path) => files.delete(path)),
+} as unknown as SupportStorage;
+
+const pdf = { name: 'kvittering.pdf', mimeType: 'application/pdf', file: Buffer.from('%PDF-1.4') };
+
 const request: CreateCase = { name: 'Anna', email: 'anna@example.com', topic: 'payment', message: 'Trukket to gange' };
 
 beforeEach(async () => {
   sent = [];
   brevoFails = false;
+  files = new Map();
   const client = new PGlite();
   await client.exec(`
     create schema auth;
@@ -55,7 +73,7 @@ beforeEach(async () => {
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: ANNA }, { id: BO }, { id: STAFF }]);
   threads = new SupportThreadsService(db, brevo);
-  cases = new CasesService(db, new SupportService(db, threads), threads);
+  cases = new CasesService(db, new SupportService(db, threads), threads, storage);
 });
 
 /** Id'et på tråden bag et sagsnummer, til admin-kaldene. */
@@ -136,5 +154,59 @@ describe('kundens sager', () => {
     await expect(cases.reply(ANNA, created.number, { body: 'En for meget', attachmentIds: [] })).rejects.toBeInstanceOf(
       HttpException,
     );
+  });
+});
+
+describe('vedhæftede filer', () => {
+  it('en vedhæftning kommer med på beskeden og kan hentes af kunden og admin', async () => {
+    const created = await cases.create(ANNA, request);
+    const attachment = await cases.upload(ANNA, created.number, pdf);
+    expect(attachment).toMatchObject({ name: 'kvittering.pdf', mimeType: 'application/pdf', size: 8 });
+    expect(files.size).toBe(1);
+
+    const detail = await cases.reply(ANNA, created.number, { body: 'Se vedhæftet', attachmentIds: [attachment.id] });
+    expect(detail.messages.at(-1)!.attachments.map((a) => a.id)).toEqual([attachment.id]);
+    const admin = await threads.detail(await threadId(created.number));
+    expect(admin.messages.at(-1)!.attachments.map((a) => a.id)).toEqual([attachment.id]);
+
+    const path = [...files.keys()][0];
+    expect((await cases.attachmentUrl(ANNA, attachment.id)).url).toBe(`https://storage.test/${path}`);
+    expect((await cases.staffAttachmentUrl(attachment.id)).url).toBe(`https://storage.test/${path}`);
+  });
+
+  it('en vedhæftning fra en anden tråd eller én, der allerede er brugt, afvises', async () => {
+    const first = await cases.create(ANNA, request);
+    const second = await cases.create(ANNA, request);
+    const foreign = await cases.upload(ANNA, second.number, pdf);
+    await expect(
+      cases.reply(ANNA, first.number, { body: 'x', attachmentIds: [foreign.id] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const own = await cases.upload(ANNA, first.number, pdf);
+    await cases.reply(ANNA, first.number, { body: 'x', attachmentIds: [own.id] });
+    await expect(cases.reply(ANNA, first.number, { body: 'igen', attachmentIds: [own.id] })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('en anden kunde får ikke en URL til filen og kan ikke uploade til sagen', async () => {
+    const created = await cases.create(ANNA, request);
+    const attachment = await cases.upload(ANNA, created.number, pdf);
+    await expect(cases.attachmentUrl(BO, attachment.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.upload(BO, created.number, pdf)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('forkert filtype, tom fil og for stor fil afvises', async () => {
+    const created = await cases.create(ANNA, request);
+    await expect(cases.upload(ANNA, created.number, { ...pdf, mimeType: 'text/html' })).rejects.toBeInstanceOf(
+      UnsupportedMediaTypeException,
+    );
+    await expect(cases.upload(ANNA, created.number, { ...pdf, file: Buffer.alloc(0) })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(
+      cases.upload(ANNA, created.number, { ...pdf, file: Buffer.alloc(SUPPORT_ATTACHMENT_MAX_BYTES + 1) }),
+    ).rejects.toBeInstanceOf(PayloadTooLargeException);
+    expect(files.size).toBe(0);
   });
 });

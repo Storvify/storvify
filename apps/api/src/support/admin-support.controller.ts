@@ -10,6 +10,7 @@ import {
   type AdminThreadDetail,
   type AdminThreadFilter,
   type AdminThreadList,
+  type AttachmentUrl,
   type SendSupportMessage,
   type SupportUnread,
   type UpdateAdminThread,
@@ -17,6 +18,7 @@ import {
 import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminSupportService } from './admin-support.service';
+import { CasesService } from './cases.service';
 import { SupportThreadsService } from './support-threads.service';
 
 // Feedback og tråde med kunder i admin. Kun for os (StaffGuard).
@@ -26,6 +28,7 @@ export class AdminSupportController {
   constructor(
     private readonly support: AdminSupportService,
     private readonly threads: SupportThreadsService,
+    private readonly cases: CasesService,
   ) {}
 
   @Get('support/unread')
@@ -58,6 +61,11 @@ export class AdminSupportController {
     @Body(new ZodValidationPipe(SendSupportMessageSchema)) input: SendSupportMessage,
   ): Promise<AdminThreadDetail> {
     return this.threads.replyToFeedback(id, staffId, input);
+  }
+
+  @Get('support/attachments/:id')
+  attachmentUrl(@Param('id', ParseUUIDPipe) id: string): Promise<AttachmentUrl> {
+    return this.cases.staffAttachmentUrl(id);
   }
 
   @Get('threads')

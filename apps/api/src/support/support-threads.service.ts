@@ -1,5 +1,13 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
+import {
+  contactRequests,
+  feedback,
+  profiles,
+  supportAttachments,
+  supportMessages,
+  supportThreads,
+  type Db,
+} from '@storvify/db';
 import {
   ADMIN_PAGE_SIZE,
   replyAddress,
@@ -16,7 +24,7 @@ import {
   type SupportThreadOrigin,
   type UpdateAdminThread,
 } from '@storvify/shared';
-import { and, asc, count, desc, eq, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
 import { DB } from '../db/db.module';
@@ -246,6 +254,13 @@ export class SupportThreadsService {
       .leftJoin(profiles, eq(profiles.id, supportMessages.sentBy))
       .where(eq(supportMessages.threadId, threadId))
       .orderBy(asc(supportMessages.createdAt));
+    const attachments = rows.length
+      ? await this.db
+          .select()
+          .from(supportAttachments)
+          .where(inArray(supportAttachments.messageId, rows.map(({ row }) => row.id)))
+          .orderBy(asc(supportAttachments.createdAt))
+      : [];
     return rows.map(({ row, sentBy }) => {
       // Kun mails har citater. Beskeder fra "Skriv til os" vises, som de er.
       const text = row.direction === 'in' && row.messageId ? this.parser.parseReply(row.body).trim() || row.body : row.body;
@@ -260,7 +275,9 @@ export class SupportThreadsService {
         fullText: text.trim() === row.body.trim() ? null : row.body,
         sentBy: row.direction === 'out' ? sentBy : null,
         createdAt: row.createdAt.toISOString(),
-        attachments: [],
+        attachments: attachments
+          .filter((a) => a.messageId === row.id)
+          .map(({ id, name, mimeType, size }) => ({ id, name, mimeType, size })),
       };
     });
   }
