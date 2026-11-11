@@ -33,12 +33,12 @@ export class SupportService {
     });
   }
 
-  // Henvendelsen bliver en tråd i admin med beskeden som første besked. Emnet
+  // Henvendelsen bliver en sag (tråd) med beskeden som første besked. Emnet
   // er "Din henvendelse #<nummer>" på brugerens sprog.
-  async createContactRequest(userId: string, input: CreateContactRequest): Promise<void> {
+  async createContactRequest(userId: string, input: CreateContactRequest): Promise<{ threadId: string; number: number }> {
     await this.limit(contactRequests, userId);
     const locale = await this.locale(userId);
-    await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
       const [request] = await tx
         .insert(contactRequests)
         .values({ userId, locale, ...input })
@@ -63,6 +63,7 @@ export class SupportService {
         subject,
         body: input.message,
       });
+      return { threadId: thread.id, number: thread.number };
     });
   }
 

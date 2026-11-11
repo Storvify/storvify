@@ -25,10 +25,11 @@ export class SupportController {
 
   @Post('contact')
   @HttpCode(204)
-  createContactRequest(
+  async createContactRequest(
     @UserId() userId: string,
     @Body(new ZodValidationPipe(CreateContactRequestSchema)) input: CreateContactRequest,
   ): Promise<void> {
-    return this.support.createContactRequest(userId, input);
+    // Gamle bundles. Den nye app bruger POST /support/cases. Fjernes i et senere deploy.
+    await this.support.createContactRequest(userId, input);
   }
 }

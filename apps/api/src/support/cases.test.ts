@@ -1,0 +1,140 @@
+import { PGlite } from '@electric-sql/pglite';
+import { HttpException, NotFoundException } from '@nestjs/common';
+import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
+import { SUPPORT_RATE_LIMIT_PER_HOUR, type CreateCase } from '@storvify/shared';
+import { drizzle } from 'drizzle-orm/pglite';
+import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BrevoService, SupportMail } from './brevo.service';
+import { CasesService } from './cases.service';
+import { SupportThreadsService } from './support-threads.service';
+import { SupportService } from './support.service';
+
+vi.mock('varlock/env', () => ({ ENV: { APP_URL: 'http://app.test' } }));
+
+// Kundens sager under Hjælp mod en rigtig Postgres i processen. auth.users
+// ejes af Supabase og laves her i hånden med de kolonner, vi læser.
+
+const ANNA = '00000000-0000-4000-8000-000000000001';
+const BO = '00000000-0000-4000-8000-000000000002';
+const STAFF = '00000000-0000-4000-8000-000000000003';
+
+let db: Db;
+let threads: SupportThreadsService;
+let cases: CasesService;
+let sent: SupportMail[];
+let brevoFails: boolean;
+
+const brevo = {
+  send: async (mail: SupportMail) => {
+    if (brevoFails) return null;
+    sent.push(mail);
+    return `brevo-${sent.length}@smtp-relay.mailin.fr`;
+  },
+} as unknown as BrevoService;
+
+const request: CreateCase = { name: 'Anna', email: 'anna@example.com', topic: 'payment', message: 'Trukket to gange' };
+
+beforeEach(async () => {
+  sent = [];
+  brevoFails = false;
+  const client = new PGlite();
+  await client.exec(`
+    create schema auth;
+    create table auth.users (id uuid primary key, email text);
+    create role authenticated;
+    create function auth.uid() returns uuid language sql as 'select null::uuid';
+    insert into auth.users values ('${ANNA}', 'anna@example.com'), ('${BO}', 'bo@example.com'), ('${STAFF}', 'os@storvify.com');
+  `);
+  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages, supportAttachments };
+  const statements = await generateMigration(
+    generateDrizzleJson({}),
+    generateDrizzleJson(tables, undefined, undefined, 'snake_case'),
+  );
+  for (const statement of statements) await client.exec(statement);
+  db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
+  await db.insert(profiles).values([{ id: ANNA }, { id: BO }, { id: STAFF }]);
+  threads = new SupportThreadsService(db, brevo);
+  cases = new CasesService(db, new SupportService(db, threads), threads);
+});
+
+/** Id'et på tråden bag et sagsnummer, til admin-kaldene. */
+async function threadId(number: number): Promise<string> {
+  const rows = await db.select().from(supportThreads);
+  return rows.find((row) => row.number === number)!.id;
+}
+
+describe('kundens sager', () => {
+  it('kunden ser kun sine egne henvendelser og mails, ikke feedback-tråde', async () => {
+    const contact = await cases.create(ANNA, request);
+    const mail = await threads.create(db, { origin: 'mail', customerEmail: 'anna@example.com', userId: ANNA, subject: 'Login' });
+    const [fb] = await db.insert(feedback).values({ userId: ANNA, message: 'Ros', mayContact: true, locale: 'da' }).returning();
+    await threads.replyToFeedback(fb!.id, STAFF, { subject: 'Tak', body: 'Tak' });
+    await cases.create(BO, { ...request, name: 'Bo', email: 'bo@example.com' });
+
+    expect((await cases.list(ANNA)).map((c) => c.number)).toEqual([mail.number, contact.number]);
+  });
+
+  it('en andens sag, en feedback-tråd og en ukendt sag giver 404', async () => {
+    const bo = await cases.create(BO, request);
+    const [fb] = await db.insert(feedback).values({ userId: ANNA, message: 'Ros', mayContact: true, locale: 'da' }).returning();
+    const feedbackThread = await threads.replyToFeedback(fb!.id, STAFF, { subject: 'Tak', body: 'Tak' });
+
+    await expect(cases.detail(ANNA, bo.number)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.detail(ANNA, feedbackThread.number)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.detail(ANNA, 99999)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(cases.reply(ANNA, bo.number, { body: 'Hej', attachmentIds: [] })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('status følger seneste synlige besked og lukning', async () => {
+    const created = await cases.create(ANNA, request);
+    expect(created.status).toBe('waiting');
+    const id = await threadId(created.number);
+    await threads.reply(id, STAFF, { subject: 'Re', body: 'Vi har refunderet' });
+    expect((await cases.detail(ANNA, created.number)).status).toBe('answered');
+    await threads.update(id, { closed: true });
+    expect((await cases.detail(ANNA, created.number)).status).toBe('closed');
+  });
+
+  it('en fejlet udgående besked vises ikke for kunden', async () => {
+    const created = await cases.create(ANNA, request);
+    brevoFails = true;
+    await threads.reply(await threadId(created.number), STAFF, { subject: 'Re', body: 'Svar' });
+
+    const detail = await cases.detail(ANNA, created.number);
+    expect(detail.messages.map((m) => m.direction)).toEqual(['in']);
+    expect(detail.status).toBe('waiting');
+  });
+
+  it('nyt svar er ulæst, indtil kunden åbner sagen', async () => {
+    const created = await cases.create(ANNA, request);
+    expect(created.unread).toBe(false);
+    await threads.reply(await threadId(created.number), STAFF, { subject: 'Re', body: 'Svar' });
+    expect((await cases.list(ANNA))[0]!.unread).toBe(true);
+    await cases.detail(ANNA, created.number);
+    expect((await cases.list(ANNA))[0]!.unread).toBe(false);
+  });
+
+  it('kundens svar gør sagen ny i admin', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    await threads.update(id, { handled: true });
+
+    const detail = await cases.reply(ANNA, created.number, { body: 'Det hjalp ikke', attachmentIds: [] });
+    expect(detail.messages.map((m) => m.text)).toEqual(['Trukket to gange', 'Det hjalp ikke']);
+    const admin = await threads.detail(id);
+    expect(admin.readAt).toBeNull();
+    expect(admin.handledAt).toBeNull();
+  });
+
+  it('kunden kan højst sende SUPPORT_RATE_LIMIT_PER_HOUR beskeder fra appen i timen', async () => {
+    // Den første besked i sagen tæller med.
+    const created = await cases.create(ANNA, request);
+    for (let i = 1; i < SUPPORT_RATE_LIMIT_PER_HOUR; i++) {
+      await cases.reply(ANNA, created.number, { body: `Svar ${i}`, attachmentIds: [] });
+    }
+    await expect(cases.reply(ANNA, created.number, { body: 'En for meget', attachmentIds: [] })).rejects.toBeInstanceOf(
+      HttpException,
+    );
+  });
+});

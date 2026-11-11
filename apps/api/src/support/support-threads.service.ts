@@ -127,9 +127,10 @@ export class SupportThreadsService {
     const [row] = await this.db
       .update(supportThreads)
       .set({
-        // Er den besvaret, er den også læst.
-        ...(input.read || input.handled ? { readAt: sql`coalesce(${supportThreads.readAt}, now())` } : {}),
+        // Er den besvaret eller lukket, er den også læst.
+        ...(input.read || input.handled || input.closed ? { readAt: sql`coalesce(${supportThreads.readAt}, now())` } : {}),
         ...(input.handled !== undefined ? { handledAt: input.handled ? sql`now()` : null } : {}),
+        ...(input.closed !== undefined ? { closedAt: input.closed ? sql`now()` : null } : {}),
       })
       .where(eq(supportThreads.id, id))
       .returning({ id: supportThreads.id });
@@ -235,7 +236,7 @@ export class SupportThreadsService {
     return this.detail(thread.id);
   }
 
-  private async messages(threadId: string): Promise<SupportMessage[]> {
+  async messages(threadId: string): Promise<SupportMessage[]> {
     const rows = await this.db
       .select({
         row: supportMessages,
