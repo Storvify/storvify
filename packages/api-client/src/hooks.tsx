@@ -303,6 +303,35 @@ export function useBookChapters(id: string) {
   return useQuery({
     queryKey: queryKeys.books.chapters(id),
     queryFn: () => api.books.chapters(id),
+    // Mens AI'en arbejder på et ønske, spørges der igen, til forslaget er klar.
+    refetchInterval: (query) =>
+      query.state.data?.chapters.some((c) => c.request?.status === 'pending') ? 3000 : false,
+  });
+}
+
+// Et ønske om en ændring i ét kapitel, indtalt eller skrevet.
+export function useCreateChapterRequest(id: string, index: number) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { text: string } | { audio: Blob; durationMs: number }) =>
+      'text' in input
+        ? api.books.createRequest(id, index, { wish: input.text })
+        : api.books.createAudioRequest(id, index, { durationMs: input.durationMs }, input.audio),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.chapters(id) }),
+  });
+}
+
+// Behold eller fortryd et forslag. Svaret er hele teksten.
+export function useDecideChapterRequest(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ requestId, keep }: { requestId: string; keep: boolean }) =>
+      keep ? api.books.keepRequest(id, requestId) : api.books.discardRequest(id, requestId),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.chapters(id), data),
+    // Et forældet forslag kasseres i api'en, så teksten hentes igen.
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.chapters(id) }),
   });
 }
 

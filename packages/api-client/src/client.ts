@@ -16,6 +16,7 @@ import {
   AnswerSchema,
   BookAnswersSchema,
   BookChaptersSchema,
+  ChapterRequestSchema,
   BookFactsSchema,
   BookMemoriesSchema,
   BookOutlineSchema,
@@ -38,6 +39,9 @@ import {
   type Book,
   type BookAnswers,
   type BookChapters,
+  type ChapterRequest,
+  type CreateChapterRequest,
+  type SaveAudioRequest,
   type BookFacts,
   type BookMemories,
   type BookOutline,
@@ -184,6 +188,37 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookChaptersSchema, `/books/${id}/chapters`),
       approveChapters: (id: string): Promise<BookChapters> =>
         request(BookChaptersSchema, `/books/${id}/chapters/approve`, { method: 'POST' }),
+      // Ønsker om ændringer i ét kapitel. index er kapitlets plads fra 0.
+      createRequest: (
+        id: string,
+        index: number,
+        input: CreateChapterRequest,
+      ): Promise<ChapterRequest> =>
+        request(ChapterRequestSchema, `/books/${id}/chapters/${index}/requests`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      createAudioRequest: (
+        id: string,
+        index: number,
+        input: SaveAudioRequest,
+        audio: Blob,
+      ): Promise<ChapterRequest> =>
+        request(
+          ChapterRequestSchema,
+          `/books/${id}/chapters/${index}/requests/audio?${new URLSearchParams({
+            durationMs: String(input.durationMs),
+          })}`,
+          { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
+        ),
+      keepRequest: (id: string, requestId: string): Promise<BookChapters> =>
+        request(BookChaptersSchema, `/books/${id}/chapters/requests/${requestId}/keep`, {
+          method: 'POST',
+        }),
+      discardRequest: (id: string, requestId: string): Promise<BookChapters> =>
+        request(BookChaptersSchema, `/books/${id}/chapters/requests/${requestId}/discard`, {
+          method: 'POST',
+        }),
       voice: (id: string): Promise<BookVoice> => request(BookVoiceSchema, `/books/${id}/voice`),
       sample: (id: string): Promise<BookSample> => request(BookSampleSchema, `/books/${id}/sample`),
       requestSampleVoice: (id: string, voice: SampleVoice): Promise<BookSample> =>
