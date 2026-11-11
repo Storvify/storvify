@@ -3,16 +3,16 @@ import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import logo from '../assets/logo.png';
 import { DisplaySync } from '../components/display-sync';
-import { BookOpenIcon, GiftIcon, PlusIcon, UserIcon } from '../components/icons';
+import { BookOpenIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/icons';
 import { LocaleSync } from '../components/locale-sync';
 import { ProfileMenu } from '../components/profile-menu';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
 import { useDisplayName } from '../lib/user';
 
-type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'nav.profile';
+type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'account.settings';
 
-// Topmenuen fra md og op; bundmenuen med ikoner på mobil.
+// Topmenuen fra md og op; daisyUI-menuen med ikoner nederst på mobil.
 // Kontakt og feedback er undersider til Hjælp, men ligger ikke under /help.
 const topNav: { to: string; label: NavLabel; also?: string[] }[] = [
   { to: '/', label: 'nav.library' },
@@ -22,7 +22,7 @@ const topNav: { to: string; label: NavLabel; also?: string[] }[] = [
 const bottomNav: { to: string; label: NavLabel; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { to: '/', label: 'nav.library', icon: BookOpenIcon },
   { to: '/gifts', label: 'nav.gifts', icon: GiftIcon },
-  { to: '/profile', label: 'nav.profile', icon: UserIcon },
+  { to: '/settings', label: 'account.settings', icon: SettingsIcon },
 ];
 
 export function AppLayout() {
@@ -67,20 +67,21 @@ export function AppLayout() {
         <Outlet context={session} />
       </main>
 
-      <nav
-        aria-label={t('nav.label')}
-        className="fixed inset-x-0 bottom-0 grid h-20 grid-cols-3 border-t border-base-300 bg-base-100 px-4 pb-4 pt-2 md:hidden"
-      >
-        {bottomNav.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className="flex flex-col text-base-content/72 items-center justify-center gap-0.5 text-13 font-medium aria-[current=page]:font-bold aria-[current=page]:text-base-content"
-          >
-            <Icon className="size-6" />
-            {t(label)}
-          </NavLink>
-        ))}
+      <nav aria-label={t('nav.label')} className="fixed inset-x-0 bottom-4 flex justify-center md:hidden">
+        <ul className="menu menu-horizontal rounded-box bg-base-200 shadow-sm">
+          {bottomNav.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                aria-label={t(label)}
+                data-tip={t(label)}
+                className={({ isActive }) => `tooltip ${isActive ? 'menu-active' : ''}`}
+              >
+                <Icon className="size-6" />
+              </NavLink>
+            </li>
+          ))}
+        </ul>
       </nav>
     </div>
   );

@@ -60,7 +60,6 @@ const routes: RouteObject[] = [
               { path: '/help', element: <Help /> },
               { path: '/contact', element: <Contact /> },
               { path: '/feedback', element: <Feedback /> },
-              { path: '/profile', element: <PlaceholderPage title="nav.profile" /> },
               { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
               { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
               { path: '/settings', element: <Settings /> },

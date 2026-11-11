@@ -98,9 +98,6 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="sv-display text-19 leading-tight tracking-normal">{heading}</span>
                 {subline && <span className="sv-muted truncate text-sm">{subline}</span>}
-                <Link to="/profile" className="text-sm font-bold underline underline-offset-[3px]">
-                  {t('account.viewProfile')}
-                </Link>
               </div>
             </div>
             {sections.map((section) => (
@@ -148,9 +145,6 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
                   </span>
                   {subline && <span className="sv-muted truncate text-15">{subline}</span>}
                 </div>
-                <Link to="/profile" className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-4 text-15 font-bold">
-                  {t('account.viewProfileShort')}
-                </Link>
               </div>
               {sections.map((section) => (
                 <nav key={section.title} aria-label={t(section.title)} className="flex flex-col border-t border-base-300 py-2">
