@@ -8,10 +8,14 @@ import {
   type SaveVoiceSample,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
+
+// En gavebog er betalt på forhånd, så den er klar, når oplæsningen er valgt.
+// En købt bog bliver klar i Stripe-webhooken (SampleService.webhook).
+const readyIfPaid = sql<string>`case when ${books.paidAt} is not null then 'ready' else ${books.status} end`;
 
 const EXTENSIONS: Record<AudioMimeType, string> = {
   'audio/webm': 'webm',
@@ -66,7 +70,7 @@ export class VoiceService {
     await this.inVoiceStep(userId, bookId);
     await this.db
       .update(books)
-      .set({ readAloud: 'text' })
+      .set({ readAloud: 'text', status: readyIfPaid })
       .where(eq(books.id, bookId));
     return this.get(userId, bookId);
   }
@@ -101,7 +105,10 @@ export class VoiceService {
           .insert(voices)
           .values({ userId, ...values })
           .onConflictDoUpdate({ target: voices.userId, set: values });
-        await tx.update(books).set({ readAloud: 'voice' }).where(eq(books.id, bookId));
+        await tx
+          .update(books)
+          .set({ readAloud: 'voice', status: readyIfPaid })
+          .where(eq(books.id, bookId));
       });
     } catch (err) {
       await this.samples.remove([path]);

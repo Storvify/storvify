@@ -2,6 +2,7 @@ import { ApiError, useProfile } from '@storvify/api-client';
 import { isProfileComplete } from '@storvify/shared';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { getPendingGift } from '../lib/pending-gift';
 import { useSession } from '../lib/use-session';
 
 // Navn og fødselsdag er påkrævet. Indtil de er udfyldt, kommer brugeren kun til
@@ -40,5 +41,8 @@ function ProfileGate({ userId }: { userId: string }) {
     );
   }
   if (!isProfileComplete(profile)) return <Navigate to="/welcome" replace />;
+  // En ny bruger, der kom fra et gavebevis, skal tilbage og indløse det.
+  const pendingGift = getPendingGift();
+  if (pendingGift) return <Navigate to={`/gift/${pendingGift}`} replace />;
   return <Outlet />;
 }

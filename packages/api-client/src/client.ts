@@ -25,6 +25,8 @@ import {
   BookStorySchema,
   BookVoiceSchema,
   BookSampleSchema,
+  GiftPreviewSchema,
+  GiftsSchema,
   CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
@@ -45,6 +47,9 @@ import {
   type BookStory,
   type BookVoice,
   type BookSample,
+  type CreateGift,
+  type GiftPreview,
+  type Gifts,
   type Checkout,
   type SampleVoice,
   type CreateBook,
@@ -126,6 +131,15 @@ export function createApiClient(options: ApiClientOptions) {
 
   return {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
+    gifts: {
+      list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),
+      checkout: (input: CreateGift): Promise<Checkout> =>
+        request(CheckoutSchema, '/gifts/checkout', { method: 'POST', body: JSON.stringify(input) }),
+      preview: (code: string): Promise<GiftPreview> =>
+        request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`),
+      redeem: (code: string): Promise<GiftPreview> =>
+        request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`, { method: 'POST' }),
+    },
     support: {
       feedback: (input: CreateFeedback): Promise<void> =>
         request(z.undefined(), '/feedback', { method: 'POST', body: JSON.stringify(input) }),

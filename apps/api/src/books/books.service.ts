@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   bookAccess,
+  giftCards,
   bookChapters,
   bookOutlines,
   bookWritings,
@@ -363,6 +364,18 @@ export class BooksService {
         })
         .returning({ id: books.id });
       await tx.insert(bookAccess).values({ bookId: book!.id, userId, role: 'creator' });
+      // Har brugeren indløst en gave, der ikke er brugt, er bogen betalt og
+      // springer betalingsmuren over (docs/DOMAIN.md, "Gavekort").
+      const [gift] = await tx
+        .select({ id: giftCards.id })
+        .from(giftCards)
+        .where(and(eq(giftCards.redeemedBy, userId), isNull(giftCards.bookId)))
+        .limit(1)
+        .for('update');
+      if (gift) {
+        await tx.update(giftCards).set({ bookId: book!.id }).where(eq(giftCards.id, gift.id));
+        await tx.update(books).set({ paidAt: new Date() }).where(eq(books.id, book!.id));
+      }
       await tx.insert(bookSetupSteps).values({
         bookId: book!.id,
         step: 'type',

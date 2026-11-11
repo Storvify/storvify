@@ -1,6 +1,6 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
-import { audioTracks, bookChapters, books, orders, voices, type Db } from '@storvify/db';
+import { audioTracks, bookChapters, books, giftCards, orders, voices, type Db } from '@storvify/db';
 import {
   BOOK_AUDIO_BUCKET,
   QUEUES,
@@ -188,7 +188,16 @@ export class SampleService {
         .set({ paidAt, amount: session.amount_total, currency: session.currency })
         .where(and(eq(orders.stripeSessionId, session.id), isNull(orders.paidAt)))
         .returning({ bookId: orders.bookId });
-      if (!order) return;
+      if (!order) {
+        // Ellers et gavebevis (GiftsService.checkout). Workeren sender det på datoen.
+        const [gift] = await tx
+          .update(giftCards)
+          .set({ paidAt, amount: session.amount_total, currency: session.currency })
+          .where(and(eq(giftCards.stripeSessionId, session.id), isNull(giftCards.paidAt)))
+          .returning({ id: giftCards.id });
+        if (gift) this.logger.log(`Gift card ${gift.id} is paid`);
+        return;
+      }
       await tx
         .update(books)
         .set({ paidAt, status: 'ready' })
@@ -197,7 +206,7 @@ export class SampleService {
     });
   }
 
-  private bookPrice(): Promise<BookSample['price']> {
+  bookPrice(): Promise<BookSample['price']> {
     this.price ??= this.stripe.prices
       .retrieve(ENV.STRIPE_PRICE_ID)
       .then((price) =>

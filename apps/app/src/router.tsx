@@ -3,7 +3,9 @@ import { AppLayout } from './routes/app-layout';
 import { BookPage } from './routes/book-page';
 import { Contact } from './routes/contact';
 import { Feedback } from './routes/feedback';
+import { GiftCertificate } from './routes/gift-certificate';
 import { GiftRedeem } from './routes/gift-redeem';
+import { Gifts } from './routes/gifts';
 import { Help } from './routes/help';
 import { Library } from './routes/library';
 import { Login } from './routes/login';
@@ -35,6 +37,7 @@ const routes: RouteObject[] = [
     element: <RequireProfile />,
     children: [
       { path: '/books/create', element: <BookSetupFlow /> },
+      { path: '/gifts/:id', element: <GiftCertificate /> },
       { path: '/books/:id', element: <BookEntry /> },
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },
@@ -56,7 +59,7 @@ const routes: RouteObject[] = [
             errorElement: <RouteError inLayout />,
             children: [
               { index: true, element: <Library /> },
-              { path: '/gifts', element: <PlaceholderPage title="nav.gifts" /> },
+              { path: '/gifts', element: <Gifts /> },
               { path: '/help', element: <Help /> },
               { path: '/contact', element: <Contact /> },
               { path: '/feedback', element: <Feedback /> },

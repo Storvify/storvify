@@ -13,6 +13,8 @@ export const QUEUES = {
   outline: 'outline',
   // Faste oprydningsjob, fx sletning af rå lyd (docs/DOMAIN.md).
   retention: 'retention',
+  // Gavebeviser, der skal sendes til modtageren på den valgte dato (docs/DOMAIN.md, "Gavekort").
+  gifts: 'gifts',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

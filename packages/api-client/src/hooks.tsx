@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  CreateGift,
   AdminThreadFilter,
   AdminFeedbackFilter,
   UpdateAdminThread,
@@ -295,6 +296,37 @@ export function useRequestSampleVoice(id: string) {
 export function useCheckout(id: string) {
   const api = useApiClient();
   return useMutation({ mutationFn: () => api.books.checkout(id) });
+}
+
+// Køberens betalte gavebeviser og prisen på en bog.
+export function useGifts() {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.gifts.all, queryFn: () => api.gifts.list() });
+}
+
+export function useGiftCheckout() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: CreateGift) => api.gifts.checkout(input) });
+}
+
+// Gaven bag en kode, før den indløses. En forkert kode giver 404, og det skal
+// ikke prøves igen (opslaget er rate-limitet).
+export function useGiftPreview(code: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.gifts.preview(code),
+    queryFn: () => api.gifts.preview(code),
+    retry: false,
+  });
+}
+
+export function useRedeemGift(code: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.gifts.redeem(code),
+    onSuccess: (preview) => queryClient.setQueryData(queryKeys.gifts.preview(code), preview),
+  });
 }
 
 // Bogens tekst til gennemlæsningen.

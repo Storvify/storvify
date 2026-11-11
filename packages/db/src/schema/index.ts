@@ -11,3 +11,4 @@ export * from './chapters';
 export * from './voices';
 export * from './audio';
 export * from './orders';
+export * from './gifts';

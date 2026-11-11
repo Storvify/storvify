@@ -4,5 +4,8 @@
   "outline.subject": "Choose the shape of \"{title}\"",
   "outline.text": "Hi {name}\n\nWe've made suggestions for how the book can be structured. Choose the one you like best, and we'll start writing.\n\n{url}\n\nBest wishes\nStorvify",
   "written.subject": "\"{title}\" is ready to read",
-  "written.text": "Hi {name}\n\nThe book has been written. Read it through and approve it when you're happy.\n\n{url}\n\nBest wishes\nStorvify"
+  "written.text": "Hi {name}\n\nThe book has been written. Read it through and approve it when you're happy.\n\n{url}\n\nBest wishes\nStorvify",
+  "gift.subject": "{from} has given you a book about your life",
+  "gift.text": "Hi {recipient}\n\n{from} has given you a gift card from Storvify. You tell the story of your life in your own voice, and we turn it into a book.{message}\n\nYour code is {code}. Get started here:\n{url}\n\nBest wishes\nStorvify",
+  "gift.message": "{from} writes:"
 }

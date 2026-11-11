@@ -4,5 +4,8 @@
   "outline.subject": "Vælg formen på \"{title}\"",
   "outline.text": "Hej {name}\n\nVi har lavet forslag til, hvordan bogen kan bygges op. Vælg det, du bedst kan lide, så begynder vi at skrive.\n\n{url}\n\nVenlig hilsen\nStorvify",
   "written.subject": "\"{title}\" er klar til at blive læst",
-  "written.text": "Hej {name}\n\nBogen er skrevet. Læs den igennem, og godkend den, når du er tilfreds.\n\n{url}\n\nVenlig hilsen\nStorvify"
+  "written.text": "Hej {name}\n\nBogen er skrevet. Læs den igennem, og godkend den, når du er tilfreds.\n\n{url}\n\nVenlig hilsen\nStorvify",
+  "gift.subject": "{from} har givet dig en bog om dit liv",
+  "gift.text": "Hej {recipient}\n\n{from} har givet dig et gavebevis fra Storvify. Du fortæller om dit liv med din egen stemme, og vi skriver det til en bog.{message}\n\nDin kode er {code}. Kom i gang her:\n{url}\n\nVenlig hilsen\nStorvify",
+  "gift.message": "{from} skriver:"
 }

@@ -23,6 +23,7 @@ import {
   UsersIcon,
 } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
+import { formatPrice } from '../lib/price';
 
 // Smagsprøven og købet (designet "Smagsprøve og betaling" i Kundedashboard):
 // omslaget og afspilleren til venstre, teksten læst med og muren til højre.
@@ -376,13 +377,7 @@ function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; t
 function Paywall({ id, sample, locale }: { id: string; sample: BookSample; locale: string }) {
   const { t } = useI18n();
   const checkout = useCheckout(id);
-  const price =
-    sample.price &&
-    new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: sample.price.currency.toUpperCase(),
-      maximumFractionDigits: sample.price.amount % 100 === 0 ? 0 : 2,
-    }).format(sample.price.amount / 100);
+  const price = sample.price && formatPrice(sample.price, locale);
   const benefits = [
     { icon: BookOpenIcon, label: t('sample.benefit.read') },
     {
