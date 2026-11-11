@@ -390,6 +390,7 @@
   "interview.micDenied": "We don't have permission to use the microphone. Allow it in your browser settings, or write your answer instead.",
   "interview.micFailed": "The microphone couldn't start. Try again, or write your answer instead.",
   "interview.redo": "Record again",
+  "interview.draftFound": "Your recording hasn't been saved yet. You can pick up where you left off.",
   "interview.writeInstead": "Write instead",
   "interview.speakInstead": "Tell it with your voice instead",
   "interview.answerLabel": "Write your answer",

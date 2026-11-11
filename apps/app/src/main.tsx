@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { I18nProvider } from './i18n/i18n';
 import './index.css';
+import { pruneDrafts } from './lib/answer-draft';
 import { api } from './lib/api';
 import { syncSignedInHint } from './lib/signed-in-hint';
 import { supabase } from './lib/supabase';
@@ -32,6 +33,9 @@ const queryClient = new QueryClient({
   },
 });
 syncSignedInHint();
+// Kladder af optagede svar tilhører den, der er logget ind. Ved opstart, logud
+// og skift af bruger ryddes de andres og de gamle (lib/answer-draft.ts).
+supabase.auth.onAuthStateChange((_event, session) => void pruneDrafts(session?.user.id ?? null));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

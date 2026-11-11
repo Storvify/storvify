@@ -38,6 +38,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Data | Hvor | Lever til | Slettes af | Bygget |
 | --- | --- | --- | --- | --- |
 | Rå lyd | Storage `audio` | Transskriberet og stemmeprøve klippet ud, senest 7 dage | Retention-jobbet hver time | Ja (7 dage). Sletning lige efter brug: nej |
+| Kladde af et svar (lyd, der ikke er gemt) | Kun på brugerens enhed, IndexedDB `storvify-drafts`. Sendes ingen steder hen | Til svaret gemmes eller optages forfra, højst 7 dage. Højst én pr. bruger, bog og emne | Appen: ved gem, forfra og ny optagelse til samme emne; ved logud og skift af bruger; ved opstart, når den er ældre end 7 dage | Ja |
 | Svar og transskriptioner | `interview_messages` | Så længe bogen findes | Cascade, når bogen purges | Ja |
 | Story bible | `story_bibles`, `story_facts` | Så længe bogen findes. Sandheden, bogen og rettelser bygger på | Cascade | Ja |
 | Dispositionsforslag | `book_outlines.proposals` | De fravalgte forslag har ingen værdi, når teksten er låst | Plan: ryddes til det valgte ved lås | Nej |

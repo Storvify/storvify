@@ -1,9 +1,10 @@
 import { MAX_ANSWER_SECONDS } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
+import { deleteDraft, saveDraftChunk, type Draft, type DraftKey } from './answer-draft';
 
 export type RecorderState = 'idle' | 'recording' | 'paused' | 'recorded';
 export type RecorderError = 'denied' | 'failed';
-export type Recording = { blob: Blob; durationMs: number };
+export type Recording = Draft;
 
 // Safari optager kun mp4; de andre foretrækker webm eller ogg med opus.
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
@@ -15,6 +16,10 @@ const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opu
  * optagelsen lytter en AnalyserNode med på samme mikrofon, så skærmen kan vise,
  * at man bliver hørt; den rører ikke selve optagelsen. En pause stopper tiden
  * og optagelsen, til den fortsætter, og tæller ikke med i længden.
+ *
+ * Startes den med en nøgle, skrives lyden løbende som kladde på enheden
+ * (answer-draft.ts), så den overlever, at siden lukkes. Kladden slettes, når
+ * optagelsen kasseres eller nulstilles; en gammel kladde hentes ind med restore.
  */
 export function useRecorder() {
   const [state, setState] = useState<RecorderState>('idle');
@@ -31,6 +36,8 @@ export function useRecorder() {
   const discarding = useRef(false);
   // Kaldes med lyden, når en optagelse, der er stoppet med stop(onRecorded), er klar.
   const onRecorded = useRef<((recording: Recording) => void) | null>(null);
+  // Kladden, optagelsen eller den hentede kladde hører til.
+  const draft = useRef<DraftKey | null>(null);
   elapsed.current = seconds;
 
   useEffect(() => {
@@ -50,7 +57,9 @@ export function useRecorder() {
   // Lukkes skærmen midt i en optagelse, slippes mikrofonen.
   useEffect(() => () => stopRecorder(recorder.current), []);
 
-  async function start() {
+  // offsetSeconds lader tiden fortsætte, hvor en tidligere del slap. Loftet
+  // gælder så for delene tilsammen; den nye dels længde regnes for sig.
+  async function start(draftKey?: DraftKey, offsetSeconds = 0) {
     setError(null);
     let stream: MediaStream;
     try {
@@ -70,18 +79,33 @@ export function useRecorder() {
     node.fftSize = 512;
     node.smoothingTimeConstant = 0.75;
     audio.createMediaStreamSource(stream).connect(node);
+    // Api'en og bucket'en kender kun typen uden codecs.
+    const type = () => media.mimeType.split(';')[0] ?? '';
+    const durationMs = () =>
+      Date.now() - startedAt - pausedMs.current - (pausedAt.current ? Date.now() - pausedAt.current : 0);
     media.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data);
+      if (event.data.size === 0) return;
+      chunks.push(event.data);
+      if (draftKey && !discarding.current) {
+        void saveDraftChunk(draftKey, chunks.length - 1, event.data, {
+          mimeType: type(),
+          durationMs: durationMs(),
+        });
+      }
     };
+    // Går siden i baggrunden, kan telefonen lukke den uden varsel. Lyden siden
+    // sidste chunk skrives derfor med det samme.
+    const flush = () => {
+      if (document.visibilityState === 'hidden' && media.state !== 'inactive') media.requestData();
+    };
+    document.addEventListener('visibilitychange', flush);
     media.onstop = () => {
+      document.removeEventListener('visibilitychange', flush);
       stream.getTracks().forEach((track) => track.stop());
       void audio.close();
       setAnalyser(null);
       if (discarding.current) return;
-      // Api'en og bucket'en kender kun typen uden codecs.
-      const type = media.mimeType.split(';')[0] ?? '';
-      const paused = pausedMs.current + (pausedAt.current ? Date.now() - pausedAt.current : 0);
-      const done = { blob: new Blob(chunks, { type }), durationMs: Date.now() - startedAt - paused };
+      const done = { blob: new Blob(chunks, { type: type() }), durationMs: durationMs() };
       setRecording(done);
       onRecorded.current?.(done);
       onRecorded.current = null;
@@ -89,11 +113,12 @@ export function useRecorder() {
     };
     media.start(1000);
     recorder.current = media;
+    draft.current = draftKey ?? null;
     pausedMs.current = 0;
     pausedAt.current = null;
     discarding.current = false;
     setAnalyser(node);
-    setSeconds(0);
+    setSeconds(offsetSeconds);
     setState('recording');
   }
 
@@ -124,14 +149,41 @@ export function useRecorder() {
     reset();
   }
 
+  // Nulstilles optagelsen, er den enten gemt eller valgt fra, så kladden slettes.
   function reset() {
+    if (draft.current) void deleteDraft(draft.current);
+    draft.current = null;
     setRecording(null);
     setSeconds(0);
     setError(null);
     setState('idle');
   }
 
-  return { state, seconds, error, recording, analyser, start, stop, pause, resume, discard, reset };
+  // Henter en kladde ind som en færdig optagelse, der kan gemmes eller optages
+  // forfra. Er der gået en optagelse i gang imens, vinder den.
+  function restore(saved: Recording, key: DraftKey) {
+    if (recorder.current?.state === 'recording' || recorder.current?.state === 'paused') return;
+    draft.current = key;
+    setRecording(saved);
+    setSeconds(Math.round(saved.durationMs / 1000));
+    setError(null);
+    setState('recorded');
+  }
+
+  return {
+    state,
+    seconds,
+    error,
+    recording,
+    analyser,
+    start,
+    stop,
+    pause,
+    resume,
+    discard,
+    reset,
+    restore,
+  };
 }
 
 // stop() på en optager, der allerede er stoppet, kaster en fejl. En optager på

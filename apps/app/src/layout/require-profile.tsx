@@ -1,5 +1,6 @@
 import { ApiError, useProfile } from '@storvify/api-client';
 import { isProfileComplete } from '@storvify/shared';
+import type { Session } from '@supabase/supabase-js';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
 import { getPendingGift } from '../lib/pending-gift';
@@ -13,12 +14,12 @@ export function RequireProfile() {
 
   if (session === undefined) return null;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return <ProfileGate userId={session.user.id} />;
+  return <ProfileGate session={session} />;
 }
 
-function ProfileGate({ userId }: { userId: string }) {
+function ProfileGate({ session }: { session: Session }) {
   const { t } = useI18n();
-  const { data: profile, isPending, error, refetch, isFetching } = useProfile(userId);
+  const { data: profile, isPending, error, refetch, isFetching } = useProfile(session.user.id);
 
   if (isPending) return null;
   // Uden et svar fra api'en (ApiError) er det forbindelsen, der fejler.
@@ -44,5 +45,6 @@ function ProfileGate({ userId }: { userId: string }) {
   // En ny bruger, der kom fra et gavebevis, skal tilbage og indløse det.
   const pendingGift = getPendingGift();
   if (pendingGift) return <Navigate to={`/gift/${pendingGift}`} replace />;
-  return <Outlet />;
+  // Siderne uden layout (bogens flow) får sessionen som siderne i AppLayout.
+  return <Outlet context={session} />;
 }

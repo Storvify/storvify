@@ -5,15 +5,24 @@ import {
   useSaveTextAnswer,
   useStartFacts,
 } from '@storvify/api-client';
-import type { BookStory } from '@storvify/shared';
+import { MAX_ANSWER_SECONDS, type BookStory } from '@storvify/shared';
+import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useOutletContext,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FLOW_WIDTH } from '../../components/book/flow';
 import { CheckIcon, HelpIcon, KeyboardIcon, MicIcon, XIcon } from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { RecordingCard } from '../../components/recording/recording-card';
 import { useI18n } from '../../i18n/i18n';
+import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
@@ -24,8 +33,13 @@ import { useRecorder, type Recording } from '../../lib/use-recorder';
 // svaret" gemmer og går videre. Første gang åbner mini-guiden oven på skærmen,
 // og hjælpeknappen øverst åbner den igen. Designets I4 (ret det skrevne lige
 // efter optagelsen) venter på transskriptionen og er ikke bygget.
+//
+// En optagelse, der ikke blev gemt, ligger som kladde på enheden
+// (lib/answer-draft.ts). Interviewet åbner på kladdens emne og viser den som en
+// optagelse på pause: færdig, fortsæt eller start forfra.
 export function Interview() {
   const { id = '' } = useParams();
+  const session = useOutletContext<Session>();
   const { locale } = useI18n();
   const { data: book, isPending, error } = useBook(id);
   const story = useBookStory(id, locale);
@@ -38,7 +52,12 @@ export function Interview() {
     return <Navigate to={`/books/${id}`} replace />;
   }
   return (
-    <InterviewScreen id={id} topics={story.data.topics} answerCount={story.data.answerCount} />
+    <InterviewScreen
+      id={id}
+      userId={session.user.id}
+      topics={story.data.topics}
+      answerCount={story.data.answerCount}
+    />
   );
 }
 
@@ -46,10 +65,12 @@ type Mode = 'voice' | 'text';
 
 function InterviewScreen({
   id,
+  userId,
   topics,
   answerCount,
 }: {
   id: string;
+  userId: string;
   topics: BookStory['topics'];
   answerCount: number;
 }) {
@@ -58,12 +79,13 @@ function InterviewScreen({
   // Fra "Dine svar" åbnes et bestemt emne (?topic=), ellers det første uden svar.
   const fromParam = topics.findIndex((topic) => topic.key === params.get('topic'));
   const firstOpen = topics.findIndex((topic) => topic.status !== 'done');
-  const [index, setIndex] = useState(
-    fromParam !== -1 ? fromParam : firstOpen === -1 ? topics.length : firstOpen,
-  );
+  const initialIndex = fromParam !== -1 ? fromParam : firstOpen === -1 ? topics.length : firstOpen;
+  const [index, setIndex] = useState(initialIndex);
   const [mode, setMode] = useState<Mode>(params.get('mode') === 'text' ? 'text' : 'voice');
   const [text, setText] = useState('');
   const [checked, setChecked] = useState<number[]>([]);
+  // Optagelsen er en kladde fra et tidligere besøg, ikke lige optaget.
+  const [restored, setRestored] = useState(false);
   const recorder = useRecorder();
   const recording = recorder.state;
   const seconds = recorder.seconds;
@@ -83,9 +105,45 @@ function InterviewScreen({
   }, [answerCount, setParams]);
 
   const topic = topics[index];
+  const topicKey = topic?.key;
+
+  // Uden et bestemt emne i adressen åbner interviewet, hvor der ligger en
+  // kladde, så man kommer tilbage til den optagelse, man forlod. Har man nået
+  // at skifte emne, før lageret svarer, bliver man, hvor man er.
+  useEffect(() => {
+    if (fromParam !== -1) return;
+    let active = true;
+    void latestDraftTopic(userId, id).then((key) => {
+      const found = topics.findIndex((item) => item.key === key);
+      if (active && found !== -1) setIndex((current) => (current === initialIndex ? found : current));
+    });
+    return () => {
+      active = false;
+    };
+    // Kun når skærmen åbner.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Ligger der en kladde til emnet, hentes den ind som en færdig optagelse.
+  useEffect(() => {
+    if (!topicKey || mode !== 'voice') return;
+    let active = true;
+    const key = { userId, bookId: id, topicKey };
+    void loadDraft(key).then((saved) => {
+      if (!active || !saved) return;
+      recorder.restore(saved, key);
+      setRestored(true);
+    });
+    return () => {
+      active = false;
+    };
+    // recorder skifter identitet ved hver render; restore ser selv på optagerens tilstand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, id, topicKey, mode]);
 
   function reset() {
     recorder.reset();
+    setRestored(false);
     setText('');
     saveAudio.reset();
     saveText.reset();
@@ -108,6 +166,25 @@ function InterviewScreen({
   function saveRecording({ blob, durationMs }: Recording) {
     if (!topic) return;
     saveAudio.mutate({ input: { topicKey: topic.key, durationMs }, audio: blob }, { onSuccess: next });
+  }
+  // Fortsæt på en kladde. To optagelser kan ikke sættes sammen til én fil i
+  // browseren, så den gemte del gemmes som et svar, og optagelsen fortsætter som
+  // et nyt svar til samme emne, med tiden, hvor den slap. Fejler gemningen,
+  // bliver kladden liggende, og man kan prøve igen.
+  function continueDraft() {
+    const saved = recorder.recording;
+    if (!topic || !saved) return;
+    const offset = seconds;
+    const key = { userId, bookId: id, topicKey: topic.key };
+    saveAudio.mutate(
+      { input: { topicKey: topic.key, durationMs: saved.durationMs }, audio: saved.blob },
+      {
+        onSuccess: () => {
+          reset();
+          void recorder.start(key, offset);
+        },
+      },
+    );
   }
   function switchMode(next: Mode) {
     reset();
@@ -224,7 +301,7 @@ function InterviewScreen({
               <>
                 <button
                   type="button"
-                  onClick={() => void recorder.start()}
+                  onClick={() => topic && void recorder.start({ userId, bookId: id, topicKey: topic.key })}
                   aria-label={t('interview.record')}
                   className="btn btn-accent btn-circle size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
                 >
@@ -242,9 +319,25 @@ function InterviewScreen({
               </>
             )}
 
+            {/* En kladde fra et tidligere besøg står som en optagelse på pause. */}
+            {mode === 'voice' && recording === 'recorded' && restored && !saving && (
+              <>
+                <p className="text-center text-[17px]">{t('interview.draftFound')}</p>
+                <RecordingCard
+                  analyser={null}
+                  time={formatTime(seconds)}
+                  paused
+                  onPause={() => undefined}
+                  onResume={seconds < MAX_ANSWER_SECONDS ? continueDraft : undefined}
+                  onRestart={reset}
+                  onFinish={save}
+                />
+              </>
+            )}
+
             {/* Lyden gemmes af sig selv efter "Færdig med svaret". Fejler det,
                 kan man prøve igen eller optage forfra. */}
-            {mode === 'voice' && recording === 'recorded' && (
+            {mode === 'voice' && recording === 'recorded' && !(restored && !saving) && (
               <div className="flex w-full flex-col items-center gap-3 py-2" aria-live="polite">
                 {saving ? (
                   <p className="flex items-center gap-2 text-[17px]">

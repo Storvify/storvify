@@ -27,7 +27,8 @@ export function RecordingCard({
   time: string;
   paused: boolean;
   onPause: () => void;
-  onResume: () => void;
+  // Uden onResume vises "Fortsæt" ikke, fx når loftet for længden er nået.
+  onResume?: () => void;
   onRestart: () => void;
   onFinish: () => void;
 }) {
@@ -99,14 +100,16 @@ export function RecordingCard({
             <RetryIcon className="size-5" />
             {t('interview.restart')}
           </button>
-          <button
-            type="button"
-            onClick={onResume}
-            className="btn btn-accent btn-lg rounded-full text-base font-bold"
-          >
-            <MicIcon className="size-5" />
-            {t('interview.resume')}
-          </button>
+          {onResume && (
+            <button
+              type="button"
+              onClick={onResume}
+              className="btn btn-accent btn-lg rounded-full text-base font-bold"
+            >
+              <MicIcon className="size-5" />
+              {t('interview.resume')}
+            </button>
+          )}
           <button
             type="button"
             onClick={onFinish}
