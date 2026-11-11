@@ -454,8 +454,28 @@ afsnit går gennem 5a-b igen.
 ("gør kapitel 3 kortere"): Jev vælger handling og afsnit, Opus udfører, 5a-b
 kører på det ændrede. Brugeren godkender, og teksten låses (`locked_at`).
 Først derefter laves lyd. Bygget: læsningen og låsen (`GET /books/:id/chapters`
-og `POST /books/:id/chapters/approve`, siden i `docs/STORY_FLOW.md`). Ønsker
-om ændringer er ikke bygget.
+og `POST /books/:id/chapters/approve`, siden i `docs/STORY_FLOW.md`).
+
+**Ønsker om ændringer (bygget, #17).** På kapitelsiden fortæller eller skriver
+brugeren et ønske til det kapitel (`POST /books/:id/chapters/:index/requests`,
+`/requests/audio` for lyd). Ønsket gemmes i `chapter_requests`, og jobbet på
+køen `chapter-requests` (`apps/worker/src/requests`):
+
+1. Transskriberer et indtalt ønske med Scribe og sletter lyden.
+2. Jev vælger handling (forkort, uddyb, ret tone, ret fakta) og svarer ja/nej
+   pr. afsnit (`routeRequest` i `ai/jev.ts`). Under 0,7 gætter vi ikke: ønsket
+   bliver `unclear`, og brugeren bedes sige det mere præcist.
+3. Opus omskriver kun de valgte afsnit (`chapter-request` v1). Ingen nye eller
+   slettede afsnit, så id'erne holder til lyd og PDF.
+4. Kodetjek (5a) og faktatjek (5b) på det ændrede. Ønsket tæller som kilde, så
+   "det var 1965" ikke bliver et fund. Story bible ændres ikke.
+
+Forslaget venter på "Behold" eller "Fortryd". Behold kræver, at kapitlet ikke
+er ændret siden (`base_version`), ellers kasseres forslaget. Højst ét åbent
+ønske pr. kapitel, og bogen kan ikke godkendes, mens et ønske er åbent.
+Dommeren (5c) og rettelsesrunderne kører ikke på ønsker. Pris logges som
+`chapter_request_*` og tæller med i loftet pr. bog. Ikke kørt mod den rigtige
+API endnu.
 
 ### Hvem gør hvad
 
