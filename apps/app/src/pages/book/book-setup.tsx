@@ -8,6 +8,7 @@ import {
 } from '@storvify/api-client';
 import {
   SETUP_STEPS,
+  storyMethod,
   BookTemplateIdSchema,
   SetupStepSchema,
   type Book,
@@ -117,6 +118,9 @@ function TypeStep({ book, answers, save, pending, error }: StepProps) {
       action={
         <StartButton
           pending={pending}
+          // De guidede bogtyper går videre i opsætningen; kun Fortæl frit
+          // begynder historien med det samme.
+          label={storyMethod(templateId) === 'free' ? 'flow.start' : 'flow.next'}
           onClick={() => save({ step: 'type', answers: { templateId } })}
         />
       }
@@ -205,14 +209,14 @@ function SetupShell({
     <div className="flex min-h-dvh flex-col">
       {/* Samme topbjælke som storyflowet. Uden bøger er der intet at gå tilbage til. */}
       {back ? (
-        <FlowBackBar to={back} label={t('flow.back')} width="max-w-md lg:max-w-5xl" />
+        <FlowBackBar to={back} label={t('flow.back')} width="max-w-md md:max-w-2xl lg:max-w-5xl" />
       ) : books && books.length > 0 ? (
-        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md lg:max-w-5xl" />
+        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md md:max-w-2xl lg:max-w-5xl" />
       ) : (
         <div className="h-14 pt-[env(safe-area-inset-top)]" />
       )}
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 lg:max-w-5xl lg:px-12">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 md:max-w-2xl lg:max-w-5xl lg:px-12">
         <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
           <h1 className="sv-display text-[32px] leading-tight lg:text-[44px]">
             {t(`flow.${step}.title`)}
@@ -237,10 +241,12 @@ function SetupShell({
 function StartButton({
   pending,
   disabled = false,
+  label = 'flow.start',
   onClick,
 }: {
   pending: boolean;
   disabled?: boolean;
+  label?: 'flow.start' | 'flow.next';
   onClick: () => void;
 }) {
   const { t } = useI18n();
@@ -251,7 +257,7 @@ function StartButton({
       disabled={pending || disabled}
       className="btn btn-primary btn-lg w-full text-lg font-medium lg:w-auto lg:px-10"
     >
-      {t('flow.start')}
+      {t(label)}
       <ChevronRightIcon className="hidden size-5 lg:block" />
     </button>
   );

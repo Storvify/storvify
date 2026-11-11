@@ -27,9 +27,9 @@ export function Topics() {
       <FlowBackBar
         to={`/books/${id}/story`}
         label={t('topics.back')}
-        width="max-w-md lg:max-w-3xl"
+        width="max-w-md md:max-w-2xl lg:max-w-3xl"
       />
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 lg:max-w-3xl lg:px-12">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 md:max-w-2xl lg:max-w-3xl lg:px-12">
         <section className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
           <h1 className="sv-display text-[32px] leading-tight lg:text-[44px]">
             {t('topics.title')}

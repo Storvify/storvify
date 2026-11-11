@@ -108,12 +108,12 @@ function TypeOption({
               {t(`bookType.${id}.title`)}
             </span>
             {id === 'one-chapter' && (
-              <span className="hidden rounded-selector bg-secondary px-2.5 py-0.5 text-[13px] font-medium text-secondary-content lg:inline">
+              <span className="hidden rounded-selector bg-secondary/20 px-2.5 py-0.5 text-[13px] font-medium lg:inline">
                 {t('bookType.one-chapter.tag')}
               </span>
             )}
           </span>
-          <span className="text-[15px] leading-snug sv-muted lg:text-base">
+          <span className="text-[15px] leading-snug text-pretty sv-muted lg:text-base">
             {t(`bookType.${id}.text`)}
           </span>
         </span>
@@ -127,7 +127,7 @@ function TypeOption({
       {checked && (
         <div className="flex flex-col gap-2.5 px-4 pb-4 pl-[74px] lg:hidden">
           {id === 'one-chapter' && (
-            <span className="self-start rounded-selector bg-secondary px-2.5 py-0.5 text-[13px] font-medium text-secondary-content">
+            <span className="self-start rounded-selector bg-secondary/20 px-2.5 py-0.5 text-[13px] font-medium">
               {t('bookType.one-chapter.tag')}
             </span>
           )}

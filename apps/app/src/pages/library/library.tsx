@@ -14,6 +14,14 @@ const covers = [
   { book: 'bg-base-100 text-base-content border-base-300 outline outline-base-300', dots: ['bg-secondary', 'bg-primary'] },
 ];
 
+// Omslaget følger, hvornår bogen blev oprettet, ikke dens plads i listen, så
+// en bog beholder sin farve, når en anden bog bliver arbejdet på eller kommer
+// til. Bøgerne skiftes til at få hver sin farve i den rækkefølge, de er lavet.
+function coverOf(book: Book, books: Book[]) {
+  const older = books.filter((other) => other.createdAt < book.createdAt).length;
+  return covers[older % covers.length]!;
+}
+
 const inProgress: BookStatus[] = ['draft', 'interviewing'];
 
 // Trin, hvor brugeren taler, så knappen viser en mikrofon.
@@ -313,8 +321,8 @@ export function Library() {
           <span className="sv-muted text-15">{bookCount}</span>
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
-          {books.map((book, index) => {
-            const cover = covers[index % covers.length]!;
+          {books.map((book) => {
+            const cover = coverOf(book, books);
             return (
               <div key={book.id} className="relative">
               <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
