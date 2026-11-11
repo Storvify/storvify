@@ -5,6 +5,8 @@ import {
   bookReadEnV1,
   chapterJudgeDaV1,
   chapterJudgeEnV1,
+  chapterRequestDaV1,
+  chapterRequestEnV1,
   claimsDaV1,
   claimsEnV1,
   paragraphReviseDaV1,
@@ -41,6 +43,8 @@ const prompts: PromptDefinition<any>[] = [
   paragraphReviseEnV1,
   bookReadDaV1,
   bookReadEnV1,
+  chapterRequestDaV1,
+  chapterRequestEnV1,
 ];
 const templates: BookTemplate[] = [oneChapterV1, lifeStoryV1, legacyV1, freeV1];
 
