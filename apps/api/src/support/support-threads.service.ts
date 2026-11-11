@@ -10,6 +10,7 @@ import {
 } from '@storvify/db';
 import {
   ADMIN_PAGE_SIZE,
+  caseUrl,
   replyAddress,
   SUPPORT_EMAIL,
   type AdminFeedbackThread,
@@ -27,8 +28,10 @@ import {
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
+import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { BrevoService } from './brevo.service';
+import { replyFooter } from './support-mail';
 
 /** Db eller en transaktion fra db.transaction(). */
 export type Tx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -224,10 +227,16 @@ export class SupportThreadsService {
         sentBy: staffId,
       })
       .returning({ id: supportMessages.id });
+    // Kan kunden se sagen i appen, beder mailen dem svare der. Linket gemmes
+    // ikke i beskeden.
+    const footer =
+      thread.userId && thread.origin !== 'feedback'
+        ? replyFooter(thread.locale ?? 'da', caseUrl(ENV.APP_URL, thread.number))
+        : '';
     const messageId = await this.brevo.send({
       to: thread.customerEmail,
       subject: input.subject,
-      body: input.body,
+      body: input.body + footer,
       replyTo: replyAddress(thread.replyToken),
     });
     await this.db

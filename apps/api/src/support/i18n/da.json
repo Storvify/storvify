@@ -1,0 +1,5 @@
+{
+  "confirmation.subject": "Vi har modtaget din henvendelse #{number}",
+  "confirmation.text": "Hej {name}\n\nTak, fordi du skrev til os. Din sag har nummer #{number}, og vi svarer så hurtigt, vi kan.\n\nDu kan følge sagen og skrive videre i den her:\n{url}\n\nVenlig hilsen\nStorvify",
+  "reply.footer": "\n\n—\nSvar os helst via din sag, så samler vi alt ét sted, og du kan vedhæfte filer:\n{url}\n\nDu kan også svare på denne mail."
+}

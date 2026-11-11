@@ -7,7 +7,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
-import { SUPPORT_ATTACHMENT_MAX_BYTES, SUPPORT_RATE_LIMIT_PER_HOUR, type CreateCase } from '@storvify/shared';
+import { replyAddress, SUPPORT_ATTACHMENT_MAX_BYTES, SUPPORT_RATE_LIMIT_PER_HOUR, type CreateCase } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,7 +73,7 @@ beforeEach(async () => {
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: ANNA }, { id: BO }, { id: STAFF }]);
   threads = new SupportThreadsService(db, brevo);
-  cases = new CasesService(db, new SupportService(db, threads), threads, storage);
+  cases = new CasesService(db, new SupportService(db, threads, brevo), threads, storage);
 });
 
 /** Id'et på tråden bag et sagsnummer, til admin-kaldene. */
@@ -208,5 +208,43 @@ describe('vedhæftede filer', () => {
       cases.upload(ANNA, created.number, { ...pdf, file: Buffer.alloc(SUPPORT_ATTACHMENT_MAX_BYTES + 1) }),
     ).rejects.toBeInstanceOf(PayloadTooLargeException);
     expect(files.size).toBe(0);
+  });
+});
+
+describe('mails med link til sagen', () => {
+  it('en ny sag sender en bekræftelse med link til sagen', async () => {
+    const created = await cases.create(ANNA, request);
+    const [thread] = await db.select().from(supportThreads);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('anna@example.com');
+    expect(sent[0]!.subject).toContain(`#${created.number}`);
+    expect(sent[0]!.body).toContain(`http://app.test/help/cases/${created.number}`);
+    expect(sent[0]!.replyTo).toBe(replyAddress(thread!.replyToken));
+    // Bekræftelsen er ikke en besked i sagen.
+    expect((await cases.detail(ANNA, created.number)).messages).toHaveLength(1);
+  });
+
+  it('vores svar har hele teksten og link til sagen, men den gemte besked har ikke linket', async () => {
+    const created = await cases.create(ANNA, request);
+    await threads.reply(await threadId(created.number), STAFF, { subject: 'Re', body: 'Vi har refunderet' });
+
+    const reply = sent.at(-1)!;
+    expect(reply.body).toContain('Vi har refunderet');
+    expect(reply.body).toContain(`http://app.test/help/cases/${created.number}`);
+    const detail = await cases.detail(ANNA, created.number);
+    expect(detail.messages.at(-1)!.text).toBe('Vi har refunderet');
+  });
+
+  it('svar på en mail fra en ukendt afsender har intet link', async () => {
+    const thread = await threads.create(db, { origin: 'mail', customerEmail: 'fremmed@example.com', subject: 'Hej' });
+    await threads.reply(thread.id, STAFF, { subject: 'Re: Hej', body: 'Svar' });
+    expect(sent.at(-1)!.body).toBe('Svar');
+  });
+
+  it('sagen oprettes, selv om bekræftelsen ikke kan sendes', async () => {
+    brevoFails = true;
+    const created = await cases.create(ANNA, request);
+    expect((await cases.list(ANNA)).map((c) => c.number)).toEqual([created.number]);
   });
 });

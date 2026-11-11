@@ -1,6 +1,8 @@
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
+  caseUrl,
+  replyAddress,
   SUPPORT_RATE_LIMIT_PER_HOUR,
   supportReplySubject,
   type CreateContactRequest,
@@ -8,7 +10,10 @@ import {
   type Locale,
 } from '@storvify/shared';
 import { and, count, eq, gt, sql } from 'drizzle-orm';
+import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
+import { BrevoService } from './brevo.service';
+import { confirmationMail } from './support-mail';
 import { SupportThreadsService } from './support-threads.service';
 
 type SupportTable = typeof feedback | typeof contactRequests;
@@ -19,6 +24,7 @@ export class SupportService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly threads: SupportThreadsService,
+    private readonly brevo: BrevoService,
   ) {}
 
   async createFeedback(userId: string, input: CreateFeedback): Promise<void> {
@@ -34,11 +40,12 @@ export class SupportService {
   }
 
   // Henvendelsen bliver en sag (tråd) med beskeden som første besked. Emnet
-  // er "Din henvendelse #<nummer>" på brugerens sprog.
+  // er "Din henvendelse #<nummer>" på brugerens sprog. Kunden får en
+  // bekræftelse med link til sagen; fejler Brevo, findes sagen alligevel.
   async createContactRequest(userId: string, input: CreateContactRequest): Promise<{ threadId: string; number: number }> {
     await this.limit(contactRequests, userId);
     const locale = await this.locale(userId);
-    return this.db.transaction(async (tx) => {
+    const thread = await this.db.transaction(async (tx) => {
       const [request] = await tx
         .insert(contactRequests)
         .values({ userId, locale, ...input })
@@ -63,8 +70,15 @@ export class SupportService {
         subject,
         body: input.message,
       });
-      return { threadId: thread.id, number: thread.number };
+      return thread;
     });
+    const mail = confirmationMail(locale, {
+      name: input.name,
+      number: thread.number,
+      url: caseUrl(ENV.APP_URL, thread.number),
+    });
+    await this.brevo.send({ to: input.email, ...mail, replyTo: replyAddress(thread.replyToken) });
+    return { threadId: thread.id, number: thread.number };
   }
 
   // Højst SUPPORT_RATE_LIMIT_PER_HOUR af hver slags pr. bruger den seneste time.
