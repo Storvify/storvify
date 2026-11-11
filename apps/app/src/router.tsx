@@ -4,6 +4,7 @@ import { BookPage } from './pages/book/book-page';
 import { Case } from './pages/support/case';
 import { Contact } from './pages/support/contact';
 import { Feedback } from './pages/support/feedback';
+import { GiftBuy } from './pages/gifts/gift-buy';
 import { GiftCertificate } from './pages/gifts/gift-certificate';
 import { GiftRedeem } from './pages/gifts/gift-redeem';
 import { Gifts } from './pages/gifts/gifts';
@@ -61,6 +62,7 @@ const routes: RouteObject[] = [
             children: [
               { index: true, element: <Library /> },
               { path: '/gifts', element: <Gifts /> },
+              { path: '/gifts/new', element: <GiftBuy /> },
               { path: '/help', element: <Help /> },
               { path: '/help/cases/:number', element: <Case /> },
               { path: '/contact', element: <Contact /> },
