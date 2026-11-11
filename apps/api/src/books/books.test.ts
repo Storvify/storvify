@@ -3,9 +3,11 @@ import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import type { Db } from '@storvify/db';
 import type { Queue } from 'bullmq';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { PROMPT_MIN_SHOWN } from '@storvify/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from './books.service';
 
 // Adgang til bøger (#43) mod en rigtig Postgres i processen. auth.users ejes af
@@ -15,6 +17,7 @@ const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 const OTHER_ID = '00000000-0000-4000-8000-000000000002';
 
 let service: BooksService;
+let db: Db;
 
 beforeEach(async () => {
   const client = new PGlite();
@@ -32,7 +35,7 @@ beforeEach(async () => {
   );
   for (const statement of statements) await client.exec(statement);
   await client.exec(`insert into profiles (id) values ('${OWNER_ID}'), ('${OTHER_ID}')`);
-  const db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
+  db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   service = new BooksService(db, {} as Queue);
 });
 
@@ -43,5 +46,56 @@ describe('adgang til bøger', () => {
     expect((await service.list(OWNER_ID)).map((b) => b.id)).toEqual([book.id]);
     expect(await service.list(OTHER_ID)).toEqual([]);
     await expect(service.get(OTHER_ID, book.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('ledende spørgsmål efter alder', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const born = (birthDate: string) =>
+    db.update(schema.profiles).set({ birthDate }).where(eq(schema.profiles.id, OWNER_ID));
+  const opener = async (bookId: string) =>
+    (await service.getStory(OWNER_ID, bookId)).topics[0]!.prompts[0]!;
+  const newBook = async () => (await service.create(OWNER_ID, { templateId: 'one-chapter' })).id;
+
+  it('kun de ældste kan blive spurgt om deres oldebarn eller børnebørn', async () => {
+    // 0 og 0,25 rammer de to formuleringer, der kun er til de ældste.
+    for (const random of [0, 0.25]) {
+      vi.spyOn(Math, 'random').mockReturnValue(random);
+      await born('1991-01-01');
+      expect(await opener(await newBook())).not.toMatch(/oldebarn|børnebørn/);
+      await born('1950-01-01');
+      expect(await opener(await newBook())).toMatch(/oldebarn|børnebørn/);
+    }
+  });
+
+  it('en bog beholder den formulering, den fik første gang', async () => {
+    await born('1991-01-01');
+    const bookId = await newBook();
+    const seen = new Set<string>();
+    for (let i = 0; i < 10; i++) seen.add(await opener(bookId));
+    expect(seen.size).toBe(1);
+  });
+
+  it('den formulering, der har fået flest til at fortælle længe, vælges', async () => {
+    await born('1991-01-01');
+    for (const optionKey of ['told-most', 'think-back', 'remembered']) {
+      for (let i = 0; i < PROMPT_MIN_SHOWN; i++) {
+        const bookId = await newBook();
+        await db
+          .insert(schema.bookPromptChoices)
+          .values({ bookId, topicKey: 'core', slot: 0, optionKey, lifeStage: 'middle' });
+        const [session] = await db.insert(schema.interviewSessions).values({ bookId }).returning();
+        await db.insert(schema.interviewMessages).values({
+          sessionId: session!.id,
+          topicKey: 'core',
+          audioPath: 'lyd.webm',
+          audioDurationMs: optionKey === 'think-back' ? 600_000 : 60_000,
+        });
+      }
+    }
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+
+    expect(await opener(await newBook())).toContain('tænker du oftest tilbage på');
   });
 });

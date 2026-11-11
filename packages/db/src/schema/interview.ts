@@ -1,7 +1,17 @@
+import { LifeStageSchema, type LifeStage } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { books } from './books';
-import { createdAt, updatedAt } from './columns';
+import { createdAt, oneOf, updatedAt } from './columns';
 
 /**
  * Ét interview pr. bog (docs/BOOK_PIPELINE.md, fase 1). Dækningskort og
@@ -47,5 +57,30 @@ export const interviewMessages = pgTable(
       'interview_messages_content_or_audio_check',
       sql`${t.content} is not null or ${t.audioPath} is not null`,
     ),
+  ],
+).enableRLS();
+
+/**
+ * Den formulering af en ledetråd, bogen fik, når flere passer til brugerens
+ * livsfase (docs/BOOK_PIPELINE.md). Valget står fast, så brugeren ser samme
+ * spørgsmål hver gang, og sammen med svarenes længde viser det, hvilke
+ * formuleringer der får folk til at fortælle mest. slot er ledetrådens plads
+ * under emnet i skabelonen. Kun api'en læser og skriver.
+ */
+export const bookPromptChoices = pgTable(
+  'book_prompt_choices',
+  {
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    topicKey: text().notNull(),
+    slot: integer().notNull(),
+    optionKey: text().notNull(),
+    lifeStage: text().$type<LifeStage>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.bookId, t.topicKey, t.slot] }),
+    check('book_prompt_choices_life_stage_check', oneOf('life_stage', LifeStageSchema.options)),
   ],
 ).enableRLS();

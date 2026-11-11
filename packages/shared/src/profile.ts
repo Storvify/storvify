@@ -28,6 +28,24 @@ export function latestBirthDate(today = new Date()): string {
     .slice(0, 10);
 }
 
+/**
+ * Livsfasen afgør, hvilke ledende spørgsmål interviewet viser, så en 35-årig
+ * ikke bliver spurgt om sit oldebarn (docs/BOOK_PIPELINE.md).
+ */
+export const LifeStageSchema = z.enum(['young', 'middle', 'senior']);
+export type LifeStage = z.infer<typeof LifeStageSchema>;
+
+/** Under 30 år er `young`, 30-64 er `middle`, og fra 65 er `senior`. */
+export function lifeStage(birthDate: string, today = new Date()): LifeStage {
+  const now = today.toISOString().slice(0, 10);
+  const age =
+    Number(now.slice(0, 4)) -
+    Number(birthDate.slice(0, 4)) -
+    (now.slice(5) < birthDate.slice(5) ? 1 : 0);
+  if (age < 30) return 'young';
+  return age < 65 ? 'middle' : 'senior';
+}
+
 // Brugeren skal være mindst MIN_AGE år, og fødselsdagen kan ikke ligge
 // urealistisk langt tilbage. Vilkår og privatliv skal accepteres med et flueben;
 // tidspunktet sættes af api.

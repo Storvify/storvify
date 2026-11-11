@@ -204,6 +204,13 @@
       "when": 1794405489404,
       "tag": "0028_support_attachments_bucket",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794411166632,
+      "tag": "0029_book_prompt_choices",
+      "breakpoints": true
     }
   ]
 }

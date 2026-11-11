@@ -12,84 +12,116 @@ export const oneChapterV1: BookTemplate = {
     {
       key: 'core',
       title: { da: 'Den historie, der skal huskes', en: 'The story to remember' },
-      prompts: {
-        da: [
-          'Hvis dit oldebarn kun må høre én ting fra dit liv, hvad skal det så være?',
-          'Hvor er vi, og cirka hvilket år er det?',
-          'Hvor gammel er du?',
+      prompts: [
+        // Åbneren har flere formuleringer. Dem om børn og oldebørn vises kun
+        // til de ældste.
+        [
+          {
+            key: 'great-grandchild',
+            stages: ['senior'],
+            text: {
+              da: 'Hvis dit oldebarn kun må høre én ting fra dit liv, hvad skal det så være?',
+              en: 'If your great-grandchild could hear only one thing from your life, what should it be?',
+            },
+          },
+          {
+            key: 'asked-again',
+            stages: ['senior'],
+            text: {
+              da: 'Hvad er det, dine børn eller børnebørn altid beder dig fortælle igen?',
+              en: 'What do your children or grandchildren always ask you to tell again?',
+            },
+          },
+          {
+            key: 'told-most',
+            text: {
+              da: 'Hvilken historie har du fortalt flest gange i dit liv?',
+              en: 'Which story have you told the most times in your life?',
+            },
+          },
+          {
+            key: 'think-back',
+            text: {
+              da: 'Hvilken tid i dit liv tænker du oftest tilbage på?',
+              en: 'Which time in your life do you think back on most often?',
+            },
+          },
+          {
+            key: 'remembered',
+            text: {
+              da: 'Hvis kun én historie fra dit liv skulle huskes, hvilken skulle det så være?',
+              en: 'If only one story from your life were to be remembered, which should it be?',
+            },
+          },
         ],
-        en: [
-          'If your great-grandchild could hear only one thing from your life, what should it be?',
-          'Where are we, and roughly what year is it?',
-          'How old are you?',
-        ],
-      },
+        {
+          da: 'Hvor er vi, og cirka hvilket år er det?',
+          en: 'Where are we, and roughly what year is it?',
+        },
+        { da: 'Hvor gammel er du på det tidspunkt?', en: 'How old are you at that time?' },
+      ],
     },
     {
       key: 'everyday',
       title: { da: 'En almindelig dag dengang', en: 'An ordinary day back then' },
-      prompts: {
-        da: [
-          'Hvad var det første, du gjorde, når du vågnede?',
-          'Hvor var du det meste af dagen?',
-          'Hvad kunne du lugte, høre og se?',
-        ],
-        en: [
-          'What was the first thing you did when you woke up?',
-          'Where did you spend most of the day?',
-          'What could you smell, hear and see?',
-        ],
-      },
+      prompts: [
+        {
+          da: 'Hvad var det første, du gjorde, når du vågnede?',
+          en: 'What was the first thing you did when you woke up?',
+        },
+        { da: 'Hvor var du det meste af dagen?', en: 'Where did you spend most of the day?' },
+        { da: 'Hvad kunne du lugte, høre og se?', en: 'What could you smell, hear and see?' },
+      ],
     },
     {
       key: 'people',
       title: { da: 'Menneskene', en: 'The people' },
-      prompts: {
-        da: ['Hvem var vigtigst for dig i den tid?', 'Hvordan var de?', 'Hvad sagde de typisk?'],
-        en: [
-          'Who mattered most to you at that time?',
-          'What were they like?',
-          'What did they usually say?',
-        ],
-      },
+      prompts: [
+        {
+          da: 'Hvem var vigtigst for dig i den tid?',
+          en: 'Who mattered most to you at that time?',
+        },
+        { da: 'Hvordan var de?', en: 'What were they like?' },
+        { da: 'Hvad sagde de typisk?', en: 'What did they usually say?' },
+      ],
     },
     {
       key: 'the-day',
       title: { da: 'En dag, du aldrig glemmer', en: 'A day you never forget' },
-      prompts: {
-        da: ['Hvad skete der helt konkret?', 'Hvem var der?', 'Hvordan var vejret den dag?'],
-        en: ['What happened, exactly?', 'Who was there?', 'What was the weather like that day?'],
-      },
+      prompts: [
+        { da: 'Hvad skete der helt konkret?', en: 'What happened, exactly?' },
+        { da: 'Hvem var der?', en: 'Who was there?' },
+        { da: 'Hvordan var vejret den dag?', en: 'What was the weather like that day?' },
+      ],
     },
     {
       key: 'turning-point',
       title: { da: 'Da noget ændrede sig', en: 'When something changed' },
-      prompts: {
-        da: [
-          'Var der et øjeblik, hvor alt blev anderledes?',
-          'Hvad gjorde du dagen efter?',
-          'Er der en ting fra dengang, du stadig har?',
-        ],
-        en: [
-          'Was there a moment when everything changed?',
-          'What did you do the day after?',
-          'Is there something from back then that you still have?',
-        ],
-      },
+      prompts: [
+        {
+          da: 'Var der et øjeblik, hvor alt blev anderledes?',
+          en: 'Was there a moment when everything changed?',
+        },
+        { da: 'Hvad gjorde du dagen efter?', en: 'What did you do the day after?' },
+        {
+          da: 'Er der en ting fra dengang, du stadig har?',
+          en: 'Is there something from back then that you still have?',
+        },
+      ],
     },
     {
       key: 'today',
       title: { da: 'Det, du ved i dag', en: 'What you know today' },
-      prompts: {
-        da: [
-          'Hvad ville du sige til dig selv dengang?',
-          'Hvad håber du, dem der læser det her, tager med?',
-        ],
-        en: [
-          'What would you tell yourself back then?',
-          'What do you hope the people reading this take with them?',
-        ],
-      },
+      prompts: [
+        {
+          da: 'Hvad ville du sige til dig selv dengang?',
+          en: 'What would you tell yourself back then?',
+        },
+        {
+          da: 'Hvad håber du, dem der læser det her, tager med?',
+          en: 'What do you hope the people reading this take with them?',
+        },
+      ],
     },
   ],
 };
