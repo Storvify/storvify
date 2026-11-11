@@ -461,7 +461,7 @@
   "help.faq.saved.q": "Skal jeg fortælle det hele på én gang?",
   "help.faq.saved.a": "Nej. Hvert svar bliver gemt, så du kan stoppe og fortsætte, når det passer dig.",
   "help.faq.gift.q": "Jeg har fået et gavebevis. Hvad gør jeg?",
-  "help.faq.gift.a": "Åbn linket i mailen eller sms'en, og log ind eller opret dig. Så ligger beløbet på din konto og bliver brugt, når du køber.",
+  "help.faq.gift.a": "Skriv koden fra gavekortet, eller scan QR-koden med telefonen. Så er gaven din, og din næste nye bog er betalt.",
   "support.backToHelp": "Tilbage til Hjælp",
   "support.error": "Det gik ikke at sende. Prøv igen om lidt.",
   "support.sending": "Sender…",
@@ -750,5 +750,6 @@
   "giftRedeem.signupTitle": "Opret din konto",
   "giftRedeem.signupLead": "Så gemmer vi gaven og din historie et trygt sted.",
   "giftRedeem.signupGift": "Gave fra {from}",
-  "giftRedeem.valid": "Gyldig"
+  "giftRedeem.valid": "Gyldig",
+  "help.faq.gift.link": "Indløs et gavekort"
 }

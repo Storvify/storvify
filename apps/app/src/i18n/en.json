@@ -461,7 +461,7 @@
   "help.faq.saved.q": "Do I have to tell everything at once?",
   "help.faq.saved.a": "No. Every answer is saved, so you can stop and continue whenever it suits you.",
   "help.faq.gift.q": "I've received a gift card. What do I do?",
-  "help.faq.gift.a": "Open the link in the email or text message, and log in or sign up. The amount is then on your account and is used when you buy.",
+  "help.faq.gift.a": "Enter the code from the gift card, or scan the QR code with your phone. The gift is then yours, and your next new book is paid for.",
   "support.backToHelp": "Back to Help",
   "support.error": "We could not send it. Please try again in a moment.",
   "support.sending": "Sending…",
@@ -750,5 +750,6 @@
   "giftRedeem.signupTitle": "Create your account",
   "giftRedeem.signupLead": "Then we'll keep the gift and your story somewhere safe.",
   "giftRedeem.signupGift": "Gift from {from}",
-  "giftRedeem.valid": "Valid"
+  "giftRedeem.valid": "Valid",
+  "help.faq.gift.link": "Redeem a gift card"
 }
