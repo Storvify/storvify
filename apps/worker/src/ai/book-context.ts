@@ -6,7 +6,7 @@ import {
   storyFacts,
   type Db,
 } from '@storvify/db';
-import { getTemplate } from '@storvify/prompts';
+import { bookTopics, getTemplate } from '@storvify/prompts';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import type { Answer, LabelledFact } from './steps';
 
@@ -27,8 +27,8 @@ export async function loadBook(db: Db, bookId: string) {
   return {
     ...book,
     narrator: book.narrator ?? '',
-    // Skabelonens emner i rækkefølge, som titler på bogens sprog.
-    topics: template.chapters.map((c) => ({ key: c.key, title: c.title[book.language] })),
+    // Bogens emner i rækkefølge, som titler på bogens sprog.
+    topics: bookTopics(template).map((c) => ({ key: c.key, title: c.title[book.language] })),
   };
 }
 export type LoadedBook = NonNullable<Awaited<ReturnType<typeof loadBook>>>;

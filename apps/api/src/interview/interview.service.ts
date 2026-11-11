@@ -8,7 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { interviewMessages, interviewSessions, type Db } from '@storvify/db';
-import { getTemplate } from '@storvify/prompts';
+import { bookTopics, getTemplate } from '@storvify/prompts';
 import {
   answersEditable,
   AUDIO_BUCKET,
@@ -130,7 +130,7 @@ export class InterviewService {
     });
     return {
       editable: answersEditable(book),
-      topics: template.chapters.map((chapter) => ({
+      topics: bookTopics(template).map((chapter) => ({
         key: chapter.key,
         title: chapter.title[locale ?? book.locale],
         answers: rows.filter((row) => row.topicKey === chapter.key).map(toAnswer),
@@ -191,7 +191,7 @@ export class InterviewService {
       if (topicKey !== undefined) throw new BadRequestException('A memory has no topic');
     } else {
       const template = getTemplate(book.templateId, book.templateVersion);
-      if (!template.chapters.some((chapter) => chapter.key === topicKey)) {
+      if (!bookTopics(template).some((chapter) => chapter.key === topicKey)) {
         throw new BadRequestException(`Unknown topic ${topicKey}`);
       }
     }

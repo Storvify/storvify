@@ -55,7 +55,7 @@ describe('ledende spørgsmål efter alder', () => {
   const born = (birthDate: string) =>
     db.update(schema.profiles).set({ birthDate }).where(eq(schema.profiles.id, OWNER_ID));
   const opener = async (bookId: string) =>
-    (await service.getStory(OWNER_ID, bookId)).topics[0]!.prompts[0]!;
+    (await service.getStory(OWNER_ID, bookId)).topics[0]!.question!;
   const newBook = async () => (await service.create(OWNER_ID, { templateId: 'one-chapter' })).id;
 
   it('kun de ældste kan blive spurgt om deres oldebarn eller børnebørn', async () => {

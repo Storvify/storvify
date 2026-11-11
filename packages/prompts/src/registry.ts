@@ -17,9 +17,9 @@ import { outlineDaV1, outlineEnV1 } from './outline';
 import { storyBibleDaV1, storyBibleDaV2, storyBibleEnV1, storyBibleEnV2 } from './story-bible';
 import { freeV1 } from './templates/free';
 import { legacyV1 } from './templates/legacy';
-import { lifeStoryV1 } from './templates/life-story';
-import { oneChapterV1 } from './templates/one-chapter';
-import type { BookTemplate, PromptDefinition } from './types';
+import { lifeStoryV1, lifeStoryV2 } from './templates/life-story';
+import { oneChapterV1, oneChapterV2 } from './templates/one-chapter';
+import type { BookTemplate, PromptDefinition, TemplateTopic } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const prompts: PromptDefinition<any>[] = [
@@ -46,7 +46,14 @@ const prompts: PromptDefinition<any>[] = [
   chapterRequestDaV1,
   chapterRequestEnV1,
 ];
-const templates: BookTemplate[] = [oneChapterV1, lifeStoryV1, legacyV1, freeV1];
+const templates: BookTemplate[] = [
+  oneChapterV1,
+  oneChapterV2,
+  lifeStoryV1,
+  lifeStoryV2,
+  legacyV1,
+  freeV1,
+];
 
 /** Henter den nyeste version af en prompt, medmindre en bestemt version angives. */
 export function getPrompt(id: string, locale: Locale, version?: number) {
@@ -74,6 +81,17 @@ export function getLatestTemplate(id: string) {
   const template = templates.filter((t) => t.id === id).sort((a, b) => b.version - a.version)[0];
   if (!template) throw new Error(`Template not found: ${id}@latest`);
   return template;
+}
+
+/**
+ * Bogens emner i katalogets rækkefølge. Kan emnerne vælges (`choice`), er det
+ * de valgte fra opsætningen, eller de foreslåede, før der er valgt. Ellers er
+ * det skabelonens faste emner.
+ */
+export function bookTopics(template: BookTemplate, chosen?: readonly string[]): TemplateTopic[] {
+  if (!template.choice) return template.chapters;
+  const keys = chosen ?? template.choice.suggested;
+  return template.chapters.filter((topic) => keys.includes(topic.key));
 }
 
 export function listTemplates() {

@@ -30,11 +30,37 @@ export interface PromptOption {
  */
 export type TemplatePrompt = Record<Locale, string> | PromptOption[];
 
+/**
+ * Et emne i interviewet. `question` er emnets hovedspørgsmål; uden det viser
+ * interviewet "Fortæl om <titel>" (version 1). `prompts` er 2-3 ledetråde, der
+ * hjælper, hvis man går i stå. `stages` er de livsfaser, emnet passer til;
+ * udeladt: alle.
+ */
+export interface TemplateTopic {
+  key: string;
+  title: Record<Locale, string>;
+  question?: TemplatePrompt;
+  prompts: TemplatePrompt[];
+  stages?: LifeStage[];
+}
+
+/**
+ * Hvordan brugeren vælger emner i opsætningen. `suggested` er de emner, "Hjælp
+ * mig på vej" vælger, i katalogets rækkefølge. `min` og `max` gælder, når man
+ * selv vælger eller retter.
+ */
+export interface TopicChoice {
+  suggested: string[];
+  min: number;
+  max: number;
+}
+
 export interface BookTemplate {
   id: BookTemplateId;
   version: number;
   name: Record<Locale, string>;
-  // `prompts` er 2-3 ledende spørgsmål pr. emne, som interviewet viser som en
-  // tjekliste under "Fortæl om …", så man ikke går i stå (docs/STORY_FLOW.md).
-  chapters: { key: string; title: Record<Locale, string>; prompts: TemplatePrompt[] }[];
+  // Med `choice` er `chapters` kataloget, bogens emner vælges fra, og bogen
+  // har sine egne emner (bookTopics). Uden er de bogens faste emner.
+  chapters: TemplateTopic[];
+  choice?: TopicChoice;
 }

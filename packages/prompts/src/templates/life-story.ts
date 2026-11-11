@@ -1,4 +1,5 @@
 import type { BookTemplate } from '../types';
+import { topicCatalog } from './topics';
 
 export const lifeStoryV1: BookTemplate = {
   id: 'life-story',
@@ -109,4 +110,26 @@ export const lifeStoryV1: BookTemplate = {
       ],
     },
   ],
+};
+
+// Version 2: emnerne vælges fra kataloget i opsætningen (docs/STORY_FLOW.md).
+export const lifeStoryV2: BookTemplate = {
+  id: 'life-story',
+  version: 2,
+  name: lifeStoryV1.name,
+  chapters: topicCatalog,
+  choice: {
+    suggested: [
+      'childhood',
+      'teens',
+      'love',
+      'work',
+      'parenthood',
+      'people',
+      'turning-point',
+      'today',
+    ],
+    min: 3,
+    max: topicCatalog.length,
+  },
 };

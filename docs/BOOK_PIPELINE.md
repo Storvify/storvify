@@ -173,8 +173,13 @@ og Notion er ikke længere kilden.
 Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
 længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
 
-De ledende spørgsmål, interviewet viser under hvert emne, kommer ikke fra
-banken. De står på emnet i skabelonen (`prompts`, dansk og engelsk).
+Emnernes hovedspørgsmål og ledetråde kommer ikke fra banken. De står på
+emnet i skabelonen (`question` og `prompts`, dansk og engelsk). Fra version 2
+deler "Ét kapitel af livet" og "Livshistorie" ét emnekatalog
+(`packages/prompts/src/templates/topics.ts`), hvor hvert hovedspørgsmål selv
+siger, hvilken tid det handler om, så intet spørgsmål peger tilbage på et
+tidligere svar. Hovedspørgsmålet har plads 0 i `book_prompt_choices`, og
+ledetrådene pladserne efter.
 
 En ledetråd kan have flere formuleringer, hver med de **livsfaser**, den passer
 til. Livsfasen kommer fra fødselsdagen på profilen (`lifeStage` i
@@ -185,8 +190,8 @@ Alderen er brugerens egen, så det passer kun, så længe bogen handler om
 fortælleren selv.
 
 Passer flere formuleringer til livsfasen, vælger api'en mellem dem og lærer af
-svarene (`choosePrompt` i `packages/shared/src/prompt-choice.ts`). I dag gælder
-det kun åbneren i "Ét kapitel af livet":
+svarene (`choosePrompt` i `packages/shared/src/prompt-choice.ts`). Det gælder
+de fleste hovedspørgsmål i kataloget:
 
 - Valget gemmes i `book_prompt_choices`, første gang emnerne hentes, så bogen
   beholder sin formulering.

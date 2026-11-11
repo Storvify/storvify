@@ -26,8 +26,8 @@ import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
-// Start/StoryFlow, I2-I5). Ét emne ad gangen: spørgsmålet stort, emnets ledende
-// spørgsmål som en tjekliste og mikrofonen fast i bunden, med "Skriv i stedet"
+// Start/StoryFlow, I2-I5). Ét emne ad gangen: emnets hovedspørgsmål stort,
+// ledetrådene under, hvis man går i stå, og mikrofonen fast i bunden, med "Skriv i stedet"
 // som andet valg for dette spørgsmål. Under optagelsen viser et mørkt kort tid
 // og bølge; på pause vælger man forfra, fortsæt eller færdig, og "Færdig med
 // svaret" gemmer og går videre. Første gang åbner mini-guiden oven på skærmen,
@@ -83,7 +83,6 @@ function InterviewScreen({
   const [index, setIndex] = useState(initialIndex);
   const [mode, setMode] = useState<Mode>(params.get('mode') === 'text' ? 'text' : 'voice');
   const [text, setText] = useState('');
-  const [checked, setChecked] = useState<number[]>([]);
   // Optagelsen er en kladde fra et tidligere besøg, ikke lige optaget.
   const [restored, setRestored] = useState(false);
   const recorder = useRecorder();
@@ -154,7 +153,6 @@ function InterviewScreen({
   // Næste spørgsmål starter igen med mikrofonen.
   function next() {
     reset();
-    setChecked([]);
     setMode('voice');
     setIndex((i) => i + 1);
   }
@@ -235,33 +233,22 @@ function InterviewScreen({
         {topic ? (
           <section key={topic.key} className="sv-step-in mt-8 flex flex-col lg:mt-14">
             <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
-              {t('interview.question', { topic: lowerFirst(topic.title) })}
+              {topic.question ?? t('interview.question', { topic: lowerFirst(topic.title) })}
             </h1>
 
+            {/* Ledetrådene er hjælp, ikke en tjekliste: man fortæller frit og
+                kigger herned, hvis man går i stå. */}
             {topic.prompts.length > 0 && (
-              <fieldset className="mt-8 flex flex-col gap-4 lg:mt-10">
-                <legend className="sv-eyebrow mb-4">{t('interview.promptsTitle')}</legend>
-                {topic.prompts.map((prompt, i) => (
-                  <label
-                    key={prompt}
-                    className="flex cursor-pointer items-start gap-3.5 text-[19px] leading-snug"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked.includes(i)}
-                      onChange={(event) =>
-                        setChecked((current) =>
-                          event.target.checked
-                            ? [...current, i]
-                            : current.filter((item) => item !== i),
-                        )
-                      }
-                      className="checkbox checkbox-primary mt-0.5"
-                    />
-                    {prompt}
-                  </label>
-                ))}
-              </fieldset>
+              <section aria-labelledby="ledetraade" className="mt-8 lg:mt-10">
+                <h2 id="ledetraade" className="sv-eyebrow mb-4">
+                  {t('interview.promptsTitle')}
+                </h2>
+                <ul className="flex list-disc flex-col gap-3 pl-5 text-[19px] leading-snug marker:text-primary">
+                  {topic.prompts.map((prompt) => (
+                    <li key={prompt}>{prompt}</li>
+                  ))}
+                </ul>
+              </section>
             )}
           </section>
         ) : (

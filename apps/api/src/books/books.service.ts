@@ -21,7 +21,13 @@ import {
   storyBibles,
   type Db,
 } from '@storvify/db';
-import { getLatestTemplate, getTemplate, type PromptOption } from '@storvify/prompts';
+import {
+  bookTopics,
+  getLatestTemplate,
+  getTemplate,
+  type PromptOption,
+  type TemplatePrompt,
+} from '@storvify/prompts';
 import {
   BookSetupSchema,
   bookProgress,
@@ -94,7 +100,8 @@ function toBook(row: BookRow, state: BookState): Book {
   const setupStep = nextSetupStep(state.completed);
   const method = storyMethod(row.template);
   const template = getTemplate(row.template, row.templateVersion);
-  const total = state.outlineChapters ?? template.chapters.length;
+  const topics = bookTopics(template);
+  const total = state.outlineChapters ?? topics.length;
   return {
     id: row.id,
     title: row.title,
@@ -128,8 +135,8 @@ function toBook(row: BookRow, state: BookState): Book {
       method === 'free'
         ? { done: 0, total: 0 }
         : {
-            done: template.chapters.filter((c) => state.answers.has(c.key)).length,
-            total: template.chapters.length,
+            done: topics.filter((c) => state.answers.has(c.key)).length,
+            total: topics.length,
           },
     lastAnswerAt: state.lastAnswerAt?.toISOString() ?? null,
     audioSeconds: 0,
@@ -419,27 +426,33 @@ export class BooksService {
       .from(bookPromptChoices)
       .where(eq(bookPromptChoices.bookId, id));
     const topics: BookStory['topics'] = [];
-    for (const chapter of template.chapters) {
-      const prompts: string[] = [];
-      for (const [slot, prompt] of chapter.prompts.entries()) {
+    for (const topic of bookTopics(template)) {
+      // Hovedspørgsmålet har plads 0 og ledetrådene pladserne efter. Uden
+      // hovedspørgsmål (version 1) starter ledetrådene på 0.
+      const slots: TemplatePrompt[] = topic.question
+        ? [topic.question, ...topic.prompts]
+        : topic.prompts;
+      const texts: string[] = [];
+      for (const [slot, prompt] of slots.entries()) {
         if (!Array.isArray(prompt)) {
-          prompts.push(prompt[locale ?? book.locale]);
+          texts.push(prompt[locale ?? book.locale]);
           continue;
         }
         const options = fitting(prompt, stage);
-        const stored = chosen.find((c) => c.topicKey === chapter.key && c.slot === slot);
+        const stored = chosen.find((c) => c.topicKey === topic.key && c.slot === slot);
         const option =
           options.length === 1
             ? options[0]!
             : (options.find((o) => o.key === stored?.optionKey) ??
-              (await this.choosePrompt(book, chapter.key, slot, options, stage)));
-        prompts.push(option.text[locale ?? book.locale]);
+              (await this.choosePrompt(book, topic.key, slot, options, stage)));
+        texts.push(option.text[locale ?? book.locale]);
       }
       topics.push({
-        key: chapter.key,
-        title: chapter.title[locale ?? book.locale],
-        prompts,
-        status: answers.has(chapter.key) ? 'done' : 'todo',
+        key: topic.key,
+        title: topic.title[locale ?? book.locale],
+        question: topic.question ? texts.shift()! : null,
+        prompts: texts,
+        status: answers.has(topic.key) ? 'done' : 'todo',
       });
     }
     return {
