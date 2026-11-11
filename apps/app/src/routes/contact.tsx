@@ -1,5 +1,5 @@
 import { useCreateCase, useProfile } from '@storvify/api-client';
-import { CONTACT_EMAIL, ContactTopicSchema, CreateContactRequestSchema, type ContactTopic } from '@storvify/shared';
+import { ContactTopicSchema, CreateContactRequestSchema, SUPPORT_EMAIL, type ContactTopic } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
@@ -203,9 +203,9 @@ export function Contact() {
           <h2 id="contact-email-title" className="text-xl font-medium leading-snug">
             {t('contact.emailTitle')}
           </h2>
-          <a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2 text-17 font-bold underline underline-offset-[3px]">
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="flex items-center gap-2 text-17 font-bold underline underline-offset-[3px]">
             <MailIcon className="size-5" />
-            {CONTACT_EMAIL}
+            {SUPPORT_EMAIL}
           </a>
         </section>
       </div>

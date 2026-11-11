@@ -1,5 +1,5 @@
 import { useCases } from '@storvify/api-client';
-import { CONTACT_EMAIL } from '@storvify/shared';
+import { SUPPORT_EMAIL } from '@storvify/shared';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ChevronRightIcon, MailIcon, MessageIcon, ShieldIcon, TypeIcon } from '../components/icons';
@@ -83,7 +83,7 @@ export function Help() {
           <h2 id="contact-title" className="text-2xl font-bold leading-tight">
             {t('help.contactTitle')}
           </h2>
-          <p className="sv-muted text-[17px]">{t('help.contactText', { email: CONTACT_EMAIL })}</p>
+          <p className="sv-muted text-[17px]">{t('help.contactText', { email: SUPPORT_EMAIL })}</p>
         </div>
         <Link to="/contact" className="btn btn-primary btn-lg shrink-0 font-bold">
           {t('help.write')}
