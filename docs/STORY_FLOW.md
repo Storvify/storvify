@@ -173,7 +173,10 @@ Ellers ville hvert klik på "Ny bog" efterlade en tom bog. Derefter står bogens
 id og trinnet i URL'en, så flowet kan genoptages fra overblikket ("Fortsæt
 hvor du slap").
 
-Bogtypen vælges blandt fire kort (`BookTemplateIdSchema` i `@storvify/shared`).
+Bogtypen vælges i en liste (`BookTemplateIdSchema` i `@storvify/shared`),
+delt efter metode (`storyMethod`): "Vi stiller spørgsmålene" og "Du fortæller,
+når du vil". Den valgte types tre punkter ("Sådan bliver bogen") står i en
+boks ved siden af på desktop og folder sig ud under valget på mobil.
 De tre første er guidede (interview med faste emner), den fjerde er fri:
 
 - `one-chapter` (standard): "Ét kapitel af livet". Få emner fortalt godt, det
@@ -206,10 +209,15 @@ lave bogen?":
 
 - **Hjælp mig på vej** (`suggested`): api'en vælger skabelonens forslag, der
   passer til brugerens livsfase (`suggestedTopics`). Fx får man under 30 år
-  ikke "At blive forælder".
+  ikke "At blive forælder". Emnerne står som "Bogens indhold": nummererede
+  kapitler med hovedspørgsmålet, og på desktop "Sådan foregår det" ved siden af.
 - **Jeg vælger selv** (`custom`): kataloget med flueben, hvert emne med sit
-  hovedspørgsmål. Ét kapitel tillader 3-8 emner, Livshistorie 3 til hele
-  kataloget.
+  hovedspørgsmål, samlet under livsfasen (`group` i kataloget: opvæksten,
+  voksenlivet, på tværs af livet). Det valgte står i "Din bog" ved siden af
+  (desktop) eller over knappen (mobil). Ét kapitel tillader 3-8 emner,
+  Livshistorie 3 til hele kataloget.
+
+De to måder vælges med en kontakt i to dele, så valget ikke ligner emnerne.
 
 Ingen af dem bruger AI. Bogens emner er de valgte i katalogets rækkefølge
 (`bookTopics`), og api, interview og worker læser dem samme sted fra.

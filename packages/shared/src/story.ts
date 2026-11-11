@@ -35,6 +35,13 @@ export const BookStorySchema = z.object({
 export type BookStory = z.infer<typeof BookStorySchema>;
 
 /**
+ * Den del af livet, et emne i kataloget hører til. Appen samler emnerne under
+ * den, når man selv vælger: opvæksten, voksenlivet og det, der går på tværs.
+ */
+export const TopicGroupSchema = z.enum(['youth', 'adult', 'life']);
+export type TopicGroup = z.infer<typeof TopicGroupSchema>;
+
+/**
  * Emnekataloget for en bog, til opsætningen og "Ret emner". `question` er en
  * smagsprøve på emnets hovedspørgsmål. Et emne med svar (`answered`) kan ikke
  * fravælges, så intet svar forsvinder. `mode` er null, før emnerne er valgt.
@@ -49,6 +56,8 @@ export const BookTopicsSchema = z.object({
       key: z.string(),
       title: z.string(),
       question: z.string(),
+      // Default, så et svar fra en api uden grupper stadig kan læses.
+      group: TopicGroupSchema.nullable().default(null),
       selected: z.boolean(),
       suggested: z.boolean(),
       answered: z.boolean(),

@@ -550,6 +550,7 @@ export class BooksService {
                 locale ?? book.locale,
               )
             : topic.title[locale ?? book.locale],
+          group: topic.group ?? null,
           selected: selected.includes(topic.key),
           suggested: suggested.includes(topic.key),
           answered: answered.has(topic.key),

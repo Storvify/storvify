@@ -22,6 +22,12 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { BookTypePicker } from '../../components/book/book-type-picker';
 import { TopicList } from '../../components/book/topic-list';
+import {
+  BookContents,
+  BookSummary,
+  BookSummaryBar,
+  HowItWorks,
+} from '../../components/book/topic-overview';
 import { TopicModePicker } from '../../components/book/topic-mode-picker';
 import { useI18n } from '../../i18n/i18n';
 import { FlowBackBar } from '../../components/book/flow';
@@ -121,9 +127,10 @@ function TypeStep({ book, answers, save, pending, error }: StepProps) {
 }
 
 // Trin 2 for bogtyper med et emnekatalog: "Hjælp mig på vej" vælger emnerne ud
-// fra alderen, "Jeg vælger selv" viser kataloget. Begge kan rettes senere.
+// fra alderen og viser dem som bogens indhold, "Jeg vælger selv" viser
+// kataloget med det valgte ved siden af. Begge kan rettes senere.
 function TopicsStep({ book, answers, save, pending, error }: StepProps & { book: Book }) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const catalog = useBookTopics(book.id, locale);
   const [mode, setMode] = useState<TopicMode>(answers?.topics?.mode ?? 'suggested');
   const [selected, setSelected] = useState<string[] | null>(null);
@@ -141,28 +148,38 @@ function TopicsStep({ book, answers, save, pending, error }: StepProps & { book:
       error={error}
       back={`/books/${book.id}/setup/type`}
       action={
-        <StartButton
-          pending={pending}
-          disabled={!valid}
-          onClick={() => save({ step: 'topics', answers: { mode, topics: chosen } })}
-        />
+        <>
+          {mode === 'custom' && (
+            <BookSummaryBar topics={topics} selected={chosen} min={min} max={max} />
+          )}
+          <StartButton
+            pending={pending}
+            disabled={!valid}
+            onClick={() => save({ step: 'topics', answers: { mode, topics: chosen } })}
+          />
+        </>
       }
     >
       <TopicModePicker value={mode} onChange={setMode} />
-      {mode === 'suggested' ? (
-        <section aria-labelledby="forslag" className="mt-8 lg:mt-10">
-          <h2 id="forslag" className="sv-eyebrow mb-3">
-            {t('flow.topics.suggestedList')}
-          </h2>
-          <ol className="flex list-decimal flex-col gap-1.5 pl-6 text-[17px] leading-snug">
-            {suggested.map((topic) => (
-              <li key={topic.key}>{topic.title}</li>
-            ))}
-          </ol>
-        </section>
-      ) : (
-        <TopicList topics={topics} selected={chosen} onChange={setSelected} min={min} max={max} />
-      )}
+      <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-12">
+        {mode === 'suggested' ? (
+          <>
+            <BookContents topics={suggested} onCustomize={() => setMode('custom')} />
+            <HowItWorks />
+          </>
+        ) : (
+          <>
+            <TopicList topics={topics} selected={chosen} onChange={setSelected} max={max} />
+            <BookSummary
+              topics={topics}
+              selected={chosen}
+              min={min}
+              max={max}
+              onChange={setSelected}
+            />
+          </>
+        )}
+      </div>
     </SetupShell>
   );
 }

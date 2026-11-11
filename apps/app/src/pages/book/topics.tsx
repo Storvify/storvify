@@ -37,7 +37,12 @@ export function Topics() {
           <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 lg:text-[19px]">
             {t('topics.lead')}
           </p>
-          <TopicList topics={topics} selected={chosen} onChange={setSelected} min={min} max={max} />
+          <div className="mt-6 lg:mt-9">
+            <TopicList topics={topics} selected={chosen} onChange={setSelected} max={max} />
+          </div>
+          <p role="status" className="mt-4 text-[15px] sv-muted">
+            {t('topics.count', { count: chosen.length, min, max })}
+          </p>
         </section>
 
         <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:mx-0 lg:items-end lg:px-0">

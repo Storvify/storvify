@@ -1,4 +1,4 @@
-import type { BookTemplateId, LifeStage, Locale } from '@storvify/shared';
+import type { BookTemplateId, LifeStage, Locale, TopicGroup } from '@storvify/shared';
 
 /**
  * En versioneret prompt. Ændringer i teksten skal altid give en ny version,
@@ -42,6 +42,8 @@ export interface TemplateTopic {
   question?: TemplatePrompt;
   prompts: TemplatePrompt[];
   stages?: LifeStage[];
+  // Kun i emnekataloget: den del af livet, appen viser emnet under.
+  group?: TopicGroup;
 }
 
 /**

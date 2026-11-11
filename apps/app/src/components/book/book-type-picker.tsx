@@ -1,7 +1,12 @@
-import { BookTemplateIdSchema, type BookTemplateId } from '@storvify/shared';
-import type { ComponentType, SVGProps } from 'react';
+import {
+  BookTemplateIdSchema,
+  StoryMethodSchema,
+  storyMethod,
+  type BookTemplateId,
+} from '@storvify/shared';
+import { Fragment, type ComponentType, type SVGProps } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { BookOpenIcon, CircleCheckIcon, HeartIcon, MicIcon, UsersIcon } from '../icons';
+import { BookOpenIcon, CheckIcon, HeartIcon, MicIcon, UsersIcon } from '../icons';
 
 const icons: Record<BookTemplateId, ComponentType<SVGProps<SVGSVGElement>>> = {
   'one-chapter': HeartIcon,
@@ -10,9 +15,13 @@ const icons: Record<BookTemplateId, ComponentType<SVGProps<SVGSVGElement>>> = {
   free: MicIcon,
 };
 
-// Bogtyperne som valgkort (designet "Storvify - Start/StoryFlow", trin 3 og D3).
-// Mobil: kort i én kolonne med ikonet til venstre. Desktop: stående kort i et gitter.
-// Radioknapperne er skjulte, så piletasterne og skærmlæsere virker som normalt.
+const POINTS = [1, 2, 3] as const;
+
+// Bogtyperne som en liste, delt efter metode: de guidede, hvor vi stiller
+// spørgsmålene, og Fortæl frit. Den valgte types tre punkter ("Sådan bliver
+// bogen") står i en boks ved siden af på desktop og folder sig ud under valget
+// på mobil, så forskellen ses, før man går videre. Radioknapperne er skjulte,
+// så piletasterne og skærmlæsere virker som normalt.
 export function BookTypePicker({
   value,
   onChange,
@@ -23,45 +32,115 @@ export function BookTypePicker({
   const { t } = useI18n();
 
   return (
-    // auto-rows-fr: alle kort er lige høje, uanset om beskrivelsen fylder én eller to linjer.
-    <fieldset className="mt-6 grid auto-rows-fr gap-2.5 lg:mt-9 lg:grid-cols-2 lg:gap-4 xl:grid-cols-4">
-      <legend className="sr-only">{t('flow.type.title')}</legend>
-      {BookTemplateIdSchema.options.map((id) => {
-        const Icon = icons[id];
-        const checked = id === value;
-        return (
-          <label
-            key={id}
-            className={`relative flex cursor-pointer items-center gap-3.5 rounded-box border-2 bg-base-200 p-4 transition-colors lg:flex-col lg:items-start lg:p-6 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-primary' : 'border-base-300'}`}
-          >
-            <input
-              type="radio"
-              name="book-type"
-              value={id}
-              checked={checked}
-              onChange={() => onChange(id)}
-              className="sr-only"
-            />
-            <span
-              className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-colors lg:size-[52px] ${checked ? 'bg-primary text-primary-content' : 'bg-base-100'}`}
-            >
-              <Icon className="size-[22px] lg:size-6" />
-            </span>
-            <span className="flex flex-1 flex-col gap-0.5 lg:gap-1.5">
-              <span className="text-lg font-bold leading-snug lg:text-xl">
-                {t(`bookType.${id}.title`)}
+    <div className="mt-6 grid gap-8 lg:mt-9 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
+      <fieldset className="flex min-w-0 flex-col gap-2.5 lg:gap-3">
+        <legend className="sr-only">{t('flow.type.title')}</legend>
+        {StoryMethodSchema.options.map((method, index) => (
+          <Fragment key={method}>
+            <h2 className={`sv-eyebrow px-1 ${index > 0 ? 'mt-4' : ''}`}>
+              {t(`flow.type.method.${method}`)}
+            </h2>
+            {BookTemplateIdSchema.options
+              .filter((id) => storyMethod(id) === method)
+              .map((id) => (
+                <TypeOption key={id} id={id} checked={id === value} onChange={() => onChange(id)} />
+              ))}
+          </Fragment>
+        ))}
+      </fieldset>
+
+      <aside
+        aria-live="polite"
+        className="sticky top-20 hidden flex-col rounded-box bg-primary p-9 text-primary-content lg:flex"
+      >
+        <span className="sv-eyebrow">{t('flow.type.details')}</span>
+        <h2 className="mt-2.5 text-[28px] font-bold leading-tight">
+          {t(`bookType.${value}.title`)}
+        </h2>
+        <ul className="mt-6">
+          {POINTS.map((n) => (
+            <li key={n} className="flex gap-3.5 border-t border-primary-content/15 py-3.5">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-content/15">
+                <CheckIcon className="size-3.5" strokeWidth={2.4} />
               </span>
-              <span className="text-[15px] leading-snug sv-muted lg:text-base">
-                {t(`bookType.${id}.text`)}
-              </span>
+              <span className="text-[17px] leading-normal">{t(`bookType.${value}.point${n}`)}</span>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </div>
+  );
+}
+
+function TypeOption({
+  id,
+  checked,
+  onChange,
+}: {
+  id: BookTemplateId;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  const { t } = useI18n();
+  const Icon = icons[id];
+
+  return (
+    <div
+      className={`rounded-box border-2 bg-base-200 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-primary' : 'border-base-300'}`}
+    >
+      <label className="flex cursor-pointer items-center gap-3.5 p-4 lg:gap-[18px] lg:px-6 lg:py-5">
+        <input
+          type="radio"
+          name="book-type"
+          value={id}
+          checked={checked}
+          onChange={onChange}
+          className="sr-only"
+        />
+        <span
+          className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-colors lg:size-[52px] ${checked ? 'bg-primary text-primary-content' : 'bg-base-100'}`}
+        >
+          <Icon className="size-[22px]" />
+        </span>
+        <span className="flex flex-1 flex-col gap-0.5 lg:gap-1">
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="text-lg font-bold leading-snug lg:text-xl">
+              {t(`bookType.${id}.title`)}
             </span>
-            {/* Pladsen er der altid, så teksten ikke flytter sig, når kortet vælges. */}
-            <CircleCheckIcon
-              className={`size-[22px] shrink-0 lg:absolute lg:top-6 lg:right-6 lg:size-6 ${checked ? '' : 'invisible'}`}
-            />
-          </label>
-        );
-      })}
-    </fieldset>
+            {id === 'one-chapter' && (
+              <span className="hidden rounded-selector bg-secondary px-2.5 py-0.5 text-[13px] font-medium text-secondary-content lg:inline">
+                {t('bookType.one-chapter.tag')}
+              </span>
+            )}
+          </span>
+          <span className="text-[15px] leading-snug sv-muted lg:text-base">
+            {t(`bookType.${id}.text`)}
+          </span>
+        </span>
+        <span
+          aria-hidden
+          className={`size-6 shrink-0 rounded-full transition-[border-width] ${checked ? 'border-[7px] border-primary' : 'border-[1.5px] border-base-content/60'}`}
+        />
+      </label>
+
+      {/* Mobil: punkterne folder sig ud under valget. Desktop har dem i boksen. */}
+      {checked && (
+        <div className="flex flex-col gap-2.5 px-4 pb-4 pl-[74px] lg:hidden">
+          {id === 'one-chapter' && (
+            <span className="self-start rounded-selector bg-secondary px-2.5 py-0.5 text-[13px] font-medium text-secondary-content">
+              {t('bookType.one-chapter.tag')}
+            </span>
+          )}
+          <ul className="flex flex-col gap-2.5">
+            {POINTS.map((n) => (
+              <li key={n} className="flex gap-2.5 text-[15px] leading-normal">
+                <CheckIcon className="mt-1 size-4 shrink-0" strokeWidth={2.2} />
+                {t(`bookType.${id}.point${n}`)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
