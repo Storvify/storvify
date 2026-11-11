@@ -4,7 +4,7 @@ import { Navigate, useParams } from 'react-router';
 import logo from '../../assets/logo.png';
 import { FlowBackBar } from '../../components/book/flow';
 import { useI18n } from '../../i18n/i18n';
-import { formatDay } from './gifts';
+import { formatDay } from '../../lib/format-day';
 
 // Gavebeviset til print: til og fra, hilsenen, koden og en QR-kode til
 // indløsningen. Uden menu, så det kan printes direkte fra browseren.
