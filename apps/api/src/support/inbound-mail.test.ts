@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { replyAddress, type InboundMail } from '@storvify/shared';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -96,6 +97,21 @@ describe('indgående mail', () => {
     expect(result).toBe('new');
     const [thread] = await db.select().from(supportThreads);
     expect(thread).toMatchObject({ origin: 'mail', customerEmail: 'kunde@example.com', userId: USER_ID });
+  });
+
+  it('et svar på en feedback bliver på Feedback og kommer aldrig ind under Henvendelser', async () => {
+    const [fb] = await db
+      .insert(feedback)
+      .values({ userId: USER_ID, message: 'Ros', mayContact: true, locale: 'da', readAt: new Date() })
+      .returning();
+    const detail = await threads.replyToFeedback(fb!.id, STAFF_ID, { subject: 'Tak', body: 'Tak for din feedback' });
+    const [thread] = await db.select().from(supportThreads).where(eq(supportThreads.id, detail.id));
+    await inbound.receive(mail({ to: replyAddress(thread!.replyToken) }));
+
+    expect((await threads.list({ offset: 0 })).items).toEqual([]);
+    expect(await threads.newCount()).toBe(0);
+    const [after] = await db.select().from(feedback).where(eq(feedback.id, fb!.id));
+    expect(after!.readAt).toBeNull();
   });
 
   it('den samme mail to gange gemmes kun én gang', async () => {

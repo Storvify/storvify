@@ -16,7 +16,7 @@ import {
   type SupportThreadOrigin,
   type UpdateAdminThread,
 } from '@storvify/shared';
-import { and, asc, count, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
 import { DB } from '../db/db.module';
@@ -26,6 +26,9 @@ import { BrevoService } from './brevo.service';
 export type Tx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
+
+// Tråde om en feedback hører til Feedback og vises aldrig under Henvendelser.
+const notFeedback = ne(supportThreads.origin, 'feedback');
 
 // Status udledes af tidsstemplerne: besvaret vinder over læst.
 const statusWhere: Record<ContactStatus, SQL | undefined> = {
@@ -84,8 +87,10 @@ export class SupportThreadsService {
     return thread!;
   }
 
+  // Henvendelser: kontaktformularen og nye mails til support@.
   async list(filter: AdminThreadFilter): Promise<AdminThreadList> {
     const where = and(
+      notFeedback,
       filter.status ? statusWhere[filter.status] : undefined,
       filter.topic ? eq(contactRequests.topic, filter.topic) : undefined,
     );
@@ -132,7 +137,10 @@ export class SupportThreadsService {
   }
 
   async newCount(): Promise<number> {
-    const [row] = await this.db.select({ count: count() }).from(supportThreads).where(statusWhere.new);
+    const [row] = await this.db
+      .select({ count: count() })
+      .from(supportThreads)
+      .where(and(notFeedback, statusWhere.new));
     return row?.count ?? 0;
   }
 
