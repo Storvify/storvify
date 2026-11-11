@@ -1,5 +1,5 @@
 import { useGiftCheckout, useGifts, useProfile } from '@storvify/api-client';
-import { CreateGiftSchema, GIFT_MAX_DAYS_AHEAD, giftToday, type Gift } from '@storvify/shared';
+import { CreateGiftSchema, GIFT_MAX_DAYS_AHEAD, GIFT_MESSAGE_MAX, giftToday, type Gift } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
@@ -78,7 +78,9 @@ function GiftForm({ price }: { price: { amount: number; currency: string } | nul
     recipientEmail,
     fromName: fromName ?? profile?.name ?? '',
     message: message.trim() ? message : null,
+    delivery: 'email' as const,
     deliverOn,
+    copyToBuyer: false,
   };
   const parsed = CreateGiftSchema.safeParse(input);
   const invalid = new Set(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0] as Field));
@@ -161,7 +163,7 @@ function GiftForm({ price }: { price: { amount: number; currency: string } | nul
         <input {...props} type="text" autoComplete="name" value={input.fromName} onChange={(e) => setFromName(e.target.value)} maxLength={80} className={`${fieldClass} h-[52px]`} />
       ))}
       {field('message', t('gifts.message'), (props) => (
-        <textarea {...props} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} rows={4} className={`${fieldClass} py-3`} />
+        <textarea {...props} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={GIFT_MESSAGE_MAX} rows={4} className={`${fieldClass} py-3`} />
       ))}
       <div className="flex flex-col gap-2.5">
         {checkout.isError && <FormError>{t('sample.checkoutError')}</FormError>}
@@ -181,9 +183,10 @@ function GiftForm({ price }: { price: { amount: number; currency: string } | nul
 function GiftRow({ gift }: { gift: Gift }) {
   const { locale, t } = useI18n();
   const status = {
-    scheduled: t('gifts.status.scheduled', { email: gift.recipientEmail, date: formatDay(gift.deliverOn, locale) }),
-    sent: t('gifts.status.sent', { email: gift.recipientEmail }),
+    scheduled: t('gifts.status.scheduled', { email: gift.recipientEmail ?? '', date: formatDay(gift.deliverOn, locale) }),
+    sent: t('gifts.status.sent', { email: gift.recipientEmail ?? '' }),
     redeemed: t('gifts.status.redeemed'),
+    expired: t('gifts.status.expired', { date: formatDay(gift.expiresOn, locale) }),
   }[gift.status];
   return (
     <article className="flex items-center gap-4 rounded-box border border-base-300 px-5 py-4">

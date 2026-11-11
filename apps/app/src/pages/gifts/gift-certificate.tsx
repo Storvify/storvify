@@ -44,8 +44,10 @@ export function GiftCertificate() {
         </article>
         <p className="sv-muted text-center text-15 print:hidden">
           {gift.status === 'scheduled'
-            ? t('gifts.status.scheduled', { email: gift.recipientEmail, date: formatDay(gift.deliverOn, locale) })
-            : t(`gifts.status.${gift.status}`, { email: gift.recipientEmail })}
+            ? t('gifts.status.scheduled', { email: gift.recipientEmail ?? '', date: formatDay(gift.deliverOn, locale) })
+            : gift.status === 'expired'
+              ? t('gifts.status.expired', { date: formatDay(gift.expiresOn, locale) })
+              : t(`gifts.status.${gift.status}`, { email: gift.recipientEmail ?? '' })}
         </p>
         <button type="button" onClick={() => window.print()} className="btn btn-primary btn-lg self-center px-8 font-bold print:hidden">
           {t('gifts.print')}

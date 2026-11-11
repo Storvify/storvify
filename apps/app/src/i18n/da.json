@@ -605,6 +605,7 @@
   "gifts.status.scheduled": "Sendes til {email} d. {date}",
   "gifts.status.sent": "Sendt til {email}",
   "gifts.status.redeemed": "Indløst",
+  "gifts.status.expired": "Udløb d. {date}",
   "gifts.certificate": "Gavebevis",
   "gifts.toLabel": "Til",
   "gifts.fromLabel": "Fra",

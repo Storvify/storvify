@@ -605,6 +605,7 @@
   "gifts.status.scheduled": "Will be sent to {email} on {date}",
   "gifts.status.sent": "Sent to {email}",
   "gifts.status.redeemed": "Redeemed",
+  "gifts.status.expired": "Expired on {date}",
   "gifts.certificate": "Gift card",
   "gifts.toLabel": "To",
   "gifts.fromLabel": "From",

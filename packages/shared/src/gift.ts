@@ -2,13 +2,20 @@ import { z } from 'zod';
 import { LocaleSchema } from './locale';
 import { BookPriceSchema } from './sample';
 
-/** Kort gavekode som bruges i storvify.dk/g/{code}. */
+/**
+ * Kort gavekode som bruges i storvify.dk/g/{code}. Koden skrives af fra et
+ * kort, så små bogstaver, mellemrum og bindestreger ignoreres.
+ */
 export const GiftCodeSchema = z
   .string()
-  .trim()
-  .toUpperCase()
+  .overwrite((code) => code.replace(/[\s-]/g, '').toUpperCase())
   .regex(/^[A-Z0-9]{6,12}$/, 'Ugyldig gavekode');
 export type GiftCode = z.infer<typeof GiftCodeSchema>;
+
+/** Koden, som den står på kortet: ABCD-EFGH-2345. */
+export function formatGiftCode(code: string): string {
+  return code.match(/.{1,4}/g)?.join('-') ?? code;
+}
 
 // Nye koder: 12 tegn uden 0/O og 1/I, så de kan skrives af fra et kort. 32
 // tegn giver 60 bit, og indløsningen er rate-limitet (docs/DOMAIN.md, "Gavekort").
@@ -18,18 +25,45 @@ export const GIFT_CODE_LENGTH = 12;
 // Leveringsdatoen må højst ligge et år frem.
 export const GIFT_MAX_DAYS_AHEAD = 365;
 
-/** Køberens udfyldning af gavebeviset. Datoen er den dag, mailen sendes til modtageren. */
-export const CreateGiftSchema = z.object({
-  recipientName: z.string().trim().min(1).max(80),
-  recipientEmail: z.email().trim().toLowerCase(),
-  fromName: z.string().trim().min(1).max(80),
-  message: z.string().trim().max(500).nullable(),
-  deliverOn: z.iso.date(),
-});
+// Et gavekort kan indløses i tre år fra købet.
+export const GIFT_VALID_YEARS = 3;
+
+// Hilsenen står stort på kortet, så den holdes kort.
+export const GIFT_MESSAGE_MAX = 80;
+
+// Gavemails sendes tidligst kl. 8 dansk tid på leveringsdagen.
+export const GIFT_SEND_HOUR = 8;
+
+/** Gavekortet sendes på mail til modtageren, eller køberen printer det selv. */
+export const GiftDeliverySchema = z.enum(['email', 'print']);
+export type GiftDelivery = z.infer<typeof GiftDeliverySchema>;
+
+/**
+ * Køberens udfyldning af gavebeviset. Datoen er den dag, mailen sendes til
+ * modtageren. Modtagerens mail skal kun bruges, når gaven sendes på mail.
+ */
+export const CreateGiftSchema = z
+  .object({
+    recipientName: z.string().trim().min(1).max(80),
+    fromName: z.string().trim().min(1).max(80),
+    message: z.string().trim().max(GIFT_MESSAGE_MAX).nullable(),
+    delivery: GiftDeliverySchema,
+    recipientEmail: z.email().trim().toLowerCase().nullable(),
+    deliverOn: z.iso.date(),
+    copyToBuyer: z.boolean(),
+  })
+  .superRefine((gift, ctx) => {
+    if (gift.delivery === 'email' && !gift.recipientEmail) {
+      ctx.addIssue({ code: 'custom', path: ['recipientEmail'], message: 'Mangler mail' });
+    }
+  });
 export type CreateGift = z.infer<typeof CreateGiftSchema>;
 
-/** Hvor langt et betalt gavebevis er nået: venter på datoen, sendt eller indløst. */
-export const GiftStatusSchema = z.enum(['scheduled', 'sent', 'redeemed']);
+/**
+ * Hvor langt et betalt gavebevis er nået: venter på datoen, sendt (eller klar
+ * til print), indløst eller udløbet.
+ */
+export const GiftStatusSchema = z.enum(['scheduled', 'sent', 'redeemed', 'expired']);
 export type GiftStatus = z.infer<typeof GiftStatusSchema>;
 
 /** Et betalt gavebevis, som køberen ser det under Gaver. */
@@ -37,12 +71,18 @@ export const GiftSchema = z.object({
   id: z.uuid(),
   code: GiftCodeSchema,
   recipientName: z.string(),
-  recipientEmail: z.string(),
+  recipientEmail: z.string().nullable(),
   fromName: z.string(),
   message: z.string().nullable(),
+  delivery: GiftDeliverySchema,
+  copyToBuyer: z.boolean(),
   deliverOn: z.iso.date(),
   status: GiftStatusSchema,
   locale: LocaleSchema,
+  expiresOn: z.iso.date(),
+  paidAt: z.iso.datetime(),
+  sentAt: z.iso.datetime().nullable(),
+  redeemedAt: z.iso.datetime().nullable(),
 });
 export type Gift = z.infer<typeof GiftSchema>;
 
@@ -57,10 +97,21 @@ export const GiftPreviewSchema = z.object({
   fromName: z.string(),
   recipientName: z.string(),
   message: z.string().nullable(),
-  // Indløst af en anden konto, eller af den, der spørger.
-  redeemed: z.enum(['no', 'byYou', 'byOther']),
+  // Indløst af en anden konto, af den, der spørger, eller udløbet.
+  redeemed: z.enum(['no', 'byYou', 'byOther', 'expired']),
+  expiresOn: z.iso.date(),
 });
 export type GiftPreview = z.infer<typeof GiftPreviewSchema>;
+
+/** Det, alle med koden kan se uden login (landingssiden fra QR-koden). */
+export const PublicGiftSchema = z.object({
+  recipientName: z.string(),
+  fromName: z.string(),
+  message: z.string().nullable(),
+  state: z.enum(['open', 'redeemed', 'expired']),
+  expiresOn: z.iso.date(),
+});
+export type PublicGift = z.infer<typeof PublicGiftSchema>;
 
 /**
  * Dagens dato i Danmark (YYYY-MM-DD). Leveringsdatoen er en dansk dato, så
@@ -68,4 +119,21 @@ export type GiftPreview = z.infer<typeof GiftPreviewSchema>;
  */
 export function giftToday(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Copenhagen' }).format(now);
+}
+
+/** Sidste dag gaven kan indløses (dansk dato): købsdagen plus tre år. */
+export function giftExpiresOn(paidAt: Date): string {
+  const [year, month, day] = giftToday(paidAt).split('-').map(Number) as [number, number, number];
+  // 29. februar bliver til 1. marts i et år uden skuddag.
+  return new Date(Date.UTC(year + GIFT_VALID_YEARS, month - 1, day)).toISOString().slice(0, 10);
+}
+
+/** Om klokken er blevet 8 i Danmark, så dagens gavemails må sendes. */
+export function isGiftSendTime(now = new Date()): boolean {
+  const hour = new Intl.DateTimeFormat('en-GB', {
+    hour: 'numeric',
+    hourCycle: 'h23',
+    timeZone: 'Europe/Copenhagen',
+  }).format(now);
+  return Number(hour) >= GIFT_SEND_HOUR;
 }
