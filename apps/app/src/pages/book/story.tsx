@@ -8,12 +8,16 @@ import {
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
-import { FLOW_WIDTH, FlowBackBar } from '../../components/book/flow';
+import { FlowBackBar } from '../../components/book/flow';
 import { CheckIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
 import { useDisplayName } from '../../lib/user';
+
+// Samme bredde som biblioteket (layout/app-layout.tsx), så overblikket ikke
+// springer ind, når man går fra biblioteket til en bog.
+const STORY_WIDTH = 'max-w-[1440px] xl:px-24';
 
 // Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie".
 // Til venstre hvor langt interviewet er og knappen videre; til højre en lodret
@@ -59,8 +63,8 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to="/" label={t('nav.toLibrary')} width={FLOW_WIDTH} />
-      <main className={`mx-auto grid w-full flex-1 gap-10 ${FLOW_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}>
+      <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} />
+      <main className={`mx-auto grid w-full flex-1 gap-10 ${STORY_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}>
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
           {name && (
             <p className="sv-eyebrow">
@@ -94,9 +98,6 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
                 max={100}
                 aria-label={t('story.topics', { done, total: topics.length })}
               />
-              <p className="mt-2.5 text-[15px] sv-muted">
-                {t('story.answers', { count: answerCount })}
-              </p>
               {nextTopic && (
                 <>
                   <p className="sv-eyebrow mt-6">{t('story.nextTopic')}</p>
@@ -106,29 +107,34 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
             </div>
           </section>
 
+          {/* Mobil og tablet: svarene under kortet, og knappen videre står fast
+              nederst. Desktop: knappen videre og svarene side om side. */}
           {answerCount > 0 && (
-            <Link
-              to={`/books/${id}/answers`}
-              className="btn btn-lg mt-4 w-full border-base-300 bg-base-200 text-[17px] font-medium"
-            >
-              {answersEditable(book) && <PencilIcon className="size-5" />}
-              {t(answersEditable(book) ? 'story.editAnswers' : 'story.seeAnswers')}
-            </Link>
+            <AnswersButton
+              book={book}
+              className={telling || awaitingVoice ? 'mt-4 w-full lg:hidden' : 'mt-4 w-full'}
+            />
           )}
 
-          {telling && (
-            <div className="mt-8 hidden flex-col gap-2.5 lg:flex">
-              <StartButton id={id} answerCount={answerCount} ready={ready} />
-            </div>
-          )}
-          {awaitingVoice && (
-            <div className="mt-8 hidden flex-col gap-2.5 lg:flex">
-              <VoiceButton id={id} />
+          {(telling || awaitingVoice) && (
+            // Side om side kun, når kolonnen har plads til begge knapper på én linje.
+            <div className="@container mt-6 hidden flex-col gap-2.5 lg:flex">
+              <div className="flex flex-col gap-3 @lg:flex-row @lg:flex-wrap @lg:items-start">
+                <div className="flex flex-col gap-2.5 @lg:[&>.btn]:w-auto @lg:[&>.btn]:px-8">
+                  {telling ? (
+                    <StartButton id={id} answerCount={answerCount} ready={ready} />
+                  ) : (
+                    <VoiceButton id={id} />
+                  )}
+                </div>
+                {answerCount > 0 && <AnswersButton book={book} className="w-full @lg:w-auto" />}
+              </div>
+              <ActionNote telling={telling} ready={ready} />
             </div>
           )}
         </div>
 
-        <section aria-labelledby="rejsen" className="flex flex-col lg:max-w-md">
+        <section aria-labelledby="rejsen" className="flex flex-col">
           <h2 id="rejsen" className="text-[22px] font-bold leading-tight">
             {t('journey.title')}
           </h2>
@@ -148,6 +154,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
             ) : (
               <VoiceButton id={id} />
             )}
+            <ActionNote telling={telling} ready={ready} />
           </div>
         )}
       </main>
@@ -167,15 +174,33 @@ function StartButton({
   const { t } = useI18n();
   if (ready) return <StartFactsButton id={id} />;
   return (
-    <>
-      <Link
-        to={`/books/${id}/interview`}
-        className="btn btn-primary btn-lg w-full text-lg font-medium"
-      >
-        {t(answerCount > 0 ? 'story.continue' : 'story.start')}
-      </Link>
-      <p className="text-center text-[15px] sv-muted">{t('story.note')}</p>
-    </>
+    <Link to={`/books/${id}/interview`} className="btn btn-primary btn-lg w-full text-lg font-medium">
+      {t(answerCount > 0 ? 'story.continue' : 'story.start')}
+    </Link>
+  );
+}
+
+// Noten under knappen videre. Når der skal tjekkes fakta, er der ingen.
+function ActionNote({ telling, ready }: { telling: boolean; ready: boolean }) {
+  const { t } = useI18n();
+  if (telling && ready) return null;
+  return (
+    <p className="text-center text-[15px] sv-muted lg:text-left">
+      {t(telling ? 'story.note' : 'voice.startNote')}
+    </p>
+  );
+}
+
+function AnswersButton({ book, className }: { book: Book; className: string }) {
+  const { t } = useI18n();
+  return (
+    <Link
+      to={`/books/${book.id}/answers`}
+      className={`btn btn-lg border-base-300 bg-base-200 text-[17px] font-medium ${className}`}
+    >
+      {answersEditable(book) && <PencilIcon className="size-5" />}
+      {t(answersEditable(book) ? 'story.editAnswers' : 'story.seeAnswers')}
+    </Link>
   );
 }
 
@@ -183,12 +208,9 @@ function StartButton({
 function VoiceButton({ id }: { id: string }) {
   const { t } = useI18n();
   return (
-    <>
-      <Link to={`/books/${id}/voice`} className="btn btn-primary btn-lg w-full text-lg font-medium">
-        {t('voice.start')}
-      </Link>
-      <p className="text-center text-[15px] sv-muted">{t('voice.startNote')}</p>
-    </>
+    <Link to={`/books/${id}/voice`} className="btn btn-primary btn-lg w-full text-lg font-medium">
+      {t('voice.start')}
+    </Link>
   );
 }
 

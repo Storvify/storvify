@@ -53,6 +53,8 @@ export const AnswerSchema = z.object({
   kind: z.enum(['voice', 'text']),
   // Teksten, eller null mens et lydsvar skrives ned.
   text: z.string().nullable(),
+  // Lydsvaret kunne ikke skrives ned. Brugeren kan prøve igen.
+  failed: z.boolean(),
   durationMs: z.number().int().min(0).nullable(),
   createdAt: z.iso.datetime(),
 });

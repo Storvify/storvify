@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -51,6 +52,16 @@ export class InterviewController {
     @Body(new ZodValidationPipe(UpdateAnswerSchema)) input: UpdateAnswer,
   ): Promise<Answer> {
     return this.interview.updateAnswer(userId, id, answerId, input);
+  }
+
+  @Post('answers/:answerId/retry')
+  @HttpCode(204)
+  retryTranscription(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('answerId', ParseUUIDPipe) answerId: string,
+  ): Promise<void> {
+    return this.interview.retryTranscription(userId, id, answerId);
   }
 
   @Post('answers')

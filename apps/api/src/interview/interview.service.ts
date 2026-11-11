@@ -37,6 +37,13 @@ const EXTENSIONS: Record<AudioMimeType, string> = {
   'audio/ogg': 'ogg',
 };
 
+// Svarets id som job-id, så samme svar aldrig transskriberes to gange.
+const TRANSCRIBE_JOB = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 30_000 },
+  removeOnComplete: true,
+} as const;
+
 @Injectable()
 export class InterviewService {
   // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
@@ -86,17 +93,7 @@ export class InterviewService {
       await this.audio.remove([path]);
       throw err;
     }
-    // Svarets id som job-id, så samme svar aldrig transskriberes to gange.
-    await this.transcription.add(
-      'transcribe',
-      { messageId: id },
-      {
-        jobId: id,
-        attempts: 5,
-        backoff: { type: 'exponential', delay: 30_000 },
-        removeOnComplete: true,
-      },
-    );
+    await this.transcription.add('transcribe', { messageId: id }, { ...TRANSCRIBE_JOB, jobId: id });
     return { id, topicKey: input.topicKey ?? null, kind: 'voice' };
   }
 
@@ -115,6 +112,7 @@ export class InterviewService {
         topicKey: interviewMessages.topicKey,
         content: interviewMessages.content,
         audioPath: interviewMessages.audioPath,
+        audioDeletedAt: interviewMessages.audioDeletedAt,
         durationMs: interviewMessages.audioDurationMs,
         createdAt: interviewMessages.createdAt,
       })
@@ -122,10 +120,21 @@ export class InterviewService {
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
       .where(eq(interviewSessions.bookId, bookId))
       .orderBy(asc(interviewMessages.createdAt));
+    const waiting = rows.filter((row) => row.content === null && row.audioPath);
+    const failed = new Set(
+      (
+        await Promise.all(
+          waiting.map(async (row) =>
+            row.audioDeletedAt || (await this.transcriptionFailed(row.id)) ? [row.id] : [],
+          ),
+        )
+      ).flat(),
+    );
     const toAnswer = (row: (typeof rows)[number]): Answer => ({
       id: row.id,
       kind: row.audioPath ? 'voice' : 'text',
       text: row.content,
+      failed: failed.has(row.id),
       durationMs: row.durationMs,
       createdAt: row.createdAt.toISOString(),
     });
@@ -173,9 +182,48 @@ export class InterviewService {
       id: updated!.id,
       kind: updated!.audioPath ? 'voice' : 'text',
       text: updated!.content,
+      failed: false,
       durationMs: updated!.durationMs,
       createdAt: updated!.createdAt.toISOString(),
     };
+  }
+
+  /**
+   * Et lydsvar, der ikke kunne skrives ned, sættes i kø igen. Er jobbet væk
+   * (fx tømt kø), lægges et nyt; er det stadig i gang, sker der intet.
+   */
+  async retryTranscription(userId: string, bookId: string, answerId: string): Promise<void> {
+    await this.books.get(userId, bookId);
+    const [row] = await this.db
+      .select({
+        content: interviewMessages.content,
+        audioPath: interviewMessages.audioPath,
+        audioDeletedAt: interviewMessages.audioDeletedAt,
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(and(eq(interviewSessions.bookId, bookId), eq(interviewMessages.id, answerId)));
+    if (!row) throw new NotFoundException(`Answer ${answerId} not found`);
+    if (row.content !== null) return;
+    if (!row.audioPath || row.audioDeletedAt) {
+      throw new ConflictException('The audio is no longer stored');
+    }
+    const job = await this.transcription.getJob(answerId);
+    if (!job) {
+      await this.transcription.add(
+        'transcribe',
+        { messageId: answerId },
+        { ...TRANSCRIBE_JOB, jobId: answerId },
+      );
+    } else if (await job.isFailed()) {
+      await job.retry();
+    }
+  }
+
+  // Et svar uden tekst er fejlet, når jobbet har opbrugt sine forsøg eller er væk.
+  private async transcriptionFailed(answerId: string): Promise<boolean> {
+    const job = await this.transcription.getJob(answerId);
+    return !job || (await job.isFailed());
   }
 
   /**

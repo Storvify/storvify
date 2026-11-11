@@ -312,14 +312,17 @@ export function useApproveFacts(id: string) {
   });
 }
 
-// Svarene pr. emne. Mens et lydsvar skrives ned, spørges der igen, til teksten er der.
+// Svarene pr. emne. Mens et lydsvar skrives ned, spørges der igen, til teksten
+// er der, eller til det er fejlet.
 export function useBookAnswers(id: string, locale: Locale) {
   const api = useApiClient();
   return useQuery({
     queryKey: queryKeys.books.answers(id, locale),
     queryFn: () => api.books.answers(id, locale),
     refetchInterval: (query) =>
-      query.state.data?.topics.some((topic) => topic.answers.some((answer) => answer.text === null))
+      query.state.data?.topics.some((topic) =>
+        topic.answers.some((answer) => answer.text === null && !answer.failed),
+      )
         ? 5000
         : false,
   });
@@ -332,6 +335,16 @@ export function useUpdateAnswer(id: string) {
     mutationFn: ({ answerId, input }: { answerId: string; input: UpdateAnswer }) =>
       api.books.updateAnswer(id, answerId, input),
     // Svarene findes pr. sprog, så alle udgaver genhentes.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+  });
+}
+
+export function useRetryTranscription(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (answerId: string) => api.books.retryTranscription(id, answerId),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
   });

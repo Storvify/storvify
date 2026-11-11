@@ -305,6 +305,10 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'PATCH',
           body: JSON.stringify(input),
         }),
+      retryTranscription: (id: string, answerId: string): Promise<void> =>
+        request(z.undefined(), `/books/${id}/interview/answers/${answerId}/retry`, {
+          method: 'POST',
+        }),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
       saveTextAnswer: (id: string, input: SaveTextAnswer): Promise<InterviewAnswer> =>

@@ -1,4 +1,4 @@
-import { useBook, useBookAnswers, useUpdateAnswer } from '@storvify/api-client';
+import { useBook, useBookAnswers, useRetryTranscription, useUpdateAnswer } from '@storvify/api-client';
 import { countWords, type Book, type BookAnswers } from '@storvify/shared';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -11,7 +11,8 @@ import { useI18n } from '../../i18n/i18n';
 type Topic = BookAnswers['topics'][number];
 
 // Gennemgangen af svarene (designet "Gennemgå dine svar", I6): et kort pr.
-// emne med det, der er fortalt, og "Se og ret". Svarene kan rettes, mens
+// emne med "Se og ret". Emner uden svar står med, men nedtonet og uden link:
+// de fortælles fra bogens side, ikke herfra. Svarene kan rettes, mens
 // bogen er i interviewet; derefter bygger fakta på dem, og de vises kun.
 export function Answers() {
   const { id = '' } = useParams();
@@ -57,60 +58,61 @@ function TopicCard({ id, topic, editable }: { id: string; topic: Topic; editable
   const { t } = useI18n();
   const texts = topic.answers.flatMap((answer) => (answer.text === null ? [] : [answer.text]));
   const words = texts.reduce((sum, text) => sum + countWords(text), 0);
-  const transcribing = topic.answers.some((answer) => answer.text === null);
+  const failed = topic.answers.some((answer) => answer.failed);
+  const transcribing = topic.answers.some((answer) => answer.text === null && !answer.failed);
   const voice = topic.answers.some((answer) => answer.kind === 'voice');
-  const told = topic.answers.length > 0;
-
-  const to = told
-    ? `/books/${id}/answers/${topic.key}`
-    : editable
-      ? `/books/${id}/interview?topic=${topic.key}`
-      : null;
-  const body = (
-    <>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-          <h2 className="text-[19px] font-bold leading-snug">{topic.title}</h2>
-          <span className="text-sm sv-muted">
-            {told
-              ? `${t(voice ? 'answers.voice' : 'answers.text')} · ${t('answers.words', { count: words })}`
-              : t('answers.empty')}
-          </span>
-        </div>
-        {texts.length > 0 && (
-          <p className="mt-1.5 line-clamp-2 text-base leading-relaxed sv-muted">
-            {texts.join(' ')}
-          </p>
-        )}
-        {transcribing && <p className="mt-1.5 text-base sv-muted">{t('answers.transcribing')}</p>}
-      </div>
-      {to && (
-        <span className={CARD_PILL}>
-          {t(told ? (editable ? 'answers.open' : 'answers.view') : 'answers.tell')}
-          <ChevronRightIcon className="size-4" />
-        </span>
-      )}
-    </>
-  );
   const card =
     'flex flex-col gap-3 rounded-3xl border border-base-300 bg-base-200 px-5 py-4 sm:flex-row sm:items-center sm:gap-5 lg:px-6';
 
+  if (topic.answers.length === 0) {
+    return (
+      <li className={`${card} opacity-55`}>
+        <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+          <h2 className="text-[19px] font-bold leading-snug">{topic.title}</h2>
+          <span className="text-sm sv-muted">{t('answers.empty')}</span>
+        </div>
+      </li>
+    );
+  }
+
+  // Ordtallet venter, til alt er skrevet ned, så det ikke står "0 ord" undervejs.
+  const status = failed
+    ? t('answers.failedShort')
+    : transcribing
+      ? t('answers.transcribing')
+      : t('answers.words', { count: words });
+
   return (
     <li>
-      {to ? (
-        <Link to={to} className={`${card} hover:border-base-content/20 focus-visible:border-base-content/20`}>
-          {body}
-        </Link>
-      ) : (
-        <div className={card}>{body}</div>
-      )}
+      <Link
+        to={`/books/${id}/answers/${topic.key}`}
+        className={`${card} hover:border-base-content/20 focus-visible:border-base-content/20`}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+            <h2 className="text-[19px] font-bold leading-snug">{topic.title}</h2>
+            <span className={`text-sm ${failed ? 'text-error' : 'sv-muted'}`}>
+              {`${t(voice ? 'answers.voice' : 'answers.text')} · ${status}`}
+            </span>
+          </div>
+          {texts.length > 0 && (
+            <p className="mt-1.5 line-clamp-2 text-base leading-relaxed sv-muted">
+              {texts.join(' ')}
+            </p>
+          )}
+        </div>
+        <span className={CARD_PILL}>
+          {t(editable ? 'answers.open' : 'answers.view')}
+          <ChevronRightIcon className="size-4" />
+        </span>
+      </Link>
     </li>
   );
 }
 
-// Ét emne (designet "Se og ret et svar", I7). Et emne kan have flere svar, og
-// hvert svar er sin egen række, så hvert får sit eget felt. "Gem ændringer"
-// gemmer de felter, der er ændret.
+// Ét emne (designet "Se og ret et svar", I7). Et emne kan have flere svar
+// (én række pr. optagelse), men de vises som én tekst med et afsnit pr. svar.
+// Hvert afsnit er sit eget felt, og "Gem ændringer" gemmer dem, der er ændret.
 export function AnswerTopic() {
   const { id = '', topic: key = '' } = useParams();
   const { locale } = useI18n();
@@ -123,7 +125,9 @@ export function AnswerTopic() {
   if (!topic || topic.answers.length === 0) return <Navigate to={`/books/${id}/answers`} replace />;
 
   // Kommer der et nyt svar til (et lydsvar, der er skrevet ned), starter felterne forfra.
-  const answerIds = topic.answers.map((answer) => `${answer.id}:${answer.text === null}`).join();
+  const answerIds = topic.answers
+    .map((answer) => `${answer.id}:${answer.text === null}:${answer.failed}`)
+    .join();
   // Det næste emne, der er fortalt om, så man kan læse svarene igennem ét for ét.
   const { topics } = answers.data;
   const next = topics.slice(topics.indexOf(topic) + 1).find((item) => item.answers.length > 0);
@@ -152,6 +156,7 @@ function TopicEditor({
   const { t } = useI18n();
   const navigate = useNavigate();
   const update = useUpdateAnswer(book.id);
+  const retry = useRetryTranscription(book.id);
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     Object.fromEntries(topic.answers.map((answer) => [answer.id, answer.text ?? ''])),
   );
@@ -175,53 +180,85 @@ function TopicEditor({
     }
   }
 
+  async function retryFailed() {
+    try {
+      for (const answer of failed) await retry.mutateAsync(answer.id);
+    } catch {
+      // Fejlen vises fra retry.isError.
+    }
+  }
+
   const voice = topic.answers.some((answer) => answer.kind === 'voice');
+  const written = topic.answers.filter((answer) => answer.text !== null);
+  const failed = topic.answers.filter((answer) => answer.failed);
+  const transcribing = topic.answers.some((answer) => answer.text === null && !answer.failed);
   const list = `/books/${book.id}/answers`;
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar to={list} label={t('answers.toAnswers')} width={FLOW_WIDTH} />
       <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10 ${FLOW_WIDTH}`}>
-        <p className="sv-eyebrow">{t('answers.eyebrow', { words })}</p>
+        <p className="sv-eyebrow">
+          {transcribing || written.length === 0 ? t('answers.eyebrowPlain') : t('answers.eyebrow', { words })}
+        </p>
         <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{topic.title}</h1>
 
         <section className="mt-6 flex flex-col gap-4 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7">
           <span className="flex items-center gap-3 text-sm sv-muted">
             {voice ? <MicIcon className="size-5 text-base-content" /> : <PencilIcon className="size-5 text-base-content" />}
             {voice && <Wave />}
-            {t(voice ? 'answers.voiceNoted' : 'answers.text')}
+            {t(voice ? (transcribing ? 'answers.voice' : 'answers.voiceNoted') : 'answers.text')}
           </span>
           <p className="text-[15px] font-bold">
             {t(editable ? 'answers.editLabel' : 'answers.readLabel')}
           </p>
-          {topic.answers.map((answer, n) =>
-            answer.text === null ? (
-              <p key={answer.id} className="rounded-xl border border-base-300 bg-base-100 px-5 py-4 text-[17px] sv-muted">
+          {/* Én tekst: optagelserne står som afsnit i samme felt. */}
+          <div className="flex flex-col rounded-xl border border-base-300 bg-base-100 py-2">
+            {written.map((answer, n) =>
+              editable ? (
+                <div key={answer.id}>
+                  <label htmlFor={`answer-${answer.id}`} className="sr-only">
+                    {t('answers.answerLabel', { n: n + 1 })}
+                  </label>
+                  <textarea
+                    id={`answer-${answer.id}`}
+                    value={drafts[answer.id] ?? ''}
+                    onChange={(event) =>
+                      setDrafts((prev) => ({ ...prev, [answer.id]: event.target.value }))
+                    }
+                    rows={Math.min(18, Math.max(2, Math.ceil((drafts[answer.id] ?? '').length / 70)))}
+                    className="block w-full resize-none rounded-lg bg-transparent px-5 py-2 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
+                  />
+                </div>
+              ) : (
+                <p key={answer.id} className="whitespace-pre-wrap px-5 py-2 text-[17px] leading-[1.75]">
+                  {answer.text}
+                </p>
+              ),
+            )}
+            {transcribing && (
+              <p className="flex items-center gap-2.5 px-5 py-2 text-[17px] sv-muted">
+                <span className="loading loading-dots loading-sm" />
                 {t('answers.transcribing')}
               </p>
-            ) : editable ? (
-              <div key={answer.id}>
-                <label htmlFor={`answer-${answer.id}`} className="sr-only">
-                  {t('answers.answerLabel', { n: n + 1 })}
-                </label>
-                <textarea
-                  id={`answer-${answer.id}`}
-                  value={drafts[answer.id] ?? ''}
-                  onChange={(event) =>
-                    setDrafts((prev) => ({ ...prev, [answer.id]: event.target.value }))
-                  }
-                  rows={Math.min(18, Math.max(6, Math.ceil((drafts[answer.id] ?? '').length / 80)))}
-                  className="textarea w-full rounded-xl border-base-300 bg-base-100 px-5 py-4 text-[17px] leading-[1.75]"
-                />
+            )}
+            {failed.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2">
+                <p className="text-[15px] text-error">{t('answers.failed')}</p>
+                <button
+                  type="button"
+                  onClick={retryFailed}
+                  disabled={retry.isPending}
+                  className="btn btn-sm rounded-full border-base-300 bg-base-200 font-medium"
+                >
+                  {retry.isPending && <span className="loading loading-spinner loading-xs" />}
+                  {t('answers.retry')}
+                </button>
+                {retry.isError && (
+                  <p className="basis-full text-sm sv-muted">{t('answers.retryError')}</p>
+                )}
               </div>
-            ) : (
-              <p
-                key={answer.id}
-                className="whitespace-pre-wrap rounded-xl border border-base-300 bg-base-100 px-5 py-4 text-[17px] leading-[1.75]"
-              >
-                {answer.text}
-              </p>
-            ),
-          )}
+            )}
+          </div>
 
           {/* Hvor knapperne til at tilføje mere normalt står: hvorfor svarene er låst. */}
           {!editable && (
