@@ -16,7 +16,7 @@ import { ENV } from 'varlock/env';
 import { authSessions } from '../db/auth-sessions';
 import { DB } from '../db/db.module';
 
-type AuthedRequest = Request & { userId?: string; sessionId?: string; role?: unknown };
+type AuthedRequest = Request & { userId?: string; email?: string; sessionId?: string; role?: unknown };
 
 /**
  * Kræver et gyldigt Supabase access token i `Authorization: Bearer`. getClaims
@@ -52,6 +52,7 @@ export class AuthGuard implements CanActivate {
       );
     if (!session) throw new UnauthorizedException();
     req.userId = data.claims.sub;
+    req.email = data.claims.email || undefined;
     req.sessionId = data.claims.session_id;
     req.role = data.claims.app_metadata?.role;
     return true;
@@ -75,6 +76,12 @@ export class StaffGuard implements CanActivate {
 export const UserId = createParamDecorator(
   (_: unknown, context: ExecutionContext): string =>
     context.switchToHttp().getRequest<AuthedRequest>().userId!,
+);
+
+/** Brugerens mail fra access tokenet, hvis kontoen har en. */
+export const UserEmail = createParamDecorator(
+  (_: unknown, context: ExecutionContext): string | undefined =>
+    context.switchToHttp().getRequest<AuthedRequest>().email,
 );
 
 /** Id på den session i auth.sessions, som access tokenet hører til. */

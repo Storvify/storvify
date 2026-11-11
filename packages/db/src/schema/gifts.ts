@@ -1,6 +1,6 @@
-import { LocaleSchema, type Locale } from '@storvify/shared';
+import { GiftDeliverySchema, LocaleSchema, type GiftDelivery, type Locale } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { check, date, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
 import { profiles } from './profiles';
@@ -10,7 +10,8 @@ import { profiles } from './profiles';
  * køberen sendes til Stripe, og webhooken sætter paid_at. Workeren mailer
  * koden til modtageren på deliver_on (dansk dato) og sætter sent_at. Ved
  * indløsning sættes redeemed_by, og modtagerens næste nye bog får book_id og
- * er betalt. Uden policies: kun api'en og workeren læser tabellen.
+ * er betalt. En gave med delivery = 'print' printer køberen selv, så den
+ * sendes aldrig og har ingen modtagermail. Uden policies: kun api'en og workeren læser tabellen.
  */
 export const giftCards = pgTable(
   'gift_cards',
@@ -24,12 +25,16 @@ export const giftCards = pgTable(
     currency: text(),
     paidAt: timestamp({ withTimezone: true }),
     recipientName: text().notNull(),
-    recipientEmail: text().notNull(),
+    // Kun når gaven sendes på mail.
+    recipientEmail: text(),
     fromName: text().notNull(),
     message: text(),
     // Køberens sprog, som mailen til modtageren skrives på.
     locale: text().$type<Locale>().notNull(),
     deliverOn: date({ mode: 'string' }).notNull(),
+    delivery: text().$type<GiftDelivery>().notNull().default('email'),
+    // Køberen får en kopi af mailen til modtageren.
+    copyToBuyer: boolean().notNull().default(false),
     sentAt: timestamp({ withTimezone: true }),
     redeemedBy: uuid().references(() => profiles.id, { onDelete: 'set null' }),
     redeemedAt: timestamp({ withTimezone: true }),
@@ -42,9 +47,12 @@ export const giftCards = pgTable(
   (t) => [
     check('gift_cards_code_check', sql`${t.code} ~ '^[A-Z0-9]{6,12}$'`),
     check('gift_cards_locale_check', oneOf('locale', LocaleSchema.options)),
+    check('gift_cards_delivery_check', oneOf('delivery', GiftDeliverySchema.options)),
     index('gift_cards_purchaser_idx').on(t.purchaserId),
     index('gift_cards_redeemed_by_idx').on(t.redeemedBy),
-    // Workerens opslag: betalte, ikke sendte gaver.
-    index('gift_cards_unsent_idx').on(t.deliverOn).where(sql`${t.sentAt} is null and ${t.paidAt} is not null`),
+    // Workerens opslag: betalte, ikke sendte gaver, der skal på mail.
+    index('gift_cards_unsent_idx')
+      .on(t.deliverOn)
+      .where(sql`${t.sentAt} is null and ${t.paidAt} is not null and ${t.delivery} = 'email'`),
   ],
 ).enableRLS();

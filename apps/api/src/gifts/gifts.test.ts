@@ -3,6 +3,7 @@ import * as schema from '@storvify/db';
 import { books, giftCards, profiles, type Db } from '@storvify/db';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
+import { GoneException, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import {
   CreateGiftSchema,
@@ -28,6 +29,7 @@ const OTHER = '00000000-0000-4000-8000-000000000003';
 let db: Db;
 let gifts: GiftsService;
 let booksService: BooksService;
+let queue: { add: ReturnType<typeof vi.fn> };
 
 beforeEach(async () => {
   const client = new PGlite();
@@ -47,19 +49,24 @@ beforeEach(async () => {
   for (const statement of statements) await client.exec(statement);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: BUYER }, { id: RECIPIENT }, { id: OTHER }]);
-  gifts = new GiftsService(db, {} as SampleService);
+  queue = { add: vi.fn() };
+  gifts = new GiftsService(db, { bookPrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService, queue as never);
   booksService = new BooksService(db, {} as never);
 });
 
-async function gift(paid = true) {
+async function gift(
+  options: { paid?: boolean; paidAt?: Date; delivery?: 'email' | 'print'; recipientEmail?: string | null } = {},
+) {
+  const { paid = true, delivery = 'email' } = options;
   const code = paid ? 'PAIDCODE2345' : 'UNPAIDCODE23';
   await db.insert(giftCards).values({
     code,
     purchaserId: BUYER,
     stripeSessionId: `cs_${code}`,
-    paidAt: paid ? new Date() : null,
+    paidAt: paid ? (options.paidAt ?? new Date()) : null,
+    delivery,
     recipientName: 'Mor',
-    recipientEmail: 'mor@example.com',
+    recipientEmail: options.recipientEmail === undefined ? 'mor@example.com' : options.recipientEmail,
     fromName: 'Sofie',
     message: null,
     locale: 'da',
@@ -92,7 +99,7 @@ describe('gavebeviser', () => {
   });
 
   it('en ubetalt kode findes ikke', async () => {
-    const code = await gift(false);
+    const code = await gift({ paid: false });
     await expect(gifts.preview(RECIPIENT, code)).rejects.toThrow('Unknown gift code');
   });
 
@@ -104,6 +111,38 @@ describe('gavebeviser', () => {
     await expect(gifts.preview(OTHER, code)).rejects.toThrow('Too many attempts');
     // Andre brugere rammes ikke.
     expect((await gifts.preview(RECIPIENT, code)).redeemed).toBe('no');
+  });
+
+  it('kan ikke indløse en gave betalt for mere end tre år siden', async () => {
+    await gift({ paidAt: new Date('2022-01-01T12:00:00Z') });
+    await expect(gifts.redeem(RECIPIENT, 'PAIDCODE2345')).rejects.toThrow(GoneException);
+    expect((await gifts.publicPreview('1.2.3.4', 'PAIDCODE2345')).state).toBe('expired');
+  });
+
+  it('viser en gave uden login og siger, når den er indløst', async () => {
+    await gift();
+    expect((await gifts.publicPreview('1.2.3.4', 'PAIDCODE2345')).state).toBe('open');
+    await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
+    expect((await gifts.publicPreview('1.2.3.4', 'PAIDCODE2345')).state).toBe('redeemed');
+  });
+
+  it('stopper gæt uden login efter 10 forkerte koder fra samme IP', async () => {
+    for (let i = 0; i < 10; i++) {
+      await expect(gifts.publicPreview('9.9.9.9', 'WRONGCODE234')).rejects.toThrow(NotFoundException);
+    }
+    await expect(gifts.publicPreview('9.9.9.9', 'WRONGCODE234')).rejects.toThrow(/Too many/);
+  });
+
+  it('viser en print-gave som aktiv, så snart den er betalt', async () => {
+    await gift({ delivery: 'print', recipientEmail: null });
+    expect((await gifts.list(BUYER)).gifts[0]!.status).toBe('sent');
+  });
+
+  it('beder workeren takke køberen, når gaven indløses første gang', async () => {
+    await gift();
+    await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
+    await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
+    expect(queue.add).toHaveBeenCalledTimes(1);
   });
 });
 

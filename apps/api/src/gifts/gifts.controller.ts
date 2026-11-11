@@ -8,7 +8,7 @@ import {
   type GiftPreview,
   type Gifts,
 } from '@storvify/shared';
-import { AuthGuard, UserId } from '../common/auth.guard';
+import { AuthGuard, UserEmail, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { GiftsService } from './gifts.service';
 
@@ -25,9 +25,10 @@ export class GiftsController {
   @Post('checkout')
   checkout(
     @UserId() userId: string,
+    @UserEmail() email: string | undefined,
     @Body(new ZodValidationPipe(CreateGiftSchema)) input: CreateGift,
   ): Promise<Checkout> {
-    return this.gifts.checkout(userId, input);
+    return this.gifts.checkout(userId, input, email);
   }
 
   @Get('redeem/:code')
