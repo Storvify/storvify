@@ -146,8 +146,9 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
   const session = useOutletContext<Session>();
   const code = formatGiftCode(gift.code);
   const [editing, setEditing] = useState(false);
+  const sendsNow = giftSendsNow(gift.deliverOn, gift.deliverTime);
   const lead =
-    gift.status === 'scheduled' && giftSendsNow(gift.deliverOn, gift.deliverTime)
+    gift.status === 'scheduled' && sendsNow
       ? t('gifts.detail.sendingNow', { name: gift.recipientName })
       : gift.status === 'scheduled'
         ? t('gifts.detail.scheduled', {
@@ -181,6 +182,10 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
           {lead}
           {paid && session.user.email && (
             <> {t('gifts.detail.receipt', { email: session.user.email })}</>
+          )}
+          {/* På sin egen linje, så den ikke flyder sammen med tidspunktet. */}
+          {gift.status === 'scheduled' && !sendsNow && (
+            <span className="block">{t('gifts.detail.editHint')}</span>
           )}
         </p>
       </div>
