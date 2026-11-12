@@ -12,6 +12,7 @@ import { ChapterRequestPanel } from '../../components/book/chapter-request';
 import { FLOW_BUTTON, FLOW_WIDTH, FlowBackBar, FlowFooter, FlowPage } from '../../components/book/flow';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
+import { bookPath } from '../../lib/stages';
 
 // Gennemlæsningen (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"), designet
 // "Læs og godkend": kapitlerne som kort med nummer, titel og sidetal, og
@@ -141,7 +142,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
           <button
             type="button"
             onClick={() =>
-              approve.mutate(undefined, { onSuccess: () => navigate(`/books/${book.id}`) })
+              approve.mutate(undefined, { onSuccess: () => navigate(bookPath(book)) })
             }
             disabled={approve.isPending || openRequest}
             className={FLOW_BUTTON}
@@ -183,7 +184,7 @@ export function ReviewChapter() {
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar
-        to={`/books/${book.id}/review`}
+        to={`${bookPath(book)}/review`}
         label={t('review.toChapters')}
         width={FLOW_WIDTH}
       />

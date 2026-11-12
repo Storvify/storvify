@@ -13,10 +13,9 @@ serveren. Ingen værdier i filer.
   `INFISICAL_CLIENT_SECRET`.
 - I Coolify sættes de samme fire som env vars på api og worker med
   `INFISICAL_ENVIRONMENT=prod`. web og app får dem kun ved build (se nedenfor).
-- `pnpm dev` starter ikke worker (`--filter=!@storvify/worker` i rodens
-  `package.json`), fordi `ANTHROPIC_API_KEY` i Development stadig er en
-  pladsholder, og varlock afviser den. Sæt en rigtig nøgle og fjern filteret,
-  når worker skal bruges lokalt.
+- `pnpm dev` starter også worker, så lydsvar bliver skrevet ned lokalt. Den
+  kræver rigtige værdier for alle nøglerne i sin pick-liste under Development,
+  ellers afviser varlock den, og turbo stopper hele dev.
 - Dev bruger samme Supabase-projekt som prod indtil der er rigtige brugere.
   Lokal Supabase (`supabase start`) kan sættes op senere.
 

@@ -53,6 +53,8 @@ export const AnswerSchema = z.object({
   kind: z.enum(['voice', 'text']),
   // Teksten, eller null mens et lydsvar skrives ned.
   text: z.string().nullable(),
+  // Lydsvaret kunne ikke skrives ned. Brugeren kan prøve igen.
+  failed: z.boolean(),
   durationMs: z.number().int().min(0).nullable(),
   createdAt: z.iso.datetime(),
 });
@@ -69,6 +71,9 @@ export const BookAnswersSchema = z.object({
 });
 export type BookAnswers = z.infer<typeof BookAnswersSchema>;
 
-/** Brugerens rettelse af et svars tekst. Samme grænse som et skrevet svar. */
-export const UpdateAnswerSchema = z.object({ text: z.string().trim().min(1).max(20_000) });
+/**
+ * Brugerens rettelse af et svars tekst. Samme grænse som et skrevet svar, men
+ * teksten må være tom: så har brugeren slettet afsnittet, og det vises ikke mere.
+ */
+export const UpdateAnswerSchema = z.object({ text: z.string().trim().max(20_000) });
 export type UpdateAnswer = z.infer<typeof UpdateAnswerSchema>;

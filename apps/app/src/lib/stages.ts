@@ -1,19 +1,27 @@
 import type { Book, BookStage } from '@storvify/shared';
 
+/**
+ * Bogens adresse: `/books/<kode>`, eller uuid'en for en bog, der endnu ikke
+ * har en kode. Api'en tager imod begge.
+ */
+export function bookPath(book: Pick<Book, 'id' | 'code'>): string {
+  return `/books/${book.code ?? book.id}`;
+}
+
 // Hvor i appen hvert trin i bogens flow foregår (docs/BOOK_FLOWS.md). Et nyt
 // trin i @storvify/shared giver en typefejl her, indtil det har en side. Trin,
 // der ikke er bygget endnu, viser storyflowet, hvor rejsen står.
 const stagePaths = {
-  setup: (book) => `/books/${book.id}/setup/${book.setupStep ?? 'type'}`,
-  interview: (book) => `/books/${book.id}/story`,
-  memories: (book) => `/books/${book.id}/memories`,
-  facts: (book) => `/books/${book.id}/facts`,
-  outline: (book) => `/books/${book.id}/outline`,
-  writing: (book) => `/books/${book.id}/story`,
-  review: (book) => `/books/${book.id}/review`,
-  voice: (book) => `/books/${book.id}/story`,
-  sample: (book) => `/books/${book.id}/sample`,
-  ready: (book) => `/books/${book.id}/read`,
+  setup: (book) => `${bookPath(book)}/setup/${book.setupStep ?? 'type'}`,
+  interview: (book) => `${bookPath(book)}/story`,
+  memories: (book) => `${bookPath(book)}/memories`,
+  facts: (book) => `${bookPath(book)}/facts`,
+  outline: (book) => `${bookPath(book)}/outline`,
+  writing: (book) => `${bookPath(book)}/story`,
+  review: (book) => `${bookPath(book)}/review`,
+  voice: (book) => `${bookPath(book)}/story`,
+  sample: (book) => `${bookPath(book)}/sample`,
+  ready: (book) => `${bookPath(book)}/read`,
 } satisfies Record<BookStage, (book: Book) => string>;
 
 /**
@@ -21,7 +29,7 @@ const stagePaths = {
  * storyflowet, eller minderne i Fortæl frit, der ikke har et storyflow.
  */
 export function bookOverviewPath(book: Book): string {
-  return book.flow.includes('memories') ? `/books/${book.id}/memories` : `/books/${book.id}/story`;
+  return book.flow.includes('memories') ? `${bookPath(book)}/memories` : `${bookPath(book)}/story`;
 }
 
 /** Siden for bogens aktuelle trin, eller null når appen ikke kender trinnet. */

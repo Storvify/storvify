@@ -1,4 +1,4 @@
-// pnpm dev: starter landing, app, admin og api, så de kan åbnes både på
+// pnpm dev: starter landing, app, admin, api og worker, så de kan åbnes både på
 // localhost og fra andre enheder på netværket (fx en telefon). Finder
 // maskinens LAN-IP og overskriver de offentlige URL'er, så landingens links
 // peger på IP'en. App og admin kalder api'en på den host, siden er åbnet på,
@@ -32,7 +32,7 @@ console.log(
 // dev-opgaverne kører hele tiden, så turbo skal have plads til flere end 10.
 const turbo = spawn(
   'turbo',
-  ['run', 'dev:host', 'dev:https', 'dev:watch', '--filter=!@storvify/worker', '--concurrency=20'],
+  ['run', 'dev:host', 'dev:https', 'dev:watch', '--concurrency=20'],
   {
     env,
     stdio: 'inherit',

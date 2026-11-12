@@ -1,4 +1,5 @@
 import type { BookTemplate } from '../types';
+import { topicCatalog } from './topics';
 
 // Standardbogen på 10 sider: én periode af livet fortalt godt, ikke hele livet
 // kort. Emnerne følger tragten fra Notion-siden "Spørgsmål og interview":
@@ -124,4 +125,20 @@ export const oneChapterV1: BookTemplate = {
       ],
     },
   ],
+};
+
+// Version 2: emnerne vælges fra kataloget i opsætningen. Hvert emne har sit
+// eget hovedspørgsmål, så bogen kan spænde over flere perioder, og intet
+// spørgsmål peger på "dengang" (docs/STORY_FLOW.md).
+export const oneChapterV2: BookTemplate = {
+  id: 'one-chapter',
+  version: 2,
+  name: oneChapterV1.name,
+  chapters: topicCatalog,
+  choice: {
+    suggested: ['core', 'childhood', 'people', 'the-day', 'turning-point', 'today'],
+    // Bogen er på 10 sider.
+    min: 3,
+    max: 8,
+  },
 };

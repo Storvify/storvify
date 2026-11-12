@@ -41,6 +41,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Kladde af et svar (lyd, der ikke er gemt) | Kun på brugerens enhed, IndexedDB `storvify-drafts`. Sendes ingen steder hen | Til svaret gemmes eller optages forfra, højst 7 dage. Højst én pr. bruger, bog og emne | Appen: ved gem, forfra og ny optagelse til samme emne; ved logud og skift af bruger; ved opstart, når den er ældre end 7 dage | Ja |
 | Svar og transskriptioner | `interview_messages` | Så længe bogen findes | Cascade, når bogen purges | Ja |
 | Valg af ledetråd | `book_prompt_choices` (emne, formuleringens nøgle, livsfase). Intet indhold fra brugeren. Sendes ingen steder hen | Så længe bogen findes. Bruges til at vise samme spørgsmål igen og til at se, hvilke formuleringer der får folk til at fortælle mest. Skal ikke ryddes ved lås | Cascade, når bogen purges | Ja |
+| Bogens emner | `book_setup_steps`, trinnet `topics` ("Hjælp mig på vej" eller "Jeg vælger selv" og emnernes nøgler). Intet indhold fra brugeren. Sendes ingen steder hen | Så længe bogen findes. Afgør, hvad interviewet spørger om, og gives til AI'en, når bogen skrives | Cascade, når bogen purges | Ja |
 | Story bible | `story_bibles`, `story_facts` | Så længe bogen findes. Sandheden, bogen og rettelser bygger på | Cascade | Ja |
 | Dispositionsforslag | `book_outlines.proposals` | De fravalgte forslag har ingen værdi, når teksten er låst | Plan: ryddes til det valgte ved lås | Nej |
 | Skrivebrief | `book_writings.brief` | Bruges kun under skrivningen | Plan: ryddes ved lås | Nej |
@@ -107,6 +108,7 @@ fjerner det.
 | --- | --- | --- |
 | `books.setup_step` | Næste trin udledes af `book_setup_steps` | Næste migration |
 | `'voice'` i `book_setup_steps` | Trinnet er udgået | Samme migration |
+| `books.code` nullable | Alle bøger har fået en kode i migration 0031, og nye får én ved oprettelsen. Skal være `not null` | Næste migration, efter 0031 er deployet |
 | `generation_jobs` | Bruges ikke; hvert trin har sin egen status | Sammen med status-tabellerne nedenfor |
 | `story_bibles`, `book_outlines`, `book_writings` | Samme mønster tre gange. Måske én tabel med ét trin pr. række | Når fase 5-6 viser, om mønsteret passer |
 | `books.status` (stillads) | Sættes ikke; bogkortet viser derfor "Klar til første samtale" for alle | Når bogkortet bruger `progress` og `flow` |

@@ -24,6 +24,7 @@ import {
   BookSetupSchema,
   DeviceSessionSchema,
   BookStorySchema,
+  BookTopicsSchema,
   BookVoiceSchema,
   BookSampleSchema,
   GiftPreviewSchema,
@@ -50,6 +51,8 @@ import {
   type BookOutline,
   type BookSetup,
   type BookStory,
+  type BookTopics,
+  type UpdateTopics,
   type BookVoice,
   type BookSample,
   type CreateGift,
@@ -214,6 +217,18 @@ export function createApiClient(options: ApiClientOptions) {
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       story: (id: string, locale: Locale): Promise<BookStory> =>
         request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
+      // Emnekataloget til opsætningen og "Ret emner".
+      topics: (id: string, locale: Locale): Promise<BookTopics> =>
+        request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`),
+      updateTopics: (id: string, input: UpdateTopics, locale: Locale): Promise<BookTopics> =>
+        request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`, {
+          method: 'PUT',
+          body: JSON.stringify(input),
+        }),
+      swapQuestion: (id: string, topicKey: string): Promise<void> =>
+        request(z.undefined(), `/books/${id}/topics/${encodeURIComponent(topicKey)}/question`, {
+          method: 'POST',
+        }),
       facts: (id: string): Promise<BookFacts> => request(BookFactsSchema, `/books/${id}/facts`),
       startFacts: (id: string): Promise<BookFacts> =>
         request(BookFactsSchema, `/books/${id}/facts`, { method: 'POST' }),
@@ -294,6 +309,10 @@ export function createApiClient(options: ApiClientOptions) {
         request(AnswerSchema, `/books/${id}/interview/answers/${answerId}`, {
           method: 'PATCH',
           body: JSON.stringify(input),
+        }),
+      retryTranscription: (id: string, answerId: string): Promise<void> =>
+        request(z.undefined(), `/books/${id}/interview/answers/${answerId}/retry`, {
+          method: 'POST',
         }),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),

@@ -8,6 +8,7 @@ export const queryKeys = {
     detail: (id: string) => ['books', id] as const,
     setup: (id: string) => ['books', id, 'setup'] as const,
     story: (id: string, locale: string) => ['books', id, 'story', locale] as const,
+    topics: (id: string, locale: string) => ['books', id, 'topics', locale] as const,
     memories: (id: string) => ['books', id, 'memories'] as const,
     facts: (id: string) => ['books', id, 'facts'] as const,
     outline: (id: string) => ['books', id, 'outline'] as const,

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "varlock run -- nest start --watch",
+    "dev:host": "varlock run -- nest start --watch",
     "build": "varlock codegen && nest build",
     "start": "varlock run -- node dist/main.js",
     "typecheck": "varlock codegen && tsc --noEmit",

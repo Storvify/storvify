@@ -4,6 +4,8 @@ import {
   useSaveAudioAnswer,
   useSaveTextAnswer,
   useStartFacts,
+  useSwapQuestion,
+  useUpdateTopics,
 } from '@storvify/api-client';
 import { MAX_ANSWER_SECONDS, type BookStory } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
@@ -18,16 +20,25 @@ import {
 } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FLOW_WIDTH } from '../../components/book/flow';
-import { CheckIcon, HelpIcon, KeyboardIcon, MicIcon, XIcon } from '../../components/icons';
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  HelpIcon,
+  KeyboardIcon,
+  MicIcon,
+  RetryIcon,
+  XIcon,
+} from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { RecordingCard } from '../../components/recording/recording-card';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
+import { topicQuestion } from '../../lib/question';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
-// Start/StoryFlow, I2-I5). Ét emne ad gangen: spørgsmålet stort, emnets ledende
-// spørgsmål som en tjekliste og mikrofonen fast i bunden, med "Skriv i stedet"
+// Start/StoryFlow, I2-I5). Ét emne ad gangen: emnets hovedspørgsmål stort,
+// ledetrådene under, hvis man går i stå, og mikrofonen fast i bunden, med "Skriv i stedet"
 // som andet valg for dette spørgsmål. Under optagelsen viser et mørkt kort tid
 // og bølge; på pause vælger man forfra, fortsæt eller færdig, og "Færdig med
 // svaret" gemmer og går videre. Første gang åbner mini-guiden oven på skærmen,
@@ -54,6 +65,7 @@ export function Interview() {
   return (
     <InterviewScreen
       id={id}
+      bookId={book.id}
       userId={session.user.id}
       topics={story.data.topics}
       answerCount={story.data.answerCount}
@@ -65,16 +77,20 @@ type Mode = 'voice' | 'text';
 
 function InterviewScreen({
   id,
+  bookId,
   userId,
   topics,
   answerCount,
 }: {
+  // id er bogen i adressen (koden eller uuid'en); kladderne gemmes under
+  // uuid'en, så de findes, uanset hvilken adresse interviewet åbnes fra.
   id: string;
+  bookId: string;
   userId: string;
   topics: BookStory['topics'];
   answerCount: number;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
   // Fra "Dine svar" åbnes et bestemt emne (?topic=), ellers det første uden svar.
   const fromParam = topics.findIndex((topic) => topic.key === params.get('topic'));
@@ -83,7 +99,6 @@ function InterviewScreen({
   const [index, setIndex] = useState(initialIndex);
   const [mode, setMode] = useState<Mode>(params.get('mode') === 'text' ? 'text' : 'voice');
   const [text, setText] = useState('');
-  const [checked, setChecked] = useState<number[]>([]);
   // Optagelsen er en kladde fra et tidligere besøg, ikke lige optaget.
   const [restored, setRestored] = useState(false);
   const recorder = useRecorder();
@@ -94,6 +109,8 @@ function InterviewScreen({
   // Kladdens del gemmes i baggrunden, mens man fortsætter, så den har sin egen
   // tilstand og ikke nulstilles, når man går videre.
   const saveDraftPart = useSaveAudioAnswer(id);
+  const skip = useUpdateTopics(id, locale);
+  const swap = useSwapQuestion(id);
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
 
@@ -116,7 +133,7 @@ function InterviewScreen({
   useEffect(() => {
     if (fromParam !== -1) return;
     let active = true;
-    void latestDraftTopic(userId, id).then((key) => {
+    void latestDraftTopic(userId, bookId).then((key) => {
       const found = topics.findIndex((item) => item.key === key);
       if (active && found !== -1) setIndex((current) => (current === initialIndex ? found : current));
     });
@@ -131,7 +148,7 @@ function InterviewScreen({
   useEffect(() => {
     if (!topicKey || mode !== 'voice') return;
     let active = true;
-    const key = { userId, bookId: id, topicKey };
+    const key = { userId, bookId, topicKey };
     void loadDraft(key).then((saved) => {
       if (!active || !saved) return;
       recorder.restore(saved, key);
@@ -142,7 +159,7 @@ function InterviewScreen({
     };
     // recorder skifter identitet ved hver render; restore ser selv på optagerens tilstand.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, id, topicKey, mode]);
+  }, [userId, bookId, topicKey, mode]);
 
   function reset() {
     recorder.reset();
@@ -154,7 +171,6 @@ function InterviewScreen({
   // Næste spørgsmål starter igen med mikrofonen.
   function next() {
     reset();
-    setChecked([]);
     setMode('voice');
     setIndex((i) => i + 1);
   }
@@ -179,7 +195,7 @@ function InterviewScreen({
   async function continueDraft() {
     const saved = recorder.recording;
     if (!topic || !saved) return;
-    const key = { userId, bookId: id, topicKey: topic.key };
+    const key = { userId, bookId, topicKey: topic.key };
     // Åbnes mikrofonen ikke, bliver kladden stående, som den var.
     if (!(await recorder.start(key, seconds))) return;
     setRestored(false);
@@ -187,6 +203,14 @@ function InterviewScreen({
       input: { topicKey: topic.key, durationMs: saved.durationMs },
       audio: saved.blob,
     });
+  }
+  // Emnet fjernes fra bogen. Listen bliver kortere, så samme plads viser
+  // næste emne.
+  function skipTopic() {
+    if (!topic) return;
+    reset();
+    setMode('voice');
+    skip.mutate({ topics: topics.filter((item) => item !== topic).map((item) => item.key) });
   }
   function switchMode(next: Mode) {
     reset();
@@ -235,33 +259,56 @@ function InterviewScreen({
         {topic ? (
           <section key={topic.key} className="sv-step-in mt-8 flex flex-col lg:mt-14">
             <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
-              {t('interview.question', { topic: lowerFirst(topic.title) })}
+              {topicQuestion(topic, t)}
             </h1>
 
+            {/* Ledetrådene er hjælp, ikke en tjekliste: man fortæller frit og
+                kigger herned, hvis man går i stå. */}
             {topic.prompts.length > 0 && (
-              <fieldset className="mt-8 flex flex-col gap-4 lg:mt-10">
-                <legend className="sv-eyebrow mb-4">{t('interview.promptsTitle')}</legend>
-                {topic.prompts.map((prompt, i) => (
-                  <label
-                    key={prompt}
-                    className="flex cursor-pointer items-start gap-3.5 text-[19px] leading-snug"
+              <section aria-labelledby="ledetraade" className="mt-8 lg:mt-10">
+                <h2 id="ledetraade" className="sv-eyebrow mb-4">
+                  {t('interview.promptsTitle')}
+                </h2>
+                <ul className="flex list-disc flex-col gap-3 pl-5 text-[19px] leading-snug marker:text-primary">
+                  {topic.prompts.map((prompt) => (
+                    <li key={prompt}>{prompt}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* Man bestemmer selv retningen: et andet spørgsmål eller et andet
+                emne, så længe man ikke er i gang med at svare. */}
+            {recording === 'idle' && !text && (topic.swappable || topic.skippable) && (
+              <div className="mt-8 flex flex-wrap gap-2 lg:mt-10">
+                {topic.swappable && (
+                  <button
+                    type="button"
+                    onClick={() => swap.mutate(topic.key)}
+                    disabled={swap.isPending || skip.isPending}
+                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked.includes(i)}
-                      onChange={(event) =>
-                        setChecked((current) =>
-                          event.target.checked
-                            ? [...current, i]
-                            : current.filter((item) => item !== i),
-                        )
-                      }
-                      className="checkbox checkbox-primary mt-0.5"
-                    />
-                    {prompt}
-                  </label>
-                ))}
-              </fieldset>
+                    <RetryIcon className="size-4" />
+                    {t('interview.swap')}
+                  </button>
+                )}
+                {topic.skippable && (
+                  <button
+                    type="button"
+                    onClick={skipTopic}
+                    disabled={swap.isPending || skip.isPending}
+                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                  >
+                    <ChevronRightIcon className="size-4" />
+                    {t('interview.skip')}
+                  </button>
+                )}
+              </div>
+            )}
+            {(swap.isError || skip.isError) && (
+              <div role="alert" className="alert alert-error alert-soft mt-4 text-[15px]">
+                {t('flow.error')}
+              </div>
             )}
           </section>
         ) : (
@@ -316,7 +363,7 @@ function InterviewScreen({
               <>
                 <button
                   type="button"
-                  onClick={() => topic && void recorder.start({ userId, bookId: id, topicKey: topic.key })}
+                  onClick={() => topic && void recorder.start({ userId, bookId, topicKey: topic.key })}
                   aria-label={t('interview.record')}
                   className="btn btn-accent btn-circle size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
                 >
@@ -480,11 +527,6 @@ function Finished({
       </div>
     </section>
   );
-}
-
-// Emnetitlen står midt i en sætning ("Fortæl om hjemmet").
-function lowerFirst(value: string) {
-  return value.charAt(0).toLowerCase() + value.slice(1);
 }
 
 function formatTime(total: number) {

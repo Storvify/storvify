@@ -2,7 +2,7 @@ import type { Book } from '@storvify/shared';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
-import { bookOverviewPath } from '../../lib/stages';
+import { bookOverviewPath, bookPath } from '../../lib/stages';
 import { CheckIcon, ChevronLeftIcon } from '../icons';
 
 // Fælles ramme for trinnene efter interviewet (fakta, disposition), så de har
@@ -11,6 +11,12 @@ import { CheckIcon, ChevronLeftIcon } from '../icons';
 /** Bredden på alle sider i bogens flow, samme som storyflowet (overblikket). */
 export const FLOW_WIDTH = 'max-w-5xl';
 
+/**
+ * Overblikkets og svarenes bredde: samme som biblioteket
+ * (layout/app-layout.tsx), så siderne ikke springer ind, når man går mellem dem.
+ */
+export const STORY_WIDTH = 'max-w-[1440px] xl:px-24';
+
 export function FlowPage({ book, children }: { book: Book; children: ReactNode }) {
   const { t } = useI18n();
   // En færdig bog har intet overblik over konstruktionen; vejen tilbage er bogen.
@@ -18,7 +24,7 @@ export function FlowPage({ book, children }: { book: Book; children: ReactNode }
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar
-        to={ready ? `/books/${book.id}/read` : bookOverviewPath(book)}
+        to={ready ? `${bookPath(book)}/read` : bookOverviewPath(book)}
         label={t(ready ? 'book.toBook' : 'book.toOverview')}
         width={FLOW_WIDTH}
       />

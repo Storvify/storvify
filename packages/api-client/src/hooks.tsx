@@ -25,6 +25,7 @@ import type {
   UpdateProfile,
   UpdateQuestion,
   UpdateTranslation,
+  UpdateTopics,
 } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
@@ -244,6 +245,34 @@ export function useBookStory(id: string, locale: Locale) {
   });
 }
 
+export function useBookTopics(id: string, locale: Locale) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.topics(id, locale),
+    queryFn: () => api.books.topics(id, locale),
+  });
+}
+
+// Bogens emner ændrer både historien, fremskridtet og kataloget, så hele bogen
+// hentes igen.
+export function useUpdateTopics(id: string, locale: Locale) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateTopics) => api.books.updateTopics(id, input, locale),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+export function useSwapQuestion(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (topicKey: string) => api.books.swapQuestion(id, topicKey),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
 // Bogens story bible. Mens AI'en læser, spørges der igen, til den er klar.
 export function useBookFacts(id: string) {
   const api = useApiClient();
@@ -283,14 +312,17 @@ export function useApproveFacts(id: string) {
   });
 }
 
-// Svarene pr. emne. Mens et lydsvar skrives ned, spørges der igen, til teksten er der.
+// Svarene pr. emne. Mens et lydsvar skrives ned, spørges der igen, til teksten
+// er der, eller til det er fejlet.
 export function useBookAnswers(id: string, locale: Locale) {
   const api = useApiClient();
   return useQuery({
     queryKey: queryKeys.books.answers(id, locale),
     queryFn: () => api.books.answers(id, locale),
     refetchInterval: (query) =>
-      query.state.data?.topics.some((topic) => topic.answers.some((answer) => answer.text === null))
+      query.state.data?.topics.some((topic) =>
+        topic.answers.some((answer) => answer.text === null && !answer.failed),
+      )
         ? 5000
         : false,
   });
@@ -303,6 +335,16 @@ export function useUpdateAnswer(id: string) {
     mutationFn: ({ answerId, input }: { answerId: string; input: UpdateAnswer }) =>
       api.books.updateAnswer(id, answerId, input),
     // Svarene findes pr. sprog, så alle udgaver genhentes.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+  });
+}
+
+export function useRetryTranscription(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (answerId: string) => api.books.retryTranscription(id, answerId),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
   });

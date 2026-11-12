@@ -1,5 +1,5 @@
 {
-  "id": "5a816711-9f97-4559-8961-e9bbf3e7edf5",
+  "id": "6718e7bc-7680-4163-a337-db574abdf0a7",
   "prevId": "22f2e1fe-2279-4769-8025-44e8a36b5c27",
   "version": "7",
   "dialect": "postgresql",
@@ -476,7 +476,7 @@
       "checkConstraints": {
         "book_setup_steps_step_check": {
           "name": "book_setup_steps_step_check",
-          "value": "step in ('type', 'voice')"
+          "value": "step in ('type', 'topics', 'voice')"
         }
       },
       "isRLSEnabled": true
@@ -3305,7 +3305,7 @@
           "name": "recipient_email",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "from_name": {
           "name": "from_name",
@@ -3330,20 +3330,6 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
-        },
-        "delivery": {
-          "name": "delivery",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'email'"
-        },
-        "copy_to_buyer": {
-          "name": "copy_to_buyer",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "sent_at": {
           "name": "sent_at",
@@ -3426,7 +3412,7 @@
             }
           ],
           "isUnique": false,
-          "where": "\"gift_cards\".\"sent_at\" is null and \"gift_cards\".\"paid_at\" is not null and \"gift_cards\".\"delivery\" = 'email'",
+          "where": "\"gift_cards\".\"sent_at\" is null and \"gift_cards\".\"paid_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3506,10 +3492,6 @@
         "gift_cards_locale_check": {
           "name": "gift_cards_locale_check",
           "value": "locale in ('da', 'en')"
-        },
-        "gift_cards_delivery_check": {
-          "name": "gift_cards_delivery_check",
-          "value": "delivery in ('email', 'print')"
         }
       },
       "isRLSEnabled": true

@@ -2,8 +2,8 @@ import type { Locale } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 
 export const SCRIBE_MODEL = 'scribe_v2';
-// USD pr. time lyd (elevenlabs.io/pricing/api), til ai_usage.
-const PRICE_PER_HOUR = 0.22;
+// USD pr. time lyd (elevenlabs.io/pricing/api) plus 30 % for no_verbatim, til ai_usage.
+const PRICE_PER_HOUR = 0.22 * 1.3;
 
 /**
  * Tale til tekst med ElevenLabs Scribe (docs/BOOK_PIPELINE.md, fase 1).
@@ -15,6 +15,9 @@ export async function transcribe(audio: Blob, filename: string, language: Locale
   // Bogens sprog, så korte svar ikke gættes som fx norsk.
   form.append('language_code', language);
   form.append('tag_audio_events', 'false');
+  // Fjerner fyldord ("øh", "øhm"), gentagelser og falske starter, så teksten
+  // kan læses og rettes. Hvad der blev sagt, ændres ikke.
+  form.append('no_verbatim', 'true');
   form.append('file', audio, filename);
   const response = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
     method: 'POST',

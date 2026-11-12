@@ -52,7 +52,7 @@ export function RecordingPanel({
       </p>
       <p className="sv-display text-5xl tabular-nums">{time}</p>
 
-      <div className="flex h-24 items-center gap-1" aria-hidden>
+      <div className="sv-wave-fade flex h-24 items-center gap-1" aria-hidden>
         {Array.from({ length: BARS }, (_, i) => {
           const distance = Math.abs(i - HALF) / HALF;
           // Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.

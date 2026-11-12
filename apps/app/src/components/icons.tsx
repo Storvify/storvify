@@ -9,6 +9,7 @@ import {
   LuPaperclip,
   LuCircleCheck,
   LuCircleHelp,
+  LuCompass,
   LuCreditCard,
   LuDownload,
   LuEllipsis,
@@ -17,6 +18,7 @@ import {
   LuHeart,
   LuInfo,
   LuKeyboard,
+  LuListChecks,
   LuLock,
   LuLogOut,
   LuMail,
@@ -59,6 +61,8 @@ export const PlusIcon = lucide(LuPlus);
 export const MicIcon = lucide(LuMic);
 export const GiftIcon = lucide(LuGift);
 export const BookOpenIcon = lucide(LuBookOpen);
+export const CompassIcon = lucide(LuCompass);
+export const ListChecksIcon = lucide(LuListChecks);
 export const ReceiptIcon = lucide(LuReceipt);
 export const CardIcon = lucide(LuCreditCard);
 export const SettingsIcon = lucide(LuSettings);

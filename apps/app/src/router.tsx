@@ -29,6 +29,7 @@ import { Ready } from './pages/book/ready';
 import { Review, ReviewChapter } from './pages/book/review';
 import { Sample } from './pages/book/sample';
 import { Story } from './pages/book/story';
+import { Topics } from './pages/book/topics';
 import { Voice } from './pages/book/voice';
 import { Welcome } from './pages/auth/welcome';
 
@@ -47,6 +48,7 @@ const routes: RouteObject[] = [
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },
       { path: '/books/:id/interview', element: <Interview /> },
+      { path: '/books/:id/topics', element: <Topics /> },
       { path: '/books/:id/memories', element: <Memories /> },
       { path: '/books/:id/facts', element: <Facts /> },
       { path: '/books/:id/outline', element: <Outline /> },

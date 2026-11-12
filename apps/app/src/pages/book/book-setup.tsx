@@ -1,12 +1,14 @@
 import {
   useBook,
   useBookSetup,
+  useBookTopics,
   useBooks,
   useCreateBook,
   useSaveSetupStep,
 } from '@storvify/api-client';
 import {
   SETUP_STEPS,
+  storyMethod,
   BookTemplateIdSchema,
   SetupStepSchema,
   type Book,
@@ -14,19 +16,30 @@ import {
   type BookTemplateId,
   type SaveSetupStep,
   type SetupStep,
+  type TopicMode,
 } from '@storvify/shared';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { BookTypePicker } from '../../components/book/book-type-picker';
+import { TopicList } from '../../components/book/topic-list';
+import {
+  BookContents,
+  BookSummary,
+  BookSummaryBar,
+  HowItWorks,
+} from '../../components/book/topic-overview';
+import { TopicModePicker } from '../../components/book/topic-mode-picker';
 import { useI18n } from '../../i18n/i18n';
 import { FlowBackBar } from '../../components/book/flow';
 import { ChevronRightIcon } from '../../components/icons';
+import { bookPath } from '../../lib/stages';
 
 // Opsætningen af en ny bog, før storyflowet (routes/story.tsx), i fuld skærm uden header (designet "Storvify -
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Bogen oprettes,
-// når bogtypen er valgt, og så fortsætter man i storyflowet. Opsætningen viser
-// ingen trin; trin og fremskridt hører til interviewet. Linket "Til biblioteket"
+// når bogtypen er valgt. Har bogtypen et emnekatalog, vælges emnerne bagefter;
+// så fortsætter man i storyflowet. Opsætningen viser ingen trin; trin og
+// fremskridt hører til interviewet. Linket "Til biblioteket"
 // vises kun, når der er bøger at gå tilbage til; ellers sender biblioteket
 // lige tilbage hertil.
 export function BookSetupFlow() {
@@ -59,23 +72,16 @@ function SetupScreen({
   book?: Book;
   answers?: BookSetupAnswers;
 }) {
-  const { t } = useI18n();
   const navigate = useNavigate();
-  const { data: books } = useBooks();
   const create = useCreateBook();
   const saveStep = useSaveSetupStep(book?.id ?? '');
   const [error, setError] = useState(false);
-  const [templateId, setTemplateId] = useState<BookTemplateId>(
-    answers?.type?.templateId ??
-      BookTemplateIdSchema.safeParse(book?.templateId).data ??
-      'one-chapter',
-  );
   const pending = create.isPending || saveStep.isPending;
 
   // Når opsætningen er færdig, fortsætter man direkte i storyflowet.
   function goTo(next: Book) {
     const path = next.setupStep ? `setup/${next.setupStep}` : 'story';
-    navigate(`/books/${next.id}/${path}`, { replace: true });
+    navigate(`${bookPath(next)}/${path}`, { replace: true });
   }
 
   // Første gang bogtypen gemmes, oprettes bogen. Derefter gemmes hvert trin på bogen.
@@ -86,16 +92,132 @@ function SetupScreen({
     else if (input.step === 'type') create.mutate(input.answers, options);
   }
 
+  if (step === 'topics' && book) {
+    return <TopicsStep book={book} answers={answers} save={save} pending={pending} error={error} />;
+  }
+  return <TypeStep book={book} answers={answers} save={save} pending={pending} error={error} />;
+}
+
+interface StepProps {
+  book?: Book;
+  answers?: BookSetupAnswers;
+  save: (input: SaveSetupStep) => void;
+  pending: boolean;
+  error: boolean;
+}
+
+function TypeStep({ book, answers, save, pending, error }: StepProps) {
+  const [templateId, setTemplateId] = useState<BookTemplateId>(
+    answers?.type?.templateId ??
+      BookTemplateIdSchema.safeParse(book?.templateId).data ??
+      'one-chapter',
+  );
+  return (
+    <SetupShell
+      step="type"
+      error={error}
+      action={
+        <StartButton
+          pending={pending}
+          // De guidede bogtyper går videre i opsætningen; kun Fortæl frit
+          // begynder historien med det samme.
+          label={storyMethod(templateId) === 'free' ? 'flow.start' : 'flow.next'}
+          onClick={() => save({ step: 'type', answers: { templateId } })}
+        />
+      }
+    >
+      <BookTypePicker value={templateId} onChange={setTemplateId} />
+    </SetupShell>
+  );
+}
+
+// Trin 2 for bogtyper med et emnekatalog: "Hjælp mig på vej" vælger emnerne ud
+// fra alderen og viser dem som bogens indhold, "Jeg vælger selv" viser
+// kataloget med det valgte ved siden af. Begge kan rettes senere.
+function TopicsStep({ book, answers, save, pending, error }: StepProps & { book: Book }) {
+  const { locale } = useI18n();
+  const catalog = useBookTopics(book.id, locale);
+  const [mode, setMode] = useState<TopicMode>(answers?.topics?.mode ?? 'suggested');
+  const [selected, setSelected] = useState<string[] | null>(null);
+
+  if (catalog.isPending) return null;
+  if (catalog.error) return <Navigate to="/" replace />;
+  const { topics, min, max } = catalog.data;
+  const chosen = selected ?? topics.filter((topic) => topic.selected).map((topic) => topic.key);
+  const suggested = topics.filter((topic) => topic.suggested);
+  const valid = mode === 'suggested' || (chosen.length >= min && chosen.length <= max);
+
+  return (
+    <SetupShell
+      step="topics"
+      error={error}
+      back={`${bookPath(book)}/setup/type`}
+      action={
+        <>
+          {mode === 'custom' && (
+            <BookSummaryBar topics={topics} selected={chosen} min={min} max={max} />
+          )}
+          <StartButton
+            pending={pending}
+            disabled={!valid}
+            onClick={() => save({ step: 'topics', answers: { mode, topics: chosen } })}
+          />
+        </>
+      }
+    >
+      <TopicModePicker value={mode} onChange={setMode} />
+      <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-12">
+        {mode === 'suggested' ? (
+          <>
+            <BookContents topics={suggested} onCustomize={() => setMode('custom')} />
+            <HowItWorks />
+          </>
+        ) : (
+          <>
+            <TopicList topics={topics} selected={chosen} onChange={setSelected} max={max} />
+            <BookSummary
+              topics={topics}
+              selected={chosen}
+              min={min}
+              max={max}
+              onChange={setSelected}
+            />
+          </>
+        )}
+      </div>
+    </SetupShell>
+  );
+}
+
+// Samme ramme for alle trin: topbjælke, overskrift og knappen fast nederst.
+function SetupShell({
+  step,
+  error,
+  back,
+  action,
+  children,
+}: {
+  step: SetupStep;
+  error: boolean;
+  back?: string;
+  action: ReactNode;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const { data: books } = useBooks();
+
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Samme topbjælke som storyflowet. Uden bøger er der intet at gå tilbage til. */}
-      {books && books.length > 0 ? (
-        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md lg:max-w-5xl" />
+      {back ? (
+        <FlowBackBar to={back} label={t('flow.back')} width="max-w-md md:max-w-2xl lg:max-w-5xl" />
+      ) : books && books.length > 0 ? (
+        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md md:max-w-2xl lg:max-w-5xl" />
       ) : (
         <div className="h-14 pt-[env(safe-area-inset-top)]" />
       )}
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 lg:max-w-5xl lg:px-12">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 md:max-w-2xl lg:max-w-5xl lg:px-12">
         <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
           <h1 className="sv-display text-[32px] leading-tight lg:text-[44px]">
             {t(`flow.${step}.title`)}
@@ -103,26 +225,41 @@ function SetupScreen({
           <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 lg:text-[19px]">
             {t(`flow.${step}.lead`)}
           </p>
-          {step === 'type' && <BookTypePicker value={templateId} onChange={setTemplateId} />}
+          {children}
         </section>
 
         {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre.
             Valgene toner ud bag dem i stedet for at blive skåret af en streg. */}
         <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:items-end lg:px-0 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-base-100 before:to-transparent pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
           {error && <FormError>{t('flow.error')}</FormError>}
-          {step === 'type' && (
-            <button
-              type="button"
-              onClick={() => save({ step, answers: { templateId } })}
-              disabled={pending}
-              className="btn btn-primary btn-lg w-full text-lg font-medium lg:w-auto lg:px-10"
-            >
-              {t('flow.start')}
-              <ChevronRightIcon className="hidden size-5 lg:block" />
-            </button>
-          )}
+          {action}
         </div>
       </main>
     </div>
+  );
+}
+
+function StartButton({
+  pending,
+  disabled = false,
+  label = 'flow.start',
+  onClick,
+}: {
+  pending: boolean;
+  disabled?: boolean;
+  label?: 'flow.start' | 'flow.next';
+  onClick: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={pending || disabled}
+      className="btn btn-primary btn-lg w-full text-lg font-medium lg:w-auto lg:px-10"
+    >
+      {t(label)}
+      <ChevronRightIcon className="hidden size-5 lg:block" />
+    </button>
   );
 }

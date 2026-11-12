@@ -10,7 +10,7 @@ Forslag, ikke bygget endnu. Udspringer af issue #2, #14, #16 og #17.
 | Claude Opus 5.5 (`claude-opus-5-5`) | Story bible, disposition, kapitler, omskrivninger, gennemlæsning | $4 ind / $20 ud pr. mio. tokens, cached input $0,20 |
 | Claude Haiku 5.5 (`claude-haiku-5-5`) | Små tekstopgaver: formulerer interviewspørgsmål | $0,10 ind / $0,50 ud pr. mio. tokens |
 | Jev (TypeSafe, `@typesafe-ai/sdk`) | Beslutninger: vælger, scorer, tjekker | $0,042 pr. mio. input-tokens, output gratis |
-| ElevenLabs Scribe | Tale til tekst | ca. $0,22 pr. time lyd |
+| ElevenLabs Scribe | Tale til tekst | ca. $0,29 pr. time lyd (inkl. 30 % for `no_verbatim`) |
 | ElevenLabs Instant Voice Cloning + TTS | Oplæsning med brugerens stemme, med timestamps | pr. tegn, ca. $3-4 pr. 10-siders bog |
 
 Claude kaldes med Anthropics officielle SDK (`@anthropic-ai/sdk`) i workeren,
@@ -173,8 +173,13 @@ og Notion er ikke længere kilden.
 Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
 længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
 
-De ledende spørgsmål, interviewet viser under hvert emne, kommer ikke fra
-banken. De står på emnet i skabelonen (`prompts`, dansk og engelsk).
+Emnernes hovedspørgsmål og ledetråde kommer ikke fra banken. De står på
+emnet i skabelonen (`question` og `prompts`, dansk og engelsk). Fra version 2
+deler "Ét kapitel af livet" og "Livshistorie" ét emnekatalog
+(`packages/prompts/src/templates/topics.ts`), hvor hvert hovedspørgsmål selv
+siger, hvilken tid det handler om, så intet spørgsmål peger tilbage på et
+tidligere svar. Hovedspørgsmålet har plads 0 i `book_prompt_choices`, og
+ledetrådene pladserne efter.
 
 En ledetråd kan have flere formuleringer, hver med de **livsfaser**, den passer
 til. Livsfasen kommer fra fødselsdagen på profilen (`lifeStage` i
@@ -185,8 +190,8 @@ Alderen er brugerens egen, så det passer kun, så længe bogen handler om
 fortælleren selv.
 
 Passer flere formuleringer til livsfasen, vælger api'en mellem dem og lærer af
-svarene (`choosePrompt` i `packages/shared/src/prompt-choice.ts`). I dag gælder
-det kun åbneren i "Ét kapitel af livet":
+svarene (`choosePrompt` i `packages/shared/src/prompt-choice.ts`). Det gælder
+de fleste hovedspørgsmål i kataloget:
 
 - Valget gemmes i `book_prompt_choices`, første gang emnerne hentes, så bogen
   beholder sin formulering.
@@ -197,6 +202,9 @@ det kun åbneren i "Ét kapitel af livet":
   ikke, og et emne uden svar tæller som 0 efter 7 dage.
 - Tallene er pr. skabelon, emne og livsfase. Der er ingen oversigt i admin
   endnu.
+- Bytter brugeren spørgsmål ("Et andet spørgsmål"), overskrives valget, og
+  svarene tæller for den nye formulering. At nogen byttede væk, tæller ikke
+  som et signal endnu.
 Banken bruges til AI-interviewets opfølgende spørgsmål (#14), og indtil emner
 kan kobles direkte, kobles hvert emne til den nærmeste kategori.
 
@@ -214,7 +222,8 @@ skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højs
 
 Når lydsvaret er gemt, lægger api'en et job i køen `transcription` med svarets
 id som job-id. Workeren henter lyden, sender den til Scribe (`scribe_v2`, med
-bogens sprog som `language_code`) og gemmer teksten i `content`, kun hvis den
+bogens sprog som `language_code` og `no_verbatim`, der fjerner fyldord som
+"øh", gentagelser og falske starter) og gemmer teksten i `content`, kun hvis den
 stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler
 kaldet, prøver BullMQ igen op til 5 gange. Nøglen `ELEVENLABS_API_KEY` ligger
 kun i workerens pick-liste. Lyden bliver liggende, til udklipningen af
@@ -223,8 +232,9 @@ endnu.
 
 For hvert svar:
 
-1. Lyden uploades til Storage, og Scribe transskriberer. Den rå transskription
-   gemmes uændret i `content`. AI'en arbejder kun på teksten, aldrig på lyden.
+1. Lyden uploades til Storage, og Scribe transskriberer uden fyldord
+   (`no_verbatim`). Transskriptionen gemmes uændret i `content`; vi renser
+   ikke selv teksten bagefter. AI'en arbejder kun på teksten, aldrig på lyden.
    Den rå lyd slettes, når svaret er transskriberet og stemmeprøven klippet ud
    (eller brugeren har sagt nej), og senest 7 dage efter upload
    (`docs/DOMAIN.md`).

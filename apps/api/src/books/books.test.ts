@@ -8,6 +8,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { PROMPT_MIN_SHOWN } from '@storvify/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BookIdPipe } from './book-id.pipe';
 import { BooksService } from './books.service';
 
 // Adgang til bøger (#43) mod en rigtig Postgres i processen. auth.users ejes af
@@ -49,13 +50,25 @@ describe('adgang til bøger', () => {
   });
 });
 
+describe('bogens korte kode', () => {
+  it('koden og uuid\'en finder samme bog, og en ukendt kode giver 404', async () => {
+    const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+    const pipe = new BookIdPipe(db);
+
+    expect(book.code).toMatch(/^[a-z2-9]{8}$/);
+    expect(await pipe.transform(book.code!)).toBe(book.id);
+    expect(await pipe.transform(book.id)).toBe(book.id);
+    await expect(pipe.transform('zzzzzzzz')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
 describe('ledende spørgsmål efter alder', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const born = (birthDate: string) =>
     db.update(schema.profiles).set({ birthDate }).where(eq(schema.profiles.id, OWNER_ID));
   const opener = async (bookId: string) =>
-    (await service.getStory(OWNER_ID, bookId)).topics[0]!.prompts[0]!;
+    (await service.getStory(OWNER_ID, bookId)).topics[0]!.question!;
   const newBook = async () => (await service.create(OWNER_ID, { templateId: 'one-chapter' })).id;
 
   it('kun de ældste kan blive spurgt om deres oldebarn eller børnebørn', async () => {
@@ -97,5 +110,104 @@ describe('ledende spørgsmål efter alder', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
 
     expect(await opener(await newBook())).toContain('tænker du oftest tilbage på');
+  });
+});
+
+describe('bogens emner', () => {
+  const born = (birthDate: string) =>
+    db.update(schema.profiles).set({ birthDate }).where(eq(schema.profiles.id, OWNER_ID));
+  const keys = async (bookId: string) =>
+    (await service.getStory(OWNER_ID, bookId)).topics.map((t) => t.key);
+  const answer = async (bookId: string, topicKey: string, content = 'Svar') => {
+    const [session] = await db
+      .insert(schema.interviewSessions)
+      .values({ bookId })
+      .onConflictDoUpdate({ target: schema.interviewSessions.bookId, set: { bookId } })
+      .returning();
+    await db
+      .insert(schema.interviewMessages)
+      .values({ sessionId: session!.id, topicKey, content });
+  };
+  const custom = (topics: string[]) => ({
+    step: 'topics' as const,
+    answers: { mode: 'custom' as const, topics },
+  });
+
+  it('emnerne vælges i opsætningen, men ikke i bøger fra før kataloget', async () => {
+    const book = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    expect(book.setupStep).toBe('topics');
+
+    const old = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await db.update(schema.books).set({ templateVersion: 1 }).where(eq(schema.books.id, old.id));
+    expect((await service.get(OWNER_ID, old.id)).setupStep).toBeNull();
+  });
+
+  it('"Hjælp mig på vej" vælger emner, der passer til alderen', async () => {
+    const suggested = async () => {
+      const { id } = await service.create(OWNER_ID, { templateId: 'life-story' });
+      await service.saveSetupStep(OWNER_ID, id, {
+        step: 'topics',
+        answers: { mode: 'suggested', topics: ['core'] },
+      });
+      return keys(id);
+    };
+    await born('2001-01-01');
+    expect(await suggested()).not.toContain('parenthood');
+    await born('1970-01-01');
+    expect(await suggested()).toContain('parenthood');
+  });
+
+  it('bogen har de valgte emner i katalogets rækkefølge, inden for grænserne', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await expect(service.saveSetupStep(OWNER_ID, id, custom(['love', 'core']))).rejects.toThrow();
+
+    const book = await service.saveSetupStep(OWNER_ID, id, custom(['today', 'love', 'core']));
+    expect(book.setupStep).toBeNull();
+    expect(await keys(id)).toEqual(['core', 'love', 'today']);
+    expect(book.topics.total).toBe(3);
+  });
+
+  it('et emne med svar kan ikke fravælges, et uden svar kan', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'work', 'today']));
+    await answer(id, 'core');
+
+    await expect(
+      service.updateTopics(OWNER_ID, id, { topics: ['love', 'work', 'today'] }),
+    ).rejects.toThrow();
+    await service.updateTopics(OWNER_ID, id, { topics: ['core', 'work', 'today'] });
+    expect(await keys(id)).toEqual(['core', 'work', 'today']);
+  });
+
+  it('et emne er først fortalt, når der står noget i et af svarene', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today']));
+    const core = async () =>
+      (await service.getStory(OWNER_ID, id)).topics.find((t) => t.key === 'core')!.status;
+
+    // En tavs optagelse bliver skrevet ned som tom tekst.
+    await answer(id, 'core', '  ');
+    expect(await core()).toBe('todo');
+    expect((await service.get(OWNER_ID, id)).topics.done).toBe(0);
+
+    await answer(id, 'core', 'Jeg voksede op ved havnen.');
+    expect(await core()).toBe('done');
+    expect((await service.get(OWNER_ID, id)).topics.done).toBe(1);
+  });
+
+  it('et andet spørgsmål bliver stående, indtil emnet har svar', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today']));
+    const question = async () =>
+      (await service.getStory(OWNER_ID, id)).topics.find((t) => t.key === 'love')!.question;
+
+    const first = await question();
+    await service.swapQuestion(OWNER_ID, id, 'love');
+    const second = await question();
+    expect(second).not.toBe(first);
+    expect(await question()).toBe(second);
+
+    await answer(id, 'love');
+    await expect(service.swapQuestion(OWNER_ID, id, 'love')).rejects.toThrow();
   });
 });

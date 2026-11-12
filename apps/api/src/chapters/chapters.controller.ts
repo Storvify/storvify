@@ -23,6 +23,7 @@ import {
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ChaptersService } from './chapters.service';
+import { BookIdPipe } from '../books/book-id.pipe';
 
 @Controller('books/:id/chapters')
 @UseGuards(AuthGuard)
@@ -30,12 +31,12 @@ export class ChaptersController {
   constructor(private readonly chapters: ChaptersService) {}
 
   @Get()
-  get(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookChapters> {
+  get(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookChapters> {
     return this.chapters.get(userId, id);
   }
 
   @Post('approve')
-  approve(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<BookChapters> {
+  approve(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookChapters> {
     return this.chapters.approve(userId, id);
   }
 
@@ -43,7 +44,7 @@ export class ChaptersController {
   @Post(':index/requests')
   createRequest(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Param('index', ParseIntPipe) index: number,
     @Body(new ZodValidationPipe(CreateChapterRequestSchema)) input: CreateChapterRequest,
   ): Promise<ChapterRequest> {
@@ -54,7 +55,7 @@ export class ChaptersController {
   @Post(':index/requests/audio')
   createAudioRequest(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Param('index', ParseIntPipe) index: number,
     @Query(new ZodValidationPipe(SaveAudioRequestSchema)) input: SaveAudioRequest,
     @Headers('content-type') contentType: string | undefined,
@@ -71,7 +72,7 @@ export class ChaptersController {
   @Post('requests/:requestId/keep')
   keep(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Param('requestId', ParseUUIDPipe) requestId: string,
   ): Promise<BookChapters> {
     return this.chapters.keep(userId, id, requestId);
@@ -80,7 +81,7 @@ export class ChaptersController {
   @Post('requests/:requestId/discard')
   discard(
     @UserId() userId: string,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', BookIdPipe) id: string,
     @Param('requestId', ParseUUIDPipe) requestId: string,
   ): Promise<BookChapters> {
     return this.chapters.discard(userId, id, requestId);

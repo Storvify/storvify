@@ -1,24 +1,71 @@
 import { z } from 'zod';
+import { TopicKeysSchema, TopicModeSchema } from './setup';
 
 /** Hvor langt et emne i interviewet er (designet "Din historie"). */
 export const TopicStatusSchema = z.enum(['todo', 'active', 'done']);
 export type TopicStatus = z.infer<typeof TopicStatusSchema>;
 
 /**
- * Oversigten over bogens historie: emnerne fra skabelonen og hvor langt
- * interviewet er. Et emne er `done`, når det har mindst ét svar; `active`
- * bruges, når interview-agenten afgør dækningen (#14). `prompts` er emnets
- * ledende spørgsmål fra skabelonen.
+ * Oversigten over bogens historie: bogens emner og hvor langt interviewet er.
+ * Et emne er `done`, når det har mindst ét svar; `active` bruges, når
+ * interview-agenten afgør dækningen (#14). `question` er emnets
+ * hovedspørgsmål; null i bøger fra før det fandtes, så viser appen "Fortæl om
+ * <titel>". `prompts` er ledetrådene, hvis man går i stå.
  */
 export const BookStorySchema = z.object({
   topics: z.array(
     z.object({
       key: z.string(),
       title: z.string(),
+      question: z.string().nullable(),
       prompts: z.array(z.string()),
       status: TopicStatusSchema,
+      // Emnet kan springes over: emnerne kan rettes, det har intet svar, og
+      // bogen har flere end det mindste antal emner.
+      skippable: z.boolean(),
+      // Hovedspørgsmålet kan byttes til en anden formulering, så længe emnet
+      // ikke har svar.
+      swappable: z.boolean(),
     }),
   ),
   answerCount: z.number().int().min(0),
+  // Bogens emner kan rettes: skabelonen har et katalog, og bogen er i interviewet.
+  editable: z.boolean(),
 });
 export type BookStory = z.infer<typeof BookStorySchema>;
+
+/**
+ * Den del af livet, et emne i kataloget hører til. Appen samler emnerne under
+ * den, når man selv vælger: opvæksten, voksenlivet og det, der går på tværs.
+ */
+export const TopicGroupSchema = z.enum(['youth', 'adult', 'life']);
+export type TopicGroup = z.infer<typeof TopicGroupSchema>;
+
+/**
+ * Emnekataloget for en bog, til opsætningen og "Ret emner". `question` er en
+ * smagsprøve på emnets hovedspørgsmål. Et emne med svar (`answered`) kan ikke
+ * fravælges, så intet svar forsvinder. `mode` er null, før emnerne er valgt.
+ */
+export const BookTopicsSchema = z.object({
+  mode: TopicModeSchema.nullable(),
+  min: z.number().int().min(1),
+  max: z.number().int().min(1),
+  editable: z.boolean(),
+  topics: z.array(
+    z.object({
+      key: z.string(),
+      title: z.string(),
+      question: z.string(),
+      // Default, så et svar fra en api uden grupper stadig kan læses.
+      group: TopicGroupSchema.nullable().default(null),
+      selected: z.boolean(),
+      suggested: z.boolean(),
+      answered: z.boolean(),
+    }),
+  ),
+});
+export type BookTopics = z.infer<typeof BookTopicsSchema>;
+
+/** Bogens emner efter opsætningen, fra "Ret emner" eller "Spring emnet over". */
+export const UpdateTopicsSchema = z.object({ topics: TopicKeysSchema });
+export type UpdateTopics = z.infer<typeof UpdateTopicsSchema>;

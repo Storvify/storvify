@@ -42,6 +42,12 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
 
 ## Faldgruber
 
+- **Claude committer og pusher aldrig.** Det gør udvikleren selv. Lav
+  ændringerne, og stop dér. Det gælder også, når en skill eller et flow lægger
+  op til at committe. Mind gerne om at committe, når en ændring er færdig.
+  Hvorfor: Storvify er en skoleopgave, og commit-historikken og
+  bidragsyderlisten på GitHub bliver sandsynligvis set igennem. Den skal vise
+  gruppens eget arbejde, ikke Claude som bidragsyder.
 - **Bliv på `main`. Ingen worktrees eller spekulative branches.** Én udvikler,
   ingen reviewer. Parker aldrig arbejde i en stash, commit det.
 - **Ingen værdier i env-filer.** Alle værdier ligger i Infisical (projekt
