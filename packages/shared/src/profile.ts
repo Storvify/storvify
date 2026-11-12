@@ -30,7 +30,7 @@ export function latestBirthDate(today = new Date()): string {
 
 /**
  * Livsfasen afgør, hvilke ledende spørgsmål interviewet viser, så en 35-årig
- * ikke bliver spurgt om sit oldebarn (docs/BOOK_PIPELINE.md).
+ * ikke bliver spurgt om sine børnebørn (docs/BOOK_PIPELINE.md).
  */
 export const LifeStageSchema = z.enum(['young', 'middle', 'senior']);
 export type LifeStage = z.infer<typeof LifeStageSchema>;

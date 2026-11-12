@@ -3,6 +3,16 @@ import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { FormError } from '../ui/form-error';
 
+// Mailen til nulstilling har både en kode og et link. Linket lander på
+// /reset-password på den adresse, mailen blev bestilt fra, så en mail bestilt
+// fra localhost også fører tilbage til localhost. Adressen skal stå under
+// Redirect URLs i Supabase, ellers bruger Supabase Site URL.
+export function sendResetEmail(email: string) {
+  return supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/reset-password`,
+  });
+}
+
 // Første trin i glemt adgangskode: mailen, koden skal sendes til. Supabase
 // svarer ens, uanset om mailen har en konto, så ingen kan slå konti op her.
 // Skabelonen "Reset password" i Supabase skal vise koden ({{ .Token }}).
@@ -16,7 +26,7 @@ export function ForgotPassword({ onBack, onSent }: { onBack: () => void; onSent:
     const email = String(new FormData(event.currentTarget).get('email'));
     setError(null);
     setPending(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    const { error } = await sendResetEmail(email);
     setPending(false);
     if (error) {
       setError(t('verify.errorGeneric'));
@@ -64,7 +74,7 @@ export function ForgotPassword({ onBack, onSent }: { onBack: () => void; onSent:
   );
 }
 
-// Sidste trin: koden passede, og brugeren har en session. Den nye adgangskode
+// Sidste trin: koden eller linket passede, og brugeren har en session. Den nye adgangskode
 // gemmes på den session.
 export function NewPassword({ onDone }: { onDone: () => void }) {
   const { t } = useI18n();

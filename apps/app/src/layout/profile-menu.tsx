@@ -128,7 +128,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               type="button"
               aria-label={t('account.closeMenu')}
               onClick={() => setOpen(false)}
-              className="absolute inset-0 bg-[rgba(43,2,25,0.5)]"
+              className="sv-overlay absolute inset-0"
             />
             <section
               role="dialog"

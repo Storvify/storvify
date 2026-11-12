@@ -362,7 +362,7 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-16">
           <nav
             aria-label={t('settings.title')}
-            className="sticky top-0 z-10 flex flex-wrap gap-2 bg-base-100 py-3 lg:top-6 lg:flex-col lg:gap-1 lg:py-0"
+            className="sticky top-[calc(84px+env(safe-area-inset-top))] z-10 flex flex-wrap gap-2 bg-base-100 py-3 lg:top-[calc(84px+env(safe-area-inset-top)+1.5rem)] lg:flex-col lg:gap-1 lg:py-0"
           >
             {sections.map(({ key, icon: Icon }) => (
               <Link

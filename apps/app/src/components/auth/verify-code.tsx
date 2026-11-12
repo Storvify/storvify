@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { FormError } from '../ui/form-error';
+import { sendResetEmail } from './reset-password';
 
 // Skal passe med "Email OTP length" i Supabase (Authentication → Email).
 const OTP_LENGTH = 6;
@@ -98,7 +99,7 @@ export function VerifyCode({
     const { error } =
       type === 'signup'
         ? await supabase.auth.resend({ type, email })
-        : await supabase.auth.resetPasswordForEmail(email);
+        : await sendResetEmail(email);
     setPending(null);
     if (error) {
       setError(t('verify.errorGeneric'));

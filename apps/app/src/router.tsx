@@ -15,6 +15,7 @@ import { Library } from './pages/library/library';
 import { Login } from './pages/auth/login';
 import { PlaceholderPage } from './pages/placeholder-page';
 import { RequireProfile } from './layout/require-profile';
+import { ResetPassword } from './pages/auth/reset-password';
 import { RouteError } from './layout/route-error';
 import { Settings, SettingsDetail } from './pages/account/settings';
 import { Signup } from './pages/auth/signup';
@@ -36,6 +37,7 @@ import { Welcome } from './pages/auth/welcome';
 const routes: RouteObject[] = [
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
+  { path: '/reset-password', element: <ResetPassword /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
   { path: '/gifts/redeem', element: <GiftCode /> },
   { path: '/welcome', element: <Welcome /> },
