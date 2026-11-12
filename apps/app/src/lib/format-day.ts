@@ -1,4 +1,4 @@
-import { giftToday } from '@storvify/shared';
+import { giftTimeNow, giftToday } from '@storvify/shared';
 
 /** En dato (YYYY-MM-DD) skrevet ud på brugerens sprog: 24. december 2026. */
 export function formatDay(day: string, locale: string): string {
@@ -16,4 +16,9 @@ export function formatTime(time: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' }).format(
     new Date(Date.UTC(2000, 0, 1, hour, minute)),
   );
+}
+
+/** Det danske klokkeslæt, et tidspunkt (ISO) faldt på, skrevet ud: 14.32. */
+export function formatMomentTime(iso: string, locale: string): string {
+  return formatTime(giftTimeNow(new Date(iso)), locale);
 }

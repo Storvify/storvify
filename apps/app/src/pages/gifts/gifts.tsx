@@ -1,19 +1,22 @@
-import { useGifts } from '@storvify/api-client';
 import { Link } from 'react-router';
-import { GiftRow } from '../../components/gifts/gift-row';
-import { GiftIcon } from '../../components/icons';
+import { GiftIcon, ReceiptIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 
 // Gaver (designet "Gavekort - indløsning", Indløs 1): to veje ind, indløs et
-// gavekort eller giv en bog, og listen over de gavekort, man har givet
-// (docs/DOMAIN.md, "Gavekort").
+// gavekort eller giv en bog. De gavekort, man har givet, står under Ordrer og
+// gaver (docs/DOMAIN.md, "Gavekort").
 export function Gifts() {
   const { t } = useI18n();
-  const { data } = useGifts();
 
   return (
     <div className="flex flex-col gap-8 md:gap-12">
-      <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('nav.gifts')}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('nav.gifts')}</h1>
+        <Link to="/orders" className="btn btn-outline h-11 rounded-full border-base-300 px-[18px] text-15 font-bold">
+          <ReceiptIcon className="size-[18px]" />
+          {t('account.orders')}
+        </Link>
+      </div>
 
       <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:gap-6">
         <section aria-labelledby="gifts-redeem" className="flex flex-col gap-3.5 rounded-box bg-primary p-6 text-primary-content md:p-8">
@@ -36,14 +39,6 @@ export function Gifts() {
           </Link>
         </section>
       </div>
-
-      <section aria-labelledby="gifts-mine" className="flex flex-col">
-        <h2 id="gifts-mine" className="mb-1.5 text-xl font-medium">
-          {t('gifts.mine')}
-        </h2>
-        {data && data.gifts.length === 0 && <p className="sv-muted border-t border-base-300 py-3.5 text-17">{t('gifts.none')}</p>}
-        {data?.gifts.map((gift) => <GiftRow key={gift.id} gift={gift} />)}
-      </section>
     </div>
   );
 }

@@ -1,0 +1,148 @@
+import { useOrders } from '@storvify/api-client';
+import { formatOrderNumber, type Order } from '@storvify/shared';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { GIFT_FRONT } from '../../components/gifts/gift-card';
+import { GIFT_BADGE } from '../../components/gifts/gift-row';
+import { BookOpenIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
+import { useI18n, type Key } from '../../i18n/i18n';
+import { formatMoment } from '../../lib/format-day';
+import { formatPrice } from '../../lib/price';
+import { OrderDetail } from './order-detail';
+
+const FILTERS = [
+  { kind: null, label: 'orders.all' },
+  { kind: 'gift', label: 'orders.gifts' },
+  { kind: 'book', label: 'orders.books' },
+] as const satisfies { kind: Order['kind'] | null; label: Key }[];
+
+/** Titlen på et køb: "Gavekort til Karen" eller "Bog: Mormors gård". */
+export function orderTitle(order: Order, t: ReturnType<typeof useI18n>['t']): string {
+  return order.kind === 'gift'
+    ? t('orders.giftTitle', { name: order.gift.recipientName })
+    : t('orders.bookTitle', { title: order.book.title });
+}
+
+/** Prisen, som Stripe opkrævede den. Ældre køb kan mangle beløbet. */
+export function orderPrice(order: Order, locale: string): string | null {
+  return order.amount === null || !order.currency ? null : formatPrice({ amount: order.amount, currency: order.currency }, locale);
+}
+
+/** Mærket med købets status: gavens status, eller Betalt for en bog. */
+export function OrderBadge({ order }: { order: Order }) {
+  const { t } = useI18n();
+  const [className, label] =
+    order.kind === 'gift'
+      ? [GIFT_BADGE[order.gift.status], t(`gifts.state.${order.gift.status}`)]
+      : ['bg-base-300', t('orders.paid')];
+  return <span className={`shrink-0 rounded-full px-3 py-0.5 text-13 font-medium whitespace-nowrap ${className}`}>{label}</span>;
+}
+
+/** Det lille billede af et køb: gavekortets forside eller en bog. */
+export function OrderThumb({ order, className }: { order: Order; className: string }) {
+  return order.kind === 'gift' ? (
+    <span aria-hidden="true" className={`shrink-0 rounded-lg ${className}`} style={{ background: GIFT_FRONT }} />
+  ) : (
+    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-lg bg-base-300 ${className}`}>
+      <BookOpenIcon className="size-5" />
+    </span>
+  );
+}
+
+// Ordrer og gaver (designet "Ordrer og gaver - historik"): alle betalte køb
+// med faner. Fra lg og op står den valgte ordre i et panel ved siden af
+// listen; ellers er /orders/:id sin egen side.
+export function Orders() {
+  const { id } = useParams();
+  const [params, setParams] = useSearchParams();
+  const { locale, t } = useI18n();
+  const { data } = useOrders();
+  if (!data) return null;
+
+  const kind = params.get('type');
+  const shown = data.orders.filter((order) => !kind || order.kind === kind);
+  // Uden valgt ordre viser panelet den øverste.
+  const selected = shown.find((order) => order.id === id) ?? (id ? data.orders.find((order) => order.id === id) : shown[0]);
+  const query = params.toString() ? `?${params.toString()}` : '';
+
+  return (
+    <div className="flex flex-col gap-7">
+      {id && (
+        <Link to={`/orders${query}`} className="-mt-3 -ml-1.5 flex min-h-11 items-center gap-1 self-start text-base font-bold lg:hidden">
+          <ChevronLeftIcon className="size-[22px]" />
+          {t('account.orders')}
+        </Link>
+      )}
+      <div className={`flex-col gap-2.5 ${id ? 'hidden lg:flex' : 'flex'}`}>
+        <nav aria-label={t('orders.breadcrumb')} className="sv-muted hidden items-center gap-1.5 text-15 md:flex">
+          <span>{t('account.section')}</span>
+          <ChevronRightIcon className="size-4" />
+          <span aria-current="page" className="text-base-content">
+            {t('account.orders')}
+          </span>
+        </nav>
+        <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('account.orders')}</h1>
+        <p className="sv-muted text-lg md:text-xl">{t('orders.lead')}</p>
+      </div>
+
+      {data.orders.length === 0 ? (
+        <p className="sv-muted border-t border-base-300 py-3.5 text-17">{t('orders.none')}</p>
+      ) : (
+        <>
+          <div role="group" aria-label={t('orders.filter')} className={`flex-wrap gap-2 ${id ? 'hidden lg:flex' : 'flex'}`}>
+            {FILTERS.map((filter) => {
+              const active = kind === filter.kind;
+              const count = data.orders.filter((order) => !filter.kind || order.kind === filter.kind).length;
+              return (
+                <button
+                  key={filter.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setParams(filter.kind ? { type: filter.kind } : {})}
+                  className={`btn h-11 rounded-full px-[18px] text-base font-bold ${active ? 'btn-primary' : 'btn-outline border-base-content/50'}`}
+                >
+                  {t(filter.label)} <span className="font-medium opacity-75">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] xl:grid-cols-[minmax(0,1fr)_560px]">
+            <section aria-label={t('orders.list')} className={`flex-col gap-1 ${id ? 'hidden lg:flex' : 'flex'}`}>
+              {shown.length === 0 && <p className="sv-muted py-3.5 text-17">{t('orders.noneFiltered')}</p>}
+              {shown.map((order) => {
+                const price = orderPrice(order, locale);
+                const current = order.id === selected?.id;
+                return (
+                  <Link
+                    key={order.id}
+                    to={`/orders/${order.id}${query}`}
+                    aria-current={current ? 'true' : undefined}
+                    className={`flex items-center gap-4 rounded-2xl p-3 transition-colors hover:bg-base-200 md:gap-[18px] md:p-4 ${current ? 'lg:bg-base-200' : ''}`}
+                  >
+                    <OrderThumb order={order} className="h-[45px] w-[72px] md:h-[50px] md:w-20" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-17 leading-snug font-bold md:text-lg">{orderTitle(order, t)}</span>
+                      <span className="sv-muted text-15">
+                        {t('orders.meta', { number: formatOrderNumber(order.number), date: formatMoment(order.paidAt, locale) })}
+                      </span>
+                    </span>
+                    <span className="flex flex-col items-end gap-1.5">
+                      <OrderBadge order={order} />
+                      {price && <span className="text-15 tabular-nums">{price}</span>}
+                    </span>
+                  </Link>
+                );
+              })}
+            </section>
+            {selected && (
+              <div className={id ? 'block' : 'hidden lg:block'}>
+                {/* key: en åben formular lukkes, når en anden ordre vælges. */}
+                <OrderDetail key={selected.id} order={selected} />
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

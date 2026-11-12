@@ -1,0 +1,61 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { books, giftCards, orders, type Db } from '@storvify/db';
+import type { Order, Orders } from '@storvify/shared';
+import { and, eq, isNotNull } from 'drizzle-orm';
+import { DB } from '../db/db.module';
+import { toGift, type PaidGift } from '../gifts/gifts.service';
+
+type Paid = {
+  id: string;
+  number: number;
+  paidAt: Date | null;
+  amount: number | null;
+  currency: string | null;
+  paymentMethod: string | null;
+  receiptUrl: string | null;
+};
+
+// Det, der er fælles for en bog og et gavekort. Kun betalte rækker kommer hertil.
+function base(row: Paid) {
+  return {
+    id: row.id,
+    number: row.number,
+    paidAt: row.paidAt!.toISOString(),
+    amount: row.amount,
+    currency: row.currency,
+    paymentMethod: row.paymentMethod,
+    receiptUrl: row.receiptUrl,
+  };
+}
+
+/**
+ * Ordrer og gaver (docs/DOMAIN.md): brugerens betalte køb, bøger og
+ * gavekort i én liste, nyeste først. En afbrudt betaling vises ikke.
+ */
+@Injectable()
+export class OrdersService {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  async list(userId: string): Promise<Orders> {
+    const [bookRows, giftRows] = await Promise.all([
+      this.db
+        .select({ order: orders, title: books.title })
+        .from(orders)
+        .innerJoin(books, eq(books.id, orders.bookId))
+        .where(and(eq(orders.userId, userId), isNotNull(orders.paidAt))),
+      this.db
+        .select()
+        .from(giftCards)
+        .where(and(eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt))) as Promise<PaidGift[]>,
+    ]);
+    const list: Order[] = [
+      ...bookRows.map(({ order, title }): Order => ({
+        ...base(order),
+        kind: 'book',
+        book: { id: order.bookId, title },
+      })),
+      ...giftRows.map((row): Order => ({ ...base(row), kind: 'gift', gift: toGift(row) })),
+    ];
+    return { orders: list.sort((a, b) => b.paidAt.localeCompare(a.paidAt)) };
+  }
+}

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, date, index, integer, pgTable, text, time, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
+import { orderColumns } from './orders';
 import { profiles } from './profiles';
 
 /**
@@ -24,6 +25,7 @@ export const giftCards = pgTable(
     amount: integer(),
     currency: text(),
     paidAt: timestamp({ withTimezone: true }),
+    ...orderColumns(),
     recipientName: text().notNull(),
     // Kun når gaven sendes på mail.
     recipientEmail: text(),
@@ -38,6 +40,8 @@ export const giftCards = pgTable(
     // Køberen får en kopi af mailen til modtageren.
     copyToBuyer: boolean().notNull().default(false),
     sentAt: timestamp({ withTimezone: true }),
+    // Første gang en anden end køberen åbnede gaven på /gift/{code}.
+    openedAt: timestamp({ withTimezone: true }),
     redeemedBy: uuid().references(() => profiles.id, { onDelete: 'set null' }),
     redeemedAt: timestamp({ withTimezone: true }),
     bookId: uuid()

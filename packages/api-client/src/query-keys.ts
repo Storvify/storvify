@@ -17,6 +17,7 @@ export const queryKeys = {
     sample: (id: string) => ['books', id, 'sample'] as const,
     answers: (id: string, locale: string) => ['books', id, 'answers', locale] as const,
   },
+  orders: ['orders'] as const,
   gifts: {
     all: ['gifts'] as const,
     preview: (code: string) => ['gifts', 'redeem', code] as const,

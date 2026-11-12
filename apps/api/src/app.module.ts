@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module';
 import { FactsModule } from './facts/facts.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { InterviewModule } from './interview/interview.module';
+import { OrdersModule } from './orders/orders.module';
 import { OutlineModule } from './outline/outline.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
@@ -30,6 +31,7 @@ import { VoiceModule } from './voice/voice.module';
     GiftsModule,
     InterviewModule,
     FactsModule,
+    OrdersModule,
     OutlineModule,
     ProfilesModule,
     QuestionsModule,

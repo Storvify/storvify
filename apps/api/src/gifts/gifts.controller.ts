@@ -1,11 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import {
   CreateGiftSchema,
+  GiftGreetingSchema,
   GiftCodeSchema,
   UpdateGiftDeliverySchema,
   type Checkout,
   type CreateGift,
   type GiftCode,
+  type GiftGreeting,
   type GiftPreview,
   type Gifts,
   type UpdateGiftDelivery,
@@ -43,6 +45,16 @@ return this.gifts.checkout(userId, input, email, appUrlFor(origin));
     @Body(new ZodValidationPipe(UpdateGiftDeliverySchema)) input: UpdateGiftDelivery,
   ): Promise<void> {
     return this.gifts.updateDelivery(userId, id, input);
+  }
+
+  @Patch(':id/greeting')
+  @HttpCode(204)
+  updateGreeting(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(GiftGreetingSchema)) input: GiftGreeting,
+  ): Promise<void> {
+    return this.gifts.updateGreeting(userId, id, input);
   }
 
   @Get('redeem/:code')

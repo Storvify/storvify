@@ -20,6 +20,8 @@ import {
   QUEUES,
   type Checkout,
   type CreateGift,
+  type Gift,
+  type GiftGreeting,
   type GiftPreview,
   type Gifts,
   type GiftStatus,
@@ -27,7 +29,7 @@ import {
   type UpdateGiftDelivery,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import { randomInt, randomUUID } from 'node:crypto';
 import Stripe from 'stripe';
 import { ENV } from 'varlock/env';
@@ -58,7 +60,7 @@ function assertDeliverOn(deliverOn: string): void {
   }
 }
 
-type PaidGift =typeof giftCards.$inferSelect & { paidAt: Date };
+export type PaidGift = typeof giftCards.$inferSelect & { paidAt: Date };
 
 // Sidste dag er med; dagen efter er gaven udløbet.
 function isExpired(gift: PaidGift): boolean {
@@ -70,6 +72,29 @@ function status(gift: PaidGift): GiftStatus {
   if (isExpired(gift)) return 'expired';
   // En print-gave er klar, så snart den er betalt.
   return gift.delivery === 'print' || gift.sentAt ? 'sent' : 'scheduled';
+}
+
+/** Et betalt gavebevis, som køberen ser det under Gaver og Ordrer og gaver. */
+export function toGift(row: PaidGift): Gift {
+  return {
+    id: row.id,
+    code: row.code,
+    recipientName: row.recipientName,
+    recipientEmail: row.recipientEmail,
+    fromName: row.fromName,
+    message: row.message,
+    delivery: row.delivery,
+    copyToBuyer: row.copyToBuyer,
+    deliverOn: row.deliverOn,
+    deliverTime: row.deliverTime.slice(0, 5),
+    status: status(row),
+    locale: row.locale,
+    expiresOn: giftExpiresOn(row.paidAt),
+    paidAt: row.paidAt.toISOString(),
+    sentAt: row.sentAt?.toISOString() ?? null,
+    openedAt: row.openedAt?.toISOString() ?? null,
+    redeemedAt: row.redeemedAt?.toISOString() ?? null,
+  };
 }
 
 /**
@@ -100,24 +125,7 @@ export class GiftsService {
       .where(and(eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt)))
       .orderBy(desc(giftCards.createdAt))) as PaidGift[];
     return {
-      gifts: rows.map((row) => ({
-        id: row.id,
-        code: row.code,
-        recipientName: row.recipientName,
-        recipientEmail: row.recipientEmail,
-        fromName: row.fromName,
-        message: row.message,
-        delivery: row.delivery,
-        copyToBuyer: row.copyToBuyer,
-        deliverOn: row.deliverOn,
-        deliverTime: row.deliverTime.slice(0, 5),
-        status: status(row),
-        locale: row.locale,
-        expiresOn: giftExpiresOn(row.paidAt),
-        paidAt: row.paidAt.toISOString(),
-        sentAt: row.sentAt?.toISOString() ?? null,
-        redeemedAt: row.redeemedAt?.toISOString() ?? null,
-      })),
+      gifts: rows.map(toGift),
       price: await this.sample.bookPrice(),
     };
   }
@@ -179,14 +187,44 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     throw new ConflictException('The gift is already sent or redeemed');
   }
 
+  // Køberen retter hilsenen og afsenderen. En mail-gave kun indtil den er
+  // sendt; en print-gave indtil den er indløst (den printede ændrer sig ikke).
+  async updateGreeting(userId: string, id: string, input: GiftGreeting): Promise<void> {
+    const mine = and(eq(giftCards.id, id), eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt));
+    const [updated] = await this.db
+      .update(giftCards)
+      .set({ fromName: input.fromName, message: input.message || null })
+      .where(and(mine, isNull(giftCards.redeemedAt), or(eq(giftCards.delivery, 'print'), isNull(giftCards.sentAt))))
+      .returning({ id: giftCards.id });
+    if (updated) return;
+    const [exists] = await this.db.select({ id: giftCards.id }).from(giftCards).where(mine);
+    if (!exists) throw new NotFoundException();
+    throw new ConflictException('The gift is already sent or redeemed');
+  }
+
   async preview(userId: string, code: string): Promise<GiftPreview> {
-    return this.toPreview(userId, await this.find(userId, code));
+    const gift = await this.find(userId, code);
+    // Køberens egne besøg tæller ikke som åbnet.
+    if (gift.purchaserId !== userId) await this.markOpened(gift);
+    return this.toPreview(userId, gift);
+  }
+
+  // Første gang gaven åbnes på /gift/{code} (docs/DOMAIN.md, "Ordrer og
+  // gaver"). Målt her i api'en, ikke med en sporingspixel i mailen.
+  private async markOpened(gift: PaidGift): Promise<void> {
+    if (gift.openedAt) return;
+    await this.db
+      .update(giftCards)
+      .set({ openedAt: new Date() })
+      .where(and(eq(giftCards.id, gift.id), isNull(giftCards.openedAt)));
   }
 
   // Landingssiden fra QR-koden: kun navnene og hilsenen, og om gaven kan
   // indløses. Forkerte koder tælles pr. IP.
   async publicPreview(ip: string, code: string): Promise<PublicGift> {
     const gift = await this.find(`ip:${ip}`, code);
+    // Uden login ved vi ikke, hvem det er; det tæller som modtageren.
+    await this.markOpened(gift);
     return {
       recipientName: gift.recipientName,
       fromName: gift.fromName,

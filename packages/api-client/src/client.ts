@@ -30,6 +30,7 @@ import {
   GiftPreviewSchema,
   PublicGiftSchema,
   GiftsSchema,
+  OrdersSchema,
   CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
@@ -59,6 +60,8 @@ import {
   type GiftPreview,
   type PublicGift,
   type Gifts,
+  type GiftGreeting,
+  type Orders,
   type UpdateGiftDelivery,
   type Checkout,
   type SampleVoice,
@@ -151,12 +154,17 @@ export function createApiClient(options: ApiClientOptions) {
 
   return {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
+    orders: {
+      list: (): Promise<Orders> => request(OrdersSchema, '/orders'),
+    },
     gifts: {
       list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),
       checkout: (input: CreateGift): Promise<Checkout> =>
         request(CheckoutSchema, '/gifts/checkout', { method: 'POST', body: JSON.stringify(input) }),
       updateDelivery: (id: string, input: UpdateGiftDelivery): Promise<void> =>
         request(z.undefined(), `/gifts/${id}/delivery`, { method: 'PATCH', body: JSON.stringify(input) }),
+      updateGreeting: (id: string, input: GiftGreeting): Promise<void> =>
+        request(z.undefined(), `/gifts/${id}/greeting`, { method: 'PATCH', body: JSON.stringify(input) }),
       preview: (code: string): Promise<GiftPreview> =>
         request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`),
       redeem: (code: string): Promise<GiftPreview> =>
