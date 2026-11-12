@@ -1,0 +1,1 @@
+ALTER TABLE "gift_cards" ADD COLUMN "deliver_time" time DEFAULT '08:00' NOT NULL;

@@ -1,10 +1,13 @@
+import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
   ConflictException,
+  GoneException,
   HttpException,
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { giftCards, profiles, type Db } from '@storvify/db';
@@ -12,22 +15,28 @@ import {
   GIFT_CODE_ALPHABET,
   GIFT_CODE_LENGTH,
   GIFT_MAX_DAYS_AHEAD,
+  giftExpiresOn,
   giftToday,
+  QUEUES,
   type Checkout,
   type CreateGift,
   type GiftPreview,
   type Gifts,
+  type GiftStatus,
+  type PublicGift,
+  type UpdateGiftDelivery,
 } from '@storvify/shared';
+import type { Queue } from 'bullmq';
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import Stripe from 'stripe';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { SampleService } from '../sample/sample.service';
 
 // Rate-limit på opslag af koder (docs/DOMAIN.md, "Gavekort"): højst så mange
-// forkerte koder pr. bruger i vinduet. I hukommelsen, fordi api'en kører som
-// én proces.
+// forkerte koder pr. bruger (eller pr. IP uden login) i vinduet. I
+// hukommelsen, fordi api'en kører som én proces.
 const MAX_MISSES = 10;
 const MISS_WINDOW_MS = 60 * 60 * 1000;
 
@@ -41,30 +50,55 @@ function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+// Leveringsdagen er tidligst i dag og højst et år frem (dansk dato).
+function assertDeliverOn(deliverOn: string): void {
+  const today = giftToday();
+  if (deliverOn < today || deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)) {
+    throw new BadRequestException('The delivery date is out of range');
+  }
+}
+
+type PaidGift =typeof giftCards.$inferSelect & { paidAt: Date };
+
+// Sidste dag er med; dagen efter er gaven udløbet.
+function isExpired(gift: PaidGift): boolean {
+  return giftExpiresOn(gift.paidAt) < giftToday();
+}
+
+function status(gift: PaidGift): GiftStatus {
+  if (gift.redeemedAt) return 'redeemed';
+  if (isExpired(gift)) return 'expired';
+  // En print-gave er klar, så snart den er betalt.
+  return gift.delivery === 'print' || gift.sentAt ? 'sent' : 'scheduled';
+}
+
 /**
  * Gavebeviser (docs/DOMAIN.md, "Gavekort"): køberen betaler med Stripe
- * Checkout, workeren mailer koden til modtageren på den valgte dato, og
- * modtageren indløser den. Modtagerens næste nye bog er så betalt
- * (BooksService.create). Kun webhooken markerer et gavebevis betalt.
+ * Checkout, workeren mailer koden til modtageren på den valgte dato (eller
+ * køberen printer den selv), og modtageren indløser den inden for tre år.
+ * Modtagerens næste nye bog er så betalt (BooksService.create). Kun webhooken
+ * markerer et gavebevis betalt.
  */
 @Injectable()
 export class GiftsService {
   private readonly stripe = new Stripe(ENV.STRIPE_SECRET_KEY);
+  private readonly logger = new Logger(GiftsService.name);
   private readonly misses = new Map<string, { count: number; since: number }>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly sample: SampleService,
+    @InjectQueue(QUEUES.gifts) private readonly queue: Queue,
   ) {}
 
   // Kun betalte gavebeviser. En afbrudt betaling efterlader en række, som
   // køberen ikke skal se.
   async list(userId: string): Promise<Gifts> {
-    const rows = await this.db
+    const rows = (await this.db
       .select()
       .from(giftCards)
       .where(and(eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt)))
-      .orderBy(desc(giftCards.createdAt));
+      .orderBy(desc(giftCards.createdAt))) as PaidGift[];
     return {
       gifts: rows.map((row) => ({
         id: row.id,
@@ -73,56 +107,100 @@ export class GiftsService {
         recipientEmail: row.recipientEmail,
         fromName: row.fromName,
         message: row.message,
+        delivery: row.delivery,
+        copyToBuyer: row.copyToBuyer,
         deliverOn: row.deliverOn,
-        status: row.redeemedAt ? 'redeemed' : row.sentAt ? 'sent' : 'scheduled',
+        deliverTime: row.deliverTime.slice(0, 5),
+        status: status(row),
         locale: row.locale,
+        expiresOn: giftExpiresOn(row.paidAt),
+        paidAt: row.paidAt.toISOString(),
+        sentAt: row.sentAt?.toISOString() ?? null,
+        redeemedAt: row.redeemedAt?.toISOString() ?? null,
       })),
       price: await this.sample.bookPrice(),
     };
   }
 
-  async checkout(userId: string, input: CreateGift, appUrl: string): Promise<Checkout> {
-    const today = giftToday();
-    if (input.deliverOn < today || input.deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)) {
-      throw new BadRequestException('The delivery date is out of range');
-    }
+// Id'et laves her, så Stripe kan sende køberen tilbage til kvitteringen.
+  async checkout(userId: string, input: CreateGift, buyerEmail: string | undefined, appUrl: string): Promise<Checkout> {
+    assertDeliverOn(input.deliverOn);
     const [profile] = await this.db
       .select({ locale: profiles.locale })
       .from(profiles)
       .where(eq(profiles.id, userId));
     if (!profile) throw new NotFoundException();
 
+    const id = randomUUID();
     const code = newCode();
     const session = await this.stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: [{ price: ENV.STRIPE_PRICE_ID, quantity: 1 }],
-      success_url: `${appUrl}/gifts?paid=1`,
-      cancel_url: `${appUrl}/gifts`,
+success_url: `${appUrl}/gifts/${id}?paid=1`,
+      cancel_url: `${appUrl}/gifts/new?step=4`,
+      customer_email: buyerEmail,
       locale: profile.locale,
       metadata: { kind: 'gift', userId },
     });
     if (!session.url) throw new Error('Stripe returned no checkout URL');
+    const byEmail = input.delivery === 'email';
     await this.db.insert(giftCards).values({
+      id,
       code,
       purchaserId: userId,
       stripeSessionId: session.id,
       recipientName: input.recipientName,
-      recipientEmail: input.recipientEmail,
+      // En print-gave sendes aldrig, så den har ingen modtagermail.
+      recipientEmail: byEmail ? input.recipientEmail : null,
+      delivery: input.delivery,
+      copyToBuyer: byEmail && input.copyToBuyer,
       fromName: input.fromName,
       message: input.message || null,
       locale: profile.locale,
       deliverOn: input.deliverOn,
+      deliverTime: input.deliverTime,
     });
     return { url: session.url };
+  }
+
+  // Køberen flytter en planlagt gave på mail. Kun en gave, der hverken er
+  // sendt eller indløst, opdateres, så en ændring ikke vinder over workeren.
+  async updateDelivery(userId: string, id: string, input: UpdateGiftDelivery): Promise<void> {
+    assertDeliverOn(input.deliverOn);
+    const mine = and(eq(giftCards.id, id), eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt));
+    const [updated] = await this.db
+      .update(giftCards)
+      .set({ deliverOn: input.deliverOn, deliverTime: input.deliverTime })
+      .where(and(mine, eq(giftCards.delivery, 'email'), isNull(giftCards.sentAt), isNull(giftCards.redeemedAt)))
+      .returning({ id: giftCards.id });
+    if (updated) return;
+    const [exists] = await this.db.select({ id: giftCards.id }).from(giftCards).where(mine);
+    if (!exists) throw new NotFoundException();
+    throw new ConflictException('The gift is already sent or redeemed');
   }
 
   async preview(userId: string, code: string): Promise<GiftPreview> {
     return this.toPreview(userId, await this.find(userId, code));
   }
 
+  // Landingssiden fra QR-koden: kun navnene og hilsenen, og om gaven kan
+  // indløses. Forkerte koder tælles pr. IP.
+  async publicPreview(ip: string, code: string): Promise<PublicGift> {
+    const gift = await this.find(`ip:${ip}`, code);
+    return {
+      recipientName: gift.recipientName,
+      fromName: gift.fromName,
+      message: gift.message,
+      state: gift.redeemedBy ? 'redeemed' : isExpired(gift) ? 'expired' : 'open',
+      expiresOn: giftExpiresOn(gift.paidAt),
+      locale: gift.locale,
+    };
+  }
+
   // Idempotent for den, der allerede har indløst den.
   async redeem(userId: string, code: string): Promise<GiftPreview> {
     const gift = await this.find(userId, code);
+    if (!gift.redeemedBy && isExpired(gift)) throw new GoneException('The gift has expired');
     // Kun en ikke-indløst kode opdateres, så to samtidige indløsninger ikke
     // begge vinder.
     const [redeemed] = gift.redeemedBy
@@ -135,15 +213,23 @@ export class GiftsService {
     if (!redeemed || redeemed.redeemedBy !== userId) {
       throw new ConflictException('The gift is already redeemed');
     }
-    return this.toPreview(userId, redeemed);
+    // Workeren takker køberen, men kun første gang. Gaven er indløst nu, så
+    // svaret venter ikke på køen; uden Redis ville det ellers hænge.
+    if (!gift.redeemedBy) {
+      this.queue
+        .add('gift-redeemed', { giftId: gift.id })
+        .catch((error: unknown) => this.logger.error(`Takkemail for gave ${gift.id} kom ikke i kø`, error));
+    }
+    return this.toPreview(userId, redeemed as PaidGift);
   }
 
-  // En ukendt eller ubetalt kode tæller som en forkert kode.
-  private async find(userId: string, code: string) {
+  // En ukendt eller ubetalt kode tæller som en forkert kode. Nøglen er
+  // brugerens id eller `ip:<adresse>`.
+  private async find(key: string, code: string): Promise<PaidGift> {
     const now = Date.now();
-    const miss = this.misses.get(userId);
-    if (miss && now - miss.since > MISS_WINDOW_MS) this.misses.delete(userId);
-    if ((this.misses.get(userId)?.count ?? 0) >= MAX_MISSES) {
+    const miss = this.misses.get(key);
+    if (miss && now - miss.since > MISS_WINDOW_MS) this.misses.delete(key);
+    if ((this.misses.get(key)?.count ?? 0) >= MAX_MISSES) {
       throw new HttpException('Too many attempts', HttpStatus.TOO_MANY_REQUESTS);
     }
     const [gift] = await this.db
@@ -151,22 +237,27 @@ export class GiftsService {
       .from(giftCards)
       .where(and(eq(giftCards.code, code), isNotNull(giftCards.paidAt)));
     if (!gift) {
-      const current = this.misses.get(userId) ?? { count: 0, since: now };
-      this.misses.set(userId, { ...current, count: current.count + 1 });
+      const current = this.misses.get(key) ?? { count: 0, since: now };
+      this.misses.set(key, { ...current, count: current.count + 1 });
       throw new NotFoundException('Unknown gift code');
     }
-    return gift;
+    return gift as PaidGift;
   }
 
-  private toPreview(
-    userId: string,
-    gift: { fromName: string; recipientName: string; message: string | null; redeemedBy: string | null },
-  ): GiftPreview {
+  private toPreview(userId: string, gift: PaidGift): GiftPreview {
+    const redeemed = gift.redeemedBy
+      ? gift.redeemedBy === userId
+        ? 'byYou'
+        : 'byOther'
+      : isExpired(gift)
+        ? 'expired'
+        : 'no';
     return {
       fromName: gift.fromName,
       recipientName: gift.recipientName,
       message: gift.message,
-      redeemed: !gift.redeemedBy ? 'no' : gift.redeemedBy === userId ? 'byYou' : 'byOther',
+      redeemed,
+      expiresOn: giftExpiresOn(gift.paidAt),
     };
   }
 }

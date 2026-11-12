@@ -16,6 +16,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Gave-links, delte bøger, Next-internals og statiske filer håndteres uden sprog-rewrite.
-  matcher: ['/((?!g/|b/|api/|_next/|.*\\..*).*)'],
+  // Gave-links (også /indlos og /redeem), delte bøger, Next-internals og statiske filer håndteres uden sprog-rewrite.
+  matcher: ['/((?!g/|b/|indlos|redeem|api/|_next/|.*\\..*).*)'],
 };

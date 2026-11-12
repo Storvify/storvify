@@ -69,7 +69,14 @@ export function Help() {
               className="collapse collapse-arrow scroll-mt-24 rounded-none border-t border-base-300 last:border-b"
             >
               <summary className="collapse-title px-0 text-[17px] font-bold">{t(`help.faq.${key}.q`)}</summary>
-              <p className="collapse-content sv-muted px-0 text-[17px] leading-relaxed">{t(`help.faq.${key}.a`)}</p>
+              <div className="collapse-content flex flex-col items-start gap-3 px-0">
+                <p className="sv-muted text-[17px] leading-relaxed">{t(`help.faq.${key}.a`)}</p>
+                {key === 'gift' && (
+                  <Link to="/gifts/redeem" className="link text-[17px] font-bold">
+                    {t('help.faq.gift.link')}
+                  </Link>
+                )}
+              </div>
             </details>
           ))}
         </div>

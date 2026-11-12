@@ -32,6 +32,7 @@ import {
   LuPencil,
   LuPlay,
   LuPlus,
+  LuPrinter,
   LuReceipt,
   LuRotateCcw,
   LuSend,
@@ -102,6 +103,7 @@ export const DevicesIcon = lucide(LuMonitorSmartphone);
 export const ComputerIcon = lucide(LuMonitor);
 export const PhoneIcon = lucide(LuSmartphone);
 export const TabletIcon = lucide(LuTablet);
+export const PrinterIcon = lucide(LuPrinter);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {

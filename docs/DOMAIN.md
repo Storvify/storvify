@@ -222,26 +222,46 @@ når der skal laves lyd.
 
 ## Gavekort
 
-Bygget 11. nov. 2026 (#21), kun digitalt.
+Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
+"Storvify - Kundedashboard" (#67-#72).
 
-- **Køb kræver login.** Køberen udfylder modtagerens navn og mail, fra-navn,
-  en valgfri hilsen og en dato (højst et år frem) på `/gifts` og betaler med
-  Stripe Checkout til samme pris som en bog. Webhooken sætter
-  `gift_cards.paid_at`; kun den markerer et gavebevis betalt. Stripe sender
-  kvitteringen.
-- **Levering:** workeren mailer koden og linket til modtageren, når datoen er
-  nået i dansk tid (job hvert 5. minut), på køberens sprog. En gave, der er
-  indløst før datoen, sendes ikke. Køberen kan også printe beviset med
-  QR-kode fra `/gifts/{id}`.
-- **Kode:** 12 tegn uden 0/O og 1/I (60 bit), engangs.
-- **Indløsning** på `my.storvify.com/gift/{code}` (`storvify.dk/g/{code}`
-  viderestiller). Kræver login; en ny bruger kommer tilbage til gaven efter
-  konto og profil. Højst 10 forkerte koder pr. bruger i timen.
+- **Køb kræver login** og sker i fire trin på `/gifts/new`: modtagerens navn,
+  hilsen (højst 80 tegn, valgfri) og fra-navn, levering og betaling. Køberen
+  betaler med Stripe Checkout til samme pris som en bog og lander på
+  kvitteringen `/gifts/{id}?paid=1`. Webhooken sætter `gift_cards.paid_at`;
+  kun den markerer et gavebevis betalt. Stripe sender kvitteringen.
+- **Levering** (`gift_cards.delivery`): `email` eller `print`.
+  - `email`: workeren mailer gavekortet (HTML og tekst) til modtageren, når
+    datoen (højst et år frem) og klokkeslættet (`deliver_time`, standard
+    8.00) er nået i dansk tid, på køberens sprog. Job hvert 5. minut, så
+    mailen går senest 5 minutter efter. En gave, der er indløst før datoen,
+    sendes ikke. Har køberen bedt om det (`copy_to_buyer`), får køberen en
+    kopi på sin login-mail.
+  - Køberen kan flytte dato og klokkeslæt på gavens side, så længe gaven er
+    planlagt (hverken sendt eller indløst); ellers svarer api'en 409. Samme
+    grænser som ved køb. Er tidspunktet passeret, sendes den ved næste runde.
+  - `print`: sendes aldrig og har ingen modtagermail. Køberen giver den selv.
+  - Alle gaver har et A5-gavebevis med for- og bagside på
+    `/gifts/{id}/print`, som browseren gemmer som PDF.
+- **Status** i appen: `scheduled` (Planlagt), `sent` (Aktiv; en print-gave er
+  aktiv, så snart den er betalt), `redeemed` (Indløst) og `expired` (Udløbet).
+- **Gyldighed:** 3 år fra købsdagen (dansk dato), regnet ud fra `paid_at`.
+  En udløbet gave kan ikke indløses (410).
+- **Kode:** 12 tegn uden 0/O og 1/I (60 bit), engangs. Vises som
+  `XXXX-XXXX-XXXX`; små bogstaver, mellemrum og bindestreger ignoreres.
+- **Indløsning** på `my.storvify.com/gift/{code}` (QR-koden og mailen peger
+  hertil; `storvify.dk/g/{code}` viderestiller). Koden kan også skrives på
+  `/gifts/redeem` (`storvify.com/indlos` og `/redeem` viderestiller).
+  Siden viser gaven uden login (navne og hilsen); indløsningen kræver login,
+  og en ny bruger kommer tilbage til gaven efter konto og profil. Højst 10
+  forkerte koder i timen pr. bruger, og pr. IP uden login.
+- **Tak:** første gang en gave indløses, mailer workeren køberen, at gaven er
+  indløst.
 - **Modtageren laver sin egen bog:** den indløste gave gør modtagerens næste
   nye bog betalt (`gift_cards.book_id`), og modtageren er dens skaber. Bogen
   er klar, så snart oplæsningen er valgt, uden smagsprøve og betaling.
-- **Ikke bygget:** PDF, NFC-kort, og at køberen eller familien får adgang til
-  modtagerens bog (role recipient i `book_access`).
+- **Ikke bygget:** PDF på mail, NFC-kort, og at køberen eller familien får
+  adgang til modtagerens bog (role recipient i `book_access`).
 
 ## Delte bøger
 
@@ -287,7 +307,7 @@ oprettes med den feature, der bruger dem.
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |
 | `book_assets` | fotos, omslag, PDF i Storage |
 | `orders` | stripe_session_id, antal bøger, beløb |
-| `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, from_name, message, deliver_on, sent_at, redeemed_by, redeemed_at, book_id |
+| `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, from_name, message, deliver_on, deliver_time, sent_at, redeemed_by, redeemed_at, book_id |
 | `book_access` | book_id, user_id, role (creator / recipient), archived_at |
 | `subscriptions` | user_id, stripe_id, plan (monthly / yearly), status, period_end |
 

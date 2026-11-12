@@ -10,6 +10,8 @@ interface Mail {
   to: string;
   subject: string;
   text: string;
+  // Valgfri HTML-udgave; tekstudgaven sendes altid med.
+  html?: string;
 }
 
 /**
@@ -26,6 +28,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
         to: [{ email: mail.to }],
         subject: mail.subject,
         textContent: mail.text,
+        ...(mail.html && { htmlContent: mail.html }),
       }),
     });
     if (!response.ok) {

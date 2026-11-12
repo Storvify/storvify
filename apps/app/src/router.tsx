@@ -4,7 +4,10 @@ import { BookPage } from './pages/book/book-page';
 import { Case } from './pages/support/case';
 import { Contact } from './pages/support/contact';
 import { Feedback } from './pages/support/feedback';
-import { GiftCertificate } from './pages/gifts/gift-certificate';
+import { GiftBuy } from './pages/gifts/gift-buy';
+import { GiftCode } from './pages/gifts/gift-code';
+import { GiftDetail } from './pages/gifts/gift-detail';
+import { GiftPrint } from './pages/gifts/gift-print';
 import { GiftRedeem } from './pages/gifts/gift-redeem';
 import { Gifts } from './pages/gifts/gifts';
 import { Help } from './pages/support/help';
@@ -34,12 +37,13 @@ const routes: RouteObject[] = [
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
+  { path: '/gifts/redeem', element: <GiftCode /> },
   { path: '/welcome', element: <Welcome /> },
   {
     element: <RequireProfile />,
     children: [
       { path: '/books/create', element: <BookSetupFlow /> },
-      { path: '/gifts/:id', element: <GiftCertificate /> },
+      { path: '/gifts/:id/print', element: <GiftPrint /> },
       { path: '/books/:id', element: <BookEntry /> },
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },
@@ -63,6 +67,8 @@ const routes: RouteObject[] = [
             children: [
               { index: true, element: <Library /> },
               { path: '/gifts', element: <Gifts /> },
+              { path: '/gifts/new', element: <GiftBuy /> },
+              { path: '/gifts/:id', element: <GiftDetail /> },
               { path: '/help', element: <Help /> },
               { path: '/help/cases/:number', element: <Case /> },
               { path: '/contact', element: <Contact /> },
