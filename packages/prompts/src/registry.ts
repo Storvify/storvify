@@ -13,7 +13,7 @@ import {
   paragraphReviseEnV1,
 } from './book-review';
 import { bookBriefDaV1, bookBriefEnV1, chapterWriterDaV2, chapterWriterEnV2 } from './book-writing';
-import { outlineDaV1, outlineEnV1 } from './outline';
+import { outlineDaV1, outlineDaV2, outlineEnV1, outlineEnV2 } from './outline';
 import { storyBibleDaV1, storyBibleDaV2, storyBibleEnV1, storyBibleEnV2 } from './story-bible';
 import { freeV1 } from './templates/free';
 import { legacyV1 } from './templates/legacy';
@@ -31,6 +31,8 @@ const prompts: PromptDefinition<any>[] = [
   storyBibleEnV2,
   outlineDaV1,
   outlineEnV1,
+  outlineDaV2,
+  outlineEnV2,
   bookBriefDaV1,
   bookBriefEnV1,
   chapterWriterDaV2,
@@ -84,14 +86,15 @@ export function getLatestTemplate(id: string) {
 }
 
 /**
- * Bogens emner i katalogets rækkefølge. Kan emnerne vælges (`choice`), er det
- * de valgte fra opsætningen, eller de foreslåede, før der er valgt. Ellers er
- * det skabelonens faste emner.
+ * Bogens emner i bogens rækkefølge. Kan emnerne vælges (`choice`), er det de
+ * valgte fra opsætningen i brugerens rækkefølge, eller de foreslåede, før der
+ * er valgt. Ellers er det skabelonens faste emner.
  */
 export function bookTopics(template: BookTemplate, chosen?: readonly string[]): TemplateTopic[] {
   if (!template.choice) return template.chapters;
-  const keys = chosen ?? template.choice.suggested;
-  return template.chapters.filter((topic) => keys.includes(topic.key));
+  const { suggested } = template.choice;
+  if (!chosen) return template.chapters.filter((topic) => suggested.includes(topic.key));
+  return chosen.flatMap((key) => template.chapters.find((topic) => topic.key === key) ?? []);
 }
 
 /** Et emne eller en formulering passer til livsfasen. Uden `stages`: alle. */

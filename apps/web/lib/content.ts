@@ -38,8 +38,7 @@ export const content = {
       bookTitle: 'Det, jeg vil give videre',
     },
     how: {
-      eyebrow: 'Sådan virker det',
-      heading: 'Fortæl\u00a0· Saml\u00a0· Del videre',
+      heading: 'Sådan virker det',
       lead: 'Du behøver ikke skrive et eneste ord. Du fortæller, og vi gør resten.',
       steps: [
         {
@@ -288,8 +287,7 @@ export const content = {
       bookTitle: 'What I want to pass on',
     },
     how: {
-      eyebrow: 'How it works',
-      heading: 'Tell\u00a0· Gather\u00a0· Pass on',
+      heading: 'How it works',
       lead: "You don't have to write a single word. You talk, and we do the rest.",
       steps: [
         {

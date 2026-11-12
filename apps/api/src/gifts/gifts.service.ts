@@ -81,7 +81,7 @@ export class GiftsService {
     };
   }
 
-  async checkout(userId: string, input: CreateGift): Promise<Checkout> {
+  async checkout(userId: string, input: CreateGift, appUrl: string): Promise<Checkout> {
     const today = giftToday();
     if (input.deliverOn < today || input.deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)) {
       throw new BadRequestException('The delivery date is out of range');
@@ -96,8 +96,8 @@ export class GiftsService {
     const session = await this.stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: [{ price: ENV.STRIPE_PRICE_ID, quantity: 1 }],
-      success_url: `${ENV.APP_URL}/gifts?paid=1`,
-      cancel_url: `${ENV.APP_URL}/gifts`,
+      success_url: `${appUrl}/gifts?paid=1`,
+      cancel_url: `${appUrl}/gifts`,
       locale: profile.locale,
       metadata: { kind: 'gift', userId },
     });

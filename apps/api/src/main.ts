@@ -9,6 +9,7 @@ import {
 } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 import { AppModule } from './app.module';
+import { isDev } from './common/app-url';
 
 async function bootstrap() {
   // rawBody: Stripe-webhooken tjekker signaturen over den rå body.
@@ -20,7 +21,6 @@ async function bootstrap() {
   // skifte, mens api'en kører. Derfor tillades enhver lokal host på appenes
   // porte. Api'en kører kun på http i dev; i prod er alt https, og kun listen
   // gælder.
-  const dev = new URL(ENV.API_URL).protocol === 'http:';
   const ports = new Set(origins.map((origin) => new URL(origin).port));
   app.enableCors({
     origin: (origin, callback) => {
@@ -28,7 +28,7 @@ async function bootstrap() {
       const allowed =
         !url ||
         origins.includes(url.origin) ||
-        (dev && isLocalDevHost(url.hostname) && ports.has(url.port));
+        (isDev && isLocalDevHost(url.hostname) && ports.has(url.port));
       callback(null, allowed);
     },
     credentials: true,

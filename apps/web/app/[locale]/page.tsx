@@ -14,8 +14,8 @@ import {
 import { MobileNav } from '@/components/mobile-nav';
 import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
-import { appUrl } from '@/lib/app-url';
-import { content, giftSlug, siteUrl } from '@/lib/content';
+import { appUrl, siteUrls } from '@/lib/app-url';
+import { content, giftSlug } from '@/lib/content';
 import Image from 'next/image';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
@@ -55,8 +55,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const t = content[locale];
   const otherLocale = locale === 'da' ? 'en' : 'da';
   const app = await appUrl();
+  const site = await siteUrls();
   const signupHref = `${app}/signup?lang=${locale}`;
-  const giftPageHref = `${siteUrl[locale]}/${giftSlug[locale]}`;
+  const giftPageHref = `${site[locale]}/${giftSlug[locale]}`;
   const navLinks = [
     { href: '#how', label: t.nav.how },
     { href: '#listen', label: t.nav.listen },
@@ -242,7 +243,6 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           className={`${container} flex flex-col gap-8 pt-16 pb-12 sm:gap-10 sm:pt-24 sm:pb-18`}
         >
           <div className="flex max-w-2xl flex-col gap-3">
-            <span className="sv-eyebrow sv-muted">{t.how.eyebrow}</span>
             <h2 className={h2}>{t.how.heading}</h2>
             <p className="sv-muted">{t.how.lead}</p>
           </div>
@@ -503,7 +503,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </div>
         <SiteFooterBar
           locale={locale}
-          otherLocaleHref={siteUrl[otherLocale]}
+          otherLocaleHref={site[otherLocale]}
           className="border-t border-primary-content/15"
         />
       </footer>

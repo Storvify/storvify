@@ -6,15 +6,19 @@ import {
   useUpdateAnswer,
 } from '@storvify/api-client';
 import {
+  BOOK_ENOUGH_SHARE,
+  bookFill,
   countWords,
+  enoughForBook,
   TOPIC_ENOUGH_MINUTES,
   topicMinutes,
+  WORDS_PER_MINUTE,
   type Book, type BookAnswers, type BookStory } from '@storvify/shared';
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FLOW_BUTTON, FlowBackBar, FlowFooter, STORY_WIDTH } from '../../components/book/flow';
-import { CheckIcon, ChevronRightIcon, KeyboardIcon, LockIcon, MicIcon, PencilIcon } from '../../components/icons';
+import { CheckIcon, ChevronRightIcon, InfoIcon, KeyboardIcon, LockIcon, MicIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
 import { topicQuestion } from '../../lib/question';
@@ -44,6 +48,12 @@ export function Answers() {
   const filled = topics.map((topic) => topic.answers.some(hasContent));
   const told = filled.filter(Boolean).length;
   const allTold = topics.length > 0 && told === topics.length;
+  // Bjælken viser, hvor fuld bogen er, med et mærke ved "nok til en bog". Samme
+  // regel som api'en, før bogen kan samles (enoughForBook).
+  const perTopic = topics.map((topic) => topicMinutes(topic.answers));
+  const percent = Math.round(bookFill(perTopic) * 100);
+  const enough = enoughForBook(perTopic.map((m, i) => ({ told: filled[i]!, minutes: m })));
+  const gatherTip = t(enough ? 'answers.gatherNote' : allTold ? 'answers.gatherMore' : 'answers.gatherLocked');
   const next = topics.find((_, i) => !filled[i]);
   const all = topics.flatMap((topic) => topic.answers);
   const words = all.reduce((sum, answer) => sum + countWords(answer.text ?? ''), 0);
@@ -86,19 +96,31 @@ export function Answers() {
 
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
             <section className="rounded-3xl bg-primary p-7 text-primary-content">
-              <h2 className="text-[13px] font-medium uppercase tracking-[0.12em] opacity-80">
-                {t('answers.book')}
-              </h2>
-              <p className="mt-2.5 text-2xl font-bold">
-                {t('answers.progress', { done: told, total: topics.length })}
-              </p>
-              <progress
-                className="progress mt-3.5 h-2 w-full bg-primary-content/20 text-primary-content"
-                value={told}
-                max={Math.max(topics.length, 1)}
-                aria-label={t('answers.progress', { done: told, total: topics.length })}
-              />
-              <dl className="mt-5 grid grid-cols-2 gap-3">
+              {/* Tippet ved ikonet siger, hvad der skal til, før bogen kan samles.
+                  Ikonet står i kortets højre kant, så tippet har kortets bredde. */}
+              <div className="-my-1.5 flex items-center justify-between gap-3">
+                <h2 className="text-[13px] font-medium uppercase tracking-[0.12em] opacity-80">
+                  {t('answers.book')}
+                </h2>
+                {editable && (
+                  <button
+                    type="button"
+                    aria-label={gatherTip}
+                    data-tip={gatherTip}
+                    className="tooltip tooltip-left min-[1440px]:tooltip-top -mr-1.5 flex size-8 [--tt-bg:var(--color-base-200)] before:text-base-content items-center justify-center rounded-full opacity-80 before:w-64 before:max-w-none before:rounded-xl before:px-4 before:py-3 before:text-left before:text-sm before:leading-snug before:whitespace-normal hover:opacity-100 focus-visible:opacity-100"
+                  >
+                    <InfoIcon className="size-5" />
+                  </button>
+                )}
+              </div>
+              <BookFill bookId={book.id} percent={percent} />
+              <dl className="mt-5 grid grid-cols-3 gap-3">
+                <div>
+                  <dt className="text-sm opacity-80">{t('answers.statTopics')}</dt>
+                  <dd className="mt-0.5 text-[22px] font-bold">
+                    {t('answers.topicsValue', { done: told, total: topics.length })}
+                  </dd>
+                </div>
                 <div>
                   <dt className="text-sm opacity-80">{t('answers.statWords')}</dt>
                   <dd className="mt-0.5 text-[22px] font-bold">{words.toLocaleString(locale)}</dd>
@@ -116,13 +138,10 @@ export function Answers() {
                     <StartFactsButton
                       id={id}
                       label="answers.gather"
-                      disabled={!allTold}
+                      disabled={!enough}
                       className="btn btn-lg w-full rounded-full border-0 bg-base-100 text-lg font-medium text-base-content hover:bg-base-200 disabled:bg-primary-content/20 disabled:text-primary-content/60"
                     />
                   </div>
-                  <p className="mt-3 text-[15px] leading-normal opacity-80">
-                    {t(allTold ? 'answers.gatherNote' : 'answers.gatherLocked')}
-                  </p>
                 </>
               )}
             </section>
@@ -148,6 +167,74 @@ export function Answers() {
       </main>
     </div>
   );
+}
+
+// Den procent, bjælken sidst viste pr. bog i denne fane. Kommer man tilbage
+// efter at have fortalt mere, glider bjælken og tallet op derfra.
+const lastFill = new Map<string, number>();
+
+// Procenten og bjælken med mærket ved "nok til en bog". Som en download, der
+// kan bruges før den er færdig: resten gør bogen rigere. Tallet tælles op, og
+// bjælken følger det samme tal, så de bevæger sig sammen.
+function BookFill({ bookId, percent }: { bookId: string; percent: number }) {
+  const { t } = useI18n();
+  const shown = useCountUp(lastFill.get(bookId) ?? percent, percent);
+  useEffect(() => {
+    lastFill.set(bookId, percent);
+  }, [bookId, percent]);
+  return (
+    <>
+      <p className="mt-2.5 text-2xl font-bold tabular-nums">{t('answers.fill', { percent: shown })}</p>
+      <div className="relative mt-3.5 pb-7">
+        <div
+          role="progressbar"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={t('answers.fillLabel', { percent, mark: BOOK_ENOUGH_SHARE * 100 })}
+          className="h-2 w-full overflow-hidden rounded-full bg-primary-content/20"
+        >
+          <div className="h-full rounded-full bg-primary-content" style={{ width: `${shown}%` }} />
+        </div>
+        <span
+          aria-hidden
+          style={{ left: `${BOOK_ENOUGH_SHARE * 100}%` }}
+          className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
+        >
+          <span className="-mt-1 h-4 w-[3px] rounded-full bg-primary-content ring-2 ring-primary" />
+          <span className="mt-1 text-xs whitespace-nowrap opacity-80">{t('answers.mark')}</span>
+        </span>
+      </div>
+    </>
+  );
+}
+
+// Et tal, der tælles op (eller ned) fra `from` til `to` med en blød
+// opbremsning. Ændres `to` undervejs, fortsætter det fra det viste tal. Uden
+// bevægelse (prefers-reduced-motion) står det bare på `to`.
+function useCountUp(from: number, to: number, duration = 1100): number {
+  const [value, setValue] = useState(from);
+  const current = useRef(from);
+  useEffect(() => {
+    const start = current.current;
+    if (start === to || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      current.current = to;
+      setValue(to);
+      return;
+    }
+    const began = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - began) / duration);
+      const next = Math.round(start + (to - start) * (1 - (1 - p) ** 3));
+      current.current = next;
+      setValue(next);
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [to, duration]);
+  return value;
 }
 
 // Et svar med indhold: tekst, eller et lydsvar, der stadig skrives ned.
@@ -235,7 +322,11 @@ function TopicRow({
             </div>
             {/* Ringen står ved knappen: hvor meget der mangler, og hvor man fortsætter. */}
             <div className="flex shrink-0 items-center gap-3">
-              <TopicRing n={n} minutes={topicMinutes(topic.answers)} />
+              <TopicRing
+                n={n}
+                minutes={topicMinutes(topic.answers)}
+                written={topic.answers.every((answer) => answer.kind === 'text')}
+              />
               <span className={`${CARD_PILL} max-sm:flex-1`}>
                 {t(editable ? 'answers.open' : 'answers.view')}
                 <ChevronRightIcon className="size-4" />
@@ -258,19 +349,25 @@ const RING = 2 * Math.PI * 12;
 // En ring, der fyldes efter, hvor meget der er fortalt under emnet, op til
 // TOPIC_ENOUGH_MINUTES. Er der nok, er den fyldt ud med et flueben. Ringen er
 // kun vejledende og låser ikke noget. Nummeret står kun i skærmlæserens tekst.
-function TopicRing({ n, minutes }: { n: number; minutes: number }) {
+// Er alle svar under emnet skrevet, tælles i ord i stedet for minutter.
+function TopicRing({ n, minutes, written }: { n: number; minutes: number; written: boolean }) {
   const { t } = useI18n();
   const share = Math.min(1, minutes / TOPIC_ENOUGH_MINUTES);
   const enough = share >= 1;
-  const label = t(enough ? 'answers.ringEnough' : 'answers.ring', {
-    n,
-    minutes: Math.round(minutes),
-    goal: TOPIC_ENOUGH_MINUTES,
-  });
-  // Tipboksen siger, hvor meget der mangler, i minutter, fordi man fortæller
-  // med stemmen. Hele minutter, og aldrig "0 min" før ringen er fyldt.
-  const left = Math.max(1, Math.ceil(TOPIC_ENOUGH_MINUTES - minutes));
-  const tip = t(enough ? 'answers.ringTipEnough' : 'answers.ringTip', { left });
+  const words = Math.round(minutes * WORDS_PER_MINUTE);
+  const goalWords = TOPIC_ENOUGH_MINUTES * WORDS_PER_MINUTE;
+  const label = enough
+    ? t('answers.ringEnough', { n })
+    : written
+      ? t('answers.ringWords', { n, words, goal: goalWords })
+      : t('answers.ring', { n, minutes: Math.round(minutes), goal: TOPIC_ENOUGH_MINUTES });
+  // Tipboksen siger, hvor meget der mangler: i minutter, når der er talt, og i
+  // ord, når alt er skrevet. Aldrig "0" før ringen er fyldt.
+  const tip = enough
+    ? t('answers.ringTipEnough')
+    : written
+      ? t('answers.ringTipWords', { left: Math.max(1, goalWords - words) })
+      : t('answers.ringTip', { left: Math.max(1, Math.ceil(TOPIC_ENOUGH_MINUTES - minutes)) });
   return (
     <span
       role="img"

@@ -145,10 +145,10 @@ export class SampleService {
 
   // Stripe Checkout for bogen. Ordren gemmes med sessionens id, så webhooken
   // kan finde den.
-  async checkout(userId: string, bookId: string): Promise<Checkout> {
+  async checkout(userId: string, bookId: string, appUrl: string): Promise<Checkout> {
     const { book, paid } = await this.sampleBook(userId, bookId);
     if (paid) throw new ConflictException('The book is already paid');
-    const back = `${ENV.APP_URL}/books/${bookId}/sample`;
+    const back = `${appUrl}/books/${bookId}/sample`;
     const session = await this.stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: [{ price: ENV.STRIPE_PRICE_ID, quantity: 1 }],

@@ -17,7 +17,7 @@ const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
 });
 
 /** Det, brugeren skal gøre nu: tjekke fakta, vælge form eller læse bogen. */
-export type BookMail = 'facts' | 'outline' | 'written';
+export type BookMail = 'facts' | 'written';
 
 /**
  * Mail til bogens skaber på brugerens sprog (docs/BOOK_PIPELINE.md, "Næste

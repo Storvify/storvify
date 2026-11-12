@@ -157,14 +157,25 @@ describe('bogens emner', () => {
     expect(await suggested()).toContain('parenthood');
   });
 
-  it('bogen har de valgte emner i katalogets rækkefølge, inden for grænserne', async () => {
+  it('bogen har de valgte emner i brugerens rækkefølge, inden for grænserne', async () => {
     const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
     await expect(service.saveSetupStep(OWNER_ID, id, custom(['love', 'core']))).rejects.toThrow();
 
     const book = await service.saveSetupStep(OWNER_ID, id, custom(['today', 'love', 'core']));
     expect(book.setupStep).toBeNull();
-    expect(await keys(id)).toEqual(['core', 'love', 'today']);
+    expect(await keys(id)).toEqual(['today', 'love', 'core']);
     expect(book.topics.total).toBe(3);
+  });
+
+  it('"Hjælp mig på vej" beholder forslagene i den rækkefølge, brugeren lagde dem', async () => {
+    await born('1970-01-01');
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    const order = [...(await service.getTopics(OWNER_ID, id)).order].reverse();
+    await service.saveSetupStep(OWNER_ID, id, {
+      step: 'topics',
+      answers: { mode: 'suggested', topics: order },
+    });
+    expect(await keys(id)).toEqual(order);
   });
 
   it('et emne med svar kan ikke fravælges, et uden svar kan', async () => {

@@ -3,7 +3,8 @@ import Image from 'next/image';
 import { headers } from 'next/headers';
 import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
-import { content, giftSlug, siteUrl } from '@/lib/content';
+import { siteUrls } from '@/lib/app-url';
+import { content, giftSlug } from '@/lib/content';
 import { localeFromHost } from '@/lib/host-locale';
 import logo from '../assets/logo.png';
 
@@ -24,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NotFound() {
   const l = await locale();
   const t = content[l];
+  const site = await siteUrls();
   const otherLocale = l === 'da' ? 'en' : 'da';
 
   return (
@@ -34,7 +36,7 @@ export default async function NotFound() {
           className="pointer-events-none absolute -top-40 -right-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(255,102,94,0.16),transparent_65%)]"
         />
         <div className={`${container} relative w-full py-6`}>
-          <a href={siteUrl[l]} aria-label={t.home} className="inline-flex">
+          <a href={site[l]} aria-label={t.home} className="inline-flex">
             <Image src={logo} alt="" priority className="h-9 w-auto sm:h-10" />
           </a>
         </div>
@@ -48,11 +50,11 @@ export default async function NotFound() {
           </h1>
           <p className="sv-muted max-w-xl text-lg sm:text-xl">{t.notFound.lead}</p>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <a href={siteUrl[l]} className="btn btn-primary btn-lg h-14 px-8 font-bold">
+            <a href={site[l]} className="btn btn-primary btn-lg h-14 px-8 font-bold">
               {t.notFound.home}
             </a>
             <a
-              href={`${siteUrl[l]}/${giftSlug[l]}`}
+              href={`${site[l]}/${giftSlug[l]}`}
               className="btn btn-ghost btn-lg h-14 border-base-content/25 px-7 font-medium hover:border-base-content hover:bg-base-content/5"
             >
               {t.notFound.gift}
@@ -91,7 +93,7 @@ export default async function NotFound() {
 
       <footer className="relative bg-primary pt-24 text-primary-content sm:pt-36">
         <WaveEdge position="top" />
-        <SiteFooterBar locale={l} otherLocaleHref={siteUrl[otherLocale]} />
+        <SiteFooterBar locale={l} otherLocaleHref={site[otherLocale]} />
       </footer>
     </div>
   );

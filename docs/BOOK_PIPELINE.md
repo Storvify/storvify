@@ -43,7 +43,7 @@ leverer dømmekraften.
 | --- | --- | --- | --- |
 | 1. Indsamling | Spørgsmål, svar på lyd, transskription | Jev + Haiku + Scribe | api |
 | 2. Fakta | Story bible med kilder, brugeren godkender | Opus + Jev + bruger | worker |
-| 3. Disposition | 2-3 forslag, brugeren vælger | Opus + kode + bruger | worker |
+| 3. Disposition | Ét forslag i brugerens emnerækkefølge | Opus + kode | worker |
 | 4. Skrivning | Kapitel for kapitel med kildehenvisninger | Opus | worker |
 | 5. Kontrol | Faktatjek pr. påstand, ret kun det der fejler | Jev + Opus | worker |
 | 6. Sammenhæng og lås | Hele bogen læses igennem og låses før lyd | Opus | worker |
@@ -270,7 +270,7 @@ pipelinen den samme som for guidede bøger, så den bygges én gang.
 | 1. Indsamling | Emner fra skabelonen, dækningskort | Minder uden emne, færdig ved 45 min (`FREE_TALK_MINIMUM_MINUTES`) |
 | 1b. Luk hullerne | Ikke nødvendig | Nyt trin, se nedenfor |
 | 2. Fakta | Over alle svar | Over alle minder. Samme story bible |
-| 3. Disposition | Skabelonens emner er rammen | Ingen ramme: Opus foreslår 2-3 dispositioner ud fra story bible alene (kronologisk, tematisk, vendepunkt) |
+| 3. Disposition | Brugerens emner i brugerens rækkefølge er rammen | Ingen ramme: Opus vælger den bedste opbygning ud fra story bible alene (kronologisk, tematisk, vendepunkt) |
 | 4-6 | Ens | Ens |
 
 **1b. Luk hullerne.** Når minimum er nået, og før fase 2:
@@ -292,8 +292,11 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
 
 **Bygget (første version):**
 
-- **Start:** `POST /books/:id/facts`, når der er fortalt nok: alle emner i en
-  guidet bog, 45 minutter i Fortæl frit, og alle lydsvar er transskriberet.
+- **Start:** `POST /books/:id/facts`, når der er fortalt nok: i en guidet bog
+  har alle emner et svar, og bogen er mindst 70 % fuld (`enoughForBook`,
+  `BOOK_ENOUGH_SHARE`). En fuld bog har 5 minutter under hvert emne
+  (`TOPIC_ENOUGH_MINUTES`), og hvert emne tæller højst med de 5. I Fortæl frit
+  45 minutter. Alle lydsvar skal være transskriberet.
   Knappen "Gør klar til bogen" står i storyflowet og på minder-siden.
 - **Udtræk:** jobbet `facts` i workeren (`apps/worker/src/facts`). Alle svar
   og minder får korte mærker ([S1], [S2] …), og Opus (`claude-opus-5-5`,
@@ -348,27 +351,33 @@ med TypeSafe skal være på plads, før rigtige brugeres svar sendes til Jev.
   `drafting`, og jobbet `outline` lægges i køen. Fejler det, kan brugeren
   starte igen (`POST /books/:id/outline`).
 - **Forslag:** Opus får de godkendte fakta som [F1], [F2] … og, i en guidet
-  bog, skabelonens emner som ramme. Fortæl frit har ingen ramme. Svaret er
-  2-3 forslag (`chronological`, `thematic`, `turning_point`) med kapitler,
-  der lister deres fakta. Prompten er `outline` v1.
+  bog, bogens emner i brugerens rækkefølge som ramme (lagt i opsætningen).
+  Fortæl frit har ingen ramme. Svaret er ét forslag: Opus vælger den form, der
+  passer bedst (`chronological`, `thematic` eller `turning_point`), og følger
+  emnernes rækkefølge med ét kapitel pr. emne. Prompten er `outline` v2 (v1
+  bad om 2-3 forslag, som brugeren valgte imellem).
 - **Dækning:** koden tjekker, at hver begivenhed og hvert citat har et
   kapitel i hvert forslag (`unplacedFacts`). Mangler noget, bedes Opus én
   gang om at placere det i samme samtale. Personer, steder og tidspunkter
   kræves ikke.
-- **Valg:** `/books/:id/outline` viser forslagene som kort. Brugeren vælger
-  (`POST /books/:id/outline/choose`), og bogens trin bliver `writing`.
+- **Valg:** ingen. Workeren gemmer forslaget som valgt (`chosen = 0`) og
+  starter skrivningen selv (samme `book_writings` og job som `startWriting` i
+  api'en), så bogens trin bliver `writing`. `/books/:id/outline` er kun en
+  venteside. Bøger fra v1, der står i `choosing`, kan stadig vælge med
+  `POST /books/:id/outline/choose`. Der sendes ingen mail ved dispositionen.
 - **Data:** `book_outlines` (én pr. bog: status, forslag som jsonb, valget,
   prompt-version, fejl), migration 0015. RLS uden policies.
 - **Pris:** logges i `ai_usage` som trin `outline`, ét kald pr. forsøg.
 
 **Planen:**
 
-1. Opus laver 2-3 dispositioner (kronologisk, tematisk, vendepunkt som ramme).
-   Hvert kapitel lister de fakta-id'er, det skal bruge.
+1. Opus laver én disposition og vælger selv formen (kronologisk, tematisk,
+   vendepunkt). Hvert kapitel lister de fakta-id'er, det skal bruge.
 2. Koden tjekker dækning: kommer de vigtige fakta og alle citater med et sted?
    Mangler noget, bedes Opus placere dem.
-3. Brugeren vælger. Fortællebue og "passer til modtageren" er smag, og det er
-   brugerens bog. Jev scorer ikke helheden.
+3. Brugeren vælger ikke formen. Det er stadig brugerens bog: de vælger emnerne
+   og lægger dem i den rækkefølge, bogen skal følge (besluttet 12. nov. 2026).
+   Jev scorer ikke helheden.
 
 ## 4-6. Bogen bliver skrevet (plan v2)
 

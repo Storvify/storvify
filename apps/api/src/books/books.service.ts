@@ -45,6 +45,7 @@ import {
   resolveFlow,
   storyMethod,
   memoryMinutes,
+  enoughForBook,
   FREE_TALK_MINIMUM_MINUTES,
   lifeStage,
   PROMPT_UNANSWERED_DAYS,
@@ -273,6 +274,36 @@ export class BooksService {
     return byBook;
   }
 
+  /**
+   * Fortalte minutter pr. emne i en guidet bog, talt som minder. Samme svar
+   * tæller som i answerRows: tekst med indhold, eller lyd, der skrives ned.
+   */
+  private async topicMinutes(bookId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({
+        topicKey: interviewMessages.topicKey,
+        content: interviewMessages.content,
+        durationMs: interviewMessages.audioDurationMs,
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(
+        and(
+          eq(interviewSessions.bookId, bookId),
+          isNotNull(interviewMessages.topicKey),
+          or(
+            and(isNull(interviewMessages.content), isNull(interviewMessages.audioDeletedAt)),
+            ne(sql`btrim(${interviewMessages.content})`, ''),
+          ),
+        ),
+      );
+    const minutes = new Map<string, number>();
+    for (const row of rows) {
+      minutes.set(row.topicKey!, (minutes.get(row.topicKey!) ?? 0) + memoryMinutes(row));
+    }
+    return minutes;
+  }
+
   // Minderne (svar uden emne) i Fortæl frit-bøger, nyeste først.
   private memoryRows(bookIds: string[]) {
     return this.db
@@ -495,6 +526,7 @@ export class BooksService {
       .from(bookPromptChoices)
       .where(eq(bookPromptChoices.bookId, id));
     const list = bookTopics(template, await this.chosenTopics(id));
+    const minutes = await this.topicMinutes(id);
     const editable = template.choice !== undefined && answersEditable(book);
     const topics: BookStory['topics'] = [];
     for (const topic of list) {
@@ -533,6 +565,12 @@ export class BooksService {
     return {
       topics,
       answerCount: [...answers.values()].reduce((sum, n) => sum + n, 0),
+      enough: enoughForBook(
+        topics.map((topic) => ({
+          told: topic.status === 'done',
+          minutes: minutes.get(topic.key) ?? 0,
+        })),
+      ),
       editable,
     };
   }
@@ -563,6 +601,7 @@ export class BooksService {
       min: template.choice.min,
       max: template.choice.max,
       editable: book.setupStep === 'topics' || answersEditable(book),
+      order: [...selected],
       topics: template.chapters
         .filter((topic) => fitsStage(topic, stage) || answered.has(topic.key))
         .map((topic) => ({
@@ -585,9 +624,9 @@ export class BooksService {
   }
 
   /**
-   * Tjekker et emnevalg mod skabelonen og giver nøglerne i katalogets
-   * rækkefølge. Et emne med svar må ikke fravælges, og det må blive, selvom det
-   * ikke længere passer til livsfasen.
+   * Tjekker et emnevalg mod skabelonen og giver nøglerne i brugerens
+   * rækkefølge, som bliver bogens. Et emne med svar må ikke fravælges, og det
+   * må blive, selvom det ikke længere passer til livsfasen.
    */
   private checkTopics(
     template: BookTemplate,
@@ -597,6 +636,7 @@ export class BooksService {
   ): string[] {
     if (!template.choice) throw new BadRequestException('The book has no topics to choose');
     const wanted = new Set(keys);
+    if (wanted.size !== keys.length) throw new BadRequestException('A topic is chosen twice');
     const known = template.chapters.filter(
       (topic) => wanted.has(topic.key) && (fitsStage(topic, stage) || answered.has(topic.key)),
     );
@@ -608,7 +648,7 @@ export class BooksService {
     if (known.length < min || known.length > max) {
       throw new BadRequestException(`Choose between ${min} and ${max} topics`);
     }
-    return known.map((topic) => topic.key);
+    return [...keys];
   }
 
   // De emner i bogen, der har svar.
@@ -771,6 +811,7 @@ export class BooksService {
     }
     let answers: SetupAnswers[SetupStep] = input.answers;
     // "Hjælp mig på vej" vælger emnerne her, så forslaget kun står ét sted.
+    // Rækkefølgen er brugerens, når de har lagt forslagene i en anden orden.
     if (input.step === 'topics') {
       const template = getTemplate(book.templateId, book.templateVersion);
       if (!template.choice) throw new BadRequestException('The book has no topics to choose');
@@ -779,7 +820,7 @@ export class BooksService {
         mode: input.answers.mode,
         topics:
           input.answers.mode === 'suggested'
-            ? suggestedTopics(template, stage)
+            ? inOrder(suggestedTopics(template, stage), input.answers.topics)
             : this.checkTopics(template, stage, input.answers.topics, new Set()),
       };
     }
@@ -868,4 +909,13 @@ export class BooksService {
     if (outline?.status !== 'chosen') throw new ConflictException('No outline is chosen');
     await this.startWriting(id);
   }
+}
+
+/**
+ * Forslagene i den rækkefølge, brugeren har lagt dem i. Er `order` ikke de
+ * samme emner, gælder forslagenes egen rækkefølge.
+ */
+function inOrder(suggested: string[], order: readonly string[]): string[] {
+  const same = order.length === suggested.length && suggested.every((key) => order.includes(key));
+  return same ? [...order] : suggested;
 }

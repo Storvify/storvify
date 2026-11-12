@@ -1,6 +1,7 @@
 import { CONTACT_EMAIL, legalSlugs, type Locale } from '@storvify/shared';
 import { BlueskyIcon, InstagramIcon, LinkedInIcon, ThreadsIcon, XIcon } from '@/components/icons';
-import { content, siteUrl } from '@/lib/content';
+import { siteUrls } from '@/lib/app-url';
+import { content } from '@/lib/content';
 
 // Platformnavnene er egennavne og oversættes ikke.
 const socials = [
@@ -17,7 +18,7 @@ const link = 'link-hover inline-flex min-h-11 items-center';
 // Footerens bundlinje på alle landingens sider: links til venstre, copyright i
 // midten og sociale medier til højre fra xl. Under xl stables de centreret.
 // otherLocaleHref er samme side på det andet sprog.
-export function SiteFooterBar({
+export async function SiteFooterBar({
   locale,
   otherLocaleHref,
   className = '',
@@ -27,6 +28,7 @@ export function SiteFooterBar({
   className?: string;
 }) {
   const t = content[locale];
+  const site = await siteUrls();
   const otherLocale = locale === 'da' ? 'en' : 'da';
 
   return (
@@ -37,10 +39,10 @@ export function SiteFooterBar({
         aria-label={t.footer.label}
         className="flex flex-wrap justify-center gap-x-6 gap-y-2 xl:justify-start"
       >
-        <a href={`${siteUrl[locale]}/${legalSlugs[locale].privacy}`} className={link}>
+        <a href={`${site[locale]}/${legalSlugs[locale].privacy}`} className={link}>
           {t.footer.privacy}
         </a>
-        <a href={`${siteUrl[locale]}/${legalSlugs[locale].terms}`} className={link}>
+        <a href={`${site[locale]}/${legalSlugs[locale].terms}`} className={link}>
           {t.footer.terms}
         </a>
         <a href={`mailto:${CONTACT_EMAIL}`} className={link}>

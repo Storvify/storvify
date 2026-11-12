@@ -107,7 +107,11 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
           className={`mt-8 grid gap-8 lg:mt-10 lg:gap-12 ${toCheck.length > 0 ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start' : ''}`}
         >
           {toCheck.length > 0 && <CheckCard id={id} facts={toCheck} />}
-          <div className="grid gap-x-10 gap-y-8 md:grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
+          {/* Grupperne står i spalter, der fyldes op efter hinanden, så en lang
+              gruppe ikke efterlader et hul ved siden af en kort. */}
+          <div
+            className={`gap-x-12 md:columns-2 ${toCheck.length > 0 ? '' : 'xl:columns-3'} [&>section]:mb-10 [&>section]:break-inside-avoid`}
+          >
             {groups.map((group) => (
               <FactGroup
                 key={group.kind}
