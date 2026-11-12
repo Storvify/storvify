@@ -1,5 +1,6 @@
 import {
   useBook,
+  useBookAnswers,
   useBookStory,
   useSaveAudioAnswer,
   useSaveTextAnswer,
@@ -7,7 +8,13 @@ import {
   useSwapQuestion,
   useUpdateTopics,
 } from '@storvify/api-client';
-import { MAX_ANSWER_SECONDS, type BookStory } from '@storvify/shared';
+import {
+  MAX_ANSWER_SECONDS,
+  TOPIC_ENOUGH_MINUTES,
+  topicMinutes,
+  type Answer,
+  type BookStory,
+} from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -19,18 +26,21 @@ import {
   useSearchParams,
 } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
-import { FLOW_WIDTH } from '../../components/book/flow';
+import { FADE_ABOVE, STORY_WIDTH } from '../../components/book/flow';
 import {
   CheckIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
   HelpIcon,
   KeyboardIcon,
   MicIcon,
+  PencilIcon,
   RetryIcon,
   XIcon,
 } from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { RecordingCard } from '../../components/recording/recording-card';
+import { topicProgress, TopicRing } from '../../components/book/topic-ring';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { topicQuestion } from '../../lib/question';
@@ -113,7 +123,7 @@ function InterviewScreen({
   // tilstand og ikke nulstilles, når man går videre.
   const saveDraftPart = useSaveAudioAnswer(id);
   const skip = useUpdateTopics(id, locale);
-  const swap = useSwapQuestion(id);
+  const swap = useSwapQuestion(id, locale);
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
 
@@ -129,6 +139,13 @@ function InterviewScreen({
 
   const topic = topics[index];
   const topicKey = topic?.key;
+  // Det, der allerede er fortalt under emnet. Et svar, brugeren har tømt i
+  // "Dine svar", vises ikke.
+  const answers = useBookAnswers(id, locale);
+  const told = (answers.data?.topics.find((item) => item.key === topicKey)?.answers ?? []).filter(
+    (answer) => answer.text !== '',
+  );
+  const [showTold, setShowTold] = useState(false);
 
   // Uden et bestemt emne i adressen åbner interviewet, hvor der ligger en
   // kladde, så man kommer tilbage til den optagelse, man forlod. Har man nået
@@ -138,7 +155,8 @@ function InterviewScreen({
     let active = true;
     void latestDraftTopic(userId, bookId).then((key) => {
       const found = topics.findIndex((item) => item.key === key);
-      if (active && found !== -1) setIndex((current) => (current === initialIndex ? found : current));
+      if (active && found !== -1)
+        setIndex((current) => (current === initialIndex ? found : current));
     });
     return () => {
       active = false;
@@ -193,7 +211,10 @@ function InterviewScreen({
   }
   function saveRecording({ blob, durationMs }: Recording) {
     if (!topic) return;
-    saveAudio.mutate({ input: { topicKey: topic.key, durationMs }, audio: blob }, { onSuccess: next });
+    saveAudio.mutate(
+      { input: { topicKey: topic.key, durationMs }, audio: blob },
+      { onSuccess: next },
+    );
   }
   // Fortsæt på en kladde. To optagelser kan ikke sættes sammen til én fil i
   // browseren, så den gemte del gemmes som et svar, og optagelsen fortsætter som
@@ -232,7 +253,9 @@ function InterviewScreen({
     <div className="flex min-h-dvh flex-col">
       {/* Headeren står fast øverst, så "Gem og luk" altid kan nås. */}
       <header className="sticky top-0 z-20 bg-base-100 pt-[env(safe-area-inset-top)]">
-        <div className={`mx-auto flex h-16 items-center gap-3 px-4 sm:px-8 lg:px-12 ${FLOW_WIDTH}`}>
+        <div
+          className={`mx-auto flex h-16 items-center gap-3 px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
+        >
           <Link
             to={`/books/${id}/story`}
             aria-label={t('interview.close')}
@@ -245,10 +268,7 @@ function InterviewScreen({
             {topic && (
               <span className="rounded-full border border-base-300 bg-base-200 px-4 py-1.5 text-[15px] font-medium">
                 <span className="max-sm:hidden">{topic.title} · </span>
-                {t(
-                  'interview.topic',
-                  { current: index + 1, total: topics.length },
-                )}
+                {t('interview.topic', { current: index + 1, total: topics.length })}
               </span>
             )}
           </div>
@@ -264,17 +284,26 @@ function InterviewScreen({
         </div>
       </header>
 
-      <main className={`mx-auto flex w-full flex-1 flex-col px-4 sm:px-8 lg:px-12 ${FLOW_WIDTH}`}>
+      {/* Rammen er lige så bred som overblikket, men spørgsmålet og svaret står
+          i en læsevenlig kolonne i midten. */}
+      <main className={`mx-auto flex w-full flex-1 flex-col px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}>
         {topic ? (
-          <section key={topic.key} className="sv-step-in mt-8 flex flex-col lg:mt-14">
+          <section
+            key={topic.key}
+            className="sv-step-in mx-auto mt-8 flex w-full max-w-3xl flex-col lg:mt-14"
+          >
             <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
               {topicQuestion(topic, t)}
             </h1>
 
             {/* Ledetrådene er hjælp, ikke en tjekliste: man fortæller frit og
-                kigger herned, hvis man går i stå. */}
+                kigger herned, hvis man går i stå. Boksen holder dem adskilt fra
+                spørgsmålet. De skifter med spørgsmålet. */}
             {topic.prompts.length > 0 && (
-              <section aria-labelledby="ledetraade" className="mt-8 lg:mt-10">
+              <section
+                aria-labelledby="ledetraade"
+                className="mt-8 rounded-box border border-base-300 bg-base-200 px-5 py-5 lg:mt-10 lg:px-7 lg:py-6"
+              >
                 <h2 id="ledetraade" className="sv-eyebrow mb-4">
                   {t('interview.promptsTitle')}
                 </h2>
@@ -294,7 +323,7 @@ function InterviewScreen({
                   <button
                     type="button"
                     onClick={() => swap.mutate(topic.key)}
-                    disabled={swap.isPending || skip.isPending}
+                    disabled={skip.isPending}
                     className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
                   >
                     <RetryIcon className="size-4" />
@@ -334,10 +363,15 @@ function InterviewScreen({
       {/* Handlingerne står fast nederst på en sandfarvet bund, så de kan nås,
           uanset hvor langt svaret er. */}
       {topic && (
-        <div className="sticky bottom-0 mt-10 border-t border-base-300 bg-base-200 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <div className={`mx-auto flex flex-col items-center gap-3 px-4 pt-5 sm:px-8 lg:px-12 ${FLOW_WIDTH}`}>
+        <div className={`sticky bottom-0 mt-10 border-t border-base-300 bg-base-200 pb-[max(1.5rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}>
+          <div
+            className={`mx-auto flex flex-col items-center gap-3 px-4 pt-5 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
+          >
             {(recorder.error || saveFailed) && (
-              <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+              <div
+                role="alert"
+                className="alert alert-error alert-soft w-full max-w-3xl text-[15px]"
+              >
                 {t(
                   saveFailed
                     ? 'interview.saveError'
@@ -349,11 +383,16 @@ function InterviewScreen({
             )}
 
             {saveDraftPart.isError && (
-              <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+              <div
+                role="alert"
+                className="alert alert-error alert-soft w-full max-w-3xl text-[15px]"
+              >
                 <span>{t('interview.draftPartError')}</span>
                 <button
                   type="button"
-                  onClick={() => saveDraftPart.variables && saveDraftPart.mutate(saveDraftPart.variables)}
+                  onClick={() =>
+                    saveDraftPart.variables && saveDraftPart.mutate(saveDraftPart.variables)
+                  }
                   className="btn btn-sm"
                 >
                   {t('interview.retry')}
@@ -376,9 +415,12 @@ function InterviewScreen({
 
             {mode === 'voice' && recording === 'idle' && (
               <>
+                {told.length > 0 && <ToldBar answers={told} onOpen={() => setShowTold(true)} />}
                 <button
                   type="button"
-                  onClick={() => topic && void recorder.start({ userId, bookId, topicKey: topic.key })}
+                  onClick={() =>
+                    topic && void recorder.start({ userId, bookId, topicKey: topic.key })
+                  }
                   aria-label={t('interview.record')}
                   className="btn btn-accent btn-circle size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
                 >
@@ -443,7 +485,7 @@ function InterviewScreen({
             )}
 
             {mode === 'text' && (
-              <div className="flex w-full flex-col gap-3">
+              <div className="flex w-full max-w-3xl flex-col gap-3">
                 <label className="text-[15px] font-bold" htmlFor="answer">
                   {t('interview.answerLabel')}
                 </label>
@@ -483,6 +525,9 @@ function InterviewScreen({
           </div>
         </div>
       )}
+      {showTold && topic && (
+        <ToldSheet id={id} topic={topic} answers={told} onClose={() => setShowTold(false)} />
+      )}
       <InterviewGuide />
     </div>
   );
@@ -513,7 +558,9 @@ function Finished({
       <span className="flex size-20 items-center justify-center rounded-full bg-primary text-primary-content">
         <CheckIcon className="size-10" />
       </span>
-      <h1 className="sv-display mt-7 text-[32px] leading-tight lg:text-5xl">{t(enough ? 'interview.done' : 'interview.doneMore')}</h1>
+      <h1 className="sv-display mt-7 text-[32px] leading-tight lg:text-5xl">
+        {t(enough ? 'interview.done' : 'interview.doneMore')}
+      </h1>
       <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">
         {t('interview.doneLead', { topics, total })}
       </p>
@@ -551,6 +598,108 @@ function Finished({
         </div>
       </div>
     </section>
+  );
+}
+
+// Emnet har allerede svar: hvor meget der er fortalt mod det vejledende mål,
+// og et tryk løfter det, man har fortalt, op fra bunden (ToldSheet). Uden svar
+// vises bjælken ikke, så et nyt emne starter roligt.
+function ToldBar({ answers, onOpen }: { answers: Answer[]; onOpen: () => void }) {
+  const { t } = useI18n();
+  const minutes = topicMinutes(answers);
+  const written = answers.every((answer) => answer.kind === 'text');
+  const p = topicProgress(minutes, written);
+  const status = p.enough
+    ? t('interview.toldEnough')
+    : written
+      ? t('interview.toldWords', { words: p.words, goal: p.goalWords })
+      : t('interview.toldMinutes', { minutes: Math.max(1, p.minutes), goal: TOPIC_ENOUGH_MINUTES });
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      className="mb-1 flex w-full max-w-md items-center gap-3 rounded-full border border-base-300 bg-base-100 py-2 pr-4 pl-2 text-left transition-colors hover:border-base-content/20"
+    >
+      <TopicRing minutes={minutes} written={written} />
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="text-[15px] font-bold">{status}</span>
+        <span className="text-sm sv-muted">{t('interview.toldOpen')}</span>
+      </span>
+      <ChevronUpIcon className="size-5 shrink-0 sv-muted" />
+    </button>
+  );
+}
+
+// Det, man har fortalt under emnet, i et ark fra bunden. Arket kan kun læses;
+// rettelser sker ét sted, i "Dine svar".
+function ToldSheet({
+  id,
+  topic,
+  answers,
+  onClose,
+}: {
+  id: string;
+  topic: BookStory['topics'][number];
+  answers: Answer[];
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} className="modal modal-bottom" aria-labelledby="told-title" onClose={onClose}>
+      <div className="modal-box mx-auto flex max-h-[85dvh] w-full max-w-3xl flex-col bg-base-100 p-0 pb-[env(safe-area-inset-bottom)]">
+        <div className="flex items-start gap-3 border-b border-base-300 px-6 pt-6 pb-4 lg:px-8">
+          <div className="min-w-0 flex-1">
+            <p className="sv-eyebrow">{topic.title}</p>
+            <h2 id="told-title" className="mt-1 text-[22px] font-bold leading-tight">
+              {t('interview.toldTitle')}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => ref.current?.close()}
+            aria-label={t('interview.toldClose')}
+            className="btn btn-circle btn-ghost -mr-2"
+          >
+            <XIcon className="size-5" />
+          </button>
+        </div>
+        <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5 text-[17px] leading-relaxed lg:px-8">
+          {answers.map((answer) =>
+            answer.failed ? (
+              <p key={answer.id} className="text-error">
+                {t('answers.failedShort')}
+              </p>
+            ) : answer.text === null ? (
+              <p key={answer.id} className="flex items-center gap-2 sv-muted">
+                <span className="loading loading-spinner loading-sm" />
+                {t('answers.transcribing')}
+              </p>
+            ) : (
+              <p key={answer.id} className="whitespace-pre-line">
+                {answer.text}
+              </p>
+            ),
+          )}
+        </div>
+        <div className="flex border-t border-base-300 px-6 py-4 lg:px-8">
+          <Link
+            to={`/books/${id}/answers/${topic.key}`}
+            className="btn btn-ghost -ml-3 gap-2 text-[15px] font-medium"
+          >
+            <PencilIcon className="size-4" />
+            {t('interview.toldEdit')}
+          </Link>
+        </div>
+      </div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="submit">{t('interview.toldClose')}</button>
+      </form>
+    </dialog>
   );
 }
 

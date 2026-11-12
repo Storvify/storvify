@@ -121,11 +121,12 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    formentlig mere kvalitet pr. krone end Jev og kvalitetsdommeren. Se
    "Svarene" og "Opfølgningsstigen" i Notion.
 5. ✅ **Besked, når bogen er klar.** Fakta, disposition og skrivning tager
-   10-20 minutter. Brugeren får en mail (Brevo, på dansk og engelsk), når der
-   er noget at gøre: fakta at tjekke, en form at vælge, en bog at læse.
+   10-20 minutter. Brugeren får én mail (Brevo, på dansk og engelsk), når
+   bogen er skrevet og klar til at blive læst. Fakta og disposition sender
+   ingen mail (besluttet 12. nov. 2026).
    Bygget: `sendBookMail` i `apps/worker/src/mail/book-mail.ts`, teksterne i
-   `apps/worker/src/mail/i18n`. Kun skiftet til `review`, `choosing` eller
-   `written` sender, så et job, der kører igen, ikke giver to mails. En fejl
+   `apps/worker/src/mail/i18n`. Kun skiftet til `written` sender, så et job,
+   der kører igen, ikke giver to mails. En fejl
    logges og stopper ikke bogen. Når svar fra admin bygges i api'en, flyttes
    `sendMail` (`apps/worker/src/mail/mail.ts`), så begge bruger den samme.
 6. ✅ **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og
@@ -179,7 +180,17 @@ deler "Ét kapitel af livet" og "Livshistorie" ét emnekatalog
 (`packages/prompts/src/templates/topics.ts`), hvor hvert hovedspørgsmål selv
 siger, hvilken tid det handler om, så intet spørgsmål peger tilbage på et
 tidligere svar. Hovedspørgsmålet har plads 0 i `book_prompt_choices`, og
-ledetrådene pladserne efter.
+ledetrådene pladserne efter. I kataloget har hver formulering af
+hovedspørgsmålet sine egne ledetråde (`prompts` på formuleringen), som
+erstatter emnets, så hjælpen passer til det spørgsmål, der bliver stillet, og
+skifter med, når brugeren bytter spørgsmål.
+
+Alle formuleringer af et hovedspørgsmål skal kunne besvares med samme slags
+svar og passe under emnets titel, for kapitlet bygges ud fra emnet. Kun ordene
+og vinklen må skifte; ledetrådene må skifte frit. En formulering, der fjernes,
+får en ny nøgle i stedet for ny tekst, så det, der er lært om den gamle, ikke
+tæller for den nye. Har en bog et gemt valg, der ikke længere findes eller
+passer til alderen, vælger api'en en ny og gemmer den.
 
 En ledetråd kan have flere formuleringer, hver med de **livsfaser**, den passer
 til. Livsfasen kommer fra fødselsdagen på profilen (`lifeStage` i

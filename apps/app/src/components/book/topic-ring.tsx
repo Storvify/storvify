@@ -1,0 +1,93 @@
+import { TOPIC_ENOUGH_MINUTES, WORDS_PER_MINUTE } from '@storvify/shared';
+import { useI18n } from '../../i18n/i18n';
+import { CheckIcon } from '../icons';
+
+const RING = 2 * Math.PI * 12;
+
+/**
+ * Hvor langt et emne er, op til TOPIC_ENOUGH_MINUTES. Er alle svar under
+ * emnet skrevet, tælles i ord i stedet for minutter. Bruges af ringen i "Dine
+ * svar" og af bjælken i interviewet, så de altid siger det samme.
+ */
+export function topicProgress(minutes: number, written: boolean) {
+  const share = Math.min(1, minutes / TOPIC_ENOUGH_MINUTES);
+  const words = Math.round(minutes * WORDS_PER_MINUTE);
+  const goalWords = TOPIC_ENOUGH_MINUTES * WORDS_PER_MINUTE;
+  return {
+    share,
+    enough: share >= 1,
+    written,
+    minutes: Math.round(minutes),
+    words,
+    goalWords,
+    // Hvor meget der mangler. Aldrig "0" før ringen er fyldt.
+    leftMinutes: Math.max(1, Math.ceil(TOPIC_ENOUGH_MINUTES - minutes)),
+    leftWords: Math.max(1, goalWords - words),
+  };
+}
+
+// En ring, der fyldes efter, hvor meget der er fortalt under emnet, op til
+// TOPIC_ENOUGH_MINUTES. Er der nok, er den fyldt ud med et flueben. Ringen er
+// kun vejledende og låser ikke noget. Nummeret står kun i skærmlæserens tekst.
+// Uden n er ringen pynt ved siden af en tekst, der siger det samme.
+export function TopicRing({
+  n,
+  minutes,
+  written,
+}: {
+  n?: number;
+  minutes: number;
+  written: boolean;
+}) {
+  const { t } = useI18n();
+  const p = topicProgress(minutes, written);
+  const label =
+    n === undefined
+      ? undefined
+      : p.enough
+        ? t('answers.ringEnough', { n })
+        : written
+          ? t('answers.ringWords', { n, words: p.words, goal: p.goalWords })
+          : t('answers.ring', { n, minutes: p.minutes, goal: TOPIC_ENOUGH_MINUTES });
+  // Tipboksen siger, hvor meget der mangler: i minutter, når der er talt, og i
+  // ord, når alt er skrevet.
+  const tip = p.enough
+    ? t('answers.ringTipEnough')
+    : written
+      ? t('answers.ringTipWords', { left: p.leftWords })
+      : t('answers.ringTip', { left: p.leftMinutes });
+  return (
+    <span
+      {...(n === undefined
+        ? { 'aria-hidden': true }
+        : { role: 'img', 'aria-label': label, 'data-tip': tip })}
+      className={`relative flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${n === undefined ? '' : 'tooltip before:text-sm before:font-medium'} ${p.enough ? 'bg-primary text-primary-content' : 'bg-base-100'}`}
+    >
+      {!p.enough && (
+        <svg viewBox="0 0 28 28" aria-hidden className="absolute inset-0 size-7 -rotate-90">
+          <circle
+            cx="14"
+            cy="14"
+            r="12"
+            fill="none"
+            strokeWidth="2.5"
+            className="stroke-base-300"
+          />
+          {p.share > 0 && (
+            <circle
+              cx="14"
+              cy="14"
+              r="12"
+              fill="none"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray={`${RING * p.share} ${RING}`}
+              className="stroke-primary"
+            />
+          )}
+        </svg>
+      )}
+      {p.enough && <CheckIcon className="size-4" />}
+    </span>
+  );
+}

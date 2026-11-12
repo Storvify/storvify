@@ -46,6 +46,7 @@ import {
   storyMethod,
   memoryMinutes,
   enoughForBook,
+  nextInCycle,
   FREE_TALK_MINIMUM_MINUTES,
   lifeStage,
   PROMPT_UNANSWERED_DAYS,
@@ -493,10 +494,19 @@ export class BooksService {
     );
     const option = choosePrompt(options, stats);
     // To samtidige kald må ikke give hver sin formulering: den første vinder.
+    // Et gemt valg, der ikke længere passer (formuleringen er fjernet, eller
+    // alderen er en anden), skiftes ud, så bogen beholder den nye.
     const [saved] = await this.db
       .insert(bookPromptChoices)
       .values({ bookId: book.id, topicKey, slot, optionKey: option.key, lifeStage: stage })
-      .onConflictDoNothing()
+      .onConflictDoUpdate({
+        target: [bookPromptChoices.bookId, bookPromptChoices.topicKey, bookPromptChoices.slot],
+        set: { optionKey: option.key, lifeStage: stage },
+        setWhere: notInArray(
+          bookPromptChoices.optionKey,
+          options.map((o) => o.key),
+        ),
+      })
       .returning();
     if (saved) return option;
     const [winner] = await this.db
@@ -535,31 +545,44 @@ export class BooksService {
       const slots: TemplatePrompt[] = topic.question
         ? [topic.question, ...topic.prompts]
         : topic.prompts;
+      const lang = locale ?? book.locale;
       const texts: string[] = [];
+      // Formuleringerne af hovedspørgsmålet og den valgte. Har den sine egne
+      // ledetråde, erstatter de emnets.
+      let questions: { question: string; prompts: string[] }[] = [];
+      let ownPrompts: string[] | undefined;
       for (const [slot, prompt] of slots.entries()) {
         if (!Array.isArray(prompt)) {
-          texts.push(prompt[locale ?? book.locale]);
+          texts.push(prompt[lang]);
           continue;
         }
         const options = fitting(prompt, stage);
+        if (slot === 0 && topic.question) {
+          questions = options.map((o) => ({
+            question: o.text[lang],
+            prompts: (o.prompts ?? topic.prompts).flatMap((p) => (Array.isArray(p) ? [] : p[lang])),
+          }));
+        }
         const stored = chosen.find((c) => c.topicKey === topic.key && c.slot === slot);
         const option =
           options.length === 1
             ? options[0]!
             : (options.find((o) => o.key === stored?.optionKey) ??
               (await this.choosePrompt(book, topic.key, slot, options, stage)));
-        texts.push(option.text[locale ?? book.locale]);
+        texts.push(option.text[lang]);
+        if (slot === 0 && topic.question) ownPrompts = option.prompts?.map((p) => p[lang]);
       }
       const open = editable && !answers.has(topic.key);
+      const question = topic.question ? texts.shift()! : null;
       topics.push({
         key: topic.key,
-        title: topic.title[locale ?? book.locale],
-        question: topic.question ? texts.shift()! : null,
-        prompts: texts,
+        title: topic.title[lang],
+        question,
+        prompts: ownPrompts ?? texts,
         status: answers.has(topic.key) ? 'done' : 'todo',
         skippable: open && list.length > template.choice!.min,
-        swappable:
-          open && Array.isArray(topic.question) && fitting(topic.question, stage).length > 1,
+        swappable: open && questions.length > 1,
+        questions: open && questions.length > 1 ? questions : [],
       });
     }
     return {
@@ -725,8 +748,7 @@ export class BooksService {
           eq(bookPromptChoices.slot, 0),
         ),
       );
-    const index = options.findIndex((o) => o.key === current?.optionKey);
-    const next = options[(index + 1) % options.length]!;
+    const next = nextInCycle(options, options.findIndex((o) => o.key === current?.optionKey));
     await this.db
       .insert(bookPromptChoices)
       .values({ bookId: id, topicKey, slot: 0, optionKey: next.key, lifeStage: stage })

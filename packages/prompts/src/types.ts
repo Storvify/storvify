@@ -21,6 +21,9 @@ export interface PromptOption {
   key: string;
   stages?: LifeStage[];
   text: Record<Locale, string>;
+  // Kun på hovedspørgsmålet: ledetrådene til netop denne formulering. De
+  // erstatter emnets `prompts`, så hjælpen passer til det, der bliver spurgt om.
+  prompts?: Record<Locale, string>[];
 }
 
 /**
@@ -33,7 +36,8 @@ export type TemplatePrompt = Record<Locale, string> | PromptOption[];
 /**
  * Et emne i interviewet. `question` er emnets hovedspørgsmål; uden det viser
  * interviewet "Fortæl om <titel>" (version 1). `prompts` er 2-3 ledetråde, der
- * hjælper, hvis man går i stå. `stages` er de livsfaser, emnet passer til;
+ * hjælper, hvis man går i stå. Har formuleringen af hovedspørgsmålet sine egne
+ * ledetråde, bruges de i stedet. `stages` er de livsfaser, emnet passer til;
  * udeladt: alle.
  */
 export interface TemplateTopic {

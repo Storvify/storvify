@@ -1,6 +1,7 @@
 import {
   closestCenter,
   DndContext,
+  KeyboardSensor,
   PointerSensor,
   TouchSensor,
   useSensor,
@@ -8,129 +9,71 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import type { BookTopics } from '@storvify/shared';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { ChevronDownIcon, ChevronUpIcon, GripIcon } from '../icons';
 
-type Topic = BookTopics['topics'][number];
-
-// Emnerne i bogens rækkefølge, som brugeren lægger dem. Interviewet spørger i
-// den rækkefølge, og bogens kapitler følger den. Man trækker i håndtaget, eller
-// bruger pilene, som også virker med tastatur og skærmlæser.
-export function TopicOrder({
-  topics,
-  order,
+/**
+ * Rammen om en liste, hvis rækker kan trækkes på plads med `useSortable`
+ * (rækkens id er emnets nøgle). Kun lodret, og på touch venter den et
+ * øjeblik, så man stadig kan scrolle forbi listen. Med tastaturet tager man
+ * fat i håndtaget med mellemrum, flytter med pilene og slipper med mellemrum;
+ * skærmlæseren får det at vide på brugerens sprog. `titles` giver emnernes
+ * navne til det.
+ */
+export function SortableKeys({
+  keys,
+  titles,
   onChange,
+  children,
 }: {
-  topics: Topic[];
-  order: string[];
-  onChange: (order: string[]) => void;
+  keys: string[];
+  titles: Record<string, string>;
+  onChange: (keys: string[]) => void;
+  children: ReactNode;
 }) {
-  // Touch venter et øjeblik, så man stadig kan scrolle forbi listen.
+  const { t } = useI18n();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const items = order.flatMap((key) => topics.find((topic) => topic.key === key) ?? []);
-
-  function move(from: number, to: number) {
-    if (to < 0 || to >= order.length) return;
-    onChange(arrayMove(order, from, to));
-  }
+  const place = (id: string | number, over?: string | number) => ({
+    topic: titles[String(id)] ?? '',
+    place: keys.indexOf(String(over ?? id)) + 1,
+    total: keys.length,
+  });
   function onDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
-    move(order.indexOf(String(active.id)), order.indexOf(String(over.id)));
+    onChange(arrayMove(keys, keys.indexOf(String(active.id)), keys.indexOf(String(over.id))));
   }
-
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis]}
       onDragEnd={onDragEnd}
+      accessibility={{
+        screenReaderInstructions: { draggable: t('flow.topics.dragHelp') },
+        announcements: {
+          onDragStart: ({ active }) => t('flow.topics.dragStart', place(active.id)),
+          onDragOver: ({ active, over }) =>
+            over ? t('flow.topics.dragOver', place(active.id, over.id)) : undefined,
+          onDragEnd: ({ active, over }) =>
+            t('flow.topics.dragEnd', place(active.id, over?.id ?? active.id)),
+          onDragCancel: ({ active }) => t('flow.topics.dragCancel', place(active.id)),
+        },
+      }}
     >
-      <SortableContext items={order} strategy={verticalListSortingStrategy}>
-        <ol className="flex flex-col gap-2.5">
-          {items.map((topic, index) => (
-            <TopicRow
-              key={topic.key}
-              topic={topic}
-              index={index}
-              last={index === items.length - 1}
-              onMove={(to) => move(index, to)}
-            />
-          ))}
-        </ol>
+      <SortableContext items={keys} strategy={verticalListSortingStrategy}>
+        {children}
       </SortableContext>
     </DndContext>
-  );
-}
-
-function TopicRow({
-  topic,
-  index,
-  last,
-  onMove,
-}: {
-  topic: Topic;
-  index: number;
-  last: boolean;
-  onMove: (to: number) => void;
-}) {
-  const { t } = useI18n();
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: topic.key });
-  const arrow =
-    'flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-base-300 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
-
-  return (
-    <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`relative flex items-center gap-2 rounded-2xl border border-base-300 bg-base-200 py-2 pr-2 pl-1 ${isDragging ? 'z-10 shadow-lg' : ''}`}
-    >
-      {/* Håndtaget er kun til at trække. Pilene er vejen for tastatur og skærmlæser. */}
-      <button
-        ref={setActivatorNodeRef}
-        type="button"
-        {...attributes}
-        {...listeners}
-        tabIndex={-1}
-        aria-hidden
-        className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-full sv-muted active:cursor-grabbing"
-      >
-        <GripIcon className="size-5" />
-      </button>
-      <span aria-hidden className="w-7 shrink-0 text-lg font-bold sv-muted">
-        {String(index + 1).padStart(2, '0')}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1">
-        <span className="text-[17px] font-bold leading-snug">{topic.title}</span>
-        <span className="truncate text-[15px] sv-muted">{topic.question}</span>
-      </span>
-      <span className="flex shrink-0">
-        <button
-          type="button"
-          onClick={() => onMove(index - 1)}
-          disabled={index === 0}
-          aria-label={t('flow.topics.moveUp', { topic: topic.title })}
-          className={arrow}
-        >
-          <ChevronUpIcon className="size-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onMove(index + 1)}
-          disabled={last}
-          aria-label={t('flow.topics.moveDown', { topic: topic.title })}
-          className={arrow}
-        >
-          <ChevronDownIcon className="size-5" />
-        </button>
-      </span>
-    </li>
   );
 }
 

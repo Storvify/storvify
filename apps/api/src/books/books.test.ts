@@ -92,7 +92,7 @@ describe('ledende spørgsmål efter alder', () => {
 
   it('den formulering, der har fået flest til at fortælle længe, vælges', async () => {
     await born('1991-01-01');
-    for (const optionKey of ['told-most', 'think-back', 'remembered']) {
+    for (const optionKey of ['told-most', 'always-end-up', 'everyone-knows']) {
       for (let i = 0; i < PROMPT_MIN_SHOWN; i++) {
         const bookId = await newBook();
         await db
@@ -103,13 +103,27 @@ describe('ledende spørgsmål efter alder', () => {
           sessionId: session!.id,
           topicKey: 'core',
           audioPath: 'lyd.webm',
-          audioDurationMs: optionKey === 'think-back' ? 600_000 : 60_000,
+          audioDurationMs: optionKey === 'always-end-up' ? 600_000 : 60_000,
         });
       }
     }
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
 
-    expect(await opener(await newBook())).toContain('tænker du oftest tilbage på');
+    expect(await opener(await newBook())).toContain('ender du altid med at fortælle');
+  });
+
+  it('en bog med en formulering, der ikke længere findes, får en ny og beholder den', async () => {
+    await born('1991-01-01');
+    const bookId = await newBook();
+    await db
+      .insert(schema.bookPromptChoices)
+      .values({ bookId, topicKey: 'core', slot: 0, optionKey: 'udgaaet', lifeStage: 'middle' });
+    const seen = new Set<string>();
+    for (const random of [0, 0.3, 0.6, 0.9]) {
+      vi.spyOn(Math, 'random').mockReturnValue(random);
+      seen.add(await opener(bookId));
+    }
+    expect(seen.size).toBe(1);
   });
 });
 
@@ -220,5 +234,16 @@ describe('bogens emner', () => {
 
     await answer(id, 'love');
     await expect(service.swapQuestion(OWNER_ID, id, 'love')).rejects.toThrow();
+  });
+
+  it('ledetrådene skifter med spørgsmålet', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today']));
+    const prompts = async () =>
+      (await service.getStory(OWNER_ID, id)).topics.find((t) => t.key === 'love')!.prompts;
+
+    const first = await prompts();
+    await service.swapQuestion(OWNER_ID, id, 'love');
+    expect(await prompts()).not.toEqual(first);
   });
 });

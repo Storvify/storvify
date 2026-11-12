@@ -4,7 +4,6 @@ import {
   LuArrowLeft,
   LuBookOpen,
   LuCheck,
-  LuChevronDown,
   LuChevronLeft,
   LuChevronRight,
   LuChevronUp,
@@ -75,7 +74,6 @@ export const CheckIcon = lucide(LuCheck);
 export const ChevronLeftIcon = lucide(LuChevronLeft);
 export const ChevronRightIcon = lucide(LuChevronRight);
 export const ChevronUpIcon = lucide(LuChevronUp);
-export const ChevronDownIcon = lucide(LuChevronDown);
 export const GripIcon = lucide(LuGripVertical);
 export const ArrowLeftIcon = lucide(LuArrowLeft);
 export const UserIcon = lucide(LuUser);

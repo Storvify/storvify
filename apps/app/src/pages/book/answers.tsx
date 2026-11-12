@@ -10,16 +10,15 @@ import {
   bookFill,
   countWords,
   enoughForBook,
-  TOPIC_ENOUGH_MINUTES,
   topicMinutes,
-  WORDS_PER_MINUTE,
   type Book, type BookAnswers, type BookStory } from '@storvify/shared';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FLOW_BUTTON, FlowBackBar, FlowFooter, STORY_WIDTH } from '../../components/book/flow';
-import { CheckIcon, ChevronRightIcon, InfoIcon, KeyboardIcon, LockIcon, MicIcon, PencilIcon } from '../../components/icons';
+import { ChevronRightIcon, InfoIcon, KeyboardIcon, LockIcon, MicIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
+import { TopicRing } from '../../components/book/topic-ring';
 import { useI18n } from '../../i18n/i18n';
 import { topicQuestion } from '../../lib/question';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
@@ -341,59 +340,6 @@ function TopicRow({
       </div>
       {!last && <hr className={`w-[3px] ${lineBelow ? 'bg-primary' : 'bg-base-300'}`} />}
     </li>
-  );
-}
-
-const RING = 2 * Math.PI * 12;
-
-// En ring, der fyldes efter, hvor meget der er fortalt under emnet, op til
-// TOPIC_ENOUGH_MINUTES. Er der nok, er den fyldt ud med et flueben. Ringen er
-// kun vejledende og låser ikke noget. Nummeret står kun i skærmlæserens tekst.
-// Er alle svar under emnet skrevet, tælles i ord i stedet for minutter.
-function TopicRing({ n, minutes, written }: { n: number; minutes: number; written: boolean }) {
-  const { t } = useI18n();
-  const share = Math.min(1, minutes / TOPIC_ENOUGH_MINUTES);
-  const enough = share >= 1;
-  const words = Math.round(minutes * WORDS_PER_MINUTE);
-  const goalWords = TOPIC_ENOUGH_MINUTES * WORDS_PER_MINUTE;
-  const label = enough
-    ? t('answers.ringEnough', { n })
-    : written
-      ? t('answers.ringWords', { n, words, goal: goalWords })
-      : t('answers.ring', { n, minutes: Math.round(minutes), goal: TOPIC_ENOUGH_MINUTES });
-  // Tipboksen siger, hvor meget der mangler: i minutter, når der er talt, og i
-  // ord, når alt er skrevet. Aldrig "0" før ringen er fyldt.
-  const tip = enough
-    ? t('answers.ringTipEnough')
-    : written
-      ? t('answers.ringTipWords', { left: Math.max(1, goalWords - words) })
-      : t('answers.ringTip', { left: Math.max(1, Math.ceil(TOPIC_ENOUGH_MINUTES - minutes)) });
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      data-tip={tip}
-      className={`tooltip relative flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold before:text-sm before:font-medium ${enough ? 'bg-primary text-primary-content' : 'bg-base-100'}`}
-    >
-      {!enough && (
-        <svg viewBox="0 0 28 28" aria-hidden className="absolute inset-0 size-7 -rotate-90">
-          <circle cx="14" cy="14" r="12" fill="none" strokeWidth="2.5" className="stroke-base-300" />
-          {share > 0 && (
-            <circle
-              cx="14"
-              cy="14"
-              r="12"
-              fill="none"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeDasharray={`${RING * share} ${RING}`}
-              className="stroke-primary"
-            />
-          )}
-        </svg>
-      )}
-      {enough && <CheckIcon className="size-4" />}
-    </span>
   );
 }
 

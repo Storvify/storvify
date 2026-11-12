@@ -4,7 +4,14 @@ import type { TemplateTopic } from '../types';
 // version 2). Hvert emne har et hovedspørgsmål, der selv siger, hvilken tid
 // det handler om, så intet spørgsmål henviser til et tidligere svar. Har et
 // spørgsmål flere formuleringer, vælger api'en mellem dem og lærer af svarene,
-// og brugeren kan bytte til en anden (docs/BOOK_PIPELINE.md). Rækkefølgen er
+// og brugeren kan bytte til en anden (docs/BOOK_PIPELINE.md). Hver formulering
+// har sine egne ledetråde, så de skifter med spørgsmålet.
+//
+// Alle formuleringer af et hovedspørgsmål skal kunne besvares med samme slags
+// svar og passe under emnets titel, for kapitlet bygges ud fra emnet. Kun
+// ordene og vinklen må skifte. Ledetrådene må skifte frit. En formulering, der
+// fjernes, får en ny nøgle i stedet for at få sin tekst skiftet ud, så det, der
+// er lært om den gamle, ikke tæller med for den nye. Rækkefølgen er
 // bogens rækkefølge. Nøglerne ændres ikke, for svar og valg gemmes under dem.
 export const topicCatalog: TemplateTopic[] = [
   {
@@ -20,6 +27,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvis dit oldebarn kun må høre én ting fra dit liv, hvad skal det så være?',
           en: 'If your great-grandchild could hear only one thing from your life, what should it be?',
         },
+        prompts: [
+          { da: 'Hvorfor netop den historie?', en: 'Why that story?' },
+          { da: 'Hvor og hvornår foregår den?', en: 'Where and when does it take place?' },
+          { da: 'Hvem er med i den?', en: 'Who is in it?' },
+        ],
       },
       {
         key: 'asked-again',
@@ -28,6 +40,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad er det, dine børn eller børnebørn altid beder dig fortælle igen?',
           en: 'What do your children or grandchildren always ask you to tell again?',
         },
+        prompts: [
+          { da: 'Hvornår fortalte du den første gang?', en: 'When did you first tell it?' },
+          { da: 'Hvad er det, de griner af eller spørger ind til?', en: 'What do they laugh at or ask about?' },
+          { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
+        ],
       },
       {
         key: 'told-most',
@@ -35,30 +52,38 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvilken historie har du fortalt flest gange i dit liv?',
           en: 'Which story have you told the most times in your life?',
         },
+        prompts: [
+          { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+          { da: 'Hvor gammel er du på det tidspunkt?', en: 'How old are you at that time?' },
+          { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
+        ],
       },
       {
-        key: 'think-back',
+        key: 'always-end-up',
         text: {
-          da: 'Hvilken tid i dit liv tænker du oftest tilbage på?',
-          en: 'Which time in your life do you think back on most often?',
+          da: 'Hvilken historie fra dit liv ender du altid med at fortælle?',
+          en: 'Which story from your life do you always end up telling?',
         },
+        prompts: [
+          { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+          { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
+          { da: 'Hvornår plejer du at fortælle den?', en: 'When do you usually tell it?' },
+        ],
       },
       {
-        key: 'remembered',
+        key: 'everyone-knows',
         text: {
-          da: 'Hvis kun én historie fra dit liv skulle huskes, hvilken skulle det så være?',
-          en: 'If only one story from your life were to be remembered, which should it be?',
+          da: 'Hvilken historie kender alle omkring dig, fordi du har fortalt den?',
+          en: 'Which story does everyone around you know because you have told it?',
         },
+        prompts: [
+          { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+          { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
+          { da: 'Hvorfor bliver du ved med at fortælle den?', en: 'Why do you keep telling it?' },
+        ],
       },
     ],
-    prompts: [
-      {
-        da: 'Hvor er vi, og cirka hvilket år er det?',
-        en: 'Where are we, and roughly what year is it?',
-      },
-      { da: 'Hvor gammel er du på det tidspunkt?', en: 'How old are you at that time?' },
-      { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
-    ],
+    prompts: [],
   },
   {
     key: 'childhood',
@@ -71,6 +96,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad husker du bedst fra da du var omkring 10 år?',
           en: 'What do you remember best from when you were about 10?',
         },
+        prompts: [
+          { da: 'Hvem passede på dig?', en: 'Who looked after you?' },
+          { da: 'Hvor var du helst?', en: 'Where did you most like to be?' },
+          { da: 'Er der en lyd eller lugt, der straks får dig tilbage?', en: 'Is there a sound or smell that takes you straight back?' },
+        ],
       },
       {
         key: 'played',
@@ -78,16 +108,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad legede du helst, da du var barn?',
           en: 'What did you most like to play as a child?',
         },
+        prompts: [
+          { da: 'Hvem legede du med?', en: 'Who did you play with?' },
+          { da: 'Hvor legede I?', en: 'Where did you play?' },
+          { da: 'Hvilket legetøj husker du?', en: 'Which toys do you remember?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvem passede på dig?', en: 'Who looked after you?' },
-      { da: 'Hvor var du helst?', en: 'Where did you most like to be?' },
-      {
-        da: 'Er der en lyd eller lugt, der straks får dig tilbage?',
-        en: 'Is there a sound or smell that takes you straight back?',
-      },
-    ],
+    prompts: [],
   },
   {
     key: 'home',
@@ -100,6 +128,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvordan så der ud, der hvor du voksede op?',
           en: 'What was it like where you grew up?',
         },
+        prompts: [
+          { da: 'Hvem boede der?', en: 'Who lived there?' },
+          { da: 'Hvordan var der omkring huset?', en: 'What was it like around the house?' },
+          { da: 'Hvem kom på besøg?', en: 'Who came to visit?' },
+        ],
       },
       {
         key: 'room',
@@ -107,13 +140,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvilket rum i dit barndomshjem kan du stadig gå rundt i for dig?',
           en: 'Which room in your childhood home can you still walk around in your mind?',
         },
+        prompts: [
+          { da: 'Hvad stod der i rummet?', en: 'What was in the room?' },
+          { da: 'Hvem var der tit?', en: 'Who was often there?' },
+          { da: 'Hvad skete der typisk derinde?', en: 'What usually happened in there?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvem boede der?', en: 'Who lived there?' },
-      { da: 'Hvad fik I at spise til hverdag?', en: 'What did you eat on an ordinary day?' },
-      { da: 'Hvem kom på besøg?', en: 'Who came to visit?' },
-    ],
+    prompts: [],
   },
   {
     key: 'school',
@@ -126,6 +160,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad var det bedste og det værste ved at gå i skole?',
           en: 'What was the best and the worst thing about school?',
         },
+        prompts: [
+          { da: 'Hvem sad du ved siden af?', en: 'Who did you sit next to?' },
+          { da: 'Hvad lavede I i frikvartererne?', en: 'What did you do at break time?' },
+          { da: 'Hvad var du god til?', en: 'What were you good at?' },
+        ],
       },
       {
         key: 'teacher',
@@ -133,13 +172,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvilken lærer husker du stadig, og hvorfor?',
           en: 'Which teacher do you still remember, and why?',
         },
+        prompts: [
+          { da: 'Hvad underviste læreren i?', en: 'What did the teacher teach?' },
+          { da: 'Hvordan var læreren over for dig?', en: 'How did the teacher treat you?' },
+          { da: 'Er der noget, læreren sagde, du stadig husker?', en: 'Is there something the teacher said that you still remember?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvem sad du ved siden af?', en: 'Who did you sit next to?' },
-      { da: 'Hvad lavede I i frikvartererne?', en: 'What did you do at break time?' },
-      { da: 'Hvad var du god til?', en: 'What were you good at?' },
-    ],
+    prompts: [],
   },
   {
     key: 'teens',
@@ -152,6 +192,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad brugte du din tid på, da du var 15-16 år?',
           en: 'What did you spend your time on when you were 15 or 16?',
         },
+        prompts: [
+          { da: 'Hvilken musik hørte du?', en: 'What music did you listen to?' },
+          { da: 'Hvem var du mest sammen med?', en: 'Who did you spend the most time with?' },
+          { da: 'Hvad drømte du om at blive?', en: 'What did you dream of becoming?' },
+        ],
       },
       {
         key: 'friends',
@@ -159,16 +204,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvem var dine bedste venner som teenager, og hvad lavede I?',
           en: 'Who were your best friends as a teenager, and what did you do together?',
         },
+        prompts: [
+          { da: 'Hvordan mødte I hinanden?', en: 'How did you meet?' },
+          { da: 'Hvor hang I ud?', en: 'Where did you hang out?' },
+          { da: 'Ser du dem stadig?', en: 'Do you still see them?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvilken musik hørte du?', en: 'What music did you listen to?' },
-      {
-        da: 'Hvad var du uenig med dine forældre om?',
-        en: 'What did you disagree with your parents about?',
-      },
-      { da: 'Hvad drømte du om at blive?', en: 'What did you dream of becoming?' },
-    ],
+    prompts: [],
   },
   {
     key: 'leaving-home',
@@ -181,6 +224,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvordan var det at flytte hjemmefra?',
           en: 'What was it like to leave home?',
         },
+        prompts: [
+          { da: 'Hvor gammel var du, og hvor flyttede du hen?', en: 'How old were you, and where did you move?' },
+          { da: 'Hvorfor flyttede du?', en: 'Why did you move?' },
+          { da: 'Hvad savnede du hjemmefra?', en: 'What did you miss from home?' },
+        ],
       },
       {
         key: 'first-place',
@@ -188,16 +236,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvordan så dit første sted ud, da du flyttede hjemmefra?',
           en: 'What was your first place like when you left home?',
         },
+        prompts: [
+          { da: 'Hvor lå det, og hvad kostede det?', en: 'Where was it, and what did it cost?' },
+          { da: 'Hvad var det første, du købte selv?', en: 'What was the first thing you bought yourself?' },
+          { da: 'Boede du alene eller med nogen?', en: 'Did you live alone or with someone?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvor flyttede du hen, og hvorfor?', en: 'Where did you move, and why?' },
-      {
-        da: 'Hvad var det første, du købte selv?',
-        en: 'What was the first thing you bought yourself?',
-      },
-      { da: 'Hvad savnede du hjemmefra?', en: 'What did you miss from home?' },
-    ],
+    prompts: [],
   },
   {
     key: 'love',
@@ -210,6 +256,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvordan mødte du den, du har elsket højest?',
           en: 'How did you meet the person you have loved the most?',
         },
+        prompts: [
+          { da: 'Hvor var I?', en: 'Where were you?' },
+          { da: 'Hvad lagde du først mærke til?', en: 'What did you notice first?' },
+          { da: 'Hvornår vidste du det?', en: 'When did you know?' },
+        ],
       },
       {
         key: 'first',
@@ -217,16 +268,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvem var din første store forelskelse?',
           en: 'Who was your first great love?',
         },
+        prompts: [
+          { da: 'Hvor gammel var du?', en: 'How old were you?' },
+          { da: 'Hvordan mødte I hinanden?', en: 'How did you meet?' },
+          { da: 'Hvordan endte det?', en: 'How did it end?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvad lagde du først mærke til?', en: 'What did you notice first?' },
-      {
-        da: 'Hvor var I, første gang I var alene sammen?',
-        en: 'Where were you the first time you were alone together?',
-      },
-      { da: 'Hvornår vidste du det?', en: 'When did you know?' },
-    ],
+    prompts: [],
   },
   {
     key: 'work',
@@ -241,6 +290,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad arbejder du med, og hvordan endte du der?',
           en: 'What do you work with, and how did you end up there?',
         },
+        prompts: [
+          { da: 'Hvordan ser en almindelig arbejdsdag ud?', en: 'What does an ordinary working day look like?' },
+          { da: 'Hvem har lært dig mest?', en: 'Who has taught you the most?' },
+          { da: 'Hvad er du stolt af?', en: 'What are you proud of?' },
+        ],
       },
       {
         key: 'work-then',
@@ -249,6 +303,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad arbejdede du med, og hvordan endte du der?',
           en: 'What did you work with, and how did you end up there?',
         },
+        prompts: [
+          { da: 'Hvordan så en almindelig arbejdsdag ud?', en: 'What did an ordinary working day look like?' },
+          { da: 'Hvem lærte dig mest?', en: 'Who taught you the most?' },
+          { da: 'Hvilken dag på arbejdet glemmer du aldrig?', en: 'Which day at work will you never forget?' },
+        ],
       },
       {
         key: 'first-job',
@@ -256,16 +315,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad var dit første arbejde, og hvad lærte det dig?',
           en: 'What was your first job, and what did it teach you?',
         },
+        prompts: [
+          { da: 'Hvor gammel var du?', en: 'How old were you?' },
+          { da: 'Hvad tjente du, og hvad brugte du pengene på?', en: 'What did you earn, and what did you spend it on?' },
+          { da: 'Hvem var din chef?', en: 'Who was your boss?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvem lærte dig mest?', en: 'Who taught you the most?' },
-      {
-        da: 'Hvilken dag på arbejdet glemmer du aldrig?',
-        en: 'Which day at work will you never forget?',
-      },
-      { da: 'Hvad var du stolt af?', en: 'What were you proud of?' },
-    ],
+    prompts: [],
   },
   {
     key: 'parenthood',
@@ -279,6 +336,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvordan var det at blive mor eller far?',
           en: 'What was it like to become a mother or father?',
         },
+        prompts: [
+          { da: 'Hvor var du, da du fik det at vide?', en: 'Where were you when you found out?' },
+          { da: 'Hvad overraskede dig mest?', en: 'What surprised you the most?' },
+          { da: 'Hvad lærte det dig om dig selv?', en: 'What did it teach you about yourself?' },
+        ],
       },
       {
         key: 'first-days',
@@ -286,13 +348,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad husker du fra de første dage med dit første barn?',
           en: 'What do you remember from the first days with your first child?',
         },
+        prompts: [
+          { da: 'Hvor var I de første dage?', en: 'Where were you in those first days?' },
+          { da: 'Hvordan var de første nætter?', en: 'What were the first nights like?' },
+          { da: 'Hvem hjalp jer?', en: 'Who helped you?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvor var du, da du fik det at vide?', en: 'Where were you when you found out?' },
-      { da: 'Hvordan var de første nætter?', en: 'What were the first nights like?' },
-      { da: 'Hvad overraskede dig mest?', en: 'What surprised you the most?' },
-    ],
+    prompts: [],
   },
   {
     key: 'people',
@@ -302,6 +365,11 @@ export const topicCatalog: TemplateTopic[] = [
       {
         key: 'most',
         text: { da: 'Hvem har betydet mest for dig?', en: 'Who has meant the most to you?' },
+        prompts: [
+          { da: 'Hvordan var de?', en: 'What were they like?' },
+          { da: 'Hvad sagde de typisk?', en: 'What did they usually say?' },
+          { da: 'Hvad har du lært af dem?', en: 'What have you learned from them?' },
+        ],
       },
       {
         key: 'shaped',
@@ -309,13 +377,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvem har formet dig mest, og hvordan?',
           en: 'Who has shaped you the most, and how?',
         },
+        prompts: [
+          { da: 'Hvornår mødte du dem?', en: 'When did you meet them?' },
+          { da: 'Hvad gjorde de, der ændrede noget for dig?', en: 'What did they do that changed something for you?' },
+          { da: 'Kan man se det på dig i dag?', en: 'Can people see it in you today?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvordan var de?', en: 'What were they like?' },
-      { da: 'Hvad sagde de typisk?', en: 'What did they usually say?' },
-      { da: 'Hvad har du lært af dem?', en: 'What have you learned from them?' },
-    ],
+    prompts: [],
   },
   {
     key: 'the-day',
@@ -328,6 +397,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvilken dag i dit liv glemmer du aldrig?',
           en: 'Which day in your life will you never forget?',
         },
+        prompts: [
+          { da: 'Hvad skete der helt konkret?', en: 'What happened, exactly?' },
+          { da: 'Hvem var der?', en: 'Who was there?' },
+          { da: 'Hvordan har den dag ændret dig?', en: 'How has that day changed you?' },
+        ],
       },
       {
         key: 'happiest',
@@ -335,13 +409,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvilken dag var en af de lykkeligste i dit liv?',
           en: 'Which day was one of the happiest of your life?',
         },
+        prompts: [
+          { da: 'Hvad skete der?', en: 'What happened?' },
+          { da: 'Hvem var du sammen med?', en: 'Who were you with?' },
+          { da: 'Hvordan var vejret den dag?', en: 'What was the weather like that day?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvad skete der helt konkret?', en: 'What happened, exactly?' },
-      { da: 'Hvem var der?', en: 'Who was there?' },
-      { da: 'Hvordan var vejret den dag?', en: 'What was the weather like that day?' },
-    ],
+    prompts: [],
   },
   {
     key: 'turning-point',
@@ -354,6 +429,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvornår tog dit liv en anden retning?',
           en: 'When did your life take a different direction?',
         },
+        prompts: [
+          { da: 'Hvad skete der lige før?', en: 'What happened just before?' },
+          { da: 'Hvad gjorde du dagen efter?', en: 'What did you do the day after?' },
+          { da: 'Er der en ting fra den tid, du stadig har?', en: 'Is there something from that time that you still have?' },
+        ],
       },
       {
         key: 'decision',
@@ -361,16 +441,14 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvilken beslutning har ændret mest i dit liv?',
           en: 'Which decision has changed your life the most?',
         },
+        prompts: [
+          { da: 'Hvor gammel var du?', en: 'How old were you?' },
+          { da: 'Hvad var alternativet?', en: 'What was the alternative?' },
+          { da: 'Hvordan havde dit liv set ud uden den beslutning?', en: 'What would your life have looked like without that decision?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvad skete der lige før?', en: 'What happened just before?' },
-      { da: 'Hvad gjorde du dagen efter?', en: 'What did you do the day after?' },
-      {
-        da: 'Er der en ting fra den tid, du stadig har?',
-        en: 'Is there something from that time that you still have?',
-      },
-    ],
+    prompts: [],
   },
   {
     key: 'today',
@@ -384,6 +462,11 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad ved du i dag, som du gerne ville have vidst som barn?',
           en: 'What do you know today that you wish you had known as a child?',
         },
+        prompts: [
+          { da: 'Hvem lærte dig det?', en: 'Who taught you that?' },
+          { da: 'Hvornår gik det op for dig?', en: 'When did it dawn on you?' },
+          { da: 'Hvad håber du, dem der læser det her, tager med?', en: 'What do you hope the people reading this take with them?' },
+        ],
       },
       {
         key: 'self-young',
@@ -392,21 +475,25 @@ export const topicCatalog: TemplateTopic[] = [
           da: 'Hvad ved du i dag, som du gerne ville have vidst som ung?',
           en: 'What do you know today that you wish you had known when you were young?',
         },
+        prompts: [
+          { da: 'Hvem lærte dig det?', en: 'Who taught you that?' },
+          { da: 'Hvornår gik det op for dig?', en: 'When did it dawn on you?' },
+          { da: 'Hvad håber du, dem der læser det her, tager med?', en: 'What do you hope the people reading this take with them?' },
+        ],
       },
       {
-        key: 'proud',
+        key: 'pass-on',
         text: {
-          da: 'Hvad er du mest stolt af, når du ser tilbage?',
-          en: 'What are you most proud of when you look back?',
+          da: 'Hvad har livet lært dig, som du gerne vil give videre?',
+          en: 'What has life taught you that you would like to pass on?',
         },
+        prompts: [
+          { da: 'Hvornår lærte du det?', en: 'When did you learn it?' },
+          { da: 'Hvem lærte dig det?', en: 'Who taught you?' },
+          { da: 'Hvad håber du, dem der læser det her, tager med?', en: 'What do you hope the people reading this take with them?' },
+        ],
       },
     ],
-    prompts: [
-      { da: 'Hvad har livet lært dig?', en: 'What has life taught you?' },
-      {
-        da: 'Hvad håber du, dem der læser det her, tager med?',
-        en: 'What do you hope the people reading this take with them?',
-      },
-    ],
+    prompts: [],
   },
 ];
