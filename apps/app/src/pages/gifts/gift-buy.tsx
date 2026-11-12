@@ -1,5 +1,11 @@
 import { useGiftCheckout, useGifts, useProfile } from '@storvify/api-client';
-import { CreateGiftSchema, GIFT_MAX_DAYS_AHEAD, giftSendsNow, giftToday } from '@storvify/shared';
+import {
+  CreateGiftSchema,
+  GIFT_DEFAULT_SEND_TIME,
+  GIFT_MAX_DAYS_AHEAD,
+  giftSendsNow,
+  giftToday,
+} from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useOutletContext, useSearchParams } from 'react-router';
@@ -8,12 +14,12 @@ import { CheckIcon, LockIcon, MailIcon, PrinterIcon } from '../../components/ico
 import { fieldClass, labelClass } from '../../components/support/support-page';
 import { FormError } from '../../components/ui/form-error';
 import { useI18n } from '../../i18n/i18n';
-import { formatDay } from '../../lib/format-day';
+import { formatDay, formatTime } from '../../lib/format-day';
 import { loadGiftDraft, saveGiftDraft, type GiftDraft } from '../../lib/gift-draft';
 import { formatPrice } from '../../lib/price';
 
 type Step = 1 | 2 | 3 | 4;
-type Field = 'recipientName' | 'fromName' | 'recipientEmail' | 'deliverOn';
+type Field = 'recipientName' | 'fromName' | 'recipientEmail' | 'deliverOn' | 'deliverTime';
 
 // Hvilket trin hvert felt hører til, så en fejl sender køberen det rigtige sted hen.
 const FIELD_STEP: Record<Field, Step> = {
@@ -21,6 +27,7 @@ const FIELD_STEP: Record<Field, Step> = {
   fromName: 2,
   recipientEmail: 3,
   deliverOn: 3,
+  deliverTime: 3,
 };
 const STEP_NAMES = [
   'gifts.buy.step1',
@@ -50,6 +57,7 @@ function initialDraft(today: string): GiftDraft {
     recipientEmail: saved.recipientEmail ?? '',
     // Et gammelt udkast kan have en dato, der er gået.
     deliverOn: saved.deliverOn && saved.deliverOn >= today ? saved.deliverOn : today,
+    deliverTime: saved.deliverTime ?? GIFT_DEFAULT_SEND_TIME,
     copyToBuyer: saved.copyToBuyer ?? false,
   };
 }
@@ -84,6 +92,7 @@ export function GiftBuy() {
     recipientEmail: byEmail ? draft.recipientEmail : null,
     // En print-gave sendes ikke; datoen er bare købsdagen.
     deliverOn: byEmail ? draft.deliverOn : today,
+    deliverTime: byEmail ? draft.deliverTime : GIFT_DEFAULT_SEND_TIME,
     copyToBuyer: byEmail && draft.copyToBuyer,
   };
   const parsed = CreateGiftSchema.safeParse(input);
@@ -127,6 +136,7 @@ export function GiftBuy() {
     if (!showErrors || !invalid.has(id)) return null;
     if (id === 'recipientEmail' && draft.recipientEmail.trim()) return t('contact.emailInvalid');
     if (id === 'deliverOn') return t('gifts.buy.dateInvalid');
+    if (id === 'deliverTime') return t('gifts.buy.timeInvalid');
     return t('contact.required');
   };
 
@@ -286,22 +296,31 @@ export function GiftBuy() {
                       />
                     ),
                   )}
-                  {field(
-                    'deliverOn',
-                    t('gifts.buy.deliverOn'),
-                    (props) => (
-                      <input
-                        {...props}
-                        type="date"
-                        value={draft.deliverOn}
-                        min={today}
-                        max={addDays(today, GIFT_MAX_DAYS_AHEAD)}
-                        onChange={(e) => update({ deliverOn: e.target.value })}
-                        className={inputClass}
-                      />
-                    ),
-                    t('gifts.buy.deliverOnHint'),
-                  )}
+                  <div className="flex flex-col gap-2">
+                    <div className="grid grid-cols-[minmax(0,1fr)_10.5rem] gap-3">
+                      {field('deliverOn', t('gifts.buy.deliverOn'), (props) => (
+                        <input
+                          {...props}
+                          type="date"
+                          value={draft.deliverOn}
+                          min={today}
+                          max={addDays(today, GIFT_MAX_DAYS_AHEAD)}
+                          onChange={(e) => update({ deliverOn: e.target.value })}
+                          className={inputClass}
+                        />
+                      ))}
+                      {field('deliverTime', t('gifts.buy.deliverTime'), (props) => (
+                        <input
+                          {...props}
+                          type="time"
+                          value={draft.deliverTime}
+                          onChange={(e) => update({ deliverTime: e.target.value })}
+                          className={inputClass}
+                        />
+                      ))}
+                    </div>
+                    <span className="sv-muted text-15">{t('gifts.buy.deliverOnHint')}</span>
+                  </div>
                   <label className="flex cursor-pointer items-start gap-3 text-17">
                     <input
                       type="checkbox"
@@ -330,10 +349,11 @@ export function GiftBuy() {
                     <>
                       {t('gifts.buy.summaryEmail', { email: draft.recipientEmail })}
                       <span className="sv-muted block text-15">
-                        {giftSendsNow(draft.deliverOn)
+                        {giftSendsNow(draft.deliverOn, draft.deliverTime)
                           ? t('gifts.buy.summaryNow')
                           : t('gifts.buy.summaryWhen', {
                               date: formatDay(draft.deliverOn, locale),
+                              time: formatTime(draft.deliverTime, locale),
                             })}
                       </span>
                     </>

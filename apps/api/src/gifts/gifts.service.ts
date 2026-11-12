@@ -24,6 +24,7 @@ import {
   type Gifts,
   type GiftStatus,
   type PublicGift,
+  type UpdateGiftDelivery,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
@@ -49,7 +50,15 @@ function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-type PaidGift = typeof giftCards.$inferSelect & { paidAt: Date };
+// Leveringsdagen er tidligst i dag og højst et år frem (dansk dato).
+function assertDeliverOn(deliverOn: string): void {
+  const today = giftToday();
+  if (deliverOn < today || deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)) {
+    throw new BadRequestException('The delivery date is out of range');
+  }
+}
+
+type PaidGift =typeof giftCards.$inferSelect & { paidAt: Date };
 
 // Sidste dag er med; dagen efter er gaven udløbet.
 function isExpired(gift: PaidGift): boolean {
@@ -101,6 +110,7 @@ export class GiftsService {
         delivery: row.delivery,
         copyToBuyer: row.copyToBuyer,
         deliverOn: row.deliverOn,
+        deliverTime: row.deliverTime.slice(0, 5),
         status: status(row),
         locale: row.locale,
         expiresOn: giftExpiresOn(row.paidAt),
@@ -114,10 +124,7 @@ export class GiftsService {
 
 // Id'et laves her, så Stripe kan sende køberen tilbage til kvitteringen.
   async checkout(userId: string, input: CreateGift, buyerEmail: string | undefined, appUrl: string): Promise<Checkout> {
-    const today = giftToday();
-    if (input.deliverOn < today || input.deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)) {
-      throw new BadRequestException('The delivery date is out of range');
-    }
+    assertDeliverOn(input.deliverOn);
     const [profile] = await this.db
       .select({ locale: profiles.locale })
       .from(profiles)
@@ -151,8 +158,25 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       message: input.message || null,
       locale: profile.locale,
       deliverOn: input.deliverOn,
+      deliverTime: input.deliverTime,
     });
     return { url: session.url };
+  }
+
+  // Køberen flytter en planlagt gave på mail. Kun en gave, der hverken er
+  // sendt eller indløst, opdateres, så en ændring ikke vinder over workeren.
+  async updateDelivery(userId: string, id: string, input: UpdateGiftDelivery): Promise<void> {
+    assertDeliverOn(input.deliverOn);
+    const mine = and(eq(giftCards.id, id), eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt));
+    const [updated] = await this.db
+      .update(giftCards)
+      .set({ deliverOn: input.deliverOn, deliverTime: input.deliverTime })
+      .where(and(mine, eq(giftCards.delivery, 'email'), isNull(giftCards.sentAt), isNull(giftCards.redeemedAt)))
+      .returning({ id: giftCards.id });
+    if (updated) return;
+    const [exists] = await this.db.select({ id: giftCards.id }).from(giftCards).where(mine);
+    if (!exists) throw new NotFoundException();
+    throw new ConflictException('The gift is already sent or redeemed');
   }
 
   async preview(userId: string, code: string): Promise<GiftPreview> {

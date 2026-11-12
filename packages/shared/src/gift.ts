@@ -31,8 +31,11 @@ export const GIFT_VALID_YEARS = 3;
 // Hilsenen står stort på kortet, så den holdes kort.
 export const GIFT_MESSAGE_MAX = 80;
 
-// Gavemails sendes tidligst kl. 8 dansk tid på leveringsdagen.
-export const GIFT_SEND_HOUR = 8;
+// Klokkeslættet (dansk tid) en gave på mail sendes, hvis køberen ikke vælger andet.
+export const GIFT_DEFAULT_SEND_TIME = '08:00';
+
+/** Klokkeslæt i dansk tid, som "HH:MM". */
+export const GiftTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Ugyldigt klokkeslæt');
 
 /** Gavekortet sendes på mail til modtageren, eller køberen printer det selv. */
 export const GiftDeliverySchema = z.enum(['email', 'print']);
@@ -51,6 +54,8 @@ export const CreateGiftSchema = z
     delivery: GiftDeliverySchema.default('email'),
     recipientEmail: z.email().trim().toLowerCase().nullable(),
     deliverOn: z.iso.date(),
+    // Default, så app-versioner fra før klokkeslættet stadig kan købe.
+    deliverTime: GiftTimeSchema.default(GIFT_DEFAULT_SEND_TIME),
     copyToBuyer: z.boolean().default(false),
   })
   .superRefine((gift, ctx) => {
@@ -59,6 +64,13 @@ export const CreateGiftSchema = z
     }
   });
 export type CreateGift = z.infer<typeof CreateGiftSchema>;
+
+/** Køberens ændring af, hvornår en planlagt gave sendes. */
+export const UpdateGiftDeliverySchema = z.object({
+  deliverOn: z.iso.date(),
+  deliverTime: GiftTimeSchema,
+});
+export type UpdateGiftDelivery = z.infer<typeof UpdateGiftDeliverySchema>;
 
 /**
  * Hvor langt et betalt gavebevis er nået: venter på datoen, sendt (eller klar
@@ -78,6 +90,7 @@ export const GiftSchema = z.object({
   delivery: GiftDeliverySchema,
   copyToBuyer: z.boolean(),
   deliverOn: z.iso.date(),
+  deliverTime: GiftTimeSchema,
   status: GiftStatusSchema,
   locale: LocaleSchema,
   expiresOn: z.iso.date(),
@@ -131,17 +144,21 @@ export function giftExpiresOn(paidAt: Date): string {
   return new Date(Date.UTC(year + GIFT_VALID_YEARS, month - 1, day)).toISOString().slice(0, 10);
 }
 
-/** Om klokken er blevet 8 i Danmark, så dagens gavemails må sendes. */
-export function isGiftSendTime(now = new Date()): boolean {
-  const hour = new Intl.DateTimeFormat('en-GB', {
-    hour: 'numeric',
+/** Klokken i Danmark lige nu, som "HH:MM". */
+export function giftTimeNow(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
     hourCycle: 'h23',
     timeZone: 'Europe/Copenhagen',
   }).format(now);
-  return Number(hour) >= GIFT_SEND_HOUR;
 }
 
-/** Om en gave til den dato går afsted ved workerens næste runde i stedet for kl. 8. */
-export function giftSendsNow(deliverOn: string, now = new Date()): boolean {
-  return deliverOn <= giftToday(now) && isGiftSendTime(now);
+/**
+ * Om en gave med den dato og det klokkeslæt (dansk tid) skal sendes nu, dvs.
+ * ved workerens næste runde. En dag, der er gået, venter ikke på klokkeslættet.
+ */
+export function giftSendsNow(deliverOn: string, deliverTime: string, now = new Date()): boolean {
+  const today = giftToday(now);
+  return deliverOn < today || (deliverOn === today && deliverTime <= giftTimeNow(now));
 }

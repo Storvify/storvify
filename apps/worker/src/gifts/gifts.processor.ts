@@ -1,10 +1,10 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
 import { giftCards, type Db } from '@storvify/db';
-import { giftToday, isGiftSendTime, QUEUES } from '@storvify/shared';
+import { giftTimeNow, giftToday, QUEUES } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
-import { and, eq, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
@@ -20,8 +20,8 @@ const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
 
 /**
  * Gavekortenes mails (docs/DOMAIN.md, "Gavekort"). Hvert 5. minut sendes
- * betalte gaver, der skal på mail, når den valgte dato (dansk tid) er nået og
- * klokken er 8. En mail, der fejler, prøves igen næste gang. En gave, der er
+ * betalte gaver, der skal på mail, når den valgte dato og det valgte klokkeslæt
+ * (dansk tid) er nået. En mail, der fejler, prøves igen næste gang. En gave, der er
  * indløst før datoen, sendes ikke, og en print-gave sendes aldrig. Køberen
  * får en kopi, hvis køberen bad om det, og en tak-mail, når gaven indløses.
  */
@@ -46,7 +46,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
   }
 
   private async sendDue(): Promise<void> {
-    if (!isGiftSendTime()) return;
+    const today = giftToday();
     const due = await this.db
       .select()
       .from(giftCards)
@@ -56,7 +56,11 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
           isNull(giftCards.sentAt),
           isNull(giftCards.redeemedAt),
           eq(giftCards.delivery, 'email'),
-          lte(giftCards.deliverOn, giftToday()),
+          // Samme regel som giftSendsNow i shared, så appen viser det, workeren gør.
+          or(
+            lt(giftCards.deliverOn, today),
+            and(eq(giftCards.deliverOn, today), lte(giftCards.deliverTime, giftTimeNow())),
+          ),
         ),
       );
     for (const gift of due) {

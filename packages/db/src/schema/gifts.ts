@@ -1,6 +1,6 @@
-import { GiftDeliverySchema, LocaleSchema, type GiftDelivery, type Locale } from '@storvify/shared';
+import { GIFT_DEFAULT_SEND_TIME, GiftDeliverySchema, LocaleSchema, type GiftDelivery, type Locale } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, pgTable, text, time, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
 import { profiles } from './profiles';
@@ -8,7 +8,7 @@ import { profiles } from './profiles';
 /**
  * Et gavebevis på én bog (docs/DOMAIN.md, "Gavekort"). Rækken oprettes, når
  * køberen sendes til Stripe, og webhooken sætter paid_at. Workeren mailer
- * koden til modtageren på deliver_on (dansk dato) og sætter sent_at. Ved
+ * koden til modtageren på deliver_on kl. deliver_time (dansk tid) og sætter sent_at. Ved
  * indløsning sættes redeemed_by, og modtagerens næste nye bog får book_id og
  * er betalt. En gave med delivery = 'print' printer køberen selv, så den
  * sendes aldrig og har ingen modtagermail. Uden policies: kun api'en og workeren læser tabellen.
@@ -32,6 +32,8 @@ export const giftCards = pgTable(
     // Køberens sprog, som mailen til modtageren skrives på.
     locale: text().$type<Locale>().notNull(),
     deliverOn: date({ mode: 'string' }).notNull(),
+    // Klokkeslættet på deliver_on (dansk tid), hvor mailen sendes. Læses som "HH:MM:SS".
+    deliverTime: time().notNull().default(GIFT_DEFAULT_SEND_TIME),
     delivery: text().$type<GiftDelivery>().notNull().default('email'),
     // Køberen får en kopi af mailen til modtageren.
     copyToBuyer: boolean().notNull().default(false),

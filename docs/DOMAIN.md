@@ -232,10 +232,14 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   kun den markerer et gavebevis betalt. Stripe sender kvitteringen.
 - **Levering** (`gift_cards.delivery`): `email` eller `print`.
   - `email`: workeren mailer gavekortet (HTML og tekst) til modtageren, når
-    datoen (højst et år frem) er nået i dansk tid og klokken er 8, på
-    køberens sprog. Job hvert 5. minut. En gave, der er indløst før datoen,
+    datoen (højst et år frem) og klokkeslættet (`deliver_time`, standard
+    8.00) er nået i dansk tid, på køberens sprog. Job hvert 5. minut, så
+    mailen går senest 5 minutter efter. En gave, der er indløst før datoen,
     sendes ikke. Har køberen bedt om det (`copy_to_buyer`), får køberen en
     kopi på sin login-mail.
+  - Køberen kan flytte dato og klokkeslæt på gavens side, så længe gaven er
+    planlagt (hverken sendt eller indløst); ellers svarer api'en 409. Samme
+    grænser som ved køb. Er tidspunktet passeret, sendes den ved næste runde.
   - `print`: sendes aldrig og har ingen modtagermail. Køberen giver den selv.
   - Alle gaver har et A5-gavebevis med for- og bagside på
     `/gifts/{id}/print`, som browseren gemmer som PDF.
@@ -303,7 +307,7 @@ oprettes med den feature, der bruger dem.
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |
 | `book_assets` | fotos, omslag, PDF i Storage |
 | `orders` | stripe_session_id, antal bøger, beløb |
-| `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, from_name, message, deliver_on, sent_at, redeemed_by, redeemed_at, book_id |
+| `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, from_name, message, deliver_on, deliver_time, sent_at, redeemed_by, redeemed_at, book_id |
 | `book_access` | book_id, user_id, role (creator / recipient), archived_at |
 | `subscriptions` | user_id, stripe_id, plan (monthly / yearly), status, period_end |
 

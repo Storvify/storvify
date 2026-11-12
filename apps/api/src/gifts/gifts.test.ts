@@ -1,9 +1,10 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import { books, giftCards, profiles, type Db } from '@storvify/db';
+import { giftToday } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
-import { GoneException, NotFoundException } from '@nestjs/common';
+import { ConflictException, GoneException, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
@@ -141,6 +142,19 @@ describe('gavebeviser', () => {
     await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
     await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
     expect(queue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('køberen kan flytte en planlagt gave, men ikke en der er sendt', async () => {
+    await gift();
+    const [row] = await db.select().from(giftCards);
+    const nextWeek = giftToday(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    await gifts.updateDelivery(BUYER, row!.id, { deliverOn: nextWeek, deliverTime: '12:30' });
+    const moved = (await gifts.list(BUYER)).gifts[0]!;
+    expect([moved.deliverOn, moved.deliverTime]).toEqual([nextWeek, '12:30']);
+    // Andre kan ikke se den.
+    await expect(gifts.updateDelivery(OTHER, row!.id, { deliverOn: nextWeek, deliverTime: '12:30' })).rejects.toThrow(NotFoundException);
+    await db.update(giftCards).set({ sentAt: new Date() });
+    await expect(gifts.updateDelivery(BUYER, row!.id, { deliverOn: nextWeek, deliverTime: '09:00' })).rejects.toThrow(ConflictException);
   });
 
   it('svarer på indløsningen, selvom køen til takkemailen ikke svarer', async () => {

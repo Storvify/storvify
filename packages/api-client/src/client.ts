@@ -59,6 +59,7 @@ import {
   type GiftPreview,
   type PublicGift,
   type Gifts,
+  type UpdateGiftDelivery,
   type Checkout,
   type SampleVoice,
   type CreateBook,
@@ -154,6 +155,8 @@ export function createApiClient(options: ApiClientOptions) {
       list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),
       checkout: (input: CreateGift): Promise<Checkout> =>
         request(CheckoutSchema, '/gifts/checkout', { method: 'POST', body: JSON.stringify(input) }),
+      updateDelivery: (id: string, input: UpdateGiftDelivery): Promise<void> =>
+        request(z.undefined(), `/gifts/${id}/delivery`, { method: 'PATCH', body: JSON.stringify(input) }),
       preview: (code: string): Promise<GiftPreview> =>
         request(GiftPreviewSchema, `/gifts/redeem/${encodeURIComponent(code)}`),
       redeem: (code: string): Promise<GiftPreview> =>

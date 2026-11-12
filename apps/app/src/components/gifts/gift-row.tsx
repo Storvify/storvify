@@ -1,7 +1,7 @@
 import type { Gift } from '@storvify/shared';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
-import { formatDay, formatMoment } from '../../lib/format-day';
+import { formatDay, formatMoment, formatTime } from '../../lib/format-day';
 import { GIFT_PLUM } from './gift-card';
 
 const BADGE: Record<Gift['status'], string> = {
@@ -15,7 +15,10 @@ const BADGE: Record<Gift['status'], string> = {
 export function giftStatusLine(gift: Gift, locale: string, t: ReturnType<typeof useI18n>['t']): string {
   switch (gift.status) {
     case 'scheduled':
-      return t('gifts.row.scheduled', { date: formatDay(gift.deliverOn, locale) });
+      return t('gifts.row.scheduled', {
+        date: formatDay(gift.deliverOn, locale),
+        time: formatTime(gift.deliverTime, locale),
+      });
     case 'sent':
       if (gift.delivery === 'print') return t('gifts.row.print');
       return t('gifts.row.sent', { date: gift.sentAt ? formatMoment(gift.sentAt, locale) : formatDay(gift.deliverOn, locale) });

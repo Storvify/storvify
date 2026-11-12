@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CreateGiftSchema, formatGiftCode, GiftCodeSchema, giftExpiresOn, giftSendsNow, isGiftSendTime } from './gift';
+import { CreateGiftSchema, formatGiftCode, GiftCodeSchema, giftExpiresOn, giftSendsNow } from './gift';
 
 describe('gavekodens format og gyldighed', () => {
   it('læser en kode skrevet af fra kortet', () => {
@@ -14,16 +14,13 @@ describe('gavekodens format og gyldighed', () => {
     expect(giftExpiresOn(new Date('2026-12-31T23:30:00Z'))).toBe('2030-01-01');
   });
 
-  it('sender gavemails fra kl. 8 dansk tid', () => {
-    expect(isGiftSendTime(new Date('2026-12-24T06:59:00Z'))).toBe(false); // 07:59 i København
-    expect(isGiftSendTime(new Date('2026-12-24T07:00:00Z'))).toBe(true);
-  });
-
-  it('sender en gave til i dag med det samme, når klokken er over 8', () => {
+  it('sender en gave, når den valgte dato og det valgte klokkeslæt er nået i dansk tid', () => {
     const at = (iso: string) => new Date(iso);
-    expect(giftSendsNow('2026-12-24', at('2026-12-24T06:59:00Z'))).toBe(false); // 07:59
-    expect(giftSendsNow('2026-12-24', at('2026-12-24T09:00:00Z'))).toBe(true);
-    expect(giftSendsNow('2026-12-25', at('2026-12-24T09:00:00Z'))).toBe(false);
+    expect(giftSendsNow('2026-12-24', '12:00', at('2026-12-24T10:59:00Z'))).toBe(false); // 11:59 i København
+    expect(giftSendsNow('2026-12-24', '12:00', at('2026-12-24T11:00:00Z'))).toBe(true);
+    // En dag, der er gået, venter ikke på klokkeslættet.
+    expect(giftSendsNow('2026-12-23', '23:00', at('2026-12-24T00:30:00Z'))).toBe(true);
+    expect(giftSendsNow('2026-12-25', '00:00', at('2026-12-24T22:00:00Z'))).toBe(false); // 23:00 dagen før
   });
 
   it('kræver modtagerens mail, når gaven sendes på mail', () => {
@@ -45,5 +42,6 @@ describe('gamle app-versioner', () => {
     const parsed = CreateGiftSchema.parse(old);
     expect(parsed.delivery).toBe('email');
     expect(parsed.copyToBuyer).toBe(false);
+    expect(parsed.deliverTime).toBe('08:00');
   });
 });

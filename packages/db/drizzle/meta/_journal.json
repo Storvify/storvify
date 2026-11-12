@@ -232,6 +232,13 @@
       "when": 1794472775968,
       "tag": "0032_gift_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794487746753,
+      "tag": "0033_gift_deliver_time",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CreateGift,
+  UpdateGiftDelivery,
   AdminThreadFilter,
   AdminFeedbackFilter,
   UpdateAdminThread,
@@ -436,6 +437,16 @@ export function useGifts(options: { pollUntilPaid?: string } = {}) {
 export function useGiftCheckout() {
   const api = useApiClient();
   return useMutation({ mutationFn: (input: CreateGift) => api.gifts.checkout(input) });
+}
+
+// Køberen flytter en planlagt gave; listen hentes igen bagefter.
+export function useUpdateGiftDelivery(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateGiftDelivery) => api.gifts.updateDelivery(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.gifts.all, exact: true }),
+  });
 }
 
 // Gaven bag en kode, før den indløses. En forkert kode giver 404, og det skal

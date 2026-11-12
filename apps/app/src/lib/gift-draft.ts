@@ -12,6 +12,7 @@ export interface GiftDraft {
   delivery: GiftDelivery;
   recipientEmail: string;
   deliverOn: string;
+  deliverTime: string;
   copyToBuyer: boolean;
 }
 
