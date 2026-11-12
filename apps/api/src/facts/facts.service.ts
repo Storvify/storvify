@@ -34,8 +34,8 @@ export class FactsService {
     private readonly outline: OutlineService,
   ) {}
 
-  // Kan startes, når der er fortalt nok: alle emner i en guidet bog, minimum
-  // i Fortæl frit. Alle lydsvar skal være transskriberet. Er udtrækket fejlet,
+  // Kan startes, når der er fortalt nok: alle emner og 70 % af en fuld bog i en
+  // guidet bog (enoughForBook), minimum i Fortæl frit. Alle lydsvar skal være transskriberet. Er udtrækket fejlet,
   // kan det startes igen.
   async start(userId: string, bookId: string): Promise<BookFacts> {
     const book = await this.books.get(userId, bookId);
@@ -45,9 +45,7 @@ export class FactsService {
       if (minutes < minimumMinutes) throw new ConflictException('Not enough told yet');
     } else {
       const story = await this.books.getStory(userId, bookId);
-      if (story.topics.some((topic) => topic.status !== 'done')) {
-        throw new ConflictException('Not all topics are told yet');
-      }
+      if (!story.enough) throw new ConflictException('Not enough told yet');
     }
     const [waiting] = await this.db
       .select({ count: count() })

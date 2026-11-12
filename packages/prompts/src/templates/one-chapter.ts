@@ -12,7 +12,7 @@ export const oneChapterV1: BookTemplate = {
   chapters: [
     {
       key: 'core',
-      title: { da: 'Den historie, der skal huskes', en: 'The story to remember' },
+      title: { da: 'Den historie, du altid fortæller', en: 'The story you always tell' },
       prompts: [
         // Åbneren har flere formuleringer. Dem om børn og oldebørn vises kun
         // til de ældste.
@@ -64,7 +64,7 @@ export const oneChapterV1: BookTemplate = {
     },
     {
       key: 'everyday',
-      title: { da: 'En almindelig dag dengang', en: 'An ordinary day back then' },
+      title: { da: 'Sådan var hverdagen', en: 'What everyday life was like' },
       prompts: [
         {
           da: 'Hvad var det første, du gjorde, når du vågnede?',
@@ -76,7 +76,7 @@ export const oneChapterV1: BookTemplate = {
     },
     {
       key: 'people',
-      title: { da: 'Menneskene', en: 'The people' },
+      title: { da: 'Dem, der har betydet mest', en: 'The people who mattered most' },
       prompts: [
         {
           da: 'Hvem var vigtigst for dig i den tid?',
@@ -97,7 +97,7 @@ export const oneChapterV1: BookTemplate = {
     },
     {
       key: 'turning-point',
-      title: { da: 'Da noget ændrede sig', en: 'When something changed' },
+      title: { da: 'Da dit liv tog en ny retning', en: 'When your life took a new turn' },
       prompts: [
         {
           da: 'Var der et øjeblik, hvor alt blev anderledes?',

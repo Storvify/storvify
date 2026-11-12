@@ -112,8 +112,8 @@ export class GiftsService {
     };
   }
 
-  // Id'et laves her, så Stripe kan sende køberen tilbage til kvitteringen.
-  async checkout(userId: string, input: CreateGift, buyerEmail: string | undefined): Promise<Checkout> {
+// Id'et laves her, så Stripe kan sende køberen tilbage til kvitteringen.
+  async checkout(userId: string, input: CreateGift, buyerEmail: string | undefined, appUrl: string): Promise<Checkout> {
     const today = giftToday();
     if (input.deliverOn < today || input.deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)) {
       throw new BadRequestException('The delivery date is out of range');
@@ -129,8 +129,8 @@ export class GiftsService {
     const session = await this.stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: [{ price: ENV.STRIPE_PRICE_ID, quantity: 1 }],
-      success_url: `${ENV.APP_URL}/gifts/${id}?paid=1`,
-      cancel_url: `${ENV.APP_URL}/gifts/new?step=4`,
+success_url: `${appUrl}/gifts/${id}?paid=1`,
+      cancel_url: `${appUrl}/gifts/new?step=4`,
       customer_email: buyerEmail,
       locale: profile.locale,
       metadata: { kind: 'gift', userId },

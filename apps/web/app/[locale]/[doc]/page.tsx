@@ -20,6 +20,7 @@ import {
 } from '@/components/icons';
 import { SiteFooterBar } from '@/components/site-footer';
 import { Wordmark } from '@/components/wordmark';
+import { siteUrls } from '@/lib/app-url';
 import { content, siteUrl } from '@/lib/content';
 
 // Privatliv og vilkår med samme tekst som modalen i appen (@storvify/shared).
@@ -76,6 +77,7 @@ export default async function LegalPage({
   const { locale, doc } = await resolve(params);
   const t = content[locale];
   const page = legal[locale][doc];
+  const site = await siteUrls();
   const icons = highlightIcons[doc];
   const otherLocale = locale === 'da' ? 'en' : 'da';
 
@@ -83,10 +85,10 @@ export default async function LegalPage({
     <div className="text-lg leading-relaxed">
       <header className="bg-primary text-primary-content">
         <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}>
-          <a href={siteUrl[locale]} aria-label={t.home}>
+          <a href={site[locale]} aria-label={t.home}>
             <Wordmark />
           </a>
-          <a href={siteUrl[locale]} className="link-hover text-base font-medium">
+          <a href={site[locale]} className="link-hover text-base font-medium">
             {t.legal.back}
           </a>
         </div>
@@ -141,7 +143,7 @@ export default async function LegalPage({
       <footer className="bg-primary text-primary-content">
         <SiteFooterBar
           locale={locale}
-          otherLocaleHref={`${siteUrl[otherLocale]}/${legalSlugs[otherLocale][doc]}`}
+          otherLocaleHref={`${site[otherLocale]}/${legalSlugs[otherLocale][doc]}`}
         />
       </footer>
     </div>

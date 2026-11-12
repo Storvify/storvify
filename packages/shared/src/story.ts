@@ -29,6 +29,8 @@ export const BookStorySchema = z.object({
     }),
   ),
   answerCount: z.number().int().min(0),
+  // Der er fortalt nok til at samle bogen (enoughForBook i memories.ts).
+  enough: z.boolean(),
   // Bogens emner kan rettes: skabelonen har et katalog, og bogen er i interviewet.
   editable: z.boolean(),
 });
@@ -51,6 +53,9 @@ export const BookTopicsSchema = z.object({
   min: z.number().int().min(1),
   max: z.number().int().min(1),
   editable: z.boolean(),
+  // De valgte emner i bogens rækkefølge. `topics` står i katalogets.
+  // Default, så en ny app tåler en ældre api.
+  order: z.array(z.string()).default([]),
   topics: z.array(
     z.object({
       key: z.string(),

@@ -4,7 +4,7 @@ import { CheckIcon, ClockIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/
 import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
 import { Wordmark } from '@/components/wordmark';
-import { appUrl } from '@/lib/app-url';
+import { appUrl, siteUrls } from '@/lib/app-url';
 import { content, giftSlug, siteUrl } from '@/lib/content';
 
 // Gavesiden til den, der giver: storvify.dk/gave og storvify.com/gift.
@@ -72,6 +72,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
   const t = content[locale];
   const g = t.giftPage;
   const otherLocale = locale === 'da' ? 'en' : 'da';
+  const site = await siteUrls();
   const buyHref = `${await appUrl()}/gifts?lang=${locale}`;
   const buy = (
     <a href={buyHref} className="btn btn-secondary btn-lg h-14 px-8 font-bold max-sm:w-full">
@@ -83,11 +84,11 @@ export async function GiftPage({ locale }: { locale: Locale }) {
     <div className="overflow-hidden text-lg leading-relaxed">
       <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
         <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}>
-          <a href={siteUrl[locale]} aria-label={t.home}>
+          <a href={site[locale]} aria-label={t.home}>
             <Wordmark />
           </a>
           <a
-            href={siteUrl[locale]}
+            href={site[locale]}
             className="link-hover inline-flex min-h-11 items-center text-base font-medium"
           >
             {t.legal.back}
@@ -244,7 +245,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
         </div>
         <SiteFooterBar
           locale={locale}
-          otherLocaleHref={`${siteUrl[otherLocale]}/${giftSlug[otherLocale]}`}
+          otherLocaleHref={`${site[otherLocale]}/${giftSlug[otherLocale]}`}
           className="border-t border-primary-content/15"
         />
       </footer>

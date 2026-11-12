@@ -8,7 +8,8 @@ type Topic = BookTopics['topics'][number];
 // Emnetrinnet i opsætningen viser emnerne som bogens indhold: ved "Hjælp mig
 // på vej" de foreslåede emner som kapitler, ved "Jeg vælger selv" et kort med
 // det valgte ved siden af kataloget (desktop) eller over knappen (mobil).
-// Rækkefølgen er altid katalogets, for det er bogens rækkefølge.
+// Det valgte står i bogens rækkefølge; bagefter lægger brugeren emnerne i den
+// rækkefølge, de vil fortælle dem (topic-order.tsx).
 
 const chapterNumber = (index: number) => String(index + 1).padStart(2, '0');
 
@@ -113,7 +114,7 @@ export function BookSummary({
   onChange,
 }: SummaryProps & { onChange: (selected: string[]) => void }) {
   const { t } = useI18n();
-  const chosen = topics.filter((topic) => selected.includes(topic.key));
+  const chosen = selected.flatMap((key) => topics.find((topic) => topic.key === key) ?? []);
 
   return (
     <aside
@@ -160,7 +161,7 @@ export function BookSummary({
 // Mobil: det valgte på én linje over knappen, så man kan se det, mens man scroller.
 export function BookSummaryBar({ topics, selected, min, max }: SummaryProps) {
   const { t } = useI18n();
-  const titles = topics.filter((topic) => selected.includes(topic.key)).map((topic) => topic.title);
+  const titles = selected.flatMap((key) => topics.find((topic) => topic.key === key)?.title ?? []);
 
   return (
     <div className="flex flex-col gap-0.5 lg:hidden">

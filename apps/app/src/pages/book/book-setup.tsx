@@ -30,6 +30,7 @@ import {
   HowItWorks,
 } from '../../components/book/topic-overview';
 import { TopicModePicker } from '../../components/book/topic-mode-picker';
+import { inBookOrder, TopicOrder } from '../../components/book/topic-order';
 import { useI18n } from '../../i18n/i18n';
 import { FlowBackBar } from '../../components/book/flow';
 import { ChevronRightIcon } from '../../components/icons';
@@ -133,19 +134,56 @@ function TypeStep({ book, answers, save, pending, error }: StepProps) {
 
 // Trin 2 for bogtyper med et emnekatalog: "Hjælp mig på vej" vælger emnerne ud
 // fra alderen og viser dem som bogens indhold, "Jeg vælger selv" viser
-// kataloget med det valgte ved siden af. Begge kan rettes senere.
+// kataloget med det valgte ved siden af. Bagefter lægger brugeren emnerne i
+// den rækkefølge, de vil fortælle dem; bogen følger den. Alt kan rettes senere.
 function TopicsStep({ book, answers, save, pending, error }: StepProps & { book: Book }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const catalog = useBookTopics(book.id, locale);
   const [mode, setMode] = useState<TopicMode>(answers?.topics?.mode ?? 'suggested');
   const [selected, setSelected] = useState<string[] | null>(null);
+  const [ordering, setOrdering] = useState(false);
+  const [order, setOrder] = useState<string[]>([]);
 
   if (catalog.isPending) return null;
   if (catalog.error) return <Navigate to="/" replace />;
   const { topics, min, max } = catalog.data;
-  const chosen = selected ?? topics.filter((topic) => topic.selected).map((topic) => topic.key);
+  const chosen = selected ?? inBookOrder(topics.filter((topic) => topic.selected).map((topic) => topic.key), catalog.data.order);
   const suggested = topics.filter((topic) => topic.suggested);
   const valid = mode === 'suggested' || (chosen.length >= min && chosen.length <= max);
+  // Emnerne, der skal i rækkefølge: forslagene eller de valgte, i den
+  // rækkefølge brugeren sidst lagde dem.
+  const keys = mode === 'suggested' ? suggested.map((topic) => topic.key) : chosen;
+  const bookOrder = inBookOrder(keys, order.length > 0 ? order : catalog.data.order);
+
+  if (ordering) {
+    return (
+      <SetupShell
+        step="topics"
+        heading={{ title: t('flow.order.title'), lead: t('flow.order.lead') }}
+        error={error}
+        back={`${bookPath(book)}/setup/type`}
+        action={
+          <div className="flex flex-col-reverse gap-2 lg:flex-row lg:items-center lg:gap-4">
+            <button
+              type="button"
+              onClick={() => setOrdering(false)}
+              className="btn btn-ghost btn-lg text-base font-medium"
+            >
+              {t('flow.order.back')}
+            </button>
+            <StartButton
+              pending={pending}
+              onClick={() => save({ step: 'topics', answers: { mode, topics: bookOrder } })}
+            />
+          </div>
+        }
+      >
+        <div className="mt-8 max-w-2xl lg:mt-10">
+          <TopicOrder topics={topics} order={bookOrder} onChange={setOrder} />
+        </div>
+      </SetupShell>
+    );
+  }
 
   return (
     <SetupShell
@@ -160,7 +198,8 @@ function TopicsStep({ book, answers, save, pending, error }: StepProps & { book:
           <StartButton
             pending={pending}
             disabled={!valid}
-            onClick={() => save({ step: 'topics', answers: { mode, topics: chosen } })}
+            label="flow.next"
+            onClick={() => setOrdering(true)}
           />
         </>
       }
@@ -192,12 +231,15 @@ function TopicsStep({ book, answers, save, pending, error }: StepProps & { book:
 // Samme ramme for alle trin: topbjælke, overskrift og knappen fast nederst.
 function SetupShell({
   step,
+  heading,
   error,
   back,
   action,
   children,
 }: {
   step: SetupStep;
+  // Et trin med to visninger (emnerne og deres rækkefølge) har sin egen overskrift i den anden.
+  heading?: { title: string; lead: string };
   error: boolean;
   back?: string;
   action: ReactNode;
@@ -218,12 +260,12 @@ function SetupShell({
       )}
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 md:max-w-2xl lg:max-w-5xl lg:px-12">
-        <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
+        <section key={heading ? `${step}-2` : step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
           <h1 className="sv-display text-[32px] leading-tight lg:text-[44px]">
-            {t(`flow.${step}.title`)}
+            {heading?.title ?? t(`flow.${step}.title`)}
           </h1>
           <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 lg:text-[19px]">
-            {t(`flow.${step}.lead`)}
+            {heading?.lead ?? t(`flow.${step}.lead`)}
           </p>
           {children}
         </section>

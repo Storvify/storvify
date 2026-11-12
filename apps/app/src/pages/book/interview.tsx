@@ -69,6 +69,7 @@ export function Interview() {
       userId={session.user.id}
       topics={story.data.topics}
       answerCount={story.data.answerCount}
+      enough={story.data.enough}
     />
   );
 }
@@ -81,6 +82,7 @@ function InterviewScreen({
   userId,
   topics,
   answerCount,
+  enough,
 }: {
   // id er bogen i adressen (koden eller uuid'en); kladderne gemmes under
   // uuid'en, så de findes, uanset hvilken adresse interviewet åbnes fra.
@@ -89,6 +91,7 @@ function InterviewScreen({
   userId: string;
   topics: BookStory['topics'];
   answerCount: number;
+  enough: boolean;
 }) {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -168,11 +171,17 @@ function InterviewScreen({
     saveAudio.reset();
     saveText.reset();
   }
-  // Næste spørgsmål starter igen med mikrofonen.
+  // Næste spørgsmål starter igen med mikrofonen. Man går videre til næste emne
+  // uden svar og forfra, når de sidste er besvaret, så interviewet først er
+  // færdigt, når alle emner har et svar. Emnet, der lige er svaret på, tæller
+  // som besvaret, selvom listen ikke er hentet igen endnu.
   function next() {
     reset();
     setMode('voice');
-    setIndex((i) => i + 1);
+    setIndex((i) => {
+      const after = topics.map((_, j) => (i + 1 + j) % topics.length).slice(0, -1);
+      return after.find((j) => topics[j]?.status !== 'done') ?? topics.length;
+    });
   }
   function save() {
     if (!topic) return;
@@ -312,7 +321,13 @@ function InterviewScreen({
             )}
           </section>
         ) : (
-          <Finished id={id} topics={done} total={topics.length} answers={answerCount} />
+          <Finished
+            id={id}
+            topics={done}
+            total={topics.length}
+            answers={answerCount}
+            enough={enough}
+          />
         )}
       </main>
 
@@ -480,11 +495,15 @@ function Finished({
   topics,
   total,
   answers,
+  enough,
 }: {
   id: string;
   topics: number;
   total: number;
   answers: number;
+  // Alle emner har et svar, men bogen er måske ikke fuld nok endnu
+  // (enoughForBook). Så kan den ikke samles herfra.
+  enough: boolean;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -494,15 +513,19 @@ function Finished({
       <span className="flex size-20 items-center justify-center rounded-full bg-primary text-primary-content">
         <CheckIcon className="size-10" />
       </span>
-      <h1 className="sv-display mt-7 text-[32px] leading-tight lg:text-5xl">{t('interview.done')}</h1>
+      <h1 className="sv-display mt-7 text-[32px] leading-tight lg:text-5xl">{t(enough ? 'interview.done' : 'interview.doneMore')}</h1>
       <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">
         {t('interview.doneLead', { topics, total })}
       </p>
       <p className="mt-1 text-[15px] sv-muted">{t('interview.doneStats', { topics, answers })}</p>
       <div className="mt-10 flex w-full flex-col items-center gap-5 rounded-3xl border border-base-300 bg-base-200 p-6 sm:p-8">
         <div className="flex flex-col gap-1.5">
-          <p className="text-[19px] font-bold">{t('interview.reviewTitle')}</p>
-          <p className="text-[17px] leading-relaxed sv-muted">{t('interview.reviewLead')}</p>
+          <p className="text-[19px] font-bold">
+            {t(enough ? 'interview.reviewTitle' : 'interview.moreTitle')}
+          </p>
+          <p className="text-[17px] leading-relaxed sv-muted">
+            {t(enough ? 'interview.reviewLead' : 'interview.moreLead')}
+          </p>
         </div>
         {start.isError && <FormError>{t('facts.startError')}</FormError>}
         <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:gap-5">
@@ -512,17 +535,19 @@ function Finished({
           >
             {t('interview.reviewAnswers')}
           </Link>
-          <button
-            type="button"
-            onClick={() =>
-              start.mutate(undefined, { onSuccess: () => navigate(`/books/${id}/facts`) })
-            }
-            disabled={start.isPending}
-            className="btn btn-ghost btn-lg text-base font-medium"
-          >
-            {start.isPending && <span className="loading loading-spinner loading-sm" />}
-            {t('interview.buildNow')}
-          </button>
+          {enough && (
+            <button
+              type="button"
+              onClick={() =>
+                start.mutate(undefined, { onSuccess: () => navigate(`/books/${id}/facts`) })
+              }
+              disabled={start.isPending}
+              className="btn btn-ghost btn-lg text-base font-medium"
+            >
+              {start.isPending && <span className="loading loading-spinner loading-sm" />}
+              {t('interview.buildNow')}
+            </button>
+          )}
         </div>
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, UseGuards } from '@nestjs/common';
 import {
   CreateGiftSchema,
   GiftCodeSchema,
@@ -8,6 +8,7 @@ import {
   type GiftPreview,
   type Gifts,
 } from '@storvify/shared';
+import { appUrlFor } from '../common/app-url';
 import { AuthGuard, UserEmail, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { GiftsService } from './gifts.service';
@@ -27,8 +28,9 @@ export class GiftsController {
     @UserId() userId: string,
     @UserEmail() email: string | undefined,
     @Body(new ZodValidationPipe(CreateGiftSchema)) input: CreateGift,
+    @Headers('origin') origin?: string,
   ): Promise<Checkout> {
-    return this.gifts.checkout(userId, input, email);
+return this.gifts.checkout(userId, input, email, appUrlFor(origin));
   }
 
   @Get('redeem/:code')

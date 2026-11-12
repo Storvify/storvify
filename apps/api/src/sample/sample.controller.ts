@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { SampleVoiceSchema, type BookSample, type Checkout, type SampleVoice } from '@storvify/shared';
 import type { Request } from 'express';
+import { appUrlFor } from '../common/app-url';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { SampleService } from './sample.service';
@@ -37,8 +38,12 @@ export class SampleController {
   }
 
   @Post('checkout')
-  checkout(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<Checkout> {
-    return this.sample.checkout(userId, id);
+  checkout(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Headers('origin') origin?: string,
+  ): Promise<Checkout> {
+    return this.sample.checkout(userId, id, appUrlFor(origin));
   }
 }
 

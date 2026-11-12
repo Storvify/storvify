@@ -194,8 +194,9 @@ const OutlineSchema = z.object({
 });
 
 /**
- * 2-3 forslag til bogens opbygning. Mangler en begivenhed eller et citat et
- * kapitel, bedes modellen én gang om at placere dem.
+ * Bogens opbygning: ét forslag, som Opus vælger som det bedste (prompten
+ * `outline` v2). Mangler en begivenhed eller et citat et kapitel, bedes
+ * modellen én gang om at placere dem.
  */
 export async function draftOutline(
   hooks: AiHooks,
@@ -220,7 +221,7 @@ export async function draftOutline(
       system: prompt.system,
       messages,
     });
-    proposals = output.proposals.map((proposal) => ({
+    proposals = output.proposals.slice(0, 1).map((proposal) => ({
       style: proposal.style,
       title: proposal.title,
       description: proposal.description,

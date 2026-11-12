@@ -54,15 +54,16 @@ login / opret konto
   der er intet at rette i dem, og koden har tjekket, at de står ordret. Tilbage-linket på fakta og disposition går
   til bogens overblik (storyflowet, eller minderne i Fortæl frit), ikke til
   bogreolen. Knappen "Gør klar til
-  bogen" erstatter "Fortsæt" i storyflowet, når alle emner er fortalt, og
+  bogen" erstatter "Fortsæt" i storyflowet, når der er fortalt nok til en bog
+  (alle emner har et svar, og bogen er 70 % fuld, `enoughForBook`), og
   står på minder-siden, når minimum er nået.
-- **`/books/:id/outline`** er trinnet `outline`: "Vælg bogens form". Det
-  starter af sig selv, når fakta er godkendt. Mens AI'en foreslår, står der
-  "Vi finder bogens form" på den fælles venteside. Brugeren vælger ét af 2-3
-  forslag: på mobil bladrer man mellem dem til siden (det forslag, man står
-  på, er det valgte, og prikkerne viser 1 af 3), på desktop står de side om
-  side. Et kort viser stilen, titlen, én sætning og kapitlernes titler;
-  "Se, hvad kapitlerne handler om" folder resuméerne ud på alle kort.
+- **`/books/:id/outline`** er trinnet `outline`. Det starter af sig selv, når
+  fakta er godkendt, og er kun en venteside: "Vi lægger bogens kapitler", med
+  bogens emner i brugerens rækkefølge som kort, der glider ind i bogen. Opus
+  vælger formen, og skrivningen går i gang af sig selv bagefter. Brugeren
+  vælger ikke mellem forslag længere; deres indflydelse er emnernes
+  rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
+  (`choosing`), får de gamle forslagskort.
 - **`/books/:id/review`** er trinnet `review` (designet "Læs og godkend"):
   "Læs din bog". Bogen kommer dertil, så snart alle kapitler er skrevet og
   har været gennem kodetjekket (`book_writings.status = written`). Kapitlerne
@@ -123,7 +124,9 @@ login / opret konto
   90 sek., disposition 60 sek.), standser ved ca. 90 % og når først mål, når
   siden selv skifter. Skrivningen måles derimod rigtigt: storyflowet viser
   "Vi skriver kapitel 3 af 6" under trinnet "Bogen bliver til" og henter
-  bogen igen hvert 5. sekund. Bunden er ens: på mobil knappen i fuld bredde
+  bogen igen hvert 5. sekund. Imens står ventesidens scene (`BookScene`)
+  under "Se dine svar" med kapitlernes titler fra den valgte disposition som
+  kort, og trinnets prik pulserer, så man kan se, at der arbejdes. Bunden er ens: på mobil knappen i fuld bredde
   med noten under, på desktop noten i midten og knappen til højre.
   Interviewets og mindernes bund er optagepanelet og følger ikke den.
   Tilbage-linket står fast øverst i en bjælke med sidens baggrund
@@ -220,8 +223,16 @@ lave bogen?":
 
 De to måder vælges med en kontakt i to dele, så valget ikke ligner emnerne.
 
-Ingen af dem bruger AI. Bogens emner er de valgte i katalogets rækkefølge
-(`bookTopics`), og api, interview og worker læser dem samme sted fra.
+**Rækkefølgen:** "Videre" fører til "Læg emnerne i rækkefølge" i samme trin
+(`TopicOrder`). Man trækker et emne i håndtaget eller bruger pilene op og ned,
+som også virker med tastatur og skærmlæser. Først derefter gemmes trinnet.
+"Ret emner" har den samme visning efter valget.
+
+Ingen af dem bruger AI. Bogens emner er de valgte i brugerens rækkefølge
+(`bookTopics`), gemt som listen i `book_setup_steps`, og api, interview og
+worker læser dem samme sted fra. Interviewet spørger i den rækkefølge, og
+dispositionen følger den. Uden et valg gælder forslagene i katalogets
+rækkefølge.
 Eftermæle og Fortæl frit har ikke trinnet, og bøger fra version 1 heller
 ikke: de beholder skabelonens faste emner.
 
@@ -291,7 +302,7 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `POST /books/:id/setup` | Gemmer et trins svar og markerer det klaret. Kan gemme et nået trin igen, ikke springe frem |
 | `GET`, `POST /books/:id/facts` | Bogens story bible, og start af udtrækket. Se `docs/BOOK_PIPELINE.md`, fase 2 |
 | `GET /books/:id/memories` | Minderne i Fortæl frit med taletid og minimum |
-| `GET`, `POST /books/:id/outline`, `POST …/choose` | Dispositionens forslag, nyt forsøg og brugerens valg. Se `docs/BOOK_PIPELINE.md`, fase 3 |
+| `GET`, `POST /books/:id/outline`, `POST …/choose` | Dispositionen og nyt forsøg. `choose` bruges kun af bøger fra før, der stadig venter på et valg. Se `docs/BOOK_PIPELINE.md`, fase 3 |
 | `POST /books/:id/write` | Nyt forsøg, når skrivningen er fejlet. Skrivningen starter ellers af sig selv, når formen er valgt. Se `docs/BOOK_PIPELINE.md`, fase 4 |
 | `DELETE /books/:id` | Sletter bogen (kun skaberen). Se "Sletning af en bog" i `docs/DOMAIN.md` |
 
@@ -330,7 +341,7 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Mini-guide | | 0 % | Din | |
 | Interview | `interviewing` | 45 % | Din | `completeness` (andel dækkede emner) |
 | Fakta | `facts_review` | 5 % | Din | |
-| Disposition | `outline_review` | 5 % | Din | |
+| Disposition | `outline_review` | 5 % | Vores | |
 | Bogen bliver til | `writing` | 15 % | Vores | Kapitler skrevet |
 | Gennemlæsning | `text_review` | 15 % | Din | |
 | Din stemme | `voice_setup` | 10 % | Din | |

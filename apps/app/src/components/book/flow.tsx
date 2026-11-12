@@ -7,8 +7,10 @@ import { CheckIcon, ChevronLeftIcon } from '../icons';
 
 // Fælles ramme for trinnene efter interviewet (fakta, disposition), så de har
 // samme udtryk: tilbage til bogens overblik, bogens titel, indhold og en bund.
+// Rammen har overblikkets bredde (STORY_WIDTH), så siden ikke springer ind,
+// når man kommer fra overblikket eller svarene.
 
-/** Bredden på alle sider i bogens flow, samme som storyflowet (overblikket). */
+/** Den smalle bredde til interviewet og andet, man læser eller fortæller i. */
 export const FLOW_WIDTH = 'max-w-5xl';
 
 /**
@@ -26,9 +28,11 @@ export function FlowPage({ book, children }: { book: Book; children: ReactNode }
       <FlowBackBar
         to={ready ? `${bookPath(book)}/read` : bookOverviewPath(book)}
         label={t(ready ? 'book.toBook' : 'book.toOverview')}
-        width={FLOW_WIDTH}
+        width={STORY_WIDTH}
       />
-      <main className={`mx-auto flex w-full flex-1 ${FLOW_WIDTH} flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10`}>
+      <main
+        className={`mx-auto flex w-full flex-1 ${STORY_WIDTH} flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10`}
+      >
         <p className="sv-eyebrow">{book.title}</p>
         {children}
       </main>
@@ -71,7 +75,7 @@ export function FlowFooter({
   children: ReactNode;
 }) {
   return (
-    <div className="sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:gap-6 lg:px-12 lg:pb-6">
+    <div className="sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:gap-6 lg:px-12 lg:pb-6 xl:-mx-24 xl:px-24">
       {error}
       <div className="flex flex-col lg:order-last lg:ml-auto lg:shrink-0">{children}</div>
       {note && <p className="text-center text-[15px] sv-muted lg:flex-1">{note}</p>}
@@ -123,7 +127,6 @@ export function Waiting({
   const { t } = useI18n();
   const percent = useEstimate(startedAt, expectedSeconds);
   const current = steps.reduce((found, step, i) => (percent >= step.from ? i : found), 0);
-  const cycle = Math.max(chips.length, 4) * 1.6;
 
   return (
     <section className="sv-step-in mt-2 grid flex-1 content-start gap-10 pb-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-16">
@@ -164,54 +167,65 @@ export function Waiting({
         </p>
       </div>
 
-      <div
-        aria-hidden
-        className="relative mx-auto aspect-[10/7] w-full max-w-xl [container-type:inline-size]"
-      >
-        {chips.slice(0, 12).map((label, i) => {
-          const chip = CHIPS[i % CHIPS.length]!;
-          return (
-            <span
-              key={`${label}-${i}`}
-              className="sv-chip absolute z-10 block max-w-[52cqw] truncate rounded-full border border-base-300 bg-base-200 px-[3.4cqw] text-[3.4cqw] leading-[8.4cqw]"
-              style={
-                {
-                  [chip.side]: chip.x,
-                  top: chip.top,
-                  '--dx': chip.dx,
-                  '--dy': chip.dy,
-                  animationDelay: `${i * 1.6}s`,
-                  animationDuration: `${cycle}s`,
-                } as CSSProperties
-              }
-            >
-              {label}
-            </span>
-          );
-        })}
+      <BookScene chips={chips} className="mx-auto max-w-xl" />
+    </section>
+  );
+}
 
-        <div className="absolute bottom-0 left-1/2 flex h-[50%] w-[78%] -translate-x-1/2 overflow-hidden rounded-[1.6cqw] border border-base-300 bg-white">
-          <div className="flex flex-1 flex-col gap-[2.2cqw] border-r border-base-300 px-[4.5cqw] py-[5cqw]">
-            {[100, 84, 100, 60, 100, 72].map((width, i) => (
-              <span
-                key={i}
-                className="h-[1.3cqw] rounded-full bg-base-300"
-                style={{ width: `${width}%` }}
-              />
-            ))}
-          </div>
-          <div className="flex flex-1 flex-col gap-[2.2cqw] px-[4.5cqw] py-[5cqw]">
-            {[100, 90, 100, 76, 100, 50].map((width, i) => (
-              <span
-                key={i}
-                className="sv-line h-[1.3cqw] rounded-full bg-base-300"
-                style={{ width: `${width}%`, animationDelay: `${i * 0.8}s` }}
-              />
-            ))}
-          </div>
+/**
+ * Scenen, hvor kort glider ind i en bog, der skrives. Den bruges på ventesiden
+ * og på storyflowet, mens bogen bliver til.
+ */
+export function BookScene({ chips, className }: { chips: string[]; className: string }) {
+  const cycle = Math.max(chips.length, 4) * 1.6;
+  return (
+    <div
+      aria-hidden
+      className={`relative aspect-[10/7] w-full [container-type:inline-size] ${className}`}
+    >
+      {chips.slice(0, 12).map((label, i) => {
+        const chip = CHIPS[i % CHIPS.length]!;
+        return (
+          <span
+            key={`${label}-${i}`}
+            className="sv-chip absolute z-10 block max-w-[52cqw] truncate rounded-full border border-base-300 bg-base-200 px-[3.4cqw] text-[3.4cqw] leading-[8.4cqw]"
+            style={
+              {
+                [chip.side]: chip.x,
+                top: chip.top,
+                '--dx': chip.dx,
+                '--dy': chip.dy,
+                animationDelay: `${i * 1.6}s`,
+                animationDuration: `${cycle}s`,
+              } as CSSProperties
+            }
+          >
+            {label}
+          </span>
+        );
+      })}
+
+      <div className="absolute bottom-0 left-1/2 flex h-[50%] w-[78%] -translate-x-1/2 overflow-hidden rounded-[1.6cqw] border border-base-300 bg-white">
+        <div className="flex flex-1 flex-col gap-[2.2cqw] border-r border-base-300 px-[4.5cqw] py-[5cqw]">
+          {[100, 84, 100, 60, 100, 72].map((width, i) => (
+            <span
+              key={i}
+              className="h-[1.3cqw] rounded-full bg-base-300"
+              style={{ width: `${width}%` }}
+            />
+          ))}
+        </div>
+        <div className="flex flex-1 flex-col gap-[2.2cqw] px-[4.5cqw] py-[5cqw]">
+          {[100, 90, 100, 76, 100, 50].map((width, i) => (
+            <span
+              key={i}
+              className="sv-line h-[1.3cqw] rounded-full bg-base-300"
+              style={{ width: `${width}%`, animationDelay: `${i * 0.8}s` }}
+            />
+          ))}
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 

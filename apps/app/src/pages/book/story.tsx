@@ -1,4 +1,4 @@
-import { useBook, useBookStory } from '@storvify/api-client';
+import { useBook, useBookOutline, useBookStory } from '@storvify/api-client';
 import {
   answersEditable,
   BookTemplateIdSchema,
@@ -8,7 +8,7 @@ import {
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
-import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
+import { BookScene, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { CheckIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
@@ -51,8 +51,9 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   const showType = typeName !== null && typeName !== book.title;
   // Knappen hører til interviewet. Bagefter viser siden kun rejsen.
   const telling = book.progress.stage === 'interview';
-  // Alle emner er fortalt: næste skridt er at gøre klar til bogen (fakta).
-  const ready = telling && topics.length > 0 && done === topics.length;
+  // Der er fortalt nok til en bog (enoughForBook): næste skridt er at gøre
+  // klar til bogen (fakta).
+  const ready = telling && story.data.enough;
   // Det emne, interviewet fortsætter med: det første uden svar (routes/interview.tsx).
   const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
   // Teksten er låst, og bogen venter på, at brugeren vælger oplæsning.
@@ -61,7 +62,9 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} />
-      <main className={`mx-auto grid w-full flex-1 gap-10 ${STORY_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}>
+      <main
+        className={`mx-auto grid w-full flex-1 gap-10 ${STORY_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}
+      >
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
           {name && (
             <p className="sv-eyebrow">
@@ -111,6 +114,10 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
               book={book}
               className={telling || awaitingVoice ? 'mt-4 w-full lg:hidden' : 'mt-4 w-full'}
             />
+          )}
+
+          {book.progress.stage === 'writing' && (
+            <WritingScene id={id} fallback={topics.map((topic) => topic.title)} />
           )}
 
           {(telling || awaitingVoice) && (
@@ -171,7 +178,10 @@ function StartButton({
   const { t } = useI18n();
   if (ready) return <StartFactsButton id={id} />;
   return (
-    <Link to={`/books/${id}/interview`} className="btn btn-primary btn-lg w-full text-lg font-medium">
+    <Link
+      to={`/books/${id}/interview`}
+      className="btn btn-primary btn-lg w-full text-lg font-medium"
+    >
       {t(answerCount > 0 ? 'story.continue' : 'story.start')}
     </Link>
   );
@@ -244,7 +254,7 @@ function Journey({
           <li key={stage} className="[--timeline-col-start:0]">
             {index > 0 && <hr className={index <= currentIndex ? 'bg-primary' : 'bg-base-300'} />}
             <div className="timeline-middle">
-              <StageMark state={state} />
+              <StageMark state={state} working={state === 'current' && stage === 'writing'} />
             </div>
             <div
               className={
@@ -360,7 +370,17 @@ function WritingProgress({ done, total }: { done: number; total: number }) {
   );
 }
 
-function StageMark({ state }: { state: StageState }) {
+// Mens bogen skrives: kapitlerne fra den valgte disposition glider ind i bogen
+// (samme scene som ventesiden), så man kan se, at der arbejdes. Indtil
+// dispositionen er hentet, er det emnerne.
+function WritingScene({ id, fallback }: { id: string; fallback: string[] }) {
+  const { data } = useBookOutline(id);
+  const chosen = data?.chosen != null ? data.proposals[data.chosen] : undefined;
+  const chips = chosen?.chapters.map((chapter) => chapter.title) ?? fallback;
+  return <BookScene chips={chips} className="mt-8 lg:mt-10" />;
+}
+
+function StageMark({ state, working }: { state: StageState; working: boolean }) {
   if (state === 'done') {
     return (
       <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
@@ -371,7 +391,7 @@ function StageMark({ state }: { state: StageState }) {
   if (state === 'current') {
     return (
       <span className="flex size-7 items-center justify-center rounded-full border-2 border-primary bg-base-100">
-        <span className="size-2.5 rounded-full bg-primary" />
+        <span className={`size-2.5 rounded-full bg-primary ${working ? 'sv-now' : ''}`} />
       </span>
     );
   }
