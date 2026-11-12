@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import logo from '../../assets/logo.png';
 import { GiftCard } from '../../components/gifts/gift-card';
-import { CheckIcon, GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
+import { GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
@@ -48,7 +48,9 @@ export function Page({ signedIn, children }: { signedIn: boolean; children: Reac
           </Link>
         )}
       </header>
-      <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col gap-7 px-4 pt-7 pb-10 sm:px-8 sm:pt-12">{children}</main>
+      <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col gap-7 px-4 pt-7 pb-10 sm:px-8 sm:pt-12">
+        {children}
+      </main>
     </div>
   );
 }
@@ -87,15 +89,27 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
   return (
     <>
       <div className="flex flex-col gap-2">
-        <span className="text-13 font-bold tracking-[0.08em] text-secondary uppercase">{t('giftRedeem.kicker')}</span>
-        <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.title', { recipient: gift.recipientName })}</h1>
+        <span className="text-13 font-bold tracking-[0.08em] text-secondary uppercase">
+          {t('giftRedeem.kicker')}
+        </span>
+        <h1 className="sv-display text-34 leading-tight sm:text-5xl">
+          {t('giftRedeem.title', { recipient: gift.recipientName })}
+        </h1>
       </div>
-      <GiftCard recipientName={gift.recipientName} message={gift.message} fromName={gift.fromName} code={code} state="active" size="lg" />
+      <GiftCard
+        recipientName={gift.recipientName}
+        fromName={gift.fromName}
+        code={code}
+        state="active"
+        size="lg"
+      />
       <p className="text-19">{t('giftRedeem.lead', { from: gift.fromName })}</p>
       <ol className="flex flex-col gap-4">
         {steps.map(({ icon: Icon, key }, index) => (
           <li key={key} className="flex items-start gap-4">
-            <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${index === 0 ? 'bg-accent text-accent-content' : 'bg-base-200'}`}>
+            <span
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full ${index === 0 ? 'bg-accent text-accent-content' : 'bg-base-200'}`}
+            >
               <Icon className="size-5" />
             </span>
             <span className="flex flex-col">
@@ -111,18 +125,32 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
 }
 
 function SignedOut({ code }: { code: string }) {
-  const { locale, t } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const navigate = useNavigate();
   const preview = usePublicGift(code);
   // Koden huskes, så signup eller login kommer tilbage hertil (RequireProfile).
   useEffect(() => setPendingGift(code), [code]);
+  // Modtageren møder gaven på køberens sprog, og signup fortsætter på det.
+  const giftLocale = preview.data?.locale;
+  useEffect(() => {
+    if (giftLocale) setLocale(giftLocale);
+  }, [giftLocale, setLocale]);
 
   if (preview.isPending) return <Page signedIn={false}>{null}</Page>;
   if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn={false} />;
   const gift = preview.data;
-  if (gift.state === 'redeemed') return <Notice title={t('giftRedeem.taken')} lead={t('giftRedeem.takenLead')} signedIn={false} />;
+  if (gift.state === 'redeemed')
+    return (
+      <Notice title={t('giftRedeem.taken')} lead={t('giftRedeem.takenLead')} signedIn={false} />
+    );
   if (gift.state === 'expired') {
-    return <Notice title={t('giftRedeem.expired')} lead={t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) })} signedIn={false} />;
+    return (
+      <Notice
+        title={t('giftRedeem.expired')}
+        lead={t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) })}
+        signedIn={false}
+      />
+    );
   }
 
   return (
@@ -132,7 +160,11 @@ function SignedOut({ code }: { code: string }) {
         gift={gift}
         action={
           <div className="flex flex-col gap-3">
-            <button type="button" onClick={() => navigate('/signup')} className="btn btn-primary h-14 rounded-full text-17 font-bold">
+            <button
+              type="button"
+              onClick={() => navigate('/signup')}
+              className="btn btn-primary h-14 rounded-full text-17 font-bold"
+            >
               {t('giftRedeem.redeem')}
             </button>
             <p className="text-center text-base">
@@ -160,7 +192,8 @@ function SignedIn({ code }: { code: string }) {
   const gift = preview.data;
   const expiredLead = t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) });
   if (gift.redeemed === 'byOther') return <Notice title={t('giftRedeem.taken')} signedIn />;
-  if (gift.redeemed === 'expired') return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
+  if (gift.redeemed === 'expired')
+    return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
   if (redeem.error instanceof ApiError && redeem.error.status === 410) {
     return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
   }
@@ -174,7 +207,12 @@ function SignedIn({ code }: { code: string }) {
         action={
           <div className="flex flex-col gap-3">
             {redeem.isError && <FormError>{t('giftRedeem.redeemError')}</FormError>}
-            <button type="button" disabled={redeem.isPending} onClick={() => redeem.mutate()} className="btn btn-primary h-14 rounded-full text-17 font-bold">
+            <button
+              type="button"
+              disabled={redeem.isPending}
+              onClick={() => redeem.mutate()}
+              className="btn btn-primary h-14 rounded-full text-17 font-bold"
+            >
               {redeem.isPending && <span className="loading loading-spinner loading-sm" />}
               {t('giftRedeem.redeem')}
             </button>
@@ -190,16 +228,22 @@ function Yours({ code, gift }: { code: string; gift: ShownGift }) {
   const { t } = useI18n();
   return (
     <Page signedIn>
-      <span aria-hidden="true" className="flex size-[72px] items-center justify-center rounded-full bg-base-200">
-        <CheckIcon className="size-8 text-primary" />
-      </span>
       <div className="flex flex-col gap-2">
-        <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.yours', { recipient: gift.recipientName })}</h1>
+        <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.yours')}</h1>
         <p className="sv-muted text-19">{t('giftRedeem.yoursLead', { from: gift.fromName })}</p>
       </div>
-      <GiftCard recipientName={gift.recipientName} message={gift.message} fromName={gift.fromName} code={code} state="redeemed" size="lg" />
+      <GiftCard
+        recipientName={gift.recipientName}
+        fromName={gift.fromName}
+        code={code}
+        state="redeemed"
+        size="lg"
+      />
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Link to="/books/create" className="btn btn-primary h-14 flex-1 rounded-full text-17 font-bold">
+        <Link
+          to="/books/create"
+          className="btn btn-primary h-14 flex-1 rounded-full text-17 font-bold"
+        >
           {t('giftRedeem.start')}
         </Link>
         <Link to="/" className="btn btn-outline h-14 flex-1 rounded-full text-17 font-bold">

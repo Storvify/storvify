@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CreateGiftSchema, formatGiftCode, GiftCodeSchema, giftExpiresOn, isGiftSendTime } from './gift';
+import { CreateGiftSchema, formatGiftCode, GiftCodeSchema, giftExpiresOn, giftSendsNow, isGiftSendTime } from './gift';
 
 describe('gavekodens format og gyldighed', () => {
   it('læser en kode skrevet af fra kortet', () => {
@@ -17,6 +17,13 @@ describe('gavekodens format og gyldighed', () => {
   it('sender gavemails fra kl. 8 dansk tid', () => {
     expect(isGiftSendTime(new Date('2026-12-24T06:59:00Z'))).toBe(false); // 07:59 i København
     expect(isGiftSendTime(new Date('2026-12-24T07:00:00Z'))).toBe(true);
+  });
+
+  it('sender en gave til i dag med det samme, når klokken er over 8', () => {
+    const at = (iso: string) => new Date(iso);
+    expect(giftSendsNow('2026-12-24', at('2026-12-24T06:59:00Z'))).toBe(false); // 07:59
+    expect(giftSendsNow('2026-12-24', at('2026-12-24T09:00:00Z'))).toBe(true);
+    expect(giftSendsNow('2026-12-25', at('2026-12-24T09:00:00Z'))).toBe(false);
   });
 
   it('kræver modtagerens mail, når gaven sendes på mail', () => {

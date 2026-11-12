@@ -7,7 +7,6 @@ const KEY = 'sv_gift_draft';
 
 export interface GiftDraft {
   recipientName: string;
-  message: string;
   // null: brug navnet fra profilen.
   fromName: string | null;
   delivery: GiftDelivery;

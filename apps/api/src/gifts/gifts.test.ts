@@ -42,13 +42,13 @@ beforeEach(async () => {
   for (const statement of statements) await client.exec(statement);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: BUYER }, { id: RECIPIENT }, { id: OTHER }]);
-  queue = { add: vi.fn() };
+  queue = { add: vi.fn().mockResolvedValue(undefined) };
   gifts = new GiftsService(db, { bookPrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService, queue as never);
   booksService = new BooksService(db, {} as never);
 });
 
 async function gift(
-  options: { paid?: boolean; paidAt?: Date; delivery?: 'email' | 'print'; recipientEmail?: string | null } = {},
+  options: { paid?: boolean; paidAt?: Date; delivery?: 'email' | 'print'; recipientEmail?: string | null; locale?: 'da' | 'en' } = {},
 ) {
   const { paid = true, delivery = 'email' } = options;
   const code = paid ? 'PAIDCODE2345' : 'UNPAIDCODE23';
@@ -62,7 +62,7 @@ async function gift(
     recipientEmail: options.recipientEmail === undefined ? 'mor@example.com' : options.recipientEmail,
     fromName: 'Sofie',
     message: null,
-    locale: 'da',
+    locale: options.locale ?? 'da',
     deliverOn: '2026-12-24',
   });
   return code;
@@ -119,6 +119,11 @@ describe('gavebeviser', () => {
     expect((await gifts.publicPreview('1.2.3.4', 'PAIDCODE2345')).state).toBe('redeemed');
   });
 
+  it('viser gaven uden login på det sprog, den er købt på', async () => {
+    await gift({ locale: 'en' });
+    expect((await gifts.publicPreview('1.2.3.4', 'PAIDCODE2345')).locale).toBe('en');
+  });
+
   it('stopper gæt uden login efter 10 forkerte koder fra samme IP', async () => {
     for (let i = 0; i < 10; i++) {
       await expect(gifts.publicPreview('9.9.9.9', 'WRONGCODE234')).rejects.toThrow(NotFoundException);
@@ -136,5 +141,15 @@ describe('gavebeviser', () => {
     await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
     await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
     expect(queue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('svarer på indløsningen, selvom køen til takkemailen ikke svarer', async () => {
+    await gift();
+    queue.add.mockReturnValue(new Promise(() => {}));
+    const result = await Promise.race([
+      gifts.redeem(RECIPIENT, 'PAIDCODE2345'),
+      new Promise((resolve) => setTimeout(() => resolve('hang'), 500)),
+    ]);
+    expect(result).not.toBe('hang');
   });
 });

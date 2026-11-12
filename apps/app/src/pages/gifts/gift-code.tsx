@@ -44,7 +44,7 @@ export function GiftCode() {
         <p className="sv-muted text-19">{t('giftCode.lead')}</p>
       </div>
       <div aria-hidden="true">
-        <GiftCard recipientName="…" message={null} fromName="…" code={null} state="active" size="lg" />
+        <GiftCard recipientName="…" fromName="…" state="active" size="lg" />
       </div>
       <form onSubmit={submit} noValidate className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">

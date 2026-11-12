@@ -111,6 +111,8 @@ export const PublicGiftSchema = z.object({
   message: z.string().nullable(),
   state: z.enum(['open', 'redeemed', 'expired']),
   expiresOn: z.iso.date(),
+  // Køberens sprog; siden fra QR-koden vises på det for en modtager uden konto.
+  locale: LocaleSchema,
 });
 export type PublicGift = z.infer<typeof PublicGiftSchema>;
 
@@ -137,4 +139,9 @@ export function isGiftSendTime(now = new Date()): boolean {
     timeZone: 'Europe/Copenhagen',
   }).format(now);
   return Number(hour) >= GIFT_SEND_HOUR;
+}
+
+/** Om en gave til den dato går afsted ved workerens næste runde i stedet for kl. 8. */
+export function giftSendsNow(deliverOn: string, now = new Date()): boolean {
+  return deliverOn <= giftToday(now) && isGiftSendTime(now);
 }

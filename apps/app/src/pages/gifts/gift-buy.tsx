@@ -1,5 +1,5 @@
 import { useGiftCheckout, useGifts, useProfile } from '@storvify/api-client';
-import { CreateGiftSchema, GIFT_MAX_DAYS_AHEAD, GIFT_MESSAGE_MAX, giftToday } from '@storvify/shared';
+import { CreateGiftSchema, GIFT_MAX_DAYS_AHEAD, giftSendsNow, giftToday } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useOutletContext, useSearchParams } from 'react-router';
@@ -13,13 +13,27 @@ import { loadGiftDraft, saveGiftDraft, type GiftDraft } from '../../lib/gift-dra
 import { formatPrice } from '../../lib/price';
 
 type Step = 1 | 2 | 3 | 4;
-type Field = 'recipientName' | 'message' | 'fromName' | 'recipientEmail' | 'deliverOn';
+type Field = 'recipientName' | 'fromName' | 'recipientEmail' | 'deliverOn';
 
 // Hvilket trin hvert felt hører til, så en fejl sender køberen det rigtige sted hen.
-const FIELD_STEP: Record<Field, Step> = { recipientName: 1, message: 2, fromName: 2, recipientEmail: 3, deliverOn: 3 };
-const STEP_NAMES = ['gifts.buy.step1', 'gifts.buy.step2', 'gifts.buy.step3', 'gifts.buy.step4'] as const;
-const SUGGESTIONS = ['gifts.buy.suggestion1', 'gifts.buy.suggestion2', 'gifts.buy.suggestion3'] as const;
-const INCLUDES = ['gifts.buy.includes1', 'gifts.buy.includes2', 'gifts.buy.includes3', 'gifts.buy.includes4'] as const;
+const FIELD_STEP: Record<Field, Step> = {
+  recipientName: 1,
+  fromName: 2,
+  recipientEmail: 3,
+  deliverOn: 3,
+};
+const STEP_NAMES = [
+  'gifts.buy.step1',
+  'gifts.buy.step2',
+  'gifts.buy.step3',
+  'gifts.buy.step4',
+] as const;
+const INCLUDES = [
+  'gifts.buy.includes1',
+  'gifts.buy.includes2',
+  'gifts.buy.includes3',
+  'gifts.buy.includes4',
+] as const;
 
 function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
@@ -31,7 +45,6 @@ function initialDraft(today: string): GiftDraft {
   const saved = loadGiftDraft();
   return {
     recipientName: saved.recipientName ?? '',
-    message: saved.message ?? '',
     fromName: saved.fromName ?? null,
     delivery: saved.delivery === 'print' ? 'print' : 'email',
     recipientEmail: saved.recipientEmail ?? '',
@@ -42,7 +55,7 @@ function initialDraft(today: string): GiftDraft {
 }
 
 // Køb af et gavekort i fire trin (designet "Gavekort - købsflow"): gaven,
-// hilsenen, leveringen og betalingen, med kortet vist ved siden af. Trinnet
+// afsenderen, leveringen og betalingen, med kortet vist ved siden af. Trinnet
 // står i adressen, så tilbage-knappen virker, og udkastet huskes i fanen, så
 // det er der stadig, hvis køberen kommer tilbage fra Stripe uden at betale.
 export function GiftBuy() {
@@ -65,7 +78,8 @@ export function GiftBuy() {
   const input = {
     recipientName: draft.recipientName,
     fromName,
-    message: draft.message.trim() ? draft.message : null,
+    // Kortet har altid sloganet; der skrives ingen hilsen.
+    message: null,
     delivery: draft.delivery,
     recipientEmail: byEmail ? draft.recipientEmail : null,
     // En print-gave sendes ikke; datoen er bare købsdagen.
@@ -73,15 +87,19 @@ export function GiftBuy() {
     copyToBuyer: byEmail && draft.copyToBuyer,
   };
   const parsed = CreateGiftSchema.safeParse(input);
-  const invalid = new Set<Field>(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0] as Field));
-  if (byEmail && (draft.deliverOn < today || draft.deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD))) invalid.add('deliverOn');
+  const invalid = new Set<Field>(
+    parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0] as Field),
+  );
+  if (byEmail && (draft.deliverOn < today || draft.deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)))
+    invalid.add('deliverOn');
   const firstInvalidStep = Math.min(4, ...[...invalid].map((field) => FIELD_STEP[field])) as Step;
 
   // Afsenderens navn kommer fra profilen; vent på den, før trinnene tjekkes.
   if (draft.fromName === null && !profile) return null;
   // Et trin længere fremme end det første ufærdige (fx et gammelt link) åbner det ufærdige.
   if (![1, 2, 3, 4].includes(step)) return <Navigate to="/gifts/new" replace />;
-  if (step > firstInvalidStep) return <Navigate to={`/gifts/new?step=${firstInvalidStep}`} replace />;
+  if (step > firstInvalidStep)
+    return <Navigate to={`/gifts/new?step=${firstInvalidStep}`} replace />;
 
   const go = (next: Step) => {
     setShowErrors(false);
@@ -91,7 +109,9 @@ export function GiftBuy() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const stepFields = (Object.keys(FIELD_STEP) as Field[]).filter((field) => FIELD_STEP[field] === step);
+    const stepFields = (Object.keys(FIELD_STEP) as Field[]).filter(
+      (field) => FIELD_STEP[field] === step,
+    );
     const first = stepFields.find((field) => invalid.has(field));
     if (first) {
       setShowErrors(true);
@@ -110,15 +130,26 @@ export function GiftBuy() {
     return t('contact.required');
   };
 
-  const field = (id: Field, label: string, control: (props: object) => ReactNode, hint?: ReactNode) => {
+  const field = (
+    id: Field,
+    label: string,
+    control: (props: object) => ReactNode,
+    hint?: ReactNode,
+  ) => {
     const error = errorFor(id);
-    const describedBy = [hint && `gift-${id}-hint`, error && `gift-${id}-error`].filter(Boolean).join(' ');
+    const describedBy = [hint && `gift-${id}-hint`, error && `gift-${id}-error`]
+      .filter(Boolean)
+      .join(' ');
     return (
       <div className="flex min-w-0 flex-col gap-2">
         <label htmlFor={`gift-${id}`} className={labelClass}>
           {label}
         </label>
-        {control({ id: `gift-${id}`, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy || undefined })}
+        {control({
+          id: `gift-${id}`,
+          'aria-invalid': error ? true : undefined,
+          'aria-describedby': describedBy || undefined,
+        })}
         {hint && (
           <span id={`gift-${id}-hint`} className="sv-muted text-15">
             {hint}
@@ -142,7 +173,9 @@ export function GiftBuy() {
       <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start lg:gap-16">
         <form onSubmit={submit} noValidate className="flex min-w-0 max-w-[620px] flex-col gap-8">
           <div className="flex flex-col gap-2">
-            <h1 className="sv-display text-34 leading-tight md:text-5xl">{t(`gifts.buy.title${step}`)}</h1>
+            <h1 className="sv-display text-34 leading-tight md:text-5xl">
+              {t(`gifts.buy.title${step}`)}
+            </h1>
             <p className="sv-muted text-19">{t(`gifts.buy.lead${step}`)}</p>
           </div>
 
@@ -152,7 +185,14 @@ export function GiftBuy() {
                 'recipientName',
                 t('gifts.buy.recipientName'),
                 (props) => (
-                  <input {...props} type="text" value={draft.recipientName} onChange={(e) => update({ recipientName: e.target.value })} maxLength={80} className={inputClass} />
+                  <input
+                    {...props}
+                    type="text"
+                    value={draft.recipientName}
+                    onChange={(e) => update({ recipientName: e.target.value })}
+                    maxLength={80}
+                    className={inputClass}
+                  />
                 ),
                 t('gifts.buy.recipientNameHint'),
               )}
@@ -173,33 +213,18 @@ export function GiftBuy() {
           {step === 2 && (
             <>
               {field(
-                'message',
-                t('gifts.buy.message'),
-                (props) => (
-                  <textarea {...props} value={draft.message} onChange={(e) => update({ message: e.target.value })} maxLength={GIFT_MESSAGE_MAX} rows={3} className={`${fieldClass} py-3`} />
-                ),
-                <span className="flex justify-between gap-4">
-                  <span>{t('gifts.buy.messageHint', { max: GIFT_MESSAGE_MAX })}</span>
-                  <span aria-live="polite">
-                    {draft.message.length} / {GIFT_MESSAGE_MAX}
-                  </span>
-                </span>,
-              )}
-              <div className="flex flex-col gap-2.5">
-                <span className={labelClass}>{t('gifts.buy.suggestions')}</span>
-                <div className="flex flex-wrap gap-2">
-                  {SUGGESTIONS.map((key) => (
-                    <button key={key} type="button" onClick={() => update({ message: t(key) })} className="btn h-auto min-h-11 rounded-field border-base-content/50 bg-transparent py-2 text-left text-base font-medium">
-                      {t(key)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {field(
                 'fromName',
                 t('gifts.buy.fromName'),
                 (props) => (
-                  <input {...props} type="text" autoComplete="name" value={fromName} onChange={(e) => update({ fromName: e.target.value })} maxLength={80} className={inputClass} />
+                  <input
+                    {...props}
+                    type="text"
+                    autoComplete="name"
+                    value={fromName}
+                    onChange={(e) => update({ fromName: e.target.value })}
+                    maxLength={80}
+                    className={inputClass}
+                  />
                 ),
                 t('gifts.buy.fromNameHint'),
               )}
@@ -216,14 +241,29 @@ export function GiftBuy() {
                       key={delivery}
                       className="group relative flex cursor-pointer flex-col gap-3 rounded-[20px] border border-base-content/50 p-5 has-checked:border-2 has-checked:border-primary has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
                     >
-                      <input type="radio" name="delivery" checked={draft.delivery === delivery} onChange={() => update({ delivery })} className="sr-only" />
+                      <input
+                        type="radio"
+                        name="delivery"
+                        checked={draft.delivery === delivery}
+                        onChange={() => update({ delivery })}
+                        className="sr-only"
+                      />
                       <span className="flex items-center justify-between">
-                        {delivery === 'email' ? <MailIcon className="size-6" /> : <PrinterIcon className="size-6" />}
-                        <span aria-hidden="true" className="size-[22px] rounded-full border-2 border-primary group-has-checked:border-[7px]" />
+                        {delivery === 'email' ? (
+                          <MailIcon className="size-6" />
+                        ) : (
+                          <PrinterIcon className="size-6" />
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className="size-[22px] rounded-full border-2 border-primary group-has-checked:border-[7px]"
+                        />
                       </span>
                       <span className="flex flex-col gap-0.5">
                         <span className="text-lg font-bold">{t(`gifts.buy.${delivery}`)}</span>
-                        <span className="sv-muted text-15">{t(`gifts.buy.${delivery}Text`, { name: draft.recipientName })}</span>
+                        <span className="sv-muted text-15">
+                          {t(`gifts.buy.${delivery}Text`, { name: draft.recipientName })}
+                        </span>
                       </span>
                     </label>
                   ))}
@@ -231,19 +271,44 @@ export function GiftBuy() {
               </fieldset>
               {byEmail && (
                 <>
-                  {field('recipientEmail', t('gifts.buy.recipientEmail', { name: draft.recipientName }), (props) => (
-                    <input {...props} type="email" autoComplete="off" value={draft.recipientEmail} onChange={(e) => update({ recipientEmail: e.target.value })} maxLength={254} className={inputClass} />
-                  ))}
+                  {field(
+                    'recipientEmail',
+                    t('gifts.buy.recipientEmail', { name: draft.recipientName }),
+                    (props) => (
+                      <input
+                        {...props}
+                        type="email"
+                        autoComplete="off"
+                        value={draft.recipientEmail}
+                        onChange={(e) => update({ recipientEmail: e.target.value })}
+                        maxLength={254}
+                        className={inputClass}
+                      />
+                    ),
+                  )}
                   {field(
                     'deliverOn',
                     t('gifts.buy.deliverOn'),
                     (props) => (
-                      <input {...props} type="date" value={draft.deliverOn} min={today} max={addDays(today, GIFT_MAX_DAYS_AHEAD)} onChange={(e) => update({ deliverOn: e.target.value })} className={inputClass} />
+                      <input
+                        {...props}
+                        type="date"
+                        value={draft.deliverOn}
+                        min={today}
+                        max={addDays(today, GIFT_MAX_DAYS_AHEAD)}
+                        onChange={(e) => update({ deliverOn: e.target.value })}
+                        className={inputClass}
+                      />
                     ),
                     t('gifts.buy.deliverOnHint'),
                   )}
                   <label className="flex cursor-pointer items-start gap-3 text-17">
-                    <input type="checkbox" checked={draft.copyToBuyer} onChange={(e) => update({ copyToBuyer: e.target.checked })} className="checkbox checkbox-primary mt-0.5" />
+                    <input
+                      type="checkbox"
+                      checked={draft.copyToBuyer}
+                      onChange={(e) => update({ copyToBuyer: e.target.checked })}
+                      className="checkbox checkbox-primary mt-0.5"
+                    />
                     {t('gifts.buy.copyToBuyer')}
                   </label>
                 </>
@@ -257,15 +322,20 @@ export function GiftBuy() {
                 <Summary label={t('gifts.buy.summaryTo')} onEdit={() => go(1)}>
                   {draft.recipientName}
                 </Summary>
-                <Summary label={t('gifts.buy.summaryMessage')} onEdit={() => go(2)}>
-                  {input.message ? t('gifts.buy.quoted', { text: input.message }) : <span className="sv-muted">{t('gifts.card.defaultMessage')}</span>}
-                  <span className="sv-muted block text-15">{t('gifts.card.from', { name: fromName })}</span>
+                <Summary label={t('gifts.buy.summaryFrom')} onEdit={() => go(2)}>
+                  {fromName}
                 </Summary>
                 <Summary label={t('gifts.buy.summaryDelivery')} onEdit={() => go(3)}>
                   {byEmail ? (
                     <>
                       {t('gifts.buy.summaryEmail', { email: draft.recipientEmail })}
-                      <span className="sv-muted block text-15">{t('gifts.buy.summaryWhen', { date: formatDay(draft.deliverOn, locale) })}</span>
+                      <span className="sv-muted block text-15">
+                        {giftSendsNow(draft.deliverOn)
+                          ? t('gifts.buy.summaryNow')
+                          : t('gifts.buy.summaryWhen', {
+                              date: formatDay(draft.deliverOn, locale),
+                            })}
+                      </span>
                     </>
                   ) : (
                     t('gifts.buy.print')
@@ -275,7 +345,9 @@ export function GiftBuy() {
               {session.user.email && (
                 <div className="flex flex-col gap-2">
                   <span className={labelClass}>{t('gifts.buy.yourEmail')}</span>
-                  <span className="rounded-[12px] border border-base-300 px-4 py-3 text-17">{session.user.email}</span>
+                  <span className="rounded-[12px] border border-base-300 px-4 py-3 text-17">
+                    {session.user.email}
+                  </span>
                   <span className="sv-muted text-15">{t('gifts.buy.yourEmailHint')}</span>
                 </div>
               )}
@@ -292,13 +364,25 @@ export function GiftBuy() {
           <div className="flex flex-col gap-2.5">
             <div className="flex gap-3">
               {step > 1 && (
-                <button type="button" onClick={() => go((step - 1) as Step)} className="btn btn-outline h-14 rounded-full px-6 text-17 font-bold">
+                <button
+                  type="button"
+                  onClick={() => go((step - 1) as Step)}
+                  className="btn btn-outline h-14 rounded-full px-6 text-17 font-bold"
+                >
                   {t('gifts.buy.back')}
                 </button>
               )}
-              <button type="submit" disabled={checkout.isPending} className="btn btn-primary h-14 flex-1 rounded-full text-17 font-bold">
+              <button
+                type="submit"
+                disabled={checkout.isPending}
+                className="btn btn-primary h-14 flex-1 rounded-full text-17 font-bold"
+              >
                 {checkout.isPending && <span className="loading loading-spinner loading-sm" />}
-                {step < 4 ? t('gifts.buy.next') : priceText ? t('gifts.buy.pay', { price: priceText }) : t('gifts.buy.payNoPrice')}
+                {step < 4
+                  ? t('gifts.buy.next')
+                  : priceText
+                    ? t('gifts.buy.pay', { price: priceText })
+                    : t('gifts.buy.payNoPrice')}
               </button>
             </div>
             {step === 4 && (
@@ -316,9 +400,7 @@ export function GiftBuy() {
           </h2>
           <GiftCard
             recipientName={draft.recipientName.trim() || t('gifts.buy.previewName')}
-            message={input.message}
             fromName={fromName.trim() || t('gifts.buy.previewName')}
-            code={null}
             state="active"
             size="lg"
           />
@@ -338,14 +420,25 @@ export function GiftBuy() {
 function Stepper({ step }: { step: Step }) {
   const { t } = useI18n();
   return (
-    <ol aria-label={t('gifts.buy.steps')} className="flex max-w-[760px] items-center gap-2 sm:gap-3.5">
+    <ol
+      aria-label={t('gifts.buy.steps')}
+      className="flex max-w-[760px] items-center gap-2 sm:gap-3.5"
+    >
       {STEP_NAMES.map((key, index) => {
         const n = index + 1;
         const done = n < step;
         return (
           <li key={key} className="contents">
-            {index > 0 && <span aria-hidden="true" className={`h-px min-w-3 flex-1 ${n <= step ? 'bg-primary' : 'bg-base-300'}`} />}
-            <span aria-current={n === step ? 'step' : undefined} className={`flex items-center gap-2.5 text-base ${n === step ? 'font-bold' : n > step ? 'sv-muted font-medium' : 'font-medium'}`}>
+            {index > 0 && (
+              <span
+                aria-hidden="true"
+                className={`h-px min-w-3 flex-1 ${n <= step ? 'bg-primary' : 'bg-base-300'}`}
+              />
+            )}
+            <span
+              aria-current={n === step ? 'step' : undefined}
+              className={`flex items-center gap-2.5 text-base ${n === step ? 'font-bold' : n > step ? 'sv-muted font-medium' : 'font-medium'}`}
+            >
               <span
                 className={`flex size-8 shrink-0 items-center justify-center rounded-full text-15 ${n <= step ? 'bg-primary text-primary-content' : 'border border-base-content/50'}`}
               >
@@ -361,7 +454,15 @@ function Stepper({ step }: { step: Step }) {
   );
 }
 
-function Summary({ label, onEdit, children }: { label: string; onEdit: () => void; children: ReactNode }) {
+function Summary({
+  label,
+  onEdit,
+  children,
+}: {
+  label: string;
+  onEdit: () => void;
+  children: ReactNode;
+}) {
   const { t } = useI18n();
   return (
     <div className="flex items-start gap-4 border-t border-base-300 py-4 last:border-b">

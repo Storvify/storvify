@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { giftCards, profiles, type Db } from '@storvify/db';
@@ -72,6 +73,7 @@ function status(gift: PaidGift): GiftStatus {
 @Injectable()
 export class GiftsService {
   private readonly stripe = new Stripe(ENV.STRIPE_SECRET_KEY);
+  private readonly logger = new Logger(GiftsService.name);
   private readonly misses = new Map<string, { count: number; since: number }>();
 
   constructor(
@@ -167,6 +169,7 @@ export class GiftsService {
       message: gift.message,
       state: gift.redeemedBy ? 'redeemed' : isExpired(gift) ? 'expired' : 'open',
       expiresOn: giftExpiresOn(gift.paidAt),
+      locale: gift.locale,
     };
   }
 
@@ -186,8 +189,13 @@ export class GiftsService {
     if (!redeemed || redeemed.redeemedBy !== userId) {
       throw new ConflictException('The gift is already redeemed');
     }
-    // Workeren takker køberen, men kun første gang.
-    if (!gift.redeemedBy) await this.queue.add('gift-redeemed', { giftId: gift.id });
+    // Workeren takker køberen, men kun første gang. Gaven er indløst nu, så
+    // svaret venter ikke på køen; uden Redis ville det ellers hænge.
+    if (!gift.redeemedBy) {
+      this.queue
+        .add('gift-redeemed', { giftId: gift.id })
+        .catch((error: unknown) => this.logger.error(`Takkemail for gave ${gift.id} kom ikke i kø`, error));
+    }
     return this.toPreview(userId, redeemed as PaidGift);
   }
 
