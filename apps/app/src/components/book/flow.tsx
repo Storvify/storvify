@@ -62,6 +62,13 @@ export function FlowBackBar({ to, label, width }: { to: string; label: string; w
 }
 
 /**
+ * En fade over en fast bund, så indhold, der glider ind under den, toner ud, og
+ * man kan se, at siden fortsætter længere nede.
+ */
+export const FADE_ABOVE =
+  'before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-base-100 before:to-transparent';
+
+/**
  * Bunden står fast nederst. Mobil: knappen i fuld bredde med noten under.
  * Desktop: noten i midten og knappen til højre.
  */
@@ -75,7 +82,7 @@ export function FlowFooter({
   children: ReactNode;
 }) {
   return (
-    <div className="sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:gap-6 lg:px-12 lg:pb-6 xl:-mx-24 xl:px-24">
+    <div className={`sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 bg-base-100 ${FADE_ABOVE} px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:gap-6 lg:px-12 lg:pb-6 xl:-mx-24 xl:px-24`}>
       {error}
       <div className="flex flex-col lg:order-last lg:ml-auto lg:shrink-0">{children}</div>
       {note && <p className="text-center text-[15px] sv-muted lg:flex-1">{note}</p>}

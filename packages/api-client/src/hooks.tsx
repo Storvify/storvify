@@ -27,7 +27,9 @@ import type {
   UpdateQuestion,
   UpdateTranslation,
   UpdateTopics,
+  BookStory,
 } from '@storvify/shared';
+import { nextInCycle } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
 import { queryKeys } from './query-keys';
@@ -265,12 +267,41 @@ export function useUpdateTopics(id: string, locale: Locale) {
   });
 }
 
-export function useSwapQuestion(id: string) {
+// Det næste spørgsmål vises med det samme ud fra emnets formuleringer, og
+// byttet gemmes bagefter. Byttene sendes ét ad gangen (scope), så api'en
+// bytter i samme rækkefølge som skærmen. Fejler det, står det gamle igen.
+export function useSwapQuestion(id: string, locale: Locale) {
   const api = useApiClient();
   const queryClient = useQueryClient();
+  const key = queryKeys.books.story(id, locale);
   return useMutation({
+    scope: { id: `swap-question-${id}` },
     mutationFn: (topicKey: string) => api.books.swapQuestion(id, topicKey),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+    onMutate: async (topicKey: string) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<BookStory>(key);
+      if (previous) {
+        queryClient.setQueryData<BookStory>(key, {
+          ...previous,
+          topics: previous.topics.map((topic) =>
+            topic.key === topicKey && topic.questions.length > 1
+              ? {
+                  ...topic,
+                  // Spørgsmålet og dets ledetråde skifter sammen.
+                  ...nextInCycle(
+                    topic.questions,
+                    topic.questions.findIndex((option) => option.question === topic.question),
+                  ),
+                }
+              : topic,
+          ),
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _topicKey, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
   });
 }
 

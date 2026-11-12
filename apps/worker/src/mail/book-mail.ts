@@ -16,8 +16,8 @@ const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-/** Det, brugeren skal gøre nu: tjekke fakta, vælge form eller læse bogen. */
-export type BookMail = 'facts' | 'written';
+/** Den eneste bog-mail: bogen er skrevet og klar til at blive læst. */
+export type BookMail = 'written';
 
 /**
  * Mail til bogens skaber på brugerens sprog (docs/BOOK_PIPELINE.md, "Næste

@@ -26,6 +26,12 @@ export const BookStorySchema = z.object({
       // Hovedspørgsmålet kan byttes til en anden formulering, så længe emnet
       // ikke har svar.
       swappable: z.boolean(),
+      // Formuleringerne, der kan byttes imellem, i rækkefølge og med hver
+      // deres ledetråde, så appen kan vise den næste med det samme. Tom, når
+      // spørgsmålet ikke kan byttes. Default, så en ny app tåler en ældre api.
+      questions: z
+        .array(z.object({ question: z.string(), prompts: z.array(z.string()) }))
+        .default([]),
     }),
   ),
   answerCount: z.number().int().min(0),
@@ -74,3 +80,11 @@ export type BookTopics = z.infer<typeof BookTopicsSchema>;
 /** Bogens emner efter opsætningen, fra "Ret emner" eller "Spring emnet over". */
 export const UpdateTopicsSchema = z.object({ topics: TopicKeysSchema });
 export type UpdateTopics = z.infer<typeof UpdateTopicsSchema>;
+
+/**
+ * Næste formulering, når et spørgsmål byttes: den efter den nuværende, og
+ * forfra efter den sidste. Api'en gemmer og appen viser efter samme regel.
+ */
+export function nextInCycle<T>(items: readonly T[], current: number): T {
+  return items[(current + 1) % items.length]!;
+}

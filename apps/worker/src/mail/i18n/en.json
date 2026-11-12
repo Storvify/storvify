@@ -1,6 +1,4 @@
 {
-  "facts.subject": "Check the facts in \"{title}\"",
-  "facts.text": "Hi {name}\n\nWe've gathered the names, places and years from what you told us. Check that they're right before we continue with the book.\n\n{url}\n\nBest wishes\nStorvify",
   "written.subject": "\"{title}\" is ready to read",
   "written.text": "Hi {name}\n\nThe book has been written. Read it through and approve it when you're happy.\n\n{url}\n\nBest wishes\nStorvify",
   "gift.subject": "{from} has given you a book about your life",

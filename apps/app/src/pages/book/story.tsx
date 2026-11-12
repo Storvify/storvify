@@ -8,8 +8,8 @@ import {
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
-import { BookScene, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
-import { CheckIcon, PencilIcon } from '../../components/icons';
+import { BookScene, FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
+import { CheckIcon, ChevronRightIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
@@ -152,7 +152,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
         {(telling || awaitingVoice) && (
-          <div className="sticky bottom-0 -mx-4 flex flex-col gap-2.5 border-t border-base-300 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden">
+          <div className={`sticky bottom-0 -mx-4 flex flex-col gap-2.5 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden ${FADE_ABOVE}`}>
             {telling ? (
               <StartButton id={id} answerCount={answerCount} ready={ready} />
             ) : (
@@ -239,8 +239,12 @@ function Journey({
   editable: boolean;
 }) {
   const { t } = useI18n();
-  const { flow } = book;
-  const currentIndex = flow.indexOf(book.progress.stage);
+  // Dispositionen er ikke et trin for brugeren længere: Opus lægger kapitlerne
+  // på et minut, og skrivningen går i gang af sig selv. Rejsen viser den derfor
+  // som en del af "Bogen bliver til".
+  const flow = book.flow.filter((stage) => stage !== 'outline');
+  const current = book.progress.stage === 'outline' ? 'writing' : book.progress.stage;
+  const currentIndex = flow.indexOf(current);
 
   return (
     <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon mt-5">
@@ -306,23 +310,29 @@ function Journey({
                   {topics.map((topic) => {
                     const status = topic.key === nextKey ? 'next' : topic.status;
                     return (
-                      <li
-                        key={topic.key}
-                        className="flex items-center gap-3 border-b border-base-300 py-2.5 last:border-b-0"
-                      >
-                        <TopicMark status={status} />
-                        <span
-                          className={
-                            status === 'todo' || status === 'done'
-                              ? 'flex-1 text-base'
-                              : 'flex-1 text-base font-bold'
-                          }
+                      // Hele rækken åbner interviewet på emnet, så man selv
+                      // kan vælge, hvor man begynder. Bagefter fortsætter
+                      // interviewet med næste emne uden svar.
+                      <li key={topic.key} className="border-b border-base-300 last:border-b-0">
+                        <Link
+                          to={`${bookPath(book)}/interview?topic=${topic.key}`}
+                          className="-mx-2 flex min-h-11 items-center gap-3 rounded-field px-2 py-2.5 transition-colors hover:bg-base-300/60"
                         >
-                          {topic.title}
-                        </span>
-                        {status !== 'todo' && (
-                          <span className="text-sm sv-muted">{t(`story.topic.${status}`)}</span>
-                        )}
+                          <TopicMark status={status} />
+                          <span
+                            className={
+                              status === 'todo' || status === 'done'
+                                ? 'flex-1 text-base'
+                                : 'flex-1 text-base font-bold'
+                            }
+                          >
+                            {topic.title}
+                          </span>
+                          {status !== 'todo' && (
+                            <span className="text-sm sv-muted">{t(`story.topic.${status}`)}</span>
+                          )}
+                          <ChevronRightIcon className="size-4 shrink-0 sv-muted" />
+                        </Link>
                       </li>
                     );
                   })}

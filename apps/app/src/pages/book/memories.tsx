@@ -7,6 +7,7 @@ import {
 import type { BookMemories } from '@storvify/shared';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
+import { FADE_ABOVE } from '../../components/book/flow';
 import { MicIcon, TypeIcon, XIcon } from '../../components/icons';
 import { RecordingPanel } from '../../components/recording/recording-panel';
 import { StartFactsButton } from '../../components/book/start-facts-button';
@@ -162,7 +163,7 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
 
         {/* Som i interviewet står handlingerne fast nederst, og under optagelsen
             viser feltet bølgen. */}
-        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
+        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 ${FADE_ABOVE}`}>
           {(recorder.error || saveFailed) && (
             <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
               {t(

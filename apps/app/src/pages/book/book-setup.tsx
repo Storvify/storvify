@@ -30,9 +30,9 @@ import {
   HowItWorks,
 } from '../../components/book/topic-overview';
 import { TopicModePicker } from '../../components/book/topic-mode-picker';
-import { inBookOrder, TopicOrder } from '../../components/book/topic-order';
+import { inBookOrder } from '../../components/book/topic-order';
 import { useI18n } from '../../i18n/i18n';
-import { FlowBackBar } from '../../components/book/flow';
+import { FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { ChevronRightIcon } from '../../components/icons';
 import { bookPath } from '../../lib/stages';
 
@@ -134,14 +134,13 @@ function TypeStep({ book, answers, save, pending, error }: StepProps) {
 
 // Trin 2 for bogtyper med et emnekatalog: "Hjælp mig på vej" vælger emnerne ud
 // fra alderen og viser dem som bogens indhold, "Jeg vælger selv" viser
-// kataloget med det valgte ved siden af. Bagefter lægger brugeren emnerne i
-// den rækkefølge, de vil fortælle dem; bogen følger den. Alt kan rettes senere.
+// kataloget med det valgte i "Din bog". Begge steder trækkes emnerne på plads,
+// og bogen følger den rækkefølge. Alt kan rettes senere.
 function TopicsStep({ book, answers, save, pending, error }: StepProps & { book: Book }) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const catalog = useBookTopics(book.id, locale);
   const [mode, setMode] = useState<TopicMode>(answers?.topics?.mode ?? 'suggested');
   const [selected, setSelected] = useState<string[] | null>(null);
-  const [ordering, setOrdering] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
 
   if (catalog.isPending) return null;
@@ -150,40 +149,13 @@ function TopicsStep({ book, answers, save, pending, error }: StepProps & { book:
   const chosen = selected ?? inBookOrder(topics.filter((topic) => topic.selected).map((topic) => topic.key), catalog.data.order);
   const suggested = topics.filter((topic) => topic.suggested);
   const valid = mode === 'suggested' || (chosen.length >= min && chosen.length <= max);
-  // Emnerne, der skal i rækkefølge: forslagene eller de valgte, i den
-  // rækkefølge brugeren sidst lagde dem.
-  const keys = mode === 'suggested' ? suggested.map((topic) => topic.key) : chosen;
-  const bookOrder = inBookOrder(keys, order.length > 0 ? order : catalog.data.order);
-
-  if (ordering) {
-    return (
-      <SetupShell
-        step="topics"
-        heading={{ title: t('flow.order.title'), lead: t('flow.order.lead') }}
-        error={error}
-        back={`${bookPath(book)}/setup/type`}
-        action={
-          <div className="flex flex-col-reverse gap-2 lg:flex-row lg:items-center lg:gap-4">
-            <button
-              type="button"
-              onClick={() => setOrdering(false)}
-              className="btn btn-ghost btn-lg text-base font-medium"
-            >
-              {t('flow.order.back')}
-            </button>
-            <StartButton
-              pending={pending}
-              onClick={() => save({ step: 'topics', answers: { mode, topics: bookOrder } })}
-            />
-          </div>
-        }
-      >
-        <div className="mt-8 max-w-2xl lg:mt-10">
-          <TopicOrder topics={topics} order={bookOrder} onChange={setOrder} />
-        </div>
-      </SetupShell>
-    );
-  }
+  // Emnerne i bogens rækkefølge. De valgte står allerede i den (også når de
+  // er trukket på plads i "Din bog"); forslagene står i den gemte rækkefølge,
+  // til brugeren lægger dem om.
+  const bookOrder =
+    mode === 'suggested'
+      ? inBookOrder(inBookOrder(suggested.map((topic) => topic.key), catalog.data.order), order)
+      : chosen;
 
   return (
     <SetupShell
@@ -198,17 +170,21 @@ function TopicsStep({ book, answers, save, pending, error }: StepProps & { book:
           <StartButton
             pending={pending}
             disabled={!valid}
-            label="flow.next"
-            onClick={() => setOrdering(true)}
+            onClick={() => save({ step: 'topics', answers: { mode, topics: bookOrder } })}
           />
         </>
       }
     >
       <TopicModePicker value={mode} onChange={setMode} />
-      <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-12">
+      <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16">
         {mode === 'suggested' ? (
           <>
-            <BookContents topics={suggested} onCustomize={() => setMode('custom')} />
+            <BookContents
+              topics={topics}
+              order={bookOrder}
+              onChange={setOrder}
+              onCustomize={() => setMode('custom')}
+            />
             <HowItWorks />
           </>
         ) : (
@@ -231,15 +207,12 @@ function TopicsStep({ book, answers, save, pending, error }: StepProps & { book:
 // Samme ramme for alle trin: topbjælke, overskrift og knappen fast nederst.
 function SetupShell({
   step,
-  heading,
   error,
   back,
   action,
   children,
 }: {
   step: SetupStep;
-  // Et trin med to visninger (emnerne og deres rækkefølge) har sin egen overskrift i den anden.
-  heading?: { title: string; lead: string };
   error: boolean;
   back?: string;
   action: ReactNode;
@@ -252,27 +225,28 @@ function SetupShell({
     <div className="flex min-h-dvh flex-col">
       {/* Samme topbjælke som storyflowet. Uden bøger er der intet at gå tilbage til. */}
       {back ? (
-        <FlowBackBar to={back} label={t('flow.back')} width="max-w-md md:max-w-2xl lg:max-w-5xl" />
+        <FlowBackBar to={back} label={t('flow.back')} width={STORY_WIDTH} />
       ) : books && books.length > 0 ? (
-        <FlowBackBar to="/" label={t('nav.toLibrary')} width="max-w-md md:max-w-2xl lg:max-w-5xl" />
+        <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} />
       ) : (
         <div className="h-14 pt-[env(safe-area-inset-top)]" />
       )}
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 sm:px-8 md:max-w-2xl lg:max-w-5xl lg:px-12">
-        <section key={heading ? `${step}-2` : step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
+      {/* Samme bredde som overblikket og svarene, så siden ikke springer ind. */}
+      <main className={`mx-auto flex w-full flex-1 flex-col px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}>
+        <section key={step} className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-14">
           <h1 className="sv-display text-[32px] leading-tight lg:text-[44px]">
-            {heading?.title ?? t(`flow.${step}.title`)}
+            {t(`flow.${step}.title`)}
           </h1>
           <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 lg:text-[19px]">
-            {heading?.lead ?? t(`flow.${step}.lead`)}
+            {t(`flow.${step}.lead`)}
           </p>
           {children}
         </section>
 
         {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre.
             Valgene toner ud bag dem i stedet for at blive skåret af en streg. */}
-        <div className="sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:items-end lg:px-0 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-t before:from-base-100 before:to-transparent pt-3 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:items-end lg:px-0 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}>
           {error && <FormError>{t('flow.error')}</FormError>}
           {action}
         </div>

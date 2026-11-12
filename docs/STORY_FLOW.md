@@ -144,7 +144,12 @@ login / opret konto
   bogens titel med bogtypen som overlinje, hvor mange emner der er fortalt,
   antal svar og emnelisten fra skabelonen (`GET /books/:id/story`). Under
   interviewet står det næste emne (det første uden svar) i kortet og er
-  markeret "Næste" i listen. Bogens rejse tegnes fra `book.flow`. Indtil
+  markeret "Næste" i listen. Hvert emne i listen er et link, der åbner
+  interviewet på det emne (`?topic=`), så brugeren selv kan vælge, hvor
+  vedkommende begynder. Bagefter fortsætter interviewet med næste emne uden
+  svar. Bogens rejse tegnes fra `book.flow`, uden
+  `outline`: dispositionen er ikke et trin for brugeren, så rejsen viser den
+  som en del af "Bogen bliver til" (besluttet 12. nov. 2026). Indtil
   interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
   sted: opsætningen, hvis den ikke er færdig, ellers storyflowet.
 
@@ -166,9 +171,15 @@ login / opret konto
   hovedspørgsmål (`question` i skabelonen), og et emne er klaret, når det har
   ét svar med indhold. En tavs optagelse (tom tekst) eller et afsnit, brugeren
   har slettet, tæller ikke. Bøger fra før hovedspørgsmålene (skabelonversion 1) viser "Fortæl
-  om <emne>". Under spørgsmålet står emnets 2-3 ledetråde (`prompts` i
-  `packages/prompts/src/templates`) under "Hvis du går i stå", som hjælp og
-  ikke som en tjekliste, så man selv bestemmer retningen.
+  om <emne>". Under spørgsmålet står 2-3 ledetråde (`prompts` i
+  `packages/prompts/src/templates`) i en sandfarvet boks under "Hvis du går i
+  stå", som hjælp og ikke som en tjekliste, så man selv bestemmer retningen. De
+  hører til den formulering af spørgsmålet, der står, og skifter med "Et andet
+  spørgsmål". Har emnet allerede svar, står en bjælke over optageknappen med
+  samme ring som i "Dine svar" og hvor meget der er fortalt mod det vejledende
+  mål (`TOPIC_ENOUGH_MINUTES`). Et tryk løfter det fortalte op i et ark fra
+  bunden. Arket kan kun læses og linker til emnet i "Dine svar", så svarene
+  kun rettes ét sted. Et emne uden svar viser ingen bjælke.
 
 ### Hvornår bogen oprettes
 
@@ -223,10 +234,14 @@ lave bogen?":
 
 De to måder vælges med en kontakt i to dele, så valget ikke ligner emnerne.
 
-**Rækkefølgen:** "Videre" fører til "Læg emnerne i rækkefølge" i samme trin
-(`TopicOrder`). Man trækker et emne i håndtaget eller bruger pilene op og ned,
-som også virker med tastatur og skærmlæser. Først derefter gemmes trinnet.
-"Ret emner" har den samme visning efter valget.
+**Rækkefølgen** lægges i selve trinnet: emnerne i "Bogens indhold" (Hjælp mig
+på vej) og i "Din bog" (Jeg vælger selv) trækkes på plads i håndtaget
+(`SortableKeys`). Med tastaturet tager man fat med mellemrum, flytter med
+pilene og slipper med mellemrum, og skærmlæseren får det at vide på dansk.
+"Din bog" står ved siden af kataloget på desktop og under det på mobil.
+"Begynd din historie" gemmer emnerne i den rækkefølge. "Ret emner" har samme
+opbygning som "Jeg vælger selv": kataloget og "Din bog", hvor rækkefølgen
+rettes, og valgene toner ud bag knappen i bunden.
 
 Ingen af dem bruger AI. Bogens emner er de valgte i brugerens rækkefølge
 (`bookTopics`), gemt som listen i `book_setup_steps`, og api, interview og
@@ -238,7 +253,8 @@ ikke: de beholder skabelonens faste emner.
 
 **Undervejs** kan brugeren ændre retning, mens bogen er i interviewet:
 
-- **Ret emner** på storyflowet (`/books/:id/topics`) vælger emner til og fra.
+- **Ret emner** på storyflowet (`/books/:id/topics`) vælger emner til og fra
+  og lægger dem i en ny rækkefølge.
 - **Spring emnet over** i interviewet fjerner emnet fra bogen.
 - **Et andet spørgsmål** i interviewet bytter hovedspørgsmålet til næste
   formulering, der passer til livsfasen.

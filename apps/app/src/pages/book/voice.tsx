@@ -14,7 +14,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
-import { FLOW_BUTTON, FlowFooter, FlowPage } from '../../components/book/flow';
+import { FADE_ABOVE, FLOW_BUTTON, FlowFooter, FlowPage } from '../../components/book/flow';
 import { CheckIcon, ChevronLeftIcon, MicIcon } from '../../components/icons';
 import { RecordingPanel } from '../../components/recording/recording-panel';
 import { useI18n } from '../../i18n/i18n';
@@ -220,7 +220,7 @@ function Record({ book, onBack }: { book: Book; onBack: () => void }) {
       </section>
 
       {/* Bunden står fast, så optageknappen kan nås, mens man læser. */}
-      <div className="sticky bottom-0 -mx-4 mt-10 flex flex-col items-center gap-3 border-t border-base-300 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
+      <div className={`sticky bottom-0 -mx-4 mt-10 flex flex-col items-center gap-3 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 ${FADE_ABOVE}`}>
         {(recorder.error || save.isError) && (
           <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
             {t(

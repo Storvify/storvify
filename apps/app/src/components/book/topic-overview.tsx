@@ -1,7 +1,10 @@
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import type { BookTopics } from '@storvify/shared';
 import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { CompassIcon, MicIcon, PencilIcon, XIcon } from '../icons';
+import { CompassIcon, GripIcon, MicIcon, PencilIcon, XIcon } from '../icons';
+import { SortableKeys } from './topic-order';
 
 type Topic = BookTopics['topics'][number];
 
@@ -15,12 +18,17 @@ const chapterNumber = (index: number) => String(index + 1).padStart(2, '0');
 
 export function BookContents({
   topics,
+  order,
+  onChange,
   onCustomize,
 }: {
   topics: Topic[];
+  order: string[];
+  onChange: (order: string[]) => void;
   onCustomize: () => void;
 }) {
   const { t } = useI18n();
+  const items = order.flatMap((key) => topics.find((topic) => topic.key === key) ?? []);
   return (
     <div className="flex min-w-0 flex-col">
       <section
@@ -30,24 +38,13 @@ export function BookContents({
         <h2 id="bogens-indhold" className="sv-eyebrow">
           {t('flow.topics.contents')}
         </h2>
-        <ol className="mt-3 lg:mt-5">
-          {topics.map((topic, index) => (
-            <li
-              key={topic.key}
-              className="grid grid-cols-[40px_minmax(0,1fr)] gap-1 border-t border-base-300 py-4 lg:grid-cols-[64px_minmax(0,1fr)] lg:gap-2 lg:py-5"
-            >
-              <span aria-hidden className="text-xl font-bold leading-snug sv-muted lg:text-2xl">
-                {chapterNumber(index)}
-              </span>
-              <span className="flex flex-col gap-1">
-                <span className="text-lg font-bold leading-snug lg:text-xl">{topic.title}</span>
-                <span className="text-[15px] leading-normal sv-muted lg:text-base">
-                  {topic.question}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+        <SortableKeys keys={order} titles={titlesOf(topics)} onChange={onChange}>
+          <ol className="mt-3 lg:mt-5">
+            {items.map((topic, index) => (
+              <ContentsRow key={topic.key} topic={topic} index={index} />
+            ))}
+          </ol>
+        </SortableKeys>
       </section>
       <button
         type="button"
@@ -58,6 +55,26 @@ export function BookContents({
         {t('flow.topics.customize')}
       </button>
     </div>
+  );
+}
+
+function ContentsRow({ topic, index }: { topic: Topic; index: number }) {
+  const { setNodeRef, style, isDragging, handle } = useSortableRow(topic);
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className={`relative grid grid-cols-[36px_40px_minmax(0,1fr)] items-start gap-1 border-t border-base-300 bg-base-200 py-4 lg:grid-cols-[44px_64px_minmax(0,1fr)] lg:gap-2 lg:py-5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
+    >
+      <DragHandle {...handle} className="-ml-2 hover:bg-base-300" />
+      <span aria-hidden className="text-xl font-bold leading-snug sv-muted lg:text-2xl">
+        {chapterNumber(index)}
+      </span>
+      <span className="flex flex-col gap-1">
+        <span className="text-lg font-bold leading-snug lg:text-xl">{topic.title}</span>
+        <span className="text-[15px] leading-normal sv-muted lg:text-base">{topic.question}</span>
+      </span>
+    </li>
   );
 }
 
@@ -104,8 +121,9 @@ interface SummaryProps {
   max: number;
 }
 
-// Desktop: "Din bog" ved siden af kataloget. Et emne kan fjernes herfra,
-// medmindre det har svar.
+// "Din bog": ved siden af kataloget på desktop, under det på mobil. Emnerne
+// trækkes på plads i håndtaget, og rækkefølgen er bogens. Et emne kan fjernes
+// herfra, medmindre det har svar.
 export function BookSummary({
   topics,
   selected,
@@ -119,7 +137,7 @@ export function BookSummary({
   return (
     <aside
       aria-labelledby="din-bog"
-      className="sticky top-20 hidden flex-col rounded-box bg-primary p-8 text-primary-content lg:flex"
+      className="flex flex-col rounded-box bg-primary p-6 text-primary-content lg:sticky lg:top-20 lg:p-8"
     >
       <h2 id="din-bog" className="sv-eyebrow">
         {t('flow.topics.book')}
@@ -130,31 +148,92 @@ export function BookSummary({
       {chosen.length === 0 ? (
         <p className="mt-5 text-base leading-relaxed sv-muted">{t('flow.topics.bookEmpty')}</p>
       ) : (
-        <ol className="mt-5">
-          {chosen.map((topic, index) => (
-            <li
-              key={topic.key}
-              className="flex min-h-14 items-center gap-3.5 border-t border-primary-content/15 py-1.5"
-            >
-              <span aria-hidden className="w-7 shrink-0 text-lg font-bold sv-muted">
-                {chapterNumber(index)}
-              </span>
-              <span className="flex-1 text-[17px] font-medium leading-snug">{topic.title}</span>
-              {!topic.answered && (
-                <button
-                  type="button"
-                  aria-label={t('flow.topics.remove', { topic: topic.title })}
-                  onClick={() => onChange(selected.filter((key) => key !== topic.key))}
-                  className="-mr-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full sv-muted transition-colors hover:bg-primary-content/10 focus-visible:outline-2 focus-visible:outline-primary-content"
-                >
-                  <XIcon className="size-[18px]" />
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
+        <SortableKeys keys={selected} titles={titlesOf(topics)} onChange={onChange}>
+          <ol className="mt-5">
+            {chosen.map((topic, index) => (
+              <SummaryRow
+                key={topic.key}
+                topic={topic}
+                index={index}
+                onRemove={() => onChange(selected.filter((key) => key !== topic.key))}
+              />
+            ))}
+          </ol>
+        </SortableKeys>
       )}
     </aside>
+  );
+}
+
+function SummaryRow({ topic, index, onRemove }: { topic: Topic; index: number; onRemove: () => void }) {
+  const { t } = useI18n();
+  const { setNodeRef, style, isDragging, handle } = useSortableRow(topic);
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className={`relative flex min-h-14 items-center gap-2 border-t border-primary-content/15 bg-primary py-1.5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
+    >
+      <DragHandle {...handle} className="-ml-3 hover:bg-primary-content/10 focus-visible:outline-primary-content" />
+      <span aria-hidden className="w-7 shrink-0 text-lg font-bold sv-muted">
+        {chapterNumber(index)}
+      </span>
+      <span className="flex-1 text-[17px] font-medium leading-snug">{topic.title}</span>
+      {!topic.answered && (
+        <button
+          type="button"
+          aria-label={t('flow.topics.remove', { topic: topic.title })}
+          onClick={onRemove}
+          className="-mr-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full sv-muted transition-colors hover:bg-primary-content/10 focus-visible:outline-2 focus-visible:outline-primary-content"
+        >
+          <XIcon className="size-[18px]" />
+        </button>
+      )}
+    </li>
+  );
+}
+
+const titlesOf = (topics: Topic[]) => Object.fromEntries(topics.map((topic) => [topic.key, topic.title]));
+
+// En række, der kan trækkes på plads. Håndtaget er en knap, så man også kan
+// tage fat med tastaturet (SortableKeys).
+function useSortableRow(topic: Topic) {
+  const { t } = useI18n();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: topic.key });
+  return {
+    setNodeRef,
+    isDragging,
+    style: { transform: CSS.Translate.toString(transform), transition },
+    handle: {
+      ref: setActivatorNodeRef,
+      label: t('flow.topics.drag', { topic: topic.title }),
+      props: { ...attributes, ...listeners },
+    },
+  };
+}
+
+function DragHandle({
+  ref,
+  label,
+  props,
+  className,
+}: {
+  ref: (element: HTMLElement | null) => void;
+  label: string;
+  props: object;
+  className: string;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      {...props}
+      aria-label={label}
+      className={`flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full sv-muted focus-visible:outline-2 active:cursor-grabbing ${className}`}
+    >
+      <GripIcon className="size-[18px]" />
+    </button>
   );
 }
 
