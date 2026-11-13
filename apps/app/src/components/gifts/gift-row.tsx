@@ -2,9 +2,9 @@ import type { Gift } from '@storvify/shared';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay, formatMoment, formatTime } from '../../lib/format-day';
-import { GIFT_PLUM } from './gift-card';
+import { GIFT_PLUM, GiftCard } from './gift-card';
 
-const BADGE: Record<Gift['status'], string> = {
+export const GIFT_BADGE: Record<Gift['status'], string> = {
   scheduled: 'bg-base-300',
   sent: 'bg-secondary text-secondary-content',
   redeemed: 'border border-base-300',
@@ -45,8 +45,37 @@ export function GiftRow({ gift }: { gift: Gift }) {
         <span className="truncate text-17 leading-snug font-bold">{t('gifts.to', { name: gift.recipientName })}</span>
         <span className="sv-muted text-15">{giftStatusLine(gift, locale, t)}</span>
       </span>
-      <span className={`shrink-0 rounded-full px-3 py-0.5 text-13 font-medium ${BADGE[gift.status]}`}>
+      <span className={`shrink-0 rounded-full px-3 py-0.5 text-13 font-medium ${GIFT_BADGE[gift.status]}`}>
         {t(`gifts.state.${gift.status}`)}
+      </span>
+    </Link>
+  );
+}
+
+/** Samme gave som et lille gavekort, til gitteret på store skærme. Hele kortet åbner gaven. */
+export function GiftTile({ gift }: { gift: Gift }) {
+  const { locale, t } = useI18n();
+  return (
+    <Link to={`/gifts/${gift.id}`} className="group flex flex-col gap-4 rounded-box bg-base-200 p-4">
+      <GiftCard
+        recipientName={gift.recipientName}
+        fromName={gift.fromName}
+        state={gift.status === 'redeemed' ? 'redeemed' : 'active'}
+        size="lg"
+        still
+      />
+      <span className="flex items-center gap-3 px-1 pb-1">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-17 leading-snug font-bold group-hover:underline">
+            {t('gifts.to', { name: gift.recipientName })}
+          </span>
+          <span className="sv-muted text-15">{giftStatusLine(gift, locale, t)}</span>
+        </span>
+        <span
+          className={`shrink-0 rounded-full px-3 py-0.5 text-13 font-medium ${GIFT_BADGE[gift.status]}`}
+        >
+          {t(`gifts.state.${gift.status}`)}
+        </span>
       </span>
     </Link>
   );

@@ -43,6 +43,19 @@ export function MobileNav({
       >
         {open ? <CloseIcon className="size-6" /> : <MenuIcon className="size-6" />}
       </button>
+      {/* Mens menuen er åben: et neutralt, sløret slør over siden (et tryk på det
+          lukker menuen), og toplinjen får menuens egen farve, så de to hænger
+          sammen. Toplinjen har sit eget lag (z-30 på siden) over sløret. */}
+      {open && (
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 -z-10 bg-black/25 backdrop-blur-sm md:hidden"
+            onClick={() => setOpen(false)}
+          />
+          <div aria-hidden="true" className="absolute inset-0 -z-[1] bg-primary md:hidden" />
+        </>
+      )}
       <div
         id={panelId}
         hidden={!open}

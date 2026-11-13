@@ -94,6 +94,8 @@ export const GiftSchema = z.object({
   status: GiftStatusSchema,
   locale: LocaleSchema,
   expiresOn: z.iso.date(),
+  // Det, Stripe opkrævede. Null, hvis beløbet ikke blev gemt.
+  paid: BookPriceSchema,
   paidAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
   redeemedAt: z.iso.datetime().nullable(),

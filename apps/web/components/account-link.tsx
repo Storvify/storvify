@@ -28,7 +28,7 @@ export function AccountLink({
   return (
     <a
       href={signedIn ? appHref : loginHref}
-      className="btn btn-ghost h-11 border-2 border-primary-content px-5 text-base font-semibold text-primary-content hover:border-primary-content hover:bg-primary-content hover:text-primary"
+      className="btn btn-ghost h-10 border-2 border-primary-content px-4 text-[15px] font-semibold sm:h-11 sm:px-5 sm:text-base text-primary-content hover:border-primary-content hover:bg-primary-content hover:text-primary"
     >
       {signedIn ? appLabel : loginLabel}
     </a>

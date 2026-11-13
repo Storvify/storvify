@@ -114,6 +114,7 @@ export class GiftsService {
         status: status(row),
         locale: row.locale,
         expiresOn: giftExpiresOn(row.paidAt),
+        paid: row.amount != null && row.currency ? { amount: row.amount, currency: row.currency } : null,
         paidAt: row.paidAt.toISOString(),
         sentAt: row.sentAt?.toISOString() ?? null,
         redeemedAt: row.redeemedAt?.toISOString() ?? null,

@@ -111,9 +111,11 @@ export interface GiftCardProps {
   recipientName: string;
   fromName: string;
   state: 'active' | 'redeemed';
-  // Vises under kortet; forsiden har ingen kode.
+  // Står nederst til højre på kortet.
   code?: string;
   size?: keyof typeof WIDTH;
+  // Kortet ligger stille og vipper ikke efter musen.
+  still?: boolean;
   className?: string;
 }
 
@@ -124,23 +126,35 @@ export function GiftCard({
   state,
   code,
   size = 'md',
+  still,
   className,
 }: GiftCardProps) {
   return (
-    <div className={`flex w-full flex-col gap-2 text-left ${WIDTH[size]} ${className ?? ''}`}>
+    // daisyUI hover-3d: kortet vipper efter musen. De otte tomme div'er er
+    // felterne, der fanger musens position. Rammen er containeren (cqw), så
+    // også kortets hjørner skalerer med bredden.
+    <div
+      className={`@container ${still ? '' : 'hover-3d'} w-full text-left ${WIDTH[size]} ${className ?? ''}`}
+    >
       <div
-        className={`@container relative aspect-[16/10] w-full overflow-hidden rounded-[24px]`}
+        // Roligere end daisyUI's standard (10 grader og 1.05 i zoom).
+        className={`relative aspect-[16/10] w-full overflow-hidden rounded-[3.75cqw] [transform:rotate3d(var(--transform),0,4deg)] [.hover-3d:hover>&]:scale-[1.02]`}
         style={{ background: GIFT_FRONT, color: GIFT_CREME }}
       >
         <GiftFace
           recipientName={recipientName}
           fromName={fromName}
           redeemed={state === 'redeemed'}
+          aside={
+            code && (
+              <span className="shrink-0 font-mono text-[2.65cqw] font-bold tracking-[0.1em]">
+                {formatGiftCode(code)}
+              </span>
+            )
+          }
         />
       </div>
-      {code && (
-        <span className="sv-muted font-mono text-15 tracking-[0.14em]">{formatGiftCode(code)}</span>
-      )}
+      {!still && Array.from({ length: 8 }, (_, i) => <div key={i} />)}
     </div>
   );
 }

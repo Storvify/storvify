@@ -9,13 +9,18 @@ export const siteUrl: Record<Locale, string> = {
 // Gavesidens adresse pr. sprog. Mappenavnene under app/[locale] skal hedde det samme.
 export const giftSlug: Record<Locale, string> = { da: 'gave', en: 'gift' };
 
+// Prisen på et gavebevis, som den står på siden og i produktdata til delinger
+// og ønskelister. Den rigtige pris er Stripes (STRIPE_PRICE_ID); ændres den
+// dér, skal den også ændres her.
+export const giftPrice = { amount: 249, currency: 'DKK' } as const;
+
 // Tekst i [klammer] er pladsholdere fra designet, der endnu ikke har en værdi.
 export const content = {
   da: {
     title: 'Storvify – Bevar livshistorier som bog og lydbog',
     description: 'Fortæl din historie i et interview, og få den skrevet som en smuk bog med lyd.',
     login: 'Log ind',
-    toApp: 'Gå til mine bøger',
+    toApp: 'Mine bøger',
     home: 'Storvify forside',
     nav: {
       label: 'Hovedmenu',
@@ -40,6 +45,15 @@ export const content = {
     how: {
       heading: 'Sådan virker det',
       lead: 'Du behøver ikke skrive et eneste ord. Du fortæller, og vi gør resten.',
+      // De tre små scener over trinene: et spørgsmål, svaret som kapitel, og dem der lytter.
+      scene: {
+        question: 'Hvordan mødte du Erik?',
+        chapter: 'Kapitel 3',
+        chapterTitle: 'Da jeg mødte Erik',
+        excerpt: 'Det var til høstfesten i 1962. Han kunne ikke danse, men han blev ved med at spørge.',
+        listen: 'Hør kapitlet',
+        listeners: ['S', 'A', 'M'],
+      },
       steps: [
         {
           title: '1. Fortæl',
@@ -66,7 +80,7 @@ export const content = {
       lead: 'Begynd din egen historie, eller køb et gavebevis og giv det videre. Den, der får gaven, fortæller i sit eget tempo.',
       badge: 'Personlig bog',
       from: 'Fra',
-      price: '249,-',
+      price: `${giftPrice.amount},-`,
       priceNote: 'For en personlig bog om et liv.',
       buyGift: 'Giv som gave',
     },
@@ -84,10 +98,17 @@ export const content = {
       eyebrow: 'Appen',
       heading: 'Fortæl, hvor du er',
       lead: 'Hent Storvify på telefonen, og tal, når minderne dukker op. I lænestolen, på gåturen eller ved køkkenbordet.',
-      phoneLabel: 'Skærmbillede af Storvify-appen under et interview',
-      phoneChapter: 'Kapitel 1 · Barndom',
-      phoneQuestion: 'Fortæl om det hus, du voksede op i.',
-      phoneStatus: 'Lytter · 0:48',
+      phoneLabel: 'Skærmbillede af Storvify-appen, mens et kapitel bliver læst op',
+      // Lydbogsafspilleren i telefonen. Bogen og kapitlet er de samme som i "Sådan virker det".
+      player: {
+        playingFrom: 'Afspiller fra',
+        listen: 'Lyt',
+        text: 'Tekst',
+        chapterTitle: 'Da jeg mødte Erik',
+        chapterMeta: 'Kapitel 3 af 12 · Læst op med din stemme',
+        showText: 'Vis hele teksten',
+        lines: ['Det var til høstfesten i 1962.', 'Han kunne ikke danse, men han blev ved med at spørge.'],
+      },
       appStore: 'Hent i App Store',
       googlePlay: 'Hent på Google Play',
     },
@@ -130,6 +151,8 @@ export const content = {
     },
     giftPage: {
       title: 'Giv en livshistorie i gave – Storvify',
+      // Varens navn i produktdata, fx på en ønskeliste.
+      productName: 'Gavebevis til en bog om dit liv',
       description:
         'Giv mor, far eller bedste et gavebevis på en bog om deres liv. De fortæller med stemmen, og familien får en bog og en lydbog.',
       eyebrow: 'Gavebevis',
@@ -264,7 +287,7 @@ export const content = {
     description:
       'Tell your story in an interview and get it written as a beautiful book with audio.',
     login: 'Log in',
-    toApp: 'Go to my books',
+    toApp: 'My books',
     home: 'Storvify home',
     nav: {
       label: 'Main menu',
@@ -289,6 +312,14 @@ export const content = {
     how: {
       heading: 'How it works',
       lead: "You don't have to write a single word. You talk, and we do the rest.",
+      scene: {
+        question: 'How did you meet Erik?',
+        chapter: 'Chapter 3',
+        chapterTitle: 'When I met Erik',
+        excerpt: "It was at the harvest dance in 1962. He couldn't dance, but he kept asking.",
+        listen: 'Hear the chapter',
+        listeners: ['S', 'A', 'M'],
+      },
       steps: [
         {
           title: '1. Tell',
@@ -315,7 +346,7 @@ export const content = {
       lead: 'Start your own story, or buy a gift card and pass it on. Whoever receives it tells their story at their own pace.',
       badge: 'Personal book',
       from: 'From',
-      price: '249,-',
+      price: `${giftPrice.amount},-`,
       priceNote: 'For a personal book about a life.',
       buyGift: 'Give as a gift',
     },
@@ -333,10 +364,16 @@ export const content = {
       eyebrow: 'The app',
       heading: 'Tell your story wherever you are',
       lead: 'Get Storvify on your phone and talk when the memories come back. In the armchair, on a walk or at the kitchen table.',
-      phoneLabel: 'Screenshot of the Storvify app during an interview',
-      phoneChapter: 'Chapter 1 · Childhood',
-      phoneQuestion: 'Tell me about the house you grew up in.',
-      phoneStatus: 'Listening · 0:48',
+      phoneLabel: 'Screenshot of the Storvify app while a chapter is read aloud',
+      player: {
+        playingFrom: 'Playing from',
+        listen: 'Listen',
+        text: 'Text',
+        chapterTitle: 'When I met Erik',
+        chapterMeta: 'Chapter 3 of 12 · Read in your voice',
+        showText: 'Show the full text',
+        lines: ['It was at the harvest dance in 1962.', "He couldn't dance, but he kept asking."],
+      },
       appStore: 'Download on the App Store',
       googlePlay: 'Get it on Google Play',
     },
@@ -383,6 +420,7 @@ export const content = {
     },
     giftPage: {
       title: 'Give a life story as a gift – Storvify',
+      productName: 'Gift card for a book about your life',
       description:
         'Give mum, dad or grandma a gift card for a book about their life. They tell it by voice, and the family gets a book and an audiobook.',
       eyebrow: 'Gift card',

@@ -1,31 +1,23 @@
-import { useGifts } from '@storvify/api-client';
-import { formatGiftCode } from '@storvify/shared';
+import { formatGiftCode, type Gift } from '@storvify/shared';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ReactNode } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
-import {
-  GIFT_CREME,
-  GIFT_FRONT,
-  GIFT_PINK,
-  GIFT_PLUM,
-  GiftFace,
-  GiftLogo,
-  GiftSMark,
-} from '../../components/gifts/gift-card';
-import { ArrowLeftIcon, ChevronRightIcon, DownloadIcon } from '../../components/icons';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
+import { ChevronRightIcon } from '../icons';
+import { GIFT_CREME, GIFT_FRONT, GIFT_PINK, GiftFace, GiftLogo, GiftSMark } from './gift-card';
 
+// Ved print skjules appen (#root), så kun gavebeviset kommer med.
 const PRINT_CSS = `
 @page { size: A5 landscape; margin: 0; }
-@media print { html, body { background: #fff; } }
+@media print { html, body { background: #fff; } #root { display: none; } }
 `;
 
-/** Én A5-side på tværs. På skærmen skaleres den til bredden; alt inde i følger med (cqw). */
+/** Én A5-side på tværs. Alt inde i skaleres med bredden (cqw). */
 function Sheet({ background, children }: { background: string; children: ReactNode }) {
   return (
     <section
-      className="@container relative mx-auto aspect-[210/148] w-full max-w-[210mm] overflow-hidden rounded-box shadow-lg [print-color-adjust:exact] print:h-[148mm] print:w-[210mm] print:max-w-none print:break-after-page print:rounded-none print:shadow-none"
+      className="@container relative h-[148mm] w-[210mm] overflow-hidden break-after-page [print-color-adjust:exact]"
       style={{ background, color: GIFT_CREME }}
     >
       {children}
@@ -34,40 +26,15 @@ function Sheet({ background, children }: { background: string; children: ReactNo
 }
 
 // Gavebeviset til print (designet "Gavebevis - final"): forside med sloganet
-// og bagside med QR-koden og koden, hver på sin A5-side. "Gem som PDF" i
-// browserens printvindue giver PDF'en.
-export function GiftPrint() {
+// og bagside med QR-koden og koden, hver på sin A5-side. Det ligger uden for
+// appen og vises kun ved print; "Gem som PDF" i printvinduet giver PDF'en.
+export function GiftPrint({ gift }: { gift: Gift }) {
   const { locale, t } = useI18n();
-  const { id } = useParams();
-  const { data } = useGifts();
-
-  if (!data) return null;
-  const gift = data.gifts.find((g) => g.id === id);
-  if (!gift) return <Navigate to="/gifts" replace />;
   const url = `${window.location.origin}/gift/${gift.code}`;
 
-  return (
-    <div className="flex min-h-dvh flex-col gap-6 bg-base-200 px-4 py-6 sm:px-8 print:block print:bg-white print:p-0">
+  return createPortal(
+    <div className="hidden print:block">
       <style>{PRINT_CSS}</style>
-      <div className="mx-auto flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link
-          to={`/gifts/${gift.id}`}
-          className="btn btn-ghost h-11 gap-2 px-3 text-base font-bold"
-        >
-          <ArrowLeftIcon className="size-5" />
-          {t('gifts.print.back')}
-        </Link>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="btn btn-primary h-12 rounded-full px-6 text-17 font-bold"
-        >
-          <DownloadIcon className="size-5" />
-          {t('gifts.print.save')}
-        </button>
-        <p className="sv-muted w-full text-right text-15">{t('gifts.print.hint')}</p>
-      </div>
-
       <Sheet background={GIFT_FRONT}>
         <GiftFace
           recipientName={gift.recipientName}
@@ -116,17 +83,15 @@ export function GiftPrint() {
             </div>
           </div>
           <div className="flex flex-col items-center justify-between">
-            {/* Lys baggrund under QR-koden, så alle telefoner kan læse den. */}
-            <div className="rounded-[1.9cqw] p-[1.9cqw]" style={{ background: GIFT_CREME }}>
-              <QRCodeSVG
-                value={url}
-                bgColor={GIFT_CREME}
-                fgColor={GIFT_PLUM}
-                className="size-[22cqw]"
-                role="img"
-                aria-label={t('gifts.card.qr')}
-              />
-            </div>
+            {/* Lys QR-kode direkte på den mørke flade, uden baggrund. */}
+            <QRCodeSVG
+              value={url}
+              bgColor="transparent"
+              fgColor={GIFT_CREME}
+              className="size-[25.8cqw]"
+              role="img"
+              aria-label={t('gifts.card.qr')}
+            />
             <div className="flex flex-col items-center gap-[1cqw]">
               <GiftLogo className="text-[3.1cqw]" />
               <span className="text-[2cqw] opacity-80">
@@ -136,6 +101,7 @@ export function GiftPrint() {
           </div>
         </div>
       </Sheet>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -465,6 +465,12 @@ export function useGifts(options: { pollUntilPaid?: string } = {}) {
   });
 }
 
+// Brugerens betalte køb af bøger til "Ordrer og gaver".
+export function useOrders() {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.orders, queryFn: () => api.orders.list() });
+}
+
 export function useGiftCheckout() {
   const api = useApiClient();
   return useMutation({ mutationFn: (input: CreateGift) => api.gifts.checkout(input) });

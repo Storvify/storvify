@@ -5,7 +5,7 @@ import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
 import { Wordmark } from '@/components/wordmark';
 import { appUrl, siteUrls } from '@/lib/app-url';
-import { content, giftSlug, siteUrl } from '@/lib/content';
+import { content, giftPrice, giftSlug, siteUrl } from '@/lib/content';
 
 // Gavesiden til den, der giver: storvify.dk/gave og storvify.com/gift.
 // Tekst i [klammer] er forretningsregler, der ikke er afgjort endnu.
@@ -17,12 +17,29 @@ const easyIcons = [MicIcon, PhoneIcon, ClockIcon, PenIcon];
 // Kun til tegningen af gavebeviset. Rigtige koder er lange og tilfældige.
 const sampleCode = 'K7Q2-9XMF-4T8P';
 
+// Sidens offentlige adresse og delebilledet (opengraph-image i sidens mappe).
+function giftPageUrl(locale: Locale): string {
+  return `${siteUrl[locale]}/${giftSlug[locale]}`;
+}
+function giftImageUrl(locale: Locale): string {
+  return `${siteUrl[locale]}/${locale}/${giftSlug[locale]}/opengraph-image`;
+}
+
 export function giftPageMetadata(locale: Locale): Metadata {
   const t = content[locale].giftPage;
   return {
     title: t.title,
     description: t.description,
+    // og:type står i selve siden: Next kender ikke typen "product".
+    openGraph: {
+      title: t.productName,
+      description: t.description,
+      url: giftPageUrl(locale),
+      siteName: 'Storvify',
+    },
+    twitter: { card: 'summary_large_image' },
     alternates: {
+      canonical: giftPageUrl(locale),
       languages: {
         da: `${siteUrl.da}/${giftSlug.da}`,
         en: `${siteUrl.en}/${giftSlug.en}`,
@@ -80,8 +97,34 @@ export async function GiftPage({ locale }: { locale: Locale }) {
     </a>
   );
 
+  // Produktdata, så en delt adresse (fx på en ønskeliste) viser navn, billede
+  // og pris. JSON-LD til søgemaskiner og Open Graph til dem, der læser det.
+  const product = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: g.productName,
+    description: g.description,
+    image: giftImageUrl(locale),
+    brand: { '@type': 'Brand', name: 'Storvify' },
+    offers: {
+      '@type': 'Offer',
+      url: giftPageUrl(locale),
+      price: giftPrice.amount.toFixed(2),
+      priceCurrency: giftPrice.currency,
+      availability: 'https://schema.org/InStock',
+    },
+  };
+
   return (
     <div className="overflow-hidden text-lg leading-relaxed">
+      <meta property="og:type" content="product" />
+      <meta property="product:price:amount" content={giftPrice.amount.toFixed(2)} />
+      <meta property="product:price:currency" content={giftPrice.currency} />
+      <meta property="product:availability" content="in stock" />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(product).replace(/</g, '\\u003c') }}
+      />
       <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
         <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}>
           <a href={site[locale]} aria-label={t.home}>
@@ -132,7 +175,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
             <span className="sv-eyebrow sv-muted">{g.how.eyebrow}</span>
             <h2 className={h2}>{g.how.heading}</h2>
           </div>
-          <ol className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-6">
+          <ol className="grid gap-6 lg:grid-cols-3">
             {g.how.steps.map((step, i) => (
               <li key={step.title} className="card border border-base-300 bg-base-200">
                 <div className="card-body gap-3.5 p-6 text-lg sm:p-8">
@@ -194,7 +237,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
             </div>
             <div className="card flex-[1_1_340px] border border-base-300 bg-base-100">
               <div className="card-body gap-5 p-6 text-lg sm:p-8">
-                <span className="sv-eyebrow badge badge-secondary">{t.gift.badge}</span>
+                <span className="sv-eyebrow badge badge-soft badge-secondary">{t.gift.badge}</span>
                 <p className="flex flex-wrap items-baseline gap-2.5">
                   <span className="sv-muted text-xl">{t.gift.from}</span>
                   <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">

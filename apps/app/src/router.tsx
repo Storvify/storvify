@@ -7,12 +7,12 @@ import { Feedback } from './pages/support/feedback';
 import { GiftBuy } from './pages/gifts/gift-buy';
 import { GiftCode } from './pages/gifts/gift-code';
 import { GiftDetail } from './pages/gifts/gift-detail';
-import { GiftPrint } from './pages/gifts/gift-print';
 import { GiftRedeem } from './pages/gifts/gift-redeem';
 import { Gifts } from './pages/gifts/gifts';
 import { Help } from './pages/support/help';
 import { Library } from './pages/library/library';
 import { Login } from './pages/auth/login';
+import { Orders } from './pages/account/orders';
 import { PlaceholderPage } from './pages/placeholder-page';
 import { RequireProfile } from './layout/require-profile';
 import { ResetPassword } from './pages/auth/reset-password';
@@ -45,7 +45,6 @@ const routes: RouteObject[] = [
     element: <RequireProfile />,
     children: [
       { path: '/books/create', element: <BookSetupFlow /> },
-      { path: '/gifts/:id/print', element: <GiftPrint /> },
       { path: '/books/:id', element: <BookEntry /> },
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },
@@ -75,7 +74,7 @@ const routes: RouteObject[] = [
               { path: '/help/cases/:number', element: <Case /> },
               { path: '/contact', element: <Contact /> },
               { path: '/feedback', element: <Feedback /> },
-              { path: '/orders', element: <PlaceholderPage title="account.orders" /> },
+              { path: '/orders', element: <Orders /> },
               { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
               { path: '/settings', element: <Settings /> },
               { path: '/settings/account', element: <SettingsDetail section="account" /> },

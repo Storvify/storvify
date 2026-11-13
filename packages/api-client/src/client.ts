@@ -30,6 +30,7 @@ import {
   GiftPreviewSchema,
   PublicGiftSchema,
   GiftsSchema,
+  BookOrdersSchema,
   CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
@@ -59,6 +60,7 @@ import {
   type GiftPreview,
   type PublicGift,
   type Gifts,
+  type BookOrders,
   type UpdateGiftDelivery,
   type Checkout,
   type SampleVoice,
@@ -151,6 +153,9 @@ export function createApiClient(options: ApiClientOptions) {
 
   return {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
+    orders: {
+      list: (): Promise<BookOrders> => request(BookOrdersSchema, '/orders'),
+    },
     gifts: {
       list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),
       checkout: (input: CreateGift): Promise<Checkout> =>

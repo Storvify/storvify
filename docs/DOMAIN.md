@@ -95,6 +95,9 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
   (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Webhooken
   (`checkout.session.completed`) sætter `orders.paid_at` og `books.paid_at`.
   Kun den markerer en bog betalt.
+- **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
+  gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
+  `gift_cards.amount`). Kun læsning.
 - **Betalt er bogen klar** (trinnet `ready`). Oplæsningen af hele bogen
   kommer bagefter (#19).
 - **Gavemodtagere springer muren over:** en indløst gave gør modtagerens
@@ -241,8 +244,8 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
     planlagt (hverken sendt eller indløst); ellers svarer api'en 409. Samme
     grænser som ved køb. Er tidspunktet passeret, sendes den ved næste runde.
   - `print`: sendes aldrig og har ingen modtagermail. Køberen giver den selv.
-  - Alle gaver har et A5-gavebevis med for- og bagside på
-    `/gifts/{id}/print`, som browseren gemmer som PDF.
+  - Alle gaver har et A5-gavebevis med for- og bagside. "Download PDF" på
+    gavens side åbner browserens printvindue, hvor det gemmes som PDF.
 - **Status** i appen: `scheduled` (Planlagt), `sent` (Aktiv; en print-gave er
   aktiv, så snart den er betalt), `redeemed` (Indløst) og `expired` (Udløbet).
 - **Gyldighed:** 3 år fra købsdagen (dansk dato), regnet ud fra `paid_at`.

@@ -1,9 +1,8 @@
 import { LocaleSchema } from '@storvify/shared';
 import { AccountLink } from '@/components/account-link';
+import { HowSteps } from '@/components/how-steps';
 import {
-  BookIcon,
   GlobeIcon,
-  HeartIcon,
   HomeIcon,
   LockIcon,
   MicIcon,
@@ -12,6 +11,7 @@ import {
   ShieldIcon,
 } from '@/components/icons';
 import { MobileNav } from '@/components/mobile-nav';
+import { PhonePlayer } from '@/components/phone-player';
 import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
 import { appUrl, siteUrls } from '@/lib/app-url';
@@ -41,7 +41,6 @@ function StoreBadges({
   );
 }
 
-const stepIcons = [MicIcon, BookIcon, HeartIcon];
 const trustIcons = [ShieldIcon, MicIcon, PenIcon, LockIcon, GlobeIcon, HomeIcon];
 
 // Fælles bredde og sidekant for alle sektioner.
@@ -67,19 +66,19 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
   return (
     <div className="overflow-hidden text-lg leading-relaxed">
-      {/* Hvid hero med mailens logo. Nav-knapperne er tegnet til mørk baggrund, så
+      {/* Hero i sidens creme med mailens logo. Nav-knapperne er tegnet til mørk baggrund, så
           primary og primary-content byttes om i toplinjen i stedet for at ændre dem. */}
-      <header className="relative overflow-hidden bg-white pb-16 text-base-content sm:pb-32">
+      <header className="relative overflow-hidden bg-base-100 pb-6 text-base-content sm:pb-10">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-40 -right-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(255,102,94,0.16),transparent_65%)]"
+          className="pointer-events-none absolute -top-40 -right-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(255,102,94,0.16),transparent_65%)] max-sm:opacity-40"
         />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-40 -left-60 size-[560px] rounded-full bg-[radial-gradient(circle,rgba(24,216,182,0.10),transparent_65%)]"
         />
         <div
-          className={`${container} relative flex flex-wrap items-center justify-between gap-4 py-6 [--color-primary:#fff] [--color-primary-content:#45062a]`}
+          className={`${container} relative z-30 flex flex-wrap items-center justify-between gap-4 py-6 [--color-primary:#fcf6ea] [--color-primary-content:#45062a]`}
         >
           <a href="#top" aria-label={t.home}>
             <Image src={logo} alt="" priority className="h-9 w-auto sm:h-10" />
@@ -230,48 +229,13 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             className="sv-voice sv-voice-3"
           />
         </svg>
-        <div
-          aria-hidden="true"
-          className="sv-fade pointer-events-none absolute inset-x-0 bottom-0 h-16 [--sv-fade-from:#fff] sm:h-32"
-        />
       </header>
 
       <main>
-        {/* 1. Sådan virker det */}
-        <section
-          id="how"
-          className={`${container} flex flex-col gap-8 pt-16 pb-12 sm:gap-10 sm:pt-24 sm:pb-18`}
-        >
-          <div className="flex max-w-2xl flex-col gap-3">
-            <h2 className={h2}>{t.how.heading}</h2>
-            <p className="sv-muted">{t.how.lead}</p>
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-6">
-            {t.how.steps.map((step, i) => {
-              const StepIcon = stepIcons[i]!;
-              return (
-                <div key={step.title} className="card border border-base-300 bg-base-200">
-                  <div className="card-body gap-3.5 p-6 text-lg sm:p-8">
-                    <div className="flex items-center gap-4 sm:flex-col sm:items-start sm:gap-3.5">
-                      <span
-                        className={`flex size-12 flex-none items-center justify-center rounded-full bg-primary sm:size-14 ${i === 0 ? 'text-accent' : 'text-primary-content'}`}
-                      >
-                        <StepIcon className="size-6 sm:size-[26px]" />
-                      </span>
-                      <h3 className="text-[22px] font-bold sm:text-[26px]">{step.title}</h3>
-                    </div>
-                    <p className="sv-muted">{step.body}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 2. Video */}
+        {/* 1. Video */}
         {/* Videoen er stemning, teksten bærer budskabet. På mobil er klippet højt og opløses i lilla, før teksten begynder under det. Fra sm ligger teksten oven på klippet med en fade bag sig. */}
         <section id="video" className={`${container} pt-4 pb-12 sm:pt-6 sm:pb-18`}>
-          <div className="relative overflow-hidden rounded-box bg-primary text-primary-content">
+          <div className="relative overflow-hidden rounded-box bg-primary text-primary-content max-sm:-mx-3">
             <div className="relative">
               <video
                 aria-hidden="true"
@@ -296,6 +260,18 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           </div>
         </section>
 
+        {/* 2. Sådan virker det */}
+        <section
+          id="how"
+          className={`${container} flex flex-col gap-8 pt-16 pb-12 sm:gap-10 sm:pt-24 sm:pb-18`}
+        >
+          <div className="flex max-w-2xl flex-col gap-3">
+            <h2 className={h2}>{t.how.heading}</h2>
+            <p className="sv-muted">{t.how.lead}</p>
+          </div>
+          <HowSteps steps={t.how.steps} scene={t.how.scene} bookTitle={t.hero.bookTitle} />
+        </section>
+
         {/* 3. Gave og pris */}
         <section id="gift" className="border-y border-base-300 bg-base-200">
           <div
@@ -309,7 +285,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             </div>
             <div className="card flex-[1_1_340px] border border-base-300 bg-base-100">
               <div className="card-body gap-5 p-6 text-lg sm:p-8">
-                <span className="sv-eyebrow badge badge-secondary">{t.gift.badge}</span>
+                <span className="sv-eyebrow badge badge-soft badge-secondary">{t.gift.badge}</span>
                 <p className="flex flex-wrap items-baseline gap-2.5">
                   <span className="sv-muted text-xl">{t.gift.from}</span>
                   <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">
@@ -395,43 +371,15 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               aria-hidden="true"
               className="absolute top-1/2 left-1/2 size-[min(460px,90vw)] -translate-1/2 rounded-full bg-base-200"
             />
-            {/* daisyUI's telefon: sandfarvet ramme, sort kant og bordeaux skærm. */}
+            {/* daisyUI's telefon med lydbogsafspilleren åben, som i appen. */}
             <div
               role="img"
               aria-label={t.app.phoneLabel}
-              className="mockup-phone relative w-[300px] border-[#d8c4a6] shadow-[0_40px_60px_-30px_rgba(69,6,42,0.45)]"
+              className="mockup-phone relative w-[300px] rounded-[40px] border-[#d8c4a6] [corner-shape:round] shadow-[0_40px_60px_-30px_rgba(69,6,42,0.45)]"
             >
               <div className="mockup-phone-camera" />
-              <div className="mockup-phone-display flex flex-col justify-between bg-linear-to-b from-primary to-neutral px-6 pt-16 pb-10 text-primary-content">
-                <div className="flex flex-col gap-2.5">
-                  <span className="sv-eyebrow sv-muted">{t.app.phoneChapter}</span>
-                  <span className="text-2xl leading-snug font-bold">{t.app.phoneQuestion}</span>
-                </div>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 252 80"
-                  className="h-20 w-full"
-                  fill="none"
-                  strokeLinecap="round"
-                >
-                  <path
-                    d="M0 40 C 30 40, 40 18, 62 18 C 86 18, 88 62, 112 62 C 136 62, 140 26, 164 26 C 188 26, 190 54, 212 54 C 230 54, 236 40, 252 40"
-                    stroke="var(--color-accent)"
-                    strokeWidth="2.5"
-                  />
-                  <path
-                    d="M0 44 C 34 44, 46 30, 66 30 C 88 30, 92 56, 116 56 C 140 56, 144 34, 168 34 C 190 34, 194 48, 216 48 C 234 48, 240 44, 252 44"
-                    stroke="#FFD0CB"
-                    strokeWidth="2"
-                    opacity="0.5"
-                  />
-                </svg>
-                <div className="flex flex-col items-center gap-3">
-                  <span className="flex size-[76px] items-center justify-center rounded-full bg-accent text-accent-content">
-                    <MicIcon className="size-8" />
-                  </span>
-                  <span className="sv-muted text-[15px]">{t.app.phoneStatus}</span>
-                </div>
+              <div className="mockup-phone-display rounded-[30px] bg-[#45062A] [corner-shape:round]">
+                <PhonePlayer t={t.app.player} bookTitle={t.hero.bookTitle} />
               </div>
             </div>
           </div>
