@@ -2,7 +2,7 @@ import { useGiftCheckout, useGifts, useProfile } from '@storvify/api-client';
 import {
   CreateGiftSchema,
   GIFT_DEFAULT_SEND_TIME,
-  GIFT_MAX_DAYS_AHEAD,
+  giftLastDeliverOn,
   giftSendsNow,
   giftToday,
 } from '@storvify/shared';
@@ -13,6 +13,8 @@ import { GiftCard } from '../../components/gifts/gift-card';
 import { CheckIcon, LockIcon, MailIcon, PrinterIcon } from '../../components/icons';
 import { fieldClass, labelClass } from '../../components/support/support-page';
 import { FormError } from '../../components/ui/form-error';
+import { DatePicker } from '../../components/ui/date-picker';
+import { TimePicker } from '../../components/ui/time-picker';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay, formatTime } from '../../lib/format-day';
 import { loadGiftDraft, saveGiftDraft, type GiftDraft } from '../../lib/gift-draft';
@@ -41,12 +43,6 @@ const INCLUDES = [
   'gifts.buy.includes3',
   'gifts.buy.includes4',
 ] as const;
-
-function addDays(day: string, days: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
 
 function initialDraft(today: string): GiftDraft {
   const saved = loadGiftDraft();
@@ -99,7 +95,7 @@ export function GiftBuy() {
   const invalid = new Set<Field>(
     parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0] as Field),
   );
-  if (byEmail && (draft.deliverOn < today || draft.deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)))
+  if (byEmail && (draft.deliverOn < today || draft.deliverOn > giftLastDeliverOn(today)))
     invalid.add('deliverOn');
   const firstInvalidStep = Math.min(4, ...[...invalid].map((field) => FIELD_STEP[field])) as Step;
 
@@ -296,26 +292,24 @@ export function GiftBuy() {
                       />
                     ),
                   )}
-                  <div className="flex flex-col gap-2">
-                    <div className="grid grid-cols-[minmax(0,1fr)_10.5rem] gap-3">
+                  <div className="@container flex flex-col gap-2">
+                    {/* Side om side, når feltet er bredt nok; ellers (mobil og det smalle panel) på hver sin linje, så datoen kan stå helt. */}
+                    <div className="flex flex-col gap-4 @[26rem]:grid @[26rem]:grid-cols-[minmax(0,1fr)_12rem] @[26rem]:gap-3">
                       {field('deliverOn', t('gifts.buy.deliverOn'), (props) => (
-                        <input
+                        <DatePicker
                           {...props}
-                          type="date"
                           value={draft.deliverOn}
                           min={today}
-                          max={addDays(today, GIFT_MAX_DAYS_AHEAD)}
-                          onChange={(e) => update({ deliverOn: e.target.value })}
+                          max={giftLastDeliverOn(today)}
+                          onChange={(deliverOn) => update({ deliverOn })}
                           className={inputClass}
                         />
                       ))}
                       {field('deliverTime', t('gifts.buy.deliverTime'), (props) => (
-                        <input
+                        <TimePicker
                           {...props}
-                          type="time"
                           value={draft.deliverTime}
-                          onChange={(e) => update({ deliverTime: e.target.value })}
-                          className={inputClass}
+                          onChange={(deliverTime) => update({ deliverTime })}
                         />
                       ))}
                     </div>
@@ -452,7 +446,7 @@ function Stepper({ step }: { step: Step }) {
             {index > 0 && (
               <span
                 aria-hidden="true"
-                className={`h-px min-w-3 flex-1 ${n <= step ? 'bg-primary' : 'bg-base-300'}`}
+                className={`h-0.5 min-w-3 flex-1 rounded-full ${n <= step ? 'bg-primary' : 'bg-base-300'}`}
               />
             )}
             <span

@@ -145,6 +145,13 @@ export function giftToday(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Copenhagen' }).format(now);
 }
 
+/** Sidste dag, en gave kan sendes (dansk dato): højst et år frem fra i dag. */
+export function giftLastDeliverOn(today: string): string {
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + GIFT_MAX_DAYS_AHEAD);
+  return date.toISOString().slice(0, 10);
+}
+
 /** Sidste dag gaven kan indløses (dansk dato): købsdagen plus tre år. */
 export function giftExpiresOn(paidAt: Date): string {
   const [year, month, day] = giftToday(paidAt).split('-').map(Number) as [number, number, number];

@@ -3,6 +3,7 @@ import { FcGoogle } from 'react-icons/fc';
 import {
   LuArrowLeft,
   LuBookOpen,
+  LuCalendar,
   LuCheck,
   LuChevronLeft,
   LuChevronRight,
@@ -106,6 +107,7 @@ export const ComputerIcon = lucide(LuMonitor);
 export const PhoneIcon = lucide(LuSmartphone);
 export const TabletIcon = lucide(LuTablet);
 export const PrinterIcon = lucide(LuPrinter);
+export const CalendarIcon = lucide(LuCalendar);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {

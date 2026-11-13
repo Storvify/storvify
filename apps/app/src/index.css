@@ -137,6 +137,25 @@ html {
   color: color-mix(in oklab, currentColor 72%, transparent);
 }
 
+/* Klokkeslæt (TimePicker): listen med timer og minutter er lige så bred som
+   feltet og står lige under det. daisyUI giver den ellers margin og forskydning,
+   så den går ud over feltet. Virker i browsere med base-select (Chrome); de
+   andre viser deres egen liste. */
+.sv-time-select::picker(select) {
+  width: anchor-size(width);
+  min-width: 0;
+  margin-inline: 0;
+  translate: 0;
+  padding: 0.25rem;
+}
+.sv-time-select option {
+  justify-content: center;
+  padding-inline: 0;
+}
+.sv-time-select option::checkmark {
+  display: none;
+}
+
 /* Høj kontrast: dæmpet tekst er næsten fuldt dækkende. */
 [data-theme='storvify-contrast'] :is(.sv-muted, .sv-eyebrow) {
   color: color-mix(in oklab, currentColor 92%, transparent);

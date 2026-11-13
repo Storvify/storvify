@@ -14,7 +14,7 @@ import { giftCards, profiles, type Db } from '@storvify/db';
 import {
   GIFT_CODE_ALPHABET,
   GIFT_CODE_LENGTH,
-  GIFT_MAX_DAYS_AHEAD,
+  giftLastDeliverOn,
   giftExpiresOn,
   giftToday,
   QUEUES,
@@ -46,16 +46,10 @@ function newCode(): string {
   return Array.from({ length: GIFT_CODE_LENGTH }, () => GIFT_CODE_ALPHABET[randomInt(GIFT_CODE_ALPHABET.length)]).join('');
 }
 
-function addDays(day: string, days: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 // Leveringsdagen er tidligst i dag og højst et år frem (dansk dato).
 function assertDeliverOn(deliverOn: string): void {
   const today = giftToday();
-  if (deliverOn < today || deliverOn > addDays(today, GIFT_MAX_DAYS_AHEAD)) {
+  if (deliverOn < today || deliverOn > giftLastDeliverOn(today)) {
     throw new BadRequestException('The delivery date is out of range');
   }
 }
