@@ -7,6 +7,7 @@ import { GiftPrint } from '../../components/gifts/gift-print';
 import { canEditGreeting, GreetingEditor } from '../../components/gifts/greeting-editor';
 import { BookOpenIcon, CheckIcon, ChevronRightIcon, DownloadIcon, PencilIcon, ReceiptIcon, UserIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
+import type { OrderOrigin } from '../../lib/order-origin';
 import { formatDay, formatMoment, formatMomentTime, formatTime } from '../../lib/format-day';
 import { OrderBadge, orderPrice, OrderThumb } from './orders';
 
@@ -156,7 +157,24 @@ export function OrderDetail({ order }: { order: Order }) {
           <h2 id="order-title" className="sv-display text-3xl leading-tight md:text-[28px]">
             {gift ? t('gifts.to', { name: gift.recipientName }) : order.kind === 'book' && order.book.title}
           </h2>
-          <span className="sv-muted text-15">{t('orders.number', { number })}</span>
+          <span className="sv-muted flex flex-wrap items-center gap-x-2 text-15">
+            {t('orders.number', { number })}
+            {/* En ekstra vej ind til gavens side (PDF og kode). */}
+            {gift && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link
+                  to={`/gifts/${gift.id}`}
+                  // Så tilbage-linket på gavens side fører hertil igen.
+                  state={{ fromOrder: order.id } satisfies OrderOrigin}
+                  className="inline-flex items-center gap-0.5 font-bold text-base-content underline underline-offset-[3px]"
+                >
+                  {t('orders.openGift')}
+                  <ChevronRightIcon aria-hidden="true" className="size-4" />
+                </Link>
+              </>
+            )}
+          </span>
         </div>
         <OrderBadge order={order} />
       </div>

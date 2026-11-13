@@ -7,6 +7,7 @@ import { BookOpenIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/ic
 import { LocaleSync } from './locale-sync';
 import { ProfileMenu } from './profile-menu';
 import { useI18n } from '../i18n/i18n';
+import { orderOrigin } from '../lib/order-origin';
 import { useSession } from '../lib/use-session';
 import { useDisplayName } from '../lib/user';
 
@@ -29,6 +30,8 @@ export function AppLayout() {
   const { t } = useI18n();
   const session = useSession();
   const location = useLocation();
+  // Et gavekort åbnet fra Ordrer og gaver hører ikke under Gaver.
+  const notGifts = orderOrigin(location.state) !== undefined;
 
   if (session === undefined) return null;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
@@ -44,15 +47,18 @@ export function AppLayout() {
             <img src={logo} alt="Storvify" className="h-6 md:h-7" />
           </Link>
           <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
-            {topNav.map(({ to, label, also }) => (
-              <NavLink
-                key={to}
-                to={to}
-                className={`rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`}
-              >
-                {t(label)}
-              </NavLink>
-            ))}
+            {topNav.map(({ to, label, also }) => {
+              const className = `rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`;
+              return to === '/gifts' && notGifts ? (
+                <Link key={to} to={to} className={className}>
+                  {t(label)}
+                </Link>
+              ) : (
+                <NavLink key={to} to={to} className={className}>
+                  {t(label)}
+                </NavLink>
+              );
+            })}
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <Link to="/books/create" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
@@ -76,7 +82,7 @@ export function AppLayout() {
                 to={to}
                 aria-label={t(label)}
                 data-tip={t(label)}
-                className={({ isActive }) => `tooltip ${isActive ? 'menu-active' : ''}`}
+                className={({ isActive }) => `tooltip ${isActive && !(to === '/gifts' && notGifts) ? 'menu-active' : ''}`}
               >
                 <Icon className="size-6" />
               </NavLink>

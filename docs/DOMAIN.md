@@ -240,7 +240,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
     mailen går senest 5 minutter efter. En gave, der er indløst før datoen,
     sendes ikke. Har køberen bedt om det (`copy_to_buyer`), får køberen en
     kopi på sin login-mail.
-  - Køberen kan flytte dato og klokkeslæt på gavens side, så længe gaven er
+  - Køberen kan flytte dato og klokkeslæt under Ordrer og gaver, så længe gaven er
     planlagt (hverken sendt eller indløst); ellers svarer api'en 409. Samme
     grænser som ved køb. Er tidspunktet passeret, sendes den ved næste runde.
   - Køberen kan skifte afsender ("Fra", og hilsenen, hvis den er sat) på en
@@ -294,7 +294,7 @@ efter købet (`/gifts/{id}?paid=1`) er uændret.
 - **Forløb for et gavekort:** købt og betalt, kvittering sendt, planlagt
   eller sendt (en print-gave er klar til print), åbnet af modtageren, og
   indløst (eller udløbet). Første trin, der ikke er nået, er "Nu".
-- **Handlinger:** skift tidspunkt og afsender (som på gavens side), download
+- **Handlinger:** skift tidspunkt og afsender (kun her, ikke på gavens side), download
   gavekortet som PDF (printvinduet, som på gavens side), download
   kvitteringen, og for en bog: åbn bogen. En slettet bog kan ikke åbnes, men
   købet står der stadig.
