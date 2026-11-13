@@ -2,8 +2,8 @@ import type { Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
 import { CheckIcon, ClockIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/icons';
 import { SiteFooterBar } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
 import { WaveEdge } from '@/components/wave-edge';
-import { Wordmark } from '@/components/wordmark';
 import { appUrl, siteUrls } from '@/lib/app-url';
 import { content, giftPrice, giftSlug, siteUrl } from '@/lib/content';
 import logo from '../app/assets/logo.png';
@@ -164,7 +164,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
   };
 
   return (
-    <div className="overflow-hidden text-lg leading-relaxed">
+    <div className="overflow-x-clip text-lg leading-relaxed">
       <meta property="og:type" content="product" />
       <meta property="product:price:amount" content={giftPrice.amount.toFixed(2)} />
       <meta property="product:price:currency" content={giftPrice.currency} />
@@ -173,18 +173,8 @@ export async function GiftPage({ locale }: { locale: Locale }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(product).replace(/</g, '\\u003c') }}
       />
+      <SiteHeader locale={locale} page="gift" />
       <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
-        <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}>
-          <a href={site[locale]} aria-label={t.home}>
-            <Wordmark />
-          </a>
-          <a
-            href={site[locale]}
-            className="link-hover inline-flex min-h-11 items-center text-base font-medium"
-          >
-            {t.legal.back}
-          </a>
-        </div>
 
         <div
           className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:grid-cols-[1fr_400px] lg:gap-16`}

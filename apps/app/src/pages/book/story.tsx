@@ -6,17 +6,15 @@ import {
   type BookStory,
   type TopicStatus,
 } from '@storvify/shared';
-import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
 import { BookScene, FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { CheckIcon, ChevronRightIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
-import { useDisplayName } from '../../lib/user';
 import { bookPath } from '../../lib/stages';
 
-// Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie".
+// Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie" (vises som "Overblik").
 // Til venstre hvor langt interviewet er og knappen videre; til højre en lodret
 // tidslinje over hele bogens rejse, hvor interviewets emner ligger i det
 // aktuelle trin. På mobil står de under hinanden. Knappen går til interviewet
@@ -25,12 +23,11 @@ export function Story() {
   const { id = '' } = useParams();
   const session = useSession();
   if (!session) return null;
-  return <StoryOverview id={id} user={session.user} />;
+  return <StoryOverview id={id} />;
 }
 
-function StoryOverview({ id, user }: { id: string; user: User }) {
+function StoryOverview({ id }: { id: string }) {
   const { t, locale } = useI18n();
-  const name = useDisplayName(user);
   const { data: book, isPending, error } = useBook(id);
   const story = useBookStory(id, locale);
 
@@ -66,12 +63,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
         className={`mx-auto grid w-full flex-1 gap-10 ${STORY_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}
       >
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
-          {name && (
-            <p className="sv-eyebrow">
-              {t('story.greeting', { name: name.split(/\s+/)[0] ?? name })}
-            </p>
-          )}
-          <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">
+          <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
             {t('story.title')}
           </h1>
           <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('story.lead')}</p>
@@ -133,7 +125,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
                 </div>
                 {answerCount > 0 && <AnswersButton book={book} className="w-full @lg:w-auto" />}
               </div>
-              <ActionNote telling={telling} ready={ready} />
+              <ActionNote telling={telling} answerCount={answerCount} />
             </div>
           )}
         </div>
@@ -158,7 +150,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
             ) : (
               <VoiceButton id={id} />
             )}
-            <ActionNote telling={telling} ready={ready} />
+            <ActionNote telling={telling} answerCount={answerCount} />
           </div>
         )}
       </main>
@@ -187,10 +179,11 @@ function StartButton({
   );
 }
 
-// Noten under knappen videre. Når der skal tjekkes fakta, er der ingen.
-function ActionNote({ telling, ready }: { telling: boolean; ready: boolean }) {
+// Noten under knappen videre. I interviewet står den kun, før det første svar:
+// derefter har man selv set, at svarene bliver gemt.
+function ActionNote({ telling, answerCount }: { telling: boolean; answerCount: number }) {
   const { t } = useI18n();
-  if (telling && ready) return null;
+  if (telling && answerCount > 0) return null;
   return (
     <p className="text-center text-[15px] sv-muted lg:text-left">
       {t(telling ? 'story.note' : 'voice.startNote')}

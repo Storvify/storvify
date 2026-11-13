@@ -22,7 +22,7 @@ for koden i dag. Det, der står under **Plan**, er et udkast og ikke besluttet.
 login / opret konto
   → /welcome            navn, fødselsdag og vilkår (kun første gang, påkrævet)
   → /books/create       opsætning: bogtype
-  → /books/:id/story    storyflowet: "Din historie"
+  → /books/:id/story    storyflowet: "Overblik"
   → /books/:id/interview     interviewet i fuld skærm
        ?guide=1-3       mini-guiden som modal oven på (første gang, eller via ?-knappen)
 ```
@@ -140,7 +140,7 @@ login / opret konto
   aktuelle trin (`apps/app/src/lib/stages.ts`). Biblioteket, opsætningen,
   storyflowet og interviewet sender dertil, når man står det forkerte sted.
   Kender appen ikke trinnet, beder den om en opdatering.
-- **Storyflowet** (`/books/:id/story`, designet "Din historie") viser
+- **Storyflowet** (`/books/:id/story`, designet "Din historie", vist som "Overblik") viser
   bogens titel med bogtypen som overlinje, hvor mange emner der er fortalt,
   antal svar og emnelisten fra skabelonen (`GET /books/:id/story`). Under
   interviewet står det næste emne (det første uden svar) i kortet og er

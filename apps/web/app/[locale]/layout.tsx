@@ -2,6 +2,7 @@ import { LocaleSchema, type Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { signedInScript } from '@/components/account-link';
 import { content, siteUrl } from '@/lib/content';
 import '../globals.css';
 
@@ -37,7 +38,11 @@ export default async function LocaleLayout({
   if (!parsed.success) notFound();
 
   return (
-    <html lang={parsed.data}>
+    // Scriptet sætter data-signed-in på <html> før React hydrerer.
+    <html lang={parsed.data} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: signedInScript }} />
+      </head>
       <body className="bg-[#fcf6ea] text-stone-900 antialiased">{children}</body>
     </html>
   );

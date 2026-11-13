@@ -1,6 +1,6 @@
 'use client';
 
-import { CloseIcon, MenuIcon } from '@/components/icons';
+import { CloseIcon, GlobeIcon, MenuIcon } from '@/components/icons';
 import { socials } from '@/components/socials';
 import { useEffect, useId, useState, type CSSProperties } from 'react';
 
@@ -8,12 +8,13 @@ type NavLink = { href: string; label: string };
 
 // Menuknap til mobil. Under md er sidens links skjult i toplinjen, og knappen
 // åbner en menu, der fylder hele skærmen under toplinjen: sidens links i stor
-// skrift, knappen til at begynde og sociale medier nederst. Menuen lukker ved
+// skrift, knappen til at begynde og nederst sprogskift og sociale medier. Menuen lukker ved
 // tryk på et link, på krydset eller Escape, og siden bagved kan ikke rulles
 // imens. className er sidens gutter.
 export function MobileNav({
   links,
   cta,
+  language,
   openLabel,
   closeLabel,
   socialLabel,
@@ -21,6 +22,7 @@ export function MobileNav({
 }: {
   links: NavLink[];
   cta: NavLink;
+  language: NavLink & { lang: string };
   openLabel: string;
   closeLabel: string;
   socialLabel: string;
@@ -89,19 +91,29 @@ export function MobileNav({
           >
             {cta.label}
           </a>
-          <ul aria-label={socialLabel} className="-mx-3 flex justify-between">
-            {socials.map(({ name, href, Icon }) => (
-              <li key={name}>
-                <a
-                  href={href}
-                  aria-label={name}
-                  className="flex size-12 items-center justify-center rounded-full text-[#fcf6ea]/80 transition-colors hover:text-[#fcf6ea]"
-                >
-                  <Icon className="size-[22px]" />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <a
+              href={language.href}
+              lang={language.lang}
+              className="-ml-1 flex min-h-11 items-center gap-2 px-1 text-[16px] font-medium text-[#fcf6ea]/80 transition-colors hover:text-[#fcf6ea]"
+            >
+              <GlobeIcon className="size-5" />
+              {language.label}
+            </a>
+            <ul aria-label={socialLabel} className="-mr-2.5 flex">
+              {socials.map(({ name, href, Icon }) => (
+                <li key={name}>
+                  <a
+                    href={href}
+                    aria-label={name}
+                    className="flex size-11 items-center justify-center rounded-full text-[#fcf6ea]/80 transition-colors hover:text-[#fcf6ea]"
+                  >
+                    <Icon className="size-5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </>

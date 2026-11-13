@@ -1,7 +1,8 @@
 // Logoet tegnet til mørk baggrund: S'et som streg og "torvify" i koralgradient.
-export function Wordmark() {
+// className styrer størrelsen (skriftstørrelse og linjehøjde).
+export function Wordmark({ className = 'text-[34px] leading-tight' }: { className?: string }) {
   return (
-    <span className="font-display text-[34px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap">
+    <span className={`${className} font-display font-bold tracking-[-0.02em] whitespace-nowrap`}>
       <svg
         aria-hidden="true"
         className="inline-block h-[0.72em] w-[0.589em] overflow-visible align-[-0.015em]"

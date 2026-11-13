@@ -6,6 +6,7 @@ import {
   LuCheck,
   LuChevronDown,
   LuClock,
+  LuGift,
   LuGlobe,
   LuHeadphones,
   LuHeart,
@@ -54,6 +55,7 @@ export const TrashIcon = lucide(LuTrash);
 export const MenuIcon = lucide(LuMenu);
 export const CheckIcon = lucide(LuCheck);
 export const ClockIcon = lucide(LuClock);
+export const GiftIcon = lucide(LuGift);
 export const PhoneIcon = lucide(LuSmartphone);
 export const CloseIcon = lucide(LuX);
 // Lydbogsafspilleren i telefonen på forsiden.

@@ -193,6 +193,13 @@ html {
   scroll-padding-top: 5rem;
 }
 
+/* Log ind / Mine bøger i toplinjen. data-signed-in sættes af et script i
+   <head> (components/account-link.tsx). */
+html[data-signed-in] .sv-signed-out,
+html:not([data-signed-in]) .sv-signed-in {
+  display: none;
+}
+
 /* Mobilmenuen: punkterne kommer ind ét ad gangen, når menuen åbner. --i er punktets nummer. */
 .sv-menu-item {
   animation: sv-menu-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;

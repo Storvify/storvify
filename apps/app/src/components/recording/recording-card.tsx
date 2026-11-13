@@ -72,22 +72,25 @@ export function RecordingCard({
       </div>
 
       {!paused && (
-        <div className="sv-wave-fade flex h-[88px] w-full items-center justify-center gap-1 lg:w-auto lg:flex-1" aria-hidden>
-          {Array.from({ length: BARS }, (_, i) => {
-            const distance = Math.abs(i - HALF) / HALF;
-            // Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.
-            const resting = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
-            return (
-              <span
-                key={i}
-                ref={(el) => {
-                  bars.current[i] = el;
-                }}
-                className="h-full w-1.5 rounded-full bg-gradient-to-b from-accent to-[#9FEBDD] transition-transform duration-75"
-                style={{ transform: `scaleY(${resting})` }}
-              />
-            );
-          })}
+        <div className="flex h-[88px] w-full items-center justify-center lg:w-auto lg:flex-1" aria-hidden>
+          {/* Fade på søjlerne selv, ikke hele feltet, så den også ses, når feltet er bredere end bølgen. */}
+          <div className="sv-wave-fade flex h-full items-center gap-1">
+            {Array.from({ length: BARS }, (_, i) => {
+              const distance = Math.abs(i - HALF) / HALF;
+              // Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.
+              const resting = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
+              return (
+                <span
+                  key={i}
+                  ref={(el) => {
+                    bars.current[i] = el;
+                  }}
+                  className="h-full w-1.5 rounded-full bg-gradient-to-b from-accent to-[#9FEBDD] transition-transform duration-75"
+                  style={{ transform: `scaleY(${resting})` }}
+                />
+              );
+            })}
+          </div>
         </div>
       )}
 

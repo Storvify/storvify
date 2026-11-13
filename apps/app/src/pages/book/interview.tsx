@@ -258,11 +258,10 @@ function InterviewScreen({
         >
           <Link
             to={`/books/${id}/story`}
-            aria-label={t('interview.close')}
             className="btn btn-ghost -ml-3 gap-1.5 px-3 text-[15px] font-medium"
           >
             <XIcon className="size-5" />
-            <span className="max-sm:hidden">{t('interview.close')}</span>
+            {t('interview.close')}
           </Link>
           <div className="flex flex-1 justify-center">
             {topic && (
@@ -422,9 +421,9 @@ function InterviewScreen({
                     topic && void recorder.start({ userId, bookId, topicKey: topic.key })
                   }
                   aria-label={t('interview.record')}
-                  className="btn btn-accent btn-circle size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
+                  className="btn btn-accent btn-circle size-[88px] lg:size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
                 >
-                  <MicIcon className="size-10" />
+                  <MicIcon className="size-9 lg:size-10" />
                 </button>
                 <p className="text-[19px] font-medium">{t('interview.record')}</p>
                 <button
