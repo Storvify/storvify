@@ -39,7 +39,7 @@ export class OrdersService {
   async list(userId: string): Promise<Orders> {
     const [bookRows, giftRows] = await Promise.all([
       this.db
-        .select({ order: orders, title: books.title })
+        .select({ order: orders, title: books.title, deletedAt: books.deletedAt })
         .from(orders)
         .innerJoin(books, eq(books.id, orders.bookId))
         .where(and(eq(orders.userId, userId), isNotNull(orders.paidAt))),
@@ -49,10 +49,11 @@ export class OrdersService {
         .where(and(eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt))) as Promise<PaidGift[]>,
     ]);
     const list: Order[] = [
-      ...bookRows.map(({ order, title }): Order => ({
+      ...bookRows.map(({ order, title, deletedAt }): Order => ({
         ...base(order),
         kind: 'book',
-        book: { id: order.bookId, title },
+        // En slettet bog kan ikke åbnes, men købet står der stadig.
+        book: { id: deletedAt ? null : order.bookId, title },
       })),
       ...giftRows.map((row): Order => ({ ...base(row), kind: 'gift', gift: toGift(row) })),
     ];

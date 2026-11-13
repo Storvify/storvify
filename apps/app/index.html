@@ -5,7 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="theme-color" content="#fcf6ea" />
     <title>Storvify</title>
+    <!--
+      Sidens creme fra første byte, så skærmen ikke blinker hvid, mens appen
+      hentes (fx på vej fra landingen til login). Er #root tom i mere end et
+      øjeblik (appen hentes, eller login undersøges), toner S'et frem.
+    -->
+    <style>
+      html {
+        background: #fcf6ea;
+      }
+      #root:empty {
+        display: grid;
+        min-height: 100dvh;
+        place-items: center;
+      }
+      #root:empty::before {
+        content: '';
+        width: 88px;
+        aspect-ratio: 186 / 192;
+        background: url('/favicon.png') center / contain no-repeat;
+        opacity: 0;
+        animation: sv-splash 300ms ease-out 450ms forwards;
+      }
+      @keyframes sv-splash {
+        to {
+          opacity: 1;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

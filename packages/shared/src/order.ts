@@ -28,7 +28,11 @@ const OrderBase = z.object({
 /** Et betalt køb under "Ordrer og gaver": et gavekort eller en bog. */
 export const OrderSchema = z.discriminatedUnion('kind', [
   OrderBase.extend({ kind: z.literal('gift'), gift: GiftSchema }),
-  OrderBase.extend({ kind: z.literal('book'), book: z.object({ id: z.uuid(), title: z.string() }) }),
+  OrderBase.extend({
+    kind: z.literal('book'),
+    // id er null, når bogen er slettet; købet står der stadig.
+    book: z.object({ id: z.uuid().nullable(), title: z.string() }),
+  }),
 ]);
 export type Order = z.infer<typeof OrderSchema>;
 

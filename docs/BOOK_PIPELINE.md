@@ -195,7 +195,7 @@ passer til alderen, vælger api'en en ny og gemmer den.
 En ledetråd kan have flere formuleringer, hver med de **livsfaser**, den passer
 til. Livsfasen kommer fra fødselsdagen på profilen (`lifeStage` i
 `packages/shared/src/profile.ts`): under 30 år, 30-64 år og fra 65 år. Så bliver
-kun de ældste spurgt om deres oldebarn, og yngre får "Hvad arbejder du med" i
+kun de ældste spurgt om deres børnebørn, og yngre får "Hvad arbejder du med" i
 nutid. Api'en vælger formuleringen i `getStory`, og appen får bare teksten.
 Alderen er brugerens egen, så det passer kun, så længe bogen handler om
 fortælleren selv.

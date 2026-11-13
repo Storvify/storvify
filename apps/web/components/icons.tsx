@@ -1,18 +1,27 @@
 import type { IconBaseProps, IconType } from 'react-icons';
 import { FaLinkedin } from 'react-icons/fa6';
 import {
+  LuAlignLeft,
   LuBookOpen,
   LuCheck,
+  LuChevronDown,
   LuClock,
   LuGlobe,
+  LuHeadphones,
   LuHeart,
   LuHouse,
+  LuList,
   LuLock,
   LuMenu,
   LuMic,
+  LuPause,
   LuPenLine,
   LuPlay,
+  LuRotateCcw,
+  LuRotateCw,
   LuShield,
+  LuSkipBack,
+  LuSkipForward,
   LuSmartphone,
   LuTrash,
   LuX,
@@ -47,10 +56,22 @@ export const CheckIcon = lucide(LuCheck);
 export const ClockIcon = lucide(LuClock);
 export const PhoneIcon = lucide(LuSmartphone);
 export const CloseIcon = lucide(LuX);
+// Lydbogsafspilleren i telefonen på forsiden.
+export const ChevronDownIcon = lucide(LuChevronDown);
+export const ListIcon = lucide(LuList);
+export const HeadphonesIcon = lucide(LuHeadphones);
+export const TextIcon = lucide(LuAlignLeft);
+export const BackIcon = lucide(LuRotateCcw);
+export const ForwardIcon = lucide(LuRotateCw);
+export const PreviousIcon = lucide(LuSkipBack);
+export const NextIcon = lucide(LuSkipForward);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {
   return <LuPlay fill="currentColor" aria-hidden {...props} />;
+}
+export function PauseIcon(props: IconBaseProps) {
+  return <LuPause fill="currentColor" aria-hidden {...props} />;
 }
 
 export const InstagramIcon = brand(SiInstagram);

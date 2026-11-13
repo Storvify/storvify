@@ -219,6 +219,9 @@ describe('ordrer og gaver', () => {
 
     expect(list.map((order) => order.kind)).toEqual(['gift', 'book']);
     expect(list[1]).toMatchObject({ kind: 'book', book: { id: book.id } });
+    // En slettet bog kan ikke åbnes, men købet står der stadig.
+    await db.update(books).set({ deletedAt: new Date() }).where(eq(books.id, book.id));
+    expect((await new OrdersService(db).list(BUYER)).orders[1]).toMatchObject({ kind: 'book', book: { id: null } });
     const numbers = list.map((order) => order.number);
     expect(new Set(numbers).size).toBe(2);
     expect(Math.min(...numbers)).toBeGreaterThanOrEqual(1001);

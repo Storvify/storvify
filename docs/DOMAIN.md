@@ -95,6 +95,9 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
   (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Webhooken
   (`checkout.session.completed`) sætter `orders.paid_at` og `books.paid_at`.
   Kun den markerer en bog betalt.
+- **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
+  gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
+  `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.
 - **Betalt er bogen klar** (trinnet `ready`). Oplæsningen af hele bogen
   kommer bagefter (#19).
 - **Gavemodtagere springer muren over:** en indløst gave gør modtagerens
@@ -245,8 +248,8 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
     indløst (`PATCH /gifts/{id}/greeting`); ellers 409. En allerede printet
     gave ændrer sig ikke, så appen beder køberen printe igen.
   - `print`: sendes aldrig og har ingen modtagermail. Køberen giver den selv.
-  - Alle gaver har et A5-gavebevis med for- og bagside på
-    `/gifts/{id}/print`, som browseren gemmer som PDF.
+  - Alle gaver har et A5-gavebevis med for- og bagside. "Download PDF" på
+    gavens side åbner browserens printvindue, hvor det gemmes som PDF.
 - **Status** i appen: `scheduled` (Planlagt), `sent` (Aktiv; en print-gave er
   aktiv, så snart den er betalt), `redeemed` (Indløst) og `expired` (Udløbet).
 - **Gyldighed:** 3 år fra købsdagen (dansk dato), regnet ud fra `paid_at`.
@@ -276,8 +279,9 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
 Bygget 12. nov. 2026 (#75-#79) efter designet "Ordrer og gaver - historik".
 `/orders` viser brugerens betalte køb, bøger (`orders`) og gavekort
 (`gift_cards`), nyeste først, med faner for Alle, Gavekort og Bøger. Et
-ubetalt køb (afbrudt Stripe) vises ikke. Fra md og op står den valgte ordre i
-et panel ved siden af listen; på mobil er `/orders/{id}` sin egen side.
+ubetalt køb (afbrudt Stripe) vises ikke. Fra lg (1024 px) og op står den
+valgte ordre i et panel ved siden af listen; ellers er `/orders/{id}` sin egen
+side. En række åbner ordren, ikke gavens side.
 Listen over givne gavekort står her, ikke på Gaver-siden. Kvitteringen lige
 efter købet (`/gifts/{id}?paid=1`) er uændret.
 
@@ -291,7 +295,9 @@ efter købet (`/gifts/{id}?paid=1`) er uændret.
   eller sendt (en print-gave er klar til print), åbnet af modtageren, og
   indløst (eller udløbet). Første trin, der ikke er nået, er "Nu".
 - **Handlinger:** skift tidspunkt og afsender (som på gavens side), download
-  gavekortet som PDF, download kvitteringen, og for en bog: åbn bogen.
+  gavekortet som PDF (printvinduet, som på gavens side), download
+  kvitteringen, og for en bog: åbn bogen. En slettet bog kan ikke åbnes, men
+  købet står der stadig.
 
 ## Delte bøger
 

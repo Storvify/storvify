@@ -38,6 +38,12 @@ kører også på https på port 5443 med et selvsigneret certifikat til telefone
 (fx https://192.168.1.80:5443). Godkend advarslen første gang. Api-kaldene går
 gennem `/api` på appens egen adresse.
 
+Vil du slippe for advarslen, kan certifikatet udstedes af en lokal udsteder,
+som dine enheder stoler på: `brew install mkcert`, `mkcert -install` (én gang)
+og derefter `pnpm dev:cert`. Kør `pnpm dev:cert` igen, hvis maskinens IP
+skifter. På en telefon skal udstederens certifikat (`mkcert -CAROOT` viser
+mappen, filen hedder `rootCA.pem`) også installeres og godkendes.
+
 Web vælger sprog ud fra domænet. Lokalt er standarden dansk; den engelske side ligger på http://localhost:3000/en.
 
 ## Miljøvariabler (Varlock)

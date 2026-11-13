@@ -18,19 +18,19 @@ export const topicCatalog: TemplateTopic[] = [
     key: 'core',
     group: 'life',
     title: { da: 'Den historie, du altid fortæller', en: 'The story you always tell' },
-    // Dem om børn og oldebørn vises kun til de ældste.
+    // Dem om generationer og børnebørn vises kun til de ældste.
     question: [
       {
-        key: 'great-grandchild',
+        key: 'generations',
         stages: ['senior'],
         text: {
-          da: 'Hvis dit oldebarn kun må høre én ting fra dit liv, hvad skal det så være?',
-          en: 'If your great-grandchild could hear only one thing from your life, what should it be?',
+          da: 'Hvilken af dine historier har du fortalt til flere generationer i familien?',
+          en: 'Which of your stories have you told to several generations of your family?',
         },
         prompts: [
-          { da: 'Hvorfor netop den historie?', en: 'Why that story?' },
-          { da: 'Hvor og hvornår foregår den?', en: 'Where and when does it take place?' },
-          { da: 'Hvem er med i den?', en: 'Who is in it?' },
+          { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+          { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
+          { da: 'Hvem fortalte du den til første gang?', en: 'Who did you first tell it to?' },
         ],
       },
       {

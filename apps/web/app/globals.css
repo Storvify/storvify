@@ -187,3 +187,25 @@ html {
     animation: none;
   }
 }
+
+/* Toplinjen på forsiden er sticky, så ankerlinks skal lande under den. */
+html {
+  scroll-padding-top: 5rem;
+}
+
+/* Mobilmenuen: punkterne kommer ind ét ad gangen, når menuen åbner. --i er punktets nummer. */
+.sv-menu-item {
+  animation: sv-menu-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms + 60ms);
+}
+@keyframes sv-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-menu-item {
+    animation: none;
+  }
+}

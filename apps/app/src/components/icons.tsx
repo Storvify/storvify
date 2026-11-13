@@ -11,6 +11,7 @@ import {
   LuCircleCheck,
   LuCircleHelp,
   LuCompass,
+  LuCopy,
   LuCreditCard,
   LuDownload,
   LuEllipsis,
@@ -72,6 +73,7 @@ export const UserPlusIcon = lucide(LuUserPlus);
 export const LogOutIcon = lucide(LuLogOut);
 export const TypeIcon = lucide(LuType);
 export const CheckIcon = lucide(LuCheck);
+export const CopyIcon = lucide(LuCopy);
 export const ChevronLeftIcon = lucide(LuChevronLeft);
 export const ChevronRightIcon = lucide(LuChevronRight);
 export const ChevronUpIcon = lucide(LuChevronUp);

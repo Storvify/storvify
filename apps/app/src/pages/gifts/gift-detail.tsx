@@ -6,9 +6,18 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { DeliveryEditor } from '../../components/gifts/delivery-editor';
 import { GiftCard } from '../../components/gifts/gift-card';
+import { GiftPrint } from '../../components/gifts/gift-print';
 import { giftStatusLine } from '../../components/gifts/gift-row';
 import { canEditGreeting, GreetingEditor } from '../../components/gifts/greeting-editor';
-import { ArrowLeftIcon, DownloadIcon, InfoIcon, PencilIcon, UserIcon } from '../../components/icons';
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  InfoIcon,
+  PencilIcon,
+  UserIcon,
+} from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay, formatTime } from '../../lib/format-day';
 import { saveGiftDraft } from '../../lib/gift-draft';
@@ -68,6 +77,7 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
   // Højst én af formularerne er åben ad gangen.
   const [editing, setEditing] = useState<'delivery' | 'greeting' | null>(null);
   const toggle = (form: 'delivery' | 'greeting') => setEditing((open) => (open === form ? null : form));
+  const [copied, setCopied] = useState(false);
   const sendsNow = giftSendsNow(gift.deliverOn, gift.deliverTime);
   const lead =
     gift.status === 'scheduled' && sendsNow
@@ -88,7 +98,9 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
   }).split('\u0000');
 
   return (
-    <div className="mx-auto flex max-w-[680px] flex-col items-center gap-8 text-center md:gap-9">
+    // w-full: kolonnen skal have en fast bredde, ellers bliver kortet med
+    // hover-3d 0 bredt i Chrome.
+    <div className="mx-auto flex w-full max-w-[680px] flex-col items-center gap-8 text-center md:gap-9">
       <Link
         to="/gifts"
         className="btn btn-ghost -mb-4 h-11 gap-2 self-start px-3 text-base font-bold md:-mb-5"
@@ -115,16 +127,31 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
         recipientName={gift.recipientName}
         fromName={gift.fromName}
         state={gift.status === 'redeemed' ? 'redeemed' : 'active'}
+        code={gift.code}
         size="lg"
       />
       <div className="flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
-        <Link
-          to={`/gifts/${gift.id}/print`}
+        <button
+          type="button"
+          onClick={() => window.print()}
           className="btn btn-primary h-14 rounded-full px-7 text-17 font-bold"
         >
           <DownloadIcon className="size-5" />
           {t('gifts.detail.pdf')}
-        </Link>
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            navigator.clipboard.writeText(code).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            })
+          }
+          className="btn btn-outline h-14 rounded-full border-base-300 px-7 text-17 font-bold"
+        >
+          {copied ? <CheckIcon className="size-5" /> : <CopyIcon className="size-5" />}
+          {copied ? t('gifts.detail.copied') : t('gifts.detail.copy')}
+        </button>
         {gift.status === 'scheduled' && (
           // Knapperne åbner og lukker formularen.
           <EditButton open={editing === 'delivery'} onClick={() => toggle('delivery')} icon={<PencilIcon className="size-5" />}>
@@ -137,6 +164,7 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
           </EditButton>
         )}
       </div>
+      <p className="sv-muted -mt-5 text-15 md:-mt-6">{t('gifts.print.hint')}</p>
       {editing === 'delivery' && gift.status === 'scheduled' && <DeliveryEditor gift={gift} onClose={() => setEditing(null)} />}
       {editing === 'greeting' && canEditGreeting(gift) && <GreetingEditor gift={gift} onClose={() => setEditing(null)} />}
       {gift.status !== 'redeemed' && gift.status !== 'expired' && (
@@ -149,6 +177,7 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
           </span>
         </p>
       )}
+      <GiftPrint gift={gift} />
     </div>
   );
 }

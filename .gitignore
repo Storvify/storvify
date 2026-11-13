@@ -14,3 +14,6 @@ apps/*/env.d.ts
 
 # Bøger fra eval-scriptet (docs/BOOK_PIPELINE.md)
 eval-output/
+
+# Lokalt https-certifikat til appen i dev (pnpm dev:cert)
+.cert/

@@ -5,7 +5,8 @@ import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
 import { Wordmark } from '@/components/wordmark';
 import { appUrl, siteUrls } from '@/lib/app-url';
-import { content, giftSlug, siteUrl } from '@/lib/content';
+import { content, giftPrice, giftSlug, siteUrl } from '@/lib/content';
+import logo from '../app/assets/logo.png';
 
 // Gavesiden til den, der giver: storvify.dk/gave og storvify.com/gift.
 // Tekst i [klammer] er forretningsregler, der ikke er afgjort endnu.
@@ -17,12 +18,29 @@ const easyIcons = [MicIcon, PhoneIcon, ClockIcon, PenIcon];
 // Kun til tegningen af gavebeviset. Rigtige koder er lange og tilfældige.
 const sampleCode = 'K7Q2-9XMF-4T8P';
 
+// Sidens offentlige adresse og delebilledet (opengraph-image i sidens mappe).
+function giftPageUrl(locale: Locale): string {
+  return `${siteUrl[locale]}/${giftSlug[locale]}`;
+}
+function giftImageUrl(locale: Locale): string {
+  return `${siteUrl[locale]}/${locale}/${giftSlug[locale]}/opengraph-image`;
+}
+
 export function giftPageMetadata(locale: Locale): Metadata {
   const t = content[locale].giftPage;
   return {
     title: t.title,
     description: t.description,
+    // og:type står i selve siden: Next kender ikke typen "product".
+    openGraph: {
+      title: t.productName,
+      description: t.description,
+      url: giftPageUrl(locale),
+      siteName: 'Storvify',
+    },
+    twitter: { card: 'summary_large_image' },
     alternates: {
+      canonical: giftPageUrl(locale),
       languages: {
         da: `${siteUrl.da}/${giftSlug.da}`,
         en: `${siteUrl.en}/${giftSlug.en}`,
@@ -31,38 +49,85 @@ export function giftPageMetadata(locale: Locale): Metadata {
   };
 }
 
-// Gavebeviset som genstand: det, giveren står med i hånden, er sidens billede.
+// Gavebeviset, som det ser ud i appen (apps/app, components/gifts/gift-card.tsx):
+// forsiden "Aftenrød" med logoet, sloganet, til og fra, og koden nederst til
+// højre. Alt skaleres med kortets bredde (cqw).
+const GIFT_FRONT = 'linear-gradient(160deg, #45062A 0%, #45062A 40%, #A01C47 85%, #C4234F 110%)';
+
 function GiftCard({ locale }: { locale: Locale }) {
   const card = content[locale].giftPage.card;
   return (
     <div
       role="img"
       aria-label={card.label}
-      className="relative mx-auto w-full max-w-[400px] -rotate-3 overflow-hidden rounded-[20px] bg-base-100 p-7 text-base-content shadow-[0_40px_60px_-30px_rgba(0,0,0,0.6)] sm:p-8"
+      className="@container mx-auto w-full max-w-[400px] -rotate-3"
     >
-      <span aria-hidden="true" className="absolute inset-y-0 right-7 w-4 bg-secondary sm:right-8" />
-      <div className="relative flex flex-col gap-6 pr-10">
-        <div className="flex items-baseline justify-between gap-4">
-          <span className="font-display text-2xl font-bold tracking-[-0.02em] text-primary">
-            Storvify
-          </span>
-          <span className="sv-eyebrow sv-muted">{card.title}</span>
-        </div>
-        <p className="font-display text-[26px] leading-tight font-bold text-primary">{card.line}</p>
-        <dl className="grid grid-cols-2 gap-4 text-base">
-          <div>
-            <dt className="sv-muted text-sm">{card.to}</dt>
-            <dd className="font-bold">{card.toName}</dd>
+      {/* daisyUI hover-3d som i appen: kortet vipper efter musen, roligere end
+          standarden (4 grader og 1.02 i zoom). De otte tomme div'er er felterne,
+          der fanger musens position. */}
+      <div className="hover-3d w-full">
+        <div
+          // Den tynde lyse kant skiller kortet fra sidens bordeaux top.
+          className="relative aspect-[16/10] w-full overflow-hidden rounded-[3.75cqw] text-[#FCF6EA] shadow-[0_40px_60px_-30px_rgba(0,0,0,0.6)] ring-1 ring-[#FCF6EA]/25 [transform:rotate3d(var(--transform),0,4deg)] [.hover-3d:hover>&]:scale-[1.02]"
+          style={{ background: GIFT_FRONT }}
+        >
+          {/* Det store S fra logoet som vandmærke. */}
+          <svg
+            aria-hidden="true"
+            className="absolute -top-[6.25cqw] -right-[23.4cqw] size-[72cqw] opacity-[0.08]"
+            viewBox="-10 -5 110 110"
+          >
+            <path
+              d="M 72 25 C 66 17, 55 14, 45 15.5 C 32 17.5, 26 28, 31.5 37 C 37 46, 63 47.5, 69 58.5 C 75 69.5, 67 83.5, 51.5 84.5 C 42 85, 35 82, 30 77.5"
+              fill="none"
+              stroke="#FFD0CB"
+              strokeWidth="12.5"
+              strokeLinecap="round"
+            />
+            <circle cx="21.6" cy="69.6" r="5.4" fill="#FFD0CB" />
+            <circle cx="14.8" cy="60.6" r="3.5" fill="#FFD0CB" />
+          </svg>
+          <div className="relative flex h-full flex-col justify-between px-[6.9cqw] py-[6.25cqw]">
+            <div className="flex items-center justify-between">
+              {/* Logoet som maske, så det får den lyse gradient til mørk flade. */}
+              <span
+                className="inline-block aspect-[642/171] h-[1.1em] bg-linear-to-r from-[#FFD0CB] to-[#FF665E] text-[4.4cqw]"
+                style={{
+                  maskImage: `url(${logo.src})`,
+                  maskSize: 'contain',
+                  maskRepeat: 'no-repeat',
+                  maskPosition: 'center',
+                }}
+              />
+              <span className="text-[2cqw] font-medium tracking-[0.12em] text-[#FFD0CB] uppercase">
+                {card.title}
+              </span>
+            </div>
+            <div className="flex max-w-[74%] flex-col gap-[1.6cqw]">
+              <span className="text-[2.8cqw] text-[#FFD0CB]">
+                {card.to} {card.toName}
+              </span>
+              <p className="text-[6.9cqw] leading-[1.06] tracking-[-0.03em]">
+                {card.slogan1}
+                <br />
+                <span className="bg-linear-to-r from-[#FFD0CB] via-[#FF8A80] via-60% to-[#FF665E] bg-clip-text font-medium text-transparent">
+                  {card.slogan2}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-end justify-between gap-[2.5cqw]">
+              <span className="min-w-0 truncate text-[2.65cqw] opacity-80">
+                {card.from} {card.fromName}
+              </span>
+              <span className="shrink-0 font-mono text-[2.65cqw] font-bold tracking-[0.1em]">
+                {sampleCode}
+              </span>
+            </div>
           </div>
-          <div>
-            <dt className="sv-muted text-sm">{card.from}</dt>
-            <dd className="font-bold">{card.fromName}</dd>
-          </div>
-        </dl>
-        <div className="flex items-center justify-between gap-4 border-t border-dashed border-base-300 pt-4 text-sm">
-          <span className="sv-muted">{card.code}</span>
-          <span className="font-bold tracking-[0.15em]">{sampleCode}</span>
         </div>
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} />
+        ))}
       </div>
     </div>
   );
@@ -80,8 +145,34 @@ export async function GiftPage({ locale }: { locale: Locale }) {
     </a>
   );
 
+  // Produktdata, så en delt adresse (fx på en ønskeliste) viser navn, billede
+  // og pris. JSON-LD til søgemaskiner og Open Graph til dem, der læser det.
+  const product = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: g.productName,
+    description: g.description,
+    image: giftImageUrl(locale),
+    brand: { '@type': 'Brand', name: 'Storvify' },
+    offers: {
+      '@type': 'Offer',
+      url: giftPageUrl(locale),
+      price: giftPrice.amount.toFixed(2),
+      priceCurrency: giftPrice.currency,
+      availability: 'https://schema.org/InStock',
+    },
+  };
+
   return (
     <div className="overflow-hidden text-lg leading-relaxed">
+      <meta property="og:type" content="product" />
+      <meta property="product:price:amount" content={giftPrice.amount.toFixed(2)} />
+      <meta property="product:price:currency" content={giftPrice.currency} />
+      <meta property="product:availability" content="in stock" />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(product).replace(/</g, '\\u003c') }}
+      />
       <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
         <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}>
           <a href={site[locale]} aria-label={t.home}>
@@ -100,7 +191,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
         >
           <div className="flex flex-col gap-6">
             <span className="sv-eyebrow text-accent">{g.eyebrow}</span>
-            <h1 className="font-display text-[clamp(36px,5vw,68px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
+            <h1 className="font-display text-[clamp(36px,4.1vw,58px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
               {g.heading}
             </h1>
             <p className="sv-muted max-w-2xl text-lg sm:text-xl">{g.lead}</p>
@@ -132,7 +223,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
             <span className="sv-eyebrow sv-muted">{g.how.eyebrow}</span>
             <h2 className={h2}>{g.how.heading}</h2>
           </div>
-          <ol className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-6">
+          <ol className="grid gap-6 lg:grid-cols-3">
             {g.how.steps.map((step, i) => (
               <li key={step.title} className="card border border-base-300 bg-base-200">
                 <div className="card-body gap-3.5 p-6 text-lg sm:p-8">
@@ -194,7 +285,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
             </div>
             <div className="card flex-[1_1_340px] border border-base-300 bg-base-100">
               <div className="card-body gap-5 p-6 text-lg sm:p-8">
-                <span className="sv-eyebrow badge badge-secondary">{t.gift.badge}</span>
+                <span className="sv-eyebrow badge badge-soft badge-secondary">{t.gift.badge}</span>
                 <p className="flex flex-wrap items-baseline gap-2.5">
                   <span className="sv-muted text-xl">{t.gift.from}</span>
                   <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">

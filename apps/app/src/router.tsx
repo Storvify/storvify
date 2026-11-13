@@ -7,7 +7,6 @@ import { Feedback } from './pages/support/feedback';
 import { GiftBuy } from './pages/gifts/gift-buy';
 import { GiftCode } from './pages/gifts/gift-code';
 import { GiftDetail } from './pages/gifts/gift-detail';
-import { GiftPrint } from './pages/gifts/gift-print';
 import { GiftRedeem } from './pages/gifts/gift-redeem';
 import { Gifts } from './pages/gifts/gifts';
 import { Help } from './pages/support/help';
@@ -16,6 +15,7 @@ import { Login } from './pages/auth/login';
 import { Orders } from './pages/orders/orders';
 import { PlaceholderPage } from './pages/placeholder-page';
 import { RequireProfile } from './layout/require-profile';
+import { ResetPassword } from './pages/auth/reset-password';
 import { RouteError } from './layout/route-error';
 import { Settings, SettingsDetail } from './pages/account/settings';
 import { Signup } from './pages/auth/signup';
@@ -37,6 +37,7 @@ import { Welcome } from './pages/auth/welcome';
 const routes: RouteObject[] = [
   { path: '/login', element: <Login /> },
   { path: '/signup', element: <Signup /> },
+  { path: '/reset-password', element: <ResetPassword /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
   { path: '/gifts/redeem', element: <GiftCode /> },
   { path: '/welcome', element: <Welcome /> },
@@ -44,7 +45,6 @@ const routes: RouteObject[] = [
     element: <RequireProfile />,
     children: [
       { path: '/books/create', element: <BookSetupFlow /> },
-      { path: '/gifts/:id/print', element: <GiftPrint /> },
       { path: '/books/:id', element: <BookEntry /> },
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },

@@ -219,6 +219,8 @@ export function Library() {
   const current = books
     .filter((book) => inProgress.includes(book.status))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  // Bogen er skrevet, men låst, til den bliver købt.
+  const locked = current?.progress.stage === 'sample';
   const bookCount = t(books.length === 1 ? 'library.bookCount.one' : 'library.bookCount.other', {
     count: books.length,
   });
@@ -257,43 +259,43 @@ export function Library() {
           className="grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8"
         >
           <div className="flex flex-col gap-3 md:gap-4">
-            <span className="sv-eyebrow">{t('continue.eyebrow')}</span>
+            {/* En færdig, låst bog har ikke noget at fortsætte og ingen bjælke at
+                fylde: boksen siger, at bogen er klar, og hvad man får ved at låse op. */}
+            <span className="sv-eyebrow">
+              {t(locked ? 'continue.readyEyebrow' : 'continue.eyebrow')}
+            </span>
             <div className="flex flex-col gap-0.5">
               <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
                 {current.title}
               </h2>
               <p className="text-15 text-primary-content/80 md:text-lg">
-                {/* En Fortæl frit-bog har ingen kapitler, før AI'en finder dem, og en
-                    færdig bog har ikke et kapitel, man er nået til. */}
-                {current.chapters.total > 0 && current.progress.stage !== 'sample'
-                  ? t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })
-                  : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
+                {/* En Fortæl frit-bog har ingen kapitler, før AI'en finder dem. */}
+                {locked
+                  ? t('continue.readyLead')
+                  : current.chapters.total > 0
+                    ? t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })
+                    : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
-            <div className="flex flex-col gap-2 md:max-w-lg">
-              <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
-                {current.progress.stage === 'sample' ? (
-                  <span className="flex items-center gap-1.5">
-                    <LockIcon className="size-4" />
-                    {t('continue.locked')}
-                  </span>
-                ) : (
+            {!locked && (
+              <div className="flex flex-col gap-2 md:max-w-lg">
+                <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
                   <span>
                     {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
                   </span>
-                )}
-                <span className="flex items-center gap-1.5">
-                  {current.progress.percent === 100 && <CheckIcon className="size-4" />}
-                  {t('progress.percent', { percent: current.progress.percent })}
-                </span>
+                  <span className="flex items-center gap-1.5">
+                    {current.progress.percent === 100 && <CheckIcon className="size-4" />}
+                    {t('progress.percent', { percent: current.progress.percent })}
+                  </span>
+                </div>
+                <progress
+                  className="progress progress-accent h-2 w-full"
+                  value={current.progress.percent}
+                  max={100}
+                  aria-label={t('progress.label')}
+                />
               </div>
-              <progress
-                className="progress progress-accent h-2 w-full"
-                value={current.progress.percent}
-                max={100}
-                aria-label={t('progress.label')}
-              />
-            </div>
+            )}
           </div>
           <div className="flex">
             <Link
@@ -301,7 +303,7 @@ export function Library() {
               className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
             >
               {/* Knappen følger bogens aktuelle trin: mikrofon, hvor brugeren taler, ellers bogen. */}
-              {current.progress.stage === 'sample' ? (
+              {locked ? (
                 <LockIcon className="size-5" />
               ) : talking.includes(current.progress.stage) ? (
                 <MicIcon className="size-5" />

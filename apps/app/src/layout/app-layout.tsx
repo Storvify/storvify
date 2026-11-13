@@ -37,7 +37,8 @@ export function AppLayout() {
     <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
       <LocaleSync userId={session.user.id} />
       <DisplaySync userId={session.user.id} />
-      <header className="border-b border-base-300">
+      {/* Headeren bliver stående øverst, når man scroller, på alle skærme. */}
+      <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
           <Link to="/" className="shrink-0">
             <img src={logo} alt="Storvify" className="h-6 md:h-7" />

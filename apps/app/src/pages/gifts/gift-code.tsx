@@ -1,34 +1,19 @@
-import { GiftCodeSchema } from '@storvify/shared';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { ArrowLeftIcon } from '../../components/icons';
 import { fieldClass, labelClass } from '../../components/support/support-page';
 import { useI18n } from '../../i18n/i18n';
+import { useGiftCode } from '../../lib/use-gift-code';
 import { useSession } from '../../lib/use-session';
 import { Page } from './gift-redeem';
 
 // Skriv koden fra gavekortet (designet "Gavekort - indløsning", Indløs 2).
-// Koden læses uanset store og små bogstaver, mellemrum og bindestreger, og
-// siden fra QR-koden tager over derfra. Kræver ikke login: storvify.com/indlos
+// Siden fra QR-koden tager over derfra. Kræver ikke login: storvify.com/indlos
 // lander her, også for modtagere uden konto.
 export function GiftCode() {
   const { t } = useI18n();
   const session = useSession();
-  const navigate = useNavigate();
-  const [code, setCode] = useState('');
-  const [invalid, setInvalid] = useState(false);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = GiftCodeSchema.safeParse(code);
-    if (!parsed.success) {
-      setInvalid(true);
-      document.getElementById('gift-code')?.focus();
-      return;
-    }
-    navigate(`/gift/${parsed.data}`);
-  };
+  const { invalid, submit, inputProps } = useGiftCode('gift-code');
 
   if (session === undefined) return null;
   return (
@@ -52,18 +37,7 @@ export function GiftCode() {
             {t('giftCode.label')}
           </label>
           <input
-            id="gift-code"
-            type="text"
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value);
-              setInvalid(false);
-            }}
-            autoCapitalize="characters"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={24}
-            aria-invalid={invalid || undefined}
+            {...inputProps}
             aria-describedby={invalid ? 'gift-code-hint gift-code-error' : 'gift-code-hint'}
             className={`${fieldClass} h-[52px] font-mono tracking-[0.14em] uppercase`}
           />

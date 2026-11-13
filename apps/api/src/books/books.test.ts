@@ -71,14 +71,14 @@ describe('ledende spørgsmål efter alder', () => {
     (await service.getStory(OWNER_ID, bookId)).topics[0]!.question!;
   const newBook = async () => (await service.create(OWNER_ID, { templateId: 'one-chapter' })).id;
 
-  it('kun de ældste kan blive spurgt om deres oldebarn eller børnebørn', async () => {
+  it('kun de ældste kan blive spurgt om generationer eller børnebørn', async () => {
     // 0 og 0,25 rammer de to formuleringer, der kun er til de ældste.
     for (const random of [0, 0.25]) {
       vi.spyOn(Math, 'random').mockReturnValue(random);
       await born('1991-01-01');
-      expect(await opener(await newBook())).not.toMatch(/oldebarn|børnebørn/);
+      expect(await opener(await newBook())).not.toMatch(/generationer|børnebørn/);
       await born('1950-01-01');
-      expect(await opener(await newBook())).toMatch(/oldebarn|børnebørn/);
+      expect(await opener(await newBook())).toMatch(/generationer|børnebørn/);
     }
   });
 

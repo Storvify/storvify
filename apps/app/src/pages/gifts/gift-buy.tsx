@@ -283,7 +283,7 @@ export function GiftBuy() {
                 <>
                   {field(
                     'recipientEmail',
-                    t('gifts.buy.recipientEmail', { name: draft.recipientName }),
+                    t('gifts.buy.recipientEmail'),
                     (props) => (
                       <input
                         {...props}

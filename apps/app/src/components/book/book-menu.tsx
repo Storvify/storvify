@@ -93,7 +93,7 @@ export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title
               type="button"
               aria-label={t('books.menu.close')}
               onClick={() => setOpen(false)}
-              className="absolute inset-0 bg-[rgba(43,2,25,0.5)]"
+              className="sv-overlay absolute inset-0"
             />
             <section
               role="dialog"
