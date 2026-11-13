@@ -1,24 +1,27 @@
-import { useGifts } from '@storvify/api-client';
 import { Link } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
-import { GiftRow, GiftTile } from '../../components/gifts/gift-row';
-import { GiftIcon } from '../../components/icons';
+import { GiftIcon, ReceiptIcon } from '../../components/icons';
 import { fieldClass } from '../../components/support/support-page';
 import { useI18n } from '../../i18n/i18n';
 import { useGiftCode } from '../../lib/use-gift-code';
 
-// Gaver: to veje ind, giv en bog eller indløs et gavekort, og de gavekort, man
-// har givet (docs/DOMAIN.md, "Gavekort"). Selve gavekortet bærer siden: et
-// blikfang til at give, kodefeltet direkte på siden og de givne gavekort som
-// små kort. På mobil ligger det hele i én kolonne, og de givne gavekort er en liste.
+// Gaver: to veje ind, giv en bog eller indløs et gavekort (docs/DOMAIN.md,
+// "Gavekort"). Selve gavekortet bærer siden: et blikfang til at give og
+// kodefeltet direkte på siden. De gavekort, man har givet, står under Ordrer og
+// gaver. På mobil ligger det hele i én kolonne.
 export function Gifts() {
   const { t } = useI18n();
-  const { data } = useGifts();
   const { invalid, submit, inputProps } = useGiftCode('gifts-code');
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
-      <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('nav.gifts')}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('nav.gifts')}</h1>
+        <Link to="/orders" className="btn btn-outline h-11 rounded-full border-base-300 px-[18px] text-15 font-bold">
+          <ReceiptIcon className="size-[18px]" />
+          {t('account.orders')}
+        </Link>
+      </div>
 
       <div className="flex flex-col gap-4 md:gap-6">
         <section
@@ -105,22 +108,6 @@ export function Gifts() {
           </form>
         </section>
       </div>
-
-      <section aria-labelledby="gifts-mine" className="flex flex-col md:mt-2">
-        <h2 id="gifts-mine" className="mb-1.5 text-xl font-medium md:mb-5">
-          {t('gifts.mine')}
-        </h2>
-        {data && data.gifts.length === 0 && (
-          <p className="sv-muted border-t border-base-300 py-3.5 text-17">{t('gifts.none')}</p>
-        )}
-        {/* En liste på mobil, små gavekort på store skærme. */}
-        <div className="flex flex-col md:hidden">
-          {data?.gifts.map((gift) => <GiftRow key={gift.id} gift={gift} />)}
-        </div>
-        <div className="hidden grid-cols-2 gap-x-6 gap-y-8 md:grid lg:grid-cols-3">
-          {data?.gifts.map((gift) => <GiftTile key={gift.id} gift={gift} />)}
-        </div>
-      </section>
     </div>
   );
 }

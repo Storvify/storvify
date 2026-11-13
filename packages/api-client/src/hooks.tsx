@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CreateGift,
   UpdateGiftDelivery,
+  GiftGreeting,
   AdminThreadFilter,
   AdminFeedbackFilter,
   UpdateAdminThread,
@@ -465,24 +466,42 @@ export function useGifts(options: { pollUntilPaid?: string } = {}) {
   });
 }
 
-// Brugerens betalte køb af bøger til "Ordrer og gaver".
-export function useOrders() {
-  const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.orders, queryFn: () => api.orders.list() });
-}
-
 export function useGiftCheckout() {
   const api = useApiClient();
   return useMutation({ mutationFn: (input: CreateGift) => api.gifts.checkout(input) });
 }
 
-// Køberen flytter en planlagt gave; listen hentes igen bagefter.
+// Brugerens betalte køb, bøger og gavekort, til "Ordrer og gaver".
+export function useOrders() {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.orders, queryFn: () => api.orders.list() });
+}
+
+// En gave vises både under Gaver og under Ordrer og gaver.
+function refetchGifts(queryClient: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.gifts.all, exact: true }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.orders }),
+  ]);
+}
+
+// Køberen flytter en planlagt gave; listerne hentes igen bagefter.
 export function useUpdateGiftDelivery(id: string) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateGiftDelivery) => api.gifts.updateDelivery(id, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.gifts.all, exact: true }),
+    onSuccess: () => refetchGifts(queryClient),
+  });
+}
+
+// Køberen retter hilsenen og afsenderen, før gaven er sendt eller indløst.
+export function useUpdateGiftGreeting(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: GiftGreeting) => api.gifts.updateGreeting(id, input),
+    onSuccess: () => refetchGifts(queryClient),
   });
 }
 

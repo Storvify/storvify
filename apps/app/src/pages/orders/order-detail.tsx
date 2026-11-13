@@ -1,0 +1,243 @@
+import { formatGiftCode, formatOrderNumber, type Gift, type Order } from '@storvify/shared';
+import type { Session } from '@supabase/supabase-js';
+import { useState, type ReactNode } from 'react';
+import { Link, useOutletContext } from 'react-router';
+import { DeliveryEditor } from '../../components/gifts/delivery-editor';
+import { GiftPrint } from '../../components/gifts/gift-print';
+import { canEditGreeting, GreetingEditor } from '../../components/gifts/greeting-editor';
+import { BookOpenIcon, CheckIcon, DownloadIcon, PencilIcon, ReceiptIcon, UserIcon } from '../../components/icons';
+import { useI18n } from '../../i18n/i18n';
+import { formatDay, formatMoment, formatMomentTime, formatTime } from '../../lib/format-day';
+import { OrderBadge, orderPrice, OrderThumb } from './orders';
+
+type Step = { title: string; text?: string; done: boolean };
+
+/** Et tidspunkt (ISO) som "2. november 2026 kl. 14.32", i dansk tid. */
+function useMoment() {
+  const { locale, t } = useI18n();
+  return (iso: string) => t('orders.moment', { date: formatMoment(iso, locale), time: formatMomentTime(iso, locale) });
+}
+
+/** Gavens vej fra køb til indløsning. Trin, der ikke er nået, er "Kommer". */
+function giftSteps(gift: Gift, email: string | undefined, method: string | null, moment: (iso: string) => string, t: ReturnType<typeof useI18n>['t'], locale: string): Step[] {
+  const paid = moment(gift.paidAt);
+  const steps: Step[] = [
+    { title: t('orders.step.paid'), text: method ? `${paid} · ${method}` : paid, done: true },
+    { title: t('orders.step.receipt'), text: email && t('orders.step.receiptTo', { email }), done: true },
+  ];
+  if (gift.delivery === 'print') {
+    steps.push({ title: t('orders.step.print'), text: t('orders.step.printText'), done: true });
+  } else if (gift.sentAt) {
+    steps.push({
+      title: t('orders.step.sent'),
+      text: t('orders.step.sentText', {
+        date: formatMoment(gift.sentAt, locale),
+        time: formatMomentTime(gift.sentAt, locale),
+        email: gift.recipientEmail ?? '',
+      }),
+      done: true,
+    });
+  } else {
+    steps.push({
+      title: t('orders.step.scheduled'),
+      text: t('orders.step.scheduledText', {
+        date: formatDay(gift.deliverOn, locale),
+        time: formatTime(gift.deliverTime, locale),
+        email: gift.recipientEmail ?? '',
+      }),
+      done: false,
+    });
+  }
+  steps.push({
+    title: t('orders.step.opened', { name: gift.recipientName }),
+    text: gift.openedAt ? moment(gift.openedAt) : undefined,
+    done: gift.openedAt !== null,
+  });
+  if (gift.status === 'expired') {
+    steps.push({ title: t('orders.step.expired'), text: formatDay(gift.expiresOn, locale), done: true });
+  } else {
+    steps.push({
+      title: t('orders.step.redeemed'),
+      text: gift.redeemedAt ? moment(gift.redeemedAt) : undefined,
+      done: gift.redeemedAt !== null,
+    });
+  }
+  return steps;
+}
+
+function Timeline({ steps }: { steps: Step[] }) {
+  const { t } = useI18n();
+  // Det første trin, der ikke er nået, er det, gaven venter på nu.
+  const now = steps.findIndex((step) => !step.done);
+  return (
+    <ol>
+      {steps.map((step, index) => {
+        const state = step.done ? 'done' : index === now ? 'now' : 'next';
+        const last = index === steps.length - 1;
+        return (
+          <li key={step.title} className={`relative grid grid-cols-[28px_minmax(0,1fr)] gap-3.5 ${last ? '' : 'pb-[22px]'}`}>
+            {!last && (
+              <span
+                aria-hidden="true"
+                className={`absolute top-8 bottom-1 left-[13px] w-0.5 rounded-sm ${step.done && steps[index + 1]?.done ? 'bg-base-content' : 'bg-base-300'}`}
+              />
+            )}
+            {state === 'done' ? (
+              <span className="flex size-7 items-center justify-center rounded-full bg-base-content text-base-100">
+                <CheckIcon className="size-4" />
+              </span>
+            ) : state === 'now' ? (
+              <span className="flex size-7 items-center justify-center rounded-full border-2 border-secondary bg-base-100">
+                <span className="size-2.5 rounded-full bg-secondary" />
+              </span>
+            ) : (
+              <span className="size-7 rounded-full border border-base-300 bg-base-100" />
+            )}
+            <div className="flex flex-col gap-0.5 pt-0.5">
+              <span className={`text-17 leading-snug font-bold ${state === 'next' ? 'sv-muted' : ''}`}>
+                <span className="sr-only">
+                  {t(state === 'done' ? 'orders.stepDone' : state === 'now' ? 'orders.stepNow' : 'orders.stepNext')}{' '}
+                </span>
+                {step.title}
+              </span>
+              {step.text && <span className="sv-muted text-15">{step.text}</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[100px_minmax(0,1fr)] gap-4 border-t border-base-300 py-3 md:grid-cols-[120px_minmax(0,1fr)]">
+      <dt className="sv-muted text-15">{label}</dt>
+      <dd className="text-base">{children}</dd>
+    </div>
+  );
+}
+
+const actionClass = 'btn btn-outline h-11 rounded-full border-base-300 px-[18px] text-15 font-bold';
+
+/** En ordre: forløbet, detaljerne og det, køberen kan gøre ved den. */
+export function OrderDetail({ order }: { order: Order }) {
+  const { locale, t } = useI18n();
+  const session = useOutletContext<Session>();
+  const moment = useMoment();
+  const [editing, setEditing] = useState<'delivery' | 'greeting' | null>(null);
+  const toggle = (form: 'delivery' | 'greeting') => setEditing((open) => (open === form ? null : form));
+  const gift = order.kind === 'gift' ? order.gift : null;
+  const number = formatOrderNumber(order.number);
+  const price = orderPrice(order, locale);
+  const method =
+    order.paymentMethod === 'card' || order.paymentMethod === 'mobilepay'
+      ? t(`orders.method.${order.paymentMethod}`)
+      : order.paymentMethod;
+  const steps = gift
+    ? giftSteps(gift, session.user.email, method, moment, t, locale)
+    : [{ title: t('orders.step.paid'), text: method ? `${moment(order.paidAt)} · ${method}` : moment(order.paidAt), done: true }];
+  const canMove = gift?.status === 'scheduled';
+  const canGreet = gift ? canEditGreeting(gift) : false;
+
+  return (
+    <article aria-labelledby="order-title" className="flex flex-col gap-8 lg:rounded-3xl lg:border lg:border-base-300 lg:p-8">
+      <div className="flex items-start gap-4 md:items-center md:gap-[18px]">
+        <span className="hidden md:flex">
+          <OrderThumb order={order} className="h-[75px] w-[120px]" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="sv-muted text-13 font-medium tracking-[0.12em] uppercase">{t(`orders.kind.${order.kind}`)}</span>
+          <h2 id="order-title" className="sv-display text-3xl leading-tight md:text-[28px]">
+            {gift ? t('gifts.to', { name: gift.recipientName }) : order.kind === 'book' && order.book.title}
+          </h2>
+          <span className="sv-muted text-15">{t('orders.number', { number })}</span>
+        </div>
+        <OrderBadge order={order} />
+      </div>
+
+      <section className="flex flex-col gap-[18px]">
+        <h3 className="text-xl font-medium">{t('orders.timeline')}</h3>
+        <Timeline steps={steps} />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="text-xl font-medium">{t('orders.details')}</h3>
+        <dl className="border-b border-base-300">
+          <Row label={t('orders.detail.number')}>{number}</Row>
+          {gift && (
+            <Row label={t('orders.detail.recipient')}>
+              {gift.recipientName}
+              {gift.recipientEmail && (
+                <>
+                  <br />
+                  {gift.recipientEmail}
+                </>
+              )}
+            </Row>
+          )}
+          {gift && <Row label={t('orders.detail.from')}>{gift.fromName}</Row>}
+          {order.kind === 'book' && <Row label={t('orders.detail.book')}>{order.book.title}</Row>}
+          <Row label={t('orders.detail.payment')}>
+            {[price, method].filter(Boolean).join(' · ')}
+            {price || method ? <br /> : null}
+            <span className="sv-muted">{t('orders.detail.paidOn', { date: formatMoment(order.paidAt, locale) })}</span>
+          </Row>
+          {gift && (
+            <Row label={t('orders.detail.code')}>
+              <span className="font-mono font-semibold tracking-[0.14em]">{formatGiftCode(gift.code)}</span>
+            </Row>
+          )}
+        </dl>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-xl font-medium">{t('orders.actions')}</h3>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {canMove && (
+            <button type="button" aria-expanded={editing === 'delivery'} onClick={() => toggle('delivery')} className={`${actionClass} ${editing === 'delivery' ? 'bg-base-200' : ''}`}>
+              <PencilIcon className="size-[18px]" />
+              {t('gifts.detail.edit')}
+            </button>
+          )}
+          {canGreet && (
+            <button type="button" aria-expanded={editing === 'greeting'} onClick={() => toggle('greeting')} className={`${actionClass} ${editing === 'greeting' ? 'bg-base-200' : ''}`}>
+              <UserIcon className="size-[18px]" />
+              {t('gifts.detail.editGreeting')}
+            </button>
+          )}
+          {gift && (
+            // Printvinduet viser kun gavebeviset (GiftPrint nedenfor); "Gem som PDF" giver PDF'en.
+            <button type="button" onClick={() => window.print()} className={actionClass}>
+              <DownloadIcon className="size-[18px]" />
+              {t('orders.pdf')}
+            </button>
+          )}
+          {/* En slettet bog kan ikke åbnes. */}
+          {order.kind === 'book' && order.book.id && (
+            <Link to={`/books/${order.book.id}`} className={actionClass}>
+              <BookOpenIcon className="size-[18px]" />
+              {t('orders.openBook')}
+            </Link>
+          )}
+          {order.receiptUrl && (
+            <a href={order.receiptUrl} target="_blank" rel="noreferrer" className={actionClass}>
+              <ReceiptIcon className="size-[18px]" />
+              {t('orders.receipt')}
+            </a>
+          )}
+        </div>
+        {editing === 'delivery' && gift && canMove && <DeliveryEditor gift={gift} onClose={() => setEditing(null)} />}
+        {editing === 'greeting' && gift && canGreet && <GreetingEditor gift={gift} onClose={() => setEditing(null)} />}
+        <p className="sv-muted text-15">
+          {canMove ? `${t('orders.editNote')} ` : canGreet ? `${t('orders.editNotePrint')} ` : ''}
+          {t('orders.help')}{' '}
+          <Link to="/contact" className="font-bold text-base-content underline underline-offset-[3px]">
+            {t('orders.contact')}
+          </Link>
+        </p>
+      </section>
+      {gift && <GiftPrint gift={gift} />}
+    </article>
+  );
+}

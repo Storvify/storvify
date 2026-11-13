@@ -41,6 +41,13 @@ export const GiftTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Ugy
 export const GiftDeliverySchema = z.enum(['email', 'print']);
 export type GiftDelivery = z.infer<typeof GiftDeliverySchema>;
 
+/** Hilsenen på gavekortet og hvem den er fra. Kan rettes efter købet. */
+export const GiftGreetingSchema = z.object({
+  fromName: z.string().trim().min(1).max(80),
+  message: z.string().trim().max(GIFT_MESSAGE_MAX).nullable(),
+});
+export type GiftGreeting = z.infer<typeof GiftGreetingSchema>;
+
 /**
  * Køberens udfyldning af gavebeviset. Datoen er den dag, mailen sendes til
  * modtageren. Modtagerens mail skal kun bruges, når gaven sendes på mail.
@@ -48,8 +55,7 @@ export type GiftDelivery = z.infer<typeof GiftDeliverySchema>;
 export const CreateGiftSchema = z
   .object({
     recipientName: z.string().trim().min(1).max(80),
-    fromName: z.string().trim().min(1).max(80),
-    message: z.string().trim().max(GIFT_MESSAGE_MAX).nullable(),
+    ...GiftGreetingSchema.shape,
     // Defaults, så app-versioner fra før levering og kopi stadig kan købe.
     delivery: GiftDeliverySchema.default('email'),
     recipientEmail: z.email().trim().toLowerCase().nullable(),
@@ -94,10 +100,10 @@ export const GiftSchema = z.object({
   status: GiftStatusSchema,
   locale: LocaleSchema,
   expiresOn: z.iso.date(),
-  // Det, Stripe opkrævede. Null, hvis beløbet ikke blev gemt.
-  paid: BookPriceSchema,
   paidAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
+  // Første gang modtageren åbnede gaven på /gift/{code}.
+  openedAt: z.iso.datetime().nullable(),
   redeemedAt: z.iso.datetime().nullable(),
 });
 export type Gift = z.infer<typeof GiftSchema>;

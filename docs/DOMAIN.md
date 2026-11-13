@@ -97,7 +97,7 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
   Kun den markerer en bog betalt.
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
   gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
-  `gift_cards.amount`). Kun læsning.
+  `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.
 - **Betalt er bogen klar** (trinnet `ready`). Oplæsningen af hele bogen
   kommer bagefter (#19).
 - **Gavemodtagere springer muren over:** en indløst gave gør modtagerens
@@ -243,6 +243,10 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   - Køberen kan flytte dato og klokkeslæt på gavens side, så længe gaven er
     planlagt (hverken sendt eller indløst); ellers svarer api'en 409. Samme
     grænser som ved køb. Er tidspunktet passeret, sendes den ved næste runde.
+  - Køberen kan skifte afsender ("Fra", og hilsenen, hvis den er sat) på en
+    mail-gave, indtil den er sendt, og på en print-gave, indtil den er
+    indløst (`PATCH /gifts/{id}/greeting`); ellers 409. En allerede printet
+    gave ændrer sig ikke, så appen beder køberen printe igen.
   - `print`: sendes aldrig og har ingen modtagermail. Køberen giver den selv.
   - Alle gaver har et A5-gavebevis med for- og bagside. "Download PDF" på
     gavens side åbner browserens printvindue, hvor det gemmes som PDF.
@@ -258,6 +262,10 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   Siden viser gaven uden login (navne og hilsen); indløsningen kræver login,
   og en ny bruger kommer tilbage til gaven efter konto og profil. Højst 10
   forkerte koder i timen pr. bruger, og pr. IP uden login.
+- **Åbnet:** `gift_cards.opened_at` sættes første gang siden for koden
+  (`/gift/{code}`) åbnes, af en uden login eller en anden end køberen. Målt
+  i api'en, ingen sporingspixel i mailen. Køberen ser det i forløbet under
+  Ordrer og gaver.
 - **Tak:** første gang en gave indløses, mailer workeren køberen, at gaven er
   indløst.
 - **Modtageren laver sin egen bog:** den indløste gave gør modtagerens næste
@@ -265,6 +273,31 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   er klar, så snart oplæsningen er valgt, uden smagsprøve og betaling.
 - **Ikke bygget:** PDF på mail, NFC-kort, og at køberen eller familien får
   adgang til modtagerens bog (role recipient i `book_access`).
+
+## Ordrer og gaver
+
+Bygget 12. nov. 2026 (#75-#79) efter designet "Ordrer og gaver - historik".
+`/orders` viser brugerens betalte køb, bøger (`orders`) og gavekort
+(`gift_cards`), nyeste først, med faner for Alle, Gavekort og Bøger. Et
+ubetalt køb (afbrudt Stripe) vises ikke. Fra lg (1024 px) og op står den
+valgte ordre i et panel ved siden af listen; ellers er `/orders/{id}` sin egen
+side. En række åbner ordren, ikke gavens side.
+Listen over givne gavekort står her, ikke på Gaver-siden. Kvitteringen lige
+efter købet (`/gifts/{id}?paid=1`) er uændret.
+
+- **Ordrenummer:** fælles sekvens (`order_number_seq`, fra 1001) for begge
+  tabeller, så et nummer aldrig findes to gange. Vises som `SV-1001`.
+- **Betalingsmetode og kvittering:** webhooken henter betalingen hos Stripe
+  og gemmer metodens type (`payment_method`, fx `card` eller `mobilepay`) og
+  Stripes kvitterings-link (`receipt_url`). Fejler opslaget, er købet stadig
+  betalt; så mangler de bare. Køb fra før #75 har ingen af dem.
+- **Forløb for et gavekort:** købt og betalt, kvittering sendt, planlagt
+  eller sendt (en print-gave er klar til print), åbnet af modtageren, og
+  indløst (eller udløbet). Første trin, der ikke er nået, er "Nu".
+- **Handlinger:** skift tidspunkt og afsender (som på gavens side), download
+  gavekortet som PDF (printvinduet, som på gavens side), download
+  kvitteringen, og for en bog: åbn bogen. En slettet bog kan ikke åbnes, men
+  købet står der stadig.
 
 ## Delte bøger
 
@@ -309,8 +342,8 @@ oprettes med den feature, der bruger dem.
 | `generation_jobs` | book_id, step, status, attempts, error |
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |
 | `book_assets` | fotos, omslag, PDF i Storage |
-| `orders` | stripe_session_id, antal bøger, beløb |
-| `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, from_name, message, deliver_on, deliver_time, sent_at, redeemed_by, redeemed_at, book_id |
+| `orders` | stripe_session_id, number, beløb, payment_method, receipt_url |
+| `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, number, payment_method, receipt_url, from_name, message, deliver_on, deliver_time, sent_at, opened_at, redeemed_by, redeemed_at, book_id |
 | `book_access` | book_id, user_id, role (creator / recipient), archived_at |
 | `subscriptions` | user_id, stripe_id, plan (monthly / yearly), status, period_end |
 

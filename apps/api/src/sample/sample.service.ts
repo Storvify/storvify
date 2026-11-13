@@ -182,17 +182,18 @@ export class SampleService {
     if (session.payment_status !== 'paid') return;
 
     const paidAt = new Date();
+    const paid = { paidAt, amount: session.amount_total, currency: session.currency, ...(await this.payment(session)) };
     await this.db.transaction(async (tx) => {
       const [order] = await tx
         .update(orders)
-        .set({ paidAt, amount: session.amount_total, currency: session.currency })
+        .set(paid)
         .where(and(eq(orders.stripeSessionId, session.id), isNull(orders.paidAt)))
         .returning({ bookId: orders.bookId });
       if (!order) {
         // Ellers et gavebevis (GiftsService.checkout). Workeren sender det på datoen.
         const [gift] = await tx
           .update(giftCards)
-          .set({ paidAt, amount: session.amount_total, currency: session.currency })
+          .set(paid)
           .where(and(eq(giftCards.stripeSessionId, session.id), isNull(giftCards.paidAt)))
           .returning({ id: giftCards.id });
         if (gift) this.logger.log(`Gift card ${gift.id} is paid`);
@@ -204,6 +205,21 @@ export class SampleService {
         .where(and(eq(books.id, order.bookId), isNull(books.paidAt)));
       this.logger.log(`Book ${order.bookId} is paid`);
     });
+  }
+
+  // Betalingsmetoden og kvitteringen til "Ordrer og gaver". Fejler opslaget,
+  // er købet stadig betalt; så mangler de bare på ordren.
+  private async payment(session: Stripe.Checkout.Session): Promise<{ paymentMethod: string | null; receiptUrl: string | null }> {
+    const id = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+    if (!id) return { paymentMethod: null, receiptUrl: null };
+    try {
+      const intent = await this.stripe.paymentIntents.retrieve(id, { expand: ['latest_charge'] });
+      const charge = typeof intent.latest_charge === 'object' ? intent.latest_charge : null;
+      return { paymentMethod: charge?.payment_method_details?.type ?? null, receiptUrl: charge?.receipt_url ?? null };
+    } catch (err) {
+      this.logger.error(`Could not fetch the payment for ${session.id}: ${String(err)}`);
+      return { paymentMethod: null, receiptUrl: null };
+    }
   }
 
   bookPrice(): Promise<BookSample['price']> {

@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { books, giftCards, profiles, type Db } from '@storvify/db';
+import { books, giftCards, orders, profiles, type Db } from '@storvify/db';
 import { giftToday } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
 import type { SampleService } from '../sample/sample.service';
+import { OrdersService } from '../orders/orders.service';
 import { GiftsService } from './gifts.service';
 
 // Reglerne for gavebeviser (docs/DOMAIN.md, "Gavekort") mod en rigtig
@@ -157,6 +158,28 @@ describe('gavebeviser', () => {
     await expect(gifts.updateDelivery(BUYER, row!.id, { deliverOn: nextWeek, deliverTime: '09:00' })).rejects.toThrow(ConflictException);
   });
 
+  it('køberen kan rette hilsenen på en print-gave, indtil den er indløst', async () => {
+    await gift({ delivery: 'print', recipientEmail: null });
+    const [row] = await db.select().from(giftCards);
+    await gifts.updateGreeting(BUYER, row!.id, { fromName: 'Sofie og Jonas', message: 'Til lykke' });
+    expect((await gifts.list(BUYER)).gifts[0]).toMatchObject({ fromName: 'Sofie og Jonas', message: 'Til lykke' });
+    await expect(gifts.updateGreeting(OTHER, row!.id, { fromName: 'X', message: null })).rejects.toThrow(NotFoundException);
+    await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
+    await expect(gifts.updateGreeting(BUYER, row!.id, { fromName: 'X', message: null })).rejects.toThrow(ConflictException);
+  });
+
+  it('en gave er åbnet, når modtageren ser den, men ikke når køberen gør', async () => {
+    await gift();
+    await gifts.preview(BUYER, 'PAIDCODE2345');
+    expect((await gifts.list(BUYER)).gifts[0]!.openedAt).toBeNull();
+    await gifts.preview(RECIPIENT, 'PAIDCODE2345');
+    const opened = (await gifts.list(BUYER)).gifts[0]!.openedAt;
+    expect(opened).not.toBeNull();
+    // Første gang tæller; senere besøg flytter ikke tidspunktet.
+    await gifts.publicPreview('1.2.3.4', 'PAIDCODE2345');
+    expect((await gifts.list(BUYER)).gifts[0]!.openedAt).toBe(opened);
+  });
+
   it('svarer på indløsningen, selvom køen til takkemailen ikke svarer', async () => {
     await gift();
     queue.add.mockReturnValue(new Promise(() => {}));
@@ -165,5 +188,42 @@ describe('gavebeviser', () => {
       new Promise((resolve) => setTimeout(() => resolve('hang'), 500)),
     ]);
     expect(result).not.toBe('hang');
+  });
+});
+
+// Ordrer og gaver (docs/DOMAIN.md) ligger her, så testene deler én Postgres i processen.
+describe('ordrer og gaver', () => {
+  it('viser kun brugerens betalte køb, bøger og gaver nyeste først, med hvert sit ordrenummer', async () => {
+    const book = await booksService.create(BUYER, { templateId: 'one-chapter' });
+    await db.insert(orders).values({
+      bookId: book.id,
+      userId: BUYER,
+      stripeSessionId: 'cs_book',
+      paidAt: new Date('2026-11-01T10:00:00Z'),
+    });
+    await gift({ paidAt: new Date('2026-11-02T10:00:00Z') });
+    // En afbrudt betaling og en andens køb vises ikke.
+    await gift({ paid: false });
+    await db.insert(giftCards).values({
+      code: 'OTHERCODE234',
+      purchaserId: OTHER,
+      stripeSessionId: 'cs_other',
+      paidAt: new Date('2026-11-03T10:00:00Z'),
+      recipientName: 'Far',
+      fromName: 'Ole',
+      locale: 'da',
+      deliverOn: '2026-12-24',
+    });
+
+    const { orders: list } = await new OrdersService(db).list(BUYER);
+
+    expect(list.map((order) => order.kind)).toEqual(['gift', 'book']);
+    expect(list[1]).toMatchObject({ kind: 'book', book: { id: book.id } });
+    // En slettet bog kan ikke åbnes, men købet står der stadig.
+    await db.update(books).set({ deletedAt: new Date() }).where(eq(books.id, book.id));
+    expect((await new OrdersService(db).list(BUYER)).orders[1]).toMatchObject({ kind: 'book', book: { id: null } });
+    const numbers = list.map((order) => order.number);
+    expect(new Set(numbers).size).toBe(2);
+    expect(Math.min(...numbers)).toBeGreaterThanOrEqual(1001);
   });
 });

@@ -12,7 +12,7 @@ import { Gifts } from './pages/gifts/gifts';
 import { Help } from './pages/support/help';
 import { Library } from './pages/library/library';
 import { Login } from './pages/auth/login';
-import { Orders } from './pages/account/orders';
+import { Orders } from './pages/orders/orders';
 import { PlaceholderPage } from './pages/placeholder-page';
 import { RequireProfile } from './layout/require-profile';
 import { ResetPassword } from './pages/auth/reset-password';
@@ -75,6 +75,7 @@ const routes: RouteObject[] = [
               { path: '/contact', element: <Contact /> },
               { path: '/feedback', element: <Feedback /> },
               { path: '/orders', element: <Orders /> },
+              { path: '/orders/:id', element: <Orders /> },
               { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
               { path: '/settings', element: <Settings /> },
               { path: '/settings/account', element: <SettingsDetail section="account" /> },
