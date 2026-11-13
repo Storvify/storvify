@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useState, type ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { DeliveryEditor } from '../../components/gifts/delivery-editor';
+import { GiftPrint } from '../../components/gifts/gift-print';
 import { canEditGreeting, GreetingEditor } from '../../components/gifts/greeting-editor';
 import { BookOpenIcon, CheckIcon, DownloadIcon, PencilIcon, ReceiptIcon, UserIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
@@ -206,12 +207,14 @@ export function OrderDetail({ order }: { order: Order }) {
             </button>
           )}
           {gift && (
-            <Link to={`/gifts/${gift.id}/print`} className={actionClass}>
+            // Printvinduet viser kun gavebeviset (GiftPrint nedenfor); "Gem som PDF" giver PDF'en.
+            <button type="button" onClick={() => window.print()} className={actionClass}>
               <DownloadIcon className="size-[18px]" />
               {t('orders.pdf')}
-            </Link>
+            </button>
           )}
-          {order.kind === 'book' && (
+          {/* En slettet bog kan ikke åbnes. */}
+          {order.kind === 'book' && order.book.id && (
             <Link to={`/books/${order.book.id}`} className={actionClass}>
               <BookOpenIcon className="size-[18px]" />
               {t('orders.openBook')}
@@ -234,6 +237,7 @@ export function OrderDetail({ order }: { order: Order }) {
           </Link>
         </p>
       </section>
+      {gift && <GiftPrint gift={gift} />}
     </article>
   );
 }
