@@ -140,11 +140,11 @@ export const content = {
       writeA: 'Nej. Du fortæller med stemmen, og Storvify skriver bogen ud fra det, du siger.',
       giftQ: 'Hvordan virker gavebeviset?',
       giftSteps: [
-        'Du vælger beløb, skriver modtagerens navn og en hilsen, hvis du vil, og vælger, om gaven skal sendes nu eller på en bestemt dato.',
-        'Du betaler med kort, Apple Pay eller MobilePay. Du behøver ingen konto.',
-        'Modtageren får en mail eller sms med et link til gavekortet. Vil du hellere give det i hånden, kan du hente det som PDF eller billede med en QR-kode.',
-        'Modtageren åbner linket, ser din hilsen og indløser gavekortet ved at logge ind eller oprette sig. Der er ingen kode at taste.',
-        'Beløbet ligger på modtagerens konto og trækkes automatisk ved køb. Det kan bruges over flere køb.',
+        'Du skriver modtagerens navn og vælger, om gavebeviset skal sendes på mail på en bestemt dag, eller om du vil printe det og give det i hånden.',
+        'Du logger ind eller opretter en konto og betaler med kort. Der er én pris for en bog med lydbog.',
+        'Vælger du mail, får modtageren gavebeviset på den dag og det klokkeslæt, du har valgt. Vælger du print, får du en PDF med en QR-kode og en kode.',
+        'Modtageren åbner linket, scanner QR-koden eller skriver koden på storvify.com/indlos og logger ind eller opretter en konto.',
+        'Gaven betaler modtagerens bog. De fortæller i deres eget tempo, og du får en mail, når gaven er indløst.',
       ],
       appQ: 'Kan jeg bruge Storvify uden appen?',
       appA: 'Ja. Du kan bruge Storvify uden at hente appen.',
@@ -167,8 +167,9 @@ export const content = {
         toName: 'Mor',
         from: 'Fra',
         fromName: 'Sofie',
-        line: 'En bog om dit liv, fortalt med din egen stemme',
-        code: 'Kode',
+        // Sloganet på kortet, delt som i appen (gifts.card.slogan1 og slogan2).
+        slogan1: 'Din historie fortjener',
+        slogan2: 'at leve videre.',
       },
       how: {
         eyebrow: 'Sådan foregår det',
@@ -176,7 +177,7 @@ export const content = {
         steps: [
           {
             title: 'Du køber gavebeviset',
-            body: 'Du betaler og får gavebeviset med det samme. [Levering: PDF til print, mail på en valgt dato eller begge dele.]',
+            body: 'Du betaler og får gavebeviset med det samme. Vi kan sende det på mail til modtageren på en dag, du vælger, eller du kan printe det som PDF og give det i hånden.',
           },
           {
             title: 'De fortæller i deres eget tempo',
@@ -219,8 +220,9 @@ export const content = {
           'En lydbog, der kan læses op med deres egen stemme',
           'Optagelser og tekst, der opbevares i EU',
         ],
-        priceNote: '[Hvad prisen dækker, og om der er mere end én pris.]',
-        delivery: '[Levering: PDF, mail på en valgt dato eller begge dele.]',
+        priceNote: `Gavebeviset koster ${giftPrice.amount} kr. og gælder til én bog med lydbog.`,
+        delivery:
+          'Du vælger mail eller print. På mail sender vi gavebeviset til modtageren på den dag og det klokkeslæt, du vælger, op til et år frem. Til print får du en PDF med en QR-kode og en kode.',
       },
       faq: {
         eyebrow: 'Spørgsmål',
@@ -234,11 +236,11 @@ export const content = {
             q: 'Skal de have en konto?',
             a: 'Ja, de opretter en gratis konto, når de bruger koden. Det tager et par minutter.',
           },
-          { q: 'Hvor længe gælder gavebeviset?', a: '[Gyldighed afklares.]' },
+          { q: 'Hvor længe gælder gavebeviset?', a: 'Det gælder i 3 år fra den dag, du køber det.' },
           { q: 'Hvad hvis gaven ikke bliver brugt?', a: '[Fortrydelse og refusion afklares.]' },
           {
             q: 'Kan jeg selv se eller høre bogen bagefter?',
-            a: '[Giverens adgang til bogen afklares.]',
+            a: 'Ikke automatisk. Bogen tilhører den, der fortæller, og de bestemmer selv, hvem de vil dele den med. Du får en mail, når gaven er indløst.',
           },
         ],
       },
@@ -409,11 +411,11 @@ export const content = {
         'No. You tell your story with your voice, and Storvify writes the book from what you say.',
       giftQ: 'How does the gift card work?',
       giftSteps: [
-        "You choose an amount, write the recipient's name and a greeting if you like, and choose whether the gift is sent now or on a specific date.",
-        "You pay by card, Apple Pay or MobilePay. You don't need an account.",
-        "The recipient gets an email or text with a link to the gift card. If you'd rather hand it over in person, you can download it as a PDF or image with a QR code.",
-        'The recipient opens the link, sees your greeting and redeems the gift card by logging in or signing up. There is no code to type.',
-        "The amount is added to the recipient's account and used automatically at checkout. It can be spread over several purchases.",
+        "You write the recipient's name and choose whether the gift card is emailed on a specific day, or whether you print it and hand it over yourself.",
+        'You log in or create an account and pay by card. There is one price for a book with an audiobook.',
+        'If you choose email, the recipient gets the gift card on the day and time you picked. If you choose print, you get a PDF with a QR code and a code.',
+        'The recipient opens the link, scans the QR code or enters the code at storvify.com/redeem, and logs in or creates an account.',
+        "The gift pays for the recipient's book. They tell their story at their own pace, and you get an email when the gift is redeemed.",
       ],
       appQ: 'Can I use Storvify without the app?',
       appA: 'Yes. You can use Storvify without downloading the app.',
@@ -435,8 +437,8 @@ export const content = {
         toName: 'Mum',
         from: 'From',
         fromName: 'Sophie',
-        line: 'A book about your life, told in your own voice',
-        code: 'Code',
+        slogan1: 'Your story deserves',
+        slogan2: 'to live on.',
       },
       how: {
         eyebrow: 'How it works',
@@ -444,7 +446,7 @@ export const content = {
         steps: [
           {
             title: 'You buy the gift card',
-            body: 'You pay and get the gift card right away. [Delivery: PDF to print, email on a chosen date or both.]',
+            body: 'You pay and get the gift card right away. We can email it to the recipient on a day you choose, or you can print it as a PDF and hand it over yourself.',
           },
           {
             title: 'They tell their story at their own pace',
@@ -487,8 +489,9 @@ export const content = {
           'An audiobook that can be read aloud in their own voice',
           'Recordings and text stored in the EU',
         ],
-        priceNote: '[What the price covers, and whether there is more than one price.]',
-        delivery: '[Delivery: PDF, email on a chosen date or both.]',
+        priceNote: `The gift card costs DKK ${giftPrice.amount} and covers one book with an audiobook.`,
+        delivery:
+          'You choose email or print. By email, we send the gift card to the recipient on the day and time you choose, up to a year ahead. For print, you get a PDF with a QR code and a code.',
       },
       faq: {
         eyebrow: 'Questions',
@@ -502,11 +505,11 @@ export const content = {
             q: 'Do they need an account?',
             a: 'Yes, they create a free account when they use the code. It takes a couple of minutes.',
           },
-          { q: 'How long is the gift card valid?', a: '[Validity to be decided.]' },
+          { q: 'How long is the gift card valid?', a: 'It is valid for 3 years from the day you buy it.' },
           { q: 'What if the gift is never used?', a: '[Cancellation and refunds to be decided.]' },
           {
             q: 'Can I see or hear the book afterwards?',
-            a: "[The giver's access to the book to be decided.]",
+            a: 'Not automatically. The book belongs to the person telling it, and they decide who to share it with. You get an email when the gift is redeemed.',
           },
         ],
       },

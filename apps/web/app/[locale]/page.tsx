@@ -13,6 +13,7 @@ import {
 import { MobileNav } from '@/components/mobile-nav';
 import { PhonePlayer } from '@/components/phone-player';
 import { SiteFooterBar } from '@/components/site-footer';
+import { StickyBar } from '@/components/sticky-bar';
 import { WaveEdge } from '@/components/wave-edge';
 import { appUrl, siteUrls } from '@/lib/app-url';
 import { content, giftSlug } from '@/lib/content';
@@ -65,23 +66,17 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   ];
 
   return (
-    <div className="overflow-hidden text-lg leading-relaxed">
-      {/* Hero i sidens creme med mailens logo. Nav-knapperne er tegnet til mørk baggrund, så
-          primary og primary-content byttes om i toplinjen i stedet for at ændre dem. */}
-      <header className="relative overflow-hidden bg-base-100 pb-6 text-base-content sm:pb-10">
+    <div className="overflow-x-clip text-lg leading-relaxed">
+      {/* Toplinjen sidder fast, gemmer sig når man ruller ned, og kommer igen når
+          man ruller op (StickyBar). Nav-knapperne er tegnet til mørk
+          baggrund, så primary og primary-content byttes om her i stedet for at
+          ændre dem. */}
+      <StickyBar className="bg-base-100 text-base-content [--color-primary:#fcf6ea] [--color-primary-content:#45062a]">
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-40 -right-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(255,102,94,0.16),transparent_65%)] max-sm:opacity-40"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-40 -left-60 size-[560px] rounded-full bg-[radial-gradient(circle,rgba(24,216,182,0.10),transparent_65%)]"
-        />
-        <div
-          className={`${container} relative z-30 flex flex-wrap items-center justify-between gap-4 py-6 [--color-primary:#fcf6ea] [--color-primary-content:#45062a]`}
+          className={`${container} relative flex flex-wrap items-center justify-between gap-4 py-3 sm:py-4`}
         >
           <a href="#top" aria-label={t.home}>
-            <Image src={logo} alt="" priority className="h-9 w-auto sm:h-10" />
+            <Image src={logo} alt="" priority className="h-7 w-auto sm:h-10" />
           </a>
           <nav
             aria-label={t.nav.label}
@@ -100,13 +95,26 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             />
             <MobileNav
               links={navLinks}
+              cta={{ href: signupHref, label: t.hero.cta }}
               openLabel={t.nav.open}
               closeLabel={t.nav.close}
+              socialLabel={t.footer.socialLabel}
               className={container}
             />
           </nav>
         </div>
+      </StickyBar>
 
+      {/* Hero i sidens creme med mailens logo. */}
+      <header className="relative overflow-hidden bg-base-100 pb-6 text-base-content sm:pb-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-40 -right-40 size-[640px] rounded-full bg-[radial-gradient(circle,rgba(255,102,94,0.16),transparent_65%)] max-sm:opacity-40"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-40 -left-60 size-[560px] rounded-full bg-[radial-gradient(circle,rgba(24,216,182,0.10),transparent_65%)]"
+        />
         <div
           id="top"
           className={`${container} relative flex flex-wrap items-center gap-12 pt-10 pb-6 sm:pt-18 lg:flex-nowrap`}

@@ -67,8 +67,11 @@ export async function giftOgImage({ params }: { params: Promise<{ locale: string
             <span style={{ fontSize: 24, color: PINK, marginBottom: 12 }}>
               {card.to} {card.toName}
             </span>
-            <span style={{ fontSize: 52, fontWeight: 700, lineHeight: 1.1, letterSpacing: -1.5 }}>
-              {card.line}
+            <span style={{ fontSize: 58, lineHeight: 1.06, letterSpacing: -1.7 }}>
+              {card.slogan1}
+            </span>
+            <span style={{ fontSize: 58, lineHeight: 1.06, letterSpacing: -1.7, color: '#FF8A80' }}>
+              {card.slogan2}
             </span>
           </div>
           <span style={{ fontSize: 22, opacity: 0.8 }}>

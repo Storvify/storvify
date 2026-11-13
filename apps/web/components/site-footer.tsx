@@ -1,16 +1,7 @@
 import { CONTACT_EMAIL, legalSlugs, type Locale } from '@storvify/shared';
-import { BlueskyIcon, InstagramIcon, LinkedInIcon, ThreadsIcon, XIcon } from '@/components/icons';
+import { socials } from '@/components/socials';
 import { siteUrls } from '@/lib/app-url';
 import { content } from '@/lib/content';
-
-// Platformnavnene er egennavne og oversættes ikke.
-const socials = [
-  { name: 'Instagram', href: 'https://www.instagram.com/storvify', Icon: InstagramIcon },
-  { name: 'Bluesky', href: 'https://bsky.app/profile/storvify.bsky.social', Icon: BlueskyIcon },
-  { name: 'X', href: 'https://x.com/storvify', Icon: XIcon },
-  { name: 'Threads', href: 'https://www.threads.com/@storvify', Icon: ThreadsIcon },
-  { name: 'LinkedIn', href: 'https://www.linkedin.com/company/storvify', Icon: LinkedInIcon },
-];
 
 const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
 const link = 'link-hover inline-flex min-h-11 items-center';
