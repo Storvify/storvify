@@ -1,9 +1,9 @@
 import { SUPPORT_EMAIL } from '@storvify/shared';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Link, useRouteError } from 'react-router';
-import logo from '../assets/logo.png';
 import { InfoIcon, OfflineIcon, RetryIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
+import { LOGO } from '../lib/brand';
 
 function subscribe(onChange: () => void) {
   window.addEventListener('online', onChange);
@@ -88,7 +88,7 @@ export function RouteError({ inLayout = false }: { inLayout?: boolean }) {
   return (
     <div className="flex min-h-dvh flex-col px-4 py-6 sm:px-8">
       <a href="/" aria-label="Storvify">
-        <img src={logo} alt="Storvify" className="block h-7 sm:h-9" />
+        <img src={LOGO} alt="Storvify" className="block h-7 sm:h-9" />
       </a>
       <main className="flex flex-1 items-center py-10">{content}</main>
     </div>

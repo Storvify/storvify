@@ -22,6 +22,7 @@ for koden i dag. Det, der står under **Plan**, er et udkast og ikke besluttet.
 login / opret konto
   → /welcome            navn, fødselsdag og vilkår (kun første gang, påkrævet)
   → /books/create       opsætning: bogtype
+  → /books/create/topics?type=   emnerne (kun bogtyper med emnekatalog)
   → /books/:id/story    storyflowet: "Overblik"
   → /books/:id/interview     interviewet i fuld skærm
        ?guide=1-3       mini-guiden som modal oven på (første gang, eller via ?-knappen)
@@ -37,9 +38,12 @@ login / opret konto
   `/welcome`, uanset hvilken adresse der åbnes.
 - **Opsætningen** er i fuld skærm uden header (designet "Storvify -
   Start/StoryFlow"). Den viser ikke trin og fremskridt, kun en tilbagepil til
-  overblikket, eller til bogtypen på emnetrinnet. Pilen vises kun, når brugeren har bøger. Trin og fremskridt hører til interviewet.
+  overblikket, som kun vises, når brugeren har bøger. På emnetrinnet står
+  "Tilbage" til bogtypen til venstre for "Begynd din historie" på tablet og
+  desktop; på mobil går pilen øverst til bogtypen i stedet. Knappen på bogtypen hedder "Begynd din
+  historie", når bogen oprettes med det samme (bogtyper uden emnetrin). Trin og fremskridt hører til interviewet.
   Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
-  udgangspunktet, og samtykket til stemmekloning gives midt i interviewet (se
+  udgangspunktet, og samtykket til stemmekloning spørges om før mini-guiden (se
   **Samtykke** under Plan).
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
 - **Ingen tom start.** Har brugeren ingen bøger, sender overblikket (`/`)
@@ -71,37 +75,42 @@ login / opret konto
   "Læs" åbner kapitlet på `/books/:id/review/:nr` med forrige og næste
   kapitel. Hvilke kapitler der er læst, gemmes i browseren på enheden.
   "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
-  `locked_at` på alle kapitler), og bogen går til trinnet `voice`. Rejsen på
+  `locked_at` på alle kapitler), og bogen går til trinnet `sample`. Rejsen på
   storyflowet viser knappen "Læs bogen" ved gennemlæsningen. "Bed om en
   ændring" nederst på kapitlet åbner et felt, hvor brugeren fortæller eller
   skriver sit ønske (#17, `docs/BOOK_PIPELINE.md`). Mens AI'en arbejder, står
   "Vi skriver kapitlet om", og siden spørger igen hvert 3. sekund. Forslaget
   vises i teksten med de ændrede afsnit markeret, og "Behold ændringen" eller
   "Fortryd" afgør det. "Godkend bogen" er slået fra, mens et ønske er åbent.
-- **`/books/:id/voice`** er trinnet `voice` (designet "Skal bogen læses op
-  med din stemme?", D5). Storyflowet har knappen "Begynd oplæsning" fast i
-  bunden, ligesom under interviewet. Siden har et mørkt kort med en stemmebølge,
-  tre punkter om stemmen og fluebenet for samtykke 2, som aldrig er sat på
-  forhånd. "Begynd oplæsning" og "Ikke nu, kun tekst" har samme størrelse.
-  Ja fører til en optagelse, hvor brugeren læser ca. 150 ord fra bogens
-  begyndelse op, mindst 30 sekunder. `POST /books/:id/voice/sample` gemmer
-  samtykket (tidspunkt og `VOICE_CONSENT_VERSION`) i `voices` og prøven i
-  bucket'en `voice-samples`, og `books.read_aloud` bliver `voice`. Kun tekst
-  (`POST /books/:id/voice/text`) sætter `read_aloud` til `text`. Begge går
-  videre til smagsprøven. Samtykketeksten er et udkast, som en jurist skal
-  læse, og "Hør et eksempel" mangler en demo-lydfil.
 - **`/books/:id/sample`** er trinnet `sample` (designet "Smagsprøve og
   betaling" i Kundedashboard): omslaget og en afspiller, der læser
-  begyndelsen af kapitel 1 op (ca. 45 sekunder, `teaserText`), med teksten
-  ved siden af, hvor det ord, der siges, fremhæves. Brugeren skifter mellem
-  "Din stemme" (kun med en stemmeprøve) og Storvifys stemmer Ida og Mads.
-  Lyden laves først, når en stemme vælges (`POST
-  /books/:id/sample/voices/:voice`), og siden viser "Vi gør oplæsningen
-  klar …" imens. Under teksten står betalingsmuren: "Få hele bogen" med
-  prisen fra Stripe og "Køb bogen", som sender til Stripe Checkout (`POST
-  /books/:id/sample/checkout`). Tilbage fra Stripe (`?paid=1`) venter siden
-  på webhooken og viser "Åbn bogen", når bogen er betalt. Regler i
-  `docs/DOMAIN.md` ("Smagsprøve og betaling").
+  begyndelsen af kapitel 1 op (ca. 35 sekunder, `teaserText`, samme tekst som vises), med teksten
+  ved siden af, hvor det ord, der siges, fremhæves. Lyden laves først, når en
+  stemme vælges (`POST /books/:id/sample/voices/:voice`), og siden viser "Vi
+  gør oplæsningen klar …" imens. Under teksten står købsboksen: "Få hele
+  bogen" med prisen fra Stripe, stemmevalget og "Køb bogen".
+  - **Stemmevalget** ("Hvem skal læse bogen op?") står i boksen: Ida, Mads og
+    "Din stemme". Afspilleren spiller den valgte. Valget gemmes først ved
+    købet: `POST /books/:id/voice/own` (egen stemme, kræver en prøve) eller
+    `POST /books/:id/voice/text` (Ida eller Mads), og derefter `POST
+    /books/:id/sample/checkout` til Stripe Checkout. Begge valg kan kun
+    laves i trinnet `sample`.
+  - **"Din stemme" uden en prøve** viser i boksen (efter `GET
+    /books/:id/voice`): klippes prøven ud lige nu (`extracting`), venter
+    boksen på den; ellers tilbuddet med tre punkter og fluebenet for samtykke
+    2, som aldrig er sat på forhånd, og som ikke vises, hvis samtykket findes.
+    "Gør min stemme klar" kalder `POST /books/:id/voice/consent`, der gemmer
+    samtykket og klipper prøven ud, hvis der er mindst 30 sekunders lyd
+    tilbage fra interviewet. Er der for lidt, skifter boksen til den guidede
+    optagelse: ca. 150 ord fra bogens begyndelse, mindst 30 sekunder, gemt
+    med `POST /books/:id/voice/sample` i bucket'en `voice-samples`. Indtil
+    prøven er klar, kan der ikke købes med egen stemme, men brugeren kan
+    altid skifte til Ida eller Mads.
+  - **En gavebog** er betalt på forhånd. Boksen viser stemmevalget uden pris,
+    og "Åbn bogen" gemmer valget, så bogen er klar.
+  - Tilbage fra Stripe (`?paid=1`) venter siden på webhooken og viser "Åbn
+    bogen", når bogen er betalt. Regler i `docs/DOMAIN.md` ("Smagsprøve og
+    betaling"). Samtykketeksten er et udkast, som en jurist skal læse.
 - **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
   omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås, når bogen er
   betalt. Afspilleren, "Giv bogen som gave" og "Del videre med familien" fra
@@ -177,16 +186,24 @@ login / opret konto
   hører til den formulering af spørgsmålet, der står, og skifter med "Et andet
   spørgsmål". Har emnet allerede svar, står en bjælke over optageknappen med
   samme ring som i "Dine svar" og hvor meget der er fortalt mod det vejledende
-  mål (`TOPIC_ENOUGH_MINUTES`). Et tryk løfter det fortalte op i et ark fra
+  mål (`topicEnoughMinutes`: bogens minutter delt på emnerne). Et tryk løfter det fortalte op i et ark fra
   bunden. Arket kan kun læses og linker til emnet i "Dine svar", så svarene
   kun rettes ét sted. Et emne uden svar viser ingen bjælke.
 
 ### Hvornår bogen oprettes
 
-Bogen oprettes, når første trin (bogtype) er klaret, ikke når flowet åbnes.
-Ellers ville hvert klik på "Ny bog" efterlade en tom bog. Derefter står bogens
-id og trinnet i URL'en, så flowet kan genoptages fra overblikket ("Fortsæt
-hvor du slap").
+Bogen oprettes først, når hele opsætningen er klaret: ved "Begynd din
+historie" på emnetrinnet, eller ved bogtypen, når den ikke har et emnetrin
+(Eftermæle og Fortæl frit). Indtil da findes bogen ikke, og biblioteket viser
+den ikke, så "Ny bog" efterlader aldrig en halv bog. Den valgte bogtype står i
+adressen (`/books/create/topics?type=life-story`), og emnekataloget hentes
+uden en bog (`GET /books/templates/:type/topics`). En opsætning, man forlader,
+kan ikke genoptages; man starter forfra. `POST /books` får bogtypen og emnerne
+på én gang og gemmer begge trin som klaret (besluttet 14. nov. 2026).
+
+Bøger, som en ældre app oprettede efter bogtypen, står stadig på emnetrinnet
+og gør opsætningen færdig på `/books/:id/setup/:step`, som overblikkets
+"Fortsæt hvor du slap" åbner. `POST /books` uden emner virker derfor stadig.
 
 Bogtypen vælges i en liste (`BookTemplateIdSchema` i `@storvify/shared`),
 delt efter metode (`storyMethod`): "Vi stiller spørgsmålene" og "Du fortæller,
@@ -229,8 +246,8 @@ lave bogen?":
 - **Jeg vælger selv** (`custom`): kataloget med flueben, hvert emne med sit
   hovedspørgsmål, samlet under livsfasen (`group` i kataloget: opvæksten,
   voksenlivet, på tværs af livet). Det valgte står i "Din bog" ved siden af
-  (desktop) eller over knappen (mobil). Ét kapitel tillader 3-8 emner,
-  Livshistorie 3 til hele kataloget.
+  (desktop) eller over knappen (mobil). Ét kapitel tillader 5-8 emner,
+  Livshistorie 8 til hele kataloget (14).
 
 De to måder vælges med en kontakt i to dele, så valget ikke ligner emnerne.
 
@@ -309,7 +326,8 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | --- | --- |
 | `GET /me`, `PATCH /me` | Læser og gemmer navn og fødselsdag |
 | `GET /books`, `GET /books/:id` | Kun bøger med adgang i `book_access` |
-| `POST /books` | Opretter bogen med første trin klaret |
+| `POST /books` | Opretter bogen, når opsætningen er færdig, med bogtypen og emnerne klaret. Uden emner står bogen på emnetrinnet (ældre apps) |
+| `GET /books/templates/:type/topics` | Emnekataloget for en bogtype, før bogen findes. 404 når bogtypen ikke har et |
 | `GET /books/:id/setup` | Svarene fra de klarede trin |
 | `GET /books/:id/story` | Bogens emner med hovedspørgsmål, ledetråde, status og antal svar |
 | `GET /books/:id/topics` | Emnekataloget med valgte, foreslåede og besvarede emner |
@@ -360,13 +378,13 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Disposition | `outline_review` | 5 % | Vores | |
 | Bogen bliver til | `writing` | 15 % | Vores | Kapitler skrevet |
 | Gennemlæsning | `text_review` | 15 % | Din | |
-| Din stemme | `voice_setup` | 10 % | Din | |
-| Smagsprøve og betaling | `awaiting_payment` | 0 % (bogen er lavet, men låst) | Din | |
+| Smagsprøve, stemme og betaling | `awaiting_payment` | 10 % | Din | |
 | Klar | `ready` | = 100 % | | |
 
-- **Stemmen og smagsprøven er to trin.** `STAGES` har `voice` (10 %) og
-  `sample` (0 %), begge din tur. Oplæsningen af hele bogen sker efter
-  betalingen og har intet trin endnu (10. nov. 2026).
+- **Stemmen vælges på smagsprøven.** Trinnet `voice` er udgået (14. nov.
+  2026); `sample` (10 %, din tur) har overtaget dets vægt. Bogen er klar,
+  når den er betalt, og stemmen er valgt. Oplæsningen af hele bogen sker
+  efter betalingen og har intet trin endnu.
 - **Mini-guide i stedet for smagsprøve.** Guiden er bygget (se **Forløb**).
   Smagsprøven fra `docs/DOMAIN.md` er ikke en del af flowet nu. Hvordan og om
   den kommer tilbage, er ikke afklaret.
@@ -388,7 +406,7 @@ og regler for UI'et ligger på Notion-siden "Samtykke".
 | --- | --- | --- |
 | Krav | Ja. Uden det kommer man ikke forbi `/welcome` | Nej, frivilligt |
 | Dækker | Vi optager, skriver ned og bruger det, brugeren fortæller, også følsomme oplysninger, med hjælp fra ElevenLabs og Anthropic | En kopi af stemmen, så bogen kan læses op med den |
-| Hvornår | På `/welcome`, én gang pr. konto | Midt i interviewet, ellers på "Din stemme" |
+| Hvornår | På `/welcome`, én gang pr. konto | Før mini-guiden, ellers i købsboksen på smagsprøven |
 | Trækkes tilbage | Ved at slette kontoen | Under indstillinger. Stemmeprøven slettes straks |
 
 Det kræver ikke samtykke at tale. Mikrofonen kræver kun browserens egen
@@ -402,20 +420,21 @@ Skærmene i rækkefølge:
    vilkårene eller i fluebenet for dem. "Læs mere" folder kort ud, hvad vi gør
    med fortællingen. Gavemodtagere kommer gennem samme skærm, når de aktiverer
    gavekortet, så det er fortælleren selv, der siger ja.
-3. **Opsætning og mini-guide.** Ingen samtykker. Browseren spørger om
-   mikrofonen første gang, brugeren trykker optag.
+3. **Opsætning og mini-guide.** Før mini-guiden spørges om samtykke 2:
+   "Skal bogen læses op med din stemme?", med værdien og to lige tydelige
+   knapper: "Ja, brug min stemme" og "Nej tak". Ja gemmes på kontoen. Nej gemmes ikke, men
+   huskes pr. bog på enheden, så spørgsmålet ikke kommer igen. Browseren
+   spørger om mikrofonen første gang, brugeren trykker optag.
 4. **Interviewet.** Optageknappen er det primære, "Skriv i stedet" er der
    altid. Der er intet tidspunkt, hvor man kun kan det ene.
-5. **"Skal bogen læses op med din stemme?"** Et kort midt i interviewet, når
-   der er nok god lyd til en stemmeprøve, og inden for 7 dage, mens den rå lyd
-   findes. Værdien, "Hør et eksempel" (en demo, ikke brugerens egen stemme) og
-   to lige tydelige knapper: "Ja, brug min stemme" og "Nej tak". Har brugeren
-   kun skrevet, vises kortet ikke her.
-6. **Din stemme** (`voice_setup`, efter gennemlæsningen). Sagde brugeren ja,
-   hører de en testsætning og godkender stemmen, eller laver den guidede
-   optagelse, hvis de ikke kan lide den. Sagde de nej eller har kun skrevet,
-   vises tilbuddet én gang til, og et ja fører til den guidede optagelse. Et nej
-   her er endeligt.
+5. *Udgår.* Kortet midt i interviewet er erstattet af spørgsmålet på skærm 3.
+6. **Købsboksen på smagsprøven** (efter gennemlæsningen). Brugeren vælger
+   stemmen: Ida, Mads eller "Din stemme". Er der en prøve, kan egen stemme
+   høres og vælges med det samme. Ellers viser boksen tilbuddet og fluebenet
+   for samtykke 2, og et ja klipper prøven ud af interviewet eller fører til
+   den guidede optagelse i boksen. Nej er at vælge Ida eller Mads, og brugeren
+   kan skifte frem og tilbage, til bogen er købt. At høre en testsætning og
+   godkende stemmen er ikke bygget endnu.
 7. **Bogen bliver læst op** (`voicing`). Vores tur, intet at acceptere.
 8. **Indstillinger.** Begge samtykker med dato. Stemmen kan slås fra, og det
    sletter prøven. Samtykke 1 trækkes tilbage ved at slette kontoen, og teksten
@@ -430,14 +449,14 @@ overbeviser med værdi, aldrig med pres. Det må UI'et ikke:
 - gøre nej-knappen svagere end ja-knappen
 - give dårlig samvittighed ("Er du sikker på, at dine børnebørn aldrig skal
   høre din stemme?")
-- spørge om stemmen andre steder end på skærm 5 og 6
+- spørge om stemmen andre steder end på skærm 3 og 6
 - gøre noget sværere for dem, der siger nej
 
 Åbent:
 
 - Samtykket på kontoen holder kun, så længe den, der har kontoen, også
   fortæller. Mindebog og kærlighedshistorie skal se på det igen.
-- En jurist skal læse teksterne til skærm 2 og 5, før de bygges.
+- En jurist skal læse teksterne til skærm 2 og 3, før de bygges.
 
 ## Fortæl frit
 
@@ -460,12 +479,18 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
   Api'en afviser et emne på en fri bog og kræver et på en guidet.
 - **`GET /books/:id/memories`** giver minderne, samlet taletid og minimum.
 - **Minimum** er 45 minutter for alle (`FREE_TALK_MINIMUM_MINUTES`), fra
-  regnestykket for 10 sider. Taletiden måles i ord (130 ord/min,
+  regnestykket for 10 sider (`bookMinutes`, 4,5 minutter pr. side). Taletiden måles i ord (130 ord/min,
   `memoryMinutes`), så pauser ikke tæller. Indtil lyden er transskriberet,
   tæller dens længde. Når minimum er nået, står der, at der er nok til bogen.
   `POST /books/:id/write` afviser en fri bog under minimum (409). Over
   minimum svarer den 501, fordi skrivningen af en fri bog (AI'en finder
   kapitlerne i minderne) ikke er bygget endnu.
+- **Luk hullerne (#60).** Når minimum er nået, viser siden "Vil du fortælle
+  lidt mere?" med op til fem korte spørgsmål om det, der er nævnt uden en
+  historie (`GET /books/:id/gaps`, `docs/BOOK_PIPELINE.md`, 1b). "Fortæl om
+  det" sætter spørgsmålet over optageknappen, og det næste minde besvarer
+  det. "Spring over" fjerner det. "Gør klar til bogen" kan trykkes hele
+  tiden.
 - **Bogkortet** viser ikke kapitler for en bog uden kapitler, kun hvornår den
   sidst var i gang.
 - **Fremskridt:** `memories` vejer det samme som interviewet (45 %), og
@@ -487,9 +512,6 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
   en ting og fortæller om det. Billedet kan komme med i bogen.
 - **Blide påmindelser.** Valgfri ugentlig påmindelse med ét spørgsmål fra
   listen i Notion ("Hvilke begivenheder står tydeligst for dig?").
-- **Luk hullerne.** Når minimum er nået, stiller AI'en 3-5 korte spørgsmål om
-  det, der mangler, før bogen skrives. Så bliver fri tale aldrig et interview,
-  men bogen hænger sammen.
 - **Bind efter bind.** Man stopper ikke med at fortælle, når bogen er skrevet.
   Nye minder samles til næste bind, fx én bog om året. Passer til et
   abonnement.

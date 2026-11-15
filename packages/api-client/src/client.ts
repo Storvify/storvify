@@ -18,6 +18,7 @@ import {
   BookChaptersSchema,
   ChapterRequestSchema,
   BookFactsSchema,
+  BookGapsSchema,
   BookMemoriesSchema,
   BookOutlineSchema,
   BookSchema,
@@ -48,10 +49,13 @@ import {
   type CreateChapterRequest,
   type SaveAudioRequest,
   type BookFacts,
+  type BookGaps,
+  type UpdateGapQuestion,
   type BookMemories,
   type BookOutline,
   type BookSetup,
   type BookStory,
+  type BookTemplateId,
   type BookTopics,
   type UpdateTopics,
   type BookVoice,
@@ -91,6 +95,7 @@ import {
   type SaveAudioAnswer,
   type SaveSetupStep,
   type SaveTextAnswer,
+  type SaveVoiceConsent,
   type SaveVoiceSample,
   type UpdateFact,
   type TranslateMissingResult,
@@ -228,6 +233,10 @@ export function createApiClient(options: ApiClientOptions) {
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       story: (id: string, locale: Locale): Promise<BookStory> =>
         request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
+      // Emnekataloget for en bogtype, før bogen er oprettet. 404 når bogtypen
+      // ikke har et katalog.
+      templateTopics: (templateId: BookTemplateId, locale: Locale): Promise<BookTopics> =>
+        request(BookTopicsSchema, `/books/templates/${templateId}/topics?locale=${locale}`),
       // Emnekataloget til opsætningen og "Ret emner".
       topics: (id: string, locale: Locale): Promise<BookTopics> =>
         request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`),
@@ -250,6 +259,14 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       approveFacts: (id: string): Promise<BookFacts> =>
         request(BookFactsSchema, `/books/${id}/facts/approve`, { method: 'POST' }),
+      gaps: (id: string): Promise<BookGaps> => request(BookGapsSchema, `/books/${id}/gaps`),
+      startGaps: (id: string): Promise<BookGaps> =>
+        request(BookGapsSchema, `/books/${id}/gaps`, { method: 'POST' }),
+      updateGap: (id: string, questionId: string, input: UpdateGapQuestion): Promise<BookGaps> =>
+        request(BookGapsSchema, `/books/${id}/gaps/${questionId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        }),
       outline: (id: string): Promise<BookOutline> =>
         request(BookOutlineSchema, `/books/${id}/outline`),
       retryOutline: (id: string): Promise<BookOutline> =>
@@ -304,6 +321,13 @@ export function createApiClient(options: ApiClientOptions) {
         request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST' }),
       chooseTextOnly: (id: string): Promise<BookVoice> =>
         request(BookVoiceSchema, `/books/${id}/voice/text`, { method: 'POST' }),
+      giveVoiceConsent: (id: string, input: SaveVoiceConsent): Promise<BookVoice> =>
+        request(BookVoiceSchema, `/books/${id}/voice/consent`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      chooseOwnVoice: (id: string): Promise<BookVoice> =>
+        request(BookVoiceSchema, `/books/${id}/voice/own`, { method: 'POST' }),
       saveVoiceSample: (id: string, input: SaveVoiceSample, audio: Blob): Promise<BookVoice> =>
         request(
           BookVoiceSchema,

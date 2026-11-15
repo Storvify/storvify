@@ -7,6 +7,7 @@ import { FormError } from '../../components/ui/form-error';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../../components/auth/verify-code';
 import { GiftIcon } from '../../components/icons';
+import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { getPendingGift } from '../../lib/pending-gift';
 import { supabase } from '../../lib/supabase';
@@ -28,7 +29,7 @@ export function Signup() {
   const [giftCode] = useState(getPendingGift);
   const gift = usePublicGift(giftCode);
 
-  if (session === undefined) return null;
+  if (session === undefined) return <SplashScreen />;
   if (session) return <Navigate to="/" replace />;
 
   if (email) {

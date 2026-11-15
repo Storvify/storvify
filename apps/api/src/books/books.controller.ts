@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  BookTemplateIdSchema,
   CreateBookSchema,
   LocaleSchema,
   RenameBookSchema,
@@ -21,6 +22,7 @@ import {
   type BookSetup,
   type BookMemories,
   type BookStory,
+  type BookTemplateId,
   type BookTopics,
   type CreateBook,
   type Locale,
@@ -41,6 +43,16 @@ export class BooksController {
   @Get()
   list(@UserId() userId: string): Promise<Book[]> {
     return this.books.list(userId);
+  }
+
+  // Emnekataloget for en bogtype, til opsætningen før bogen er oprettet.
+  @Get('templates/:templateId/topics')
+  getTemplateTopics(
+    @UserId() userId: string,
+    @Param('templateId', new ZodValidationPipe(BookTemplateIdSchema)) templateId: BookTemplateId,
+    @Query('locale', new ZodValidationPipe(LocaleSchema)) locale: Locale,
+  ): Promise<BookTopics> {
+    return this.books.getTemplateTopics(userId, templateId, locale);
   }
 
   @Get(':id')

@@ -33,13 +33,13 @@ export function BookContents({
     <div className="flex min-w-0 flex-col">
       <section
         aria-labelledby="bogens-indhold"
-        className="rounded-box border border-base-300 bg-base-200 px-5 pt-5 pb-1.5 lg:px-10 lg:pt-9 lg:pb-4"
+        className="rounded-box border border-base-300 bg-base-200 px-5 pt-5 pb-1.5 xl:px-10 xl:pt-9 xl:pb-4"
       >
         <h2 id="bogens-indhold" className="sv-eyebrow">
           {t('flow.topics.contents')}
         </h2>
         <SortableKeys keys={order} titles={titlesOf(topics)} onChange={onChange}>
-          <ol className="mt-3 lg:mt-5">
+          <ol className="mt-3 xl:mt-5">
             {items.map((topic, index) => (
               <ContentsRow key={topic.key} topic={topic} index={index} />
             ))}
@@ -64,15 +64,15 @@ function ContentsRow({ topic, index }: { topic: Topic; index: number }) {
     <li
       ref={setNodeRef}
       style={style}
-      className={`relative grid grid-cols-[36px_40px_minmax(0,1fr)] items-start gap-1 border-t border-base-300 bg-base-200 py-4 lg:grid-cols-[44px_64px_minmax(0,1fr)] lg:gap-2 lg:py-5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
+      className={`relative grid grid-cols-[36px_40px_minmax(0,1fr)] items-start gap-1 border-t border-base-300 bg-base-200 py-4 xl:grid-cols-[44px_64px_minmax(0,1fr)] xl:gap-2 xl:py-5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
     >
       <DragHandle {...handle} className="-ml-2 hover:bg-base-300" />
-      <span aria-hidden className="text-xl font-bold leading-snug sv-muted lg:text-2xl">
+      <span aria-hidden className="text-xl font-bold leading-snug sv-muted xl:text-2xl">
         {chapterNumber(index)}
       </span>
       <span className="flex flex-col gap-1">
-        <span className="text-lg font-bold leading-snug lg:text-xl">{topic.title}</span>
-        <span className="text-[15px] leading-normal sv-muted lg:text-base">{topic.question}</span>
+        <span className="text-lg font-bold leading-snug xl:text-xl">{topic.title}</span>
+        <span className="text-[15px] leading-normal sv-muted xl:text-base">{topic.question}</span>
       </span>
     </li>
   );
@@ -82,7 +82,7 @@ function ContentsRow({ topic, index }: { topic: Topic; index: number }) {
 export function HowItWorks() {
   const { t } = useI18n();
   return (
-    <aside aria-labelledby="saadan" className="hidden flex-col gap-7 pt-2 lg:flex">
+    <aside aria-labelledby="saadan" className="hidden flex-col gap-7 lg:sticky lg:top-16 lg:flex">
       <h2 id="saadan" className="sv-eyebrow">
         {t('flow.topics.how')}
       </h2>
@@ -137,14 +137,18 @@ export function BookSummary({
   return (
     <aside
       aria-labelledby="din-bog"
-      className="flex flex-col rounded-box bg-primary p-6 text-primary-content lg:sticky lg:top-20 lg:p-8"
+      className="flex flex-col rounded-box bg-primary p-6 text-primary-content lg:sticky lg:top-16 lg:p-8"
     >
-      <h2 id="din-bog" className="sv-eyebrow">
-        {t('flow.topics.book')}
-      </h2>
-      <p role="status" className="mt-2 text-base sv-muted">
-        {t('topics.count', { count: selected.length, min, max })}
-      </p>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="din-bog" className="sv-eyebrow">
+          {t('flow.topics.book')}
+        </h2>
+        <p aria-hidden className="text-2xl font-bold leading-none">
+          {selected.length}
+          <span className="text-base font-medium sv-muted">/{max}</span>
+        </p>
+      </div>
+      <TopicMeter count={selected.length} min={min} max={max} />
       {chosen.length === 0 ? (
         <p className="mt-5 text-base leading-relaxed sv-muted">{t('flow.topics.bookEmpty')}</p>
       ) : (
@@ -165,6 +169,44 @@ export function BookSummary({
   );
 }
 
+// Hvor fuld bogen er: ét felt pr. emne, der kan vælges. Felterne op til
+// minimum står lidt stærkere, og de valgte bliver mint, når minimum er nået.
+// Linjen under siger, hvad der mangler, og læses op, når den ændres.
+function TopicMeter({ count, min, max }: { count: number; min: number; max: number }) {
+  const { t } = useI18n();
+  const ready = count >= min;
+  const status =
+    count < min
+      ? t('topics.meter.needed', { count: min - count })
+      : count < max
+        ? t('topics.meter.room', { count: max - count })
+        : t('topics.meter.full');
+  return (
+    <div className="mt-4">
+      <div aria-hidden className="flex gap-1">
+        {Array.from({ length: max }, (_, i) => (
+          <span
+            key={i}
+            className={`h-1.5 flex-1 rounded-full transition-colors ${
+              i < count
+                ? ready
+                  ? 'bg-accent'
+                  : 'bg-primary-content'
+                : i < min
+                  ? 'bg-primary-content/30'
+                  : 'bg-primary-content/12'
+            }`}
+          />
+        ))}
+      </div>
+      <p role="status" className={`mt-2 text-sm font-medium ${ready ? 'text-accent' : 'sv-muted'}`}>
+        <span className="sr-only">{t('topics.count', { count, min, max })}. </span>
+        {status}
+      </p>
+    </div>
+  );
+}
+
 function SummaryRow({ topic, index, onRemove }: { topic: Topic; index: number; onRemove: () => void }) {
   const { t } = useI18n();
   const { setNodeRef, style, isDragging, handle } = useSortableRow(topic);
@@ -175,10 +217,10 @@ function SummaryRow({ topic, index, onRemove }: { topic: Topic; index: number; o
       className={`relative flex min-h-14 items-center gap-2 border-t border-primary-content/15 bg-primary py-1.5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
     >
       <DragHandle {...handle} className="-ml-3 hover:bg-primary-content/10 focus-visible:outline-primary-content" />
-      <span aria-hidden className="w-7 shrink-0 text-lg font-bold sv-muted">
+      <span aria-hidden className="w-7 shrink-0 text-base font-bold sv-muted">
         {chapterNumber(index)}
       </span>
-      <span className="flex-1 text-[17px] font-medium leading-snug">{topic.title}</span>
+      <span className="flex-1 text-[15px] font-medium leading-snug">{topic.title}</span>
       {!topic.answered && (
         <button
           type="button"

@@ -49,7 +49,7 @@ export function SubpageHero({
   return (
     <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
       <div
-        className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-16`}
+        className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-16`}
       >
         <div className="flex flex-col gap-6">
           <span className="sv-eyebrow text-accent">{eyebrow}</span>

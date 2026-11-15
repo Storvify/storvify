@@ -31,7 +31,6 @@ import { Review, ReviewChapter } from './pages/book/review';
 import { Sample } from './pages/book/sample';
 import { Story } from './pages/book/story';
 import { Topics } from './pages/book/topics';
-import { Voice } from './pages/book/voice';
 import { Welcome } from './pages/auth/welcome';
 
 const routes: RouteObject[] = [
@@ -45,6 +44,7 @@ const routes: RouteObject[] = [
     element: <RequireProfile />,
     children: [
       { path: '/books/create', element: <BookSetupFlow /> },
+      { path: '/books/create/:step', element: <BookSetupFlow /> },
       { path: '/books/:id', element: <BookEntry /> },
       { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
       { path: '/books/:id/story', element: <Story /> },
@@ -57,7 +57,6 @@ const routes: RouteObject[] = [
       { path: '/books/:id/review/:number', element: <ReviewChapter /> },
       { path: '/books/:id/answers', element: <Answers /> },
       { path: '/books/:id/answers/:topic', element: <AnswerTopic /> },
-      { path: '/books/:id/voice', element: <Voice /> },
       { path: '/books/:id/sample', element: <Sample /> },
       {
         element: <AppLayout />,

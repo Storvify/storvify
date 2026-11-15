@@ -14,7 +14,7 @@ import {
   BookTemplateIdSchema,
   ChapterRequestJobSchema,
   QUEUES,
-  TARGET_WORDS,
+  writingWords,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job } from 'bullmq';
@@ -138,7 +138,7 @@ export class ChapterRequestProcessor extends WorkerHost {
     const wishSource = { id: requestId, label: 'Ønske', topic: null, content: wish };
     const words =
       brief.chapters[chapter.index]?.words ??
-      Math.round(TARGET_WORDS[template] / proposal.chapters.length);
+      Math.round(writingWords(template) / proposal.chapters.length);
     const codeIssues = chapterCodeCheck({
       narrator: book.narrator,
       chapter: outlineChapter,

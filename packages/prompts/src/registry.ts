@@ -13,6 +13,12 @@ import {
   paragraphReviseEnV1,
 } from './book-review';
 import { bookBriefDaV1, bookBriefEnV1, chapterWriterDaV2, chapterWriterEnV2 } from './book-writing';
+import {
+  gapQuestionsDaV1,
+  gapQuestionsEnV1,
+  memoryOverviewDaV1,
+  memoryOverviewEnV1,
+} from './memory-gaps';
 import { outlineDaV1, outlineDaV2, outlineEnV1, outlineEnV2 } from './outline';
 import { storyBibleDaV1, storyBibleDaV2, storyBibleEnV1, storyBibleEnV2 } from './story-bible';
 import { freeV1 } from './templates/free';
@@ -47,6 +53,10 @@ const prompts: PromptDefinition<any>[] = [
   bookReadEnV1,
   chapterRequestDaV1,
   chapterRequestEnV1,
+  memoryOverviewDaV1,
+  memoryOverviewEnV1,
+  gapQuestionsDaV1,
+  gapQuestionsEnV1,
 ];
 const templates: BookTemplate[] = [
   oneChapterV1,

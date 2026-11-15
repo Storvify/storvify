@@ -1,18 +1,18 @@
-import { TOPIC_ENOUGH_MINUTES, WORDS_PER_MINUTE } from '@storvify/shared';
+import { WORDS_PER_MINUTE } from '@storvify/shared';
 import { useI18n } from '../../i18n/i18n';
 import { CheckIcon } from '../icons';
 
 const RING = 2 * Math.PI * 12;
 
 /**
- * Hvor langt et emne er, op til TOPIC_ENOUGH_MINUTES. Er alle svar under
- * emnet skrevet, tælles i ord i stedet for minutter. Bruges af ringen i "Dine
+ * Hvor langt et emne er, op til emnets mål i minutter (topicEnoughMinutes i
+ * shared: bogens minutter delt på emnerne). Er alle svar under emnet skrevet, tælles i ord i stedet for minutter. Bruges af ringen i "Dine
  * svar" og af bjælken i interviewet, så de altid siger det samme.
  */
-export function topicProgress(minutes: number, written: boolean) {
-  const share = Math.min(1, minutes / TOPIC_ENOUGH_MINUTES);
+export function topicProgress(minutes: number, written: boolean, goal: number) {
+  const share = Math.min(1, minutes / goal);
   const words = Math.round(minutes * WORDS_PER_MINUTE);
-  const goalWords = TOPIC_ENOUGH_MINUTES * WORDS_PER_MINUTE;
+  const goalWords = Math.round(goal * WORDS_PER_MINUTE);
   return {
     share,
     enough: share >= 1,
@@ -20,27 +20,31 @@ export function topicProgress(minutes: number, written: boolean) {
     minutes: Math.round(minutes),
     words,
     goalWords,
+    // Målet vist i hele minutter, rundet op som det, der mangler.
+    goalMinutes: Math.ceil(goal),
     // Hvor meget der mangler. Aldrig "0" før ringen er fyldt.
-    leftMinutes: Math.max(1, Math.ceil(TOPIC_ENOUGH_MINUTES - minutes)),
+    leftMinutes: Math.max(1, Math.ceil(goal - minutes)),
     leftWords: Math.max(1, goalWords - words),
   };
 }
 
 // En ring, der fyldes efter, hvor meget der er fortalt under emnet, op til
-// TOPIC_ENOUGH_MINUTES. Er der nok, er den fyldt ud med et flueben. Ringen er
+// emnets mål (goal). Er der nok, er den fyldt ud med et flueben. Ringen er
 // kun vejledende og låser ikke noget. Nummeret står kun i skærmlæserens tekst.
 // Uden n er ringen pynt ved siden af en tekst, der siger det samme.
 export function TopicRing({
   n,
   minutes,
   written,
+  goal,
 }: {
   n?: number;
   minutes: number;
   written: boolean;
+  goal: number;
 }) {
   const { t } = useI18n();
-  const p = topicProgress(minutes, written);
+  const p = topicProgress(minutes, written, goal);
   const label =
     n === undefined
       ? undefined
@@ -48,7 +52,7 @@ export function TopicRing({
         ? t('answers.ringEnough', { n })
         : written
           ? t('answers.ringWords', { n, words: p.words, goal: p.goalWords })
-          : t('answers.ring', { n, minutes: p.minutes, goal: TOPIC_ENOUGH_MINUTES });
+          : t('answers.ring', { n, minutes: p.minutes, goal: p.goalMinutes });
   // Tipboksen siger, hvor meget der mangler: i minutter, når der er talt, og i
   // ord, når alt er skrevet.
   const tip = p.enough

@@ -14,14 +14,11 @@ export type SampleVoice = z.infer<typeof SampleVoiceSchema>;
 /** Storvifys faste stemmer. ElevenLabs-id'erne står i workeren. */
 export const STOCK_VOICES = ['ida', 'mads'] as const satisfies readonly SampleVoice[];
 
-/** Ca. 45 sekunders oplæsning (docs/DOMAIN.md: 30-60 sekunder). */
-export const TEASER_MAX_CHARS = 700;
-
 /**
- * Så meget af teaseren vises på siden, så købsboksen kommer højere op.
- * Oplæsningen er stadig hele teaseren og fortsætter efter den viste tekst.
+ * Ca. 35 sekunders oplæsning (docs/DOMAIN.md: 30-60 sekunder). Siden viser
+ * den samme tekst, så oplæsningen slutter, hvor teksten slutter.
  */
-export const TEASER_SHOWN_CHARS = 480;
+export const TEASER_MAX_CHARS = 480;
 
 /**
  * Teaserens tekst: kapitlets begyndelse, skåret ved den sidste hele sætning
@@ -73,12 +70,17 @@ export type BookPrice = z.infer<typeof BookPriceSchema>;
 export const BookSampleSchema = z.object({
   chapterTitle: z.string(),
   text: z.string(),
+  // Udgået: valget står nu på bogens trin (klar = betalt og valgt). Sendes
+  // stadig, fordi ældre apps kræver feltet. Null bliver 'text'.
   readAloud: ReadAloudSchema,
-  // Stemmerne, brugeren kan vælge imellem. Egen stemme kun med en stemmeprøve.
+  // Stemmerne, der kan laves lyd med. Egen stemme kun med en stemmeprøve.
   voices: z.array(SampleVoiceSchema),
   // Lydene, der er bestilt. En stemme uden spor er ikke lavet endnu.
   tracks: z.array(SampleTrackSchema),
+  // Hele prisen for bogen: grundprisen plus det, bogens længde koster ekstra.
   price: BookPriceSchema,
+  // Bogens sidetal, som den er skrevet. Default, så en ny app tåler en ældre api.
+  pages: z.number().int().min(0).default(0),
   paid: z.boolean(),
 });
 export type BookSample = z.infer<typeof BookSampleSchema>;

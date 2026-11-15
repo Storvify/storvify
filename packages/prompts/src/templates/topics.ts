@@ -451,6 +451,38 @@ export const topicCatalog: TemplateTopic[] = [
     prompts: [],
   },
   {
+    key: 'proud',
+    group: 'life',
+    title: { da: 'Det, du er stolt af', en: 'What you are proud of' },
+    question: [
+      {
+        key: 'most-proud',
+        text: {
+          da: 'Hvad er du mest stolt af i dit liv?',
+          en: 'What are you most proud of in your life?',
+        },
+        prompts: [
+          { da: 'Hvornår gik det op for dig, at du var stolt af det?', en: 'When did you realise you were proud of it?' },
+          { da: 'Hvem har betydet noget for, at det lykkedes?', en: 'Who helped make it happen?' },
+          { da: 'Hvad kostede det dig?', en: 'What did it cost you?' },
+        ],
+      },
+      {
+        key: 'proud-moment',
+        text: {
+          da: 'Hvornår har du været rigtig stolt af dig selv?',
+          en: 'When have you been truly proud of yourself?',
+        },
+        prompts: [
+          { da: 'Hvad skete der helt konkret?', en: 'What happened, exactly?' },
+          { da: 'Hvem fortalte du det til først?', en: 'Who did you tell first?' },
+          { da: 'Hvordan føltes det i kroppen?', en: 'How did it feel?' },
+        ],
+      },
+    ],
+    prompts: [],
+  },
+  {
     key: 'today',
     group: 'life',
     title: { da: 'Det, du ved i dag', en: 'What you know today' },

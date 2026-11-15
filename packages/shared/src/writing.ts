@@ -20,8 +20,8 @@ export const ParagraphSchema = z.object({
 export type Paragraph = z.infer<typeof ParagraphSchema>;
 
 /**
- * Bogens samlede længde i ord. En side er ca. 250 ord. Testfasens værdier,
- * indtil længden følger produktet (Notion, "Længde og pris").
+ * Bogens længde i ord, som kunden køber den: mindst så mange. En side er
+ * ca. 250 ord. Bogtypen bestemmer længden, og prisen følger den (pricing.ts).
  */
 export const TARGET_WORDS: Record<BookTemplateId, number> = {
   'one-chapter': 2500,
@@ -32,6 +32,15 @@ export const TARGET_WORDS: Record<BookTemplateId, number> = {
 
 /** Hvor meget et kapitel må afvige fra sit ordtal. */
 export const LENGTH_TOLERANCE = 0.15;
+
+/**
+ * Ordtallet, skrivningen sigter efter. Det ligger så meget over bogens
+ * længde, at kapitler i bunden af tolerancen stadig giver hele sidetallet
+ * (docs/DOMAIN.md, "Sider og pris": en bog er mindst 10 sider).
+ */
+export function writingWords(templateId: BookTemplateId): number {
+  return Math.ceil(TARGET_WORDS[templateId] / (1 - LENGTH_TOLERANCE));
+}
 
 export const ChapterIssueSchema = z.object({
   kind: z.enum([

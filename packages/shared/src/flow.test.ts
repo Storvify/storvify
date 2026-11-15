@@ -64,12 +64,12 @@ describe('fremskridt i skrivningen', () => {
     expect(progress(4)).toEqual({ stage: 'review', percent: 75, actor: 'user' });
   });
 
-  it('går til oplæsningen, når brugeren har godkendt og låst teksten', () => {
-    expect(progress(4, true)).toEqual({ stage: 'voice', percent: 90, actor: 'user' });
+  it('går til smagsprøven, når brugeren har godkendt og låst teksten', () => {
+    expect(progress(4, true)).toEqual({ stage: 'sample', percent: 90, actor: 'user' });
   });
 
-  it('viser smagsprøven, når brugeren har valgt stemme, og bogen er klar, når den er betalt', () => {
-    const chosen = (readAloud: 'voice' | 'text', paid: boolean) =>
+  it('er klar, når bogen er betalt, og stemmen er valgt', () => {
+    const chosen = (readAloud: 'voice' | 'text' | null, paid: boolean) =>
       bookProgress({
         method: 'guided',
         setupStep: null,
@@ -79,8 +79,9 @@ describe('fremskridt i skrivningen', () => {
         readAloud,
         paid,
       });
-    expect(chosen('voice', false)).toEqual({ stage: 'sample', percent: 100, actor: 'user' });
-    expect(chosen('text', false)).toEqual({ stage: 'sample', percent: 100, actor: 'user' });
-    expect(chosen('voice', true)).toEqual({ stage: 'ready', percent: 100, actor: 'user' });
+    expect(chosen('voice', false)).toEqual({ stage: 'sample', percent: 90, actor: 'user' });
+    // En gavebog er betalt, men venter stadig på stemmevalget.
+    expect(chosen(null, true)).toEqual({ stage: 'sample', percent: 90, actor: 'user' });
+    expect(chosen('text', true)).toEqual({ stage: 'ready', percent: 100, actor: 'user' });
   });
 });

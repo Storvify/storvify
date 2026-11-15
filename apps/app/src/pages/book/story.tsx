@@ -53,8 +53,6 @@ function StoryOverview({ id }: { id: string }) {
   const ready = telling && story.data.enough;
   // Det emne, interviewet fortsætter med: det første uden svar (routes/interview.tsx).
   const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
-  // Teksten er låst, og bogen venter på, at brugeren vælger oplæsning.
-  const awaitingVoice = book.progress.stage === 'voice' && book.progress.actor === 'user';
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -104,7 +102,7 @@ function StoryOverview({ id }: { id: string }) {
           {answerCount > 0 && (
             <AnswersButton
               book={book}
-              className={telling || awaitingVoice ? 'mt-4 w-full lg:hidden' : 'mt-4 w-full'}
+              className={telling ? 'mt-4 w-full lg:hidden' : 'mt-4 w-full'}
             />
           )}
 
@@ -112,20 +110,16 @@ function StoryOverview({ id }: { id: string }) {
             <WritingScene id={id} fallback={topics.map((topic) => topic.title)} />
           )}
 
-          {(telling || awaitingVoice) && (
+          {telling && (
             // Side om side kun, når kolonnen har plads til begge knapper på én linje.
             <div className="@container mt-6 hidden flex-col gap-2.5 lg:flex">
               <div className="flex flex-col gap-3 @lg:flex-row @lg:flex-wrap @lg:items-start">
                 <div className="flex flex-col gap-2.5 @lg:[&>.btn]:w-auto @lg:[&>.btn]:px-8">
-                  {telling ? (
-                    <StartButton id={id} answerCount={answerCount} ready={ready} />
-                  ) : (
-                    <VoiceButton id={id} />
-                  )}
+                  <StartButton id={id} answerCount={answerCount} ready={ready} />
                 </div>
                 {answerCount > 0 && <AnswersButton book={book} className="w-full @lg:w-auto" />}
               </div>
-              <ActionNote telling={telling} answerCount={answerCount} />
+              <ActionNote answerCount={answerCount} />
             </div>
           )}
         </div>
@@ -143,14 +137,10 @@ function StoryOverview({ id }: { id: string }) {
         </section>
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
-        {(telling || awaitingVoice) && (
+        {telling && (
           <div className={`sticky bottom-0 -mx-4 flex flex-col gap-2.5 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden ${FADE_ABOVE}`}>
-            {telling ? (
-              <StartButton id={id} answerCount={answerCount} ready={ready} />
-            ) : (
-              <VoiceButton id={id} />
-            )}
-            <ActionNote telling={telling} answerCount={answerCount} />
+            <StartButton id={id} answerCount={answerCount} ready={ready} />
+            <ActionNote answerCount={answerCount} />
           </div>
         )}
       </main>
@@ -179,16 +169,12 @@ function StartButton({
   );
 }
 
-// Noten under knappen videre. I interviewet står den kun, før det første svar:
-// derefter har man selv set, at svarene bliver gemt.
-function ActionNote({ telling, answerCount }: { telling: boolean; answerCount: number }) {
+// Noten under knappen videre. Den står kun, før det første svar: derefter har
+// man selv set, at svarene bliver gemt.
+function ActionNote({ answerCount }: { answerCount: number }) {
   const { t } = useI18n();
-  if (telling && answerCount > 0) return null;
-  return (
-    <p className="text-center text-[15px] sv-muted lg:text-left">
-      {t(telling ? 'story.note' : 'voice.startNote')}
-    </p>
-  );
+  if (answerCount > 0) return null;
+  return <p className="text-center text-[15px] sv-muted lg:text-left">{t('story.note')}</p>;
 }
 
 function AnswersButton({ book, className }: { book: Book; className: string }) {
@@ -205,15 +191,6 @@ function AnswersButton({ book, className }: { book: Book; className: string }) {
 }
 
 // Når teksten er låst: videre til oplæsningen (routes/voice.tsx).
-function VoiceButton({ id }: { id: string }) {
-  const { t } = useI18n();
-  return (
-    <Link to={`/books/${id}/voice`} className="btn btn-primary btn-lg w-full text-lg font-medium">
-      {t('voice.start')}
-    </Link>
-  );
-}
-
 type StageState = 'done' | 'current' | 'upcoming';
 
 // Hele bogens rejse som en lodret daisyUI-tidslinje. Stregen er udfyldt op til

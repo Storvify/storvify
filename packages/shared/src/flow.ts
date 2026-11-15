@@ -38,7 +38,6 @@ export const BookStageSchema = z.enum([
   'outline',
   'writing',
   'review',
-  'voice',
   'sample',
   'ready',
 ]);
@@ -77,10 +76,8 @@ export const STAGES: Record<BookStage, StageDefinition> = {
   outline: { weight: 5, actor: 'user' },
   writing: { weight: 15, actor: 'storvify' },
   review: { weight: 15, actor: 'user' },
-  // Brugeren vælger egen stemme eller kun tekst.
-  voice: { weight: 10, actor: 'user' },
-  // Bogen er lavet (100 %) men låst, til brugeren køber den.
-  sample: { weight: 0, actor: 'user' },
+  // Brugeren hører smagsprøven, vælger stemme (evt. sin egen) og køber bogen.
+  sample: { weight: 10, actor: 'user' },
   ready: { weight: 0, actor: 'user' },
 };
 

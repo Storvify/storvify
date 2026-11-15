@@ -66,6 +66,43 @@ export async function checkClaims(
   return result;
 }
 
+/**
+ * Sandsynligheden for, at minderne fortæller mindst én konkret episode om
+ * hvert punkt (docs/BOOK_PIPELINE.md, fase 1b). Ét kald pr. punkt med de
+ * minder, punktet nævnes i.
+ */
+export async function hasEpisode(
+  hooks: AiHooks,
+  input: { narrator: string; points: { name: string; sources: { label: string; text: string }[] }[] },
+): Promise<number[]> {
+  const result: number[] = [];
+  for (const point of input.points) {
+    await hooks.before();
+    const response = await client.systemOne({
+      state: { narrator: input.narrator, memories: point.sources },
+      questions: {
+        episode: noul(
+          `Fortæller \`memories\` mindst én konkret episode om "${point.name}"? Minderne er fortalt af \`narrator\` i første person.`,
+          {
+            true: 'Mindst ét minde fortæller om en bestemt dag, situation eller hændelse med det.',
+            false:
+              'Det nævnes kun i forbifarten eller i almindelige vendinger, uden en bestemt dag, situation eller hændelse.',
+          },
+        ),
+      },
+    });
+    const inputTokens = response.usage.input_tokens ?? 0;
+    await hooks.after('gap_check', {
+      model: response.model,
+      inputTokens,
+      outputTokens: response.usage.output_tokens ?? 0,
+      cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+    });
+    result.push(response.answers.episode.noul);
+  }
+  return result;
+}
+
 /** Under denne sandsynlighed gætter vi ikke på, hvad et ønske betyder. */
 export const ROUTE_THRESHOLD = 0.7;
 

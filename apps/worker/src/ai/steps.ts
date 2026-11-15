@@ -5,6 +5,7 @@ import {
   checkChapter,
   countWords,
   FactKindSchema,
+  largestGaps,
   OutlineStyleSchema,
   quoteInSource,
   unplacedFacts,
@@ -17,7 +18,7 @@ import {
 } from '@storvify/shared';
 import { z } from 'zod';
 import { claude, CLAUDE_MODEL, claudeCost, HAIKU_MODEL } from './claude';
-import { checkClaims, SUPPORTED } from './jev';
+import { checkClaims, hasEpisode, SUPPORTED } from './jev';
 
 /**
  * Bogpipelinens AI-trin uden database og kø (docs/BOOK_PIPELINE.md). Workeren
@@ -176,6 +177,89 @@ export async function extractFacts(
     supported: sources.some((s) => quoteInSource(fact.quote, s.content)) && checked[i]! > SUPPORTED,
   }));
   return { facts, checked, promptVersion: `${prompt.id}@${prompt.version}` };
+}
+
+// --- Fase 1b: luk hullerne i Fortæl frit -----------------------------------
+
+const OverviewSchema = z.object({
+  points: z.array(
+    z.object({
+      kind: z.enum(['period', 'person', 'place']),
+      name: z.string(),
+      sources: z.array(z.string()),
+    }),
+  ),
+});
+
+const GapQuestionsSchema = z.object({
+  questions: z.array(z.object({ point: z.string(), question: z.string() })),
+});
+
+/**
+ * Spørgsmål til hullerne i minderne. Opus laver en oversigt over perioder,
+ * personer og steder, Jev siger ja eller nej til, om hvert punkt har en
+ * konkret episode, koden vælger de største huller (largestGaps), og Haiku
+ * formulerer ét kort spørgsmål til hvert. Ingen huller giver ingen spørgsmål.
+ */
+export async function findGaps(
+  hooks: AiHooks,
+  input: { locale: Locale; narrator: string; answers: Answer[] },
+) {
+  const overview = getPrompt('memory-overview', input.locale);
+  const { output } = await parse(hooks, 'memory_overview', OverviewSchema, {
+    system: overview.system,
+    messages: [
+      {
+        role: 'user',
+        content: overview.render({
+          narrator: input.narrator,
+          transcript: renderAnswers(input.answers),
+        }),
+      },
+    ],
+  });
+  const byLabel = new Map(input.answers.map((a) => [a.label, a]));
+  const points = output.points.flatMap((point) => {
+    const sources = point.sources.flatMap((label) => byLabel.get(label) ?? []);
+    return sources.length === 0 ? [] : { kind: point.kind, name: point.name, sources };
+  });
+  const probabilities = await hasEpisode(hooks, {
+    narrator: input.narrator,
+    points: points.map((point) => ({
+      name: point.name,
+      sources: point.sources.map((s) => ({ label: s.label, text: s.content })),
+    })),
+  });
+  const gaps = largestGaps(
+    points.map((point, i) => ({ ...point, probability: probabilities[i]! })),
+  ).map((gap, i) => ({ ...gap, label: `G${i + 1}` }));
+
+  const prompt = getPrompt('gap-questions', input.locale);
+  const promptVersion = `${overview.id}@${overview.version},${prompt.id}@${prompt.version}`;
+  if (gaps.length === 0) return { questions: [], points, probabilities, promptVersion };
+
+  const { output: asked } = await parse(hooks, 'gap_questions', GapQuestionsSchema, {
+    haiku: true,
+    maxTokens: 2000,
+    system: prompt.system,
+    messages: [
+      {
+        role: 'user',
+        content: prompt.render({
+          narrator: input.narrator,
+          gaps: gaps.map((gap) => `[${gap.label}] (${gap.kind}) ${gap.name}`).join('\n'),
+        }),
+      },
+    ],
+  });
+  // Ét spørgsmål pr. hul, i hullernes rækkefølge. Et spørgsmål til et punkt,
+  // der ikke findes, kommer ikke med.
+  const questions = gaps.flatMap((gap) => {
+    const found = asked.questions.find((q) => q.point.replace(/[[\]]/g, '') === gap.label);
+    const text = found?.question.trim();
+    return text ? [text] : [];
+  });
+  return { questions, points, probabilities, promptVersion };
 }
 
 // --- Fase 3: disposition ---------------------------------------------------

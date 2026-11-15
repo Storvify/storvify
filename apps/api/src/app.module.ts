@@ -7,6 +7,7 @@ import { ChaptersModule } from './chapters/chapters.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { FactsModule } from './facts/facts.module';
+import { GapsModule } from './gaps/gaps.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { InterviewModule } from './interview/interview.module';
 import { OrdersModule } from './orders/orders.module';
@@ -31,6 +32,7 @@ import { VoiceModule } from './voice/voice.module';
     GiftsModule,
     InterviewModule,
     FactsModule,
+    GapsModule,
     OrdersModule,
     OutlineModule,
     ProfilesModule,

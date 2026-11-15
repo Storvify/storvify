@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { SentBookStageSchema } from './flow';
 import { LocaleSchema } from './locale';
 import { BookProgressSchema } from './progress';
-import { SetupStepSchema } from './setup';
+import { SetupAnswersSchema, SetupStepSchema } from './setup';
 import { BookStatusSchema } from './status';
 import { BookTemplateIdSchema } from './template';
 
@@ -52,8 +52,13 @@ export type Book = z.infer<typeof BookSchema>;
 export const BookRoleSchema = z.enum(['creator', 'recipient']);
 export type BookRole = z.infer<typeof BookRoleSchema>;
 
-// Titel og sprog sætter api'en ud fra skabelonen og brugerens profil.
-export const CreateBookSchema = z.object({ templateId: BookTemplateIdSchema });
+// Titel og sprog sætter api'en ud fra skabelonen og brugerens profil. Bogen
+// oprettes, når opsætningen er færdig, så emnerne kommer med, når bogtypen
+// har et emnekatalog.
+export const CreateBookSchema = z.object({
+  templateId: BookTemplateIdSchema,
+  topics: SetupAnswersSchema.topics.optional(),
+});
 export type CreateBook = z.infer<typeof CreateBookSchema>;
 
 /** Ny titel fra brugeren. Samme grænse som bogens titel. */

@@ -3,6 +3,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
+import { StartupSplash } from './components/ui/splash-screen';
 import { I18nProvider } from './i18n/i18n';
 import './index.css';
 import { pruneDrafts } from './lib/answer-draft';
@@ -43,6 +44,7 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <I18nProvider>
           <RouterProvider router={router} />
+          <StartupSplash />
         </I18nProvider>
       </QueryClientProvider>
     </ApiClientProvider>

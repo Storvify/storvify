@@ -82,15 +82,19 @@ halvdelen. Udregning i `docs/BOOK_PIPELINE.md`.
 ## Smagsprøve og betaling
 
 Besluttet 10. nov. 2026, og det gælder, indtil smagsprøven ovenfor bygges:
-betalingsmuren står efter oplæsningsvalget, når hele bogen er skrevet og
+betalingsmuren står efter gennemlæsningen, når hele bogen er skrevet og
 godkendt. Det betyder, at en bruger, der ikke køber, har kostet en hel bog i
 AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
 1, er stadig målet.
 
-- **Brugeren hører begyndelsen af kapitel 1**, ca. 45 sekunder
+- **Brugeren hører begyndelsen af kapitel 1**, ca. 35 sekunder
   (`teaserText`, `TEASER_MAX_CHARS`), med egen stemme, hvis de har indtalt en
   stemmeprøve, ellers med en af Storvifys stemmer. De kan skifte stemme. Hver
   stemme laves én gang pr. bog og gemmes.
+- **Stemmen vælges i købsboksen** (bygget 14. nov. 2026): Ida, Mads eller
+  "Din stemme". Valget kan skiftes frit og gemmes først ved købet
+  (`books.read_aloud`: `voice` for egen stemme, `text` for Ida eller Mads).
+  Egen stemme kræver samtykke 2 og en stemmeprøve, som gøres klar i boksen.
 - **Betaling med Stripe Checkout.** Prisen er én Stripe-pris
   (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Webhooken
   (`checkout.session.completed`) sætter `orders.paid_at` og `books.paid_at`.
@@ -104,6 +108,41 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
   næste nye bog betalt (se "Gavekort").
 - **Ikke bygget:** gennemlæsningen viser stadig hele teksten før betaling, så
   "Læs hele bogen" er allerede set; PDF, download og deling findes ikke endnu.
+
+## Sider og pris
+
+Besluttet 14. nov. 2026. Bygget samme dag, undtagen det under "Åbent".
+
+- **En bog er mindst 10 sider** (2.500 ord, `WORDS_PER_PAGE` = 250). Derfor
+  findes minimummet for indhold: 45 minutters fortælling i Fortæl frit
+  (`FREE_TALK_MINIMUM_MINUTES`) og 70 % fuld i interviewet (`enoughForBook`).
+  Begge kommer fra ét regnestykke (bygget): 4,5 minutter pr. side
+  (`bookMinutes`), i interviewet delt ligeligt på emnerne
+  (`topicEnoughMinutes`), så få emner kræver mere under hvert og mange mindre.
+- **Bogtypen bestemmer længden** (`TARGET_WORDS`, `bookPages`): 10 sider,
+  Livshistorie 20.
+- **Skrivningen sigter over længden** (`writingWords`), så kapitler i bunden
+  af tolerancen på 15 % stadig giver hele sidetallet. En bog på 10 sider
+  skrives til ca. 2.940 ord og lander mellem 10 og 13½ side. Det holder kun,
+  når alle kapitler består længdetjekket; Opus retter dem, der ikke gør.
+- **Brugeren får at vide, hvor mange sider bogen blev**, før købet, på
+  smagsprøven og i købsboksen (`BookSample.pages`, talt pr. kapitel som i
+  gennemlæsningen).
+- **Over 10 sider koster bogen mere.** Grundprisen (`STRIPE_PRICE_ID`) dækker
+  10 sider. Siderne derover koster i trin (`PAGE_STEPS` i
+  `@storvify/shared`): 5 sider 29 kr., 10 sider 49 kr., altid
+  den billigste kombination (`extraPagesPrice`). Livshistorie koster
+  grundprisen plus 49 kr. Prisen følger bogtypens sidetal, ikke det skrevne,
+  så en bog, der blev en side længere, ikke koster mere. I Stripe Checkout er
+  det en linje mere ("10 sider mere") med beløbet fra koden; der er ingen
+  Stripe-pris pr. trin. Prissiden på landingen bruger samme trin.
+
+Åbent:
+
+- Brugeren kan ikke selv vælge længden endnu, som prissiden lover ("Du
+  vælger selv, hvor lang bogen skal være"). Kun bogtypen afgør den.
+- Et gavekort koster grundprisen og gør modtagerens næste bog betalt, også en
+  Livshistorie. Skal modtageren betale forskellen?
 
 ## Samtykke
 
@@ -120,8 +159,8 @@ udtrykkelige samtykke (art. 9, stk. 2, litra a).
   og Anthropic (skrivning) gør det på vores vegne. Påkrævet, gives på
   `/welcome` én gang pr. konto. Uden det kan bogen ikke skrives.
 - **Samtykke 2, stemmen:** vi gemmer en stemmeprøve og laver midlertidige
-  kloner af den. Frivilligt, gives midt i interviewet eller på "Din stemme".
-  Et nej giver en bog uden oplæsning med egen stemme.
+  kloner af den. Frivilligt, gives før mini-guiden eller i købsboksen på
+  smagsprøven. Et nej giver en bog læst op af Ida eller Mads.
 - **Hvert samtykke er sit eget flueben,** aldrig sat på forhånd og aldrig en
   del af vilkårene (art. 7(2)). "Ved at fortsætte" er ikke et udtrykkeligt
   samtykke.
@@ -155,15 +194,16 @@ interviewblok (lyd) → transskription + stemmeprøve → rå lyd slettes → ka
   gemmes uændret. Al AI (story bible, disposition, kapitler, faktatjek og Jev)
   kører på teksten, aldrig på lyden.
 - Stemmeprøven klippes ud af interviewets lydsvar, ikke fra en separat
-  optagelse. Det kræver samtykke 2 (se "Samtykke"), givet midt i interviewet.
-- Prøven laves i smagsprøven, før betaling. Gavemodtagere springer
-  smagsprøven over, og for dem laves prøven, så snart deres interview har nok
-  god lyd. Hvordan, står i `docs/BOOK_PIPELINE.md`.
+  optagelse. Det kræver samtykke 2 (se "Samtykke"), givet før mini-guiden eller i købsboksen på smagsprøven.
+- Prøven laves senest i købsboksen på smagsprøven, før betaling.
+  Gavemodtagere ser også smagsprøven, men uden pris: de vælger stemmen og
+  åbner bogen. Hvordan, står i `docs/BOOK_PIPELINE.md`.
 - **Fallback:** er lyden ikke god nok, siger brugeren først ja senere, eller
   kan de ikke lide klonen, bruges den korte guidede optagelse.
-- **Rå lyd slettes fra Storage**, når svaret er transskriberet og stemmeprøven
-  er klippet ud, eller brugeren har sagt nej til kloning. **Senest 7 dage
-  efter upload uanset hvad**, så et fejlet job ikke efterlader lyd.
+- **Rå lyd slettes fra Storage straks efter transskription**, når brugeren har
+  en stemmeprøve. Uden en prøve ligger lyden til 7-dages-oprydningen, også
+  efter et nej, så et sent ja kan bruge den. **Senest 7 dage efter upload
+  uanset hvad**, så et fejlet job ikke efterlader lyd.
 - Transskription og tekst gemmes, så længe bogen findes.
 
 - Anonyme brugere, der ikke opretter konto, slettes med alle data efter 30
@@ -174,8 +214,12 @@ et opt-in med eget samtykke, og det gælder kun nye optagelser.
 
 **Bygget:** lydsvar gemmes i den private bucket `audio`, og workeren sletter
 hver time alle filer i bucket'en, der er ældre end 7 dage (også filer uden et
-svar). Transskription, kloning og sletning lige efter brug kommer med #14 og
-#18.
+svar). Udklip af stemmeprøven og sletning af lyden lige efter brug er bygget: lyden
+slettes straks efter transskription, når brugeren har en prøve, og udklipsjobbet
+sletter den transskriberede lyd, når prøven er klippet. Under interviewet
+klippes prøven først, når der er 2 minutters lyd; på smagsprøven bruges det,
+der er tilbage (mindst 30 sekunder). Kloningen sker stadig
+kun i lydjobbet (#14).
 
 ## Stemmen
 
@@ -270,7 +314,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   indløst.
 - **Modtageren laver sin egen bog:** den indløste gave gør modtagerens næste
   nye bog betalt (`gift_cards.book_id`), og modtageren er dens skaber. Bogen
-  er klar, så snart oplæsningen er valgt, uden smagsprøve og betaling.
+  er klar, så snart stemmen er valgt på smagsprøven, uden betaling.
 - **Ikke bygget:** PDF på mail, NFC-kort, og at køberen eller familien får
   adgang til modtagerens bog (role recipient i `book_access`).
 

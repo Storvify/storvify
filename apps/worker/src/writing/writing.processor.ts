@@ -5,7 +5,7 @@ import { BANNED_PHRASES } from '@storvify/prompts';
 import {
   BookTemplateIdSchema,
   QUEUES,
-  TARGET_WORDS,
+  writingWords,
   WriteBookJobSchema,
   type Paragraph,
 } from '@storvify/shared';
@@ -86,7 +86,7 @@ export class WritingProcessor extends WorkerHost {
         locale: book.language,
         context,
         proposal,
-        targetWords: TARGET_WORDS[template],
+        targetWords: writingWords(template),
       });
       await this.db.update(bookWritings).set({ brief }).where(eq(bookWritings.bookId, bookId));
     }
@@ -104,7 +104,7 @@ export class WritingProcessor extends WorkerHost {
     const chapterInput = (index: number) => {
       const words =
         brief.chapters[index]?.words ??
-        Math.round(TARGET_WORDS[template] / proposal.chapters.length);
+        Math.round(writingWords(template) / proposal.chapters.length);
       return {
         chapter: proposal.chapters[index]!,
         words,

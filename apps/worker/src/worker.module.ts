@@ -4,11 +4,13 @@ import { ENV } from 'varlock/env';
 import { AudioModule } from './audio/audio.module';
 import { DbModule } from './db/db.module';
 import { FactsModule } from './facts/facts.module';
+import { GapsModule } from './gaps/gaps.module';
 import { OutlineModule } from './outline/outline.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { RequestsModule } from './requests/requests.module';
 import { RetentionModule } from './retention/retention.module';
 import { TranscriptionModule } from './transcription/transcription.module';
+import { VoiceSampleModule } from './voice-sample/voice-sample.module';
 import { WritingModule } from './writing/writing.module';
 
 @Module({
@@ -23,8 +25,10 @@ import { WritingModule } from './writing/writing.module';
     RetentionModule,
     TranscriptionModule,
     FactsModule,
+    GapsModule,
     OutlineModule,
     RequestsModule,
+    VoiceSampleModule,
   ],
 })
 export class WorkerModule {}

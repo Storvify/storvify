@@ -37,11 +37,12 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 
 | Data | Hvor | Lever til | Slettes af | Bygget |
 | --- | --- | --- | --- | --- |
-| Rå lyd | Storage `audio` | Transskriberet og stemmeprøve klippet ud, senest 7 dage | Retention-jobbet hver time | Ja (7 dage). Sletning lige efter brug: nej |
+| Rå lyd | Storage `audio` | Transskriberet, når brugeren har en stemmeprøve. Ellers senest 7 dage | Udklipsjobbet og transskriptionen; retention-jobbet hver time | Ja |
 | Kladde af et svar (lyd, der ikke er gemt) | Kun på brugerens enhed, IndexedDB `storvify-drafts`. Sendes ingen steder hen | Til svaret gemmes eller optages forfra, højst 7 dage. Højst én pr. bruger, bog og emne | Appen: ved gem, forfra og ny optagelse til samme emne; ved logud og skift af bruger; ved opstart, når den er ældre end 7 dage | Ja |
 | Svar og transskriptioner | `interview_messages` | Så længe bogen findes | Cascade, når bogen purges | Ja |
 | Valg af ledetråd | `book_prompt_choices` (emne, formuleringens nøgle, livsfase). Intet indhold fra brugeren. Sendes ingen steder hen | Så længe bogen findes. Bruges til at vise samme spørgsmål igen og til at se, hvilke formuleringer der får folk til at fortælle mest. Skal ikke ryddes ved lås | Cascade, når bogen purges | Ja |
 | Bogens emner | `book_setup_steps`, trinnet `topics` ("Hjælp mig på vej" eller "Jeg vælger selv" og emnernes nøgler). Intet indhold fra brugeren. Sendes ingen steder hen | Så længe bogen findes. Afgør, hvad interviewet spørger om, og gives til AI'en, når bogen skrives | Cascade, når bogen purges | Ja |
+| Spørgsmål til hullerne i Fortæl frit | `memory_gaps` (status og op til fem korte spørgsmål, som AI'en har formuleret ud fra minderne, med om de er besvaret eller sprunget over). Minderne sendes til Anthropic (oversigt og spørgsmål) og TypeSafe (ja/nej pr. punkt), som de i forvejen gør til story bible | Så længe bogen findes. Har ingen værdi, når fakta er godkendt | Cascade, når bogen purges. Plan: ryddes ved lås | Ja |
 | Story bible | `story_bibles`, `story_facts` | Så længe bogen findes. Sandheden, bogen og rettelser bygger på | Cascade | Ja |
 | Dispositionsforslag | `book_outlines.proposals` | De fravalgte forslag har ingen værdi, når teksten er låst | Plan: ryddes til det valgte ved lås | Nej |
 | Skrivebrief | `book_writings.brief` | Bruges kun under skrivningen | Plan: ryddes ved lås | Nej |
@@ -58,7 +59,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 
 | Data | Hvor | Lever til | Slettes af | Bygget |
 | --- | --- | --- | --- | --- |
-| Stemmeprøve (1-2 min) | Bucket `voice-samples`, `voices.sample_path` | Til bogen er læst op og genindspilningerne er brugt, 30 dage uden køb, til samtykke 2 trækkes tilbage, eller til kontoen slettes. Længere kun med opt-in | En ny prøve sletter den gamle. Resten: plan | Delvist: gemmes, ingen sletning endnu |
+| Stemmeprøve (1-2 min) | Bucket `voice-samples`, `voices.sample_path`, klippet ud af lydsvarene (højst 120 sek.) eller guidet optagelse | Til bogen er læst op og genindspilningerne er brugt, 30 dage uden køb, til samtykke 2 trækkes tilbage, eller til kontoen slettes. Længere kun med opt-in | En ny prøve sletter den gamle. Resten: plan | Delvist: gemmes, ingen sletning endnu |
 | Stemmeklon | ElevenLabs | Kun under ét lydjob. Oprydningsjobbet sletter forældreløse efter en time | Plan: `finally` i lydjobbet + oprydningsjob | Nej |
 | Samtykker | `profiles` (fortællingen), `voices` (stemmen) | Tidspunkt og tekstversion, så længe kontoen findes | Cascade med kontoen | Stemmen: ja (`voices.consent_at`, `consent_version`). Fortællingen: kun vilkår, `terms_accepted_at` |
 | Profil og konto | `profiles`, Supabase Auth | Til brugeren sletter kontoen | Plan: sletning af konto med alle bøger | Nej |
@@ -83,9 +84,9 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Hvem | Får | Skal afklares |
 | --- | --- | --- |
 | Anthropic | Svar, fakta og bogens tekst | Træner ikke på API-data (Commercial Terms). Gemmer som standard ikke prompts og svar, undtagen markeret indhold (op til 2 år). Opus 5.5 og Haiku 5.5 er ikke "Covered Models" med 30 dages opbevaring. Afklares: databehandleraftalen, og om nul-opbevaring er relevant |
-| ElevenLabs | Rå lyd (transskription), tekst og stemmeprøve (oplæsning) | Træner som standard, indtil "Data use" fravælges på kontoen. EU-vilkår §4(h) forbyder art. 9-data "except as permitted by applicable law", og samtykke 1 er grundlaget. DPA gælder automatisk på betalte planer, når kontoen står i virksomhedens navn. Overførsel: EU-US DPF eller SCC. Afklares skriftligt: dækker fravalget API'en, hvornår slettes prøver efter `DELETE` af en klon, og gælder "op til 3 år" for stemmedata, når de er databehandler |
+| ElevenLabs | Rå lyd (transskription), tekst og stemmeprøve til oplæsning (stemmeprøven er højst 120 sek., aldrig hele svar) | Træner som standard, indtil "Data use" fravælges på kontoen. EU-vilkår §4(h) forbyder art. 9-data "except as permitted by applicable law", og samtykke 1 er grundlaget. DPA gælder automatisk på betalte planer, når kontoen står i virksomhedens navn. Overførsel: EU-US DPF eller SCC. Afklares skriftligt: dækker fravalget API'en, hvornår slettes prøver efter `DELETE` af en klon, og gælder "op til 3 år" for stemmedata, når de er databehandler |
 | Stripe | Bogens id, brugerens id og betalingen (kort og mail indtaster brugeren hos Stripe) | Databehandleraftale og opbevaring af betalingsdata (bogføring). Ingen indhold fra bogen sendes |
-| TypeSafe (Jev) | Påstande og fakta, når Jev tages i brug | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
+| TypeSafe (Jev) | Påstande og fakta med de svar, de bygger på, og punkter fra minderne med de minder, de nævnes i | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
 | Brevo | Udgående: vores svar fra admin og bekræftelsen på en ny sag, med modtagerens mail, emne, tekst (ren tekst) og link til sagen | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
 | Cloudflare | Indgående: mails til support@storvify.com (Email Routing og Workeren i apps/inbound-mail), inkl. tekst og HTML | Workeren sender videre til api'en og gemmer ikke selv. Afklares: om Cloudflare logger indholdet, hvor længe en mail ligger i Workerens kø ved fejl, og databehandleraftalen |

@@ -4,7 +4,9 @@ import { QUEUES } from '@storvify/shared';
 import { TranscriptionProcessor } from './transcription.processor';
 
 @Module({
-  imports: [BullModule.registerQueue({ name: QUEUES.transcription })],
+  imports: [
+    BullModule.registerQueue({ name: QUEUES.transcription }, { name: QUEUES.voiceSample }),
+  ],
   providers: [TranscriptionProcessor],
 })
 export class TranscriptionModule {}

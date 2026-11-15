@@ -10,6 +10,7 @@ import {
   bookFill,
   countWords,
   enoughForBook,
+  topicEnoughMinutes,
   topicMinutes,
   type Book, type BookAnswers, type BookStory } from '@storvify/shared';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -50,8 +51,8 @@ export function Answers() {
   // Bjælken viser, hvor fuld bogen er, med et mærke ved "nok til en bog". Samme
   // regel som api'en, før bogen kan samles (enoughForBook).
   const perTopic = topics.map((topic) => topicMinutes(topic.answers));
-  const percent = Math.round(bookFill(perTopic) * 100);
-  const enough = enoughForBook(perTopic.map((m, i) => ({ told: filled[i]!, minutes: m })));
+  const percent = Math.round(bookFill(book.templateId, perTopic) * 100);
+  const enough = enoughForBook(book.templateId, perTopic.map((m, i) => ({ told: filled[i]!, minutes: m })));
   const gatherTip = t(enough ? 'answers.gatherNote' : allTold ? 'answers.gatherMore' : 'answers.gatherLocked');
   const next = topics.find((_, i) => !filled[i]);
   const all = topics.flatMap((topic) => topic.answers);
@@ -82,6 +83,7 @@ export function Answers() {
                 key={topic.key}
                 book={book}
                 topic={topic}
+                goal={topicEnoughMinutes(book.templateId, topics.length)}
                 n={i + 1}
                 first={i === 0}
                 last={i === topics.length - 1}
@@ -250,6 +252,7 @@ const CARD_PILL =
 function TopicRow({
   book,
   topic,
+  goal,
   n,
   first,
   last,
@@ -260,6 +263,8 @@ function TopicRow({
 }: {
   book: Book;
   topic: Topic;
+  // Emnets mål i minutter (topicEnoughMinutes).
+  goal: number;
   n: number;
   first: boolean;
   last: boolean;
@@ -324,6 +329,7 @@ function TopicRow({
               <TopicRing
                 n={n}
                 minutes={topicMinutes(topic.answers)}
+                goal={goal}
                 written={topic.answers.every((answer) => answer.kind === 'text')}
               />
               <span className={`${CARD_PILL} max-sm:flex-1`}>

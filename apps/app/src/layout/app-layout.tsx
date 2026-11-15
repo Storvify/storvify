@@ -1,7 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
-import logo from '../assets/logo.png';
 import { DisplaySync } from './display-sync';
 import { BookOpenIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/icons';
 import { LocaleSync } from './locale-sync';
@@ -9,6 +8,7 @@ import { ProfileMenu } from './profile-menu';
 import { useI18n } from '../i18n/i18n';
 import { useSession } from '../lib/use-session';
 import { useDisplayName } from '../lib/user';
+import { LOGO } from '../lib/brand';
 
 type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'account.settings';
 
@@ -41,7 +41,7 @@ export function AppLayout() {
       <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
           <Link to="/" className="shrink-0">
-            <img src={logo} alt="Storvify" className="h-6 md:h-7" />
+            <img src={LOGO} alt="Storvify" className="h-6 md:h-7" />
           </Link>
           <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
             {topNav.map(({ to, label, also }) => (

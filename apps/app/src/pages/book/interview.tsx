@@ -2,6 +2,7 @@ import {
   useBook,
   useBookAnswers,
   useBookStory,
+  useBookVoice,
   useSaveAudioAnswer,
   useSaveTextAnswer,
   useStartFacts,
@@ -10,7 +11,7 @@ import {
 } from '@storvify/api-client';
 import {
   MAX_ANSWER_SECONDS,
-  TOPIC_ENOUGH_MINUTES,
+  topicEnoughMinutes,
   topicMinutes,
   type Answer,
   type BookStory,
@@ -39,6 +40,7 @@ import {
   XIcon,
 } from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
+import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
 import { topicProgress, TopicRing } from '../../components/book/topic-ring';
 import { useI18n } from '../../i18n/i18n';
@@ -76,6 +78,7 @@ export function Interview() {
     <InterviewScreen
       id={id}
       bookId={book.id}
+      topicGoal={topicEnoughMinutes(book.templateId, story.data.topics.length)}
       userId={session.user.id}
       topics={story.data.topics}
       answerCount={story.data.answerCount}
@@ -89,6 +92,7 @@ type Mode = 'voice' | 'text';
 function InterviewScreen({
   id,
   bookId,
+  topicGoal,
   userId,
   topics,
   answerCount,
@@ -98,6 +102,8 @@ function InterviewScreen({
   // uuid'en, så de findes, uanset hvilken adresse interviewet åbnes fra.
   id: string;
   bookId: string;
+  // Emnets mål i minutter: bogens minutter delt på emnerne.
+  topicGoal: number;
   userId: string;
   topics: BookStory['topics'];
   answerCount: number;
@@ -127,15 +133,25 @@ function InterviewScreen({
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
 
-  // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar og
-  // aldrig lukket på denne enhed). Ref'en holder den til én gang pr. besøg:
-  // setParams skifter identitet ved hvert skift i URL'en.
+  const voice = useBookVoice(id);
+  const [askVoice, setAskVoice] = useState(false);
+
+  // Første gang man skal fortælle (endnu ingen svar): uden samtykke 2 spørges
+  // der om stemmen først, og så kommer mini-guiden, hvis den ikke er set på
+  // enheden. Ref'en holder det til én gang pr. besøg: setParams skifter
+  // identitet ved hvert skift i URL'en.
   const guideShown = useRef(false);
   useEffect(() => {
-    if (guideShown.current || answerCount > 0 || guideSeen()) return;
+    if (guideShown.current || answerCount > 0 || !voice.data) return;
     guideShown.current = true;
-    setParams({ guide: '1' }, { replace: true });
-  }, [answerCount, setParams]);
+    if (!voice.data.consented && !voiceAsked(id)) setAskVoice(true);
+    else if (!guideSeen()) setParams({ guide: '1' }, { replace: true });
+  }, [answerCount, setParams, voice.data, id]);
+
+  function voiceAnswered() {
+    setAskVoice(false);
+    if (!guideSeen()) setParams({ guide: '1' }, { replace: true });
+  }
 
   const topic = topics[index];
   const topicKey = topic?.key;
@@ -414,7 +430,7 @@ function InterviewScreen({
 
             {mode === 'voice' && recording === 'idle' && (
               <>
-                {told.length > 0 && <ToldBar answers={told} onOpen={() => setShowTold(true)} />}
+                {told.length > 0 && <ToldBar answers={told} goal={topicGoal} onOpen={() => setShowTold(true)} />}
                 <button
                   type="button"
                   onClick={() =>
@@ -528,6 +544,7 @@ function InterviewScreen({
         <ToldSheet id={id} topic={topic} answers={told} onClose={() => setShowTold(false)} />
       )}
       <InterviewGuide />
+      <VoiceConsentDialog bookId={id} open={askVoice} onDone={voiceAnswered} />
     </div>
   );
 }
@@ -603,16 +620,25 @@ function Finished({
 // Emnet har allerede svar: hvor meget der er fortalt mod det vejledende mål,
 // og et tryk løfter det, man har fortalt, op fra bunden (ToldSheet). Uden svar
 // vises bjælken ikke, så et nyt emne starter roligt.
-function ToldBar({ answers, onOpen }: { answers: Answer[]; onOpen: () => void }) {
+function ToldBar({
+  answers,
+  goal,
+  onOpen,
+}: {
+  answers: Answer[];
+  // Emnets mål i minutter (topicEnoughMinutes).
+  goal: number;
+  onOpen: () => void;
+}) {
   const { t } = useI18n();
   const minutes = topicMinutes(answers);
   const written = answers.every((answer) => answer.kind === 'text');
-  const p = topicProgress(minutes, written);
+  const p = topicProgress(minutes, written, goal);
   const status = p.enough
     ? t('interview.toldEnough')
     : written
       ? t('interview.toldWords', { words: p.words, goal: p.goalWords })
-      : t('interview.toldMinutes', { minutes: Math.max(1, p.minutes), goal: TOPIC_ENOUGH_MINUTES });
+      : t('interview.toldMinutes', { minutes: Math.max(1, p.minutes), goal: p.goalMinutes });
   return (
     <button
       type="button"
@@ -620,7 +646,7 @@ function ToldBar({ answers, onOpen }: { answers: Answer[]; onOpen: () => void })
       aria-haspopup="dialog"
       className="mb-1 flex w-full max-w-md items-center gap-3 rounded-full border border-base-300 bg-base-100 py-2 pr-4 pl-2 text-left transition-colors hover:border-base-content/20"
     >
-      <TopicRing minutes={minutes} written={written} />
+      <TopicRing minutes={minutes} written={written} goal={goal} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-[15px] font-bold">{status}</span>
         <span className="text-sm sv-muted">{t('interview.toldOpen')}</span>

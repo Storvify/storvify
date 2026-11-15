@@ -138,7 +138,7 @@ export const oneChapterV2: BookTemplate = {
   choice: {
     suggested: ['core', 'childhood', 'people', 'the-day', 'turning-point', 'today'],
     // Bogen er på 10 sider.
-    min: 3,
+    min: 5,
     max: 8,
   },
 };

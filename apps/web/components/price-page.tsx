@@ -48,13 +48,13 @@ export async function PricePage({ locale }: { locale: Locale }) {
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-2">
             <p className="flex items-baseline gap-3">
-              <span className="sv-muted text-2xl">{p.ways.self.from}</span>
-              <span className="sv-grad-text font-display text-[clamp(96px,12vw,160px)] leading-[0.85] font-bold tracking-[-0.04em]">
+              <span className="sv-muted text-xl">{p.ways.self.from}</span>
+              <span className="sv-grad-text font-display text-[clamp(64px,6.5vw,96px)] leading-[0.9] font-bold tracking-[-0.04em]">
                 {bookPricing.base}
               </span>
-              <span className="sv-muted text-2xl">{currency}</span>
+              <span className="sv-muted text-xl">{currency}</span>
             </p>
-            <p className="sv-muted text-xl">{p.priceNote}</p>
+            <p className="sv-muted text-lg">{p.priceNote}</p>
           </div>
           <ul className="flex flex-col gap-3 border-t border-primary-content/20 pt-8">
             {p.included.map((item) => (

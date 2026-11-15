@@ -26,7 +26,7 @@ function coverOf(book: Book, books: Book[]) {
 const inProgress: BookStatus[] = ['draft', 'interviewing'];
 
 // Trin, hvor brugeren taler, så knappen viser en mikrofon.
-const talking: SentBookStage[] = ['interview', 'memories', 'voice'];
+const talking: SentBookStage[] = ['interview', 'memories'];
 
 function bookLink(book: Book): string {
   // Bøger, der stadig laves, åbnes på deres aktuelle trin (routes/book-entry.tsx).

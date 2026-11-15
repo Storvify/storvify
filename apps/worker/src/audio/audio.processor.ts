@@ -149,9 +149,10 @@ export class AudioProcessor extends WorkerHost {
   }
 }
 
+// 192 kbps kræver ElevenLabs Creator eller højere; på en lavere plan afvises kaldet.
 async function speak(voiceId: string, text: string): Promise<{ audio: Buffer; alignment: Alignment }> {
   const response = await fetch(
-    `${ELEVENLABS}/text-to-speech/${voiceId}/with-timestamps?output_format=mp3_44100_128`,
+    `${ELEVENLABS}/text-to-speech/${voiceId}/with-timestamps?output_format=mp3_44100_192`,
     {
       method: 'POST',
       headers: { 'xi-api-key': ENV.ELEVENLABS_API_KEY, 'content-type': 'application/json' },

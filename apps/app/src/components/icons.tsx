@@ -18,6 +18,7 @@ import {
   LuGripVertical,
   LuGift,
   LuHeadphones,
+  LuInfinity,
   LuHeart,
   LuInfo,
   LuKeyboard,
@@ -99,6 +100,7 @@ export const PaperclipIcon = lucide(LuPaperclip);
 export const InfoIcon = lucide(LuInfo);
 export const KeyboardIcon = lucide(LuKeyboard);
 export const HeadphonesIcon = lucide(LuHeadphones);
+export const InfinityIcon = lucide(LuInfinity);
 export const RetryIcon = lucide(LuRotateCcw);
 export const OfflineIcon = lucide(LuWifiOff);
 export const DevicesIcon = lucide(LuMonitorSmartphone);

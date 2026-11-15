@@ -55,6 +55,7 @@ import {
   type BookMemories,
   type BookSetup,
   type BookStory,
+  type BookTemplateId,
   type BookTopics,
   type CreateBook,
   type LifeStage,
@@ -589,6 +590,7 @@ export class BooksService {
       topics,
       answerCount: [...answers.values()].reduce((sum, n) => sum + n, 0),
       enough: enoughForBook(
+        book.templateId,
         topics.map((topic) => ({
           told: topic.status === 'done',
           minutes: minutes.get(topic.key) ?? 0,
@@ -616,33 +618,97 @@ export class BooksService {
         .from(bookPromptChoices)
         .where(and(eq(bookPromptChoices.bookId, id), eq(bookPromptChoices.slot, 0))),
     ]);
-    const answered = answers.get(id)?.answers ?? new Map();
-    const suggested = suggestedTopics(template, stage);
-    const selected = setup.topics?.topics ?? suggested;
+    const answered = new Set(answers.get(id)?.answers.keys());
+    const selected = setup.topics?.topics ?? suggestedTopics(template, stage);
     return {
       mode: setup.topics?.mode ?? null,
       min: template.choice.min,
       max: template.choice.max,
       editable: book.setupStep === 'topics' || answersEditable(book),
       order: [...selected],
-      topics: template.chapters
-        .filter((topic) => fitsStage(topic, stage) || answered.has(topic.key))
-        .map((topic) => ({
-          key: topic.key,
-          title: topic.title[locale ?? book.locale],
-          question: topic.question
-            ? questionText(
-                topic.question,
-                stage,
-                questions.find((q) => q.topicKey === topic.key)?.optionKey,
-                locale ?? book.locale,
-              )
-            : topic.title[locale ?? book.locale],
-          group: topic.group ?? null,
-          selected: selected.includes(topic.key),
-          suggested: suggested.includes(topic.key),
-          answered: answered.has(topic.key),
-        })),
+      topics: this.catalog(template, stage, locale ?? book.locale, {
+        selected,
+        answered,
+        optionKey: (key) => questions.find((q) => q.topicKey === key)?.optionKey,
+      }),
+    };
+  }
+
+  /**
+   * Emnekataloget for en bogtype, før bogen findes: opsætningen opretter
+   * først bogen, når emnerne er valgt. Forslagene er valgt. En bogtype uden
+   * katalog giver 404, og så har opsætningen kun bogtypen.
+   */
+  async getTemplateTopics(
+    userId: string,
+    templateId: BookTemplateId,
+    locale: Locale,
+  ): Promise<BookTopics> {
+    const template = getLatestTemplate(templateId);
+    if (!template.choice) throw new NotFoundException(`Book type ${templateId} has no topics`);
+    const stage = await this.lifeStage(userId);
+    const selected = suggestedTopics(template, stage);
+    return {
+      mode: null,
+      min: template.choice.min,
+      max: template.choice.max,
+      editable: true,
+      order: [...selected],
+      topics: this.catalog(template, stage, locale, {
+        selected,
+        answered: new Set(),
+        optionKey: () => undefined,
+      }),
+    };
+  }
+
+  // Kataloget som det vises: de emner, der passer til livsfasen, og dem med svar.
+  private catalog(
+    template: BookTemplate,
+    stage: LifeStage,
+    locale: Locale,
+    {
+      selected,
+      answered,
+      optionKey,
+    }: {
+      selected: readonly string[];
+      answered: ReadonlySet<string | null>;
+      optionKey: (topicKey: string) => string | undefined;
+    },
+  ): BookTopics['topics'] {
+    const suggested = suggestedTopics(template, stage);
+    return template.chapters
+      .filter((topic) => fitsStage(topic, stage) || answered.has(topic.key))
+      .map((topic) => ({
+        key: topic.key,
+        title: topic.title[locale],
+        question: topic.question
+          ? questionText(topic.question, stage, optionKey(topic.key), locale)
+          : topic.title[locale],
+        group: topic.group ?? null,
+        selected: selected.includes(topic.key),
+        suggested: suggested.includes(topic.key),
+        answered: answered.has(topic.key),
+      }));
+  }
+
+  // Emnerne fra opsætningen. "Hjælp mig på vej" vælger emnerne her, så
+  // forslaget kun står ét sted. Rækkefølgen er brugerens, når de har lagt
+  // forslagene i en anden orden.
+  private async chooseTopics(
+    userId: string,
+    template: BookTemplate,
+    input: SetupAnswers['topics'],
+  ): Promise<SetupAnswers['topics']> {
+    if (!template.choice) throw new BadRequestException('The book has no topics to choose');
+    const stage = await this.lifeStage(userId);
+    return {
+      mode: input.mode,
+      topics:
+        input.mode === 'suggested'
+          ? inOrder(suggestedTopics(template, stage), input.topics)
+          : this.checkTopics(template, stage, input.topics, new Set()),
     };
   }
 
@@ -775,11 +841,14 @@ export class BooksService {
     };
   }
 
-  // Bogen oprettes, når brugeren har valgt bogtype, så det trin er klaret med
-  // det samme. Titlen er skabelonens navn på brugerens sprog, indtil brugeren
-  // omdøber bogen.
+  // Bogen oprettes, når opsætningen er færdig: med bogtypen og, for bogtyper
+  // med et emnekatalog, emnerne, så begge trin er klaret med det samme. Uden
+  // emner står bogen på emnetrinnet; det bruger apps fra før, der oprettede
+  // bogen efter bogtypen. Titlen er skabelonens navn på brugerens sprog,
+  // indtil brugeren omdøber bogen.
   async create(userId: string, input: CreateBook): Promise<Book> {
     const template = getLatestTemplate(input.templateId);
+    const topics = input.topics && (await this.chooseTopics(userId, template, input.topics));
     const id = await this.db.transaction(async (tx) => {
       const [profile] = await tx
         .select({ locale: profiles.locale })
@@ -810,12 +879,15 @@ export class BooksService {
         await tx.update(giftCards).set({ bookId: book!.id }).where(eq(giftCards.id, gift.id));
         await tx.update(books).set({ paidAt: new Date() }).where(eq(books.id, book!.id));
       }
-      await tx.insert(bookSetupSteps).values({
-        bookId: book!.id,
-        step: 'type',
-        answers: { templateId: template.id },
-        completedAt: new Date(),
-      });
+      const completedAt = new Date();
+      await tx
+        .insert(bookSetupSteps)
+        .values([
+          { bookId: book!.id, step: 'type', answers: { templateId: template.id }, completedAt },
+          ...(topics
+            ? [{ bookId: book!.id, step: 'topics' as const, answers: topics, completedAt }]
+            : []),
+        ]);
       return book!.id;
     });
     return this.get(userId, id);
@@ -831,21 +903,14 @@ export class BooksService {
     if (SETUP_STEPS.indexOf(input.step) > SETUP_STEPS.indexOf(book.setupStep)) {
       throw new ConflictException(`Step ${input.step} is not reached yet`);
     }
-    let answers: SetupAnswers[SetupStep] = input.answers;
-    // "Hjælp mig på vej" vælger emnerne her, så forslaget kun står ét sted.
-    // Rækkefølgen er brugerens, når de har lagt forslagene i en anden orden.
-    if (input.step === 'topics') {
-      const template = getTemplate(book.templateId, book.templateVersion);
-      if (!template.choice) throw new BadRequestException('The book has no topics to choose');
-      const stage = await this.lifeStage(userId);
-      answers = {
-        mode: input.answers.mode,
-        topics:
-          input.answers.mode === 'suggested'
-            ? inOrder(suggestedTopics(template, stage), input.answers.topics)
-            : this.checkTopics(template, stage, input.answers.topics, new Set()),
-      };
-    }
+    const answers: SetupAnswers[SetupStep] =
+      input.step === 'topics'
+        ? await this.chooseTopics(
+            userId,
+            getTemplate(book.templateId, book.templateVersion),
+            input.answers,
+          )
+        : input.answers;
     await this.db.transaction(async (tx) => {
       const now = new Date();
       await tx

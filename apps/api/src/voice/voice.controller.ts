@@ -11,8 +11,10 @@ import {
 } from '@nestjs/common';
 import {
   AudioMimeTypeSchema,
+  SaveVoiceConsentSchema,
   SaveVoiceSampleSchema,
   type BookVoice,
+  type SaveVoiceConsent,
   type SaveVoiceSample,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
@@ -33,6 +35,20 @@ export class VoiceController {
   @Post('text')
   chooseText(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookVoice> {
     return this.voice.chooseText(userId, id);
+  }
+
+  @Post('consent')
+  consent(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(SaveVoiceConsentSchema)) input: SaveVoiceConsent,
+  ): Promise<BookVoice> {
+    return this.voice.consent(userId, id, input);
+  }
+
+  @Post('own')
+  chooseOwn(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookVoice> {
+    return this.voice.chooseOwn(userId, id);
   }
 
   // Lyden er selve body'en (express.raw i main.ts), ligesom svarene i interviewet.

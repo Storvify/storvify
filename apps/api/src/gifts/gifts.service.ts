@@ -126,7 +126,7 @@ export class GiftsService {
       .orderBy(desc(giftCards.createdAt))) as PaidGift[];
     return {
       gifts: rows.map(toGift),
-      price: await this.sample.bookPrice(),
+      price: await this.sample.basePrice(),
     };
   }
 

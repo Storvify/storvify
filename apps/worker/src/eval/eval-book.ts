@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BANNED_PHRASES, getTemplate } from '@storvify/prompts';
-import { BookTemplateIdSchema, LocaleSchema, TARGET_WORDS, type Paragraph } from '@storvify/shared';
+import { BookTemplateIdSchema, LocaleSchema, writingWords, type Paragraph } from '@storvify/shared';
 import { z } from 'zod';
 import {
   bookContext,
@@ -100,7 +100,7 @@ async function main() {
     facts,
     answers,
   });
-  const targetWords = TARGET_WORDS[interview.template];
+  const targetWords = writingWords(interview.template);
   const brief = await writeBrief(hooks, {
     locale: interview.locale,
     context,

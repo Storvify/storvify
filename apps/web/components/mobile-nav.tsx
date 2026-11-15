@@ -2,7 +2,7 @@
 
 import { CloseIcon, GlobeIcon, MenuIcon } from '@/components/icons';
 import { socials } from '@/components/socials';
-import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 type NavLink = { href: string; label: string };
 
@@ -11,6 +11,10 @@ type NavLink = { href: string; label: string };
 // skrift, knappen til at begynde og nederst sprogskift og sociale medier. Menuen lukker ved
 // tryk på et link, på krydset eller Escape, og siden bagved kan ikke rulles
 // imens. className er sidens gutter.
+// Fast id: der er én menu pr. side, og useId gav et andet id i browseren end
+// på serveren (hydration-fejl i Next).
+const panelId = 'mobile-nav';
+
 export function MobileNav({
   links,
   cta,
@@ -29,7 +33,6 @@ export function MobileNav({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const panelId = useId();
 
   useEffect(() => {
     if (!open) return;

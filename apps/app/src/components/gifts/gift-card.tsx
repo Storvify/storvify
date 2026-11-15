@@ -1,8 +1,7 @@
 import { formatGiftCode } from '@storvify/shared';
 import type { ReactNode } from 'react';
-import logo from '../../assets/logo.png';
-import logoS from '../../assets/logo-s.png';
 import { useI18n } from '../../i18n/i18n';
+import { LOGO, SYMBOL } from '../../lib/brand';
 
 // Gavekortet er et fast motiv fra designet ("Gavebevis - final"), så farverne
 // står her og følger ikke temaet. Alt skaleres med fladens bredde (cqw), så
@@ -16,7 +15,7 @@ export const GIFT_FRONT = `linear-gradient(160deg, ${GIFT_PLUM} 0%, ${GIFT_PLUM}
 const WIDTH = { sm: 'max-w-[240px]', md: 'max-w-[400px]', lg: 'max-w-[640px]' } as const;
 
 // Logoet fra headeren bruges som maske, så formen er den samme overalt og kun
-// farverne skifter til den mørke flade. logo-s.png er S'et skåret ud af logo.png.
+// farverne skifter til den mørke flade. Filerne ligger i public/brand.
 function masked(src: string, size: string) {
   return {
     maskImage: `url(${src})`,
@@ -32,8 +31,8 @@ export function GiftLogo({ className }: { className?: string }) {
     <span
       role="img"
       aria-label="Storvify"
-      className={`inline-block aspect-[642/171] h-[1.1em] bg-linear-to-r from-[#FFD0CB] to-[#FF665E] ${className ?? ''}`}
-      style={masked(logo, 'contain')}
+      className={`inline-block aspect-[711/212] h-[1.1em] bg-linear-to-r from-[#FFD0CB] to-[#FF665E] ${className ?? ''}`}
+      style={masked(LOGO, 'contain')}
     />
   );
 }
@@ -44,7 +43,7 @@ export function GiftSMark({ className }: { className: string }) {
     <span
       aria-hidden="true"
       className={`absolute ${className}`}
-      style={{ background: GIFT_PINK, ...masked(logoS, 'auto 80%') }}
+      style={{ background: GIFT_PINK, ...masked(SYMBOL, 'auto 98%') }}
     />
   );
 }

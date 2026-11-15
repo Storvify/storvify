@@ -1,9 +1,23 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { aiUsage, books, interviewMessages, interviewSessions, type Db } from '@storvify/db';
-import { AUDIO_BUCKET, QUEUES, TranscribeAnswerJobSchema } from '@storvify/shared';
+import {
+  aiUsage,
+  books,
+  interviewMessages,
+  interviewSessions,
+  voices,
+  type Db,
+} from '@storvify/db';
+import {
+  AUDIO_BUCKET,
+  QUEUES,
+  TranscribeAnswerJobSchema,
+  VOICE_SAMPLE_JOB,
+  voiceSampleJobId,
+  type VoiceSampleJob,
+} from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
-import type { Job } from 'bullmq';
+import type { Job, Queue } from 'bullmq';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
@@ -11,8 +25,10 @@ import { SCRIBE_MODEL, scribeCost, transcribe } from './scribe';
 
 /**
  * Transskriberer ét lydsvar med ElevenLabs Scribe og gemmer teksten uændret i
- * content (docs/BOOK_PIPELINE.md, fase 1). Den rå lyd bliver liggende, til
- * stemmen er klonet, og 7-dages-oprydningen sletter den (docs/DOMAIN.md).
+ * content (docs/BOOK_PIPELINE.md, fase 1). Har bogens skaber en stemmeprøve,
+ * slettes den rå lyd straks. Har de samtykke uden en prøve, lægges udklippet
+ * i køen. Ellers bliver lyden liggende til 7-dages-oprydningen, så et senere
+ * ja kan bruge den (docs/DOMAIN.md, "Rå lyd").
  */
 @Processor(QUEUES.transcription)
 export class TranscriptionProcessor extends WorkerHost {
@@ -21,7 +37,10 @@ export class TranscriptionProcessor extends WorkerHost {
     auth: { persistSession: false, autoRefreshToken: false },
   }).storage.from(AUDIO_BUCKET);
 
-  constructor(@Inject(DB) private readonly db: Db) {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @InjectQueue(QUEUES.voiceSample) private readonly voiceSample: Queue<VoiceSampleJob>,
+  ) {
     super();
   }
 
@@ -34,6 +53,7 @@ export class TranscriptionProcessor extends WorkerHost {
         audioDurationMs: interviewMessages.audioDurationMs,
         audioDeletedAt: interviewMessages.audioDeletedAt,
         bookId: books.id,
+        creatorId: books.creatorId,
         language: books.language,
       })
       .from(interviewMessages)
@@ -71,5 +91,26 @@ export class TranscriptionProcessor extends WorkerHost {
       cost: scribeCost(message.audioDurationMs),
     });
     this.logger.log(`Transcribed answer ${messageId}`);
+
+    const [owner] = await this.db
+      .select({ samplePath: voices.samplePath })
+      .from(voices)
+      .where(eq(voices.userId, message.creatorId));
+    if (owner?.samplePath) {
+      const { error: removeError } = await this.audio.remove([message.audioPath]);
+      if (removeError) throw removeError;
+      await this.db
+        .update(interviewMessages)
+        .set({ audioDeletedAt: new Date() })
+        .where(eq(interviewMessages.id, messageId));
+    } else if (owner) {
+      // Jobbet tjekker selv, om der er lyd nok. Under interviewet ventes der
+      // på hele prøven, så den ikke klippes af de første 30 sekunder.
+      await this.voiceSample.add(
+        'extract',
+        { userId: message.creatorId, full: true },
+        { ...VOICE_SAMPLE_JOB, jobId: voiceSampleJobId(message.creatorId) },
+      );
+    }
   }
 }

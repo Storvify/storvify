@@ -122,6 +122,7 @@ export const lifeStoryV2: BookTemplate = {
     suggested: [
       'childhood',
       'teens',
+      'leaving-home',
       'love',
       'work',
       'parenthood',
@@ -129,7 +130,9 @@ export const lifeStoryV2: BookTemplate = {
       'turning-point',
       'today',
     ],
-    min: 3,
+    // Hele livet på 20 sider bærer ikke færre. 'parenthood' foreslås ikke til
+    // unge, så forslaget er 9 emner for at give alle mindst 8.
+    min: 8,
     max: topicCatalog.length,
   },
 };

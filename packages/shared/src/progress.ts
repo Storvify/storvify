@@ -44,7 +44,7 @@ export function bookProgress(book: {
   // Skrivningen: status og skrevne kapitler ud af dispositionens, og om
   // brugeren har godkendt og dermed låst teksten.
   writing?: { status: WritingStatus; done: number; total: number; locked?: boolean } | null;
-  // Brugerens valg efter gennemlæsningen: egen stemme eller kun tekst.
+  // Brugerens stemmevalg på smagsprøven: egen stemme eller en af Storvifys.
   readAloud?: ReadAloud | null;
   // Om bogen er betalt (Stripe-webhooken har sat books.paid_at).
   paid?: boolean;
@@ -66,14 +66,14 @@ export function bookProgress(book: {
   if (book.factsStatus === 'approved') {
     if (book.outlineStatus === 'chosen') {
       // Skrivningen måles i skrevne kapitler. Når alle er skrevet, læser
-      // brugeren bogen og godkender den. Så er teksten låst og skal læses op.
-      // Når brugeren har valgt stemme eller kun tekst, hører de smagsprøven
-      // og køber bogen. Betalt er den klar; lydbogen laves bagefter.
+      // brugeren bogen og godkender den. Så er teksten låst, og brugeren
+      // hører smagsprøven, vælger stemme og køber bogen. Klar er den først,
+      // når den er betalt, og stemmen er valgt (en gavebog er betalt på
+      // forhånd); lydbogen laves bagefter.
       const { status, done = 0, total = 0, locked = false } = book.writing ?? {};
       if (status === 'written' && !locked) return at('review', 0);
       if (status === 'written') {
-        if (!book.readAloud) return at('voice', 0);
-        return book.paid ? at('ready', 0) : at('sample', 0);
+        return book.paid && book.readAloud ? at('ready', 0) : at('sample', 0);
       }
       return at('writing', total > 0 ? done / total : 0);
     }
