@@ -64,6 +64,16 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
     };
   }, [open]);
 
+  // Bundmenuen på mobil er modal: siden bagved må ikke kunne scrolle.
+  useEffect(() => {
+    if (!open || !window.matchMedia('(max-width: 767px)').matches) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   const heading = name ?? email ?? t('account.guest');
   const subline = name ? email : null;
   const logout = () => supabase.auth.signOut();

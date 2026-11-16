@@ -12,7 +12,22 @@ import { RenameBookDialog } from './rename-book-dialog';
 // Første punkt fortsætter bogen, indtil den er færdig. Derefter åbner det den.
 // "Omdøb" og "Slet bog" lukker menuen og åbner hver sin dialog. Download har
 // ingen backend endnu, så den vises, men er slået fra.
-export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title: string; subtitle: string; to: string; ready: boolean }) {
+export function BookMenu({
+  id,
+  title,
+  subtitle,
+  to,
+  ready,
+  inline = false,
+}: {
+  id: string;
+  title: string;
+  subtitle: string;
+  to: string;
+  ready: boolean;
+  // I listevisningen står knappen i rækken i stedet for i kortets hjørne.
+  inline?: boolean;
+}) {
   const { t } = useI18n();
   const { key } = useLocation();
   const MainIcon = ready ? BookOpenIcon : MicIcon;
@@ -52,7 +67,7 @@ export function BookMenu({ id, title, subtitle, to, ready }: { id: string; title
   }, [open]);
 
   return (
-    <div ref={ref} className="absolute right-1.5 top-3 md:right-3 md:top-4">
+    <div ref={ref} className={inline ? 'relative shrink-0' : 'absolute right-1.5 top-3 md:right-3 md:top-4'}>
       <button
         type="button"
         onClick={() => setOpen(!open)}

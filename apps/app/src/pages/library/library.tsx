@@ -1,9 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks } from '@storvify/api-client';
 import { BOOK_STAGES, type Book, type BookStatus, type SentBookStage } from '@storvify/shared';
+import { useState } from 'react';
 import { Link, Navigate, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
-import { BookOpenIcon, CheckIcon, GiftIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
+import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 import { initials, useDisplayName } from '../../lib/user';
 import { bookPath } from '../../lib/stages';
@@ -23,6 +24,31 @@ const covers = [
 function coverOf(book: Book, books: Book[]) {
   const older = books.filter((other) => other.createdAt < book.createdAt).length;
   return covers[older % covers.length]!;
+}
+
+// Visningen huskes pr. enhed, så kunden får den, de bedst kan lide, næste gang.
+type View = 'grid' | 'list';
+const VIEW_KEY = 'storvify.library.view';
+
+function readView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    return 'grid';
+  }
+}
+
+function useView(): [View, (view: View) => void] {
+  const [view, setView] = useState<View>(readView);
+  const choose = (next: View) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Uden lager huskes valget bare ikke.
+    }
+  };
+  return [view, choose];
 }
 
 const inProgress: BookStatus[] = ['draft', 'interviewing'];
@@ -68,10 +94,10 @@ const RING = 2 * Math.PI * 7;
 
 // Hjørnet øverst til venstre: en ring med færdige kapitler, mens bogen laves,
 // og en lyt-knap med lydbogens længde, når den er klar.
-function CornerBadge({ book }: { book: Book }) {
+function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean }) {
   const { t } = useI18n();
   const base =
-    'absolute left-1.5 top-4 flex h-9 items-center gap-1.5 whitespace-nowrap rounded-field border border-base-300 bg-base-100 pl-1 pr-2.5 text-[13px] font-medium leading-none md:left-3 md:h-11 md:gap-2 md:pl-2 md:pr-4 md:text-15';
+    `${inline ? 'shrink-0' : 'absolute left-1.5 top-4'} flex h-9 items-center gap-1.5 whitespace-nowrap rounded-field border border-base-300 bg-base-100 pl-1 pr-2.5 text-[13px] font-medium leading-none md:left-3 md:h-11 md:gap-2 md:pl-2 md:pr-4 md:text-15`;
   // Alle hjørnets tilstande har samme udfyldte cirkel foran teksten.
   const dot = 'flex size-5 items-center justify-center rounded-full bg-primary text-primary-content md:size-7';
 
@@ -210,6 +236,7 @@ export function Library() {
   const session = useOutletContext<Session>();
   const { data: books, isPending, error } = useBooks();
   const name = useDisplayName(session.user);
+  const [view, setView] = useView();
 
   if (isPending) return <LibrarySkeleton />;
   if (error) return <p>{t('library.error')}</p>;
@@ -324,8 +351,76 @@ export function Library() {
           <h2 id="boeger" className="text-22 font-bold leading-tight md:text-28">
             {t('books.title')}
           </h2>
-          <span className="sv-muted text-15">{bookCount}</span>
+          <div className="flex items-center gap-3">
+            <span className="sv-muted text-15">{bookCount}</span>
+            {/* Mobil: ét ikon, der skifter til den anden visning. */}
+            <label className="swap swap-rotate size-9 cursor-pointer rounded-full border border-base-300 md:hidden">
+              <input
+                type="checkbox"
+                checked={view === 'list'}
+                onChange={(event) => setView(event.target.checked ? 'list' : 'grid')}
+                aria-label={t(view === 'list' ? 'books.view.grid' : 'books.view.list')}
+              />
+              <GridIcon className="swap-on size-[18px]" />
+              <ListIcon className="swap-off size-[18px]" />
+            </label>
+            <div role="group" aria-label={t('books.view')} className="hidden gap-1 md:flex rounded-full border border-base-300 p-0.5">
+              {(
+                [
+                  ['grid', GridIcon, 'books.view.grid'],
+                  ['list', ListIcon, 'books.view.list'],
+                ] as const
+              ).map(([value, Icon, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={view === value}
+                  aria-label={t(label)}
+                  title={t(label)}
+                  onClick={() => setView(value)}
+                  className={`flex size-9 cursor-pointer items-center justify-center rounded-full ${view === value ? 'bg-base-200' : 'text-base-content/50 hover:text-base-content'}`}
+                >
+                  <Icon className="size-[18px]" />
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+        {view === 'list' ? (
+          <div className="flex flex-col">
+            {books.map((book) => {
+              const cover = coverOf(book, books);
+              return (
+                <div key={book.id} className="flex items-center gap-2 border-t border-base-300 py-3 last:border-b md:gap-3">
+                  <Link to={bookLink(book)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 hover:bg-base-200 md:gap-4">
+                    <span
+                      aria-hidden
+                      className={`flex h-[64px] w-12 shrink-0 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 ${cover.book}`}
+                    >
+                      <span className="flex gap-0.5">
+                        {cover.dots.map((dot) => (
+                          <span key={dot} className={`size-1 rounded-full ${dot}`} />
+                        ))}
+                      </span>
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="line-clamp-2 text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
+                      <span className="sv-muted text-sm md:text-15">{cardSubtitle(book, t, locale)}</span>
+                    </span>
+                  </Link>
+                  <CornerBadge book={book} inline />
+                  <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} inline />
+                </div>
+              );
+            })}
+            <Link to="/books/create" className="mt-4 flex items-center gap-3 self-start rounded-full border border-base-300 py-2 pr-5 pl-2 font-bold">
+              <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
+                <PlusIcon className="size-5" />
+              </span>
+              {t('books.new')}
+            </Link>
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
           {books.map((book) => {
             const cover = coverOf(book, books);
@@ -365,6 +460,7 @@ export function Library() {
             <span className="sv-muted hidden text-15 md:block">{t('books.newHint')}</span>
           </Link>
         </div>
+        )}
       </section>
 
       <GiftBanner />

@@ -193,6 +193,19 @@ html {
   scroll-padding-top: 5rem;
 }
 
+/* På mobil vises ingen rullebjælke, hverken på siden eller i menuen. Siden kan
+   stadig rulles. */
+@media (max-width: 767px) {
+  html,
+  #mobile-nav {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar,
+  #mobile-nav::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Log ind / Mine bøger i toplinjen. data-signed-in sættes af et script i
    <head> (components/account-link.tsx). */
 html[data-signed-in] .sv-signed-out,
