@@ -15,6 +15,7 @@ import {
   GIFT_CODE_ALPHABET,
   GIFT_CODE_LENGTH,
   giftLastDeliverOn,
+  extraPagesPrice,
   giftExpiresOn,
   giftToday,
   QUEUES,
@@ -120,7 +121,7 @@ export class GiftsService {
       .orderBy(desc(giftCards.createdAt))) as PaidGift[];
     return {
       gifts: rows.map(toGift),
-      price: await this.sample.bookPrice(),
+      price: await this.sample.basePrice(),
     };
   }
 
@@ -135,9 +136,32 @@ export class GiftsService {
 
     const id = randomUUID();
     const code = newCode();
+    // Ekstra sider er en linje mere med beløbet fra koden, som i SampleService.checkout.
+    const extra = extraPagesPrice(input.extraPages);
+    const base = extra > 0 ? await this.sample.basePrice() : null;
+    if (extra > 0 && !base) throw new Error('Could not fetch the book price');
     const session = await this.stripe.checkout.sessions.create({
       mode: 'payment',
-      line_items: [{ price: ENV.STRIPE_PRICE_ID, quantity: 1 }],
+      line_items: [
+        { price: ENV.STRIPE_PRICE_ID, quantity: 1 },
+        ...(extra > 0 && base
+          ? [
+              {
+                price_data: {
+                  currency: base.currency,
+                  unit_amount: extra * 100,
+                  product_data: {
+                    name:
+                      profile.locale === 'da'
+                        ? `${input.extraPages} sider mere`
+                        : `${input.extraPages} more pages`,
+                  },
+                },
+                quantity: 1,
+              },
+            ]
+          : []),
+      ],
 success_url: `${appUrl}/gifts/${id}?paid=1`,
       cancel_url: `${appUrl}/gifts/new?step=4`,
       customer_email: buyerEmail,
@@ -161,6 +185,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       locale: profile.locale,
       deliverOn: input.deliverOn,
       deliverTime: input.deliverTime,
+      extraPages: input.extraPages,
     });
     return { url: session.url };
   }

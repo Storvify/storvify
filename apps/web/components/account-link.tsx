@@ -1,15 +1,15 @@
-'use client';
-
-import { useSyncExternalStore } from 'react';
-
 // Appen sætter sv_signed_in under .storvify.com, når brugeren er logget ind
 // (apps/app/src/lib/signed-in-hint.ts). Den indeholder ingen session, kun et
 // hint. På storvify.dk findes den ikke, så dér vises altid "Log ind".
-function isSignedIn() {
-  return document.cookie.split('; ').includes('sv_signed_in=1');
-}
+//
+// Siden er statisk, så serveren kender ikke cookien. Et lille script i <head>
+// læser den før første tegning og sætter data-signed-in på <html>, og CSS viser
+// den rigtige knap (globals.css). Så skifter knappen ikke, når React er klar.
+export const signedInScript =
+  "if(document.cookie.split('; ').includes('sv_signed_in=1'))document.documentElement.dataset.signedIn=''";
 
-const subscribe = () => () => {};
+const button =
+  'btn h-10 border-2 border-primary-content bg-primary-content px-4 text-[15px] font-semibold text-primary hover:opacity-90 sm:h-11 sm:px-5 sm:text-base';
 
 export function AccountLink({
   loginHref,
@@ -22,15 +22,14 @@ export function AccountLink({
   loginLabel: string;
   appLabel: string;
 }) {
-  // Serveren kender ikke cookien, så første tegning er altid "Log ind".
-  const signedIn = useSyncExternalStore(subscribe, isSignedIn, () => false);
-
   return (
-    <a
-      href={signedIn ? appHref : loginHref}
-      className="btn btn-ghost h-10 border-2 border-primary-content px-4 text-[15px] font-semibold sm:h-11 sm:px-5 sm:text-base text-primary-content hover:border-primary-content hover:bg-primary-content hover:text-primary"
-    >
-      {signedIn ? appLabel : loginLabel}
-    </a>
+    <>
+      <a href={loginHref} className={`sv-signed-out ${button}`}>
+        {loginLabel}
+      </a>
+      <a href={appHref} className={`sv-signed-in ${button}`}>
+        {appLabel}
+      </a>
+    </>
   );
 }

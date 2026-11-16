@@ -2,11 +2,13 @@ import {
   AudioTrackStatusSchema,
   SampleVoiceSchema,
   type AudioTrackStatus,
+  type ChapterWord,
   type SampleVoice,
   type SampleWord,
 } from '@storvify/shared';
-import { check, integer, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
+import { bookChapters } from './chapters';
 import { createdAt, oneOf, updatedAt } from './columns';
 
 /**
@@ -36,5 +38,39 @@ export const audioTracks = pgTable(
     unique('audio_tracks_book_voice_unique').on(t.bookId, t.voice),
     check('audio_tracks_voice_check', oneOf('voice', SampleVoiceSchema.options)),
     check('audio_tracks_status_check', oneOf('status', AudioTrackStatusSchema.options)),
+  ],
+).enableRLS();
+
+/**
+ * Hele bogens oplæsning (docs/BOOK_PIPELINE.md, "Oplæsning"): én række pr.
+ * kapitel, oprettet som 'queued', når bogen er købt og har en stemme. Lyden
+ * ligger i `book-audio` som `{bookId}/chapters/{chapterId}.mp3`, og ordene
+ * med tider gemmes til afspilleren. En bog uden rækker er købt før
+ * lydbøgerne. Uden policies: kun api og worker læser den.
+ */
+export const chapterAudio = pgTable(
+  'chapter_audio',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    chapterId: uuid()
+      .notNull()
+      .unique()
+      .references(() => bookChapters.id, { onDelete: 'cascade' }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    voice: text().$type<SampleVoice>().notNull(),
+    status: text().$type<AudioTrackStatus>().notNull().default('queued'),
+    storagePath: text(),
+    durationMs: integer().notNull().default(0),
+    words: jsonb().$type<ChapterWord[]>().notNull().default([]),
+    error: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('chapter_audio_book_id_idx').on(t.bookId),
+    check('chapter_audio_voice_check', oneOf('voice', SampleVoiceSchema.options)),
+    check('chapter_audio_status_check', oneOf('status', AudioTrackStatusSchema.options)),
   ],
 ).enableRLS();

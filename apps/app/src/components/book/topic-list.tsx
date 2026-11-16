@@ -30,7 +30,8 @@ export function TopicList({
       {sections.map(({ group, topics: groupTopics }) => (
         <section key={group ?? 'other'} className="flex flex-col gap-2.5 lg:gap-3.5">
           {group && <h2 className="sv-eyebrow px-1">{t(`topics.group.${group}`)}</h2>}
-          <div className="grid gap-2.5 @lg:grid-cols-2 lg:gap-3">
+          {/* Én kolonne til og med tablet; to først på store skærme. */}
+          <div className="grid gap-2.5 lg:gap-3 xl:grid-cols-2">
             {groupTopics.map((topic) => {
               const checked = selected.includes(topic.key);
               const locked = topic.answered || (!checked && full);

@@ -1,6 +1,13 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
-import { audioTracks, books, interviewMessages, supportAttachments, type Db } from '@storvify/db';
+import {
+  audioTracks,
+  books,
+  chapterAudio,
+  interviewMessages,
+  supportAttachments,
+  type Db,
+} from '@storvify/db';
 import {
   AUDIO_BUCKET,
   BOOK_AUDIO_BUCKET,
@@ -13,11 +20,13 @@ import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
 import { and, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
+import { deleteVoice, listClones } from '../audio/elevenlabs';
 import { DB } from '../db/db.module';
 
 const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
 const PURGE_DELETED_BOOKS = 'purge-deleted-books';
 const DELETE_ORPHAN_ATTACHMENTS = 'delete-orphan-support-attachments';
+const DELETE_ORPHAN_CLONES = 'delete-orphan-clones';
 // Storage sletter højst 1000 filer pr. kald; resten tages næste time.
 const BATCH = 1000;
 
@@ -39,6 +48,7 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   constructor(
     @Inject(DB) private readonly db: Db,
     @InjectQueue(QUEUES.retention) private readonly queue: Queue,
+    @InjectQueue(QUEUES.audio) private readonly audioQueue: Queue,
   ) {
     super();
   }
@@ -48,25 +58,32 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
     await this.queue.upsertJobScheduler(DELETE_EXPIRED_AUDIO, { every: 60 * 60 * 1000 });
     await this.queue.upsertJobScheduler(PURGE_DELETED_BOOKS, { every: 24 * 60 * 60 * 1000 });
     await this.queue.upsertJobScheduler(DELETE_ORPHAN_ATTACHMENTS, { every: 60 * 60 * 1000 });
+    await this.queue.upsertJobScheduler(DELETE_ORPHAN_CLONES, { every: 60 * 60 * 1000 });
   }
 
   async process(job: Job): Promise<void> {
     if (job.name === PURGE_DELETED_BOOKS) return this.purgeDeletedBooks();
     if (job.name === DELETE_ORPHAN_ATTACHMENTS) return this.deleteOrphanAttachments();
+    if (job.name === DELETE_ORPHAN_CLONES) return this.deleteOrphanClones();
     return this.deleteExpiredAudio();
   }
 
   // Svar, sessioner, opsætning, jobs og ai_usage følger med via cascade. Den
-  // rå lyd er allerede væk efter 7 dage. Bogens lyd (book-audio) slettes
-  // først, fordi cascade kun tager rækkerne.
+  // rå lyd er allerede væk efter 7 dage. Bogens lyd (book-audio: teaserne og
+  // kapitlernes lyd) slettes først, fordi cascade kun tager rækkerne.
   private async purgeDeletedBooks(): Promise<void> {
     const cutoff = new Date(Date.now() - DELETED_BOOK_PURGE_DAYS * 24 * 60 * 60 * 1000);
-    const files = await this.db
+    const teasers = await this.db
       .select({ path: audioTracks.storagePath })
       .from(audioTracks)
       .innerJoin(books, sql`${books.id} = ${audioTracks.bookId}`)
       .where(and(lt(books.deletedAt, cutoff), isNotNull(audioTracks.storagePath)));
-    const paths = files.flatMap((file) => (file.path ? [file.path] : []));
+    const chapters = await this.db
+      .select({ path: chapterAudio.storagePath })
+      .from(chapterAudio)
+      .innerJoin(books, sql`${books.id} = ${chapterAudio.bookId}`)
+      .where(and(lt(books.deletedAt, cutoff), isNotNull(chapterAudio.storagePath)));
+    const paths = [...teasers, ...chapters].flatMap((file) => (file.path ? [file.path] : []));
     if (paths.length > 0) {
       const { error } = await this.storage.from(BOOK_AUDIO_BUCKET).remove(paths);
       if (error) throw error;
@@ -76,6 +93,23 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
       .where(lt(books.deletedAt, cutoff))
       .returning({ id: books.id });
     if (purged.length > 0) this.logger.log(`Purged ${purged.length} deleted books`);
+  }
+
+  // Kloner lever kun i et lydjob (docs/DOMAIN.md, "Stemmen"). Et nedbrud kan
+  // efterlade en; den slettes, når den er over en time gammel, og dens bog ikke
+  // har et lydjob i gang (en hel bog kan tage længere end en time).
+  private async deleteOrphanClones(): Promise<void> {
+    const active = await this.audioQueue.getJobs(['active']);
+    const busy = new Set(active.map((job) => (job.data as { bookId?: string }).bookId));
+    const cutoff = Date.now() - 60 * 60 * 1000;
+    for (const clone of await listClones()) {
+      if (clone.createdAt > cutoff || busy.has(clone.bookId)) continue;
+      if (await deleteVoice(clone.voiceId)) {
+        this.logger.log(`Deleted orphan clone for book ${clone.bookId}`);
+      } else {
+        this.logger.error(`Could not delete orphan clone for book ${clone.bookId}`);
+      }
+    }
   }
 
   /**

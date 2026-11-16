@@ -1,0 +1,56 @@
+import { z } from 'zod';
+
+/**
+ * Opfølgende spørgsmål i interviewet (docs/STORY_FLOW.md, "Interviewet"): når
+ * et emne har et svar, laver AI'en få spørgsmål til det, så "Fortæl mere"
+ * giver noget nyt at svare på. De er et tilbud og spærrer aldrig for bogen.
+ */
+
+/** deeper: går et lag dybere i noget, der er fortalt. new_angle: et nyt spor i samme emne. */
+export const FollowUpKindSchema = z.enum(['deeper', 'new_angle']);
+export type FollowUpKind = z.infer<typeof FollowUpKindSchema>;
+
+/**
+ * open: kan vises. answered: et svar peger på det. replaced: nye spørgsmål
+ * har afløst det, fordi der er fortalt mere under emnet.
+ */
+export const FollowUpStatusSchema = z.enum(['open', 'answered', 'replaced']);
+export type FollowUpStatus = z.infer<typeof FollowUpStatusSchema>;
+
+/** Et åbent spørgsmål, som appen får det. */
+export const TopicFollowUpSchema = z.object({
+  id: z.uuid(),
+  kind: FollowUpKindSchema,
+  text: z.string(),
+});
+export type TopicFollowUp = z.infer<typeof TopicFollowUpSchema>;
+
+/**
+ * Rækkefølgen i runde 2: emnet med mindst fortalt først. Emner med lige
+ * meget beholder bogens rækkefølge (sorteringen er stabil).
+ */
+export function followUpOrder(topics: readonly { key: string; minutes: number }[]): string[] {
+  return [...topics].sort((a, b) => a.minutes - b.minutes).map((topic) => topic.key);
+}
+
+/**
+ * Jevs grænser for et opfølgende spørgsmål (docs/BOOK_PIPELINE.md, "Svarene").
+ * Over TOLD fortæller svarene allerede det, der spørges om. Over ASSUMES går
+ * spørgsmålet ud fra noget, der ikke står i svarene. ASSUMES ligger højt,
+ * fordi et godt spørgsmål altid spørger efter noget, der ikke er fortalt, så
+ * Jev er sjældent helt sikker på et nej. Målt på det opdigtede interview
+ * (15. nov. 2026): allerede fortalte lå på 0,71-0,95 og gode på højst 0,52;
+ * forkerte forudsætninger på 0,84-0,96 og gode uddybende på højst 0,76. Et
+ * første bud, indtil rigtige interviews viser noget andet.
+ */
+export const FOLLOW_UP_TOLD = 0.6;
+export const FOLLOW_UP_ASSUMES = 0.8;
+
+/**
+ * Et opfølgende spørgsmål må vises, når Jev hverken mener, at svarene
+ * allerede fortæller det, eller at det går ud fra noget, der ikke er fortalt.
+ * Et spørgsmål for lidt koster intet: interviewet har altid hovedspørgsmålet.
+ */
+export function passesFollowUpCheck(check: { told: number; assumes: number }): boolean {
+  return check.told <= FOLLOW_UP_TOLD && check.assumes <= FOLLOW_UP_ASSUMES;
+}

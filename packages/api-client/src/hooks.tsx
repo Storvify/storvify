@@ -18,17 +18,21 @@ import type {
   SaveSetupStep,
   SaveTextAnswer,
   SendSupportMessage,
+  SaveVoiceConsent,
   SaveVoiceSample,
   SampleVoice,
+  StockVoice,
   UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
+  UpdateGapQuestion,
   UpdateLocale,
   UpdateProfile,
   UpdateQuestion,
   UpdateTranslation,
   UpdateTopics,
   BookStory,
+  BookTemplateId,
 } from '@storvify/shared';
 import { nextInCycle } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
@@ -199,7 +203,10 @@ export function useBook(id: string) {
     // Mens kapitlerne skrives, følger siden med uden en genindlæsning.
     refetchInterval: (query) => {
       const book = query.state.data;
-      return book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total
+      // Kapitel 1 til smagsprøven skrives også (betalingsmuren).
+      const writingSample = book?.progress.stage === 'sample' && book.progress.actor === 'storvify';
+      return writingSample ||
+        (book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total)
         ? 5000
         : false;
     },
@@ -255,6 +262,31 @@ export function useBookTopics(id: string, locale: Locale) {
     queryKey: queryKeys.books.topics(id, locale),
     queryFn: () => api.books.topics(id, locale),
   });
+}
+
+// Emnekataloget for en bogtype i opsætningen, før bogen findes.
+function templateTopicsQuery(api: ApiClient, templateId: BookTemplateId, locale: Locale) {
+  return {
+    queryKey: queryKeys.templateTopics(templateId, locale),
+    queryFn: () => api.books.templateTopics(templateId, locale),
+    retry: false,
+    // Hentet lige før emnetrinnet åbner, så det ikke hentes igen med det samme.
+    staleTime: 60_000,
+  };
+}
+
+export function useTemplateTopics(templateId: BookTemplateId, locale: Locale, enabled = true) {
+  const api = useApiClient();
+  return useQuery({ ...templateTopicsQuery(api, templateId, locale), enabled });
+}
+
+// Henter kataloget på forhånd, så opsætningen ved, om bogtypen har et
+// emnetrin (404 når den ikke har), og emnetrinnet åbner uden at vente.
+export function useLoadTemplateTopics() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return (templateId: BookTemplateId, locale: Locale) =>
+    queryClient.fetchQuery(templateTopicsQuery(api, templateId, locale));
 }
 
 // Bogens emner ændrer både historien, fremskridtet og kataloget, så hele bogen
@@ -383,10 +415,15 @@ export function useRetryTranscription(id: string) {
   });
 }
 
-// Bogens oplæsning: brugerens valg og stemmeprøve.
+// Bogens oplæsning: brugerens valg og stemmeprøve. Mens prøven klippes ud af
+// interviewet, spørges der igen hvert 3. sekund.
 export function useBookVoice(id: string) {
   const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.books.voice(id), queryFn: () => api.books.voice(id) });
+  return useQuery({
+    queryKey: queryKeys.books.voice(id),
+    queryFn: () => api.books.voice(id),
+    refetchInterval: (query) => (query.state.data?.extracting ? 3000 : false),
+  });
 }
 
 // Valget ændrer bogens trin, så hele bogen genhentes.
@@ -394,7 +431,30 @@ export function useChooseTextOnly(id: string) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api.books.chooseTextOnly(id),
+    mutationFn: (voice: StockVoice) => api.books.chooseTextOnly(id, voice),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.voice(id), data);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
+  });
+}
+
+// Samtykket ændrer ikke bogens trin, så kun stemmen opdateres.
+export function useGiveVoiceConsent(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveVoiceConsent) => api.books.giveVoiceConsent(id, input),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.voice(id), data),
+  });
+}
+
+// Valget ændrer bogens trin, så hele bogen genhentes.
+export function useChooseOwnVoice(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.chooseOwnVoice(id),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.books.voice(id), data);
       return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
@@ -628,6 +688,36 @@ export function useBookMemories(id: string) {
   });
 }
 
+// Spørgsmålene til hullerne i Fortæl frit. Mens AI'en læser minderne, spørges
+// der igen, til de er klar.
+export function useBookGaps(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.gaps(id),
+    queryFn: () => api.books.gaps(id),
+    refetchInterval: (query) => (query.state.data?.status === 'finding' ? 3000 : false),
+  });
+}
+
+export function useStartGaps(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.books.startGaps(id),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.gaps(id), data),
+  });
+}
+
+export function useUpdateGap(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ questionId, input }: { questionId: string; input: UpdateGapQuestion }) =>
+      api.books.updateGap(id, questionId, input),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.gaps(id), data),
+  });
+}
+
 // Et svar ændrer emnernes status og antallet af svar i oversigten.
 export function useSaveTextAnswer(id: string) {
   const api = useApiClient();
@@ -800,5 +890,31 @@ export function useUpdateThread() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateAdminThread }) => api.admin.support.updateThread(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
+// Bogens oplæsning. Mens kapitler læses op, spørges der igen hvert 5. sekund.
+// Uden oplæsning (fejl fra api'en) spørges der ikke igen.
+export function useBookAudio(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.audio(id),
+    queryFn: () => api.books.audio(id),
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.chapters.some((chapter) => chapter.status === 'queued') ? 5000 : false,
+  });
+}
+
+// Et kapitels lyd. Den signerede url udløber, så den hentes igen, når
+// afspilleren beder om det (refetch), ikke af sig selv.
+export function useChapterTrack(id: string, chapterId: string | null) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.chapterTrack(id, chapterId ?? ''),
+    queryFn: () => api.books.chapterTrack(id, chapterId!),
+    enabled: chapterId !== null,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }

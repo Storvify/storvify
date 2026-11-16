@@ -3,10 +3,13 @@ import { BadRequestException, ConflictException, Inject, Injectable, Logger } fr
 import { audioTracks, bookChapters, books, giftCards, orders, voices, type Db } from '@storvify/db';
 import {
   BOOK_AUDIO_BUCKET,
+  bookExtraPrice,
+  bookPages,
+  BASE_PAGES,
   QUEUES,
   STOCK_VOICES,
-  TEASER_SHOWN_CHARS,
   teaserText,
+  textAfterTeaser,
   type BookSample,
   type Checkout,
   type SampleVoice,
@@ -14,19 +17,17 @@ import {
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { ENV } from 'varlock/env';
+import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
-
-// Signerede lyd-URL'er holder en time; siden henter nye, når den åbnes igen.
-const SIGNED_URL_SECONDS = 60 * 60;
 
 /**
  * Smagsprøven og købet (docs/DOMAIN.md, "Smagsprøve og betaling"): brugeren
  * hører begyndelsen af kapitel 1 med egen stemme eller en af Storvifys,
- * og køber bogen med Stripe Checkout. Kun webhooken markerer bogen betalt.
+ * vælger stemmen (VoiceService) og køber bogen med Stripe Checkout. Kun webhooken markerer bogen betalt.
  */
 @Injectable()
 export class SampleService {
@@ -43,39 +44,36 @@ export class SampleService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.audio) private readonly queue: Queue<TeaserAudioJob>,
+    private readonly bookAudio: BookAudioService,
   ) {}
 
-  // Smagsprøven findes, når brugeren har valgt oplæsning, og bliver ved efter købet.
+  // Smagsprøven findes, når kapitel 1 er skrevet (get tjekker det), og bliver
+  // ved efter købet, mens resten skrives og læses.
   private async sampleBook(userId: string, bookId: string) {
     const book = await this.books.get(userId, bookId);
-    if (book.progress.stage !== 'sample' && book.progress.stage !== 'ready') {
+    if (!['sample', 'writing', 'review', 'voicing', 'ready'].includes(book.progress.stage)) {
       throw new ConflictException('The book has no sample yet');
     }
     const [row] = await this.db
       .select({ readAloud: books.readAloud, paidAt: books.paidAt, creatorId: books.creatorId })
       .from(books)
       .where(eq(books.id, bookId));
-    if (!row?.readAloud) throw new ConflictException('The book has no read-aloud choice');
-    // Egen stemme kun, når skaberen har valgt den og har en stemmeprøve.
-    const [voice] =
-      row.readAloud === 'voice'
-        ? await this.db
-            .select({ userId: voices.userId })
-            .from(voices)
-            .where(and(eq(voices.userId, row.creatorId), isNotNull(voices.samplePath)))
-        : [];
+    if (!row) throw new ConflictException('The book has no sample yet');
+    // Egen stemme kun, når skaberen har en stemmeprøve.
+    const [voice] = await this.db
+      .select({ userId: voices.userId })
+      .from(voices)
+      .where(and(eq(voices.userId, row.creatorId), isNotNull(voices.samplePath)));
     const choices: SampleVoice[] = voice ? ['own', ...STOCK_VOICES] : [...STOCK_VOICES];
-    return { book, readAloud: row.readAloud, paid: row.paidAt !== null, choices };
+    return { book, readAloud: row.readAloud ?? 'text', paid: row.paidAt !== null, choices };
   }
 
   async get(userId: string, bookId: string): Promise<BookSample> {
-    const { readAloud, paid, choices } = await this.sampleBook(userId, bookId);
+    const { book, readAloud, paid, choices } = await this.sampleBook(userId, bookId);
     const [chapter] = await this.db
       .select({ title: bookChapters.title, content: bookChapters.content })
       .from(bookChapters)
-      .where(eq(bookChapters.bookId, bookId))
-      .orderBy(asc(bookChapters.index))
-      .limit(1);
+      .where(and(eq(bookChapters.bookId, bookId), eq(bookChapters.index, 0)));
     if (!chapter) throw new ConflictException('The book has no chapters');
 
     const rows = await this.db
@@ -103,11 +101,14 @@ export class SampleService {
 
     return {
       chapterTitle: chapter.title,
-      text: teaserText(chapter.content, TEASER_SHOWN_CHARS),
+      text: teaserText(chapter.content),
+      rest: textAfterTeaser(chapter.content),
       readAloud,
       voices: choices,
       tracks,
-      price: await this.bookPrice(),
+      price: await this.bookPrice(book.templateId),
+      // Før købet er kun kapitel 1 skrevet, så sidetallet følger bogtypen.
+      pages: bookPages(book.templateId, book.extraPages),
       paid,
     };
   }
@@ -149,9 +150,34 @@ export class SampleService {
     const { book, paid } = await this.sampleBook(userId, bookId);
     if (paid) throw new ConflictException('The book is already paid');
     const back = `${appUrl}/books/${bookId}/sample`;
+    // Grundprisen er Stripe-prisen. En længere bog får en linje mere med det,
+    // siderne ud over grundprisens koster (docs/DOMAIN.md, "Sider og pris").
+    const extra = bookExtraPrice(book.templateId);
+    const extraPages = bookPages(book.templateId) - BASE_PAGES;
+    const base = await this.basePrice();
+    if (extra > 0 && !base) throw new Error('Could not fetch the book price');
     const session = await this.stripe.checkout.sessions.create({
       mode: 'payment',
-      line_items: [{ price: ENV.STRIPE_PRICE_ID, quantity: 1 }],
+      line_items: [
+        { price: ENV.STRIPE_PRICE_ID, quantity: 1 },
+        ...(extra > 0 && base
+          ? [
+              {
+                price_data: {
+                  currency: base.currency,
+                  unit_amount: extra * 100,
+                  product_data: {
+                    name:
+                      book.locale === 'da'
+                        ? `${extraPages} sider mere`
+                        : `${extraPages} more pages`,
+                  },
+                },
+                quantity: 1,
+              },
+            ]
+          : []),
+      ],
       success_url: `${back}?paid=1`,
       cancel_url: back,
       locale: book.locale,
@@ -205,6 +231,19 @@ export class SampleService {
         .where(and(eq(books.id, order.bookId), isNull(books.paidAt)));
       this.logger.log(`Book ${order.bookId} is paid`);
     });
+    // Før købet blev kun kapitel 1 skrevet (betalingsmuren). Nu skrives resten.
+    // Oplæsningen starter kun, hvis teksten allerede er godkendt; ellers
+    // starter den ved godkendelsen (ChaptersService.approve).
+    // Uden for transaktionen og også ved en gentaget hændelse: fejler køen,
+    // svarer webhooken med en fejl, og Stripe sender hændelsen igen.
+    const [book] = await this.db
+      .select({ bookId: orders.bookId })
+      .from(orders)
+      .where(and(eq(orders.stripeSessionId, session.id), isNotNull(orders.paidAt)));
+    if (book) {
+      await this.books.continueWriting(book.bookId);
+      await this.bookAudio.start(book.bookId);
+    }
   }
 
   // Betalingsmetoden og kvitteringen til "Ordrer og gaver". Fejler opslaget,
@@ -222,7 +261,14 @@ export class SampleService {
     }
   }
 
-  bookPrice(): Promise<BookSample['price']> {
+  // Hele prisen for en bog af den type: grundprisen plus det, længden koster.
+  async bookPrice(templateId: string): Promise<BookSample['price']> {
+    const base = await this.basePrice();
+    return base && { ...base, amount: base.amount + bookExtraPrice(templateId) * 100 };
+  }
+
+  // Grundprisen fra Stripe (10 sider). Gavebeviset koster det samme.
+  basePrice(): Promise<BookSample['price']> {
     this.price ??= this.stripe.prices
       .retrieve(ENV.STRIPE_PRICE_ID)
       .then((price) =>

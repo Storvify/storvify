@@ -45,7 +45,7 @@ beforeEach(async () => {
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: BUYER }, { id: RECIPIENT }, { id: OTHER }]);
   queue = { add: vi.fn().mockResolvedValue(undefined) };
-  gifts = new GiftsService(db, { bookPrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService, queue as never);
+  gifts = new GiftsService(db, { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService, queue as never);
   booksService = new BooksService(db, {} as never);
 });
 
@@ -82,6 +82,14 @@ describe('gavebeviser', () => {
     await gifts.redeem(RECIPIENT, code);
     expect(await newBookPaid(RECIPIENT)).toBe(true);
     expect(await newBookPaid(RECIPIENT)).toBe(false);
+  });
+
+  it('gavens ekstra sider gør modtagerens bog længere', async () => {
+    const code = await gift();
+    await db.update(giftCards).set({ extraPages: 10 }).where(eq(giftCards.code, code));
+    await gifts.redeem(RECIPIENT, code);
+    const book = await booksService.create(RECIPIENT, { templateId: 'one-chapter' });
+    expect(book.extraPages).toBe(10);
   });
 
   it('en gave kan kun indløses af én konto', async () => {

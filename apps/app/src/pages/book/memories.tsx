@@ -1,11 +1,14 @@
 import {
   useBook,
+  useBookGaps,
   useBookMemories,
   useSaveAudioAnswer,
   useSaveTextAnswer,
+  useStartGaps,
+  useUpdateGap,
 } from '@storvify/api-client';
-import type { BookMemories } from '@storvify/shared';
-import { useState } from 'react';
+import type { BookMemories, GapQuestion } from '@storvify/shared';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { FADE_ABOVE } from '../../components/book/flow';
 import { MicIcon, TypeIcon, XIcon } from '../../components/icons';
@@ -48,6 +51,22 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
 
   const minutes = Math.floor(data.minutes);
   const enough = data.minutes >= data.minimumMinutes;
+
+  // Luk hullerne (docs/BOOK_PIPELINE.md, fase 1b): når der er fortalt nok,
+  // foreslår AI'en få spørgsmål om det, der kun er nævnt i forbifarten. De
+  // søges én gang af sig selv; api'en afviser, mens et minde skrives ned, og
+  // så prøves der igen, næste gang minderne ændrer sig.
+  const gaps = useBookGaps(id);
+  const startGaps = useStartGaps(id);
+  const updateGap = useUpdateGap(id);
+  const gapsStatus = gaps.data?.status;
+  const startGapsOnce = startGaps.mutate;
+  useEffect(() => {
+    if (enough && gapsStatus === null) startGapsOnce();
+  }, [enough, gapsStatus, data.minutes, startGapsOnce]);
+  const openQuestions = (gaps.data?.questions ?? []).filter((q) => q.status === 'open');
+  // Spørgsmålet, det næste minde svarer på.
+  const [asked, setAsked] = useState<GapQuestion | null>(null);
   const percent = Math.min(100, Math.round((100 * data.minutes) / data.minimumMinutes));
 
   function reset() {
@@ -56,12 +75,18 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
     saveAudio.reset();
     saveText.reset();
   }
+  // Svaret på et spørgsmål er et almindeligt minde; spørgsmålet er så besvaret.
+  function saved() {
+    if (asked) updateGap.mutate({ questionId: asked.id, input: { status: 'answered' } });
+    setAsked(null);
+    reset();
+  }
   function save() {
     if (mode === 'text') {
-      saveText.mutate({ text }, { onSuccess: reset });
+      saveText.mutate({ text }, { onSuccess: saved });
     } else if (recorder.recording) {
       const { blob, durationMs } = recorder.recording;
-      saveAudio.mutate({ input: { durationMs }, audio: blob }, { onSuccess: reset });
+      saveAudio.mutate({ input: { durationMs }, audio: blob }, { onSuccess: saved });
     }
   }
   function switchMode(next: Mode) {
@@ -109,6 +134,52 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
               )}
             </div>
           </div>
+
+          {enough && gapsStatus === 'finding' && (
+            <p className="mt-6 flex items-center gap-3 text-[15px] sv-muted" aria-live="polite">
+              <span className="loading loading-spinner loading-sm" />
+              {t('memories.gapsFinding')}
+            </p>
+          )}
+          {enough && openQuestions.length > 0 && (
+            <section aria-labelledby="memory-gaps" className="mt-6 rounded-box bg-base-200 p-5">
+              <h2 id="memory-gaps" className="text-[17px] font-bold">
+                {t('memories.gapsTitle')}
+              </h2>
+              <p className="mt-1 text-[15px] sv-muted">{t('memories.gapsLead')}</p>
+              <ul className="mt-4 flex flex-col gap-3">
+                {openQuestions.map((question) => (
+                  <li
+                    key={question.id}
+                    className={`rounded-box border bg-base-100 p-4 ${asked?.id === question.id ? 'border-primary' : 'border-base-300'}`}
+                  >
+                    <p className="text-[17px] leading-snug">{question.text}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAsked(asked?.id === question.id ? null : question)}
+                        aria-pressed={asked?.id === question.id}
+                        className="btn btn-primary btn-sm text-[15px] font-medium"
+                      >
+                        {t(asked?.id === question.id ? 'memories.gapsChosen' : 'memories.gapsTell')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (asked?.id === question.id) setAsked(null);
+                          updateGap.mutate({ questionId: question.id, input: { status: 'skipped' } });
+                        }}
+                        disabled={updateGap.isPending}
+                        className="btn btn-ghost btn-sm text-[15px] font-medium"
+                      >
+                        {t('memories.gapsSkip')}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {data.memories.length === 0 ? (
             <div className="mt-6 rounded-box bg-base-200 p-5">
@@ -186,7 +257,9 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
 
           {mode === 'voice' && recording === 'idle' && (
             <>
-              <p className="flex h-6 items-center text-[15px] sv-muted">{t('memories.record')}</p>
+              <p className="flex min-h-6 items-center text-center text-[15px] sv-muted">
+                {asked ? asked.text : t('memories.record')}
+              </p>
               <button
                 type="button"
                 onClick={() => void recorder.start()}

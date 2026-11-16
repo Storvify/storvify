@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 import { AuthShell } from '../../components/auth/auth-shell';
 import { NewPassword } from '../../components/auth/reset-password';
+import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
 
@@ -13,7 +14,7 @@ export function ResetPassword() {
   const navigate = useNavigate();
   const { t } = useI18n();
 
-  if (session === undefined) return null;
+  if (session === undefined) return <SplashScreen />;
 
   return (
     <AuthShell>

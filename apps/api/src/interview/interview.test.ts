@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { interviewMessages, interviewSessions, type Db } from '@storvify/db';
+import { BadRequestException } from '@nestjs/common';
+import { interviewMessages, interviewSessions, topicFollowUps, type Db } from '@storvify/db';
 import type { Queue } from 'bullmq';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
@@ -53,7 +54,7 @@ it('viser et lydsvar som fejlet, når transskriberingen er opgivet', async () =>
     getJob: async (id: string) =>
       jobs[id] ? { isFailed: async () => jobs[id] === 'failed' } : undefined,
   } as unknown as Queue;
-  const service = new InterviewService(db, new BooksService(db, {} as Queue), queue);
+  const service = new InterviewService(db, new BooksService(db, {} as Queue), queue, {} as Queue);
   const answers = await service.listAnswers(OWNER_ID, bookId);
   const topicKey = answers.topics[0]!.key;
 
@@ -72,4 +73,58 @@ it('viser et lydsvar som fejlet, når transskriberingen er opgivet', async () =>
     [failed!.id, true],
     [waiting!.id, false],
   ]);
+});
+
+// Køen for nye spørgsmål er en attrap: workeren skriver dem.
+const followUpQueue = { add: async () => undefined } as unknown as Queue;
+
+// Spørgsmålet er kontekst for svaret, så det skal følge svaret, og det skal
+// ikke tilbydes igen.
+it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises med det', async () => {
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue),
+    {} as Queue,
+    followUpQueue,
+  );
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const [question] = await db
+    .insert(topicFollowUps)
+    .values({ bookId, topicKey, kind: 'deeper', text: 'Hvem var med den dag i bageriet?' })
+    .returning({ id: topicFollowUps.id });
+
+  await service.saveText(OWNER_ID, bookId, {
+    topicKey,
+    text: 'Det var min bror Poul.',
+    followUpId: question!.id,
+  });
+
+  const [row] = await db.select({ status: topicFollowUps.status }).from(topicFollowUps);
+  expect(row!.status).toBe('answered');
+  const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
+  expect(topic.answers.map((answer) => answer.question)).toEqual([
+    'Hvem var med den dag i bageriet?',
+  ]);
+});
+
+it('et opfølgende spørgsmål fra et andet emne afvises', async () => {
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue),
+    {} as Queue,
+    followUpQueue,
+  );
+  const [first, second] = (await service.listAnswers(OWNER_ID, bookId)).topics;
+  const [question] = await db
+    .insert(topicFollowUps)
+    .values({ bookId, topicKey: second!.key, kind: 'deeper', text: 'Hvem var med?' })
+    .returning({ id: topicFollowUps.id });
+
+  await expect(
+    service.saveText(OWNER_ID, bookId, {
+      topicKey: first!.key,
+      text: 'Noget helt andet.',
+      followUpId: question!.id,
+    }),
+  ).rejects.toBeInstanceOf(BadRequestException);
 });

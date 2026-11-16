@@ -23,8 +23,9 @@ sandheden for typerne. Ret begge steder i samme ændring.
 ## Regler
 
 - **Stripe-webhooks er eneste sandhed for betaling**, aldrig frontend.
-- **Før betaling:** kun smagsprøven. Resten af interviewet, story bible,
-  disposition og øvrige kapitler kommer efter betaling.
+- **Før betaling:** interviewet, story bible, disposition og kapitel 1. De
+  øvrige kapitler, gennemlæsningen og ønskerne kommer efter betaling (se
+  "Smagsprøve og betaling").
 - **AI må kun skrive ud fra den godkendte story bible.** Ingen opdigtede fakta
   om rigtige personer.
 - **Tekst låses før lyd.** Lyd er dyr og langsom og må ikke genereres om ved
@@ -81,16 +82,36 @@ halvdelen. Udregning i `docs/BOOK_PIPELINE.md`.
 
 ## Smagsprøve og betaling
 
-Besluttet 10. nov. 2026, og det gælder, indtil smagsprøven ovenfor bygges:
-betalingsmuren står efter oplæsningsvalget, når hele bogen er skrevet og
-godkendt. Det betyder, at en bruger, der ikke køber, har kostet en hel bog i
-AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
-1, er stadig målet.
+Besluttet 15. nov. 2026 og bygget samme dag: betalingsmuren står efter
+kapitel 1. Før stod den efter gennemlæsningen (10. nov.), og en bruger, der
+ikke købte, havde kostet en hel bog i AI. Interviewet er stadig helt før
+købet, så kapitel 1 skrives med hele story bible og dispositionen og har
+samme kvalitet som i den færdige bog. Smagsprøven ovenfor med én
+interviewblok er ikke bygget.
 
-- **Brugeren hører begyndelsen af kapitel 1**, ca. 45 sekunder
+- **Kapitel 1 skrives før købet, resten efter.** Workeren stopper efter
+  kapitel 1, når bogen ikke er betalt (`writing.processor.ts`), og
+  `book_writings.status` står på `writing`, til webhooken starter resten
+  (`BooksService.continueWriting`). Før købet giver api'en kun kapitel 1
+  (`GET /books/:id/chapters`), og ønsker og godkendelse afvises.
+- **Det, kunden ser, er det, de får.** Kapitel 1 er låst i helhedslæsningen
+  (`book-read` v2): AI'en retter de andre kapitler i stedet, og koden smider
+  rettelser til kapitel 1 væk. Kun brugerens egne ønsker i gennemlæsningen
+  efter købet kan ændre det. Oplæsningen af hele bogen (#19) skal bruge samme
+  stemmeprøve og indstillinger som teaseren.
+- **Hele kapitel 1 kan læses** på smagsprøven (`BookSample.rest`), og
+  sidetallet i købsboksen følger bogtypen (`bookPages`), fordi resten ikke
+  er skrevet endnu.
+
+- **Brugeren hører begyndelsen af kapitel 1**, ca. 35 sekunder
   (`teaserText`, `TEASER_MAX_CHARS`), med egen stemme, hvis de har indtalt en
   stemmeprøve, ellers med en af Storvifys stemmer. De kan skifte stemme. Hver
   stemme laves én gang pr. bog og gemmes.
+- **Stemmen vælges i købsboksen** (bygget 14. nov. 2026): Ida, Mads eller
+  "Din stemme". Valget kan skiftes frit og gemmes først ved købet
+  (`books.read_aloud`: `voice` for egen stemme, `text` for Ida eller Mads;
+  hvilken af dem står i `books.stock_voice`, og uden den bruges Ida).
+  Egen stemme kræver samtykke 2 og en stemmeprøve, som gøres klar i boksen.
 - **Betaling med Stripe Checkout.** Prisen er én Stripe-pris
   (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Webhooken
   (`checkout.session.completed`) sætter `orders.paid_at` og `books.paid_at`.
@@ -98,12 +119,54 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
   gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
   `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.
-- **Betalt er bogen klar** (trinnet `ready`). Oplæsningen af hele bogen
-  kommer bagefter (#19).
+- **Efter købet** skrives resten (trinnet `writing`), og brugeren læser
+  bogen og godkender den (`review`). Godkendelsen låser teksten, og så læses
+  hele bogen op med den valgte stemme (`voicing`, vores tur). Bogen er klar
+  (`ready`), når alle kapitler har lyd. Mailen kommer, når bogen er skrevet.
+  Hele bogen klones først nu; teaseren før købet er uændret. Oplæsningen
+  starter kun, når bogen er betalt, har en stemme, og teksten er låst. En bog
+  købt før lydbøgerne (ingen rækker i `chapter_audio`) er klar uden lydbog.
 - **Gavemodtagere springer muren over:** en indløst gave gør modtagerens
-  næste nye bog betalt (se "Gavekort").
-- **Ikke bygget:** gennemlæsningen viser stadig hele teksten før betaling, så
-  "Læs hele bogen" er allerede set; PDF, download og deling findes ikke endnu.
+  næste nye bog betalt (se "Gavekort"). Den skrives færdig uden pause, men
+  stemmen vælges stadig på smagsprøven, så snart kapitel 1 er skrevet.
+- **Ikke bygget:** PDF, download og deling.
+
+## Sider og pris
+
+Besluttet 14. nov. 2026. Bygget samme dag, undtagen det under "Åbent".
+
+- **En bog er mindst 10 sider** (2.500 ord, `WORDS_PER_PAGE` = 250). Derfor
+  findes minimummet for indhold: 45 minutters fortælling i Fortæl frit
+  (`FREE_TALK_MINIMUM_MINUTES`) og 70 % fuld i interviewet (`enoughForBook`).
+  Begge kommer fra ét regnestykke (bygget): 4,5 minutter pr. side
+  (`bookMinutes`), i interviewet delt ligeligt på emnerne
+  (`topicEnoughMinutes`), så få emner kræver mere under hvert og mange mindre.
+- **Bogtypen bestemmer længden** (`TARGET_WORDS`, `bookPages`): 10 sider,
+  Livshistorie 20.
+- **Skrivningen sigter over længden** (`writingWords`), så kapitler i bunden
+  af tolerancen på 15 % stadig giver hele sidetallet. En bog på 10 sider
+  skrives til ca. 2.940 ord og lander mellem 10 og 13½ side. Det holder kun,
+  når alle kapitler består længdetjekket; Opus retter dem, der ikke gør.
+- **Brugeren får at vide, hvor mange sider bogen blev**, før købet, på
+  smagsprøven og i købsboksen (`BookSample.pages`, talt pr. kapitel som i
+  gennemlæsningen).
+- **Over 10 sider koster bogen mere.** Grundprisen (`STRIPE_PRICE_ID`) dækker
+  10 sider. Siderne derover koster i trin (`PAGE_STEPS` i
+  `@storvify/shared`): 5 sider 29 kr., 10 sider 49 kr., altid
+  den billigste kombination (`extraPagesPrice`). Livshistorie koster
+  grundprisen plus 49 kr. Prisen følger bogtypens sidetal, ikke det skrevne,
+  så en bog, der blev en side længere, ikke koster mere. I Stripe Checkout er
+  det en linje mere ("10 sider mere") med beløbet fra koden; der er ingen
+  Stripe-pris pr. trin. Prissiden på landingen bruger samme trin.
+
+Åbent:
+
+- En bruger, der køber sin egen bog, kan ikke vælge længden; det skal være
+  en anden model (besluttet 15. nov. 2026). Prissiden på landingen lover
+  stadig "Du vælger selv, hvor lang bogen skal være". Ekstra sider kan kun
+  gives med et gavekort (se "Gavekort").
+- Et gavekort koster grundprisen og gør modtagerens næste bog betalt, også en
+  Livshistorie. Skal modtageren betale forskellen?
 
 ## Samtykke
 
@@ -120,8 +183,8 @@ udtrykkelige samtykke (art. 9, stk. 2, litra a).
   og Anthropic (skrivning) gør det på vores vegne. Påkrævet, gives på
   `/welcome` én gang pr. konto. Uden det kan bogen ikke skrives.
 - **Samtykke 2, stemmen:** vi gemmer en stemmeprøve og laver midlertidige
-  kloner af den. Frivilligt, gives midt i interviewet eller på "Din stemme".
-  Et nej giver en bog uden oplæsning med egen stemme.
+  kloner af den. Frivilligt, gives før mini-guiden eller i købsboksen på
+  smagsprøven. Et nej giver en bog læst op af Ida eller Mads.
 - **Hvert samtykke er sit eget flueben,** aldrig sat på forhånd og aldrig en
   del af vilkårene (art. 7(2)). "Ved at fortsætte" er ikke et udtrykkeligt
   samtykke.
@@ -155,15 +218,16 @@ interviewblok (lyd) → transskription + stemmeprøve → rå lyd slettes → ka
   gemmes uændret. Al AI (story bible, disposition, kapitler, faktatjek og Jev)
   kører på teksten, aldrig på lyden.
 - Stemmeprøven klippes ud af interviewets lydsvar, ikke fra en separat
-  optagelse. Det kræver samtykke 2 (se "Samtykke"), givet midt i interviewet.
-- Prøven laves i smagsprøven, før betaling. Gavemodtagere springer
-  smagsprøven over, og for dem laves prøven, så snart deres interview har nok
-  god lyd. Hvordan, står i `docs/BOOK_PIPELINE.md`.
+  optagelse. Det kræver samtykke 2 (se "Samtykke"), givet før mini-guiden eller i købsboksen på smagsprøven.
+- Prøven laves senest i købsboksen på smagsprøven, før betaling.
+  Gavemodtagere ser også smagsprøven, men uden pris: de vælger stemmen og
+  åbner bogen. Hvordan, står i `docs/BOOK_PIPELINE.md`.
 - **Fallback:** er lyden ikke god nok, siger brugeren først ja senere, eller
   kan de ikke lide klonen, bruges den korte guidede optagelse.
-- **Rå lyd slettes fra Storage**, når svaret er transskriberet og stemmeprøven
-  er klippet ud, eller brugeren har sagt nej til kloning. **Senest 7 dage
-  efter upload uanset hvad**, så et fejlet job ikke efterlader lyd.
+- **Rå lyd slettes fra Storage straks efter transskription**, når brugeren har
+  en stemmeprøve. Uden en prøve ligger lyden til 7-dages-oprydningen, også
+  efter et nej, så et sent ja kan bruge den. **Senest 7 dage efter upload
+  uanset hvad**, så et fejlet job ikke efterlader lyd.
 - Transskription og tekst gemmes, så længe bogen findes.
 
 - Anonyme brugere, der ikke opretter konto, slettes med alle data efter 30
@@ -174,8 +238,12 @@ et opt-in med eget samtykke, og det gælder kun nye optagelser.
 
 **Bygget:** lydsvar gemmes i den private bucket `audio`, og workeren sletter
 hver time alle filer i bucket'en, der er ældre end 7 dage (også filer uden et
-svar). Transskription, kloning og sletning lige efter brug kommer med #14 og
-#18.
+svar). Udklip af stemmeprøven og sletning af lyden lige efter brug er bygget: lyden
+slettes straks efter transskription, når brugeren har en prøve, og udklipsjobbet
+sletter den transskriberede lyd, når prøven er klippet. Under interviewet
+klippes prøven først, når der er 2 minutters lyd; på smagsprøven bruges det,
+der er tilbage (mindst 30 sekunder). Kloningen sker stadig
+kun i lydjobbet (#14).
 
 ## Stemmen
 
@@ -233,6 +301,15 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   betaler med Stripe Checkout til samme pris som en bog og lander på
   kvitteringen `/gifts/{id}?paid=1`. Webhooken sætter `gift_cards.paid_at`;
   kun den markerer et gavebevis betalt. Stripe sender kvitteringen.
+- **Ekstra sider** (bygget 15. nov. 2026): køberen kan give +5 og +10
+  sider med i trin 4, hver for sig eller begge, så op til +15
+  (`GIFT_EXTRA_PAGES`). De koster som "Sider og pris" (29 kr., 49 kr., begge
+  78 kr.) og er en linje mere i Stripe Checkout.
+  `gift_cards.extra_pages` kopieres til `books.extra_pages`, når gaven gør
+  modtagerens bog betalt. Bogen skrives så meget længere (`bookPages` og
+  `writingWords` med ekstra sider), og der skal fortælles tilsvarende mere
+  (`bookMinutes`, `topicEnoughMinutes` og minimummet i Fortæl frit). Siderne
+  lægges oven i bogtypens, så en Livshistorie med +15 bliver 35 sider.
 - **Levering** (`gift_cards.delivery`): `email` eller `print`.
   - `email`: workeren mailer gavekortet (HTML og tekst) til modtageren, når
     datoen (højst et år frem) og klokkeslættet (`deliver_time`, standard
@@ -270,7 +347,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   indløst.
 - **Modtageren laver sin egen bog:** den indløste gave gør modtagerens næste
   nye bog betalt (`gift_cards.book_id`), og modtageren er dens skaber. Bogen
-  er klar, så snart oplæsningen er valgt, uden smagsprøve og betaling.
+  er klar, så snart stemmen er valgt på smagsprøven, uden betaling.
 - **Ikke bygget:** PDF på mail, NFC-kort, og at køberen eller familien får
   adgang til modtagerens bog (role recipient i `book_access`).
 

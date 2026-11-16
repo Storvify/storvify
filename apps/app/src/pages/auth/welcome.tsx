@@ -7,6 +7,7 @@ import { AuthShell } from '../../components/auth/auth-shell';
 import { FormError } from '../../components/ui/form-error';
 import { LegalModal } from '../../components/ui/legal-modal';
 import { LocaleSync } from '../../layout/locale-sync';
+import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
@@ -30,7 +31,7 @@ const YEARS = Array.from({ length: newestYear - 1900 + 1 }, (_, i) => String(new
 export function Welcome() {
   const session = useSession();
 
-  if (session === undefined) return null;
+  if (session === undefined) return <SplashScreen />;
   if (!session) return <Navigate to="/login" replace />;
   return <WelcomeForm user={session.user} />;
 }
@@ -46,7 +47,7 @@ function WelcomeForm({ user }: { user: User }) {
   // Fluebenet starter tomt, så formularen er aldrig klar fra start.
   const [ready, setReady] = useState(false);
 
-  if (isPending) return null;
+  if (isPending) return <SplashScreen />;
   if (profile && isProfileComplete(profile)) return <Navigate to="/" replace />;
 
   const [year, month, day] = profile?.birthDate?.split('-') ?? [];

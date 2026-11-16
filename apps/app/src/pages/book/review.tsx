@@ -175,6 +175,9 @@ export function ReviewChapter() {
   if (error || chapters.error) return <Navigate to="/" replace />;
   if (!chapter) return <Navigate to={`/books/${id}/review`} replace />;
   const total = chapters.data.chapters.length;
+  // En færdig bog læses fra bogsiden, så vejen tilbage går dertil.
+  const back =
+    book.progress.stage === 'ready' ? `${bookPath(book)}/read` : `${bookPath(book)}/review`;
   const proposal = new Map(
     chapter.request?.status === 'proposed'
       ? chapter.request.paragraphs.map((p) => [p.id, p.text])
@@ -184,7 +187,7 @@ export function ReviewChapter() {
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar
-        to={`${bookPath(book)}/review`}
+        to={back}
         label={t('review.toChapters')}
         width={FLOW_WIDTH}
       />
@@ -236,7 +239,7 @@ export function ReviewChapter() {
               <ChevronRightIcon className="size-5" />
             </Link>
           ) : (
-            <Link to={`/books/${id}/review`} className="btn btn-primary btn-lg text-lg font-medium">
+            <Link to={back} className="btn btn-primary btn-lg text-lg font-medium">
               {t('review.toChapters')}
             </Link>
           )}

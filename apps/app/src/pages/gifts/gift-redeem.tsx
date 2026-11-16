@@ -2,14 +2,15 @@ import { ApiError, useGiftPreview, usePublicGift, useRedeemGift } from '@storvif
 import { GiftCodeSchema } from '@storvify/shared';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import logo from '../../assets/logo.png';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
+import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
 import { setPendingGift } from '../../lib/pending-gift';
 import { useSession } from '../../lib/use-session';
+import { LOGO } from '../../lib/brand';
 
 interface ShownGift {
   recipientName: string;
@@ -28,7 +29,7 @@ export function GiftRedeem() {
   const parsed = GiftCodeSchema.safeParse(useParams().code);
 
   if (!parsed.success) return <Notice title={t('giftRedeem.invalid')} signedIn={!!session} />;
-  if (session === undefined) return null;
+  if (session === undefined) return <SplashScreen />;
   if (!session) return <SignedOut code={parsed.data} />;
   return <SignedIn code={parsed.data} />;
 }
@@ -40,7 +41,7 @@ export function Page({ signedIn, children }: { signedIn: boolean; children: Reac
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-16 items-center justify-between border-b border-base-300 px-4 sm:px-8">
         <Link to="/" aria-label={t('giftRedeem.home')}>
-          <img src={logo} alt="Storvify" className="h-6 md:h-7" />
+          <img src={LOGO} alt="Storvify" className="h-6 md:h-7" />
         </Link>
         {!signedIn && (
           <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">

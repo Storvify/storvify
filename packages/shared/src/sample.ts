@@ -14,14 +14,11 @@ export type SampleVoice = z.infer<typeof SampleVoiceSchema>;
 /** Storvifys faste stemmer. ElevenLabs-id'erne står i workeren. */
 export const STOCK_VOICES = ['ida', 'mads'] as const satisfies readonly SampleVoice[];
 
-/** Ca. 45 sekunders oplæsning (docs/DOMAIN.md: 30-60 sekunder). */
-export const TEASER_MAX_CHARS = 700;
-
 /**
- * Så meget af teaseren vises på siden, så købsboksen kommer højere op.
- * Oplæsningen er stadig hele teaseren og fortsætter efter den viste tekst.
+ * Ca. 35 sekunders oplæsning (docs/DOMAIN.md: 30-60 sekunder). Siden viser
+ * den samme tekst, så oplæsningen slutter, hvor teksten slutter.
  */
-export const TEASER_SHOWN_CHARS = 480;
+export const TEASER_MAX_CHARS = 480;
 
 /**
  * Teaserens tekst: kapitlets begyndelse, skåret ved den sidste hele sætning
@@ -42,6 +39,18 @@ export function teaserText(
   if (sentenceEnd > 0) return head.slice(0, sentenceEnd + 1);
   const space = head.lastIndexOf(' ');
   return space > 0 ? `${head.slice(0, space)} …` : head;
+}
+
+/** Kapitlets tekst efter teaseren (teaserText), uden mellemrum i starten. */
+export function textAfterTeaser(paragraphs: readonly { text: string }[]): string {
+  const full = paragraphs
+    .map((paragraph) => paragraph.text.trim())
+    .filter(Boolean)
+    .join('\n\n');
+  const teaser = teaserText(paragraphs);
+  // En teaser skåret midt i et ord ender på " …", så resten tager hele ordet med.
+  const from = teaser.endsWith(' …') ? teaser.length - 2 : teaser.length;
+  return full.slice(from).replace(/^\s+/, '');
 }
 
 /** Et ord i teaseren: tegnene from-to i teksten og hvornår det siges (sekunder). */
@@ -73,12 +82,20 @@ export type BookPrice = z.infer<typeof BookPriceSchema>;
 export const BookSampleSchema = z.object({
   chapterTitle: z.string(),
   text: z.string(),
+  // Udgået: valget står nu på bogens trin (klar = betalt og valgt). Sendes
+  // stadig, fordi ældre apps kræver feltet. Null bliver 'text'.
   readAloud: ReadAloudSchema,
-  // Stemmerne, brugeren kan vælge imellem. Egen stemme kun med en stemmeprøve.
+  // Stemmerne, der kan laves lyd med. Egen stemme kun med en stemmeprøve.
   voices: z.array(SampleVoiceSchema),
   // Lydene, der er bestilt. En stemme uden spor er ikke lavet endnu.
   tracks: z.array(SampleTrackSchema),
+  // Hele prisen for bogen: grundprisen plus det, bogens længde koster ekstra.
   price: BookPriceSchema,
+  // Resten af kapitel 1 efter teaseren, så hele kapitlet kan læses før købet.
+  // Default, så en ny app tåler en ældre api.
+  rest: z.string().default(''),
+  // Bogens sidetal efter bogtypen: det, kunden køber. Default som ovenfor.
+  pages: z.number().int().min(0).default(0),
   paid: z.boolean(),
 });
 export type BookSample = z.infer<typeof BookSampleSchema>;

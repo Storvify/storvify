@@ -13,6 +13,7 @@ import {
   giftCards,
   bookChapters,
   bookOutlines,
+  chapterAudio,
   bookPromptChoices,
   bookWritings,
   books,
@@ -21,6 +22,7 @@ import {
   interviewSessions,
   profiles,
   storyBibles,
+  topicFollowUps,
   type Db,
 } from '@storvify/db';
 import {
@@ -47,7 +49,7 @@ import {
   memoryMinutes,
   enoughForBook,
   nextInCycle,
-  FREE_TALK_MINIMUM_MINUTES,
+  bookMinutes,
   lifeStage,
   PROMPT_UNANSWERED_DAYS,
   SETUP_STEPS,
@@ -55,6 +57,7 @@ import {
   type BookMemories,
   type BookSetup,
   type BookStory,
+  type BookTemplateId,
   type BookTopics,
   type CreateBook,
   type LifeStage,
@@ -73,6 +76,7 @@ import {
 import type { Queue } from 'bullmq';
 import {
   and,
+  asc,
   count,
   countDistinct,
   desc,
@@ -115,6 +119,11 @@ interface BookState {
   chaptersWritten: number;
   // Kapitler, brugeren har godkendt og dermed låst. Alle låses på én gang.
   chaptersLocked: number;
+  // Oplæsningen af hele bogen: kapitler med rækker i chapter_audio, dem med
+  // færdig lyd og deres samlede længde i ms. 0 rækker: ingen oplæsning.
+  audioTotal: number;
+  audioReady: number;
+  audioMs: number;
   // Antal svar pr. emne (null er minder i Fortæl frit) og det seneste svar.
   answers: Map<string | null, number>;
   lastAnswerAt: Date | null;
@@ -137,11 +146,13 @@ function toBook(row: BookRow, state: BookState): Book {
     status: row.status,
     templateId: row.template,
     templateVersion: row.templateVersion,
+    extraPages: row.extraPages,
     setupStep,
     progress: bookProgress({
       method,
       setupStep,
       memoryMinutes: state.memoryMinutes,
+      extraPages: row.extraPages,
       factsStatus: state.factsStatus,
       outlineStatus: state.outlineStatus,
       writing: state.writingStatus
@@ -154,9 +165,9 @@ function toBook(row: BookRow, state: BookState): Book {
         : null,
       readAloud: row.readAloud,
       paid: row.paidAt !== null,
+      audio: state.audioTotal > 0 ? { done: state.audioReady, total: state.audioTotal } : null,
     }),
     flow: resolveFlow({ method }),
-    // Lydens længde kommer, når lyden bygges. Indtil da er den 0.
     chapters: { done: state.chaptersWritten, total },
     // Et emne er fortalt, når det har mindst ét svar med indhold (answerRows).
     // Fortæl frit har ingen.
@@ -168,7 +179,8 @@ function toBook(row: BookRow, state: BookState): Book {
             total: topics.length,
           },
     lastAnswerAt: state.lastAnswerAt?.toISOString() ?? null,
-    audioSeconds: 0,
+    // Lydens længde: kapitlerne, der er læst op.
+    audioSeconds: Math.round(state.audioMs / 1000),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -346,13 +358,16 @@ export class BooksService {
           writingStatus: null,
           chaptersWritten: 0,
           chaptersLocked: 0,
+          audioTotal: 0,
+          audioReady: 0,
+          audioMs: 0,
           answers: new Map(),
           lastAnswerAt: null,
         },
       ]),
     );
     if (bookIds.length === 0) return states;
-    const [setup, told, answers, bibles, outlines, writings, chapters] = await Promise.all([
+    const [setup, told, answers, bibles, outlines, writings, chapters, audio] = await Promise.all([
       this.setupRows(bookIds),
       this.toldMinutes(bookIds),
       this.answerRows(bookIds),
@@ -382,6 +397,18 @@ export class BooksService {
         .from(bookChapters)
         .where(inArray(bookChapters.bookId, bookIds))
         .groupBy(bookChapters.bookId),
+      this.db
+        .select({
+          bookId: chapterAudio.bookId,
+          total: count(),
+          ready: sql<number>`count(*) filter (where ${chapterAudio.status} = 'ready')`.mapWith(Number),
+          ms: sql<number>`coalesce(sum(${chapterAudio.durationMs}) filter (where ${chapterAudio.status} = 'ready'), 0)`.mapWith(
+            Number,
+          ),
+        })
+        .from(chapterAudio)
+        .where(inArray(chapterAudio.bookId, bookIds))
+        .groupBy(chapterAudio.bookId),
     ]);
     for (const [id, state] of states) {
       state.completed = setup.get(id)?.completed ?? [];
@@ -402,6 +429,12 @@ export class BooksService {
       const state = states.get(row.bookId)!;
       state.chaptersWritten = row.count;
       state.chaptersLocked = row.locked;
+    }
+    for (const row of audio) {
+      const state = states.get(row.bookId)!;
+      state.audioTotal = row.total;
+      state.audioReady = row.ready;
+      state.audioMs = row.ms;
     }
     return states;
   }
@@ -474,6 +507,9 @@ export class BooksService {
         and(
           eq(interviewMessages.sessionId, interviewSessions.id),
           eq(interviewMessages.topicKey, bookPromptChoices.topicKey),
+          // Kun svar på hovedspørgsmålet: opfølgninger får folk til at
+          // fortælle mere, uanset formuleringen.
+          isNull(interviewMessages.followUpId),
         ),
       )
       .where(
@@ -538,6 +574,20 @@ export class BooksService {
     const list = bookTopics(template, await this.chosenTopics(id));
     const minutes = await this.topicMinutes(id);
     const editable = template.choice !== undefined && answersEditable(book);
+    // Emnernes åbne opfølgende spørgsmål, uddybende før nyt spor. Kun mens
+    // der fortælles: derefter er der intet at svare på.
+    const followUps = answersEditable(book)
+      ? await this.db
+          .select({
+            id: topicFollowUps.id,
+            topicKey: topicFollowUps.topicKey,
+            kind: topicFollowUps.kind,
+            text: topicFollowUps.text,
+          })
+          .from(topicFollowUps)
+          .where(and(eq(topicFollowUps.bookId, id), eq(topicFollowUps.status, 'open')))
+          .orderBy(asc(topicFollowUps.kind), asc(topicFollowUps.createdAt))
+      : [];
     const topics: BookStory['topics'] = [];
     for (const topic of list) {
       // Hovedspørgsmålet har plads 0 og ledetrådene pladserne efter. Uden
@@ -583,16 +633,21 @@ export class BooksService {
         skippable: open && list.length > template.choice!.min,
         swappable: open && questions.length > 1,
         questions: open && questions.length > 1 ? questions : [],
+        followUps: followUps
+          .filter((question) => question.topicKey === topic.key)
+          .map(({ id, kind, text }) => ({ id, kind, text })),
       });
     }
     return {
       topics,
       answerCount: [...answers.values()].reduce((sum, n) => sum + n, 0),
       enough: enoughForBook(
+        book.templateId,
         topics.map((topic) => ({
           told: topic.status === 'done',
           minutes: minutes.get(topic.key) ?? 0,
         })),
+        book.extraPages,
       ),
       editable,
     };
@@ -616,33 +671,97 @@ export class BooksService {
         .from(bookPromptChoices)
         .where(and(eq(bookPromptChoices.bookId, id), eq(bookPromptChoices.slot, 0))),
     ]);
-    const answered = answers.get(id)?.answers ?? new Map();
-    const suggested = suggestedTopics(template, stage);
-    const selected = setup.topics?.topics ?? suggested;
+    const answered = new Set(answers.get(id)?.answers.keys());
+    const selected = setup.topics?.topics ?? suggestedTopics(template, stage);
     return {
       mode: setup.topics?.mode ?? null,
       min: template.choice.min,
       max: template.choice.max,
       editable: book.setupStep === 'topics' || answersEditable(book),
       order: [...selected],
-      topics: template.chapters
-        .filter((topic) => fitsStage(topic, stage) || answered.has(topic.key))
-        .map((topic) => ({
-          key: topic.key,
-          title: topic.title[locale ?? book.locale],
-          question: topic.question
-            ? questionText(
-                topic.question,
-                stage,
-                questions.find((q) => q.topicKey === topic.key)?.optionKey,
-                locale ?? book.locale,
-              )
-            : topic.title[locale ?? book.locale],
-          group: topic.group ?? null,
-          selected: selected.includes(topic.key),
-          suggested: suggested.includes(topic.key),
-          answered: answered.has(topic.key),
-        })),
+      topics: this.catalog(template, stage, locale ?? book.locale, {
+        selected,
+        answered,
+        optionKey: (key) => questions.find((q) => q.topicKey === key)?.optionKey,
+      }),
+    };
+  }
+
+  /**
+   * Emnekataloget for en bogtype, før bogen findes: opsætningen opretter
+   * først bogen, når emnerne er valgt. Forslagene er valgt. En bogtype uden
+   * katalog giver 404, og så har opsætningen kun bogtypen.
+   */
+  async getTemplateTopics(
+    userId: string,
+    templateId: BookTemplateId,
+    locale: Locale,
+  ): Promise<BookTopics> {
+    const template = getLatestTemplate(templateId);
+    if (!template.choice) throw new NotFoundException(`Book type ${templateId} has no topics`);
+    const stage = await this.lifeStage(userId);
+    const selected = suggestedTopics(template, stage);
+    return {
+      mode: null,
+      min: template.choice.min,
+      max: template.choice.max,
+      editable: true,
+      order: [...selected],
+      topics: this.catalog(template, stage, locale, {
+        selected,
+        answered: new Set(),
+        optionKey: () => undefined,
+      }),
+    };
+  }
+
+  // Kataloget som det vises: de emner, der passer til livsfasen, og dem med svar.
+  private catalog(
+    template: BookTemplate,
+    stage: LifeStage,
+    locale: Locale,
+    {
+      selected,
+      answered,
+      optionKey,
+    }: {
+      selected: readonly string[];
+      answered: ReadonlySet<string | null>;
+      optionKey: (topicKey: string) => string | undefined;
+    },
+  ): BookTopics['topics'] {
+    const suggested = suggestedTopics(template, stage);
+    return template.chapters
+      .filter((topic) => fitsStage(topic, stage) || answered.has(topic.key))
+      .map((topic) => ({
+        key: topic.key,
+        title: topic.title[locale],
+        question: topic.question
+          ? questionText(topic.question, stage, optionKey(topic.key), locale)
+          : topic.title[locale],
+        group: topic.group ?? null,
+        selected: selected.includes(topic.key),
+        suggested: suggested.includes(topic.key),
+        answered: answered.has(topic.key),
+      }));
+  }
+
+  // Emnerne fra opsætningen. "Hjælp mig på vej" vælger emnerne her, så
+  // forslaget kun står ét sted. Rækkefølgen er brugerens, når de har lagt
+  // forslagene i en anden orden.
+  private async chooseTopics(
+    userId: string,
+    template: BookTemplate,
+    input: SetupAnswers['topics'],
+  ): Promise<SetupAnswers['topics']> {
+    if (!template.choice) throw new BadRequestException('The book has no topics to choose');
+    const stage = await this.lifeStage(userId);
+    return {
+      mode: input.mode,
+      topics:
+        input.mode === 'suggested'
+          ? inOrder(suggestedTopics(template, stage), input.topics)
+          : this.checkTopics(template, stage, input.topics, new Set()),
     };
   }
 
@@ -760,7 +879,7 @@ export class BooksService {
 
   /** Minderne i en Fortæl frit-bog og hvor meget der er fortalt i alt. */
   async getMemories(userId: string, id: string): Promise<BookMemories> {
-    await this.get(userId, id);
+    const book = await this.get(userId, id);
     const rows = await this.memoryRows([id]);
     const memories = rows.map((row) => ({
       id: row.id,
@@ -771,15 +890,19 @@ export class BooksService {
     return {
       memories,
       minutes: memories.reduce((sum, memory) => sum + memory.minutes, 0),
-      minimumMinutes: FREE_TALK_MINIMUM_MINUTES,
+      // En gave med ekstra sider kræver mere fortalt.
+      minimumMinutes: bookMinutes('free', book.extraPages),
     };
   }
 
-  // Bogen oprettes, når brugeren har valgt bogtype, så det trin er klaret med
-  // det samme. Titlen er skabelonens navn på brugerens sprog, indtil brugeren
-  // omdøber bogen.
+  // Bogen oprettes, når opsætningen er færdig: med bogtypen og, for bogtyper
+  // med et emnekatalog, emnerne, så begge trin er klaret med det samme. Uden
+  // emner står bogen på emnetrinnet; det bruger apps fra før, der oprettede
+  // bogen efter bogtypen. Titlen er skabelonens navn på brugerens sprog,
+  // indtil brugeren omdøber bogen.
   async create(userId: string, input: CreateBook): Promise<Book> {
     const template = getLatestTemplate(input.templateId);
+    const topics = input.topics && (await this.chooseTopics(userId, template, input.topics));
     const id = await this.db.transaction(async (tx) => {
       const [profile] = await tx
         .select({ locale: profiles.locale })
@@ -801,21 +924,28 @@ export class BooksService {
       // Har brugeren indløst en gave, der ikke er brugt, er bogen betalt og
       // springer betalingsmuren over (docs/DOMAIN.md, "Gavekort").
       const [gift] = await tx
-        .select({ id: giftCards.id })
+        .select({ id: giftCards.id, extraPages: giftCards.extraPages })
         .from(giftCards)
         .where(and(eq(giftCards.redeemedBy, userId), isNull(giftCards.bookId)))
         .limit(1)
         .for('update');
       if (gift) {
         await tx.update(giftCards).set({ bookId: book!.id }).where(eq(giftCards.id, gift.id));
-        await tx.update(books).set({ paidAt: new Date() }).where(eq(books.id, book!.id));
+        // Køberens ekstra sider gør bogen længere.
+        await tx
+          .update(books)
+          .set({ paidAt: new Date(), extraPages: gift.extraPages })
+          .where(eq(books.id, book!.id));
       }
-      await tx.insert(bookSetupSteps).values({
-        bookId: book!.id,
-        step: 'type',
-        answers: { templateId: template.id },
-        completedAt: new Date(),
-      });
+      const completedAt = new Date();
+      await tx
+        .insert(bookSetupSteps)
+        .values([
+          { bookId: book!.id, step: 'type', answers: { templateId: template.id }, completedAt },
+          ...(topics
+            ? [{ bookId: book!.id, step: 'topics' as const, answers: topics, completedAt }]
+            : []),
+        ]);
       return book!.id;
     });
     return this.get(userId, id);
@@ -831,21 +961,14 @@ export class BooksService {
     if (SETUP_STEPS.indexOf(input.step) > SETUP_STEPS.indexOf(book.setupStep)) {
       throw new ConflictException(`Step ${input.step} is not reached yet`);
     }
-    let answers: SetupAnswers[SetupStep] = input.answers;
-    // "Hjælp mig på vej" vælger emnerne her, så forslaget kun står ét sted.
-    // Rækkefølgen er brugerens, når de har lagt forslagene i en anden orden.
-    if (input.step === 'topics') {
-      const template = getTemplate(book.templateId, book.templateVersion);
-      if (!template.choice) throw new BadRequestException('The book has no topics to choose');
-      const stage = await this.lifeStage(userId);
-      answers = {
-        mode: input.answers.mode,
-        topics:
-          input.answers.mode === 'suggested'
-            ? inOrder(suggestedTopics(template, stage), input.answers.topics)
-            : this.checkTopics(template, stage, input.answers.topics, new Set()),
-      };
-    }
+    const answers: SetupAnswers[SetupStep] =
+      input.step === 'topics'
+        ? await this.chooseTopics(
+            userId,
+            getTemplate(book.templateId, book.templateVersion),
+            input.answers,
+          )
+        : input.answers;
     await this.db.transaction(async (tx) => {
       const now = new Date();
       await tx
@@ -918,6 +1041,31 @@ export class BooksService {
       'write-book',
       { bookId },
       { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: true },
+    );
+  }
+
+  /**
+   * Skriver resten af bogen efter købet (docs/DOMAIN.md, betalingsmuren).
+   * Før købet stopper skrivningen efter kapitel 1. Kaldes af Stripe-webhooken.
+   * Job-id'et gør et dobbelt kald harmløst, og workeren springer skrevne
+   * kapitler og en færdig bog over. Er skrivningen fejlet, er det et nyt forsøg.
+   */
+  async continueWriting(bookId: string): Promise<void> {
+    const [writing] = await this.db
+      .update(bookWritings)
+      .set({ status: 'writing', error: null })
+      .where(and(eq(bookWritings.bookId, bookId), ne(bookWritings.status, 'written')))
+      .returning({ bookId: bookWritings.bookId });
+    if (!writing) return;
+    await this.writingQueue.add(
+      'write-book',
+      { bookId },
+      {
+        jobId: `write-rest_${bookId}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: true,
+      },
     );
   }
 

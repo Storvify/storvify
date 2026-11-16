@@ -11,8 +11,12 @@ import {
 } from '@nestjs/common';
 import {
   AudioMimeTypeSchema,
+  ChooseStockVoiceSchema,
+  SaveVoiceConsentSchema,
   SaveVoiceSampleSchema,
   type BookVoice,
+  type ChooseStockVoice,
+  type SaveVoiceConsent,
   type SaveVoiceSample,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
@@ -30,9 +34,28 @@ export class VoiceController {
     return this.voice.get(userId, id);
   }
 
+  // Ida eller Mads. Ældre apps sender ingen body; så bliver det Ida.
   @Post('text')
-  chooseText(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookVoice> {
-    return this.voice.chooseText(userId, id);
+  chooseText(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(ChooseStockVoiceSchema)) input: ChooseStockVoice,
+  ): Promise<BookVoice> {
+    return this.voice.chooseText(userId, id, input);
+  }
+
+  @Post('consent')
+  consent(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(SaveVoiceConsentSchema)) input: SaveVoiceConsent,
+  ): Promise<BookVoice> {
+    return this.voice.consent(userId, id, input);
+  }
+
+  @Post('own')
+  chooseOwn(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookVoice> {
+    return this.voice.chooseOwn(userId, id);
   }
 
   // Lyden er selve body'en (express.raw i main.ts), ligesom svarene i interviewet.

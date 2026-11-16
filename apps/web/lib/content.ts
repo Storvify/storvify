@@ -9,6 +9,14 @@ export const siteUrl: Record<Locale, string> = {
 // Gavesidens adresse pr. sprog. Mappenavnene under app/[locale] skal hedde det samme.
 export const giftSlug: Record<Locale, string> = { da: 'gave', en: 'gift' };
 
+// Undersidernes adresser pr. sprog, efter samme regel som giftSlug.
+export const pageSlug = {
+  how: { da: 'saadan-virker-det', en: 'how-it-works' },
+  listen: { da: 'hoer-et-eksempel', en: 'hear-an-example' },
+  price: { da: 'priser', en: 'pricing' },
+} as const satisfies Record<string, Record<Locale, string>>;
+export type Subpage = keyof typeof pageSlug;
+
 // Prisen på et gavebevis, som den står på siden og i produktdata til delinger
 // og ønskelister. Den rigtige pris er Stripes (STRIPE_PRICE_ID); ændres den
 // dér, skal den også ændres her.
@@ -245,6 +253,183 @@ export const content = {
         ],
       },
       finalHeading: 'Giv dem chancen for at fortælle',
+    },
+    howPage: {
+      title: 'Sådan virker Storvify – fra samtale til bog',
+      description:
+        'Du fortæller med stemmen, Storvify stiller spørgsmålene og skriver bogen i dine egne ord. Sådan foregår det, trin for trin.',
+      eyebrow: 'Sådan virker det',
+      heading: 'Du fortæller. Storvify skriver bogen.',
+      lead: 'Du behøver ikke skrive et eneste ord. Storvify stiller spørgsmålene, lytter og gør dine svar til kapitler i dine egne ord.',
+      listenLink: 'Hør et eksempel',
+      // Før og efter: det talte svar og den linje, der kommer i bogen.
+      said: {
+        label: 'Det, du siger',
+        text: 'Øh, det var til høstfesten, i 62 tror jeg. Og Erik kunne jo slet ikke danse, men han blev ved med at spørge, altså.',
+      },
+      written: {
+        label: 'Det, der står i bogen',
+        text: 'Det var til høstfesten i 1962. Erik kunne ikke danse, men han blev ved med at spørge.',
+      },
+      stepsHeading: 'Fra samtale til bog i tre trin',
+      easy: {
+        eyebrow: 'Til den, der fortæller',
+        heading: 'Kan du tale i telefon, kan du bruge Storvify',
+        items: [
+          {
+            title: 'Du skal kun tale',
+            body: 'Der er intet at skrive. Storvify spørger, og du svarer med stemmen, som i en samtale.',
+          },
+          {
+            title: 'På telefon, tablet eller computer',
+            body: 'Det virker på den skærm, du allerede bruger, også uden appen.',
+          },
+          {
+            title: 'I dit eget tempo',
+            body: 'Du kan holde pause og fortsætte en anden dag, lige hvor du slap.',
+          },
+          {
+            title: 'Du bestemmer over bogen',
+            body: 'Du læser og retter kapitlerne, før bogen er færdig.',
+          },
+        ],
+      },
+      faq: {
+        eyebrow: 'Spørgsmål',
+        heading: 'Det spørger mange om',
+        items: [
+          {
+            q: 'Skal jeg kunne skrive?',
+            a: 'Nej. Du fortæller med stemmen, og Storvify skriver bogen ud fra det, du siger.',
+          },
+          {
+            q: 'Hvor lang tid tager det?',
+            a: 'Det bestemmer du selv. Du fortæller, når det passer dig, og når du har fortalt nok, skriver Storvify bogen.',
+          },
+          {
+            q: 'Kan jeg rette i bogen?',
+            a: 'Ja. Du læser kapitlerne og retter dem, før bogen er færdig.',
+          },
+          {
+            q: 'Kan jeg bruge Storvify uden appen?',
+            a: 'Ja. Du kan bruge Storvify uden at hente appen.',
+          },
+        ],
+      },
+      finalHeading: 'Hvilken historie vil du give videre?',
+    },
+    listenPage: {
+      title: 'Hør et eksempel – Storvify',
+      description:
+        'Lyt til et kapitel fra en Storvify-bog, læst op med den stemme, der fortalte det.',
+      eyebrow: 'Hør et eksempel',
+      heading: 'Sådan lyder en historie, der lever videre',
+      lead: 'Lyt til et kapitel fra en Storvify-bog, læst op med den stemme, der fortalte det. Sådan kan børnebørnene høre historien, som den blev fortalt.',
+      player: {
+        chapter: 'Kapitel 3',
+        title: 'Da jeg mødte Erik',
+        narrator: 'Læst op af [fortællerens navn]',
+        play: 'Afspil kapitlet',
+        pause: 'Sæt på pause',
+        back: '15 sekunder tilbage',
+        forward: '15 sekunder frem',
+        position: 'Hvor langt du er i kapitlet',
+        missing: '[Lydeksemplet er ikke lagt op endnu]',
+      },
+      read: {
+        eyebrow: 'Læs med',
+        heading: 'I egne ord, med egen tone',
+        lead: 'Storvify skriver ud fra det, der bliver sagt. Ordene, humoren og pauserne er fortællerens egne.',
+        paragraphs: [
+          'Det var til høstfesten i 1962. Han kunne ikke danse, men han blev ved med at spørge.',
+          '[Resten af eksempelkapitlet. Teksten skal komme fra en fortæller, der har sagt ja til at dele den.]',
+        ],
+      },
+      finalHeading: 'Hvilken historie skal din familie kunne høre?',
+    },
+    pricePage: {
+      title: 'Priser – Storvify',
+      description:
+        'En bog med lydbog koster fra 249 kr. for 10 sider. Du vælger selv, hvor lang bogen skal være.',
+      eyebrow: 'Priser',
+      heading: 'Du betaler for bogen, ikke for at fortælle',
+      lead: 'Det koster intet at oprette en konto og begynde. Når du har fortalt, vælger du, hvor lang bogen skal være.',
+      // Toppen: prisen og det, der er med i den.
+      priceNote: 'for en bog med lydbog på 10 sider',
+      included: [
+        'En bog om dit liv, skrevet i dine egne ord',
+        'En lydbog, der kan læses op med din egen stemme',
+        'Du læser og retter kapitlerne, før bogen er færdig',
+      ],
+      picker: {
+        label: 'Hvor lang skal bogen være?',
+        pages: 'sider',
+        currency: 'kr.',
+        base: 'Bog og lydbog på 10 sider',
+        // {pages} og {amount} sættes ind af prisvælgeren.
+        breakdown: '10 sider og {pages} sider mere til {amount} kr.',
+        note: 'Når bogen er skrevet, foreslår Storvify en længde ud fra det, du har fortalt. Du kan altid ændre den.',
+      },
+      steps: {
+        heading: 'Sådan regnes prisen',
+        base: '10 sider med lydbog',
+        extra: (pages: number) => `${pages} sider mere`,
+        note: 'Trinene kan lægges sammen, og du får altid den billigste kombination. Alle priser er inkl. moms.',
+      },
+      ways: {
+        heading: 'Til dig selv eller som gave',
+        self: {
+          title: 'Fortæl din egen historie',
+          body: 'Du opretter en konto og begynder, når det passer dig. Du betaler med kort, når bogen er skrevet.',
+          from: 'Fra',
+        },
+        gift: {
+          title: 'Giv den som gave',
+          body: 'Gavebeviset sendes på mail på en dag, du vælger, eller printes som PDF. Det gælder i 3 år.',
+          cta: 'Køb gavebevis',
+        },
+      },
+      library: {
+        eyebrow: 'Dit bibliotek',
+        heading: 'Plads til hele familiens historier',
+        lead: 'Dine bøger ligger i dit bibliotek, hvor du kan læse og lytte, når du vil. Bøger, du giver væk, tæller ikke med.',
+        free: { title: 'Op til 2 bøger', body: 'Plads til dine første to bøger er med i prisen.' },
+        monthly: {
+          title: '3 bøger eller flere',
+          unit: 'kr. om måneden',
+          body: '[Hvad er med i abonnementet ud over plads til bøgerne?]',
+        },
+        yearly: {
+          title: 'Betal for et år',
+          unit: 'kr. om året',
+          body: 'Samme abonnement, betalt én gang om året.',
+        },
+        kept: 'En betalt bog bliver aldrig slettet. Stopper abonnementet, bliver bøger ud over de to låst, og de åbner igen, når du starter det op.',
+      },
+      faq: {
+        eyebrow: 'Spørgsmål',
+        heading: 'Spørgsmål om prisen',
+        items: [
+          {
+            q: 'Koster det mere, hvis jeg fortæller meget?',
+            a: 'Det koster ikke noget at fortælle. Prisen afhænger af, hvor lang bogen bliver. 10 sider er med i grundprisen, og du kan gøre bogen længere i trin.',
+          },
+          {
+            q: 'Hvornår betaler jeg?',
+            a: 'Når du har fortalt, og bogen er skrevet. Du betaler med kort.',
+          },
+          {
+            q: 'Skal jeg have et abonnement?',
+            a: 'Kun hvis du har mere end to bøger i dit bibliotek. Bøger, du giver væk, tæller ikke med.',
+          },
+          {
+            q: 'Hvor længe gælder gavebeviset?',
+            a: 'Det gælder i 3 år fra den dag, du køber det.',
+          },
+          { q: 'Kan jeg fortryde?', a: '[Fortrydelse og refusion afklares.]' },
+        ],
+      },
+      finalHeading: 'Enhver historie fortjener at leve videre.',
     },
     footer: {
       heading: 'Din historie venter på at blive fortalt',
@@ -505,7 +690,10 @@ export const content = {
             q: 'Do they need an account?',
             a: 'Yes, they create a free account when they use the code. It takes a couple of minutes.',
           },
-          { q: 'How long is the gift card valid?', a: 'It is valid for 3 years from the day you buy it.' },
+          {
+            q: 'How long is the gift card valid?',
+            a: 'It is valid for 3 years from the day you buy it.',
+          },
           { q: 'What if the gift is never used?', a: '[Cancellation and refunds to be decided.]' },
           {
             q: 'Can I see or hear the book afterwards?',
@@ -514,6 +702,180 @@ export const content = {
         ],
       },
       finalHeading: 'Give them the chance to tell their story',
+    },
+    howPage: {
+      title: 'How Storvify works – from conversation to book',
+      description:
+        'You tell your story with your voice, Storvify asks the questions and writes the book in your own words. Here is how it works, step by step.',
+      eyebrow: 'How it works',
+      heading: 'You talk. Storvify writes the book.',
+      lead: "You don't have to write a single word. Storvify asks the questions, listens and turns your answers into chapters in your own words.",
+      listenLink: 'Hear an example',
+      said: {
+        label: 'What you say',
+        text: "Um, it was at the harvest dance, in '62 I think. And Erik couldn't dance at all, but he kept asking, you know.",
+      },
+      written: {
+        label: 'What ends up in the book',
+        text: "It was at the harvest dance in 1962. Erik couldn't dance, but he kept asking.",
+      },
+      stepsHeading: 'From conversation to book in three steps',
+      easy: {
+        eyebrow: 'For the one telling the story',
+        heading: 'If you can talk on the phone, you can use Storvify',
+        items: [
+          {
+            title: 'You only need to talk',
+            body: 'There is nothing to write. Storvify asks, and you answer with your voice, like in a conversation.',
+          },
+          {
+            title: 'On phone, tablet or computer',
+            body: 'It works on the screen you already use, also without the app.',
+          },
+          {
+            title: 'At your own pace',
+            body: 'You can take a break and continue another day, right where you left off.',
+          },
+          {
+            title: 'You decide over the book',
+            body: 'You read and correct the chapters before the book is finished.',
+          },
+        ],
+      },
+      faq: {
+        eyebrow: 'Questions',
+        heading: 'What people often ask',
+        items: [
+          {
+            q: 'Do I need to be able to write?',
+            a: 'No. You tell your story with your voice, and Storvify writes the book from what you say.',
+          },
+          {
+            q: 'How long does it take?',
+            a: 'That is up to you. You talk whenever it suits you, and when you have told enough, Storvify writes the book.',
+          },
+          {
+            q: 'Can I make changes to the book?',
+            a: 'Yes. You read the chapters and correct them before the book is finished.',
+          },
+          {
+            q: 'Can I use Storvify without the app?',
+            a: 'Yes. You can use Storvify without downloading the app.',
+          },
+        ],
+      },
+      finalHeading: 'Which story do you want to pass on?',
+    },
+    listenPage: {
+      title: 'Hear an example – Storvify',
+      description:
+        'Listen to a chapter from a Storvify book, read aloud by the voice that told it.',
+      eyebrow: 'Hear an example',
+      heading: 'This is what a story sounds like when it lives on',
+      lead: 'Listen to a chapter from a Storvify book, read aloud by the voice that told it. This is how the grandchildren can hear the story, the way it was told.',
+      player: {
+        chapter: 'Chapter 3',
+        title: 'When I met Erik',
+        narrator: 'Read by [narrator name]',
+        play: 'Play the chapter',
+        pause: 'Pause',
+        back: 'Back 15 seconds',
+        forward: 'Forward 15 seconds',
+        position: 'How far you are in the chapter',
+        missing: '[The audio example has not been uploaded yet]',
+      },
+      read: {
+        eyebrow: 'Read along',
+        heading: 'In their own words, in their own tone',
+        lead: 'Storvify writes from what is said. The words, the humour and the pauses belong to the storyteller.',
+        paragraphs: [
+          "It was at the harvest dance in 1962. He couldn't dance, but he kept asking.",
+          '[The rest of the example chapter. The text must come from a storyteller who has agreed to share it.]',
+        ],
+      },
+      finalHeading: 'Which story should your family be able to hear?',
+    },
+    pricePage: {
+      title: 'Pricing – Storvify',
+      description:
+        'A book with an audiobook costs from DKK 249 for 10 pages. You choose how long the book should be.',
+      eyebrow: 'Pricing',
+      heading: 'You pay for the book, not for telling your story',
+      lead: 'Creating an account and getting started costs nothing. Once you have told your story, you choose how long the book should be.',
+      priceNote: 'for a book with an audiobook of 10 pages',
+      included: [
+        'A book about your life, written in your own words',
+        'An audiobook that can be read aloud in your own voice',
+        'You read and correct the chapters before the book is finished',
+      ],
+      picker: {
+        label: 'How long should the book be?',
+        pages: 'pages',
+        currency: 'DKK',
+        base: 'Book and audiobook of 10 pages',
+        breakdown: '10 pages plus {pages} more pages for DKK {amount}',
+        note: 'Once the book is written, Storvify suggests a length based on what you have told. You can always change it.',
+      },
+      steps: {
+        heading: 'How the price adds up',
+        base: '10 pages with audiobook',
+        extra: (pages: number) => `${pages} more pages`,
+        note: 'Steps can be combined, and you always get the lowest combination. All prices include VAT.',
+      },
+      ways: {
+        heading: 'For yourself or as a gift',
+        self: {
+          title: 'Tell your own story',
+          body: 'You create an account and start whenever it suits you. You pay by card once the book is written.',
+          from: 'From',
+        },
+        gift: {
+          title: 'Give it as a gift',
+          body: 'The gift card is emailed on a day you choose, or printed as a PDF. It is valid for 3 years.',
+          cta: 'Buy a gift card',
+        },
+      },
+      library: {
+        eyebrow: 'Your library',
+        heading: "Room for the whole family's stories",
+        lead: 'Your books live in your library, where you can read and listen whenever you like. Books you give away do not count.',
+        free: { title: 'Up to 2 books', body: 'Room for your first two books is included.' },
+        monthly: {
+          title: '3 books or more',
+          unit: 'DKK per month',
+          body: '[What does the subscription include besides room for the books?]',
+        },
+        yearly: {
+          title: 'Pay for a year',
+          unit: 'DKK per year',
+          body: 'The same subscription, paid once a year.',
+        },
+        kept: 'A paid book is never deleted. If the subscription stops, books beyond the first two are locked, and they open again when you restart it.',
+      },
+      faq: {
+        eyebrow: 'Questions',
+        heading: 'Questions about pricing',
+        items: [
+          {
+            q: 'Does it cost more if I talk a lot?',
+            a: 'Talking costs nothing. The price depends on how long the book becomes. 10 pages are included in the base price, and you can make the book longer in steps.',
+          },
+          {
+            q: 'When do I pay?',
+            a: 'Once you have told your story and the book is written. You pay by card.',
+          },
+          {
+            q: 'Do I need a subscription?',
+            a: 'Only if you have more than two books in your library. Books you give away do not count.',
+          },
+          {
+            q: 'How long is the gift card valid?',
+            a: 'It is valid for 3 years from the day you buy it.',
+          },
+          { q: 'Can I cancel?', a: '[Cancellation and refunds to be decided.]' },
+        ],
+      },
+      finalHeading: 'Every story deserves to live on.',
     },
     footer: {
       heading: 'Your story is waiting to be told',

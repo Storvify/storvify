@@ -10,7 +10,10 @@
     <!--
       Sidens creme fra første byte, så skærmen ikke blinker hvid, mens appen
       hentes (fx på vej fra landingen til login). Er #root tom i mere end et
-      øjeblik (appen hentes, eller login undersøges), toner S'et frem.
+      øjeblik (appen hentes), toner det færdige logo frem. Det er samme logo,
+      størrelse og placering som SplashScreen (components/ui/splash-screen.tsx),
+      der tager over, så snart appen kører. viewBox er lidt større end
+      komponentens, fordi et baggrundsbillede ikke kan tegne uden for den.
     -->
     <style>
       html {
@@ -23,9 +26,10 @@
       }
       #root:empty::before {
         content: '';
-        width: 88px;
-        aspect-ratio: 186 / 192;
-        background: url('/favicon.png') center / contain no-repeat;
+        width: 93.2px;
+        aspect-ratio: 71.5 / 84.5;
+        background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='8 8 71.5 84.5'><defs><linearGradient id='g' gradientUnits='userSpaceOnUse' x1='72' y1='20' x2='26' y2='80'><stop offset='0' stop-color='%23FF665E'/><stop offset='1' stop-color='%23C4234F'/></linearGradient></defs><path d='M 72 25 C 66 17, 55 14, 45 15.5 C 32 17.5, 26 28, 31.5 37 C 37 46, 63 47.5, 69 58.5 C 75 69.5, 67 83.5, 51.5 84.5 C 42 85, 35 82, 30 77.5' fill='none' stroke='url(%23g)' stroke-width='12.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='20.1' cy='68.2' r='5.4' fill='%23C4234F'/><circle cx='13.5' cy='59.5' r='3.5' fill='%23DE3F4B' fill-opacity='.8'/></svg>")
+          center / contain no-repeat;
         opacity: 0;
         animation: sv-splash 300ms ease-out 450ms forwards;
       }

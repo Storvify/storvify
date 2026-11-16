@@ -1,5 +1,4 @@
 import { LocaleSchema } from '@storvify/shared';
-import { AccountLink } from '@/components/account-link';
 import { HowSteps } from '@/components/how-steps';
 import {
   GlobeIcon,
@@ -10,17 +9,15 @@ import {
   PlayIcon,
   ShieldIcon,
 } from '@/components/icons';
-import { MobileNav } from '@/components/mobile-nav';
 import { PhonePlayer } from '@/components/phone-player';
 import { SiteFooterBar } from '@/components/site-footer';
-import { StickyBar } from '@/components/sticky-bar';
+import { SiteHeader } from '@/components/site-header';
 import { WaveEdge } from '@/components/wave-edge';
 import { appUrl, siteUrls } from '@/lib/app-url';
 import { content, giftSlug } from '@/lib/content';
 import Image from 'next/image';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
-import logo from '../assets/logo.png';
 
 // Kun design indtil appen er i butikkerne: linkene peger ingen steder hen.
 function StoreBadges({
@@ -58,52 +55,10 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const site = await siteUrls();
   const signupHref = `${app}/signup?lang=${locale}`;
   const giftPageHref = `${site[locale]}/${giftSlug[locale]}`;
-  const navLinks = [
-    { href: '#how', label: t.nav.how },
-    { href: '#listen', label: t.nav.listen },
-    { href: giftPageHref, label: t.nav.gift },
-    { href: '#price', label: t.nav.price },
-  ];
 
   return (
     <div className="overflow-x-clip text-lg leading-relaxed">
-      {/* Toplinjen sidder fast, gemmer sig når man ruller ned, og kommer igen når
-          man ruller op (StickyBar). Nav-knapperne er tegnet til mørk
-          baggrund, så primary og primary-content byttes om her i stedet for at
-          ændre dem. */}
-      <StickyBar className="bg-base-100 text-base-content [--color-primary:#fcf6ea] [--color-primary-content:#45062a]">
-        <div
-          className={`${container} relative flex flex-wrap items-center justify-between gap-4 py-3 sm:py-4`}
-        >
-          <a href="#top" aria-label={t.home}>
-            <Image src={logo} alt="" priority className="h-7 w-auto sm:h-10" />
-          </a>
-          <nav
-            aria-label={t.nav.label}
-            className="flex flex-wrap items-center gap-x-7 gap-y-2 text-base font-medium"
-          >
-            {navLinks.map((link) => (
-              <a key={link.href} href={link.href} className="link-hover max-md:hidden">
-                {link.label}
-              </a>
-            ))}
-            <AccountLink
-              loginHref={`${app}/login?lang=${locale}`}
-              appHref={`${app}/?lang=${locale}`}
-              loginLabel={t.login}
-              appLabel={t.toApp}
-            />
-            <MobileNav
-              links={navLinks}
-              cta={{ href: signupHref, label: t.hero.cta }}
-              openLabel={t.nav.open}
-              closeLabel={t.nav.close}
-              socialLabel={t.footer.socialLabel}
-              className={container}
-            />
-          </nav>
-        </div>
-      </StickyBar>
+      <SiteHeader locale={locale} page="home" />
 
       {/* Hero i sidens creme med mailens logo. */}
       <header className="relative overflow-hidden bg-base-100 pb-6 text-base-content sm:pb-10">

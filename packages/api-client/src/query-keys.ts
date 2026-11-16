@@ -10,13 +10,19 @@ export const queryKeys = {
     story: (id: string, locale: string) => ['books', id, 'story', locale] as const,
     topics: (id: string, locale: string) => ['books', id, 'topics', locale] as const,
     memories: (id: string) => ['books', id, 'memories'] as const,
+    gaps: (id: string) => ['books', id, 'gaps'] as const,
     facts: (id: string) => ['books', id, 'facts'] as const,
     outline: (id: string) => ['books', id, 'outline'] as const,
     chapters: (id: string) => ['books', id, 'chapters'] as const,
     voice: (id: string) => ['books', id, 'voice'] as const,
     sample: (id: string) => ['books', id, 'sample'] as const,
+    audio: (id: string) => ['books', id, 'audio'] as const,
+    chapterTrack: (id: string, chapterId: string) => ['books', id, 'audio', chapterId] as const,
     answers: (id: string, locale: string) => ['books', id, 'answers', locale] as const,
   },
+  // Uden for 'books', så en ny bog ikke henter kataloget igen.
+  templateTopics: (templateId: string, locale: string) =>
+    ['templates', templateId, 'topics', locale] as const,
   orders: ['orders'] as const,
   gifts: {
     all: ['gifts'] as const,
@@ -36,6 +42,7 @@ export const queryKeys = {
     feedback: (filter: object) => ['admin', 'support', 'feedback', filter] as const,
     threads: (filter: object) => ['admin', 'support', 'threads', filter] as const,
     thread: (id: string) => ['admin', 'support', 'threads', id] as const,
-    feedbackThread: (feedbackId: string) => ['admin', 'support', 'feedback-thread', feedbackId] as const,
+    feedbackThread: (feedbackId: string) =>
+      ['admin', 'support', 'feedback-thread', feedbackId] as const,
   },
 };

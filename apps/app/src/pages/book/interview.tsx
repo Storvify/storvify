@@ -2,6 +2,7 @@ import {
   useBook,
   useBookAnswers,
   useBookStory,
+  useBookVoice,
   useSaveAudioAnswer,
   useSaveTextAnswer,
   useStartFacts,
@@ -9,14 +10,18 @@ import {
   useUpdateTopics,
 } from '@storvify/api-client';
 import {
+  followUpOrder,
   MAX_ANSWER_SECONDS,
-  TOPIC_ENOUGH_MINUTES,
+  topicEnoughMinutes,
   topicMinutes,
   type Answer,
+  type BookAnswers,
   type BookStory,
 } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { SheetHandle, useDragToClose } from '../../components/ui/drag-to-close';
 import {
   Link,
   Navigate,
@@ -39,6 +44,7 @@ import {
   XIcon,
 } from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
+import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
 import { topicProgress, TopicRing } from '../../components/book/topic-ring';
 import { useI18n } from '../../i18n/i18n';
@@ -55,6 +61,10 @@ import { useRecorder, type Recording } from '../../lib/use-recorder';
 // og hjælpeknappen øverst åbner den igen. Designets I4 (ret det skrevne lige
 // efter optagelsen) venter på transskriptionen og er ikke bygget.
 //
+// Har et emne svar, står et opfølgende spørgsmål som overskrift, og ?more=1
+// er runde 2 ("Fortæl mere"), hvor emnerne tages efter, hvor lidt der er
+// fortalt (docs/STORY_FLOW.md).
+//
 // En optagelse, der ikke blev gemt, ligger som kladde på enheden
 // (lib/answer-draft.ts). Interviewet åbner på kladdens emne og viser den som en
 // optagelse på pause: færdig, fortsæt eller start forfra.
@@ -64,9 +74,11 @@ export function Interview() {
   const { locale } = useI18n();
   const { data: book, isPending, error } = useBook(id);
   const story = useBookStory(id, locale);
+  // Svarene hentes her, så rækkefølgen i runde 2 kendes fra første visning.
+  const answers = useBookAnswers(id, locale);
 
-  if (isPending || story.isPending) return null;
-  if (error || story.error) return <Navigate to="/" replace />;
+  if (isPending || story.isPending || answers.isPending) return null;
+  if (error || story.error || answers.error) return <Navigate to="/" replace />;
   // Fortæl frit har ingen emner; den bog hører til sine minder. En færdig bog
   // viser ikke sin konstruktion igen.
   if (book.setupStep || book.flow.includes('memories') || book.progress.stage === 'ready') {
@@ -76,8 +88,10 @@ export function Interview() {
     <InterviewScreen
       id={id}
       bookId={book.id}
+      topicGoal={topicEnoughMinutes(book.templateId, story.data.topics.length, book.extraPages)}
       userId={session.user.id}
       topics={story.data.topics}
+      answerTopics={answers.data.topics}
       answerCount={story.data.answerCount}
       enough={story.data.enough}
     />
@@ -89,8 +103,10 @@ type Mode = 'voice' | 'text';
 function InterviewScreen({
   id,
   bookId,
+  topicGoal,
   userId,
   topics,
+  answerTopics,
   answerCount,
   enough,
 }: {
@@ -98,8 +114,12 @@ function InterviewScreen({
   // uuid'en, så de findes, uanset hvilken adresse interviewet åbnes fra.
   id: string;
   bookId: string;
+  // Emnets mål i minutter: bogens minutter delt på emnerne.
+  topicGoal: number;
   userId: string;
   topics: BookStory['topics'];
+  // Svarene pr. emne: det, der er fortalt, og hvor meget.
+  answerTopics: BookAnswers['topics'];
   answerCount: number;
   enough: boolean;
 }) {
@@ -108,8 +128,46 @@ function InterviewScreen({
   // Fra "Dine svar" åbnes et bestemt emne (?topic=), ellers det første uden svar.
   const fromParam = topics.findIndex((topic) => topic.key === params.get('topic'));
   const firstOpen = topics.findIndex((topic) => topic.status !== 'done');
-  const initialIndex = fromParam !== -1 ? fromParam : firstOpen === -1 ? topics.length : firstOpen;
+  // Runde 2 ("Fortæl mere", ?more=1): emnerne efter hvor lidt der er fortalt.
+  // Rækkefølgen lægges, når runden begynder, og ligger så fast, så et emne
+  // ikke springes over, fordi det forrige lige har fået mere.
+  const [more, setMore] = useState(params.get('more') === '1');
+  const moreOrder = () =>
+    followUpOrder(
+      topics.map((item) => ({
+        key: item.key,
+        minutes: topicMinutes(answerTopics.find((a) => a.key === item.key)?.answers ?? []),
+      })),
+    );
+  const [order, setOrder] = useState(moreOrder);
+  // Runden begynder ved det første emne i rækkefølgen, der har et spørgsmål
+  // klar: spørgsmålene til et svar, der lige er gemt, er først klar lidt efter.
+  const moreStart = (keys: string[]) => {
+    const ready = keys.find(
+      (key) => (topics.find((item) => item.key === key)?.followUps.length ?? 0) > 0,
+    );
+    return topics.findIndex((item) => item.key === (ready ?? keys[0]));
+  };
+  const initialIndex =
+    fromParam !== -1
+      ? fromParam
+      : more
+        ? moreStart(order)
+        : firstOpen === -1
+          ? topics.length
+          : firstOpen;
   const [index, setIndex] = useState(initialIndex);
+  // Hvilket af emnets spørgsmål der står som overskrift: opfølgningerne i
+  // rækkefølge og til sidst hovedspørgsmålet. ?followUp= åbner et bestemt.
+  const [questionAt, setQuestionAt] = useState(() =>
+    Math.max(
+      0,
+      (topics[initialIndex]?.followUps ?? []).findIndex((q) => q.id === params.get('followUp')),
+    ),
+  );
+  // Var der nok til bogen, da runde 2 begyndte? Når bogen når mærket
+  // undervejs, vises slutskærmen én gang, så snart man ikke er midt i et svar.
+  const [enoughAtStart, setEnoughAtStart] = useState(enough);
   const [mode, setMode] = useState<Mode>(params.get('mode') === 'text' ? 'text' : 'voice');
   const [text, setText] = useState('');
   // Optagelsen er en kladde fra et tidligere besøg, ikke lige optaget.
@@ -127,22 +185,35 @@ function InterviewScreen({
   const saving = saveAudio.isPending || saveText.isPending;
   const saveFailed = saveAudio.isError || saveText.isError;
 
-  // Guiden åbner af sig selv, første gang man skal fortælle (endnu ingen svar og
-  // aldrig lukket på denne enhed). Ref'en holder den til én gang pr. besøg:
-  // setParams skifter identitet ved hvert skift i URL'en.
+  const voice = useBookVoice(id);
+  const [askVoice, setAskVoice] = useState(false);
+
+  // Første gang man skal fortælle (endnu ingen svar): uden samtykke 2 spørges
+  // der om stemmen først, og så kommer mini-guiden, hvis den ikke er set på
+  // enheden. Ref'en holder det til én gang pr. besøg: setParams skifter
+  // identitet ved hvert skift i URL'en.
   const guideShown = useRef(false);
   useEffect(() => {
-    if (guideShown.current || answerCount > 0 || guideSeen()) return;
+    if (guideShown.current || answerCount > 0 || !voice.data) return;
     guideShown.current = true;
-    setParams({ guide: '1' }, { replace: true });
-  }, [answerCount, setParams]);
+    if (!voice.data.consented && !voiceAsked(id)) setAskVoice(true);
+    else if (!guideSeen()) setParams({ guide: '1' }, { replace: true });
+  }, [answerCount, setParams, voice.data, id]);
 
-  const topic = topics[index];
+  function voiceAnswered() {
+    setAskVoice(false);
+    if (!guideSeen()) setParams({ guide: '1' }, { replace: true });
+  }
+
+  const reached = more && enough && !enoughAtStart;
+  const topic = reached && recording === 'idle' && !text ? undefined : topics[index];
   const topicKey = topic?.key;
+  // Har emnet svar og åbne opfølgninger, står en af dem som overskrift.
+  const followUps = topic?.status === 'done' ? topic.followUps : [];
+  const followUp = followUps[questionAt];
   // Det, der allerede er fortalt under emnet. Et svar, brugeren har tømt i
   // "Dine svar", vises ikke.
-  const answers = useBookAnswers(id, locale);
-  const told = (answers.data?.topics.find((item) => item.key === topicKey)?.answers ?? []).filter(
+  const told = (answerTopics.find((item) => item.key === topicKey)?.answers ?? []).filter(
     (answer) => answer.text !== '',
   );
   const [showTold, setShowTold] = useState(false);
@@ -192,19 +263,36 @@ function InterviewScreen({
   // Næste spørgsmål starter igen med mikrofonen. Man går videre til næste emne
   // uden svar og forfra, når de sidste er besvaret, så interviewet først er
   // færdigt, når alle emner har et svar. Emnet, der lige er svaret på, tæller
-  // som besvaret, selvom listen ikke er hentet igen endnu.
+  // som besvaret, selvom listen ikke er hentet igen endnu. I runde 2 går man i
+  // stedet til næste emne i rækkefølgen og forfra efter det sidste.
   function next() {
     reset();
     setMode('voice');
+    setQuestionAt(0);
     setIndex((i) => {
+      if (more) {
+        const key = order[(order.indexOf(topics[i]?.key ?? '') + 1) % order.length];
+        return topics.findIndex((item) => item.key === key);
+      }
       const after = topics.map((_, j) => (i + 1 + j) % topics.length).slice(0, -1);
       return after.find((j) => topics[j]?.status !== 'done') ?? topics.length;
     });
   }
+  // "Fortæl mere" på slutskærmen: runde 2 fra emnet med mindst fortalt.
+  function startMore() {
+    reset();
+    setMode('voice');
+    setEnoughAtStart(enough);
+    setMore(true);
+    setQuestionAt(0);
+    const fresh = moreOrder();
+    setOrder(fresh);
+    setIndex(moreStart(fresh));
+  }
   function save() {
     if (!topic) return;
     if (mode === 'text') {
-      saveText.mutate({ topicKey: topic.key, text }, { onSuccess: next });
+      saveText.mutate({ topicKey: topic.key, text, followUpId: followUp?.id }, { onSuccess: next });
     } else if (recorder.recording) {
       saveRecording(recorder.recording);
     }
@@ -212,7 +300,16 @@ function InterviewScreen({
   function saveRecording({ blob, durationMs }: Recording) {
     if (!topic) return;
     saveAudio.mutate(
-      { input: { topicKey: topic.key, durationMs }, audio: blob },
+      {
+        // En kladde fra et tidligere besøg kan være optaget til et andet
+        // spørgsmål end det, der står nu, så den gemmes uden.
+        input: {
+          topicKey: topic.key,
+          durationMs,
+          followUpId: restored ? undefined : followUp?.id,
+        },
+        audio: blob,
+      },
       { onSuccess: next },
     );
   }
@@ -258,11 +355,10 @@ function InterviewScreen({
         >
           <Link
             to={`/books/${id}/story`}
-            aria-label={t('interview.close')}
             className="btn btn-ghost -ml-3 gap-1.5 px-3 text-[15px] font-medium"
           >
             <XIcon className="size-5" />
-            <span className="max-sm:hidden">{t('interview.close')}</span>
+            {t('interview.close')}
           </Link>
           <div className="flex flex-1 justify-center">
             {topic && (
@@ -292,14 +388,18 @@ function InterviewScreen({
             key={topic.key}
             className="sv-step-in mx-auto mt-8 flex w-full max-w-3xl flex-col lg:mt-14"
           >
+            {followUp && (
+              <p className="sv-eyebrow mb-3">{t(`interview.followUp.${followUp.kind}`)}</p>
+            )}
             <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
-              {topicQuestion(topic, t)}
+              {followUp ? followUp.text : topicQuestion(topic, t)}
             </h1>
 
             {/* Ledetrådene er hjælp, ikke en tjekliste: man fortæller frit og
                 kigger herned, hvis man går i stå. Boksen holder dem adskilt fra
-                spørgsmålet. De skifter med spørgsmålet. */}
-            {topic.prompts.length > 0 && (
+                spørgsmålet. De skifter med spørgsmålet og hører til
+                hovedspørgsmålet, så en opfølgning står uden. */}
+            {!followUp && topic.prompts.length > 0 && (
               <section
                 aria-labelledby="ledetraade"
                 className="mt-8 rounded-box border border-base-300 bg-base-200 px-5 py-5 lg:mt-10 lg:px-7 lg:py-6"
@@ -343,6 +443,32 @@ function InterviewScreen({
                 )}
               </div>
             )}
+            {/* Emnet har svar: bladr mellem opfølgningerne og hovedspørgsmålet,
+                eller gå til næste emne i runde 2. Intet af det gemmes. */}
+            {recording === 'idle' && !text && (followUps.length > 0 || more) && (
+              <div className="mt-8 flex flex-wrap gap-2 lg:mt-10">
+                {followUps.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setQuestionAt((at) => (at + 1) % (followUps.length + 1))}
+                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                  >
+                    <RetryIcon className="size-4" />
+                    {t('interview.swap')}
+                  </button>
+                )}
+                {more && (
+                  <button
+                    type="button"
+                    onClick={next}
+                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                  >
+                    <ChevronRightIcon className="size-4" />
+                    {t('interview.nextTopic')}
+                  </button>
+                )}
+              </div>
+            )}
             {(swap.isError || skip.isError) && (
               <div role="alert" className="alert alert-error alert-soft mt-4 text-[15px]">
                 {t('flow.error')}
@@ -356,6 +482,7 @@ function InterviewScreen({
             total={topics.length}
             answers={answerCount}
             enough={enough}
+            onMore={startMore}
           />
         )}
       </main>
@@ -415,16 +542,16 @@ function InterviewScreen({
 
             {mode === 'voice' && recording === 'idle' && (
               <>
-                {told.length > 0 && <ToldBar answers={told} onOpen={() => setShowTold(true)} />}
+                {told.length > 0 && <ToldBar answers={told} goal={topicGoal} onOpen={() => setShowTold(true)} />}
                 <button
                   type="button"
                   onClick={() =>
                     topic && void recorder.start({ userId, bookId, topicKey: topic.key })
                   }
                   aria-label={t('interview.record')}
-                  className="btn btn-accent btn-circle size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
+                  className="btn btn-accent btn-circle size-[88px] lg:size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
                 >
-                  <MicIcon className="size-10" />
+                  <MicIcon className="size-9 lg:size-10" />
                 </button>
                 <p className="text-[19px] font-medium">{t('interview.record')}</p>
                 <button
@@ -529,6 +656,7 @@ function InterviewScreen({
         <ToldSheet id={id} topic={topic} answers={told} onClose={() => setShowTold(false)} />
       )}
       <InterviewGuide />
+      <VoiceConsentDialog bookId={id} open={askVoice} onDone={voiceAnswered} />
     </div>
   );
 }
@@ -541,6 +669,7 @@ function Finished({
   total,
   answers,
   enough,
+  onMore,
 }: {
   id: string;
   topics: number;
@@ -549,6 +678,8 @@ function Finished({
   // Alle emner har et svar, men bogen er måske ikke fuld nok endnu
   // (enoughForBook). Så kan den ikke samles herfra.
   enough: boolean;
+  // Starter runde 2 ("Fortæl mere").
+  onMore: () => void;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -575,10 +706,25 @@ function Finished({
           </p>
         </div>
         {start.isError && <FormError>{t('facts.startError')}</FormError>}
-        <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:gap-5">
+        <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center sm:gap-5">
+          {/* Under mærket er "Fortæl mere" vejen videre; over det er det et tilbud. */}
+          {!enough && (
+            <button
+              type="button"
+              onClick={onMore}
+              className="btn btn-primary btn-lg w-full rounded-full px-10 text-lg font-medium sm:w-auto"
+            >
+              <MicIcon className="size-5" />
+              {t('interview.tellMore')}
+            </button>
+          )}
           <Link
             to={`/books/${id}/answers`}
-            className="btn btn-primary btn-lg w-full rounded-full px-10 text-lg font-medium sm:w-auto"
+            className={
+              enough
+                ? 'btn btn-primary btn-lg w-full rounded-full px-10 text-lg font-medium sm:w-auto'
+                : 'btn btn-ghost btn-lg text-base font-medium'
+            }
           >
             {t('interview.reviewAnswers')}
           </Link>
@@ -595,6 +741,15 @@ function Finished({
               {t('interview.buildNow')}
             </button>
           )}
+          {enough && (
+            <button
+              type="button"
+              onClick={onMore}
+              className="btn btn-ghost btn-lg text-base font-medium"
+            >
+              {t('interview.tellMore')}
+            </button>
+          )}
         </div>
       </div>
     </section>
@@ -604,16 +759,25 @@ function Finished({
 // Emnet har allerede svar: hvor meget der er fortalt mod det vejledende mål,
 // og et tryk løfter det, man har fortalt, op fra bunden (ToldSheet). Uden svar
 // vises bjælken ikke, så et nyt emne starter roligt.
-function ToldBar({ answers, onOpen }: { answers: Answer[]; onOpen: () => void }) {
+function ToldBar({
+  answers,
+  goal,
+  onOpen,
+}: {
+  answers: Answer[];
+  // Emnets mål i minutter (topicEnoughMinutes).
+  goal: number;
+  onOpen: () => void;
+}) {
   const { t } = useI18n();
   const minutes = topicMinutes(answers);
   const written = answers.every((answer) => answer.kind === 'text');
-  const p = topicProgress(minutes, written);
+  const p = topicProgress(minutes, written, goal);
   const status = p.enough
     ? t('interview.toldEnough')
     : written
       ? t('interview.toldWords', { words: p.words, goal: p.goalWords })
-      : t('interview.toldMinutes', { minutes: Math.max(1, p.minutes), goal: TOPIC_ENOUGH_MINUTES });
+      : t('interview.toldMinutes', { minutes: Math.max(1, p.minutes), goal: p.goalMinutes });
   return (
     <button
       type="button"
@@ -621,7 +785,7 @@ function ToldBar({ answers, onOpen }: { answers: Answer[]; onOpen: () => void })
       aria-haspopup="dialog"
       className="mb-1 flex w-full max-w-md items-center gap-3 rounded-full border border-base-300 bg-base-100 py-2 pr-4 pl-2 text-left transition-colors hover:border-base-content/20"
     >
-      <TopicRing minutes={minutes} written={written} />
+      <TopicRing minutes={minutes} written={written} goal={goal} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-[15px] font-bold">{status}</span>
         <span className="text-sm sv-muted">{t('interview.toldOpen')}</span>
@@ -646,12 +810,17 @@ function ToldSheet({
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
+  const drag = useDragToClose(() => ref.current?.close());
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   return (
     <dialog ref={ref} className="modal modal-bottom" aria-labelledby="told-title" onClose={onClose}>
-      <div className="modal-box mx-auto flex max-h-[85dvh] w-full max-w-3xl flex-col bg-base-100 p-0 pb-[env(safe-area-inset-bottom)]">
+      <motion.div {...drag.sheet} className="modal-box mx-auto flex max-h-[85dvh] w-full max-w-3xl flex-col bg-base-100 p-0 pb-[env(safe-area-inset-bottom)]">
+        {/* Træk ned i håndtaget for at lukke (mobil). */}
+        <div {...drag.handle} className="flex justify-center pb-1 pt-4 sm:hidden">
+          <SheetHandle />
+        </div>
         <div className="flex items-start gap-3 border-b border-base-300 px-6 pt-6 pb-4 lg:px-8">
           <div className="min-w-0 flex-1">
             <p className="sv-eyebrow">{topic.title}</p>
@@ -695,7 +864,7 @@ function ToldSheet({
             {t('interview.toldEdit')}
           </Link>
         </div>
-      </div>
+      </motion.div>
       <form method="dialog" className="modal-backdrop">
         <button type="submit">{t('interview.toldClose')}</button>
       </form>

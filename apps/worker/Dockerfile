@@ -23,6 +23,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM base AS runtime
 ENV NODE_ENV=production
 COPY --from=build /repo /repo
+# Stemmeprøven klippes ud af lydsvarene med ffmpeg (voice-sample).
+RUN apk add --no-cache ffmpeg
 USER node
 WORKDIR /repo/apps/worker
 # Ingen HTTP-server og dermed ingen healthcheck: workeren lytter kun på

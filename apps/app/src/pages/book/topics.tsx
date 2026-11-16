@@ -43,13 +43,17 @@ export function Topics() {
           </p>
           <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16">
             <TopicList topics={topics} selected={chosen} onChange={setSelected} max={max} />
-            <BookSummary
-              topics={topics}
-              selected={chosen}
-              min={min}
-              max={max}
-              onChange={setSelected}
-            />
+            {/* På mobil står "Din bog" øverst, så rækkefølgen ses først. På desktop
+                står den til højre; self-stretch holder dens sticky virksom. */}
+            <div className="order-first lg:order-none lg:self-stretch">
+              <BookSummary
+                topics={topics}
+                selected={chosen}
+                min={min}
+                max={max}
+                onChange={setSelected}
+              />
+            </div>
           </div>
         </section>
 

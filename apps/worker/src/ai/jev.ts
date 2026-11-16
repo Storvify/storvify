@@ -66,6 +66,104 @@ export async function checkClaims(
   return result;
 }
 
+/**
+ * Sandsynligheden for, at minderne fortæller mindst én konkret episode om
+ * hvert punkt (docs/BOOK_PIPELINE.md, fase 1b). Ét kald pr. punkt med de
+ * minder, punktet nævnes i.
+ */
+export async function hasEpisode(
+  hooks: AiHooks,
+  input: { narrator: string; points: { name: string; sources: { label: string; text: string }[] }[] },
+): Promise<number[]> {
+  const result: number[] = [];
+  for (const point of input.points) {
+    await hooks.before();
+    const response = await client.systemOne({
+      state: { narrator: input.narrator, memories: point.sources },
+      questions: {
+        episode: noul(
+          `Fortæller \`memories\` mindst én konkret episode om "${point.name}"? Minderne er fortalt af \`narrator\` i første person.`,
+          {
+            true: 'Mindst ét minde fortæller om en bestemt dag, situation eller hændelse med det.',
+            false:
+              'Det nævnes kun i forbifarten eller i almindelige vendinger, uden en bestemt dag, situation eller hændelse.',
+          },
+        ),
+      },
+    });
+    const inputTokens = response.usage.input_tokens ?? 0;
+    await hooks.after('gap_check', {
+      model: response.model,
+      inputTokens,
+      outputTokens: response.usage.output_tokens ?? 0,
+      cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+    });
+    result.push(response.answers.episode.noul);
+  }
+  return result;
+}
+
+/**
+ * To sandsynligheder pr. opfølgende spørgsmål (docs/BOOK_PIPELINE.md,
+ * "Svarene"): at svarene allerede fortæller det, der spørges om (told), og at
+ * spørgsmålet går ud fra noget, der ikke står i svarene (assumes). Det er de
+ * to fejl, Haiku laver, og som koden ikke kan se. Ét kald for alle emnets
+ * spørgsmål, med hele bogens svar.
+ */
+export async function checkFollowUps(
+  hooks: AiHooks,
+  input: {
+    narrator: string;
+    answers: { label: string; text: string }[];
+    questions: string[];
+  },
+): Promise<{ told: number; assumes: number }[]> {
+  if (input.questions.length === 0) return [];
+  await hooks.before();
+  const questions = Object.fromEntries(
+    input.questions.flatMap((question, i) => [
+      [
+        `told${i}`,
+        noul(
+          `Fortæller \`answers\` allerede det, dette spørgsmål beder om? Svarene er fortalt af \`narrator\` i første person. Spørgsmål: "${question}"`,
+          {
+            true: 'Svarene fortæller det, spørgsmålet beder om, så fortælleren skulle gentage sig selv.',
+            false:
+              'Svarene fortæller ikke det, spørgsmålet beder om, eller de nævner det kun i forbifarten.',
+          },
+        ),
+      ],
+      [
+        `assumes${i}`,
+        noul(
+          `Går dette spørgsmål ud fra noget, der ikke står i \`answers\`? Svarene er fortalt af \`narrator\` i første person. Spørgsmål: "${question}"`,
+          {
+            true: 'Spørgsmålet nævner en person, en ting, et sted eller en begivenhed, som svarene ikke nævner, eller som svarene siger noget andet om.',
+            false:
+              'Alt det bestemte, spørgsmålet nævner, står i svarene, eller spørgsmålet er åbent og går ikke ud fra noget bestemt.',
+          },
+        ),
+      ],
+    ]),
+  );
+  const response = await client.systemOne({
+    state: { narrator: input.narrator, answers: input.answers },
+    questions,
+  });
+  const inputTokens = response.usage.input_tokens ?? 0;
+  await hooks.after('follow_up_check', {
+    model: response.model,
+    inputTokens,
+    outputTokens: response.usage.output_tokens ?? 0,
+    cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+  });
+  const answers = response.answers as Record<string, { noul: number }>;
+  return input.questions.map((_, i) => ({
+    told: answers[`told${i}`]!.noul,
+    assumes: answers[`assumes${i}`]!.noul,
+  }));
+}
+
 /** Under denne sandsynlighed gætter vi ikke på, hvad et ønske betyder. */
 export const ROUTE_THRESHOLD = 0.7;
 

@@ -20,8 +20,8 @@ export const ParagraphSchema = z.object({
 export type Paragraph = z.infer<typeof ParagraphSchema>;
 
 /**
- * Bogens samlede længde i ord. En side er ca. 250 ord. Testfasens værdier,
- * indtil længden følger produktet (Notion, "Længde og pris").
+ * Bogens længde i ord, som kunden køber den: mindst så mange. En side er
+ * ca. 250 ord. Bogtypen bestemmer længden, og prisen følger den (pricing.ts).
  */
 export const TARGET_WORDS: Record<BookTemplateId, number> = {
   'one-chapter': 2500,
@@ -50,6 +50,19 @@ export const ChapterIssueSchema = z.object({
   detail: z.string(),
 });
 export type ChapterIssue = z.infer<typeof ChapterIssueSchema>;
+
+/**
+ * De rettelser fra AI'en, der må lægges ind i et kapitel: afsnittet må rettes,
+ * og rettelsen har tekst. En rettelse uden tekst er modellens måde at slette
+ * et afsnit på, og et afsnit kan ikke slettes: det ville stå tomt i bogen.
+ * Så bliver det oprindelige afsnit stående.
+ */
+export function usableRevisions<T extends { id: string; text: string }>(
+  revised: readonly T[],
+  allowed: ReadonlySet<string>,
+): T[] {
+  return revised.filter((r) => allowed.has(r.id) && r.text.trim() !== '');
+}
 
 export function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;

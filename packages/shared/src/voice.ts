@@ -2,12 +2,15 @@ import { z } from 'zod';
 
 /**
  * Oplæsningen med brugerens egen stemme (docs/DOMAIN.md, "Samtykke" og
- * "Stemmen"). Brugeren giver samtykke 2 og indtaler en stemmeprøve, eller
- * vælger kun tekst. Selve kloningen og lyden laves i et lydjob, som ikke er
- * bygget endnu.
+ * "Stemmen"). Brugeren giver samtykke 2 før mini-guiden eller på smagsprøven.
+ * Stemmeprøven klippes ud af interviewets lydsvar, eller indtales guidet.
  */
 
-/** voice: bogen læses op med brugerens stemme. text: bogen får ingen lyd. */
+/**
+ * voice: bogen læses op med brugerens egen stemme. text: ikke egen stemme,
+ * men en af Storvifys (Ida eller Mads). Navnet er fra før, hvor det betød kun
+ * tekst; det er en databaseværdi og ændres ikke.
+ */
 export const ReadAloudSchema = z.enum(['voice', 'text']);
 export type ReadAloud = z.infer<typeof ReadAloudSchema>;
 
@@ -23,9 +26,44 @@ export const VOICE_SAMPLE_BUCKET = 'voice-samples';
 /** Stemmeprøven skal være lang nok til en klon (1-2 minutter er bedst). */
 export const MIN_VOICE_SAMPLE_SECONDS = 30;
 
+/** Så meget lyd klippes ud af interviewet til stemmeprøven. */
+export const VOICE_SAMPLE_TARGET_SECONDS = 120;
+
+export interface SampleSource {
+  id: string;
+  durationMs: number;
+}
+
+/**
+ * Hvilke lydsvar stemmeprøven klippes af: de længste først, indtil der er
+ * VOICE_SAMPLE_TARGET_SECONDS. Null, når der samlet er under minSeconds.
+ * Under interviewet ventes der på hele prøven (VOICE_SAMPLE_TARGET_SECONDS),
+ * fordi den rå lyd slettes, når prøven er klippet. På smagsprøven klippes
+ * det, der er, hvis det er mindst MIN_VOICE_SAMPLE_SECONDS. Bruges af api'en
+ * ("er der nok lyd?") og workeren.
+ */
+export function pickSampleAnswers(
+  answers: SampleSource[],
+  minSeconds: number = MIN_VOICE_SAMPLE_SECONDS,
+): string[] | null {
+  const sorted = [...answers].sort((a, b) => b.durationMs - a.durationMs);
+  const picked: string[] = [];
+  let total = 0;
+  for (const answer of sorted) {
+    if (total >= VOICE_SAMPLE_TARGET_SECONDS * 1000) break;
+    picked.push(answer.id);
+    total += answer.durationMs;
+  }
+  return total >= minSeconds * 1000 ? picked : null;
+}
+
 export const BookVoiceSchema = z.object({
   // Brugerens valg for bogen, eller null før der er valgt.
   readAloud: ReadAloudSchema.nullable(),
+  // Kontoen har givet samtykke 2.
+  consented: z.boolean(),
+  // Stemmeprøven klippes ud af interviewet lige nu.
+  extracting: z.boolean(),
   // Brugerens gemte stemmeprøve, eller null. Stemmen hører til brugeren, ikke bogen.
   sample: z.object({ durationMs: z.number().int().min(0) }).nullable(),
 });
@@ -41,3 +79,9 @@ export const SaveVoiceSampleSchema = z.object({
     .max(10 * 60 * 1000),
 });
 export type SaveVoiceSample = z.infer<typeof SaveVoiceSampleSchema>;
+
+/** Samtykke 2 uden en optagelse; prøven klippes ud af interviewet. */
+export const SaveVoiceConsentSchema = z.object({
+  consentVersion: z.literal(VOICE_CONSENT_VERSION),
+});
+export type SaveVoiceConsent = z.infer<typeof SaveVoiceConsentSchema>;

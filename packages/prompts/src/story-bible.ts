@@ -72,3 +72,25 @@ export const storyBibleEnV2: PromptDefinition<Vars> = {
       'role alone (e.g. "mother", "husband, mechanic at Ford", "the bakery on Fjordgade").',
   ),
 };
+
+// v3: nogle svar er givet til et opfølgende spørgsmål, som står med som
+// kontekst. Spørgsmålet er skrevet af AI'en og må aldrig blive til et faktum.
+export const storyBibleDaV3: PromptDefinition<Vars> = {
+  ...storyBibleDaV2,
+  version: 3,
+  system:
+    storyBibleDaV2.system +
+    '\n- Står der en linje med ↳ under et svars mærke, er det det spørgsmål, svaret blev ' +
+    'givet til. Brug det til at forstå svaret, men aldrig som kilde: et faktum skal stå i ' +
+    'selve svaret, og citatet kopieres fra svaret, aldrig fra spørgsmålet.',
+};
+
+export const storyBibleEnV3: PromptDefinition<Vars> = {
+  ...storyBibleEnV2,
+  version: 3,
+  system:
+    storyBibleEnV2.system +
+    "\n- A line starting with ↳ under an answer's label is the question the answer was " +
+    'given to. Use it to understand the answer, but never as a source: a fact must be in ' +
+    'the answer itself, and the quote is copied from the answer, never from the question.',
+};

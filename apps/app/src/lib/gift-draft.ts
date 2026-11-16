@@ -14,6 +14,8 @@ export interface GiftDraft {
   deliverOn: string;
   deliverTime: string;
   copyToBuyer: boolean;
+  // Sider oven i bogen (GIFT_EXTRA_PAGES).
+  extraPages: number;
 }
 
 export function loadGiftDraft(): Partial<GiftDraft> {

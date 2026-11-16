@@ -1,8 +1,10 @@
+import { motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { legal, legalSlugs, onPageHost, type LegalDoc, type Locale } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 import { XIcon } from '../icons';
+import { SheetHandle, useDragToClose } from './drag-to-close';
 
 // Siden på landingen med samme tekst, på brugerens sprog.
 export function legalPageUrl(locale: Locale, doc: LegalDoc) {
@@ -17,6 +19,8 @@ export function legalPageUrl(locale: Locale, doc: LegalDoc) {
 export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => void }) {
   const { locale, t } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
+  // På mobil fylder modalen skærmen; træk toppen langt ned for at lukke.
+  const drag = useDragToClose(onClose);
   const content = legal[locale][doc];
 
   useEffect(() => {
@@ -41,14 +45,18 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
       className="fixed inset-0 z-50 flex items-end justify-center sv-overlay sm:items-center sm:p-6"
       onClick={onClose}
     >
-      <div
+      <motion.div
+        {...drag.sheet}
         role="dialog"
         aria-modal="true"
         aria-labelledby="legal-title"
         className="flex h-dvh w-full flex-col bg-base-100 sm:h-auto sm:max-h-[85dvh] sm:max-w-2xl sm:rounded-box sm:border sm:border-base-300 sm:shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-base-300 px-6 pt-6 pb-4 sm:px-8">
+        <div {...drag.handle} className="flex justify-center pt-3 sm:hidden">
+          <SheetHandle />
+        </div>
+        <header {...drag.handle} className="flex items-start justify-between gap-4 border-b border-base-300 px-6 pt-3 pb-4 sm:px-8 sm:pt-6">
           <div>
             <h2 id="legal-title" className="sv-display text-3xl">
               {content.title}
@@ -92,7 +100,7 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
             {t('legal.done')}
           </button>
         </footer>
-      </div>
+      </motion.div>
     </div>
   );
 }

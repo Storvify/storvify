@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enoughForBook, memoryMinutes } from './memories';
+import { enoughForBook, memoryMinutes, topicEnoughMinutes } from './memories';
 
 describe('taletid i Fortæl frit', () => {
   it('tæller ord, så pauser ikke tæller med', () => {
@@ -13,18 +13,27 @@ describe('taletid i Fortæl frit', () => {
 });
 
 describe('nok til en guidet bog', () => {
-  const topic = (minutes: number) => ({ told: minutes > 0, minutes });
+  const topics = (...minutes: number[]) => minutes.map((m) => ({ told: m > 0, minutes: m }));
 
-  it('kræver 70 % af en fuld bog, ikke bare et svar under hvert emne', () => {
-    expect(enoughForBook([topic(1), topic(1), topic(1)])).toBe(false);
-    expect(enoughForBook([topic(4), topic(4), topic(3)])).toBe(true);
+  it('kræver det samme i alt, uanset hvor mange emner bogen har', () => {
+    // 10 sider er 45 minutter: 15 pr. emne med 3 emner, 5 med 9.
+    expect(topicEnoughMinutes('one-chapter', 3)).toBe(15);
+    expect(topicEnoughMinutes('one-chapter', 9)).toBe(5);
+    // 70 % af 45 minutter er 31,5.
+    expect(enoughForBook('one-chapter', topics(10, 10, 10))).toBe(false);
+    expect(enoughForBook('one-chapter', topics(11, 11, 10))).toBe(true);
+    expect(enoughForBook('one-chapter', topics(4, 4, 4, 4, 4, 4, 4, 4))).toBe(true);
+  });
+
+  it('kræver mere til en længere bog', () => {
+    expect(enoughForBook('life-story', topics(11, 11, 10))).toBe(false);
   });
 
   it('lader ikke ét langt emne dække over de andre', () => {
-    expect(enoughForBook([topic(30), topic(1), topic(1)])).toBe(false);
+    expect(enoughForBook('one-chapter', topics(60, 1, 1))).toBe(false);
   });
 
   it('kræver et svar under hvert emne', () => {
-    expect(enoughForBook([topic(5), topic(5), topic(0)])).toBe(false);
+    expect(enoughForBook('one-chapter', topics(15, 15, 0))).toBe(false);
   });
 });

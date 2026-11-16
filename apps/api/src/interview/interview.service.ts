@@ -7,16 +7,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { interviewMessages, interviewSessions, type Db } from '@storvify/db';
+import { interviewMessages, interviewSessions, topicFollowUps, type Db } from '@storvify/db';
 import { bookTopics, getTemplate } from '@storvify/prompts';
 import {
   answersEditable,
   AUDIO_BUCKET,
+  FOLLOW_UP_JOB,
   QUEUES,
   storyMethod,
   type Answer,
   type AudioMimeType,
   type BookAnswers,
+  type FollowUpJob,
   type InterviewAnswer,
   type Locale,
   type SaveAudioAnswer,
@@ -55,15 +57,24 @@ export class InterviewService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.transcription) private readonly transcription: Queue<TranscribeAnswerJob>,
+    @InjectQueue(QUEUES.followUps) private readonly followUps: Queue<FollowUpJob>,
   ) {}
 
   async saveText(userId: string, bookId: string, input: SaveTextAnswer): Promise<InterviewAnswer> {
     const sessionId = await this.session(userId, bookId, input.topicKey);
-    const [row] = await this.db
-      .insert(interviewMessages)
-      .values({ sessionId, topicKey: input.topicKey, content: input.text })
-      .returning({ id: interviewMessages.id });
-    return { id: row!.id, topicKey: input.topicKey ?? null, kind: 'text' };
+    const followUpId = await this.followUp(bookId, input.topicKey, input.followUpId);
+    const id = await this.insertAnswer({
+      sessionId,
+      topicKey: input.topicKey,
+      content: input.text,
+      followUpId,
+    });
+    // Emnet har fået ny tekst: workeren skriver nye opfølgende spørgsmål. Et
+    // lydsvar gør det samme, når det er skrevet ned.
+    if (input.topicKey) {
+      await this.followUps.add('write', { bookId, topicKey: input.topicKey }, FOLLOW_UP_JOB);
+    }
+    return { id, topicKey: input.topicKey ?? null, kind: 'text' };
   }
 
   // Filen uploades før rækken, så en række aldrig peger på en fil, der ikke
@@ -77,17 +88,20 @@ export class InterviewService {
     audio: Buffer,
   ): Promise<InterviewAnswer> {
     const sessionId = await this.session(userId, bookId, input.topicKey);
+    // Før uploadet, så et forkert spørgsmål ikke efterlader en fil.
+    const followUpId = await this.followUp(bookId, input.topicKey, input.followUpId);
     const id = randomUUID();
     const path = `${bookId}/${id}.${EXTENSIONS[mimeType]}`;
     const { error } = await this.audio.upload(path, audio, { contentType: mimeType });
     if (error) throw error;
     try {
-      await this.db.insert(interviewMessages).values({
+      await this.insertAnswer({
         id,
         sessionId,
         topicKey: input.topicKey,
         audioPath: path,
         audioDurationMs: input.durationMs,
+        followUpId,
       });
     } catch (err) {
       await this.audio.remove([path]);
@@ -111,6 +125,7 @@ export class InterviewService {
         id: interviewMessages.id,
         topicKey: interviewMessages.topicKey,
         content: interviewMessages.content,
+        question: topicFollowUps.text,
         audioPath: interviewMessages.audioPath,
         audioDeletedAt: interviewMessages.audioDeletedAt,
         durationMs: interviewMessages.audioDurationMs,
@@ -118,6 +133,7 @@ export class InterviewService {
       })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
       .where(eq(interviewSessions.bookId, bookId))
       .orderBy(asc(interviewMessages.createdAt));
     const waiting = rows.filter((row) => row.content === null && row.audioPath);
@@ -134,6 +150,7 @@ export class InterviewService {
       id: row.id,
       kind: row.audioPath ? 'voice' : 'text',
       text: row.content,
+      question: row.question,
       failed: failed.has(row.id),
       durationMs: row.durationMs,
       createdAt: row.createdAt.toISOString(),
@@ -161,9 +178,10 @@ export class InterviewService {
       throw new ConflictException('Answers can only be edited during the interview');
     }
     const [row] = await this.db
-      .select({ content: interviewMessages.content })
+      .select({ content: interviewMessages.content, question: topicFollowUps.text })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
       .where(and(eq(interviewSessions.bookId, bookId), eq(interviewMessages.id, answerId)));
     if (!row) throw new NotFoundException(`Answer ${answerId} not found`);
     if (row.content === null) throw new ConflictException('The answer is still being transcribed');
@@ -182,6 +200,7 @@ export class InterviewService {
       id: updated!.id,
       kind: updated!.audioPath ? 'voice' : 'text',
       text: updated!.content,
+      question: row.question,
       failed: false,
       durationMs: updated!.durationMs,
       createdAt: updated!.createdAt.toISOString(),
@@ -224,6 +243,45 @@ export class InterviewService {
   private async transcriptionFailed(answerId: string): Promise<boolean> {
     const job = await this.transcription.getJob(answerId);
     return !job || (await job.isFailed());
+  }
+
+  // Spørgsmålet, svaret er givet til, skal høre til bogen og til svarets emne.
+  private async followUp(
+    bookId: string,
+    topicKey: string | undefined,
+    followUpId: string | undefined,
+  ): Promise<string | undefined> {
+    if (!followUpId) return undefined;
+    const [row] = await this.db
+      .select({ id: topicFollowUps.id })
+      .from(topicFollowUps)
+      .where(
+        and(
+          eq(topicFollowUps.id, followUpId),
+          eq(topicFollowUps.bookId, bookId),
+          eq(topicFollowUps.topicKey, topicKey ?? ''),
+        ),
+      );
+    if (!row) throw new BadRequestException(`Unknown follow-up ${followUpId}`);
+    return row.id;
+  }
+
+  // Svaret gemmes, og spørgsmålet, det er givet til, er dermed besvaret, også
+  // hvis nye spørgsmål nåede at afløse det, mens brugeren svarede.
+  private insertAnswer(values: typeof interviewMessages.$inferInsert): Promise<string> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(interviewMessages)
+        .values(values)
+        .returning({ id: interviewMessages.id });
+      if (values.followUpId) {
+        await tx
+          .update(topicFollowUps)
+          .set({ status: 'answered' })
+          .where(eq(topicFollowUps.id, values.followUpId));
+      }
+      return row!.id;
+    });
   }
 
   /**

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LocaleSchema } from './locale';
+import { GIFT_EXTRA_PAGES } from './pricing';
 import { BookPriceSchema } from './sample';
 
 /**
@@ -63,6 +64,13 @@ export const CreateGiftSchema = z
     // Default, så app-versioner fra før klokkeslættet stadig kan købe.
     deliverTime: GiftTimeSchema.default(GIFT_DEFAULT_SEND_TIME),
     copyToBuyer: z.boolean().default(false),
+    // Sider oven i bogen, køberen giver med (GIFT_EXTRA_PAGES). Default, så
+    // app-versioner fra før valget stadig kan købe.
+    extraPages: z
+      .number()
+      .int()
+      .refine((pages) => (GIFT_EXTRA_PAGES as readonly number[]).includes(pages))
+      .default(0),
   })
   .superRefine((gift, ctx) => {
     if (gift.delivery === 'email' && !gift.recipientEmail) {

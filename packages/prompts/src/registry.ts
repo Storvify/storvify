@@ -1,8 +1,11 @@
 import type { LifeStage, Locale } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
+import { followUpQuestionsDaV1, followUpQuestionsEnV1 } from './follow-ups';
 import {
   bookReadDaV1,
   bookReadEnV1,
+  bookReadDaV2,
+  bookReadEnV2,
   chapterJudgeDaV1,
   chapterJudgeEnV1,
   chapterRequestDaV1,
@@ -13,8 +16,21 @@ import {
   paragraphReviseEnV1,
 } from './book-review';
 import { bookBriefDaV1, bookBriefEnV1, chapterWriterDaV2, chapterWriterEnV2 } from './book-writing';
+import {
+  gapQuestionsDaV1,
+  gapQuestionsEnV1,
+  memoryOverviewDaV1,
+  memoryOverviewEnV1,
+} from './memory-gaps';
 import { outlineDaV1, outlineDaV2, outlineEnV1, outlineEnV2 } from './outline';
-import { storyBibleDaV1, storyBibleDaV2, storyBibleEnV1, storyBibleEnV2 } from './story-bible';
+import {
+  storyBibleDaV1,
+  storyBibleDaV2,
+  storyBibleDaV3,
+  storyBibleEnV1,
+  storyBibleEnV2,
+  storyBibleEnV3,
+} from './story-bible';
 import { freeV1 } from './templates/free';
 import { legacyV1 } from './templates/legacy';
 import { lifeStoryV1, lifeStoryV2 } from './templates/life-story';
@@ -29,6 +45,8 @@ const prompts: PromptDefinition<any>[] = [
   storyBibleEnV1,
   storyBibleDaV2,
   storyBibleEnV2,
+  storyBibleDaV3,
+  storyBibleEnV3,
   outlineDaV1,
   outlineEnV1,
   outlineDaV2,
@@ -45,8 +63,16 @@ const prompts: PromptDefinition<any>[] = [
   paragraphReviseEnV1,
   bookReadDaV1,
   bookReadEnV1,
+  bookReadDaV2,
+  bookReadEnV2,
   chapterRequestDaV1,
   chapterRequestEnV1,
+  memoryOverviewDaV1,
+  memoryOverviewEnV1,
+  gapQuestionsDaV1,
+  gapQuestionsEnV1,
+  followUpQuestionsDaV1,
+  followUpQuestionsEnV1,
 ];
 const templates: BookTemplate[] = [
   oneChapterV1,

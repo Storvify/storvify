@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BANNED_PHRASES, getTemplate } from '@storvify/prompts';
-import { BookTemplateIdSchema, LocaleSchema, TARGET_WORDS, type Paragraph } from '@storvify/shared';
+import { BookTemplateIdSchema, LocaleSchema, writingWords, type Paragraph } from '@storvify/shared';
 import { z } from 'zod';
 import {
   bookContext,
@@ -36,7 +36,14 @@ const InterviewSchema = z.object({
   narrator: z.string(),
   template: BookTemplateIdSchema,
   locale: LocaleSchema,
-  answers: z.array(z.object({ topicKey: z.string().nullable().optional(), content: z.string() })),
+  answers: z.array(
+    z.object({
+      topicKey: z.string().nullable().optional(),
+      // Det opfølgende spørgsmål, svaret er givet til.
+      question: z.string().optional(),
+      content: z.string(),
+    }),
+  ),
 });
 
 async function main() {
@@ -64,6 +71,7 @@ async function main() {
     id: randomUUID(),
     label: `S${i + 1}`,
     topic: a.topicKey ? (titles.get(a.topicKey) ?? null) : null,
+    question: a.question ?? null,
     content: a.content,
   }));
 
@@ -100,7 +108,7 @@ async function main() {
     facts,
     answers,
   });
-  const targetWords = TARGET_WORDS[interview.template];
+  const targetWords = writingWords(interview.template);
   const brief = await writeBrief(hooks, {
     locale: interview.locale,
     context,

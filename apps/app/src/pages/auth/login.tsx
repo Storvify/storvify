@@ -5,6 +5,7 @@ import { FormError } from '../../components/ui/form-error';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { ForgotPassword, NewPassword } from '../../components/auth/reset-password';
 import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../../components/auth/verify-code';
+import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
@@ -32,7 +33,7 @@ export function Login() {
   const [typedEmail, setTypedEmail] = useState(state?.email ?? '');
   const [noMatch, setNoMatch] = useState(false);
 
-  if (session === undefined) return null;
+  if (session === undefined) return <SplashScreen />;
 
   // Koden til nulstilling giver en session, men brugeren skal først vælge en
   // ny adgangskode; derfor kommer dette trin før omdirigeringen.

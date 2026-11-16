@@ -1,15 +1,18 @@
 import type { User } from '@supabase/supabase-js';
 import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
-import logo from '../assets/logo.png';
 import { DisplaySync } from './display-sync';
-import { BookOpenIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/icons';
+import { BookOpenIcon, ChevronLeftIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/icons';
 import { LocaleSync } from './locale-sync';
 import { ProfileMenu } from './profile-menu';
 import { useI18n } from '../i18n/i18n';
 import { orderOrigin } from '../lib/order-origin';
 import { useSession } from '../lib/use-session';
 import { useDisplayName } from '../lib/user';
+import { LOGO } from '../lib/brand';
+import { useImmersive } from '../lib/immersive';
+import { ActivePlayer, DockPlayer, PlayerSpacer } from '../components/player/active-player';
+import { PlayerProvider } from '../components/player/player-context';
 
 type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'account.settings';
 
@@ -32,65 +35,92 @@ export function AppLayout() {
   const location = useLocation();
   // Et gavekort åbnet fra Ordrer og gaver hører ikke under Gaver.
   const notGifts = orderOrigin(location.state) !== undefined;
+  const immersive = useImmersive();
 
   if (session === undefined) return null;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
+  // Afspilleren ligger i layoutet, så lyden fortsætter, når man skifter side.
   return (
-    <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
-      <LocaleSync userId={session.user.id} />
-      <DisplaySync userId={session.user.id} />
-      {/* Headeren bliver stående øverst, når man scroller, på alle skærme. */}
-      <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
-          <Link to="/" className="shrink-0">
-            <img src={logo} alt="Storvify" className="h-6 md:h-7" />
-          </Link>
-          <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
-            {topNav.map(({ to, label, also }) => {
-              const className = `rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`;
-              return to === '/gifts' && notGifts ? (
-                <Link key={to} to={to} className={className}>
-                  {t(label)}
+    <PlayerProvider>
+      <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
+        <LocaleSync userId={session.user.id} />
+        <DisplaySync userId={session.user.id} />
+        {/* Headeren bliver stående øverst, når man scroller, på alle skærme. Bogsiden
+            med afspilleren har ingen menu, kun en fast bjælke med vejen tilbage. */}
+        {immersive && (
+          <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex h-16 max-w-[1440px] items-center px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
+              <Link to="/" className="-ml-2 flex min-h-11 items-center gap-1 rounded-field px-2 text-15 font-medium hover:bg-base-200">
+                <ChevronLeftIcon className="size-5" />
+                {t('nav.toLibrary')}
+              </Link>
+            </div>
+          </header>
+        )}
+        {!immersive && (
+          <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
+            <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:px-6 lg:px-12 xl:px-24">
+              <Link to="/" className="shrink-0">
+                <img src={LOGO} alt="Storvify" className="h-6 md:h-7" />
+              </Link>
+              <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
+                {topNav.map(({ to, label, also }) => {
+                  const className = `rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`;
+                  return to === '/gifts' && notGifts ? (
+                    <Link key={to} to={to} className={className}>
+                      {t(label)}
+                    </Link>
+                  ) : (
+                    <NavLink key={to} to={to} className={className}>
+                      {t(label)}
+                    </NavLink>
+                  );
+                })}
+              </nav>
+              <div className="ml-auto flex items-center gap-3">
+                <Link to="/books/create" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
+                  <PlusIcon className="size-5" />
+                  {t('newBook')}
                 </Link>
-              ) : (
-                <NavLink key={to} to={to} className={className}>
-                  {t(label)}
-                </NavLink>
-              );
-            })}
+                <AccountMenu user={session.user} />
+              </div>
+            </div>
+          </header>
+        )}
+
+        <main
+          className={`mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 md:px-6 md:pb-16 lg:px-12 xl:px-24 ${
+            immersive ? 'pb-6 pt-6 md:pt-10' : 'pb-28 pt-6 md:pt-10'
+          }`}
+        >
+          <Outlet context={session} />
+          <PlayerSpacer />
+        </main>
+
+        {!immersive && (
+          <nav aria-label={t('nav.label')} className="fixed inset-x-0 bottom-4 flex justify-center md:hidden">
+            <ul className="menu menu-horizontal rounded-box bg-base-200 shadow-sm">
+              {bottomNav.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    aria-label={t(label)}
+                    data-tip={t(label)}
+                    className={({ isActive }) => `tooltip ${isActive && !(to === '/gifts' && notGifts) ? 'menu-active' : ''}`}
+                  >
+                    <Icon className="size-6" />
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
           </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <Link to="/books/create" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
-              <PlusIcon className="size-5" />
-              {t('newBook')}
-            </Link>
-            <AccountMenu user={session.user} />
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-28 pt-6 md:px-6 md:pb-16 md:pt-10 lg:px-12 xl:px-24">
-        <Outlet context={session} />
-      </main>
-
-      <nav aria-label={t('nav.label')} className="fixed inset-x-0 bottom-4 flex justify-center md:hidden">
-        <ul className="menu menu-horizontal rounded-box bg-base-200 shadow-sm">
-          {bottomNav.map(({ to, label, icon: Icon }) => (
-            <li key={to}>
-              <NavLink
-                to={to}
-                aria-label={t(label)}
-                data-tip={t(label)}
-                className={({ isActive }) => `tooltip ${isActive && !(to === '/gifts' && notGifts) ? 'menu-active' : ''}`}
-              >
-                <Icon className="size-6" />
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
+        )}
+        {/* Afspilleren er sin egen knap til højre for bundmenuen, så menuen ikke flytter sig. */}
+        {!immersive && <DockPlayer />}
+        <ActivePlayer />
+      </div>
+    </PlayerProvider>
   );
 }
 

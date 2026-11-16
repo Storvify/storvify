@@ -6,7 +6,10 @@ import { InterviewController } from './interview.controller';
 import { InterviewService } from './interview.service';
 
 @Module({
-  imports: [BooksModule, BullModule.registerQueue({ name: QUEUES.transcription })],
+  imports: [
+    BooksModule,
+    BullModule.registerQueue({ name: QUEUES.transcription }, { name: QUEUES.followUps }),
+  ],
   controllers: [InterviewController],
   providers: [InterviewService],
 })

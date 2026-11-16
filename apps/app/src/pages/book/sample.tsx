@@ -3,32 +3,49 @@ import {
   useBook,
   useBookSample,
   useCheckout,
+  useChooseOwnVoice,
+  useChooseTextOnly,
   useRequestSampleVoice,
 } from '@storvify/api-client';
-import type { BookSample, SampleTrack, SampleVoice, SampleWord } from '@storvify/shared';
+import {
+  STOCK_VOICES,
+  type BookSample,
+  type SampleTrack,
+  type SampleVoice,
+  type SampleWord,
+} from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
-import { FLOW_WIDTH, FlowBackBar } from '../../components/book/flow';
+import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
+import { OwnVoice } from '../../components/book/own-voice';
 import {
   BookOpenIcon,
   CheckIcon,
+  CircleCheckIcon,
   DownloadIcon,
   HeadphonesIcon,
+  InfinityIcon,
   LockIcon,
   MicIcon,
   PauseIcon,
   PlayIcon,
   UsersIcon,
 } from '../../components/icons';
-import { useI18n } from '../../i18n/i18n';
+import { useI18n, type Key } from '../../i18n/i18n';
 import { formatPrice } from '../../lib/price';
+import { FitTitle } from '../../components/book/fit-title';
+import { clock } from '../../lib/duration';
 
-// Smagsprøven og købet (designet "Smagsprøve og betaling" i Kundedashboard):
-// omslaget og afspilleren til venstre, teksten læst med og muren til højre.
-// Lyden laves først, når en stemme vælges. Kommer brugeren tilbage fra
-// Stripe (?paid=1), venter siden på webhooken.
+// Smagsprøven og købet (designet "Smagsprøve og køb"): omslaget og
+// stemmevalget til venstre, teksten læst med og lås-op-boksen til højre.
+// Afspilleren og købet står i en fast bund, så købet altid kan ses.
+// Stemmen vælges ved afspilleren: Ida, Mads eller brugerens egen (standard,
+// når den findes), som kræver samtykke og en stemmeprøve
+// (components/book/own-voice.tsx). Valget gemmes ved købet. Lyden laves
+// først, når en stemme vælges. Kommer brugeren tilbage fra Stripe (?paid=1),
+// venter siden på webhooken.
 export function Sample() {
   const { id = '' } = useParams();
   const { t } = useI18n();
@@ -49,9 +66,9 @@ export function Sample() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to="/" label={t('nav.toLibrary')} width={FLOW_WIDTH} />
+      <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} />
       <main
-        className={`mx-auto flex w-full flex-1 flex-col gap-10 px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${FLOW_WIDTH}`}
+        className={`mx-auto flex w-full flex-1 flex-col gap-10 px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${STORY_WIDTH}`}
       >
         {returned ? (
           <Thanks id={id} title={book.title} paid={paid} />
@@ -61,6 +78,7 @@ export function Sample() {
             title={book.title}
             locale={book.locale}
             sample={sample.data}
+            ready={book.progress.stage !== 'sample'}
           />
         )}
       </main>
@@ -73,12 +91,12 @@ export function Sample() {
 // titlen ikke gentages.
 function Cover({ title }: { title: string }) {
   return (
-    <div className="flex h-72 items-center justify-center rounded-3xl bg-base-200 lg:h-[340px]">
+    <div className="flex h-72 items-center justify-center rounded-3xl bg-base-200 lg:h-auto lg:min-h-[340px] lg:flex-1">
       <div
         aria-hidden
         className="flex h-[230px] w-[170px] flex-col rounded-[6px_16px_16px_6px] border-l-8 border-black/35 bg-primary px-5 py-6 text-primary-content shadow-[0_18px_40px_-18px_rgba(69,6,42,0.55)] lg:h-[270px] lg:w-[200px]"
       >
-        <span className="sv-display text-[24px] leading-[1.1] lg:text-[28px]">{title}</span>
+        <FitTitle title={title} className="sv-display text-[24px] leading-[1.1] lg:text-[28px]" />
         <span className="mt-auto flex items-end justify-between">
           <span className="flex gap-1.5">
             <span className="size-[7px] rounded-full bg-secondary" />
@@ -91,37 +109,65 @@ function Cover({ title }: { title: string }) {
   );
 }
 
+// ready: bogen er betalt, og stemmen er valgt. En gavebog er betalt på
+// forhånd, så den viser stemmevalget uden pris, til stemmen er valgt.
+// Afspilleren og købet står i en fast bund (Dock), så købet altid kan ses,
+// også på en bærbar. Fordelene står i boksen under teksten, hvor den toner ud.
 function Listen({
   id,
   title,
   locale,
   sample,
+  ready,
 }: {
   id: string;
   title: string;
   locale: string;
   sample: BookSample;
+  ready: boolean;
 }) {
   const { t } = useI18n();
-  const [voice, setVoice] = useState<SampleVoice>(sample.voices[0] ?? 'ida');
+  // Egen stemme er valgt fra start, når den kan høres. Ellers Ida, så der
+  // altid er noget at lytte til.
+  const ownFailed = sample.tracks.some((item) => item.voice === 'own' && item.status === 'failed');
+  const [voice, setVoice] = useState<SampleVoice>(
+    sample.voices.includes('own') && !ownFailed ? 'own' : 'ida',
+  );
   const request = useRequestSampleVoice(id);
   const track = sample.tracks.find((item) => item.voice === voice);
+  // Egen stemme kan først høres, når der er en stemmeprøve.
+  const available = sample.voices.includes(voice);
+  // Og købes med, når oplæsningen med den ikke er fejlet.
+  const usable = available && !(voice === 'own' && track?.status === 'failed');
+  const failed = available && (track?.status === 'failed' || request.isError);
   const [time, setTime] = useState(0);
   const [started, setStarted] = useState(false);
+  // En gavebog er betalt; den åbnes, når stemmen er valgt.
+  const gift = sample.paid;
+  const price = sample.price ? formatPrice(sample.price, locale) : null;
+  const buy = useBuy(id, voice, gift);
+  const message = buy.error
+    ? t(buy.error)
+    : !ready && available && !usable
+      ? t('sample.ownBroken')
+      : null;
 
-  // Den valgte stemme bestilles, første gang den vælges.
+  // Den valgte stemme bestilles, første gang den vælges og kan laves.
   const requested = useRef(new Set<SampleVoice>());
   useEffect(() => {
-    if (track || requested.current.has(voice)) return;
+    if (!available || track || requested.current.has(voice)) return;
     requested.current.add(voice);
     request.mutate(voice);
-  }, [track, voice, request]);
+  }, [available, track, voice, request]);
 
   function choose(next: SampleVoice) {
     setVoice(next);
     setTime(0);
     setStarted(false);
   }
+
+  const action =
+    'btn btn-secondary h-12 rounded-full border-0 px-5 text-[15px] font-bold sm:h-14 sm:px-8 sm:text-[17px]';
 
   return (
     <>
@@ -132,17 +178,17 @@ function Listen({
         <p className="mt-1 text-[17px] leading-relaxed sv-muted lg:text-xl">{t('sample.lead')}</p>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-14">
-        <div className="flex flex-col gap-5 lg:sticky lg:top-20">
+      {/* Desktop: omslaget og stemmevalget til venstre, teksten og boksen til
+          højre. Mobil: alt under hinanden. */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-14">
+        <div className="flex flex-col gap-5">
           <Cover title={title} />
-          <section
-            aria-label={t('sample.player')}
-            className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
-          >
+          <div className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6">
             <fieldset className="flex flex-col gap-2.5">
-              <legend className="sv-eyebrow mb-2.5">{t('sample.voice')}</legend>
+              <legend className="sv-eyebrow mb-2.5">{t('sample.voiceTitle')}</legend>
               <div className="flex flex-wrap gap-2">
-                {sample.voices.map((item) => (
+                {/* Før købet kan egen stemme altid vælges og gøres klar her. */}
+                {(ready ? sample.voices : [...STOCK_VOICES, 'own' as const]).map((item) => (
                   <label
                     key={item}
                     className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-5 text-base font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${
@@ -159,71 +205,282 @@ function Listen({
                       onChange={() => choose(item)}
                       className="sr-only"
                     />
-                    {item === 'own' && <MicIcon className="-ml-1 size-[18px]" />}
+                    {/* Låsen viser, at egen stemme skal låses op med samtykke og en prøve. */}
+                    {item === 'own' &&
+                      (sample.voices.includes('own') ? (
+                        <MicIcon className="-ml-1 size-[18px]" />
+                      ) : (
+                        <LockIcon className="-ml-1 size-[18px]" />
+                      ))}
                     {t(`sample.voices.${item}`)}
                   </label>
                 ))}
               </div>
             </fieldset>
-            <div className="h-px bg-base-300" />
-            <Player
-              key={voice}
-              track={track}
-              chapterTitle={sample.chapterTitle}
-              failed={track?.status === 'failed' || request.isError}
-              onRetry={() => request.mutate(voice)}
-              onTime={(seconds) => {
-                setTime(seconds);
-                setStarted(true);
-              }}
-            />
-          </section>
+            {!available && (
+              <>
+                <div className="h-px bg-base-300" />
+                <OwnVoice bookId={id} available={available} />
+              </>
+            )}
+            {failed && (
+              <>
+                <div className="h-px bg-base-300" />
+                <VoiceFailed
+                  onRetry={() => request.mutate(voice)}
+                  onFallback={voice === 'own' ? () => choose('ida') : undefined}
+                />
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-6">
           <article aria-labelledby="sample-chapter" className="flex flex-col gap-3.5">
             <p className="sv-eyebrow">{t('sample.chapter')}</p>
             <h2 id="sample-chapter" className="sv-display text-[26px] leading-tight lg:text-[30px]">
               {sample.chapterTitle}
             </h2>
-            <ReadAlong text={sample.text} words={started ? (track?.words ?? []) : []} time={time} />
-            {!sample.paid && (
-              <p className="flex items-center gap-2.5 text-base font-medium">
-                <LockIcon className="size-[18px] shrink-0" />
-                {t('sample.locked')}
-              </p>
-            )}
+            <ReadAlong
+              text={sample.text}
+              rest={sample.rest}
+              words={started ? (track?.words ?? []) : []}
+              time={time}
+            />
           </article>
-          {sample.paid ? (
-            <Link to={`/books/${id}`} className="btn btn-primary btn-lg w-full text-lg font-medium sm:w-auto sm:self-start sm:px-10">
-              <BookOpenIcon className="size-5" />
+          {!ready && <Unlock gift={gift} price={price} pages={sample.pages} />}
+        </div>
+      </div>
+      {/* Plads under indholdet, så den faste bund ikke dækker boksen. */}
+      <div aria-hidden className="h-10" />
+
+      <Dock label={t('sample.player')} message={message}>
+        <Player
+          key={voice}
+          track={track}
+          chapterTitle={sample.chapterTitle}
+          note={!available ? t('sample.ownFirst') : failed ? t('sample.failed') : undefined}
+          onTime={(seconds) => {
+            setTime(seconds);
+            setStarted(true);
+          }}
+        />
+        <div className="flex shrink-0 items-center gap-5">
+          {!ready && !gift && price && (
+            <span className="hidden flex-col items-end leading-tight sm:flex">
+              <span className="text-[13px] text-primary-content/80">
+                {sample.pages > 0
+                  ? t('sample.dockPages', { pages: sample.pages })
+                  : t('sample.benefit.once')}
+              </span>
+              <span className="text-[22px] font-bold">{price}</span>
+            </span>
+          )}
+          {ready ? (
+            <Link to={`/books/${id}`} className={action}>
               {t('sample.open')}
             </Link>
           ) : (
-            <Paywall id={id} sample={sample} locale={locale} />
+            <button
+              type="button"
+              disabled={buy.busy || !usable}
+              onClick={buy.submit}
+              className={`${action} disabled:bg-primary-content/15 disabled:text-primary-content/60`}
+            >
+              {buy.busy && <span className="loading loading-spinner loading-sm" />}
+              {gift ? (
+                t('sample.open')
+              ) : (
+                <>
+                  {/* Mobil har ikke plads til prisen ved siden af, så den står i knappen. */}
+                  <span className="sm:hidden">
+                    {price ? t('sample.buyShort', { price }) : t('sample.buyNoPrice')}
+                  </span>
+                  <span className="hidden sm:inline">{t('sample.buyNoPrice')}</span>
+                </>
+              )}
+            </button>
           )}
         </div>
-      </div>
+      </Dock>
     </>
   );
 }
 
-function formatTime(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+// Stemmen vælges ved afspilleren og gemmes først her ved købet, så brugeren
+// kan skifte frit. En gavebog er betalt og åbnes i stedet for at gå til Stripe.
+function useBuy(id: string, voice: SampleVoice, gift: boolean) {
+  const navigate = useNavigate();
+  const checkout = useCheckout(id);
+  const chooseOwn = useChooseOwnVoice(id);
+  const chooseStock = useChooseTextOnly(id);
+  const choice = voice === 'own' ? chooseOwn : chooseStock;
+  const error: Key | null = checkout.isError
+    ? 'sample.checkoutError'
+    : choice.isError
+      ? 'voice.error'
+      : null;
+  return {
+    busy: chooseOwn.isPending || chooseStock.isPending || checkout.isPending,
+    error,
+    submit: () => {
+      const done = {
+        onSuccess: () =>
+          gift
+            ? navigate(`/books/${id}`)
+            : checkout.mutate(undefined, { onSuccess: ({ url }) => window.location.assign(url) }),
+      };
+      // Ida eller Mads sendes med, så oplæsningen bruger den valgte stemme.
+      if (voice === 'own') chooseOwn.mutate(undefined, done);
+      else chooseStock.mutate(voice, done);
+    },
+  };
 }
 
+// Den faste bund med afspilleren og købet. Beskeden (fejl, eller hvorfor
+// købet er spærret) står under, tæt på knappen.
+function Dock({
+  label,
+  message,
+  children,
+}: {
+  label: string;
+  message: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={label}
+      className="fixed inset-x-0 bottom-0 z-30 bg-primary pb-[env(safe-area-inset-bottom)] text-primary-content"
+    >
+      <div
+        className={`relative mx-auto flex items-center gap-3 px-4 py-3 sm:gap-8 sm:px-8 sm:py-5 lg:px-12 ${STORY_WIDTH}`}
+      >
+        {children}
+      </div>
+      {message && (
+        <p
+          role="alert"
+          className={`mx-auto -mt-1 px-4 pb-3 text-[13px] text-primary-content/80 sm:-mt-2 sm:px-8 sm:pb-4 sm:text-right lg:px-12 ${STORY_WIDTH}`}
+        >
+          {message}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// Lås-op-boksen under teksten, hvor den toner ud: det, man får med hele bogen.
+// En gavebog er betalt, så den siger bare, at stemmen skal vælges.
+function Unlock({
+  gift,
+  price,
+  pages,
+}: {
+  gift: boolean;
+  price: string | null;
+  // Bogens sidetal, eller 0 fra en api, der ikke sender det.
+  pages: number;
+}) {
+  const { t } = useI18n();
+  const benefits = [
+    { icon: InfinityIcon, label: t('sample.benefit.always') },
+    { icon: HeadphonesIcon, label: t('sample.benefit.audiobook') },
+    { icon: DownloadIcon, label: t('sample.benefit.download') },
+    { icon: UsersIcon, label: t('sample.benefit.share') },
+  ];
+  const Icon = gift ? CircleCheckIcon : LockIcon;
+
+  return (
+    <section
+      aria-labelledby="sample-unlock"
+      className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7"
+    >
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <h2 id="sample-unlock" className="flex items-center gap-2.5 text-lg font-bold">
+          <Icon className="size-5 shrink-0" />
+          {t(gift ? 'sample.giftTitle' : 'sample.unlockTitle')}
+        </h2>
+        {!gift && price && (
+          <span className="pl-[30px] text-[15px] sv-muted sm:ml-auto sm:pl-0">
+            {pages > 0
+              ? t('sample.unlockPages', { pages, price })
+              : t('sample.unlockPrice', { price })}
+          </span>
+        )}
+      </div>
+      {gift ? (
+        <p className="text-base sv-muted">{t('sample.giftNote')}</p>
+      ) : (
+        <>
+          <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-4">
+            {benefits.map(({ icon: BenefitIcon, label }) => (
+              <li
+                key={label}
+                className="flex items-center gap-3 text-base font-medium leading-snug"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-base-300 bg-base-100">
+                  <BenefitIcon className="size-[18px]" />
+                </span>
+                {label}
+              </li>
+            ))}
+          </ul>
+          <span className="flex items-center gap-1.5 text-sm sv-muted">
+            <LockIcon className="size-3.5" />
+            {t('sample.secure')}
+          </span>
+        </>
+      )}
+    </section>
+  );
+}
+
+// Den valgte stemme kunne ikke laves. For egen stemme er Ida vejen videre;
+// at prøve igen er sekundært.
+function VoiceFailed({ onRetry, onFallback }: { onRetry: () => void; onFallback?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <FormError>{t(onFallback ? 'sample.ownFailed' : 'sample.failed')}</FormError>
+      <div className="flex flex-wrap items-center gap-4">
+        {onFallback && (
+          <button
+            type="button"
+            onClick={onFallback}
+            className="btn btn-primary rounded-full px-5 font-medium"
+          >
+            {t('sample.listenIda')}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onRetry}
+          className={
+            onFallback
+              ? 'link link-hover min-h-11 text-[15px] sv-muted'
+              : 'btn btn-lg rounded-full border-base-300 bg-base-100 font-medium'
+          }
+        >
+          {t('sample.retry')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Afspilleren i den faste bund. note står i stedet for afspilningen, når den
+// valgte stemme ikke kan høres (ikke klar eller fejlet); uden lyd og uden note
+// er oplæsningen ved at blive lavet.
 function Player({
   track,
   chapterTitle,
-  failed,
-  onRetry,
+  note,
   onTime,
 }: {
   track: SampleTrack | undefined;
   chapterTitle: string;
-  failed: boolean;
-  onRetry: () => void;
+  note?: string;
   onTime: (seconds: number) => void;
 }) {
   const { t } = useI18n();
@@ -233,6 +490,7 @@ function Player({
   const duration = (track?.durationMs ?? 0) / 1000;
   const report = useRef(onTime);
   report.current = onTime;
+  const title = t('sample.nowPlaying', { title: chapterTitle });
 
   // Tiden følges pr. skærmbillede, mens lyden spiller, så ordet fremhæves i takt.
   useEffect(() => {
@@ -246,32 +504,30 @@ function Player({
     return () => cancelAnimationFrame(frame);
   }, [playing]);
 
-  if (failed) {
+  if (note || !track?.url) {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <FormError>{t('sample.failed')}</FormError>
-        <button type="button" onClick={onRetry} className="btn btn-lg rounded-full border-base-300 bg-base-100 font-medium">
-          {t('sample.retry')}
-        </button>
-      </div>
-    );
-  }
-
-  if (!track?.url) {
-    return (
-      <div role="status" className="flex items-center gap-4">
-        <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center gap-[3px] rounded-full bg-base-100">
-          {[14, 24, 18, 28, 16].map((height, i) => (
-            <span
-              key={i}
-              className="sv-breath w-[3px] rounded-full bg-base-content/70"
-              style={{ height, animationDelay: `${i * 0.15}s` }}
-            />
-          ))}
+      <div role="status" className="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
+        <span
+          aria-hidden
+          className="flex size-12 shrink-0 items-center justify-center gap-[3px] rounded-full bg-primary-content/15 sm:size-14"
+        >
+          {note ? (
+            <PlayIcon className="ml-0.5 size-5 text-primary-content/60" />
+          ) : (
+            [10, 18, 13, 20, 12].map((height, i) => (
+              <span
+                key={i}
+                className="sv-breath w-[3px] rounded-full bg-primary-content/80"
+                style={{ height, animationDelay: `${i * 0.15}s` }}
+              />
+            ))
+          )}
         </span>
-        <span className="flex flex-col gap-0.5">
-          <span className="text-[15px] font-bold">{t('sample.making')}</span>
-          <span className="text-sm sv-muted">{t('sample.makingNote')}</span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-[15px] font-medium sm:text-base">{title}</span>
+          <span className="truncate text-[13px] text-primary-content/80 sm:text-sm">
+            {note ?? t('sample.making')}
+          </span>
         </span>
       </div>
     );
@@ -284,8 +540,10 @@ function Player({
     else element.pause();
   }
 
+  const percent = duration ? Math.min(100, (time / duration) * 100) : 0;
+
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
       <audio
         ref={audio}
         src={track.url}
@@ -294,28 +552,37 @@ function Player({
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
+      {/* Mobil: fremskridtet er en tynd linje i toppen af bunden. */}
+      <div aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-primary-content/20 sm:hidden">
+        <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
+      </div>
       <button
         type="button"
         onClick={toggle}
         aria-label={t(playing ? 'sample.pause' : 'sample.play')}
-        className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content hover:bg-neutral focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-content text-primary hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content sm:size-14"
       >
-        {playing ? <PauseIcon className="size-6" /> : <PlayIcon className="ml-1 size-6" />}
+        {playing ? (
+          <PauseIcon className="size-5 sm:size-6" />
+        ) : (
+          <PlayIcon className="ml-0.5 size-5 sm:size-6" />
+        )}
       </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <span className="truncate text-[15px] font-bold leading-snug">
-          {t('sample.nowPlaying', { title: chapterTitle })}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:max-w-xl sm:gap-2">
+        <span className="truncate text-[15px] font-medium sm:text-base">{title}</span>
+        <span className="text-[13px] tabular-nums text-primary-content/80 sm:hidden">
+          {clock(time)} / {clock(duration)}
         </span>
-        <progress
-          className="progress h-1.5 w-full"
-          value={time}
-          max={duration || 1}
-          aria-label={t('sample.progress')}
-        />
-        <span className="flex justify-between text-[13px] tabular-nums sv-muted">
-          <span>{formatTime(time)}</span>
-          <span>{formatTime(duration)}</span>
-        </span>
+        <div className="hidden items-center gap-3 text-[13px] tabular-nums text-primary-content/80 sm:flex">
+          <span>{clock(time)}</span>
+          <progress
+            className="progress progress-accent h-1 flex-1"
+            value={time}
+            max={duration || 1}
+            aria-label={t('sample.progress')}
+          />
+          <span>{clock(duration)}</span>
+        </div>
       </div>
     </div>
   );
@@ -324,7 +591,19 @@ function Player({
 // Teksten deles i afsnit med ordenes placering bevaret, så tiderne fra
 // lydjobbet kan pege på hvert ord. Læste ord står fuldt, det aktuelle
 // fremhæves, og de kommende er dæmpede. Før afspilning står alt fuldt.
-function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; time: number }) {
+// rest er resten af kapitel 1 efter teaseren. Den læses ikke op, men står
+// der, så hele kapitlet kan læses før købet.
+function ReadAlong({
+  text,
+  rest,
+  words,
+  time,
+}: {
+  text: string;
+  rest: string;
+  words: SampleWord[];
+  time: number;
+}) {
   const current = words.findIndex((word) => time < word.end);
   const paragraphs: { from: number; to: number }[] = [];
   let from = 0;
@@ -339,14 +618,16 @@ function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; t
         const inside = words
           .map((word, index) => ({ word, index }))
           .filter(({ word }) => word.from >= paragraph.from && word.to <= paragraph.to);
-        if (inside.length === 0) return <p key={paragraph.from}>{text.slice(paragraph.from, paragraph.to)}</p>;
+        if (inside.length === 0)
+          return <p key={paragraph.from}>{text.slice(paragraph.from, paragraph.to)}</p>;
         let cursor = paragraph.from;
         return (
           <p key={paragraph.from}>
             {inside.map(({ word, index }) => {
               const gap = text.slice(cursor, word.from);
               cursor = word.to;
-              const state = current === -1 || index < current ? 'read' : index === current ? 'now' : 'next';
+              const state =
+                current === -1 || index < current ? 'read' : index === current ? 'now' : 'next';
               return (
                 <span key={word.from}>
                   {gap}
@@ -368,90 +649,35 @@ function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; t
           </p>
         );
       })}
-      {/* Teksten toner ud mod muren. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-base-100/0 to-base-100" />
-    </div>
-  );
-}
-
-function Paywall({ id, sample, locale }: { id: string; sample: BookSample; locale: string }) {
-  const { t } = useI18n();
-  const checkout = useCheckout(id);
-  const price = sample.price && formatPrice(sample.price, locale);
-  const benefits = [
-    { icon: BookOpenIcon, label: t('sample.benefit.read') },
-    {
-      icon: HeadphonesIcon,
-      label: t(sample.readAloud === 'voice' ? 'sample.benefit.listenOwn' : 'sample.benefit.listen'),
-    },
-    { icon: DownloadIcon, label: t('sample.benefit.download') },
-    { icon: UsersIcon, label: t('sample.benefit.share') },
-  ];
-
-  return (
-    <section
-      aria-labelledby="sample-buy"
-      className="flex flex-col gap-6 rounded-3xl bg-primary p-6 text-primary-content sm:p-9"
-    >
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 id="sample-buy" className="sv-display text-[26px] leading-tight lg:text-[30px]">
-            {t('sample.buyTitle')}
-          </h2>
-          {price && <span className="sv-display text-[26px] leading-none lg:text-[30px]">{price}</span>}
-        </div>
-        <p className="text-base text-primary-content/80">{t('sample.once')}</p>
-      </div>
-      <ul className="grid gap-x-5 gap-y-3.5 text-base leading-snug sm:grid-cols-2">
-        {benefits.map(({ icon: Icon, label }) => (
-          <li key={label} className="flex items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-content/12">
-              <Icon className="size-[18px]" />
-            </span>
-            {label}
-          </li>
+      {rest
+        .split('\n\n')
+        .filter(Boolean)
+        .map((part, index) => (
+          <p key={`rest-${index}`}>{part}</p>
         ))}
-      </ul>
-      <div className="mt-1 flex flex-col gap-2.5">
-        {checkout.isError && <FormError>{t('sample.checkoutError')}</FormError>}
-        <button
-          type="button"
-          disabled={checkout.isPending}
-          onClick={() =>
-            checkout.mutate(undefined, { onSuccess: ({ url }) => window.location.assign(url) })
-          }
-          className="btn btn-secondary btn-lg h-15 w-full rounded-full text-lg font-bold"
-        >
-          {checkout.isPending && <span className="loading loading-spinner loading-sm" />}
-          {price ? t('sample.buy', { price }) : t('sample.buyNoPrice')}
-        </button>
-        <span className="flex items-center justify-center gap-1.5 text-sm text-primary-content/80">
-          <LockIcon className="size-3.5" />
-          {t('sample.secure')}
-        </span>
-      </div>
-    </section>
+      {/* Kun teaseren (fra en ældre api): teksten toner ud mod muren. */}
+      {!rest && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-base-100/0 to-base-100"
+        />
+      )}
+    </div>
   );
 }
 
 // Tilbage fra Stripe: betalingen er gået igennem, og vi venter på webhooken,
 // som er eneste sandhed. Siden spørger igen, til bogen er betalt.
-function Thanks({
-  id,
-  title,
-  paid,
-}: {
-  id: string;
-  title: string;
-  paid: boolean;
-}) {
+function Thanks({ id, title, paid }: { id: string; title: string; paid: boolean }) {
   const { t } = useI18n();
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
       <Cover title={title} />
       <section className="sv-step-in flex flex-col gap-3">
         <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
-        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('sample.thanksTitle')}</h1>
+        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
+          {t('sample.thanksTitle')}
+        </h1>
         <ul className="mt-4 flex flex-col gap-3 text-[17px]">
           <li className="flex items-center gap-3">
             <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
@@ -472,6 +698,7 @@ function Thanks({
             {t(paid ? 'sample.unlocked' : 'sample.unlocking')}
           </li>
         </ul>
+        {paid && <p className="text-[17px] sv-muted">{t('sample.writingRest')}</p>}
         {paid && (
           <Link
             to={`/books/${id}`}

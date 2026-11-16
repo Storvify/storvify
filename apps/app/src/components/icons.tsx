@@ -8,6 +8,11 @@ import {
   LuChevronLeft,
   LuChevronRight,
   LuChevronUp,
+  LuChevronDown,
+  LuSkipBack,
+  LuSkipForward,
+  LuText,
+  LuAudioLines,
   LuPaperclip,
   LuCircleCheck,
   LuCircleHelp,
@@ -19,10 +24,13 @@ import {
   LuGripVertical,
   LuGift,
   LuHeadphones,
+  LuInfinity,
   LuHeart,
   LuInfo,
   LuKeyboard,
   LuListChecks,
+  LuLayoutGrid,
+  LuList,
   LuLock,
   LuLogOut,
   LuMail,
@@ -52,6 +60,7 @@ import {
   LuX,
 } from 'react-icons/lu';
 import { SiApple } from 'react-icons/si';
+import { TbRewindBackward15, TbRewindForward15 } from 'react-icons/tb';
 
 // Alle ikoner kommer fra react-icons. Lucide får designsystemets streg på 1.8.
 // Ikonerne er dekorative: knappen eller linket omkring dem bærer navnet.
@@ -67,6 +76,8 @@ export const GiftIcon = lucide(LuGift);
 export const BookOpenIcon = lucide(LuBookOpen);
 export const CompassIcon = lucide(LuCompass);
 export const ListChecksIcon = lucide(LuListChecks);
+export const ListIcon = lucide(LuList);
+export const GridIcon = lucide(LuLayoutGrid);
 export const ReceiptIcon = lucide(LuReceipt);
 export const CardIcon = lucide(LuCreditCard);
 export const SettingsIcon = lucide(LuSettings);
@@ -100,6 +111,7 @@ export const PaperclipIcon = lucide(LuPaperclip);
 export const InfoIcon = lucide(LuInfo);
 export const KeyboardIcon = lucide(LuKeyboard);
 export const HeadphonesIcon = lucide(LuHeadphones);
+export const InfinityIcon = lucide(LuInfinity);
 export const RetryIcon = lucide(LuRotateCcw);
 export const OfflineIcon = lucide(LuWifiOff);
 export const DevicesIcon = lucide(LuMonitorSmartphone);
@@ -108,6 +120,14 @@ export const PhoneIcon = lucide(LuSmartphone);
 export const TabletIcon = lucide(LuTablet);
 export const PrinterIcon = lucide(LuPrinter);
 export const CalendarIcon = lucide(LuCalendar);
+export const ChevronDownIcon = lucide(LuChevronDown);
+export const SkipBackIcon = lucide(LuSkipBack);
+export const SkipForwardIcon = lucide(LuSkipForward);
+// Spol 15 sekunder: Tabler har tallet i ikonet, det har Lucide ikke.
+export const Back15Icon = lucide(TbRewindBackward15);
+export const Forward15Icon = lucide(TbRewindForward15);
+export const TextIcon = lucide(LuText);
+export const AudioLinesIcon = lucide(LuAudioLines);
 
 // Afspilningsknappen er fyldt, ikke streg.
 export function PlayIcon(props: IconBaseProps) {

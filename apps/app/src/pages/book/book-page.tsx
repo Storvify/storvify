@@ -2,7 +2,6 @@ import { PlaceholderPage } from '../placeholder-page';
 
 const titles = {
   editor: 'book.editor',
-  player: 'book.player',
 } as const;
 
 // Pladsholder indtil de enkelte sektioner bygges.

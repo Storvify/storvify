@@ -5,19 +5,22 @@ import {
   checkChapter,
   countWords,
   FactKindSchema,
+  largestGaps,
+  passesFollowUpCheck,
   OutlineStyleSchema,
   quoteInSource,
   unplacedFacts,
   type BookTemplateId,
   type ChapterIssue,
   type FactKind,
+  type FollowUpKind,
   type Locale,
   type OutlineProposal,
   type Paragraph,
 } from '@storvify/shared';
 import { z } from 'zod';
 import { claude, CLAUDE_MODEL, claudeCost, HAIKU_MODEL } from './claude';
-import { checkClaims, SUPPORTED } from './jev';
+import { checkClaims, checkFollowUps, hasEpisode, SUPPORTED } from './jev';
 
 /**
  * Bogpipelinens AI-trin uden database og kø (docs/BOOK_PIPELINE.md). Workeren
@@ -31,6 +34,9 @@ export interface Answer {
   label: string;
   // Emnets titel i en guidet bog, null for et minde.
   topic: string | null;
+  // Det opfølgende spørgsmål, svaret er givet til. Null for svar på emnets
+  // hovedspørgsmål og for minder.
+  question: string | null;
   content: string;
 }
 
@@ -57,11 +63,30 @@ export interface AiHooks {
   after(step: string, call: AiCall): Promise<void>;
 }
 
+// Fortællerens egne ord, og kun dem. Det er det, bogen skrives ud fra og
+// tjekkes mod.
 export function renderAnswers(answers: Answer[]): string {
   return answers
     .map((a) => `[${a.label}]${a.topic ? ` (${a.topic})` : ''}\n${a.content}`)
     .join('\n\n');
 }
+
+// Svarene med det opfølgende spørgsmål, hvert blev givet til, på linjen under
+// mærket med en pil foran. Et kort svar ("Det var min bror Poul") giver kun
+// mening sammen med spørgsmålet. Kun til story bible og til nye spørgsmål:
+// spørgsmålet er skrevet af AI'en, og i eval (15. nov. 2026) tog skrivebriefen
+// en forkert forudsætning i et spørgsmål med, som om fortælleren havde sagt
+// den. Bogen skrives derfor ud fra de godkendte fakta og svarene alene.
+export function renderAnswersWithQuestions(answers: Answer[]): string {
+  return answers
+    .map(
+      (a) =>
+        `[${a.label}]${a.topic ? ` (${a.topic})` : ''}\n` +
+        `${a.question ? `↳ "${a.question}"\n` : ''}${a.content}`,
+    )
+    .join('\n\n');
+}
+
 
 export function renderFacts(facts: LabelledFact[]): string {
   return facts
@@ -82,6 +107,9 @@ export async function parse<T extends z.ZodType>(
     messages: Anthropic.Beta.BetaMessageParam[];
     maxTokens?: number;
     haiku?: boolean;
+    // Haiku kører ellers med lav indsats. Sættes op, når den skal holde mange
+    // regler på én gang.
+    effort?: 'low' | 'medium';
   },
 ) {
   await hooks.before();
@@ -96,7 +124,10 @@ export async function parse<T extends z.ZodType>(
             betas: ['server-side-fallback-2026-07-01', 'structured-outputs-2025-12-15'],
             fallbacks: 'default',
           }),
-      output_config: { effort: params.haiku ? 'low' : 'high', format: betaZodOutputFormat(schema) },
+      output_config: {
+        effort: params.haiku ? (params.effort ?? 'low') : 'high',
+        format: betaZodOutputFormat(schema),
+      },
       system: params.system,
       messages: params.messages,
     })
@@ -146,7 +177,7 @@ export async function extractFacts(
         role: 'user',
         content: prompt.render({
           narrator: input.narrator,
-          transcript: renderAnswers(input.answers),
+          transcript: renderAnswersWithQuestions(input.answers),
         }),
       },
     ],
@@ -164,6 +195,8 @@ export async function extractFacts(
     narrator: input.narrator,
     claims: found.map(({ fact, detail, sources }) => ({
       text: `${fact.value}${detail ? `: ${detail}` : ''}`,
+      // Kun selve svaret, ikke spørgsmålet det blev givet til: et faktum, der
+      // læner sig på vores spørgsmål, skal fortælleren selv se og godkende.
       sources: sources.map((s) => ({ label: s.label, text: s.content })),
     })),
   });
@@ -176,6 +209,179 @@ export async function extractFacts(
     supported: sources.some((s) => quoteInSource(fact.quote, s.content)) && checked[i]! > SUPPORTED,
   }));
   return { facts, checked, promptVersion: `${prompt.id}@${prompt.version}` };
+}
+
+// --- Fase 1b: luk hullerne i Fortæl frit -----------------------------------
+
+const OverviewSchema = z.object({
+  points: z.array(
+    z.object({
+      kind: z.enum(['period', 'person', 'place']),
+      name: z.string(),
+      sources: z.array(z.string()),
+    }),
+  ),
+});
+
+const GapQuestionsSchema = z.object({
+  questions: z.array(z.object({ point: z.string(), question: z.string() })),
+});
+
+/**
+ * Spørgsmål til hullerne i minderne. Opus laver en oversigt over perioder,
+ * personer og steder, Jev siger ja eller nej til, om hvert punkt har en
+ * konkret episode, koden vælger de største huller (largestGaps), og Haiku
+ * formulerer ét kort spørgsmål til hvert. Ingen huller giver ingen spørgsmål.
+ */
+export async function findGaps(
+  hooks: AiHooks,
+  input: { locale: Locale; narrator: string; answers: Answer[] },
+) {
+  const overview = getPrompt('memory-overview', input.locale);
+  const { output } = await parse(hooks, 'memory_overview', OverviewSchema, {
+    system: overview.system,
+    messages: [
+      {
+        role: 'user',
+        content: overview.render({
+          narrator: input.narrator,
+          transcript: renderAnswers(input.answers),
+        }),
+      },
+    ],
+  });
+  const byLabel = new Map(input.answers.map((a) => [a.label, a]));
+  const points = output.points.flatMap((point) => {
+    const sources = point.sources.flatMap((label) => byLabel.get(label) ?? []);
+    return sources.length === 0 ? [] : { kind: point.kind, name: point.name, sources };
+  });
+  const probabilities = await hasEpisode(hooks, {
+    narrator: input.narrator,
+    points: points.map((point) => ({
+      name: point.name,
+      sources: point.sources.map((s) => ({ label: s.label, text: s.content })),
+    })),
+  });
+  const gaps = largestGaps(
+    points.map((point, i) => ({ ...point, probability: probabilities[i]! })),
+  ).map((gap, i) => ({ ...gap, label: `G${i + 1}` }));
+
+  const prompt = getPrompt('gap-questions', input.locale);
+  const promptVersion = `${overview.id}@${overview.version},${prompt.id}@${prompt.version}`;
+  if (gaps.length === 0) return { questions: [], points, probabilities, promptVersion };
+
+  const { output: asked } = await parse(hooks, 'gap_questions', GapQuestionsSchema, {
+    haiku: true,
+    maxTokens: 2000,
+    system: prompt.system,
+    messages: [
+      {
+        role: 'user',
+        content: prompt.render({
+          narrator: input.narrator,
+          gaps: gaps.map((gap) => `[${gap.label}] (${gap.kind}) ${gap.name}`).join('\n'),
+        }),
+      },
+    ],
+  });
+  // Ét spørgsmål pr. hul, i hullernes rækkefølge. Et spørgsmål til et punkt,
+  // der ikke findes, kommer ikke med.
+  const questions = gaps.flatMap((gap) => {
+    const found = asked.questions.find((q) => q.point.replace(/[[\]]/g, '') === gap.label);
+    const text = found?.question.trim();
+    return text ? [text] : [];
+  });
+  return { questions, points, probabilities, promptVersion };
+}
+
+// --- Fase 1: opfølgende spørgsmål ------------------------------------------
+
+// Uden grænse på antallet: structured output tager ikke imod den. Koden
+// tager de to første.
+const FollowUpQuestionsSchema = z.object({
+  deeper: z.array(z.string()),
+  newAngle: z.string(),
+});
+
+export interface FollowUpDraft {
+  kind: FollowUpKind;
+  text: string;
+}
+
+/**
+ * Opfølgende spørgsmål til ét emne i en guidet bog (docs/BOOK_PIPELINE.md,
+ * "Svarene"): op til to, der uddyber noget, der er fortalt under emnet, og
+ * ét i en ny retning. Haiku får emnets svar for sig og resten af bogen ved
+ * siden af, så den kun uddyber emnet og ikke spørger om noget, der er fortalt
+ * et andet sted. Jev tjekker hvert spørgsmål bagefter (checkFollowUps), og
+ * kun dem, der består, kommer med. Tomme spørgsmål kommer ikke med.
+ */
+export async function followUpQuestions(
+  hooks: AiHooks,
+  input: {
+    locale: Locale;
+    narrator: string;
+    // Emnets titel, som den står ved svarene.
+    topic: string;
+    otherTopics: string[];
+    answers: Answer[];
+    // Spørgsmål, der er stillet til emnet før, så de ikke gentages.
+    asked: string[];
+  },
+): Promise<{
+  questions: FollowUpDraft[];
+  // Alle Haikus spørgsmål med Jevs sandsynligheder, til eval.
+  checked: (FollowUpDraft & { told: number; assumes: number })[];
+  promptVersion: string;
+}> {
+  const prompt = getPrompt('follow-up-questions', input.locale);
+  const { output } = await parse(hooks, 'follow_up_questions', FollowUpQuestionsSchema, {
+    haiku: true,
+    effort: 'medium',
+    maxTokens: 4000,
+    system: prompt.system,
+    messages: [
+      {
+        role: 'user',
+        content: prompt.render({
+          narrator: input.narrator,
+          topic: input.topic,
+          otherTopics: input.otherTopics.join(', ') || '-',
+          asked: input.asked.map((question) => `- ${question}`).join('\n') || '-',
+          topicAnswers: renderAnswersWithQuestions(
+            input.answers.filter((a) => a.topic === input.topic),
+          ),
+          otherAnswers:
+            renderAnswersWithQuestions(input.answers.filter((a) => a.topic !== input.topic)) ||
+            '-',
+        }),
+      },
+    ],
+  });
+  const drafts: FollowUpDraft[] = [
+    ...output.deeper.slice(0, 2).map((text) => ({ kind: 'deeper' as const, text: text.trim() })),
+    { kind: 'new_angle' as const, text: output.newAngle.trim() },
+  ].filter((question) => question.text !== '');
+  // Jev sorterer dem fra, der spørger om noget, der allerede er fortalt, eller
+  // går ud fra noget, der ikke er. Hele bogen er kilden.
+  const checks = await checkFollowUps(hooks, {
+    narrator: input.narrator,
+    // Med spørgsmålet, svaret blev givet til: et kort svar siger ellers ikke,
+    // hvad der allerede er fortalt.
+    answers: input.answers.map((a) => ({
+      label: a.label,
+      text: a.question ? `Spørgsmål: ${a.question}\nSvar: ${a.content}` : a.content,
+    })),
+    questions: drafts.map((question) => question.text),
+  });
+  const checked = drafts.map((question, i) => ({ ...question, ...checks[i]! }));
+  return {
+    questions: checked
+      .filter(passesFollowUpCheck)
+      .map(({ kind, text }) => ({ kind, text })),
+    checked,
+    promptVersion: `${prompt.id}@${prompt.version}`,
+  };
 }
 
 // --- Fase 3: disposition ---------------------------------------------------

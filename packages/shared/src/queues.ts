@@ -9,6 +9,8 @@ export const QUEUES = {
   transcription: 'transcription',
   // Story bible: fakta fra svarene (docs/BOOK_PIPELINE.md, fase 2).
   facts: 'facts',
+  // Luk hullerne i Fortæl frit (docs/BOOK_PIPELINE.md, fase 1b).
+  gaps: 'gaps',
   // Disposition: forslag til bogens opbygning (docs/BOOK_PIPELINE.md, fase 3).
   outline: 'outline',
   // Faste oprydningsjob, fx sletning af rå lyd (docs/DOMAIN.md).
@@ -17,6 +19,10 @@ export const QUEUES = {
   gifts: 'gifts',
   // Ønsker om ændringer i et kapitel under gennemlæsningen (#17).
   chapterRequests: 'chapter-requests',
+  // Stemmeprøven klippes ud af interviewets lydsvar (docs/BOOK_PIPELINE.md, "Oplæsning").
+  voiceSample: 'voice-sample',
+  // Opfølgende spørgsmål til et emne i interviewet (docs/BOOK_PIPELINE.md, "Svarene").
+  followUps: 'follow-ups',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -43,6 +49,25 @@ export const ExtractFactsJobSchema = z.object({
 });
 export type ExtractFactsJob = z.infer<typeof ExtractFactsJobSchema>;
 
+export const FindGapsJobSchema = z.object({
+  bookId: z.uuid(),
+});
+export type FindGapsJob = z.infer<typeof FindGapsJobSchema>;
+
+export const FollowUpJobSchema = z.object({
+  bookId: z.uuid(),
+  topicKey: z.string().min(1).max(50),
+});
+export type FollowUpJob = z.infer<typeof FollowUpJobSchema>;
+
+// Intet fast job-id: to job til samme emne afløser bare hinandens spørgsmål.
+export const FOLLOW_UP_JOB = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 30_000 },
+  removeOnComplete: true,
+  removeOnFail: true,
+} as const;
+
 export const DraftOutlineJobSchema = z.object({
   bookId: z.uuid(),
 });
@@ -52,3 +77,44 @@ export const ChapterRequestJobSchema = z.object({
   requestId: z.uuid(),
 });
 export type ChapterRequestJob = z.infer<typeof ChapterRequestJobSchema>;
+
+// Ét job pr. bruger: stemmen hører til brugeren, ikke bogen. full: vent, til
+// der er lyd til hele prøven (under interviewet); ellers klippes det, der er.
+export const VoiceSampleJobSchema = z.object({
+  userId: z.uuid(),
+  full: z.boolean(),
+});
+export type VoiceSampleJob = z.infer<typeof VoiceSampleJobSchema>;
+
+/** Fast id, så der højst er ét udklip pr. bruger i køen. */
+export function voiceSampleJobId(userId: string): string {
+  return `voice-sample-${userId}`;
+}
+
+// Fjernes både ved succes og endelig fejl, så et nyt samtykke eller svar kan
+// lægge jobbet i køen igen. Findes jobbet, er udklippet i gang.
+export const VOICE_SAMPLE_JOB = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 30_000 },
+  removeOnComplete: true,
+  removeOnFail: true,
+} as const;
+
+// Hele bogen læses op i ét job med én klon (docs/BOOK_PIPELINE.md, "Oplæsning").
+export const BookAudioJobSchema = z.object({
+  bookId: z.uuid(),
+});
+export type BookAudioJob = z.infer<typeof BookAudioJobSchema>;
+
+/** Fast id, så en bog højst læses op i ét job ad gangen. */
+export function bookAudioJobId(bookId: string): string {
+  return `book-audio-${bookId}`;
+}
+
+// Fjernes ved succes og endelig fejl, så oplæsningen kan startes igen.
+export const BOOK_AUDIO_JOB = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 60_000 },
+  removeOnComplete: true,
+  removeOnFail: true,
+} as const;

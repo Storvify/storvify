@@ -6,17 +6,15 @@ import {
   type BookStory,
   type TopicStatus,
 } from '@storvify/shared';
-import type { User } from '@supabase/supabase-js';
 import { Link, Navigate, useParams } from 'react-router';
 import { BookScene, FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
-import { CheckIcon, ChevronRightIcon, PencilIcon } from '../../components/icons';
+import { CheckIcon, ChevronRightIcon, MicIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
-import { useDisplayName } from '../../lib/user';
 import { bookPath } from '../../lib/stages';
 
-// Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie".
+// Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie" (vises som "Overblik").
 // Til venstre hvor langt interviewet er og knappen videre; til højre en lodret
 // tidslinje over hele bogens rejse, hvor interviewets emner ligger i det
 // aktuelle trin. På mobil står de under hinanden. Knappen går til interviewet
@@ -25,12 +23,11 @@ export function Story() {
   const { id = '' } = useParams();
   const session = useSession();
   if (!session) return null;
-  return <StoryOverview id={id} user={session.user} />;
+  return <StoryOverview id={id} />;
 }
 
-function StoryOverview({ id, user }: { id: string; user: User }) {
+function StoryOverview({ id }: { id: string }) {
   const { t, locale } = useI18n();
-  const name = useDisplayName(user);
   const { data: book, isPending, error } = useBook(id);
   const story = useBookStory(id, locale);
 
@@ -51,13 +48,15 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
   const showType = typeName !== null && typeName !== book.title;
   // Knappen hører til interviewet. Bagefter viser siden kun rejsen.
   const telling = book.progress.stage === 'interview';
+  // Kapitel 1 til smagsprøven skrives (betalingsmuren, docs/DOMAIN.md).
+  const writingSample = book.progress.stage === 'sample' && book.progress.actor === 'storvify';
   // Der er fortalt nok til en bog (enoughForBook): næste skridt er at gøre
   // klar til bogen (fakta).
   const ready = telling && story.data.enough;
   // Det emne, interviewet fortsætter med: det første uden svar (routes/interview.tsx).
   const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
-  // Teksten er låst, og bogen venter på, at brugeren vælger oplæsning.
-  const awaitingVoice = book.progress.stage === 'voice' && book.progress.actor === 'user';
+  // Alle emner har et svar, men der mangler lidt: runde 2 i interviewet.
+  const needMore = telling && !ready && topics.length > 0 && done === topics.length;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -66,12 +65,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
         className={`mx-auto grid w-full flex-1 gap-10 ${STORY_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}
       >
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
-          {name && (
-            <p className="sv-eyebrow">
-              {t('story.greeting', { name: name.split(/\s+/)[0] ?? name })}
-            </p>
-          )}
-          <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">
+          <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
             {t('story.title')}
           </h1>
           <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('story.lead')}</p>
@@ -87,7 +81,7 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
                     : 'flex items-baseline justify-between gap-3'
                 }
               >
-                <h2 className="text-xl font-bold leading-snug">{book.title}</h2>
+                <h2 className="text-xl font-bold leading-snug [overflow-wrap:anywhere]">{book.title}</h2>
                 <span className="shrink-0 text-sm sv-muted">
                   {t('story.topics', { done, total: topics.length })}
                 </span>
@@ -104,6 +98,12 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
                   <p className="mt-1 text-lg font-bold leading-snug">{nextTopic.title}</p>
                 </>
               )}
+              {needMore && (
+                <>
+                  <p className="sv-eyebrow mt-6">{t('story.moreStep')}</p>
+                  <p className="mt-1 text-lg font-bold leading-snug">{t('story.moreNeeded')}</p>
+                </>
+              )}
             </div>
           </section>
 
@@ -112,28 +112,26 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
           {answerCount > 0 && (
             <AnswersButton
               book={book}
-              className={telling || awaitingVoice ? 'mt-4 w-full lg:hidden' : 'mt-4 w-full'}
+              className={telling ? 'mt-4 w-full lg:hidden' : 'mt-4 w-full'}
             />
           )}
+          {ready && <MoreFirstButton id={id} className="mt-2.5 w-full lg:hidden" />}
 
-          {book.progress.stage === 'writing' && (
+          {(book.progress.stage === 'writing' || writingSample) && (
             <WritingScene id={id} fallback={topics.map((topic) => topic.title)} />
           )}
 
-          {(telling || awaitingVoice) && (
+          {telling && (
             // Side om side kun, når kolonnen har plads til begge knapper på én linje.
             <div className="@container mt-6 hidden flex-col gap-2.5 lg:flex">
               <div className="flex flex-col gap-3 @lg:flex-row @lg:flex-wrap @lg:items-start">
                 <div className="flex flex-col gap-2.5 @lg:[&>.btn]:w-auto @lg:[&>.btn]:px-8">
-                  {telling ? (
-                    <StartButton id={id} answerCount={answerCount} ready={ready} />
-                  ) : (
-                    <VoiceButton id={id} />
-                  )}
+                  <StartButton id={id} answerCount={answerCount} ready={ready} more={needMore} />
                 </div>
                 {answerCount > 0 && <AnswersButton book={book} className="w-full @lg:w-auto" />}
+                {ready && <MoreFirstButton id={id} className="w-full @lg:w-auto" />}
               </div>
-              <ActionNote telling={telling} ready={ready} />
+              <ActionNote answerCount={answerCount} />
             </div>
           )}
         </div>
@@ -151,14 +149,10 @@ function StoryOverview({ id, user }: { id: string; user: User }) {
         </section>
 
         {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
-        {(telling || awaitingVoice) && (
+        {telling && (
           <div className={`sticky bottom-0 -mx-4 flex flex-col gap-2.5 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden ${FADE_ABOVE}`}>
-            {telling ? (
-              <StartButton id={id} answerCount={answerCount} ready={ready} />
-            ) : (
-              <VoiceButton id={id} />
-            )}
-            <ActionNote telling={telling} ready={ready} />
+            <StartButton id={id} answerCount={answerCount} ready={ready} more={needMore} />
+            <ActionNote answerCount={answerCount} />
           </div>
         )}
       </main>
@@ -170,32 +164,32 @@ function StartButton({
   id,
   answerCount,
   ready,
+  more,
 }: {
   id: string;
   answerCount: number;
   ready: boolean;
+  // Alle emner har et svar, men der er ikke nok endnu: knappen åbner runde 2.
+  more: boolean;
 }) {
   const { t } = useI18n();
   if (ready) return <StartFactsButton id={id} />;
   return (
     <Link
-      to={`/books/${id}/interview`}
+      to={`/books/${id}/interview${more ? '?more=1' : ''}`}
       className="btn btn-primary btn-lg w-full text-lg font-medium"
     >
-      {t(answerCount > 0 ? 'story.continue' : 'story.start')}
+      {t(more ? 'story.tellMore' : answerCount > 0 ? 'story.continue' : 'story.start')}
     </Link>
   );
 }
 
-// Noten under knappen videre. Når der skal tjekkes fakta, er der ingen.
-function ActionNote({ telling, ready }: { telling: boolean; ready: boolean }) {
+// Noten under knappen videre. Den står kun, før det første svar: derefter har
+// man selv set, at svarene bliver gemt.
+function ActionNote({ answerCount }: { answerCount: number }) {
   const { t } = useI18n();
-  if (telling && ready) return null;
-  return (
-    <p className="text-center text-[15px] sv-muted lg:text-left">
-      {t(telling ? 'story.note' : 'voice.startNote')}
-    </p>
-  );
+  if (answerCount > 0) return null;
+  return <p className="text-center text-[15px] sv-muted lg:text-left">{t('story.note')}</p>;
 }
 
 function AnswersButton({ book, className }: { book: Book; className: string }) {
@@ -211,16 +205,22 @@ function AnswersButton({ book, className }: { book: Book; className: string }) {
   );
 }
 
-// Når teksten er låst: videre til oplæsningen (routes/voice.tsx).
-function VoiceButton({ id }: { id: string }) {
+// Der er nok til bogen, men man kan altid fortælle mere først. Står ved "Se
+// dine svar", ikke i den faste bund, som er til det næste skridt.
+function MoreFirstButton({ id, className }: { id: string; className: string }) {
   const { t } = useI18n();
   return (
-    <Link to={`/books/${id}/voice`} className="btn btn-primary btn-lg w-full text-lg font-medium">
-      {t('voice.start')}
+    <Link
+      to={`/books/${id}/interview?more=1`}
+      className={`btn btn-lg border-base-300 bg-base-200 text-[17px] font-medium ${className}`}
+    >
+      <MicIcon className="size-5" />
+      {t('story.tellMoreFirst')}
     </Link>
   );
 }
 
+// Når teksten er låst: videre til oplæsningen (routes/voice.tsx).
 type StageState = 'done' | 'current' | 'upcoming';
 
 // Hele bogens rejse som en lodret daisyUI-tidslinje. Stregen er udfyldt op til
@@ -240,10 +240,12 @@ function Journey({
 }) {
   const { t } = useI18n();
   // Dispositionen er ikke et trin for brugeren længere: Opus lægger kapitlerne
-  // på et minut, og skrivningen går i gang af sig selv. Rejsen viser den derfor
-  // som en del af "Bogen bliver til".
+  // på et minut, og kapitel 1 skrives af sig selv bagefter. Rejsen viser den
+  // derfor som en del af smagsprøven.
   const flow = book.flow.filter((stage) => stage !== 'outline');
-  const current = book.progress.stage === 'outline' ? 'writing' : book.progress.stage;
+  const current = book.progress.stage === 'outline' ? 'sample' : book.progress.stage;
+  const writingSample =
+    current === 'sample' && (book.progress.stage === 'outline' || book.progress.actor === 'storvify');
   const currentIndex = flow.indexOf(current);
 
   return (
@@ -258,7 +260,10 @@ function Journey({
           <li key={stage} className="[--timeline-col-start:0]">
             {index > 0 && <hr className={index <= currentIndex ? 'bg-primary' : 'bg-base-300'} />}
             <div className="timeline-middle">
-              <StageMark state={state} working={state === 'current' && stage === 'writing'} />
+              <StageMark
+                state={state}
+                working={state === 'current' && (stage === 'writing' || (stage === 'sample' && writingSample))}
+              />
             </div>
             <div
               className={
@@ -284,7 +289,7 @@ function Journey({
                     : 'mt-0.5 text-[15px] leading-snug sv-muted'
                 }
               >
-                {t(`journey.${stage}`)}
+                {t(stage === 'sample' && state === 'current' && writingSample ? 'journey.sampleWriting' : `journey.${stage}`)}
               </p>
               {stage === 'writing' && state === 'current' && book.chapters.total > 0 && (
                 <WritingProgress done={book.chapters.done} total={book.chapters.total} />
@@ -297,7 +302,7 @@ function Journey({
                   {t('journey.readBook')}
                 </Link>
               )}
-              {stage === 'sample' && state === 'current' && (
+              {stage === 'sample' && state === 'current' && !writingSample && (
                 <Link
                   to={`${bookPath(book)}/sample`}
                   className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"

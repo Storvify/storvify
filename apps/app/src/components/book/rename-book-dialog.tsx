@@ -1,5 +1,7 @@
 import { useRenameBook } from '@storvify/api-client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { motion } from 'motion/react';
+import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
 
 // Omdøbning af en bog. Samme ramme som slet-dialogen: i midten på desktop og
@@ -17,6 +19,7 @@ export function RenameBookDialog({
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
+  const drag = useDragToClose(() => ref.current?.close());
   const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(title);
   const rename = useRenameBook();
@@ -38,10 +41,15 @@ export function RenameBookDialog({
       aria-labelledby="rename-book-title"
       onClose={onClose}
     >
-      <form
+      <motion.form
+        {...drag.sheet}
         onSubmit={submit}
         className="modal-box flex flex-col bg-base-100 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-17 sm:max-w-md sm:p-8"
       >
+        {/* Træk ned i håndtaget for at lukke (mobil). */}
+        <div {...drag.handle} className="-mx-6 -mt-6 flex justify-center pb-5 pt-4 sm:hidden">
+          <SheetHandle />
+        </div>
         <h2 id="rename-book-title" className="text-22 font-bold leading-tight">
           {t('books.rename.title')}
         </h2>
@@ -79,7 +87,7 @@ export function RenameBookDialog({
             {t(rename.isPending ? 'books.rename.saving' : 'books.rename.save')}
           </button>
         </div>
-      </form>
+      </motion.form>
       <form method="dialog" className="modal-backdrop">
         <button type="submit">{t('books.rename.cancel')}</button>
       </form>

@@ -129,7 +129,7 @@ const stagePaths = {
 - **Én indgang:** `/books/:id` sender til bogens aktuelle trin. Står man på
   den forkerte side, sender siden dertil i stedet for at regne ud, hvor man
   skal hen.
-- **Storyflowet** ("Din historie") tegner sin rejse fra `book.flow` i stedet
+- **Storyflowet** ("Overblik") tegner sin rejse fra `book.flow` i stedet
   for den faste `BOOK_STAGES`.
 - **Ukendt trin:** appen parser trin med fallback (`.catch('unknown')`) og
   viser "Opdater appen" i stedet for at fejle. Det gælder både `flow` og

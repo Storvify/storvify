@@ -219,13 +219,19 @@ export function OrderDetail({ order }: { order: Order }) {
         {editing === 'greeting' && gift && canGreet && <GreetingEditor gift={gift} onClose={() => setEditing(null)} />}
       </section>
 
-      <section className="flex flex-col gap-[18px]">
-        <h3 className="text-xl font-medium">{t('orders.timeline')}</h3>
-        <Timeline steps={steps} />
-      </section>
+      {/* Harmonika: de to <details> deler name, så kun ét er åbent ad gangen.
+          Forløbet er åbent fra start, fordi det er det vigtigste. */}
+      <details name="order-info" open className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl font-medium [&::-webkit-details-marker]:hidden">
+          {t('orders.timeline')}
+          <ChevronRightIcon aria-hidden="true" className="size-5 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="mt-[18px]">
+          <Timeline steps={steps} />
+        </div>
+      </details>
 
-      {/* Foldet sammen fra start; forløbet er det vigtigste. */}
-      <details className="group">
+      <details name="order-info" className="group">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 border-t border-base-300 pt-4 text-xl font-medium [&::-webkit-details-marker]:hidden">
           {t('orders.details')}
           <ChevronRightIcon aria-hidden="true" className="size-5 transition-transform group-open:rotate-90" />

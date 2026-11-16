@@ -25,6 +25,8 @@ const TopicKeySchema = z.string().min(1).max(50).optional();
 
 export const SaveTextAnswerSchema = z.object({
   topicKey: TopicKeySchema,
+  // Det opfølgende spørgsmål, svaret er givet til.
+  followUpId: z.uuid().optional(),
   text: z.string().trim().min(1).max(20_000),
 });
 export type SaveTextAnswer = z.infer<typeof SaveTextAnswerSchema>;
@@ -32,6 +34,8 @@ export type SaveTextAnswer = z.infer<typeof SaveTextAnswerSchema>;
 /** Lyden sendes som body; emnet og længden står i query'en. */
 export const SaveAudioAnswerSchema = z.object({
   topicKey: TopicKeySchema,
+  // Det opfølgende spørgsmål, svaret er givet til.
+  followUpId: z.uuid().optional(),
   durationMs: z.coerce
     .number()
     .int()
@@ -53,6 +57,9 @@ export const AnswerSchema = z.object({
   kind: z.enum(['voice', 'text']),
   // Teksten, eller null mens et lydsvar skrives ned.
   text: z.string().nullable(),
+  // Det opfølgende spørgsmål, svaret er givet til. Null for svar på emnets
+  // hovedspørgsmål. Default, så en ny app tåler en ældre api.
+  question: z.string().nullable().default(null),
   // Lydsvaret kunne ikke skrives ned. Brugeren kan prøve igen.
   failed: z.boolean(),
   durationMs: z.number().int().min(0).nullable(),

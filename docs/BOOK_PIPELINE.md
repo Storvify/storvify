@@ -8,7 +8,7 @@ Forslag, ikke bygget endnu. Udspringer af issue #2, #14, #16 og #17.
 | Værktøj | Bruges til | Pris |
 | --- | --- | --- |
 | Claude Opus 5.5 (`claude-opus-5-5`) | Story bible, disposition, kapitler, omskrivninger, gennemlæsning | $4 ind / $20 ud pr. mio. tokens, cached input $0,20 |
-| Claude Haiku 5.5 (`claude-haiku-5-5`) | Små tekstopgaver: formulerer interviewspørgsmål | $0,10 ind / $0,50 ud pr. mio. tokens |
+| Claude Haiku 5.5 (`claude-haiku-5-5`) | Små tekstopgaver: opfølgende spørgsmål i interviewet og til hullerne i Fortæl frit | $0,10 ind / $0,50 ud pr. mio. tokens |
 | Jev (TypeSafe, `@typesafe-ai/sdk`) | Beslutninger: vælger, scorer, tjekker | $0,042 pr. mio. input-tokens, output gratis |
 | ElevenLabs Scribe | Tale til tekst | ca. $0,29 pr. time lyd (inkl. 30 % for `no_verbatim`) |
 | ElevenLabs Instant Voice Cloning + TTS | Oplæsning med brugerens stemme, med timestamps | pr. tegn, ca. $3-4 pr. 10-siders bog |
@@ -107,7 +107,11 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    database og kø, og skriver bogen, fakta, dispositionerne, briefen, fundene
    og prisen pr. kald til `eval-output/` (ikke i git). Standard er det
    opdigtede interview i `apps/worker/src/eval/interview-da.json` (Inge,
-   bageriet i Vejle 1964-1970, ingen rigtige personer). Stopper ved $10.
+   bageriet i Vejle 1964-1970, ingen rigtige personer). Det er kun 814 ord
+   (14 % af en fuld bog), så bogen bliver kort og gentager sig.
+   `interview-long-da.json` er samme historie i den længde, en rigtig bog
+   har (ca. 4.300 ord i 30 svar, 73 % fuld, nogle svar på opfølgende
+   spørgsmål), og er den, bogens kvalitet skal måles på. Stopper ved $10.
    Kører gennem `varlock run`, så Infisical-nøglerne skal være sat op
    lokalt. AI-trinene ligger i `apps/worker/src/ai/steps.ts`, og workeren og
    scriptet bruger de samme funktioner, så det, der måles, er det, der kører.
@@ -115,7 +119,9 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    vi stoler på det: eval".
 3. **Vi læser bogen.** Derefter besluttes, om prompterne eller interviewet
    skal forbedres først.
-4. **Opfølgning i interviewet (#14).** AI'en kan ikke skrive det, der ikke er
+4. **Opfølgning i interviewet (#14).** Første del er bygget som en runde 2
+   efter svarene (se "Opfølgende spørgsmål" under "Svarene"); opfølgning
+   under selve svaret mangler. AI'en kan ikke skrive det, der ikke er
    fortalt. Opfølgningsstigen (Haiku stiller "hvem var der?", "hvad kunne du
    lugte?", Jev eller Haiku vurderer, om svaret er konkret nok) giver
    formentlig mere kvalitet pr. krone end Jev og kvalitetsdommeren. Se
@@ -237,18 +243,69 @@ bogens sprog som `language_code` og `no_verbatim`, der fjerner fyldord som
 "øh", gentagelser og falske starter) og gemmer teksten i `content`, kun hvis den
 stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler
 kaldet, prøver BullMQ igen op til 5 gange. Nøglen `ELEVENLABS_API_KEY` ligger
-kun i workerens pick-liste. Lyden bliver liggende, til udklipningen af
-stemmeprøven er bygget, og 7-dages-oprydningen sletter den. Trin 2-5 herunder er ikke bygget
-endnu.
+kun i workerens pick-liste. Har brugeren samtykke til stemmen, men ingen stemmeprøve, lægger
+transkriptionen et job i køen `voice-sample` (job-id `voice-sample-<userId>`).
+Workeren tager brugerens længste lydsvar først på tværs af bøgerne, højst 120
+sekunder, klipper dem sammen med ffmpeg til én mp3 i bucket'en
+`voice-samples` og sletter bagefter den transskriberede lyd. Under interviewet
+venter jobbet, til der er 120 sekunders lyd, så prøven ikke låses fast på de
+første svar. I købsboksen på smagsprøven klippes det, der er tilbage, hvis det er mindst
+30 sekunder; ellers laves den guidede optagelse. Har brugeren
+allerede en prøve, sletter transskriptionen lyden lige efter. Ellers sletter
+7-dages-oprydningen den. Trin 2-5 herunder er ikke bygget endnu.
+
+**Opfølgende spørgsmål (bygget, første del af #14).** Når et svar under et
+emne har fået tekst (efter transskriptionen, eller når et skrevet svar
+gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
+`apps/worker/src/ai/steps.ts`:
+
+- Haiku (`follow-up-questions` v1, mellem indsats) får emnets svar for sig,
+  resten af bogens svar, emnets titel, de andre emners titler og de
+  spørgsmål, der er stillet til emnet før. Den skriver op til to uddybende
+  spørgsmål (`deeper`) og ét i en ny retning (`new_angle`). Opus bruges ikke.
+- Spørgsmålene holder sig til stigens trin 1-3 (konkret, hvem, sanser). De
+  spørger ikke til følelser eller betydning, og ikke ind til sygdom, død,
+  skilsmisse, konflikter, tro, seksualitet, politik eller økonomi, heller
+  ikke når fortælleren selv har nævnt det.
+- Jev tjekker hvert spørgsmål (`checkFollowUps` i `ai/jev.ts`, ét kald med
+  hele bogens svar): fortæller svarene allerede det, der spørges om
+  (`told`), og går spørgsmålet ud fra noget, der ikke står i svarene
+  (`assumes`)? Kun spørgsmål med `told` højst 0,6 og `assumes` højst 0,8
+  gemmes (`passesFollowUpCheck`). Fejler Jev, fejler jobbet og prøves igen,
+  så et spørgsmål aldrig vises utjekket. Grænserne er målt på det opdigtede
+  interview (15. nov. 2026) og er et første bud: de syv kendte dårlige
+  spørgsmål blev fanget, og de ti gode beholdt, men afstanden på `assumes`
+  er lille (0,76 mod 0,84).
+- De gemmes i `topic_follow_ups`. Nye spørgsmål afløser de åbne (`replaced`);
+  besvarede bliver stående, fordi svaret peger på dem
+  (`interview_messages.follow_up_id`).
+- Trinnet er et tilbud og spærrer ikke: fejler jobbet, viser interviewet
+  hovedspørgsmålet, og næste svar under emnet lægger et nyt job. Jobbet
+  stopper, når bogen har en story bible.
+- Spørgsmålet når kun bogen gennem godkendte fakta. Story bible ser det som
+  kontekst (`↳ "…"` under svarets mærke, `renderAnswersWithQuestions`), og
+  `story-bible` v3 siger, at det aldrig er kilde. Jev tjekker stadig kun mod
+  selve svaret, så et faktum, der læner sig på spørgsmålet, står under "Skal
+  tjekkes" hos fortælleren. Skrivebrief og kapitler får ikke spørgsmålene:
+  i eval tog briefen ellers en forkert forudsætning i et spørgsmål med, som
+  om fortælleren havde sagt den.
+- Svar på opfølgninger tæller ikke i læringen af hovedspørgsmålenes
+  formuleringer (`choosePrompt`).
+- Prisen logges som `follow_up_questions` og `follow_up_check` og tæller med
+  i loftet pr. bog. Et sæt spørgsmål koster ca. $0,001.
+
+`pnpm -F @storvify/worker eval:follow-ups` kører trinnet på et interview fra
+en fil og viser Jevs sandsynligheder. Live-opfølgning under selve svaret og
+Jevs vurdering af, om et svar er konkret nok, er stadig ikke bygget.
 
 For hvert svar:
 
 1. Lyden uploades til Storage, og Scribe transskriberer uden fyldord
    (`no_verbatim`). Transskriptionen gemmes uændret i `content`; vi renser
    ikke selv teksten bagefter. AI'en arbejder kun på teksten, aldrig på lyden.
-   Den rå lyd slettes, når svaret er transskriberet og stemmeprøven klippet ud
-   (eller brugeren har sagt nej), og senest 7 dage efter upload
-   (`docs/DOMAIN.md`).
+   Den rå lyd slettes lige efter transskriptionen, når brugeren har en
+   stemmeprøve. Uden en prøve ligger den til 7-dages-oprydningen, også efter et
+   nej (`docs/DOMAIN.md`).
 2. **Moderation (Jev, ja/nej):** indeholder svaret følsomme oplysninger (CPR,
    andres helbred) eller upassende indhold? Ja: marker, spørg evt. om det skal
    med.
@@ -294,10 +351,30 @@ pipelinen den samme som for guidede bøger, så den bygges én gang.
    interview, og kan springes over.
 4. Svarene er almindelige minder. Derefter starter fase 2.
 
-**Hvad det kræver:** fase 2-6 er ikke bygget for nogen bogtype endnu
-(`apps/worker/src/writing` er et skelet). Fortæl frit kræver derudover kun 1b
-og at fase 3 kan køre uden skabelonens emner. Rækkefølgen er derfor:
-fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
+**Bygget (#60):** `POST /books/:id/gaps` lægger ét job på køen `gaps`, når
+minimum er nået, og alle lydminder er skrevet ned. Minder-siden kalder det af
+sig selv, første gang der er nok. Trinnet er `findGaps` i
+`apps/worker/src/ai/steps.ts`:
+
+- Opus (`memory-overview` v1) giver højst 12 punkter med de minder, de
+  nævnes i. Et punkt uden et minde, der findes, kommer ikke med.
+- Jev (`hasEpisode`, ét kald pr. punkt med punktets minder) giver en
+  sandsynlighed for en konkret episode. Punkter på 0,7 eller derunder er
+  huller (`GAP_HAS_EPISODE`), og de fem laveste vælges (`largestGaps`,
+  `MAX_GAP_QUESTIONS`). Uden huller stilles ingen spørgsmål, og Haiku kaldes
+  ikke.
+- Haiku (`gap-questions` v1) skriver ét spørgsmål pr. hul på stigens første
+  trin (konkret). Der kan derfor komme færre end tre.
+- Spørgsmålene gemmes i `memory_gaps.questions` med `open`, `answered` eller
+  `skipped`. `PATCH /books/:id/gaps/:spørgsmålId` sætter de to sidste. Svaret
+  er et almindeligt minde uden henvisning til spørgsmålet.
+- Trinnet er et tilbud og spærrer ikke: `POST /books/:id/facts` kræver det
+  ikke, og et fejlet job kan startes igen. Prisen logges som
+  `memory_overview`, `gap_check` og `gap_questions` og tæller med i loftet pr.
+  bog.
+
+Ikke prøvet mod rigtige minder endnu: promptene og grænsen på 0,7 er et første
+bud.
 
 ## 2. Fakta (story bible)
 
@@ -305,15 +382,19 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
 
 - **Start:** `POST /books/:id/facts`, når der er fortalt nok: i en guidet bog
   har alle emner et svar, og bogen er mindst 70 % fuld (`enoughForBook`,
-  `BOOK_ENOUGH_SHARE`). En fuld bog har 5 minutter under hvert emne
-  (`TOPIC_ENOUGH_MINUTES`), og hvert emne tæller højst med de 5. I Fortæl frit
-  45 minutter. Alle lydsvar skal være transskriberet.
+  `BOOK_ENOUGH_SHARE`). En fuld bog har 4,5 minutter pr. side
+  (`MINUTES_PER_PAGE`, `bookMinutes`): 45 minutter til 10 sider, 90 til
+  Livshistoriens 20. Minutterne deles ligeligt på bogens emner
+  (`topicEnoughMinutes`): 15 pr. emne med 3 emner, 9 med 5, ca. 5½ med 8.
+  Hvert emne tæller højst med sit mål. I Fortæl frit de samme 45 minutter. Alle lydsvar skal være transskriberet.
   Knappen "Gør klar til bogen" står i storyflowet og på minder-siden.
 - **Udtræk:** jobbet `facts` i workeren (`apps/worker/src/facts`). Alle svar
   og minder får korte mærker ([S1], [S2] …), og Opus (`claude-opus-5-5`,
   effort `high`) returnerer fakta som personer, steder, tidspunkter,
   begivenheder og citater. Hvert faktum har de svar, det kom fra, og et
-  ordret citat. Prompten er `story-bible` v2 i `@storvify/prompts`. v2 gør
+  ordret citat. Prompten er `story-bible` v3 i `@storvify/prompts`. v3
+  siger, at et opfølgende spørgsmål kun er kontekst og aldrig kilde, og
+  Jev får ikke spørgsmålet, så fakta, der bygger på det, markeres. v2 gør
   `detail` kort (højst 8 ord) og uden "fortælleren" eller pronomen ("Else ·
   mor"), fordi brugeren læser fakta om sig selv, og fordi detail også går
   videre til dispositionen og kapitlerne, hvor "din" kunne læses som
@@ -340,7 +421,8 @@ fase 2 (story bible) for begge → fase 3 med og uden ramme → fase 4-6 → 1b.
 - **Pris:** logges i `ai_usage` som trin `story_bible` (Opus) og
   `fact_check` (Jev, ét pr. kald).
 
-Ikke bygget endnu: betaling før story bible (`docs/DOMAIN.md`). Databehandleraftalen
+Betalingsmuren står efter kapitel 1, ikke før story bible (`docs/DOMAIN.md`,
+"Smagsprøve og betaling"). Databehandleraftalen
 med TypeSafe skal være på plads, før rigtige brugeres svar sendes til Jev.
 
 **Planen:**
@@ -417,8 +499,10 @@ der håndhæver den: `code`, `facts` eller `judge`.
   en bue fra barndom til i dag for Livshistorie, henvendt til modtageren for
   Brev til fremtiden, og dispositionen alene for Fortæl frit.
 - **Længde (`TARGET_WORDS` i `@storvify/shared`):** 2.500 ord (10 sider) for
-  alle, undtagen Livshistorie med 5.000 ord (20 sider). Det er testfasens
-  værdier, indtil længden følger produktet.
+  alle, undtagen Livshistorie med 5.000 ord (20 sider). Det er det, kunden
+  køber. Skrivebriefet og kapitlerne får `writingWords`, som ligger 15 %
+  højere regnet nedefra (2.942 og 5.883 ord), så bogen ikke lander under
+  sidetallet (`docs/DOMAIN.md`, "Sider og pris").
 
 En ændret regel giver en ny version af reglerne og af de prompts, der
 bruger dem.
@@ -500,7 +584,12 @@ afsnit stadig, markeres det til brugeren (og til os, se kvalitetskøen).
 **6. Helhedslæsning (Opus, hele bogen).** Overgange, gentagelser på tværs af
 kapitler, stavemåder, tidslinjen og om slutningen lander. Output er en liste
 af rettelser (afsnit-id, ny tekst, grund), ikke en ny bog, så kun ændrede
-afsnit går gennem 5a-b igen.
+afsnit går gennem 5a-b igen. Kapitel 1 er låst (`book-read` v2): kunden har
+læst det som smagsprøve før købet, så det rettes ikke her (`docs/DOMAIN.md`,
+"Smagsprøve og betaling"). En rettelse uden tekst kasseres (`usableRevisions`
+i `@storvify/shared`), også i 5d og i ønsker om ændringer: modellen svarer med
+tom tekst, når den vil slette en gentagelse, og så stod afsnittet tomt i
+bogen. Det oprindelige afsnit bliver stående.
 
 **Gennemlæsning og lås.** Brugeren læser bogen og kan bede om ændringer
 ("gør kapitel 3 kortere"): Jev vælger handling og afsnit, Opus udfører, 5a-b
@@ -599,10 +688,41 @@ samtykke 2 (`docs/DOMAIN.md`, "Samtykke").
 Bygget: teaseren til smagsprøven (`apps/worker/src/audio/audio.processor.ts`).
 Ét job pr. bog og stemme på køen `audio`: `eleven_multilingual_v2` med
 timestamps pr. tegn, som laves om til tider pr. ord (`audio_tracks.words`).
+Lyden er mp3 i 192 kbps (`mp3_44100_192`), som kræver ElevenLabs Creator
+eller højere. Storvify er på Creator fra 14. nov. 2026; Instant Voice
+Cloning kræver mindst Starter.
 Egen stemme klones fra stemmeprøven og slettes i `finally`. Storvifys stemmer
 (Ida og Mads) er ElevenLabs' standardstemmer og skal lyttes igennem på dansk.
 Prisen logges i `ai_usage` som `preview_teaser` og tæller med i loftet pr. bog.
-Ikke bygget: loftet over køen (punkt 2) og oprydningsjobbet (punkt 4).
+Stemmeprøven kan nu komme fra interviewet: udklippet beskrives under "Svarene".
+
+Bygget: hele bogen (jobbet `book` på køen `audio`,
+`apps/worker/src/audio/book-voicing.ts`). Api'en
+(`BookAudioService.start`) opretter én `queued`-række pr. kapitel i
+`chapter_audio` og lægger jobbet i køen (job-id `book-audio-{bogId}`), når
+bogen er betalt, har en stemme (`read_aloud`, og for Ida/Mads
+`stock_voice`), og teksten er godkendt og låst. `start` kaldes ved
+godkendelsen, i Stripe-webhooken og ved stemmevalget og er idempotent.
+Workeren laver én klon for hele bogen (egen stemme) og læser kapitlerne op
+ét ad gangen, afsnit for afsnit (`audioSegments`: titlen og hvert afsnit, et
+afsnit over 9000 tegn deles ved en sætning), med `previous_text` og
+`next_text`, så tonefaldet hænger sammen. Segmenterne sættes sammen med
+ffmpeg til én mp3 pr. kapitel (`book-audio/{bogId}/chapters/{kapitelId}.mp3`),
+og ordenes tider samles til kapitlet (`joinTimings`, `chapter_audio.words`).
+Kapitler med lyd springes over, så et nyt forsøg fortsætter. Efter sidste
+forsøg bliver resten `failed`, og support får en mail.
+Lyden har sit eget loft: den forventede pris for bogens tegn × 1,2
+(`audioBudget`, $0,30 pr. 1000 tegn). Prisen logges som `book_audio`, og
+loftet på $15 pr. bog gælder kun teksten.
+Loftet over køen (punkt 2) er `AUDIO_CONCURRENCY = 3`
+(`setGlobalConcurrency`), og oprydningsjobbet (punkt 4,
+`delete-orphan-clones` i retention) sletter hver time kloner over en time
+gamle, hvis bog ikke har et lydjob i gang. Klonens navn er
+`storvify-{bogId}-{tidspunkt}`, så alderen kan læses af navnet.
+Api'en viser oplæsningen med `GET /books/:id/audio` (stemmen og hvert
+kapitels status) og et kapitels lyd til afspilleren med
+`GET /books/:id/audio/:chapterId` (signeret url, længde og ord; 404, før
+kapitlet har lyd).
 
 Ikke tjekket: om ElevenLabs-planen har et månedligt loft over nye stemmer.
 Findes det, tæller hver klon med, og så er det loftet og ikke pladserne, der
@@ -615,6 +735,7 @@ begrænser. `GET /v1/user/subscription` viser det.
 | Routing af ønsker i editoren | Valg | Stærk |
 | Faktatjek pr. påstand | Ja/nej | Stærk |
 | Tjek af udtrukne fakta mod svar | Ja/nej | Stærk |
+| Tjek af opfølgende spørgsmål (allerede fortalt, går ud fra noget) | Ja/nej | God på det opdigtede interview, test på et rigtigt |
 | Moderation | Ja/nej | Stærk |
 | Emne dækket | Ja/nej | God, test på dansk |
 | Svar konkret nok | Score | God, test på dansk |

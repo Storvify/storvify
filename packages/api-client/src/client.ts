@@ -18,6 +18,7 @@ import {
   BookChaptersSchema,
   ChapterRequestSchema,
   BookFactsSchema,
+  BookGapsSchema,
   BookMemoriesSchema,
   BookOutlineSchema,
   BookSchema,
@@ -27,6 +28,10 @@ import {
   BookTopicsSchema,
   BookVoiceSchema,
   BookSampleSchema,
+  BookAudioSchema,
+  ChapterTrackSchema,
+  type BookAudio,
+  type ChapterTrack,
   GiftPreviewSchema,
   PublicGiftSchema,
   GiftsSchema,
@@ -48,13 +53,17 @@ import {
   type CreateChapterRequest,
   type SaveAudioRequest,
   type BookFacts,
+  type BookGaps,
+  type UpdateGapQuestion,
   type BookMemories,
   type BookOutline,
   type BookSetup,
   type BookStory,
+  type BookTemplateId,
   type BookTopics,
   type UpdateTopics,
   type BookVoice,
+  type StockVoice,
   type BookSample,
   type CreateGift,
   type GiftPreview,
@@ -91,6 +100,7 @@ import {
   type SaveAudioAnswer,
   type SaveSetupStep,
   type SaveTextAnswer,
+  type SaveVoiceConsent,
   type SaveVoiceSample,
   type UpdateFact,
   type TranslateMissingResult,
@@ -228,6 +238,10 @@ export function createApiClient(options: ApiClientOptions) {
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       story: (id: string, locale: Locale): Promise<BookStory> =>
         request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
+      // Emnekataloget for en bogtype, før bogen er oprettet. 404 når bogtypen
+      // ikke har et katalog.
+      templateTopics: (templateId: BookTemplateId, locale: Locale): Promise<BookTopics> =>
+        request(BookTopicsSchema, `/books/templates/${templateId}/topics?locale=${locale}`),
       // Emnekataloget til opsætningen og "Ret emner".
       topics: (id: string, locale: Locale): Promise<BookTopics> =>
         request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`),
@@ -250,6 +264,14 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       approveFacts: (id: string): Promise<BookFacts> =>
         request(BookFactsSchema, `/books/${id}/facts/approve`, { method: 'POST' }),
+      gaps: (id: string): Promise<BookGaps> => request(BookGapsSchema, `/books/${id}/gaps`),
+      startGaps: (id: string): Promise<BookGaps> =>
+        request(BookGapsSchema, `/books/${id}/gaps`, { method: 'POST' }),
+      updateGap: (id: string, questionId: string, input: UpdateGapQuestion): Promise<BookGaps> =>
+        request(BookGapsSchema, `/books/${id}/gaps/${questionId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        }),
       outline: (id: string): Promise<BookOutline> =>
         request(BookOutlineSchema, `/books/${id}/outline`),
       retryOutline: (id: string): Promise<BookOutline> =>
@@ -298,12 +320,26 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       voice: (id: string): Promise<BookVoice> => request(BookVoiceSchema, `/books/${id}/voice`),
       sample: (id: string): Promise<BookSample> => request(BookSampleSchema, `/books/${id}/sample`),
+      // Oplæsningen af hele bogen og et kapitels lyd (docs/superpowers/plans/2026-11-15-bogafspiller.md, fase 0).
+      audio: (id: string): Promise<BookAudio> => request(BookAudioSchema, `/books/${id}/audio`),
+      chapterTrack: (id: string, chapterId: string): Promise<ChapterTrack> =>
+        request(ChapterTrackSchema, `/books/${id}/audio/${chapterId}`),
       requestSampleVoice: (id: string, voice: SampleVoice): Promise<BookSample> =>
         request(BookSampleSchema, `/books/${id}/sample/voices/${voice}`, { method: 'POST' }),
       checkout: (id: string): Promise<Checkout> =>
         request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST' }),
-      chooseTextOnly: (id: string): Promise<BookVoice> =>
-        request(BookVoiceSchema, `/books/${id}/voice/text`, { method: 'POST' }),
+      chooseTextOnly: (id: string, voice: StockVoice): Promise<BookVoice> =>
+        request(BookVoiceSchema, `/books/${id}/voice/text`, {
+          method: 'POST',
+          body: JSON.stringify({ voice }),
+        }),
+      giveVoiceConsent: (id: string, input: SaveVoiceConsent): Promise<BookVoice> =>
+        request(BookVoiceSchema, `/books/${id}/voice/consent`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      chooseOwnVoice: (id: string): Promise<BookVoice> =>
+        request(BookVoiceSchema, `/books/${id}/voice/own`, { method: 'POST' }),
       saveVoiceSample: (id: string, input: SaveVoiceSample, audio: Blob): Promise<BookVoice> =>
         request(
           BookVoiceSchema,
@@ -342,6 +378,7 @@ export function createApiClient(options: ApiClientOptions) {
           // Et minde i Fortæl frit har intet emne.
           `/books/${id}/interview/answers/audio?${new URLSearchParams({
             ...(input.topicKey ? { topicKey: input.topicKey } : {}),
+            ...(input.followUpId ? { followUpId: input.followUpId } : {}),
             durationMs: String(input.durationMs),
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },

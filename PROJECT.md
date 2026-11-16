@@ -21,9 +21,9 @@ Supplerer tabellen i `CLAUDE.md`. Læs kun når udløseren passer.
 | `docs/RETENTION.md` | Gemmer eller sender brugerdata på en ny måde (ny tabel, fil, kolonne eller tredjepart), sletter noget, eller trækker en migration sammen |
 | `docs/DEPLOYMENT.md` | Rører env-variabler, Dockerfiles, GitHub Actions, Coolify eller serveren |
 
-`docs/STYLEGUIDE.md` og `docs/BACKLOG.md` findes ikke
-endnu. Backloggen er GitHub-issues (M1-M8 med sub-issues) i
-`Storvify/storvify`.
+`docs/BACKLOG.md` findes ikke. Backloggen er GitHub-issues (M1-M8 med
+sub-issues) i `Storvify/storvify`. `docs/STYLEGUIDE.md` har klientreglerne,
+der ikke står i designsystemet (ikoner, ark og modaler, afspilleren).
 
 ## Kilde til sandhed
 

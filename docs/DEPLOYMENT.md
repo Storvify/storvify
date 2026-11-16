@@ -104,7 +104,9 @@ shared, prompts, db, lockfilen eller rodens schema ændres. Det bygger
 `ghcr.io/storvify/storvify-worker:latest` og `:<sha>`. Imaget starter
 `dist/main.js` via `varlock run` og henter værdier fra Infisical ved opstart
 som api. Workeren har ingen HTTP-server, så imaget har ingen healthcheck og
-ingen port. Migrationer kører kun i api'en.
+ingen port. Migrationer kører kun i api'en. Imaget installerer ffmpeg
+(`apk add --no-cache ffmpeg`), som udklippet af stemmeprøven bruger. Lokalt
+kræver udklippet `brew install ffmpeg`.
 
 I Coolify er worker en Docker Image-app (`ghcr.io/storvify/storvify-worker`,
 tag `latest`) i Storvify / production, sat op som api, men uden domæne, uden
