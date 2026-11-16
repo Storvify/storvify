@@ -64,7 +64,8 @@ login / opret konto
 - **`/books/:id/outline`** er trinnet `outline`. Det starter af sig selv, når
   fakta er godkendt, og er kun en venteside: "Vi lægger bogens kapitler", med
   bogens emner i brugerens rækkefølge som kort, der glider ind i bogen. Opus
-  vælger formen, og skrivningen går i gang af sig selv bagefter. Brugeren
+  vælger formen, og kapitel 1 skrives af sig selv bagefter (trinnet `sample`,
+  vores tur, på storyflowet: "Vi skriver kapitel 1 til din smagsprøve"). Brugeren
   vælger ikke mellem forslag længere; deres indflydelse er emnernes
   rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
   (`choosing`), får de gamle forslagskort.
@@ -75,7 +76,9 @@ login / opret konto
   "Læs" åbner kapitlet på `/books/:id/review/:nr` med forrige og næste
   kapitel. Hvilke kapitler der er læst, gemmes i browseren på enheden.
   "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
-  `locked_at` på alle kapitler), og bogen går til trinnet `sample`. Rejsen på
+  `locked_at` på alle kapitler), og bogen er klar (`ready`). Gennemlæsningen
+  kommer efter købet; før det giver api'en kun kapitel 1 og afviser ønsker
+  og godkendelse. Rejsen på
   storyflowet viser knappen "Læs bogen" ved gennemlæsningen. "Bed om en
   ændring" nederst på kapitlet åbner et felt, hvor brugeren fortæller eller
   skriver sit ønske (#17, `docs/BOOK_PIPELINE.md`). Mens AI'en arbejder, står
@@ -83,7 +86,8 @@ login / opret konto
   vises i teksten med de ændrede afsnit markeret, og "Behold ændringen" eller
   "Fortryd" afgør det. "Godkend bogen" er slået fra, mens et ønske er åbent.
 - **`/books/:id/sample`** er trinnet `sample` (designet "Smagsprøve og
-  betaling" i Kundedashboard): omslaget og en afspiller, der læser
+  betaling" i Kundedashboard), så snart kapitel 1 er skrevet. Hele kapitel 1
+  står på siden (`teaserText` plus `rest`), og under det omslaget og en afspiller, der læser
   begyndelsen af kapitel 1 op (ca. 35 sekunder, `teaserText`, samme tekst som vises), med teksten
   ved siden af, hvor det ord, der siges, fremhæves. Lyden laves først, når en
   stemme vælges (`POST /books/:id/sample/voices/:voice`), og siden viser "Vi
@@ -92,7 +96,8 @@ login / opret konto
   - **Stemmevalget** ("Hvem skal læse bogen op?") står i boksen: Ida, Mads og
     "Din stemme". Afspilleren spiller den valgte. Valget gemmes først ved
     købet: `POST /books/:id/voice/own` (egen stemme, kræver en prøve) eller
-    `POST /books/:id/voice/text` (Ida eller Mads), og derefter `POST
+    `POST /books/:id/voice/text` med `{ voice: 'ida' | 'mads' }` (uden body
+    bliver det Ida, `books.stock_voice`), og derefter `POST
     /books/:id/sample/checkout` til Stripe Checkout. Begge valg kan kun
     laves i trinnet `sample`.
   - **"Din stemme" uden en prøve** viser i boksen (efter `GET
@@ -109,19 +114,33 @@ login / opret konto
   - **En gavebog** er betalt på forhånd. Boksen viser stemmevalget uden pris,
     og "Åbn bogen" gemmer valget, så bogen er klar.
   - Tilbage fra Stripe (`?paid=1`) venter siden på webhooken og viser "Åbn
-    bogen", når bogen er betalt. Regler i `docs/DOMAIN.md` ("Smagsprøve og
+    bogen", når bogen er betalt, og at resten skrives nu. Webhooken starter
+    skrivningen af resten, og bogen går til `writing` og så `review`. Regler i `docs/DOMAIN.md` ("Smagsprøve og
     betaling"). Samtykketeksten er et udkast, som en jurist skal læse.
+- **`/books/:id/voicing`** er trinnet `voicing`: efter godkendelsen læses
+  hele bogen op (vores tur, `docs/BOOK_PIPELINE.md`, "Oplæsning"). Titlen
+  følger stemmen ("Vi læser din bog op med din stemme / Idas / Mads'
+  stemme"), og hvert kapitel står med flueben, når det er læst op (`GET
+  /books/:id/audio`, spurgt igen hvert 5. sekund, mens kapitler venter).
+  "Læs bogen imens" går til gennemlæsningen. Er et kapitel fejlet, står der,
+  at det tager længere end ventet. Når alle kapitler har lyd, er bogen klar.
 - **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
   omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås, når bogen er
-  betalt. Afspilleren, "Giv bogen som gave" og "Del videre med familien" fra
+  betalt og godkendt, og oplæsningen er færdig (en bog købt før lydbøgerne
+  springer oplæsningen over). Afspilleren, "Giv bogen som gave" og "Del videre med familien" fra
   designet kommer med oplæsningen af hele bogen og gaverne.
 - **`/books/:id/answers`** er gennemgangen af svarene (designet "Gennemgå
   dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",
   de første linjer af teksten og "Se og ret". Storyflowet linker til den med
-  "Se dine svar", når der er svar. `/books/:id/answers/:emne` (I7) viser
-  emnets svar med ét felt pr. svar, "Fortæl mere" og "Skriv mere i stedet",
-  som åbner interviewet på emnet (`?topic=` og `?mode=text`), og "Gem
-  ændringer" (`PATCH /books/:id/interview/answers/:svarId`). Svarene kan kun
+  "Se dine svar", når der er svar. Har alle emner et svar, viser boksen
+  "Fortæl mere" i højre kolonne et link til runde 2 (`?more=1`).
+  `/books/:id/answers/:emne` (I7) viser emnets svar med ét felt pr. svar og
+  "Gem ændringer" (`PATCH /books/:id/interview/answers/:svarId`). Kortet
+  "Fortæl mere" står øverst: under titlen på mobil og øverst i højre kolonne
+  på desktop, over spørgsmålet, der blev stillet. Det viser emnets opfølgende
+  spørgsmål, hvert med "Fortæl om det" (`?topic=&followUp=`), og "Skriv mere
+  i stedet" (`?mode=text`). Uden spørgsmål er det én knap, "Fortæl mere". Et
+  afsnit, der er svar på en opfølgning, har spørgsmålet stående over sig. Svarene kan kun
   rettes, mens bogen er i interviewet; derefter vises de uden felter, fordi
   fakta bygger på dem. Et lydsvar, der stadig skrives ned, står som "Skrives
   ned …", og siden spørger igen hvert 5. sekund.
@@ -156,7 +175,10 @@ login / opret konto
   markeret "Næste" i listen. Hvert emne i listen er et link, der åbner
   interviewet på det emne (`?topic=`), så brugeren selv kan vælge, hvor
   vedkommende begynder. Bagefter fortsætter interviewet med næste emne uden
-  svar. Bogens rejse tegnes fra `book.flow`, uden
+  svar. Har alle emner et svar, men er bogen under mærket, hedder knappen
+  "Fortæl mere" og åbner runde 2 (`?more=1`), og kortet viser "Fortæl lidt
+  mere, så er der nok til bogen". Over mærket står "Fortæl mere først" ved
+  "Se dine svar". Bogens rejse tegnes fra `book.flow`, uden
   `outline`: dispositionen er ikke et trin for brugeren, så rejsen viser den
   som en del af "Bogen bliver til" (besluttet 12. nov. 2026). Indtil
   interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
@@ -189,6 +211,21 @@ login / opret konto
   mål (`topicEnoughMinutes`: bogens minutter delt på emnerne). Et tryk løfter det fortalte op i et ark fra
   bunden. Arket kan kun læses og linker til emnet i "Dine svar", så svarene
   kun rettes ét sted. Et emne uden svar viser ingen bjælke.
+
+  **Runde 2 ("Fortæl mere").** Når et emne har svar, laver AI'en op til tre
+  opfølgende spørgsmål til det: to, der uddyber noget, der er fortalt, og ét
+  i en ny retning (`docs/BOOK_PIPELINE.md`, "Svarene"). Åbnes et emne med
+  svar, står en opfølgning som overskrift i stedet for hovedspørgsmålet, med
+  "Uddyb det, du fortalte" eller "Et nyt spor" over og uden ledetråde. "Et
+  andet spørgsmål" bladrer mellem opfølgningerne og til sidst
+  hovedspørgsmålet; intet gemmes. Et svar på en opfølgning gemmes med
+  spørgsmålet (`followUpId`). `?more=1` tager emnerne efter, hvor lidt der er
+  fortalt (`followUpOrder`), lagt når runden begynder, og starter på det
+  første emne, der har et spørgsmål klar. "Næste emne" går videre uden at
+  gemme. Slutskærmen har "Fortæl mere" som hovedknap, når bogen er under
+  mærket, og som tredje valg over det. Når bogen når mærket midt i runden,
+  vises slutskærmen én gang. Er spørgsmålene ikke klar, vises
+  hovedspørgsmålet, så intet venter på AI'en.
 
 ### Hvornår bogen oprettes
 
@@ -329,7 +366,7 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `POST /books` | Opretter bogen, når opsætningen er færdig, med bogtypen og emnerne klaret. Uden emner står bogen på emnetrinnet (ældre apps) |
 | `GET /books/templates/:type/topics` | Emnekataloget for en bogtype, før bogen findes. 404 når bogtypen ikke har et |
 | `GET /books/:id/setup` | Svarene fra de klarede trin |
-| `GET /books/:id/story` | Bogens emner med hovedspørgsmål, ledetråde, status og antal svar |
+| `GET /books/:id/story` | Bogens emner med hovedspørgsmål, ledetråde, status, antal svar og åbne opfølgende spørgsmål |
 | `GET /books/:id/topics` | Emnekataloget med valgte, foreslåede og besvarede emner |
 | `PUT /books/:id/topics` | Retter bogens emner, mens den er i interviewet |
 | `POST /books/:id/topics/:emne/question` | Bytter emnets hovedspørgsmål, før emnet har svar |
@@ -337,6 +374,8 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `GET`, `POST /books/:id/facts` | Bogens story bible, og start af udtrækket. Se `docs/BOOK_PIPELINE.md`, fase 2 |
 | `GET /books/:id/memories` | Minderne i Fortæl frit med taletid og minimum |
 | `GET`, `POST /books/:id/outline`, `POST …/choose` | Dispositionen og nyt forsøg. `choose` bruges kun af bøger fra før, der stadig venter på et valg. Se `docs/BOOK_PIPELINE.md`, fase 3 |
+| `GET /books/:id/audio` | Oplæsningen af hele bogen: stemmen og hvert kapitels status. 404 for en bog uden oplæsning |
+| `GET /books/:id/audio/:chapterId` | Et kapitels lyd til afspilleren: signeret url (en time), længde og ordenes tider. 404, før kapitlet har lyd |
 | `POST /books/:id/write` | Nyt forsøg, når skrivningen er fejlet. Skrivningen starter ellers af sig selv, når formen er valgt. Se `docs/BOOK_PIPELINE.md`, fase 4 |
 | `DELETE /books/:id` | Sletter bogen (kun skaberen). Se "Sletning af en bog" i `docs/DOMAIN.md` |
 
@@ -354,15 +393,19 @@ Regler for procenten:
 - Hvert synligt trin har en vægt, så procenten afspejler tid og arbejde for
   brugeren. Inde i et trin bevæger den sig, når noget kan måles (fx dækkede
   emner i interviewet).
-- Den går aldrig baglæns og bliver først 100, når bogen er lavet (smagsprøven, før købet).
+- Den går aldrig baglæns og bliver først 100, når bogen er købt, skrevet,
+  godkendt og læst op.
 
 Trinene, deres vægte og hvis tur det er står i `STAGES` i
 `packages/shared/src/flow.ts`, og `bookProgress` udregner procenten ud fra
 vægtene i bogens flow (`resolveFlow`). Opsætningen vejer 5 %. Når den er
 færdig, skifter `stage` til `interview` eller `memories`. Interviewet måles
-ikke endnu, så der er **5 % loftet**. Valget af stemme vejer 10 %. Smagsprøven
-vejer 0 %: bogen er 100 %, når den er lavet, men låst, til den er købt
-(besluttet 10. nov. 2026). Biblioteket viser den som "Låst". Minderne i Fortæl frit måles i
+ikke endnu, så der er **5 % loftet**. Smagsprøven, stemmevalget og købet
+vejer 10 % og står før skrivningen af resten (betalingsmuren efter kapitel
+1, besluttet 15. nov. 2026, `docs/DOMAIN.md`). Mens kapitel 1 skrives, er
+trinnet `sample` vores tur, og siden er storyflowet. Gennemlæsningen vejer
+10 % og oplæsningen (`voicing`, vores tur) 5 %, målt i kapitler med lyd.
+Minderne i Fortæl frit måles i
 fortalte minutter op til minimum (se **Fortæl frit**).
 
 ## Plan (udkast)
@@ -376,15 +419,16 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Interview | `interviewing` | 45 % | Din | `completeness` (andel dækkede emner) |
 | Fakta | `facts_review` | 5 % | Din | |
 | Disposition | `outline_review` | 5 % | Vores | |
-| Bogen bliver til | `writing` | 15 % | Vores | Kapitler skrevet |
-| Gennemlæsning | `text_review` | 15 % | Din | |
-| Smagsprøve, stemme og betaling | `awaiting_payment` | 10 % | Din | |
+| Smagsprøve, stemme og betaling (kapitel 1 skrives først) | `awaiting_payment` | 10 % | Vores, så din | |
+| Bogen bliver til (resten efter købet) | `writing` | 15 % | Vores | Kapitler skrevet |
+| Gennemlæsning | `text_review` | 10 % | Din | |
+| Oplæsning (hele bogen) | `voicing` | 5 % | Vores | Kapitler med lyd |
 | Klar | `ready` | = 100 % | | |
 
 - **Stemmen vælges på smagsprøven.** Trinnet `voice` er udgået (14. nov.
-  2026); `sample` (10 %, din tur) har overtaget dets vægt. Bogen er klar,
-  når den er betalt, og stemmen er valgt. Oplæsningen af hele bogen sker
-  efter betalingen og har intet trin endnu.
+  2026); `sample` (10 %, din tur) har overtaget dets vægt. Hele bogen
+  læses op i trinnet `voicing` efter godkendelsen, og bogen er klar, når
+  lyden er færdig. Afspilleren kommer senere.
 - **Mini-guide i stedet for smagsprøve.** Guiden er bygget (se **Forløb**).
   Smagsprøven fra `docs/DOMAIN.md` er ikke en del af flowet nu. Hvordan og om
   den kommer tilbage, er ikke afklaret.
@@ -530,4 +574,3 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
 
 - Skal bogtypen kunne skiftes, efter opsætningen er færdig?
 - Hvad sker der med en bog, hvis opsætning aldrig bliver færdig?
-- Hvor i flowet hører betaling hjemme, når smagsprøven ikke er der?

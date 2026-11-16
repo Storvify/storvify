@@ -5,7 +5,11 @@ import { TranscriptionProcessor } from './transcription.processor';
 
 @Module({
   imports: [
-    BullModule.registerQueue({ name: QUEUES.transcription }, { name: QUEUES.voiceSample }),
+    BullModule.registerQueue(
+      { name: QUEUES.transcription },
+      { name: QUEUES.voiceSample },
+      { name: QUEUES.followUps },
+    ),
   ],
   providers: [TranscriptionProcessor],
 })

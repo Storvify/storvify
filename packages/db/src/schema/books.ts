@@ -3,11 +3,13 @@ import {
   BookStatusSchema,
   LocaleSchema,
   ReadAloudSchema,
+  STOCK_VOICES,
   type BookRole,
   type BookStatus,
   type Locale,
   type ReadAloud,
   type SetupStep,
+  type StockVoice,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -41,6 +43,9 @@ export const books = pgTable(
     // Skabelonens version, bogen blev startet med. Bogen bliver på den, også
     // når en nyere kommer (docs/BOOK_FLOWS.md).
     templateVersion: integer().notNull().default(1),
+    // Sider oven i bogtypens fra en gave (gift_cards.extra_pages). Bogen
+    // skrives så meget længere, og der skal fortælles tilsvarende mere.
+    extraPages: integer().notNull().default(0),
     // Formen fastlægges med opsætningsflowet (#13).
     recipientInfo: jsonb(),
     status: text().$type<BookStatus>().notNull().default('draft'),
@@ -51,9 +56,12 @@ export const books = pgTable(
     language: text().$type<Locale>().notNull(),
     // Sættes når skrivningen starter, så bogen kan genskabes med samme prompts.
     promptVersion: text(),
-    // Brugerens valg efter gennemlæsningen: læses op med egen stemme eller kun
-    // tekst. Null, før der er valgt.
+    // Brugerens valg efter gennemlæsningen: læses op med egen stemme ('voice')
+    // eller en af Storvifys ('text'). Null, før der er valgt.
     readAloud: text().$type<ReadAloud>(),
+    // Ida eller Mads, når readAloud er 'text'. Null for egen stemme og for
+    // bøger fra før; oplæsningen bruger så Ida.
+    stockVoice: text().$type<StockVoice>(),
     // Sat af Stripe-webhooken, når bogen er købt. Null: kun smagsprøven.
     paidAt: timestamp({ withTimezone: true }),
     // Sat når skaberen sletter bogen. Bogen skjules for alle med adgang, og
@@ -69,6 +77,8 @@ export const books = pgTable(
     // Kolonnen er udfaset og skrives ikke længere, så den kender kun det første trin.
     check('books_setup_step_check', oneOf('setup_step', ['type'])),
     check('books_read_aloud_check', oneOf('read_aloud', ReadAloudSchema.options)),
+    check('books_stock_voice_check', oneOf('stock_voice', STOCK_VOICES)),
+    check('books_extra_pages_check', sql`${t.extraPages} >= 0`),
     // book_access skrives som rå SQL, fordi tabellen refererer books, og en
     // reference tilbage giver en cirkulær type.
     pgPolicy('books_select_with_access', {

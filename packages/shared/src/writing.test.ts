@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkChapter } from './writing';
+import { checkChapter, usableRevisions } from './writing';
 
 const base = {
   targetWords: 20,
@@ -30,5 +30,20 @@ describe('kodetjek af et kapitel', () => {
 
   it('fanger forbudte tegn og forkert længde', () => {
     expect(kinds('Det regnede — igen.')).toEqual(['length', 'banned']);
+  });
+});
+
+// Helhedslæsningen svarede med tom tekst for at slette en gentagelse, og de
+// tomme afsnit blev gemt i bogen (eval 15. nov. 2026).
+describe('rettelser af afsnit', () => {
+  it('en rettelse uden tekst tæller ikke, så afsnittet ikke bliver tømt', () => {
+    const revised = [
+      { id: 'c1p1', text: 'Jeg kom i lære i 1964.' },
+      { id: 'c1p2', text: '' },
+      { id: 'c1p3', text: '  \n' },
+      { id: 'c9p9', text: 'Et afsnit, der ikke må rettes.' },
+    ];
+    const used = usableRevisions(revised, new Set(['c1p1', 'c1p2', 'c1p3']));
+    expect(used.map((r) => r.id)).toEqual(['c1p1']);
   });
 });

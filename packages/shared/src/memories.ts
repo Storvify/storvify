@@ -17,11 +17,11 @@ export const MINUTES_PER_PAGE = 4.5;
  * Så meget skal der fortælles til en hel bog af den type: sidetallet, bogen
  * skrives til (bookPages), gange MINUTES_PER_PAGE.
  */
-export function bookMinutes(templateId: string): number {
-  return bookPages(templateId) * MINUTES_PER_PAGE;
+export function bookMinutes(templateId: string, extraPages = 0): number {
+  return bookPages(templateId, extraPages) * MINUTES_PER_PAGE;
 }
 
-/** Så meget skal der fortælles i Fortæl frit, før der er nok til bogen. */
+/** Så meget skal der fortælles i Fortæl frit, før der er nok til en bog uden ekstra sider. */
 export const FREE_TALK_MINIMUM_MINUTES = bookMinutes('free');
 
 /**
@@ -29,8 +29,8 @@ export const FREE_TALK_MINIMUM_MINUTES = bookMinutes('free');
  * til bogen: bogens minutter delt ligeligt på emnerne. Få emner kræver mere
  * under hvert, mange emner mindre. Vejledende for det enkelte emne.
  */
-export function topicEnoughMinutes(templateId: string, topicCount: number): number {
-  return bookMinutes(templateId) / Math.max(1, topicCount);
+export function topicEnoughMinutes(templateId: string, topicCount: number, extraPages = 0): number {
+  return bookMinutes(templateId, extraPages) / Math.max(1, topicCount);
 }
 
 /** Tale er ca. 130 ord i minuttet. */
@@ -67,9 +67,9 @@ export const BOOK_ENOUGH_SHARE = 0.7;
  * bog. Hvert emne tæller højst op til topicEnoughMinutes, så ét langt emne
  * ikke dækker over, at de andre mangler.
  */
-export function bookFill(templateId: string, topicMinutes: number[]): number {
+export function bookFill(templateId: string, topicMinutes: number[], extraPages = 0): number {
   if (topicMinutes.length === 0) return 0;
-  const goal = topicEnoughMinutes(templateId, topicMinutes.length);
+  const goal = topicEnoughMinutes(templateId, topicMinutes.length, extraPages);
   const told = topicMinutes.reduce((sum, m) => sum + Math.min(m, goal), 0);
   return told / (topicMinutes.length * goal);
 }
@@ -81,11 +81,12 @@ export function bookFill(templateId: string, topicMinutes: number[]): number {
 export function enoughForBook(
   templateId: string,
   topics: { told: boolean; minutes: number }[],
+  extraPages = 0,
 ): boolean {
   return (
     topics.length > 0 &&
     topics.every((topic) => topic.told) &&
-    bookFill(templateId, topics.map((topic) => topic.minutes)) >= BOOK_ENOUGH_SHARE
+    bookFill(templateId, topics.map((topic) => topic.minutes), extraPages) >= BOOK_ENOUGH_SHARE
   );
 }
 

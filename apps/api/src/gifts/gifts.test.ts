@@ -84,6 +84,14 @@ describe('gavebeviser', () => {
     expect(await newBookPaid(RECIPIENT)).toBe(false);
   });
 
+  it('gavens ekstra sider gør modtagerens bog længere', async () => {
+    const code = await gift();
+    await db.update(giftCards).set({ extraPages: 10 }).where(eq(giftCards.code, code));
+    await gifts.redeem(RECIPIENT, code);
+    const book = await booksService.create(RECIPIENT, { templateId: 'one-chapter' });
+    expect(book.extraPages).toBe(10);
+  });
+
   it('en gave kan kun indløses af én konto', async () => {
     const code = await gift();
     await gifts.redeem(RECIPIENT, code);

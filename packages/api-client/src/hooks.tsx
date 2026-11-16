@@ -21,6 +21,7 @@ import type {
   SaveVoiceConsent,
   SaveVoiceSample,
   SampleVoice,
+  StockVoice,
   UpdateAnswer,
   UpdateDisplay,
   UpdateFact,
@@ -202,7 +203,10 @@ export function useBook(id: string) {
     // Mens kapitlerne skrives, følger siden med uden en genindlæsning.
     refetchInterval: (query) => {
       const book = query.state.data;
-      return book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total
+      // Kapitel 1 til smagsprøven skrives også (betalingsmuren).
+      const writingSample = book?.progress.stage === 'sample' && book.progress.actor === 'storvify';
+      return writingSample ||
+        (book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total)
         ? 5000
         : false;
     },
@@ -427,7 +431,7 @@ export function useChooseTextOnly(id: string) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api.books.chooseTextOnly(id),
+    mutationFn: (voice: StockVoice) => api.books.chooseTextOnly(id, voice),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.books.voice(id), data);
       return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
@@ -886,5 +890,31 @@ export function useUpdateThread() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateAdminThread }) => api.admin.support.updateThread(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
+// Bogens oplæsning. Mens kapitler læses op, spørges der igen hvert 5. sekund.
+// Uden oplæsning (fejl fra api'en) spørges der ikke igen.
+export function useBookAudio(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.audio(id),
+    queryFn: () => api.books.audio(id),
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.chapters.some((chapter) => chapter.status === 'queued') ? 5000 : false,
+  });
+}
+
+// Et kapitels lyd. Den signerede url udløber, så den hentes igen, når
+// afspilleren beder om det (refetch), ikke af sig selv.
+export function useChapterTrack(id: string, chapterId: string | null) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.books.chapterTrack(id, chapterId ?? ''),
+    queryFn: () => api.books.chapterTrack(id, chapterId!),
+    enabled: chapterId !== null,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }

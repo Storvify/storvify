@@ -41,6 +41,18 @@ export function teaserText(
   return space > 0 ? `${head.slice(0, space)} …` : head;
 }
 
+/** Kapitlets tekst efter teaseren (teaserText), uden mellemrum i starten. */
+export function textAfterTeaser(paragraphs: readonly { text: string }[]): string {
+  const full = paragraphs
+    .map((paragraph) => paragraph.text.trim())
+    .filter(Boolean)
+    .join('\n\n');
+  const teaser = teaserText(paragraphs);
+  // En teaser skåret midt i et ord ender på " …", så resten tager hele ordet med.
+  const from = teaser.endsWith(' …') ? teaser.length - 2 : teaser.length;
+  return full.slice(from).replace(/^\s+/, '');
+}
+
 /** Et ord i teaseren: tegnene from-to i teksten og hvornår det siges (sekunder). */
 export const SampleWordSchema = z.object({
   from: z.number().int().min(0),
@@ -79,7 +91,10 @@ export const BookSampleSchema = z.object({
   tracks: z.array(SampleTrackSchema),
   // Hele prisen for bogen: grundprisen plus det, bogens længde koster ekstra.
   price: BookPriceSchema,
-  // Bogens sidetal, som den er skrevet. Default, så en ny app tåler en ældre api.
+  // Resten af kapitel 1 efter teaseren, så hele kapitlet kan læses før købet.
+  // Default, så en ny app tåler en ældre api.
+  rest: z.string().default(''),
+  // Bogens sidetal efter bogtypen: det, kunden køber. Default som ovenfor.
   pages: z.number().int().min(0).default(0),
   paid: z.boolean(),
 });

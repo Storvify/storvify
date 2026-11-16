@@ -135,10 +135,10 @@ export class ChapterRequestProcessor extends WorkerHost {
 
     // 5a på hele kapitlet med ønsket som et svar, så navne og årstal fra
     // ønsket kendes. Kun fund på det ændrede og længden gemmes.
-    const wishSource = { id: requestId, label: 'Ønske', topic: null, content: wish };
+    const wishSource = { id: requestId, label: 'Ønske', topic: null, question: null, content: wish };
     const words =
       brief.chapters[chapter.index]?.words ??
-      Math.round(writingWords(template) / proposal.chapters.length);
+      Math.round(writingWords(template, book.extraPages) / proposal.chapters.length);
     const codeIssues = chapterCodeCheck({
       narrator: book.narrator,
       chapter: outlineChapter,

@@ -1,6 +1,8 @@
 import { useGiveVoiceConsent } from '@storvify/api-client';
 import { VOICE_CONSENT_VERSION } from '@storvify/shared';
 import { useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
+import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
 import { FormError } from '../ui/form-error';
 import { CheckIcon } from '../icons';
@@ -40,6 +42,7 @@ export function VoiceConsentDialog({
 }) {
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const drag = useDragToClose(() => dialogRef.current?.close());
   const consent = useGiveVoiceConsent(bookId);
 
   useEffect(() => {
@@ -61,7 +64,11 @@ export function VoiceConsentDialog({
       aria-labelledby="voice-consent-title"
       onClose={() => open && finish()}
     >
-      <div className="modal-box flex max-h-[90dvh] flex-col gap-0 bg-base-100 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:p-8">
+      <motion.div {...drag.sheet} className="modal-box flex max-h-[90dvh] flex-col gap-0 bg-base-100 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:p-8">
+        {/* Træk ned i håndtaget for at lukke (mobil). */}
+        <div {...drag.handle} className="-mx-6 -mt-6 flex justify-center pb-5 pt-4 sm:hidden">
+          <SheetHandle />
+        </div>
         <h2 id="voice-consent-title" className="sv-display text-[28px] leading-tight">
           {t('voiceConsent.title')}
         </h2>
@@ -104,7 +111,7 @@ export function VoiceConsentDialog({
             {t('voiceConsent.yes')}
           </button>
         </div>
-      </div>
+      </motion.div>
     </dialog>
   );
 }

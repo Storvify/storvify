@@ -10,10 +10,12 @@ import {
 } from '@storvify/db';
 import {
   AUDIO_BUCKET,
+  FOLLOW_UP_JOB,
   QUEUES,
   TranscribeAnswerJobSchema,
   VOICE_SAMPLE_JOB,
   voiceSampleJobId,
+  type FollowUpJob,
   type VoiceSampleJob,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
@@ -40,6 +42,7 @@ export class TranscriptionProcessor extends WorkerHost {
   constructor(
     @Inject(DB) private readonly db: Db,
     @InjectQueue(QUEUES.voiceSample) private readonly voiceSample: Queue<VoiceSampleJob>,
+    @InjectQueue(QUEUES.followUps) private readonly followUps: Queue<FollowUpJob>,
   ) {
     super();
   }
@@ -49,6 +52,7 @@ export class TranscriptionProcessor extends WorkerHost {
     const [message] = await this.db
       .select({
         content: interviewMessages.content,
+        topicKey: interviewMessages.topicKey,
         audioPath: interviewMessages.audioPath,
         audioDurationMs: interviewMessages.audioDurationMs,
         audioDeletedAt: interviewMessages.audioDeletedAt,
@@ -91,6 +95,16 @@ export class TranscriptionProcessor extends WorkerHost {
       cost: scribeCost(message.audioDurationMs),
     });
     this.logger.log(`Transcribed answer ${messageId}`);
+
+    // Emnet har fået ny tekst: nye opfølgende spørgsmål. Et minde har intet
+    // emne, og en tavs optagelse giver intet at spørge til.
+    if (message.topicKey && text.trim() !== '') {
+      await this.followUps.add(
+        'write',
+        { bookId: message.bookId, topicKey: message.topicKey },
+        FOLLOW_UP_JOB,
+      );
+    }
 
     const [owner] = await this.db
       .select({ samplePath: voices.samplePath })

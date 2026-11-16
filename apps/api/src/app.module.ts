@@ -2,6 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ENV } from 'varlock/env';
 import { AssetsModule } from './assets/assets.module';
+import { BookAudioModule } from './book-audio/book-audio.module';
 import { BooksModule } from './books/books.module';
 import { ChaptersModule } from './chapters/chapters.module';
 import { DbModule } from './db/db.module';
@@ -28,6 +29,7 @@ import { VoiceModule } from './voice/voice.module';
     DbModule,
     HealthModule,
     BooksModule,
+    BookAudioModule,
     ChaptersModule,
     GiftsModule,
     InterviewModule,

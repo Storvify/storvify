@@ -23,8 +23,9 @@ sandheden for typerne. Ret begge steder i samme ændring.
 ## Regler
 
 - **Stripe-webhooks er eneste sandhed for betaling**, aldrig frontend.
-- **Før betaling:** kun smagsprøven. Resten af interviewet, story bible,
-  disposition og øvrige kapitler kommer efter betaling.
+- **Før betaling:** interviewet, story bible, disposition og kapitel 1. De
+  øvrige kapitler, gennemlæsningen og ønskerne kommer efter betaling (se
+  "Smagsprøve og betaling").
 - **AI må kun skrive ud fra den godkendte story bible.** Ingen opdigtede fakta
   om rigtige personer.
 - **Tekst låses før lyd.** Lyd er dyr og langsom og må ikke genereres om ved
@@ -81,11 +82,26 @@ halvdelen. Udregning i `docs/BOOK_PIPELINE.md`.
 
 ## Smagsprøve og betaling
 
-Besluttet 10. nov. 2026, og det gælder, indtil smagsprøven ovenfor bygges:
-betalingsmuren står efter gennemlæsningen, når hele bogen er skrevet og
-godkendt. Det betyder, at en bruger, der ikke køber, har kostet en hel bog i
-AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
-1, er stadig målet.
+Besluttet 15. nov. 2026 og bygget samme dag: betalingsmuren står efter
+kapitel 1. Før stod den efter gennemlæsningen (10. nov.), og en bruger, der
+ikke købte, havde kostet en hel bog i AI. Interviewet er stadig helt før
+købet, så kapitel 1 skrives med hele story bible og dispositionen og har
+samme kvalitet som i den færdige bog. Smagsprøven ovenfor med én
+interviewblok er ikke bygget.
+
+- **Kapitel 1 skrives før købet, resten efter.** Workeren stopper efter
+  kapitel 1, når bogen ikke er betalt (`writing.processor.ts`), og
+  `book_writings.status` står på `writing`, til webhooken starter resten
+  (`BooksService.continueWriting`). Før købet giver api'en kun kapitel 1
+  (`GET /books/:id/chapters`), og ønsker og godkendelse afvises.
+- **Det, kunden ser, er det, de får.** Kapitel 1 er låst i helhedslæsningen
+  (`book-read` v2): AI'en retter de andre kapitler i stedet, og koden smider
+  rettelser til kapitel 1 væk. Kun brugerens egne ønsker i gennemlæsningen
+  efter købet kan ændre det. Oplæsningen af hele bogen (#19) skal bruge samme
+  stemmeprøve og indstillinger som teaseren.
+- **Hele kapitel 1 kan læses** på smagsprøven (`BookSample.rest`), og
+  sidetallet i købsboksen følger bogtypen (`bookPages`), fordi resten ikke
+  er skrevet endnu.
 
 - **Brugeren hører begyndelsen af kapitel 1**, ca. 35 sekunder
   (`teaserText`, `TEASER_MAX_CHARS`), med egen stemme, hvis de har indtalt en
@@ -93,7 +109,8 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
   stemme laves én gang pr. bog og gemmes.
 - **Stemmen vælges i købsboksen** (bygget 14. nov. 2026): Ida, Mads eller
   "Din stemme". Valget kan skiftes frit og gemmes først ved købet
-  (`books.read_aloud`: `voice` for egen stemme, `text` for Ida eller Mads).
+  (`books.read_aloud`: `voice` for egen stemme, `text` for Ida eller Mads;
+  hvilken af dem står i `books.stock_voice`, og uden den bruges Ida).
   Egen stemme kræver samtykke 2 og en stemmeprøve, som gøres klar i boksen.
 - **Betaling med Stripe Checkout.** Prisen er én Stripe-pris
   (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Webhooken
@@ -102,12 +119,17 @@ AI (op til loftet på $15). Smagsprøven ovenfor, hvor muren står efter kapitel
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
   gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
   `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.
-- **Betalt er bogen klar** (trinnet `ready`). Oplæsningen af hele bogen
-  kommer bagefter (#19).
+- **Efter købet** skrives resten (trinnet `writing`), og brugeren læser
+  bogen og godkender den (`review`). Godkendelsen låser teksten, og så læses
+  hele bogen op med den valgte stemme (`voicing`, vores tur). Bogen er klar
+  (`ready`), når alle kapitler har lyd. Mailen kommer, når bogen er skrevet.
+  Hele bogen klones først nu; teaseren før købet er uændret. Oplæsningen
+  starter kun, når bogen er betalt, har en stemme, og teksten er låst. En bog
+  købt før lydbøgerne (ingen rækker i `chapter_audio`) er klar uden lydbog.
 - **Gavemodtagere springer muren over:** en indløst gave gør modtagerens
-  næste nye bog betalt (se "Gavekort").
-- **Ikke bygget:** gennemlæsningen viser stadig hele teksten før betaling, så
-  "Læs hele bogen" er allerede set; PDF, download og deling findes ikke endnu.
+  næste nye bog betalt (se "Gavekort"). Den skrives færdig uden pause, men
+  stemmen vælges stadig på smagsprøven, så snart kapitel 1 er skrevet.
+- **Ikke bygget:** PDF, download og deling.
 
 ## Sider og pris
 
@@ -139,8 +161,10 @@ Besluttet 14. nov. 2026. Bygget samme dag, undtagen det under "Åbent".
 
 Åbent:
 
-- Brugeren kan ikke selv vælge længden endnu, som prissiden lover ("Du
-  vælger selv, hvor lang bogen skal være"). Kun bogtypen afgør den.
+- En bruger, der køber sin egen bog, kan ikke vælge længden; det skal være
+  en anden model (besluttet 15. nov. 2026). Prissiden på landingen lover
+  stadig "Du vælger selv, hvor lang bogen skal være". Ekstra sider kan kun
+  gives med et gavekort (se "Gavekort").
 - Et gavekort koster grundprisen og gør modtagerens næste bog betalt, også en
   Livshistorie. Skal modtageren betale forskellen?
 
@@ -277,6 +301,15 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   betaler med Stripe Checkout til samme pris som en bog og lander på
   kvitteringen `/gifts/{id}?paid=1`. Webhooken sætter `gift_cards.paid_at`;
   kun den markerer et gavebevis betalt. Stripe sender kvitteringen.
+- **Ekstra sider** (bygget 15. nov. 2026): køberen kan give +5 og +10
+  sider med i trin 4, hver for sig eller begge, så op til +15
+  (`GIFT_EXTRA_PAGES`). De koster som "Sider og pris" (29 kr., 49 kr., begge
+  78 kr.) og er en linje mere i Stripe Checkout.
+  `gift_cards.extra_pages` kopieres til `books.extra_pages`, når gaven gør
+  modtagerens bog betalt. Bogen skrives så meget længere (`bookPages` og
+  `writingWords` med ekstra sider), og der skal fortælles tilsvarende mere
+  (`bookMinutes`, `topicEnoughMinutes` og minimummet i Fortæl frit). Siderne
+  lægges oven i bogtypens, så en Livshistorie med +15 bliver 35 sider.
 - **Levering** (`gift_cards.delivery`): `email` eller `print`.
   - `email`: workeren mailer gavekortet (HTML og tekst) til modtageren, når
     datoen (højst et år frem) og klokkeslættet (`deliver_time`, standard

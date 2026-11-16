@@ -16,6 +16,8 @@ export const queryKeys = {
     chapters: (id: string) => ['books', id, 'chapters'] as const,
     voice: (id: string) => ['books', id, 'voice'] as const,
     sample: (id: string) => ['books', id, 'sample'] as const,
+    audio: (id: string) => ['books', id, 'audio'] as const,
+    chapterTrack: (id: string, chapterId: string) => ['books', id, 'audio', chapterId] as const,
     answers: (id: string, locale: string) => ['books', id, 'answers', locale] as const,
   },
   // Uden for 'books', så en ny bog ikke henter kataloget igen.

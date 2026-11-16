@@ -7,6 +7,7 @@ export * from './interview';
 export * from './support';
 export * from './facts';
 export * from './gaps';
+export * from './follow-ups';
 export * from './outline';
 export * from './chapters';
 export * from './voices';

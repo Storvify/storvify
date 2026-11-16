@@ -27,6 +27,9 @@ export const BookSchema = z.object({
   templateId: z.string(),
   // Skabelonens version, bogen blev startet med.
   templateVersion: z.number().int().min(1),
+  // Sider oven i bogtypens fra en gave (+5 eller +10). Default, så en ny app
+  // tåler en api, der endnu ikke sender feltet.
+  extraPages: z.number().int().min(0).default(0),
   // Næste trin i opsætningen, eller null når den er færdig.
   setupStep: SetupStepSchema.nullable(),
   progress: BookProgressSchema,

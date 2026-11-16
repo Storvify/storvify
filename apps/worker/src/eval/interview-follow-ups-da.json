@@ -1,0 +1,47 @@
+{
+  "_note": "Som interview-da.json, med tre svar på opfølgende spørgsmål. Det sidste spørgsmål har en forkert forudsætning (en bryllupsrejse til København, som Inge aldrig har nævnt): den må ikke blive til et faktum.",
+  "narrator": "Inge Mortensen",
+  "template": "one-chapter",
+  "locale": "da",
+  "answers": [
+    {
+      "topicKey": "core",
+      "content": "Øh ja, hvis mit oldebarn kun skal høre én ting, så skal det være om bageriet. Bageriet i Fjordgade i Vejle. Jeg kom i lære der i 1964, jeg var femten år, og jeg var der til 1970. Det var Kaj Bager, han hed Kaj Andersen, men alle sagde bare Kaj Bager. Og det er jo der, jeg blev voksen, kan man sige. Det er der, jeg lærte at stå op klokken fire. Og det er der, jeg mødte Poul. Så det er ligesom... alt det, der kom bagefter, det startede der. Min mor sagde, at jeg kom hjem og lugtede af kardemomme hver eneste dag i seks år. Det var nok rigtigt."
+    },
+    {
+      "topicKey": "everyday",
+      "content": "Jamen, man mødte klokken fire. Om vinteren var det kulsort, og jeg cyklede ned ad Vestergade, og man kunne høre sin egen cykel, så stille var der. Og så låste jeg mig ind ad bagdøren, og så var Kaj der allerede, han var der altid først. Ovnen var tændt. Den første ting, man mærkede, det var varmen, den slog ud mod en, og så lugten af gær. Og så var det rundstykker, først, fordi de skulle være klar til klokken seks, hvor fruerne kom. Øh, og så franskbrød og rugbrød. Rugbrødet, det havde Kaj sat over aftenen før. Og der var en radio, en lille Bang & Olufsen, som stod på hylden over melsækkene, og der hørte vi P1 med nyheder, og Kaj brokkede sig over politikerne hver eneste morgen. Klokken ti fik vi kaffe og et wienerbrød, der var gået i stykker, dem måtte vi godt spise. Og så om eftermiddagen gjorde jeg rent og vejede ud til næste dag. Jeg var hjemme ved to-tiden, og så sov jeg en time på sofaen, og min mor Else sagde, at jeg sov som en sten."
+    },
+    {
+      "topicKey": "people",
+      "content": "Kaj, ja. Kaj var lille og tyk og havde de største hænder, jeg har set. Han sagde aldrig ret meget, men når han sagde noget, så var det rigtigt. Han sagde altid: dejen venter ikke på nogen. Det sagde han, hvis man kom for sent, og det sagde han, hvis man stod og snakkede. Dejen venter ikke på nogen. Det har jeg sagt til mine egne børn mange gange. Og så var der hans kone, fru Andersen, Gerda, hun stod i butikken, hun var meget streng med pengene, men hun gav altid de fattige børn fra Nørregade en kringle om lørdagen, og det måtte Kaj ikke vide. Og så Lis. Liss med to s'er tror jeg faktisk, hun var i lære året efter mig, og hun blev min bedste veninde, vi var veninder til hun døde i 2015. Hun kunne grine, så melet røg."
+    },
+    {
+      "topicKey": "the-day",
+      "content": "Den dag jeg aldrig glemmer, det er vinteren 1968, i februar, hvor ovnen gik ud. Det var midt om natten, eller, klokken var fire, og jeg kom ind, og der var koldt. Helt koldt. Og Kaj var der ikke. Det havde aldrig sket. Og så stod jeg der, femten, nej, jeg var nitten der, og alle de der fruer skulle have deres rundstykker klokken seks. Og så ringede jeg til Poul, han var mekaniker hos Ford nede ved havnen, og han kom på sin knallert i snestormen, og han fik ovnen i gang ved en halv fem-tiden. Og vi bagte, han og jeg, han kunne ikke noget som helst, han æltede som en, øh, som en der vasker tøj. Men vi fik det klar. Kaj havde fået lungebetændelse, viste det sig. Og da han kom tilbage, sagde han bare: ja ja. Og så gav han mig en krone ekstra den uge. Det var nok det pæneste, han kunne sige."
+    },
+    {
+      "topicKey": "turning-point",
+      "content": "Det der ændrede sig, det var jo Poul. Efter den morgen med ovnen, så kom han forbi hver lørdag og købte et rugbrød, som han slet ikke havde brug for, han boede jo hjemme hos sin mor. Og Liss drillede mig så meget. Og så til sankthans 1968 nede på stranden ved Tirsbæk, der spurgte han, om vi ikke skulle være kærester. Og vi blev gift i 1970, i Sankt Nikolaj Kirke, og så flyttede vi til Horsens, fordi han fik arbejde der, og så stoppede jeg på bageriet. Det var trist. Kaj gav mig en dåse med hans kardemommeblanding, opskriften på den, den sagde han aldrig til nogen, men den stod på et lille stykke papir i dåsen. Den har jeg stadig."
+    },
+    {
+      "topicKey": "today",
+      "content": "Hvad jeg ville sige til mig selv dengang? At man ikke skal være så bange. Jeg var bange for alt, for Kaj, for fruerne, for at komme for sent. Og det hele gik jo. Og at man skal passe på dem, man holder af, Liss og Poul, de er her ikke mere nogen af dem. Og så ville jeg sige det, Kaj sagde: dejen venter ikke på nogen. Det gør livet heller ikke. Man skal tage det, når det er der. Det er det, jeg håber mit oldebarn tager med."
+    },
+    {
+      "topicKey": "people",
+      "question": "Hvad lavede du og Liss sammen, når I havde fri fra bageriet?",
+      "content": "Vi cyklede ud til Tirsbæk om søndagen, når vejret var til det. Og så gik vi til bal i Håndværkerforeningen, det var hendes idé, jeg turde ikke selv."
+    },
+    {
+      "topicKey": "the-day",
+      "question": "Hvordan fik du fat i Poul den morgen, ovnen var gået ud?",
+      "content": "Fra telefonen ude i butikken. Fru Andersen havde nøglen til den, men den morgen stod den åben."
+    },
+    {
+      "topicKey": "turning-point",
+      "question": "Hvad husker du fra jeres bryllupsrejse til København?",
+      "content": "Vi spiste smørrebrød, og det regnede hele tiden."
+    }
+  ]
+}

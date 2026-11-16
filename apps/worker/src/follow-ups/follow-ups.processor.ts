@@ -1,0 +1,75 @@
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Inject, Logger } from '@nestjs/common';
+import { storyBibles, topicFollowUps, type Db } from '@storvify/db';
+import { FollowUpJobSchema, QUEUES } from '@storvify/shared';
+import type { Job } from 'bullmq';
+import { and, eq } from 'drizzle-orm';
+import { loadAnswers, loadBook } from '../ai/book-context';
+import { bookAiHooks } from '../ai/budget';
+import { followUpQuestions } from '../ai/steps';
+import { DB } from '../db/db.module';
+
+/**
+ * Skriver opfølgende spørgsmål til ét emne, når der er fortalt mere under det
+ * (docs/BOOK_PIPELINE.md, "Svarene"). Selve trinnet er followUpQuestions i
+ * ai/steps.ts; her hentes og gemmes. Spørgsmålene er et tilbud: fejler jobbet,
+ * viser interviewet emnets hovedspørgsmål, og næste svar lægger et nyt job.
+ */
+@Processor(QUEUES.followUps)
+export class FollowUpsProcessor extends WorkerHost {
+  private readonly logger = new Logger(FollowUpsProcessor.name);
+
+  constructor(@Inject(DB) private readonly db: Db) {
+    super();
+  }
+
+  async process(job: Job): Promise<void> {
+    const { bookId, topicKey } = FollowUpJobSchema.parse(job.data);
+    const book = await loadBook(this.db, bookId);
+    // Bogen er væk, emnet er valgt fra, eller bogen har ingen emner (Fortæl frit).
+    const topic = book?.topics.find((item) => item.key === topicKey);
+    if (!book || !topic) return;
+    // Fakta er startet, så interviewet er slut.
+    const [bible] = await this.db
+      .select({ bookId: storyBibles.bookId })
+      .from(storyBibles)
+      .where(eq(storyBibles.bookId, bookId));
+    if (bible) return;
+
+    const answers = await loadAnswers(this.db, book, bookId);
+    if (!answers.some((a) => a.topic === topic.title && a.content.trim() !== '')) return;
+
+    const about = and(eq(topicFollowUps.bookId, bookId), eq(topicFollowUps.topicKey, topicKey));
+    const asked = await this.db
+      .select({ text: topicFollowUps.text })
+      .from(topicFollowUps)
+      .where(about);
+    const { questions, promptVersion } = await followUpQuestions(bookAiHooks(this.db, bookId), {
+      locale: book.language,
+      narrator: book.narrator,
+      topic: topic.title,
+      otherTopics: book.topics.filter((item) => item.key !== topicKey).map((item) => item.title),
+      answers,
+      asked: asked.map((question) => question.text),
+    });
+    if (questions.length === 0) return;
+
+    // De nye afløser de åbne i ét hug, så emnet aldrig står med to sæt.
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(topicFollowUps)
+        .set({ status: 'replaced' })
+        .where(and(about, eq(topicFollowUps.status, 'open')));
+      await tx.insert(topicFollowUps).values(
+        questions.map((question) => ({
+          bookId,
+          topicKey,
+          kind: question.kind,
+          text: question.text,
+          promptVersion,
+        })),
+      );
+    });
+    this.logger.log(`Wrote ${questions.length} follow-up questions for book ${bookId}`);
+  }
+}

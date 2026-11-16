@@ -28,6 +28,10 @@ import {
   BookTopicsSchema,
   BookVoiceSchema,
   BookSampleSchema,
+  BookAudioSchema,
+  ChapterTrackSchema,
+  type BookAudio,
+  type ChapterTrack,
   GiftPreviewSchema,
   PublicGiftSchema,
   GiftsSchema,
@@ -59,6 +63,7 @@ import {
   type BookTopics,
   type UpdateTopics,
   type BookVoice,
+  type StockVoice,
   type BookSample,
   type CreateGift,
   type GiftPreview,
@@ -315,12 +320,19 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       voice: (id: string): Promise<BookVoice> => request(BookVoiceSchema, `/books/${id}/voice`),
       sample: (id: string): Promise<BookSample> => request(BookSampleSchema, `/books/${id}/sample`),
+      // Oplæsningen af hele bogen og et kapitels lyd (docs/superpowers/plans/2026-11-15-bogafspiller.md, fase 0).
+      audio: (id: string): Promise<BookAudio> => request(BookAudioSchema, `/books/${id}/audio`),
+      chapterTrack: (id: string, chapterId: string): Promise<ChapterTrack> =>
+        request(ChapterTrackSchema, `/books/${id}/audio/${chapterId}`),
       requestSampleVoice: (id: string, voice: SampleVoice): Promise<BookSample> =>
         request(BookSampleSchema, `/books/${id}/sample/voices/${voice}`, { method: 'POST' }),
       checkout: (id: string): Promise<Checkout> =>
         request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST' }),
-      chooseTextOnly: (id: string): Promise<BookVoice> =>
-        request(BookVoiceSchema, `/books/${id}/voice/text`, { method: 'POST' }),
+      chooseTextOnly: (id: string, voice: StockVoice): Promise<BookVoice> =>
+        request(BookVoiceSchema, `/books/${id}/voice/text`, {
+          method: 'POST',
+          body: JSON.stringify({ voice }),
+        }),
       giveVoiceConsent: (id: string, input: SaveVoiceConsent): Promise<BookVoice> =>
         request(BookVoiceSchema, `/books/${id}/voice/consent`, {
           method: 'POST',
@@ -366,6 +378,7 @@ export function createApiClient(options: ApiClientOptions) {
           // Et minde i Fortæl frit har intet emne.
           `/books/${id}/interview/answers/audio?${new URLSearchParams({
             ...(input.topicKey ? { topicKey: input.topicKey } : {}),
+            ...(input.followUpId ? { followUpId: input.followUpId } : {}),
             durationMs: String(input.durationMs),
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },

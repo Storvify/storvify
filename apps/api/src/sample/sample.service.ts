@@ -6,10 +6,10 @@ import {
   bookExtraPrice,
   bookPages,
   BASE_PAGES,
-  pageCount,
   QUEUES,
   STOCK_VOICES,
   teaserText,
+  textAfterTeaser,
   type BookSample,
   type Checkout,
   type SampleVoice,
@@ -17,14 +17,12 @@ import {
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { ENV } from 'varlock/env';
+import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
-
-// Signerede lyd-URL'er holder en time; siden henter nye, når den åbnes igen.
-const SIGNED_URL_SECONDS = 60 * 60;
 
 /**
  * Smagsprøven og købet (docs/DOMAIN.md, "Smagsprøve og betaling"): brugeren
@@ -46,12 +44,14 @@ export class SampleService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.audio) private readonly queue: Queue<TeaserAudioJob>,
+    private readonly bookAudio: BookAudioService,
   ) {}
 
-  // Smagsprøven findes, når teksten er låst, og bliver ved efter købet.
+  // Smagsprøven findes, når kapitel 1 er skrevet (get tjekker det), og bliver
+  // ved efter købet, mens resten skrives og læses.
   private async sampleBook(userId: string, bookId: string) {
     const book = await this.books.get(userId, bookId);
-    if (book.progress.stage !== 'sample' && book.progress.stage !== 'ready') {
+    if (!['sample', 'writing', 'review', 'voicing', 'ready'].includes(book.progress.stage)) {
       throw new ConflictException('The book has no sample yet');
     }
     const [row] = await this.db
@@ -70,16 +70,10 @@ export class SampleService {
 
   async get(userId: string, bookId: string): Promise<BookSample> {
     const { book, readAloud, paid, choices } = await this.sampleBook(userId, bookId);
-    const chapters = await this.db
-      .select({
-        title: bookChapters.title,
-        content: bookChapters.content,
-        wordCount: bookChapters.wordCount,
-      })
+    const [chapter] = await this.db
+      .select({ title: bookChapters.title, content: bookChapters.content })
       .from(bookChapters)
-      .where(eq(bookChapters.bookId, bookId))
-      .orderBy(asc(bookChapters.index));
-    const [chapter] = chapters;
+      .where(and(eq(bookChapters.bookId, bookId), eq(bookChapters.index, 0)));
     if (!chapter) throw new ConflictException('The book has no chapters');
 
     const rows = await this.db
@@ -108,12 +102,13 @@ export class SampleService {
     return {
       chapterTitle: chapter.title,
       text: teaserText(chapter.content),
+      rest: textAfterTeaser(chapter.content),
       readAloud,
       voices: choices,
       tracks,
       price: await this.bookPrice(book.templateId),
-      // Talt pr. kapitel, som i gennemlæsningen.
-      pages: chapters.reduce((sum, c) => sum + pageCount(c.wordCount), 0),
+      // Før købet er kun kapitel 1 skrevet, så sidetallet følger bogtypen.
+      pages: bookPages(book.templateId, book.extraPages),
       paid,
     };
   }
@@ -236,6 +231,19 @@ export class SampleService {
         .where(and(eq(books.id, order.bookId), isNull(books.paidAt)));
       this.logger.log(`Book ${order.bookId} is paid`);
     });
+    // Før købet blev kun kapitel 1 skrevet (betalingsmuren). Nu skrives resten.
+    // Oplæsningen starter kun, hvis teksten allerede er godkendt; ellers
+    // starter den ved godkendelsen (ChaptersService.approve).
+    // Uden for transaktionen og også ved en gentaget hændelse: fejler køen,
+    // svarer webhooken med en fejl, og Stripe sender hændelsen igen.
+    const [book] = await this.db
+      .select({ bookId: orders.bookId })
+      .from(orders)
+      .where(and(eq(orders.stripeSessionId, session.id), isNotNull(orders.paidAt)));
+    if (book) {
+      await this.books.continueWriting(book.bookId);
+      await this.bookAudio.start(book.bookId);
+    }
   }
 
   // Betalingsmetoden og kvitteringen til "Ordrer og gaver". Fejler opslaget,

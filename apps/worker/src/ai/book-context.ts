@@ -5,6 +5,7 @@ import {
   interviewSessions,
   profiles,
   storyFacts,
+  topicFollowUps,
   type Db,
 } from '@storvify/db';
 import { bookTopics, getTemplate } from '@storvify/prompts';
@@ -19,6 +20,7 @@ export async function loadBook(db: Db, bookId: string) {
       language: books.language,
       template: books.template,
       templateVersion: books.templateVersion,
+      extraPages: books.extraPages,
       narrator: profiles.name,
     })
     .from(books)
@@ -51,9 +53,11 @@ export async function loadAnswers(db: Db, book: LoadedBook, bookId: string): Pro
       id: interviewMessages.id,
       topicKey: interviewMessages.topicKey,
       content: interviewMessages.content,
+      question: topicFollowUps.text,
     })
     .from(interviewMessages)
     .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+    .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
     .where(and(eq(interviewSessions.bookId, bookId), isNotNull(interviewMessages.content)))
     .orderBy(asc(interviewMessages.createdAt));
   const titles = new Map(book.topics.map((t) => [t.key, t.title]));
@@ -61,6 +65,7 @@ export async function loadAnswers(db: Db, book: LoadedBook, bookId: string): Pro
     id: row.id,
     label: `S${i + 1}`,
     topic: row.topicKey ? (titles.get(row.topicKey) ?? null) : null,
+    question: row.question,
     content: row.content ?? '',
   }));
 }

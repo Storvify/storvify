@@ -112,6 +112,43 @@ describe('ledende spørgsmål efter alder', () => {
     expect(await opener(await newBook())).toContain('ender du altid med at fortælle');
   });
 
+  // Opfølgninger får folk til at fortælle mere, uanset hvordan hovedspørgsmålet
+  // var formuleret. Tæller de med, vinder en formulering på et forkert grundlag.
+  it('svar på opfølgende spørgsmål tæller ikke, når formuleringen vælges', async () => {
+    await born('1991-01-01');
+    for (const optionKey of ['told-most', 'always-end-up', 'everyone-knows']) {
+      for (let i = 0; i < PROMPT_MIN_SHOWN; i++) {
+        const bookId = await newBook();
+        await db
+          .insert(schema.bookPromptChoices)
+          .values({ bookId, topicKey: 'core', slot: 0, optionKey, lifeStage: 'middle' });
+        const [session] = await db.insert(schema.interviewSessions).values({ bookId }).returning();
+        await db.insert(schema.interviewMessages).values({
+          sessionId: session!.id,
+          topicKey: 'core',
+          audioPath: 'lyd.webm',
+          audioDurationMs: optionKey === 'always-end-up' ? 120_000 : 60_000,
+        });
+        if (optionKey === 'told-most') {
+          const [question] = await db
+            .insert(schema.topicFollowUps)
+            .values({ bookId, topicKey: 'core', kind: 'deeper', text: 'Hvem var med?' })
+            .returning();
+          await db.insert(schema.interviewMessages).values({
+            sessionId: session!.id,
+            topicKey: 'core',
+            audioPath: 'mere.webm',
+            audioDurationMs: 600_000,
+            followUpId: question!.id,
+          });
+        }
+      }
+    }
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+
+    expect(await opener(await newBook())).toContain('ender du altid med at fortælle');
+  });
+
   it('en bog med en formulering, der ikke længere findes, får en ny og beholder den', async () => {
     await born('1991-01-01');
     const bookId = await newBook();

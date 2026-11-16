@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { aiUsage, type Db } from '@storvify/db';
 import { UnrecoverableError, type Job } from 'bullmq';
-import { eq, sum } from 'drizzle-orm';
+import { and, eq, ne, sum } from 'drizzle-orm';
 import { sendMail, SUPPORT_EMAIL } from '../mail/mail';
 import type { AiHooks } from './steps';
 
@@ -42,11 +42,12 @@ export function bookAiHooks(db: Db, bookId: string): AiHooks {
   };
 }
 
+// Loftet gælder teksten. Hele bogens lyd har sit eget loft (book-voicing.ts).
 async function spentOn(db: Db, bookId: string): Promise<number> {
   const [row] = await db
     .select({ spent: sum(aiUsage.cost) })
     .from(aiUsage)
-    .where(eq(aiUsage.bookId, bookId));
+    .where(and(eq(aiUsage.bookId, bookId), ne(aiUsage.step, 'book_audio')));
   return Number(row?.spent ?? 0);
 }
 

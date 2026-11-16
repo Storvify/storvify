@@ -39,6 +39,9 @@ export const giftCards = pgTable(
     delivery: text().$type<GiftDelivery>().notNull().default('email'),
     // Køberen får en kopi af mailen til modtageren.
     copyToBuyer: boolean().notNull().default(false),
+    // Sider, køberen har givet med oven i bogen (GIFT_EXTRA_PAGES). Kopieres
+    // til books.extra_pages ved indløsning.
+    extraPages: integer().notNull().default(0),
     sentAt: timestamp({ withTimezone: true }),
     // Første gang en anden end køberen åbnede gaven på /gift/{code}.
     openedAt: timestamp({ withTimezone: true }),
@@ -54,6 +57,7 @@ export const giftCards = pgTable(
     check('gift_cards_code_check', sql`${t.code} ~ '^[A-Z0-9]{6,12}$'`),
     check('gift_cards_locale_check', oneOf('locale', LocaleSchema.options)),
     check('gift_cards_delivery_check', oneOf('delivery', GiftDeliverySchema.options)),
+    check('gift_cards_extra_pages_check', sql`${t.extraPages} >= 0`),
     index('gift_cards_purchaser_idx').on(t.purchaserId),
     index('gift_cards_redeemed_by_idx').on(t.redeemedBy),
     // Workerens opslag: betalte, ikke sendte gaver, der skal på mail.

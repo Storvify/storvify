@@ -6,7 +6,7 @@ import { SiteHeader } from '@/components/site-header';
 import { WaveEdge } from '@/components/wave-edge';
 import { appUrl, siteUrls } from '@/lib/app-url';
 import { content, giftPrice, giftSlug, siteUrl } from '@/lib/content';
-import logo from '../app/assets/logo.png';
+import { LOGO } from '@/lib/brand';
 
 // Gavesiden til den, der giver: storvify.dk/gave og storvify.com/gift.
 // Tekst i [klammer] er forretningsregler, der ikke er afgjort endnu.
@@ -91,9 +91,9 @@ function GiftCard({ locale }: { locale: Locale }) {
             <div className="flex items-center justify-between">
               {/* Logoet som maske, så det får den lyse gradient til mørk flade. */}
               <span
-                className="inline-block aspect-[642/171] h-[1.1em] bg-linear-to-r from-[#FFD0CB] to-[#FF665E] text-[4.4cqw]"
+                className="inline-block aspect-[711/212] h-[1.1em] bg-linear-to-r from-[#FFD0CB] to-[#FF665E] text-[4.4cqw]"
                 style={{
-                  maskImage: `url(${logo.src})`,
+                  maskImage: `url(${LOGO})`,
                   maskSize: 'contain',
                   maskRepeat: 'no-repeat',
                   maskPosition: 'center',
@@ -175,7 +175,6 @@ export async function GiftPage({ locale }: { locale: Locale }) {
       />
       <SiteHeader locale={locale} page="gift" />
       <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
-
         <div
           className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:grid-cols-[1fr_400px] lg:gap-16`}
         >

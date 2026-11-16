@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bookExtraPrice, extraPagesPrice } from './pricing';
+import { bookMinutes } from './memories';
+import { bookExtraPrice, bookPages, extraPagesPrice, writingWords } from './pricing';
 
 describe('pris efter sidetal', () => {
   it('koster intet ekstra for grundproduktets 10 sider', () => {
@@ -18,5 +19,13 @@ describe('pris efter sidetal', () => {
     expect(extraPagesPrice(7)).toBe(49);
     expect(extraPagesPrice(8)).toBe(49);
     expect(extraPagesPrice(20)).toBe(98);
+  });
+});
+
+describe('ekstra sider fra en gave', () => {
+  it('gør bogen længere: flere sider, mere at fortælle og flere ord at skrive', () => {
+    expect(bookPages('one-chapter', 5)).toBe(15);
+    expect(bookMinutes('one-chapter', 10)).toBe(2 * bookMinutes('one-chapter'));
+    expect(writingWords('one-chapter', 10)).toBe(writingWords('life-story'));
   });
 });

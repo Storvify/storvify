@@ -35,6 +35,8 @@ import {
 } from '../../components/icons';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { formatPrice } from '../../lib/price';
+import { FitTitle } from '../../components/book/fit-title';
+import { clock } from '../../lib/duration';
 
 // Smagsprøven og købet (designet "Smagsprøve og køb"): omslaget og
 // stemmevalget til venstre, teksten læst med og lås-op-boksen til højre.
@@ -76,7 +78,7 @@ export function Sample() {
             title={book.title}
             locale={book.locale}
             sample={sample.data}
-            ready={book.progress.stage === 'ready'}
+            ready={book.progress.stage !== 'sample'}
           />
         )}
       </main>
@@ -94,7 +96,7 @@ function Cover({ title }: { title: string }) {
         aria-hidden
         className="flex h-[230px] w-[170px] flex-col rounded-[6px_16px_16px_6px] border-l-8 border-black/35 bg-primary px-5 py-6 text-primary-content shadow-[0_18px_40px_-18px_rgba(69,6,42,0.55)] lg:h-[270px] lg:w-[200px]"
       >
-        <span className="sv-display text-[24px] leading-[1.1] lg:text-[28px]">{title}</span>
+        <FitTitle title={title} className="sv-display text-[24px] leading-[1.1] lg:text-[28px]" />
         <span className="mt-auto flex items-end justify-between">
           <span className="flex gap-1.5">
             <span className="size-[7px] rounded-full bg-secondary" />
@@ -239,7 +241,12 @@ function Listen({
             <h2 id="sample-chapter" className="sv-display text-[26px] leading-tight lg:text-[30px]">
               {sample.chapterTitle}
             </h2>
-            <ReadAlong text={sample.text} words={started ? (track?.words ?? []) : []} time={time} />
+            <ReadAlong
+              text={sample.text}
+              rest={sample.rest}
+              words={started ? (track?.words ?? []) : []}
+              time={time}
+            />
           </article>
           {!ready && <Unlock gift={gift} price={price} pages={sample.pages} />}
         </div>
@@ -316,13 +323,17 @@ function useBuy(id: string, voice: SampleVoice, gift: boolean) {
   return {
     busy: chooseOwn.isPending || chooseStock.isPending || checkout.isPending,
     error,
-    submit: () =>
-      choice.mutate(undefined, {
+    submit: () => {
+      const done = {
         onSuccess: () =>
           gift
             ? navigate(`/books/${id}`)
             : checkout.mutate(undefined, { onSuccess: ({ url }) => window.location.assign(url) }),
-      }),
+      };
+      // Ida eller Mads sendes med, så oplæsningen bruger den valgte stemme.
+      if (voice === 'own') chooseOwn.mutate(undefined, done);
+      else chooseStock.mutate(voice, done);
+    },
   };
 }
 
@@ -458,11 +469,6 @@ function VoiceFailed({ onRetry, onFallback }: { onRetry: () => void; onFallback?
   );
 }
 
-function formatTime(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
-
 // Afspilleren i den faste bund. note står i stedet for afspilningen, når den
 // valgte stemme ikke kan høres (ikke klar eller fejlet); uden lyd og uden note
 // er oplæsningen ved at blive lavet.
@@ -565,17 +571,17 @@ function Player({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:max-w-xl sm:gap-2">
         <span className="truncate text-[15px] font-medium sm:text-base">{title}</span>
         <span className="text-[13px] tabular-nums text-primary-content/80 sm:hidden">
-          {formatTime(time)} / {formatTime(duration)}
+          {clock(time)} / {clock(duration)}
         </span>
         <div className="hidden items-center gap-3 text-[13px] tabular-nums text-primary-content/80 sm:flex">
-          <span>{formatTime(time)}</span>
+          <span>{clock(time)}</span>
           <progress
             className="progress progress-accent h-1 flex-1"
             value={time}
             max={duration || 1}
             aria-label={t('sample.progress')}
           />
-          <span>{formatTime(duration)}</span>
+          <span>{clock(duration)}</span>
         </div>
       </div>
     </div>
@@ -585,7 +591,19 @@ function Player({
 // Teksten deles i afsnit med ordenes placering bevaret, så tiderne fra
 // lydjobbet kan pege på hvert ord. Læste ord står fuldt, det aktuelle
 // fremhæves, og de kommende er dæmpede. Før afspilning står alt fuldt.
-function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; time: number }) {
+// rest er resten af kapitel 1 efter teaseren. Den læses ikke op, men står
+// der, så hele kapitlet kan læses før købet.
+function ReadAlong({
+  text,
+  rest,
+  words,
+  time,
+}: {
+  text: string;
+  rest: string;
+  words: SampleWord[];
+  time: number;
+}) {
   const current = words.findIndex((word) => time < word.end);
   const paragraphs: { from: number; to: number }[] = [];
   let from = 0;
@@ -631,11 +649,19 @@ function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; t
           </p>
         );
       })}
-      {/* Teksten toner ud mod muren. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-base-100/0 to-base-100"
-      />
+      {rest
+        .split('\n\n')
+        .filter(Boolean)
+        .map((part, index) => (
+          <p key={`rest-${index}`}>{part}</p>
+        ))}
+      {/* Kun teaseren (fra en ældre api): teksten toner ud mod muren. */}
+      {!rest && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-base-100/0 to-base-100"
+        />
+      )}
     </div>
   );
 }
@@ -672,6 +698,7 @@ function Thanks({ id, title, paid }: { id: string; title: string; paid: boolean 
             {t(paid ? 'sample.unlocked' : 'sample.unlocking')}
           </li>
         </ul>
+        {paid && <p className="text-[17px] sv-muted">{t('sample.writingRest')}</p>}
         {paid && (
           <Link
             to={`/books/${id}`}

@@ -12,6 +12,7 @@ import {
   VOICE_SAMPLE_TARGET_SECONDS,
   type AudioMimeType,
   type BookVoice,
+  type ChooseStockVoice,
   type SaveVoiceConsent,
   type SaveVoiceSample,
   type VoiceSampleJob,
@@ -20,6 +21,7 @@ import { createClient } from '@supabase/supabase-js';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Queue } from 'bullmq';
 import { ENV } from 'varlock/env';
+import { BookAudioService } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
 
@@ -50,6 +52,7 @@ export class VoiceService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.voiceSample) private readonly voiceSample: Queue<VoiceSampleJob>,
+    private readonly bookAudio: BookAudioService,
   ) {}
 
   async get(userId: string, bookId: string): Promise<BookVoice> {
@@ -81,14 +84,16 @@ export class VoiceService {
     }
   }
 
-  // En af Storvifys stemmer (Ida eller Mads), ikke brugerens egen. Lige før
-  // købet, eller lige før en gavebog åbnes.
-  async chooseText(userId: string, bookId: string): Promise<BookVoice> {
+  // En af Storvifys stemmer (Ida eller Mads; uden valg Ida), ikke brugerens
+  // egen. Lige før købet, eller lige før en gavebog åbnes. start gør intet,
+  // før bogen er betalt og teksten godkendt.
+  async chooseText(userId: string, bookId: string, input: ChooseStockVoice): Promise<BookVoice> {
     await this.inSampleStep(userId, bookId);
     await this.db
       .update(books)
-      .set({ readAloud: 'text', status: readyIfPaid })
+      .set({ readAloud: 'text', stockVoice: input.voice ?? 'ida', status: readyIfPaid })
       .where(eq(books.id, bookId));
+    await this.bookAudio.start(bookId);
     return this.get(userId, bookId);
   }
 
@@ -129,8 +134,9 @@ export class VoiceService {
     if (!voice?.samplePath) throw new ConflictException('There is no voice sample');
     await this.db
       .update(books)
-      .set({ readAloud: 'voice', status: readyIfPaid })
+      .set({ readAloud: 'voice', stockVoice: null, status: readyIfPaid })
       .where(eq(books.id, bookId));
+    await this.bookAudio.start(bookId);
     return this.get(userId, bookId);
   }
 

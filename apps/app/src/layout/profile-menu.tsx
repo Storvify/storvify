@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
+import { motion } from 'motion/react';
+import { SheetHandle, useDragToClose } from '../components/ui/drag-to-close';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
@@ -42,6 +44,8 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
   if (openOn !== null && openOn !== key) setOpenOn(null);
   const open = openOn === key;
   const setOpen = (value: boolean) => setOpenOn(value ? key : null);
+  // Arket på mobil lukkes også ved at trække det langt ned.
+  const drag = useDragToClose(() => setOpen(false), { query: '(max-width: 767px)' });
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -130,13 +134,16 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               onClick={() => setOpen(false)}
               className="sv-overlay absolute inset-0"
             />
-            <section
+            <motion.section
+              {...drag.sheet}
               role="dialog"
               aria-modal="true"
               aria-labelledby="sheet-navn"
               className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[28px] bg-base-100 px-4 pb-6 pt-2.5 text-17 shadow-[0_-8px_32px_rgba(43,2,25,0.18)]"
             >
-              <span aria-hidden className="mb-3.5 h-[5px] w-10 self-center rounded-full bg-base-300" />
+              <div {...drag.handle} className="-mx-4 -mt-2.5 mb-1 flex justify-center pb-4 pt-3">
+                <SheetHandle />
+              </div>
               <div className="flex items-center gap-3.5 px-1 pb-[18px] pt-1">
                 <Avatar name={name} className="size-14 text-19" />
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -171,7 +178,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               >
                 {t('account.close')}
               </button>
-            </section>
+            </motion.section>
           </div>
         </>
       )}

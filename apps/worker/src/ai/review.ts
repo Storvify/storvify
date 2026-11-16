@@ -1,5 +1,11 @@
 import { getPrompt } from '@storvify/prompts';
-import type { ChapterIssue, ChapterRequestAction, Locale, Paragraph } from '@storvify/shared';
+import {
+  usableRevisions,
+  type ChapterIssue,
+  type ChapterRequestAction,
+  type Locale,
+  type Paragraph,
+} from '@storvify/shared';
 import { z } from 'zod';
 import { checkClaims, SUPPORTED } from './jev';
 import {
@@ -249,7 +255,10 @@ export async function rewriteForRequest(
   return applyRevisions(input.paragraphs, output.paragraphs, input.facts, targets);
 }
 
-/** Skifter de rettede afsnit ud. Kun afsnit, der fandtes og måtte rettes, tæller. */
+/**
+ * Skifter de rettede afsnit ud. Kun afsnit, der fandtes og måtte rettes,
+ * tæller, og en rettelse uden tekst kasseres (usableRevisions).
+ */
 function applyRevisions(
   paragraphs: Paragraph[],
   revised: { id: string; text: string; facts: string[] }[],
@@ -257,7 +266,7 @@ function applyRevisions(
   allowed: Set<string>,
 ): Paragraph[] {
   const byLabel = new Map(facts.map((f) => [f.label, f.id]));
-  const updates = new Map(revised.filter((r) => allowed.has(r.id)).map((r) => [r.id, r]));
+  const updates = new Map(usableRevisions(revised, allowed).map((r) => [r.id, r]));
   return paragraphs.map((p) => {
     const r = updates.get(p.id);
     return r
@@ -331,11 +340,13 @@ export async function readBook(
   input: {
     locale: Locale;
     context: string;
-    chapters: { title: string; content: Paragraph[] }[];
+    // locked: kunden har læst kapitlet før købet, så det rettes ikke.
+    chapters: { title: string; content: Paragraph[]; locked?: boolean }[];
     facts: LabelledFact[];
   },
 ): Promise<{ chapters: Paragraph[][]; changed: Set<string> }> {
   const prompt = getPrompt('book-read', input.locale);
+  const lockedLabel = input.locale === 'da' ? 'låst' : 'locked';
   const { output } = await parse(hooks, 'book_read', ReadSchema, {
     system: prompt.system,
     messages: [
@@ -347,7 +358,10 @@ export async function readBook(
             type: 'text',
             text: prompt.render({
               book: input.chapters
-                .map((c) => `## ${c.title}\n\n${renderParagraphs(c.content)}`)
+                .map(
+                  (c) =>
+                    `## ${c.title}${c.locked ? ` [${lockedLabel}]` : ''}\n\n${renderParagraphs(c.content)}`,
+                )
                 .join('\n\n'),
             }),
           },
@@ -355,8 +369,12 @@ export async function readBook(
       },
     ],
   });
-  const all = new Set(input.chapters.flatMap((c) => c.content.map((p) => p.id)));
-  const changed = new Set(output.corrections.map((c) => c.id).filter((id) => all.has(id)));
+  // Rettelser til låste kapitler smides væk, hvis modellen alligevel laver dem.
+  const all = new Set(
+    input.chapters.filter((c) => !c.locked).flatMap((c) => c.content.map((p) => p.id)),
+  );
+  // En rettelse uden tekst tæller heller ikke som en ændring.
+  const changed = new Set(usableRevisions(output.corrections, all).map((c) => c.id));
   return {
     chapters: input.chapters.map((c) =>
       applyRevisions(c.content, output.corrections, input.facts, changed),

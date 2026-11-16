@@ -11,9 +11,11 @@ import {
 } from '@nestjs/common';
 import {
   AudioMimeTypeSchema,
+  ChooseStockVoiceSchema,
   SaveVoiceConsentSchema,
   SaveVoiceSampleSchema,
   type BookVoice,
+  type ChooseStockVoice,
   type SaveVoiceConsent,
   type SaveVoiceSample,
 } from '@storvify/shared';
@@ -32,9 +34,14 @@ export class VoiceController {
     return this.voice.get(userId, id);
   }
 
+  // Ida eller Mads. Ældre apps sender ingen body; så bliver det Ida.
   @Post('text')
-  chooseText(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<BookVoice> {
-    return this.voice.chooseText(userId, id);
+  chooseText(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(ChooseStockVoiceSchema)) input: ChooseStockVoice,
+  ): Promise<BookVoice> {
+    return this.voice.chooseText(userId, id, input);
   }
 
   @Post('consent')

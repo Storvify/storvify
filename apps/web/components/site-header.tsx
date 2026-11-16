@@ -6,7 +6,7 @@ import { Wordmark } from '@/components/wordmark';
 import { appUrl, siteUrls } from '@/lib/app-url';
 import { content, giftSlug, pageSlug, type Subpage } from '@/lib/content';
 import Image from 'next/image';
-import logo from '../app/assets/logo.png';
+import { LOGO } from '@/lib/brand';
 
 const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
 
@@ -49,7 +49,14 @@ export async function SiteHeader({
       >
         <a href={page === 'home' ? '#top' : site[locale]} aria-label={t.home}>
           {page === 'home' ? (
-            <Image src={logo} alt="" priority className="h-7 w-auto sm:h-10" />
+            <Image
+              src={LOGO}
+              width={711}
+              height={212}
+              alt=""
+              priority
+              className="h-7 w-auto sm:h-10"
+            />
           ) : (
             <Wordmark className="block text-[30px] leading-7 sm:text-[43px] sm:leading-10" />
           )}

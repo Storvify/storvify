@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
+import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useSearchParams } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { XIcon } from '../icons';
@@ -39,6 +41,7 @@ export function InterviewGuide() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const drag = useDragToClose(() => dialogRef.current?.close());
   const step = Number(params.get('guide'));
   const open = step >= 1 && step <= STEPS.length;
 
@@ -68,7 +71,11 @@ export function InterviewGuide() {
       aria-labelledby="guide-title"
       onClose={() => open && close()}
     >
-      <div className="modal-box flex max-h-[90dvh] flex-col gap-0 bg-base-100 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:p-8">
+      <motion.div {...drag.sheet} className="modal-box flex max-h-[90dvh] flex-col gap-0 bg-base-100 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:p-8">
+        {/* Træk ned i håndtaget for at lukke (mobil). */}
+        <div {...drag.handle} className="-mx-6 -mt-6 flex justify-center pb-5 pt-4 sm:hidden">
+          <SheetHandle />
+        </div>
         <div className="flex items-center justify-between gap-3">
           <ul
             className="steps -ml-4 w-48 shrink-0"
@@ -121,7 +128,7 @@ export function InterviewGuide() {
             {t(last ? 'guide.start' : 'guide.next')}
           </button>
         </div>
-      </div>
+      </motion.div>
       <form method="dialog" className="modal-backdrop">
         <button type="submit">{t('guide.close')}</button>
       </form>

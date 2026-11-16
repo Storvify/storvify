@@ -11,7 +11,7 @@ import type { StoryBibleStatus } from './facts';
 import type { OutlineStatus } from './outline';
 import type { WritingStatus } from './writing';
 import type { ReadAloud } from './voice';
-import { FREE_TALK_MINIMUM_MINUTES } from './memories';
+import { bookMinutes } from './memories';
 import { SETUP_STEPS, type SetupStep } from './setup';
 
 /**
@@ -37,6 +37,8 @@ export function bookProgress(book: {
   setupStep: SetupStep | null;
   // Fortalte minutter i Fortæl frit (memoryMinutes i memories.ts).
   memoryMinutes?: number;
+  // Sider oven i bogtypens fra en gave. Gør minimummet i Fortæl frit større.
+  extraPages?: number;
   // Status for bogens story bible, eller null før den er startet.
   factsStatus?: StoryBibleStatus | null;
   // Status for bogens disposition, eller null før den er startet.
@@ -48,6 +50,9 @@ export function bookProgress(book: {
   readAloud?: ReadAloud | null;
   // Om bogen er betalt (Stripe-webhooken har sat books.paid_at).
   paid?: boolean;
+  // Oplæsningen af hele bogen: kapitler med lyd ud af alle. Null for en bog
+  // uden oplæsning (købt før lydbøgerne).
+  audio?: { done: number; total: number } | null;
 }): BookProgress {
   const flow = resolveFlow(book);
   const total = flow.reduce((sum, stage) => sum + STAGES[stage].weight, 0);
@@ -65,17 +70,21 @@ export function bookProgress(book: {
   }
   if (book.factsStatus === 'approved') {
     if (book.outlineStatus === 'chosen') {
-      // Skrivningen måles i skrevne kapitler. Når alle er skrevet, læser
-      // brugeren bogen og godkender den. Så er teksten låst, og brugeren
-      // hører smagsprøven, vælger stemme og køber bogen. Klar er den først,
-      // når den er betalt, og stemmen er valgt (en gavebog er betalt på
-      // forhånd); lydbogen laves bagefter.
+      // Betalingsmuren (docs/DOMAIN.md): først skrives kapitel 1 (vores
+      // tur). Så hører brugeren smagsprøven, vælger stemme og køber bogen.
+      // En gavebog er betalt på forhånd, men stemmen vælges stadig her.
+      // Efter købet måles skrivningen i skrevne kapitler. Når alle er
+      // skrevet, læser brugeren bogen og godkender den. Så læses hele bogen
+      // op (vores tur), og først bagefter er den klar. En bog uden oplæsning
+      // (købt før lydbøgerne) er klar uden lydbog.
       const { status, done = 0, total = 0, locked = false } = book.writing ?? {};
-      if (status === 'written' && !locked) return at('review', 0);
-      if (status === 'written') {
-        return book.paid && book.readAloud ? at('ready', 0) : at('sample', 0);
-      }
-      return at('writing', total > 0 ? done / total : 0);
+      if (!book.paid || !book.readAloud) return at('sample', 0, done > 0 ? 'user' : 'storvify');
+      if (status !== 'written') return at('writing', total > 0 ? done / total : 0);
+      if (!locked) return at('review', 0);
+      const audio = book.audio;
+      return audio && audio.done < audio.total
+        ? at('voicing', audio.done / audio.total)
+        : at('ready', 0);
     }
     const choosing = book.outlineStatus === 'choosing' || book.outlineStatus === 'failed';
     return at('outline', 0, choosing ? 'user' : 'storvify');
@@ -86,7 +95,7 @@ export function bookProgress(book: {
   const collecting = flow[flow.indexOf('setup') + 1]!;
   const told =
     collecting === 'memories'
-      ? Math.min(1, (book.memoryMinutes ?? 0) / FREE_TALK_MINIMUM_MINUTES)
+      ? Math.min(1, (book.memoryMinutes ?? 0) / bookMinutes('free', book.extraPages))
       : 0;
   return at(collecting, told);
 }

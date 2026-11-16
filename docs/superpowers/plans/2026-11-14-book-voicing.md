@@ -10,6 +10,14 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-14-book-voicing-design.md`
 
+> **Allerede bygget (15. nov., afspilleren):** `ChapterWordSchema`,
+> `BookAudioSchema` og `ChapterTrackSchema` i `packages/shared/src/book-audio.ts`
+> samt `api.books.audio`, `api.books.chapterTrack`, `useBookAudio` og
+> `useChapterTrack` i api-klienten. Opgave 1 og 6 skal bruge dem, ikke lave dem
+> igen. Api'en skal også svare på `GET /books/:id/audio/:chapterId` med
+> `ChapterTrack` (signeret url, længde, ord), som afspilleren bruger
+> (`docs/superpowers/plans/2026-11-15-bogafspiller.md`, fase 0).
+
 ## Globale regler
 
 - **Ingen commits.** Claude committer og pusher aldrig (`PROJECT.md`). Hver opgave slutter med "stop".

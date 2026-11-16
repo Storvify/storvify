@@ -18,6 +18,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
+import { BookAudioService } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
 
@@ -48,6 +49,7 @@ export class ChaptersService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.chapterRequests) private readonly queue: Queue<ChapterRequestJob>,
+    private readonly bookAudio: BookAudioService,
   ) {}
 
   // Den hemmelige nøgle, fordi bucket'en er privat. Oprettes først ved brug.
@@ -57,8 +59,10 @@ export class ChaptersService {
     }).storage.from(AUDIO_BUCKET);
   }
 
+  // Før købet er kun kapitel 1 med (betalingsmuren, docs/DOMAIN.md). Det
+  // gælder også en bog, der blev skrevet færdig, før muren kom.
   async get(userId: string, bookId: string): Promise<BookChapters> {
-    await this.books.get(userId, bookId);
+    const sample = (await this.books.get(userId, bookId)).progress.stage === 'sample';
     const [writing] = await this.db
       .select({ status: bookWritings.status })
       .from(bookWritings)
@@ -73,7 +77,7 @@ export class ChaptersService {
         lockedAt: bookChapters.lockedAt,
       })
       .from(bookChapters)
-      .where(eq(bookChapters.bookId, bookId))
+      .where(and(eq(bookChapters.bookId, bookId), sample ? eq(bookChapters.index, 0) : undefined))
       .orderBy(asc(bookChapters.index));
     // Det seneste ønske pr. kapitel.
     const requests =
@@ -110,8 +114,9 @@ export class ChaptersService {
   }
 
   // Godkendelsen låser alle kapitler på én gang. Kun når bogen er færdigskrevet,
-  // uden åbne ønsker, og kun én gang.
+  // uden åbne ønsker, og kun én gang. Så læses hele bogen op (BookAudioService).
   async approve(userId: string, bookId: string): Promise<BookChapters> {
+    await this.bought(userId, bookId);
     const text = await this.get(userId, bookId);
     if (text.status !== 'written') throw new ConflictException('The book is not written yet');
     if (text.locked) throw new ConflictException('The text is already locked');
@@ -122,6 +127,7 @@ export class ChaptersService {
       .update(bookChapters)
       .set({ lockedAt: new Date() })
       .where(and(eq(bookChapters.bookId, bookId), isNull(bookChapters.lockedAt)));
+    await this.bookAudio.start(bookId);
     return this.get(userId, bookId);
   }
 
@@ -224,7 +230,15 @@ export class ChaptersService {
   }
 
   /** Kapitlet, der må få et nyt ønske: bogen er skrevet, kapitlet åbent og uden åbent ønske. */
+  // Gennemlæsningen og ønskerne kommer efter købet.
+  private async bought(userId: string, bookId: string): Promise<void> {
+    if ((await this.books.get(userId, bookId)).progress.stage === 'sample') {
+      throw new ConflictException('The book is not bought yet');
+    }
+  }
+
   private async openChapter(userId: string, bookId: string, index: number) {
+    await this.bought(userId, bookId);
     const text = await this.get(userId, bookId);
     if (text.status !== 'written') throw new ConflictException('The book is not written yet');
     const [chapter] = await this.db

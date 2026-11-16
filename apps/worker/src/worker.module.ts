@@ -4,6 +4,7 @@ import { ENV } from 'varlock/env';
 import { AudioModule } from './audio/audio.module';
 import { DbModule } from './db/db.module';
 import { FactsModule } from './facts/facts.module';
+import { FollowUpsModule } from './follow-ups/follow-ups.module';
 import { GapsModule } from './gaps/gaps.module';
 import { OutlineModule } from './outline/outline.module';
 import { GiftsModule } from './gifts/gifts.module';
@@ -26,6 +27,7 @@ import { WritingModule } from './writing/writing.module';
     TranscriptionModule,
     FactsModule,
     GapsModule,
+    FollowUpsModule,
     OutlineModule,
     RequestsModule,
     VoiceSampleModule,

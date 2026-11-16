@@ -33,15 +33,6 @@ export const TARGET_WORDS: Record<BookTemplateId, number> = {
 /** Hvor meget et kapitel må afvige fra sit ordtal. */
 export const LENGTH_TOLERANCE = 0.15;
 
-/**
- * Ordtallet, skrivningen sigter efter. Det ligger så meget over bogens
- * længde, at kapitler i bunden af tolerancen stadig giver hele sidetallet
- * (docs/DOMAIN.md, "Sider og pris": en bog er mindst 10 sider).
- */
-export function writingWords(templateId: BookTemplateId): number {
-  return Math.ceil(TARGET_WORDS[templateId] / (1 - LENGTH_TOLERANCE));
-}
-
 export const ChapterIssueSchema = z.object({
   kind: z.enum([
     'length',
@@ -59,6 +50,19 @@ export const ChapterIssueSchema = z.object({
   detail: z.string(),
 });
 export type ChapterIssue = z.infer<typeof ChapterIssueSchema>;
+
+/**
+ * De rettelser fra AI'en, der må lægges ind i et kapitel: afsnittet må rettes,
+ * og rettelsen har tekst. En rettelse uden tekst er modellens måde at slette
+ * et afsnit på, og et afsnit kan ikke slettes: det ville stå tomt i bogen.
+ * Så bliver det oprindelige afsnit stående.
+ */
+export function usableRevisions<T extends { id: string; text: string }>(
+  revised: readonly T[],
+  allowed: ReadonlySet<string>,
+): T[] {
+  return revised.filter((r) => allowed.has(r.id) && r.text.trim() !== '');
+}
 
 export function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;

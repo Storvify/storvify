@@ -12,7 +12,7 @@ import {
   enoughForBook,
   topicEnoughMinutes,
   topicMinutes,
-  type Book, type BookAnswers, type BookStory } from '@storvify/shared';
+  type Book, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
@@ -51,8 +51,12 @@ export function Answers() {
   // Bjælken viser, hvor fuld bogen er, med et mærke ved "nok til en bog". Samme
   // regel som api'en, før bogen kan samles (enoughForBook).
   const perTopic = topics.map((topic) => topicMinutes(topic.answers));
-  const percent = Math.round(bookFill(book.templateId, perTopic) * 100);
-  const enough = enoughForBook(book.templateId, perTopic.map((m, i) => ({ told: filled[i]!, minutes: m })));
+  const percent = Math.round(bookFill(book.templateId, perTopic, book.extraPages) * 100);
+  const enough = enoughForBook(
+    book.templateId,
+    perTopic.map((m, i) => ({ told: filled[i]!, minutes: m })),
+    book.extraPages,
+  );
   const gatherTip = t(enough ? 'answers.gatherNote' : allTold ? 'answers.gatherMore' : 'answers.gatherLocked');
   const next = topics.find((_, i) => !filled[i]);
   const all = topics.flatMap((topic) => topic.answers);
@@ -83,7 +87,7 @@ export function Answers() {
                 key={topic.key}
                 book={book}
                 topic={topic}
-                goal={topicEnoughMinutes(book.templateId, topics.length)}
+                goal={topicEnoughMinutes(book.templateId, topics.length, book.extraPages)}
                 n={i + 1}
                 first={i === 0}
                 last={i === topics.length - 1}
@@ -147,19 +151,26 @@ export function Answers() {
               )}
             </section>
 
-            {editable && next && (
+            {/* Næste tomme emne, eller runde 2, når alle emner har et svar. */}
+            {editable && (next || allTold) && (
               <section className="rounded-3xl border border-base-300 px-6 py-5">
                 <h2 className="text-[17px] font-bold">{t('answers.moreTitle')}</h2>
                 <p className="mt-1.5 text-[15px] leading-normal sv-muted">
-                  {t('answers.nextTopic')}{' '}
-                  <strong className="font-medium text-base-content">{next.title}</strong>
+                  {next ? (
+                    <>
+                      {t('answers.nextTopic')}{' '}
+                      <strong className="font-medium text-base-content">{next.title}</strong>
+                    </>
+                  ) : (
+                    t('answers.moreAll')
+                  )}
                 </p>
                 <Link
-                  to={`${bookPath(book)}/interview?topic=${next.key}`}
+                  to={`${bookPath(book)}/interview?${next ? `topic=${next.key}` : 'more=1'}`}
                   className="btn mt-3.5 rounded-full border-base-300 bg-base-200 font-medium"
                 >
                   <MicIcon className="size-4" />
-                  {t('answers.continue')}
+                  {t(next ? 'answers.continue' : 'answers.tellMore')}
                 </Link>
               </section>
             )}
@@ -413,6 +424,11 @@ function moveBetweenAnswers(event: KeyboardEvent<HTMLTextAreaElement>) {
   target.setSelectionRange(at, at);
 }
 
+// Knappen i bunden, når den står ved siden af en anden på tablet. Den fylder
+// resten af rækken i stedet for hele bredden: daisyUI's knapper krymper ikke,
+// så fuld bredde ved siden af "Annuller" skubber knappen ud over kanten.
+const SIDE_BY_SIDE_BUTTON = `${FLOW_BUTTON} sm:max-lg:flex-1`;
+
 // Ét emne (designet "Se og ret et svar", I7). Et emne kan have flere svar
 // (én række pr. optagelse), men de vises som én tekst med et afsnit pr. svar.
 // Hvert afsnit er sit eget felt, og "Gem ændringer" gemmer dem, der er ændret.
@@ -513,8 +529,17 @@ function TopicEditor({
         </p>
         <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{topic.title}</h1>
 
+        {editable && (
+          <TellMoreCard
+            book={book}
+            topicKey={topic.key}
+            followUps={asked?.followUps ?? []}
+            className="mt-6 lg:hidden"
+          />
+        )}
+
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
-        <section className="flex flex-col gap-4 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7">
+        <section className="flex flex-col gap-4 sm:rounded-3xl sm:border sm:border-base-300 sm:bg-base-200 sm:p-7">
           <span className="flex items-center gap-3 text-sm sv-muted">
             {voice ? <MicIcon className="size-5 text-base-content" /> : <PencilIcon className="size-5 text-base-content" />}
             {voice && <Wave />}
@@ -528,6 +553,9 @@ function TopicEditor({
             {written.map((answer, n) =>
               editable ? (
                 <div key={answer.id}>
+                  {answer.question && (
+                    <p className="px-4 pt-2 sm:px-5 text-sm italic sv-muted">{answer.question}</p>
+                  )}
                   <label htmlFor={`answer-${answer.id}`} className="sr-only">
                     {t('answers.answerLabel', { n: n + 1 })}
                   </label>
@@ -539,23 +567,28 @@ function TopicEditor({
                     }
                     onKeyDown={moveBetweenAnswers}
                     rows={Math.min(18, Math.max(2, Math.ceil((drafts[answer.id] ?? '').length / 70)))}
-                    className="block w-full resize-none rounded-lg bg-transparent px-5 py-2 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
+                    className="block w-full resize-none rounded-lg bg-transparent px-4 sm:px-5 py-2 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
                   />
                 </div>
               ) : (
-                <p key={answer.id} className="whitespace-pre-wrap px-5 py-2 text-[17px] leading-[1.75]">
-                  {answer.text}
-                </p>
+                <div key={answer.id}>
+                  {answer.question && (
+                    <p className="px-4 pt-2 sm:px-5 text-sm italic sv-muted">{answer.question}</p>
+                  )}
+                  <p className="whitespace-pre-wrap px-4 sm:px-5 py-2 text-[17px] leading-[1.75]">
+                    {answer.text}
+                  </p>
+                </div>
               ),
             )}
             {transcribing && (
-              <p className="flex items-center gap-2.5 px-5 py-2 text-[17px] sv-muted">
+              <p className="flex items-center gap-2.5 px-4 sm:px-5 py-2 text-[17px] sv-muted">
                 <span className="loading loading-dots loading-sm" />
                 {t('answers.transcribing')}
               </p>
             )}
             {failed.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-5 py-2">
                 <p className="text-[15px] text-error">{t('answers.failed')}</p>
                 <button
                   type="button"
@@ -581,53 +614,21 @@ function TopicEditor({
             </p>
           )}
 
-          {editable && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-base-300 pt-5">
-              <span className="basis-full text-[15px] font-bold">{t('answers.more')}</span>
-              <Link
-                to={`${bookPath(book)}/interview?topic=${topic.key}`}
-                className="btn btn-accent btn-lg rounded-full font-medium"
-              >
-                <MicIcon className="size-5" />
-                {t('answers.tellMore')}
-              </Link>
-              <Link
-                to={`${bookPath(book)}/interview?topic=${topic.key}&mode=text`}
-                className="link link-hover inline-flex min-h-11 items-center gap-2 text-[15px] font-medium sv-muted"
-              >
-                <KeyboardIcon className="size-4" />
-                {t('answers.writeMore')}
-              </Link>
-              <span className="basis-full text-sm sv-muted">{t('answers.moreHint')}</span>
-            </div>
-          )}
         </section>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+          {editable && (
+            <TellMoreCard
+              book={book}
+              topicKey={topic.key}
+              followUps={asked?.followUps ?? []}
+              className="max-lg:hidden"
+            />
+          )}
           {asked && (
             <section className="rounded-3xl border border-base-300 px-6 py-5">
               <h2 className="sv-eyebrow">{t('answers.askedTitle')}</h2>
               <p className="mt-2 text-lg font-bold leading-snug">{topicQuestion(asked, t)}</p>
-              {asked.prompts.length > 0 && (
-                <>
-                  <p className="mt-4 text-[15px] font-bold">{t('answers.promptsTitle')}</p>
-                  <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5 text-[15px] leading-normal sv-muted">
-                    {asked.prompts.map((prompt) => (
-                      <li key={prompt}>{prompt}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-          )}
-          {editable && (
-            <section className="rounded-3xl border border-base-300 bg-base-200 px-6 py-5">
-              <h2 className="text-[17px] font-bold">{t('answers.howTitle')}</h2>
-              <ul className="mt-2.5 flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-normal sv-muted">
-                <li>{t('answers.how1')}</li>
-                <li>{t('answers.how2')}</li>
-                <li>{t('answers.how3')}</li>
-              </ul>
             </section>
           )}
         </aside>
@@ -645,7 +646,7 @@ function TopicEditor({
                   {t('answers.toAnswers')}
                 </Link>
               )}
-              <Link to={next ? `${list}/${next}` : list} className={FLOW_BUTTON}>
+              <Link to={next ? `${list}/${next}` : list} className={SIDE_BY_SIDE_BUTTON}>
                 {t(next ? 'answers.next' : 'answers.toAnswers')}
                 {next && <ChevronRightIcon className="size-5" />}
               </Link>
@@ -663,7 +664,7 @@ function TopicEditor({
                 type="button"
                 onClick={save}
                 disabled={changed.length === 0 || update.isPending}
-                className={FLOW_BUTTON}
+                className={SIDE_BY_SIDE_BUTTON}
               >
                 {update.isPending && <span className="loading loading-spinner loading-sm" />}
                 {t('answers.save')}
@@ -673,6 +674,63 @@ function TopicEditor({
         )}
       </main>
     </div>
+  );
+}
+
+// Kortet "Fortæl mere" på emnesiden. Det står øverst, så man ikke skal forbi
+// hele teksten for at finde det: under titlen på mobil og øverst i højre
+// kolonne på desktop, som står fast, mens man scroller. Har emnet opfølgende
+// spørgsmål, står de her, og hvert åbner interviewet på netop det spørgsmål.
+function TellMoreCard({
+  book,
+  topicKey,
+  followUps,
+  className,
+}: {
+  book: Book;
+  topicKey: string;
+  followUps: TopicFollowUp[];
+  className: string;
+}) {
+  const { t } = useI18n();
+  const interview = `${bookPath(book)}/interview?topic=${topicKey}`;
+  return (
+    <section className={`rounded-3xl border border-base-300 bg-base-200 px-6 py-5 ${className}`}>
+      <h2 className="text-[17px] font-bold">{t('answers.more')}</h2>
+      <p className="mt-1.5 text-[15px] leading-normal sv-muted">{t('answers.moreHint')}</p>
+      {followUps.length > 0 && (
+        <ul className="mt-4 flex flex-col gap-4">
+          {followUps.map((question) => (
+            <li key={question.id}>
+              <p className="sv-eyebrow">{t(`interview.followUp.${question.kind}`)}</p>
+              <p className="mt-1 text-[17px] font-bold leading-snug">{question.text}</p>
+              <Link
+                to={`${interview}&followUp=${question.id}`}
+                className="btn btn-accent mt-2.5 rounded-full font-medium"
+              >
+                <MicIcon className="size-4" />
+                {t('answers.tellAbout')}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        {followUps.length === 0 && (
+          <Link to={interview} className="btn btn-accent btn-lg rounded-full font-medium">
+            <MicIcon className="size-5" />
+            {t('answers.tellMore')}
+          </Link>
+        )}
+        <Link
+          to={`${interview}&mode=text`}
+          className="link link-hover inline-flex min-h-11 items-center gap-2 text-[15px] font-medium sv-muted"
+        >
+          <KeyboardIcon className="size-4" />
+          {t('answers.writeMore')}
+        </Link>
+      </div>
+    </section>
   );
 }
 

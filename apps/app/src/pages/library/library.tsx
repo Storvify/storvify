@@ -7,6 +7,8 @@ import { BookOpenIcon, CheckIcon, GiftIcon, LockIcon, MicIcon, PlayIcon, PlusIco
 import { useI18n } from '../../i18n/i18n';
 import { initials, useDisplayName } from '../../lib/user';
 import { bookPath } from '../../lib/stages';
+import { formatDuration } from '../../lib/duration';
+import { FitTitle } from '../../components/book/fit-title';
 
 // De tre omslag fra canvasset, skiftevis efter placering.
 const covers = [
@@ -41,14 +43,6 @@ function sinceDays(iso: string, locale: string): string {
 
 type T = ReturnType<typeof useI18n>['t'];
 
-function formatDuration(seconds: number, t: T): string {
-  const minutes = Math.round(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  return hours > 0
-    ? t('duration.hoursMinutes', { hours, minutes: minutes % 60 })
-    : t('duration.minutes', { minutes });
-}
-
 // Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
 function cardSubtitle(book: Book, t: T, locale: string): string {
   if (inProgress.includes(book.status)) {
@@ -77,25 +71,31 @@ const RING = 2 * Math.PI * 7;
 function CornerBadge({ book }: { book: Book }) {
   const { t } = useI18n();
   const base =
-    'absolute left-1.5 top-4 flex h-9 items-center whitespace-nowrap rounded-field border border-base-300 bg-base-100 text-[13px] font-medium leading-none md:left-3 md:h-11 md:gap-2 md:text-15';
+    'absolute left-1.5 top-4 flex h-9 items-center gap-1.5 whitespace-nowrap rounded-field border border-base-300 bg-base-100 pl-1 pr-2.5 text-[13px] font-medium leading-none md:left-3 md:h-11 md:gap-2 md:pl-2 md:pr-4 md:text-15';
+  // Alle hjørnets tilstande har samme udfyldte cirkel foran teksten.
+  const dot = 'flex size-5 items-center justify-center rounded-full bg-primary text-primary-content md:size-7';
 
-  // Varigheden er bredere end "4 af 8", så lyt-knappen er strammere på mobil
-  // for at holde afstand til ⋯-knappen. Af samme grund følger badgens tekst
+  // Varigheden er bredere end "4 af 8", så lyt-knappen skal stadig holde
+  // afstand til ⋯-knappen ved "3 t 40 min". Af samme grund følger badgens tekst
   // ikke tekststørrelsen på mobil (text-[13px]), hvor kortet er fast i bredden.
   // Uden lyd åbner hjørnet bogen til læsning, indtil oplæsningen er bygget.
   // Bogen er lavet, men låst, til den er købt.
   if (book.progress.stage === 'sample') {
     return (
-      <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
-        <LockIcon className="size-3.5 md:size-4" />
+      <span className={base}>
+        <span aria-hidden className={dot}>
+          <LockIcon className="size-3 md:size-4" />
+        </span>
         {t('books.lockedBadge')}
       </span>
     );
   }
   if (book.status === 'ready' && book.audioSeconds === 0) {
     return (
-      <Link to={`${bookPath(book)}/read`} aria-label={t('books.read', { title: book.title })} className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
-        <BookOpenIcon className="size-3.5 md:size-4" />
+      <Link to={`${bookPath(book)}/read`} aria-label={t('books.read', { title: book.title })} className={base}>
+        <span aria-hidden className={dot}>
+          <BookOpenIcon className="size-3 md:size-4" />
+        </span>
         {t('books.readBadge')}
       </Link>
     );
@@ -103,9 +103,9 @@ function CornerBadge({ book }: { book: Book }) {
   if (book.status === 'ready') {
     const duration = formatDuration(book.audioSeconds, t);
     return (
-      <Link to={`${bookPath(book)}/listen`} aria-label={t('books.listen', { title: book.title, duration })} className={`${base} gap-1 pl-[3px] pr-2 md:pl-1.5 md:pr-4`}>
-        <span className="flex size-5 items-center justify-center rounded-full bg-accent text-accent-content md:size-8">
-          <PlayIcon className="size-2 md:size-3" />
+      <Link to={`${bookPath(book)}/read?play=1`} aria-label={t('books.listen', { title: book.title, duration })} className={base}>
+        <span className={dot}>
+          <PlayIcon className="ml-px size-2 md:size-3" />
         </span>
         {duration}
       </Link>
@@ -121,13 +121,13 @@ function CornerBadge({ book }: { book: Book }) {
   // Uden emner eller kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
   if (total === 0) return null;
   return (
-    <span className={`${base} gap-1.5 pl-2.5 pr-3 md:pl-3.5 md:pr-4`}>
+    <span className={base}>
       {total > 0 && done >= total ? (
-        <span aria-hidden className="flex size-4 items-center justify-center rounded-full bg-primary text-primary-content md:size-[18px]">
-          <CheckIcon className="size-2.5 md:size-3" />
+        <span aria-hidden className={dot}>
+          <CheckIcon className="size-3 md:size-4" />
         </span>
       ) : (
-        <svg viewBox="0 0 18 18" aria-hidden className="size-4 -rotate-90 md:size-[18px]">
+        <svg viewBox="0 0 18 18" aria-hidden className="size-5 -rotate-90 md:size-7">
           <circle cx="9" cy="9" r="7" fill="none" strokeWidth="2.5" className="stroke-base-300" />
           <circle
             cx="9"
@@ -182,7 +182,7 @@ function LibrarySkeleton() {
           <div className="skeleton h-4 w-48 md:w-64" />
         </div>
       </section>
-      <div aria-hidden className="skeleton h-[248px] rounded-box md:h-[236px]" />
+      <div aria-hidden className="skeleton h-[248px] rounded-box md:h-[236px] lg:h-[158px]" />
       <section aria-hidden className="flex flex-col gap-[18px] md:gap-6">
         <div className="flex items-baseline justify-between">
           <div className="skeleton h-7 w-28 md:h-8" />
@@ -256,8 +256,11 @@ export function Library() {
       {current && (
         <section
           aria-labelledby="fortsaet"
-          className="grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8"
+          className={`grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 lg:items-center lg:gap-10 lg:py-7 ${
+            locked ? 'lg:grid-cols-[minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)_auto]'
+          }`}
         >
+          {/* På store skærme står tekst, fremskridt og knap på én række, så kortet er lavt. */}
           <div className="flex flex-col gap-3 md:gap-4">
             {/* En færdig, låst bog har ikke noget at fortsætte og ingen bjælke at
                 fylde: boksen siger, at bogen er klar, og hvad man får ved at låse op. */}
@@ -277,27 +280,27 @@ export function Library() {
                     : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>
-            {!locked && (
-              <div className="flex flex-col gap-2 md:max-w-lg">
-                <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
-                  <span>
-                    {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    {current.progress.percent === 100 && <CheckIcon className="size-4" />}
-                    {t('progress.percent', { percent: current.progress.percent })}
-                  </span>
-                </div>
-                <progress
-                  className="progress progress-accent h-2 w-full"
-                  value={current.progress.percent}
-                  max={100}
-                  aria-label={t('progress.label')}
-                />
-              </div>
-            )}
           </div>
-          <div className="flex">
+          {!locked && (
+            <div className="flex flex-col gap-2 md:max-w-lg lg:max-w-none">
+              <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
+                <span>
+                  {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  {current.progress.percent === 100 && <CheckIcon className="size-4" />}
+                  {t('progress.percent', { percent: current.progress.percent })}
+                </span>
+              </div>
+              <progress
+                className="progress progress-accent h-2 w-full"
+                value={current.progress.percent}
+                max={100}
+                aria-label={t('progress.label')}
+              />
+            </div>
+          )}
+          <div className="flex lg:justify-end">
             <Link
               to={bookLink(current)}
               className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
@@ -333,8 +336,8 @@ export function Library() {
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
                   >
-                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen og klippes efter fem linjer. */}
-                    <span className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal md:text-[19px]">{book.title}</span>
+                    {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen og klippes efter fem linjer. Et for langt ord gør skriften mindre (FitTitle). */}
+                    <FitTitle title={book.title} className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal md:text-[19px]" />
                     <span className="flex gap-[3px]" aria-hidden>
                       {cover.dots.map((dot) => (
                         <span key={dot} className={`size-[5px] rounded-full md:size-1.5 ${dot}`} />
@@ -343,7 +346,7 @@ export function Library() {
                   </div>
                 </div>
                 <div className="flex flex-col gap-0.5 md:gap-1">
-                  <span className="text-base font-bold leading-snug md:text-lg">{book.title}</span>
+                  <span className="text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
                   <span className="sv-muted text-sm md:text-15">{cardSubtitle(book, t, locale)}</span>
                 </div>
               </Link>

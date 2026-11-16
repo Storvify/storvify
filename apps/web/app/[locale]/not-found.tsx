@@ -6,7 +6,7 @@ import { WaveEdge } from '@/components/wave-edge';
 import { siteUrls } from '@/lib/app-url';
 import { content, giftSlug } from '@/lib/content';
 import { localeFromHost } from '@/lib/host-locale';
-import logo from '../assets/logo.png';
+import { LOGO } from '@/lib/brand';
 
 // 404 for alt under [locale]. En not-found får ingen params, så sproget læses
 // af domænet som i middleware.ts. Opbygningen følger forsiden: hvid top med
@@ -37,7 +37,14 @@ export default async function NotFound() {
         />
         <div className={`${container} relative w-full py-6`}>
           <a href={site[l]} aria-label={t.home} className="inline-flex">
-            <Image src={logo} alt="" priority className="h-9 w-auto sm:h-10" />
+            <Image
+              src={LOGO}
+              width={711}
+              height={212}
+              alt=""
+              priority
+              className="h-9 w-auto sm:h-10"
+            />
           </a>
         </div>
 

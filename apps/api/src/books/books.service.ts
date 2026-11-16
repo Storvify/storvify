@@ -13,6 +13,7 @@ import {
   giftCards,
   bookChapters,
   bookOutlines,
+  chapterAudio,
   bookPromptChoices,
   bookWritings,
   books,
@@ -21,6 +22,7 @@ import {
   interviewSessions,
   profiles,
   storyBibles,
+  topicFollowUps,
   type Db,
 } from '@storvify/db';
 import {
@@ -47,7 +49,7 @@ import {
   memoryMinutes,
   enoughForBook,
   nextInCycle,
-  FREE_TALK_MINIMUM_MINUTES,
+  bookMinutes,
   lifeStage,
   PROMPT_UNANSWERED_DAYS,
   SETUP_STEPS,
@@ -74,6 +76,7 @@ import {
 import type { Queue } from 'bullmq';
 import {
   and,
+  asc,
   count,
   countDistinct,
   desc,
@@ -116,6 +119,11 @@ interface BookState {
   chaptersWritten: number;
   // Kapitler, brugeren har godkendt og dermed låst. Alle låses på én gang.
   chaptersLocked: number;
+  // Oplæsningen af hele bogen: kapitler med rækker i chapter_audio, dem med
+  // færdig lyd og deres samlede længde i ms. 0 rækker: ingen oplæsning.
+  audioTotal: number;
+  audioReady: number;
+  audioMs: number;
   // Antal svar pr. emne (null er minder i Fortæl frit) og det seneste svar.
   answers: Map<string | null, number>;
   lastAnswerAt: Date | null;
@@ -138,11 +146,13 @@ function toBook(row: BookRow, state: BookState): Book {
     status: row.status,
     templateId: row.template,
     templateVersion: row.templateVersion,
+    extraPages: row.extraPages,
     setupStep,
     progress: bookProgress({
       method,
       setupStep,
       memoryMinutes: state.memoryMinutes,
+      extraPages: row.extraPages,
       factsStatus: state.factsStatus,
       outlineStatus: state.outlineStatus,
       writing: state.writingStatus
@@ -155,9 +165,9 @@ function toBook(row: BookRow, state: BookState): Book {
         : null,
       readAloud: row.readAloud,
       paid: row.paidAt !== null,
+      audio: state.audioTotal > 0 ? { done: state.audioReady, total: state.audioTotal } : null,
     }),
     flow: resolveFlow({ method }),
-    // Lydens længde kommer, når lyden bygges. Indtil da er den 0.
     chapters: { done: state.chaptersWritten, total },
     // Et emne er fortalt, når det har mindst ét svar med indhold (answerRows).
     // Fortæl frit har ingen.
@@ -169,7 +179,8 @@ function toBook(row: BookRow, state: BookState): Book {
             total: topics.length,
           },
     lastAnswerAt: state.lastAnswerAt?.toISOString() ?? null,
-    audioSeconds: 0,
+    // Lydens længde: kapitlerne, der er læst op.
+    audioSeconds: Math.round(state.audioMs / 1000),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -347,13 +358,16 @@ export class BooksService {
           writingStatus: null,
           chaptersWritten: 0,
           chaptersLocked: 0,
+          audioTotal: 0,
+          audioReady: 0,
+          audioMs: 0,
           answers: new Map(),
           lastAnswerAt: null,
         },
       ]),
     );
     if (bookIds.length === 0) return states;
-    const [setup, told, answers, bibles, outlines, writings, chapters] = await Promise.all([
+    const [setup, told, answers, bibles, outlines, writings, chapters, audio] = await Promise.all([
       this.setupRows(bookIds),
       this.toldMinutes(bookIds),
       this.answerRows(bookIds),
@@ -383,6 +397,18 @@ export class BooksService {
         .from(bookChapters)
         .where(inArray(bookChapters.bookId, bookIds))
         .groupBy(bookChapters.bookId),
+      this.db
+        .select({
+          bookId: chapterAudio.bookId,
+          total: count(),
+          ready: sql<number>`count(*) filter (where ${chapterAudio.status} = 'ready')`.mapWith(Number),
+          ms: sql<number>`coalesce(sum(${chapterAudio.durationMs}) filter (where ${chapterAudio.status} = 'ready'), 0)`.mapWith(
+            Number,
+          ),
+        })
+        .from(chapterAudio)
+        .where(inArray(chapterAudio.bookId, bookIds))
+        .groupBy(chapterAudio.bookId),
     ]);
     for (const [id, state] of states) {
       state.completed = setup.get(id)?.completed ?? [];
@@ -403,6 +429,12 @@ export class BooksService {
       const state = states.get(row.bookId)!;
       state.chaptersWritten = row.count;
       state.chaptersLocked = row.locked;
+    }
+    for (const row of audio) {
+      const state = states.get(row.bookId)!;
+      state.audioTotal = row.total;
+      state.audioReady = row.ready;
+      state.audioMs = row.ms;
     }
     return states;
   }
@@ -475,6 +507,9 @@ export class BooksService {
         and(
           eq(interviewMessages.sessionId, interviewSessions.id),
           eq(interviewMessages.topicKey, bookPromptChoices.topicKey),
+          // Kun svar på hovedspørgsmålet: opfølgninger får folk til at
+          // fortælle mere, uanset formuleringen.
+          isNull(interviewMessages.followUpId),
         ),
       )
       .where(
@@ -539,6 +574,20 @@ export class BooksService {
     const list = bookTopics(template, await this.chosenTopics(id));
     const minutes = await this.topicMinutes(id);
     const editable = template.choice !== undefined && answersEditable(book);
+    // Emnernes åbne opfølgende spørgsmål, uddybende før nyt spor. Kun mens
+    // der fortælles: derefter er der intet at svare på.
+    const followUps = answersEditable(book)
+      ? await this.db
+          .select({
+            id: topicFollowUps.id,
+            topicKey: topicFollowUps.topicKey,
+            kind: topicFollowUps.kind,
+            text: topicFollowUps.text,
+          })
+          .from(topicFollowUps)
+          .where(and(eq(topicFollowUps.bookId, id), eq(topicFollowUps.status, 'open')))
+          .orderBy(asc(topicFollowUps.kind), asc(topicFollowUps.createdAt))
+      : [];
     const topics: BookStory['topics'] = [];
     for (const topic of list) {
       // Hovedspørgsmålet har plads 0 og ledetrådene pladserne efter. Uden
@@ -584,6 +633,9 @@ export class BooksService {
         skippable: open && list.length > template.choice!.min,
         swappable: open && questions.length > 1,
         questions: open && questions.length > 1 ? questions : [],
+        followUps: followUps
+          .filter((question) => question.topicKey === topic.key)
+          .map(({ id, kind, text }) => ({ id, kind, text })),
       });
     }
     return {
@@ -595,6 +647,7 @@ export class BooksService {
           told: topic.status === 'done',
           minutes: minutes.get(topic.key) ?? 0,
         })),
+        book.extraPages,
       ),
       editable,
     };
@@ -826,7 +879,7 @@ export class BooksService {
 
   /** Minderne i en Fortæl frit-bog og hvor meget der er fortalt i alt. */
   async getMemories(userId: string, id: string): Promise<BookMemories> {
-    await this.get(userId, id);
+    const book = await this.get(userId, id);
     const rows = await this.memoryRows([id]);
     const memories = rows.map((row) => ({
       id: row.id,
@@ -837,7 +890,8 @@ export class BooksService {
     return {
       memories,
       minutes: memories.reduce((sum, memory) => sum + memory.minutes, 0),
-      minimumMinutes: FREE_TALK_MINIMUM_MINUTES,
+      // En gave med ekstra sider kræver mere fortalt.
+      minimumMinutes: bookMinutes('free', book.extraPages),
     };
   }
 
@@ -870,14 +924,18 @@ export class BooksService {
       // Har brugeren indløst en gave, der ikke er brugt, er bogen betalt og
       // springer betalingsmuren over (docs/DOMAIN.md, "Gavekort").
       const [gift] = await tx
-        .select({ id: giftCards.id })
+        .select({ id: giftCards.id, extraPages: giftCards.extraPages })
         .from(giftCards)
         .where(and(eq(giftCards.redeemedBy, userId), isNull(giftCards.bookId)))
         .limit(1)
         .for('update');
       if (gift) {
         await tx.update(giftCards).set({ bookId: book!.id }).where(eq(giftCards.id, gift.id));
-        await tx.update(books).set({ paidAt: new Date() }).where(eq(books.id, book!.id));
+        // Køberens ekstra sider gør bogen længere.
+        await tx
+          .update(books)
+          .set({ paidAt: new Date(), extraPages: gift.extraPages })
+          .where(eq(books.id, book!.id));
       }
       const completedAt = new Date();
       await tx
@@ -983,6 +1041,31 @@ export class BooksService {
       'write-book',
       { bookId },
       { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: true },
+    );
+  }
+
+  /**
+   * Skriver resten af bogen efter købet (docs/DOMAIN.md, betalingsmuren).
+   * Før købet stopper skrivningen efter kapitel 1. Kaldes af Stripe-webhooken.
+   * Job-id'et gør et dobbelt kald harmløst, og workeren springer skrevne
+   * kapitler og en færdig bog over. Er skrivningen fejlet, er det et nyt forsøg.
+   */
+  async continueWriting(bookId: string): Promise<void> {
+    const [writing] = await this.db
+      .update(bookWritings)
+      .set({ status: 'writing', error: null })
+      .where(and(eq(bookWritings.bookId, bookId), ne(bookWritings.status, 'written')))
+      .returning({ bookId: bookWritings.bookId });
+    if (!writing) return;
+    await this.writingQueue.add(
+      'write-book',
+      { bookId },
+      {
+        jobId: `write-rest_${bookId}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: true,
+      },
     );
   }
 

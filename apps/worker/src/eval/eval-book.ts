@@ -36,7 +36,14 @@ const InterviewSchema = z.object({
   narrator: z.string(),
   template: BookTemplateIdSchema,
   locale: LocaleSchema,
-  answers: z.array(z.object({ topicKey: z.string().nullable().optional(), content: z.string() })),
+  answers: z.array(
+    z.object({
+      topicKey: z.string().nullable().optional(),
+      // Det opfølgende spørgsmål, svaret er givet til.
+      question: z.string().optional(),
+      content: z.string(),
+    }),
+  ),
 });
 
 async function main() {
@@ -64,6 +71,7 @@ async function main() {
     id: randomUUID(),
     label: `S${i + 1}`,
     topic: a.topicKey ? (titles.get(a.topicKey) ?? null) : null,
+    question: a.question ?? null,
     content: a.content,
   }));
 

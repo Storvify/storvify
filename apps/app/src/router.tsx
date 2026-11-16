@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useParams, type RouteObject } from 'react-router';
 import { AppLayout } from './layout/app-layout';
 import { BookPage } from './pages/book/book-page';
 import { Case } from './pages/support/case';
@@ -20,15 +20,16 @@ import { RouteError } from './layout/route-error';
 import { Settings, SettingsDetail } from './pages/account/settings';
 import { Signup } from './pages/auth/signup';
 import { BookEntry } from './pages/book/book-entry';
+import { BookHome } from './pages/book/book-home';
 import { BookSetupFlow } from './pages/book/book-setup';
 import { Facts } from './pages/book/facts';
 import { Interview } from './pages/book/interview';
 import { Memories } from './pages/book/memories';
 import { Answers, AnswerTopic } from './pages/book/answers';
 import { Outline } from './pages/book/outline';
-import { Ready } from './pages/book/ready';
 import { Review, ReviewChapter } from './pages/book/review';
 import { Sample } from './pages/book/sample';
+import { Voicing } from './pages/book/voicing';
 import { Story } from './pages/book/story';
 import { Topics } from './pages/book/topics';
 import { Welcome } from './pages/auth/welcome';
@@ -58,6 +59,7 @@ const routes: RouteObject[] = [
       { path: '/books/:id/answers', element: <Answers /> },
       { path: '/books/:id/answers/:topic', element: <AnswerTopic /> },
       { path: '/books/:id/sample', element: <Sample /> },
+      { path: '/books/:id/voicing', element: <Voicing /> },
       {
         element: <AppLayout />,
         children: [
@@ -82,8 +84,9 @@ const routes: RouteObject[] = [
               { path: '/settings/devices', element: <SettingsDetail section="devices" /> },
               { path: '/family', element: <PlaceholderPage title="account.family" /> },
               { path: '/books/:id/edit', element: <BookPage section="editor" /> },
-              { path: '/books/:id/read', element: <Ready /> },
-              { path: '/books/:id/listen', element: <BookPage section="player" /> },
+              // Bogsiden. Afspilleren åbnes herfra (fase 2), så lyt-links lander her.
+              { path: '/books/:id/read', element: <BookHome />, handle: { immersive: true } },
+              { path: '/books/:id/listen', element: <ToBookHome /> },
             ],
           },
         ],
@@ -93,6 +96,11 @@ const routes: RouteObject[] = [
   // Ukendte adresser, også det gamle /library, ender på overblikket.
   { path: '*', element: <Navigate to="/" replace /> },
 ];
+
+function ToBookHome() {
+  const { id = '' } = useParams();
+  return <Navigate to={`/books/${id}/read`} replace />;
+}
 
 // En ny side starter altid øverst, også når man kom fra bunden af den forrige
 // (fx via menuen på telefonen). Tilbage-knappen finder stedet, man var.

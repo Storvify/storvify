@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TopicFollowUpSchema } from './follow-ups';
 import { TopicKeysSchema, TopicModeSchema } from './setup';
 
 /** Hvor langt et emne i interviewet er (designet "Din historie"). */
@@ -32,6 +33,10 @@ export const BookStorySchema = z.object({
       questions: z
         .array(z.object({ question: z.string(), prompts: z.array(z.string()) }))
         .default([]),
+      // Emnets åbne opfølgende spørgsmål, uddybende først. Tom, før emnet har
+      // svar, og når bogen er forbi interviewet. Default, så en ny app tåler
+      // en ældre api.
+      followUps: z.array(TopicFollowUpSchema).default([]),
     }),
   ),
   answerCount: z.number().int().min(0),

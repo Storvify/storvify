@@ -1,6 +1,6 @@
 import { WORDS_PER_PAGE } from './chapters';
 import { BookTemplateIdSchema } from './template';
-import { TARGET_WORDS } from './writing';
+import { LENGTH_TOLERANCE, TARGET_WORDS } from './writing';
 
 /**
  * Sider og pris (docs/DOMAIN.md, "Sider og pris"): grundprisen dækker
@@ -27,12 +27,29 @@ export function extraPagesPrice(extraPages: number): number {
 }
 
 /**
- * Sidetallet, en bog af den type skrives til, og som prisen følger.
- * books.template er tekst, så en ukendt type regnes som grundproduktet.
+ * Sider, en gave kan gøres længere med (docs/DOMAIN.md, "Gavekort"). Køberen
+ * af gavekortet kan vælge hvert trin i PAGE_STEPS for sig og begge, så
+ * modtagerens bog skrives op til 15 sider længere.
  */
-export function bookPages(templateId: string): number {
+export const GIFT_EXTRA_PAGES = [0, 5, 10, 15] as const;
+
+/**
+ * Sidetallet, en bog af den type skrives til, og som prisen følger, plus de
+ * ekstra sider fra en gave (books.extra_pages). books.template er tekst, så
+ * en ukendt type regnes som grundproduktet.
+ */
+export function bookPages(templateId: string, extraPages = 0): number {
   const id = BookTemplateIdSchema.safeParse(templateId);
-  return TARGET_WORDS[id.success ? id.data : 'one-chapter'] / WORDS_PER_PAGE;
+  return TARGET_WORDS[id.success ? id.data : 'one-chapter'] / WORDS_PER_PAGE + extraPages;
+}
+
+/**
+ * Ordtallet, skrivningen sigter efter. Det ligger så meget over bogens
+ * længde, at kapitler i bunden af tolerancen stadig giver hele sidetallet
+ * (docs/DOMAIN.md, "Sider og pris": en bog er mindst 10 sider).
+ */
+export function writingWords(templateId: string, extraPages = 0): number {
+  return Math.ceil((bookPages(templateId, extraPages) * WORDS_PER_PAGE) / (1 - LENGTH_TOLERANCE));
 }
 
 /** Det, bogtypen koster oven i grundprisen, i hele kroner. */

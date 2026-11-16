@@ -36,9 +36,12 @@ export const BookStageSchema = z.enum([
   'memories',
   'facts',
   'outline',
+  // Betalingsmuren: kapitel 1 skrives før købet, resten efter (docs/DOMAIN.md).
+  'sample',
   'writing',
   'review',
-  'sample',
+  // Hele bogen læses op, når teksten er godkendt (docs/BOOK_PIPELINE.md, "Oplæsning").
+  'voicing',
   'ready',
 ]);
 export type BookStage = z.infer<typeof BookStageSchema>;
@@ -74,10 +77,14 @@ export const STAGES: Record<BookStage, StageDefinition> = {
   memories: { weight: 45, actor: 'user', methods: ['free'] },
   facts: { weight: 5, actor: 'user' },
   outline: { weight: 5, actor: 'user' },
-  writing: { weight: 15, actor: 'storvify' },
-  review: { weight: 15, actor: 'user' },
-  // Brugeren hører smagsprøven, vælger stemme (evt. sin egen) og køber bogen.
+  // Kapitel 1 skrives (vores tur). Så læser brugeren det, hører smagsprøven,
+  // vælger stemme (evt. sin egen) og køber bogen.
   sample: { weight: 10, actor: 'user' },
+  // Resten af kapitlerne skrives efter købet.
+  writing: { weight: 15, actor: 'storvify' },
+  review: { weight: 10, actor: 'user' },
+  // Hele bogen læses op efter godkendelsen. Vores tur.
+  voicing: { weight: 5, actor: 'storvify' },
   ready: { weight: 0, actor: 'user' },
 };
 

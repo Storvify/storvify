@@ -1,12 +1,21 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { bookChapters, bookWritings, chapterRequests, type Db } from '@storvify/db';
+import {
+  bookChapters,
+  bookOutlines,
+  bookSetupSteps,
+  bookWritings,
+  chapterRequests,
+  storyBibles,
+  type Db,
+} from '@storvify/db';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BookAudioService } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
 import { ChaptersService } from './chapters.service';
 
@@ -39,7 +48,9 @@ beforeEach(async () => {
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
 
   const books = new BooksService(db, {} as Queue);
-  service = new ChaptersService(db, books, { add: vi.fn() } as unknown as Queue);
+  service = new ChaptersService(db, books, { add: vi.fn() } as unknown as Queue, {
+    start: vi.fn(),
+  } as unknown as BookAudioService);
   bookId = (await books.create(OWNER_ID, { templateId: 'life-story' })).id;
   await db.insert(bookWritings).values({ bookId, status: 'written' });
   const [chapter] = await db
@@ -125,6 +136,32 @@ describe('ønsker om ændringer', () => {
 
   it('bogen kan ikke godkendes, mens et ønske er åbent', async () => {
     await service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere' });
+    await expect(service.approve(OWNER_ID, bookId)).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('betalingsmuren', () => {
+  it('før købet er kun kapitel 1 med, og der kan ikke bedes om ændringer', async () => {
+    // Fakta er godkendt og dispositionen valgt, men bogen er ikke betalt.
+    await db
+      .insert(bookSetupSteps)
+      .values({ bookId, step: 'topics', answers: { mode: 'suggested', topics: ['childhood'] }, completedAt: new Date() });
+    await db.insert(storyBibles).values({ bookId, status: 'approved' });
+    await db.insert(bookOutlines).values({ bookId, status: 'chosen', chosen: 0 });
+    await db.insert(bookChapters).values({
+      bookId,
+      index: 1,
+      title: 'Skolen',
+      content: [{ id: 'p3', text: 'Skolen lå ved åen.', factIds: [] }],
+      wordCount: 4,
+      promptVersion: 'test',
+    });
+
+    const text = await service.get(OWNER_ID, bookId);
+    expect(text.chapters.map((c) => c.index)).toEqual([0]);
+    await expect(
+      service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere' }),
+    ).rejects.toBeInstanceOf(ConflictException);
     await expect(service.approve(OWNER_ID, bookId)).rejects.toBeInstanceOf(ConflictException);
   });
 });

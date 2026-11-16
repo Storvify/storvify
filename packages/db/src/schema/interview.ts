@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
+import { topicFollowUps } from './follow-ups';
 
 /**
  * Ét interview pr. bog (docs/BOOK_PIPELINE.md, fase 1). Dækningskort og
@@ -44,6 +45,9 @@ export const interviewMessages = pgTable(
     // Kapitlet i bogens skabelon, svaret hører til. Null for et minde i
     // Fortæl frit, som ikke hører til et emne.
     topicKey: text(),
+    // Det opfølgende spørgsmål, svaret er givet til. Null for svar på emnets
+    // hovedspørgsmål og for minder.
+    followUpId: uuid().references(() => topicFollowUps.id, { onDelete: 'set null' }),
     content: text(),
     audioPath: text(),
     audioDurationMs: integer(),
@@ -53,6 +57,7 @@ export const interviewMessages = pgTable(
   (t) => [
     index('interview_messages_session_id_idx').on(t.sessionId),
     index('interview_messages_audio_path_idx').on(t.audioPath),
+    index('interview_messages_follow_up_id_idx').on(t.followUpId),
     check(
       'interview_messages_content_or_audio_check',
       sql`${t.content} is not null or ${t.audioPath} is not null`,
