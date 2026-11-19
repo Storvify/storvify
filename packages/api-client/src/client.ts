@@ -1,4 +1,7 @@
 import {
+  type UpdateAnalyticsConsent,
+  AdminMetricsSchema,
+  type AdminMetrics,
   AdminFeedbackThreadSchema,
   AdminThreadDetailSchema,
   AdminThreadListSchema,
@@ -219,6 +222,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(ProfileSchema, '/me/locale', { method: 'PATCH', body: JSON.stringify(input) }),
       updateDisplay: (input: UpdateDisplay): Promise<Profile> =>
         request(ProfileSchema, '/me/display', { method: 'PATCH', body: JSON.stringify(input) }),
+      updateAnalyticsConsent: (input: UpdateAnalyticsConsent): Promise<Profile> =>
+        request(ProfileSchema, '/me/analytics', { method: 'PATCH', body: JSON.stringify(input) }),
       sessions: (): Promise<DeviceSession[]> => request(z.array(DeviceSessionSchema), '/me/sessions'),
       signOutSession: (id: string): Promise<void> =>
         request(z.undefined(), `/me/sessions/${id}`, { method: 'DELETE' }),
@@ -386,6 +391,7 @@ export function createApiClient(options: ApiClientOptions) {
     },
     // Kun for os; api'en kræver en StaffRole.
     admin: {
+      metrics: (): Promise<AdminMetrics> => request(AdminMetricsSchema, '/admin/metrics'),
       questions: {
         bank: (): Promise<QuestionBank> => request(QuestionBankSchema, '/admin/questions'),
         create: (input: CreateQuestion): Promise<Question> =>

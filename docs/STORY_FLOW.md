@@ -471,7 +471,9 @@ Skærmene i rækkefølge:
 
 1. **Login / opret konto.** Intet flueben.
 2. **`/welcome`.** Navn, fødselsdag, fluebenet ved vilkår og privatliv (bygget)
-   og **samtykke 1 som sit eget flueben** under det. Det må ikke lægges ind i
+   og **samtykke 1 som sit eget flueben** under det. Under dem et valgfrit
+   flueben til **analyse** (samtykke 3, bygget), som også kan ændres under
+   Indstillinger → Privatliv. Det må ikke lægges ind i
    vilkårene eller i fluebenet for dem. "Læs mere" folder kort ud, hvad vi gør
    med fortællingen. Gavemodtagere kommer gennem samme skærm, når de aktiverer
    gavekortet, så det er fortælleren selv, der siger ja.

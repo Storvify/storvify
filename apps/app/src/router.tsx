@@ -81,6 +81,7 @@ const routes: RouteObject[] = [
               { path: '/settings', element: <Settings /> },
               { path: '/settings/account', element: <SettingsDetail section="account" /> },
               { path: '/settings/display', element: <SettingsDetail section="display" /> },
+              { path: '/settings/privacy', element: <SettingsDetail section="privacy" /> },
               { path: '/settings/devices', element: <SettingsDetail section="devices" /> },
               { path: '/family', element: <PlaceholderPage title="account.family" /> },
               { path: '/books/:id/edit', element: <BookPage section="editor" /> },

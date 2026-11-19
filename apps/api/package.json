@@ -12,10 +12,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@bull-board/api": "^9.13.2",
+    "@bull-board/express": "^9.13.2",
     "@nestjs/bullmq": "^11.0.0",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
+    "@sentry/nestjs": "^11.14.0",
     "@storvify/db": "workspace:*",
     "@storvify/prompts": "workspace:*",
     "@storvify/shared": "workspace:*",
@@ -24,6 +27,7 @@
     "deepl-node": "^1.29.0",
     "drizzle-orm": "^0.45.4",
     "email-reply-parser": "^2.3.9",
+    "jose": "^6.2.18",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "stripe": "^23.1.0",

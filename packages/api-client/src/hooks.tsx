@@ -23,6 +23,7 @@ import type {
   SampleVoice,
   StockVoice,
   UpdateAnswer,
+  UpdateAnalyticsConsent,
   UpdateDisplay,
   UpdateFact,
   UpdateGapQuestion,
@@ -171,6 +172,15 @@ export function useUpdateDisplay(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateDisplay) => api.me.updateDisplay(input),
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
+export function useUpdateAnalyticsConsent(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateAnalyticsConsent) => api.me.updateAnalyticsConsent(input),
     onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
   });
 }
@@ -748,6 +758,14 @@ export function useSaveSetupStep(id: string) {
       queryClient.setQueryData(queryKeys.books.detail(id), book);
       return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });
     },
+  });
+}
+
+export function useAdminMetrics() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.metrics,
+    queryFn: () => api.admin.metrics(),
   });
 }
 

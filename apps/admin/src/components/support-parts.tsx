@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { Card } from './card';
 
-// Fælles stykker til feedback- og henvendelsessiderne.
+// Fælles stykker til siderne i admin.
 
 export function formatDateTime(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
@@ -13,21 +13,24 @@ export function formatDateTime(iso: string, locale: string): string {
 /** Indlæsning eller fejl i stedet for siden. Null, når data er klar. */
 export function LoadState({ pending, error }: { pending: boolean; error: unknown }) {
   const { t } = useI18n();
-  if (pending) return <p className="text-sm text-stone-500 dark:text-stone-400">{t('support.loading')}</p>;
+  if (pending) return <p className="sv-muted text-sm">{t('support.loading')}</p>;
   if (!error) return null;
   const forbidden = error instanceof ApiError && error.status === 403;
   return (
     <Card>
-      <p className="text-sm">{t(forbidden ? 'support.forbidden' : 'support.error')}</p>
+      <p>{t(forbidden ? 'support.forbidden' : 'support.error')}</p>
     </Card>
   );
 }
 
-export function PageHeader({ title, lead }: { title: string; lead: string }) {
+export function PageHeader({ title, lead, action }: { title: string; lead: string; action?: ReactNode }) {
   return (
-    <div>
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{lead}</p>
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="space-y-1.5">
+        <h1 className="sv-display text-3xl sm:text-[34px]">{title}</h1>
+        <p className="sv-muted max-w-2xl">{lead}</p>
+      </div>
+      {action}
     </div>
   );
 }
@@ -52,7 +55,7 @@ export function FilterChips<T extends string | number>({
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100 aria-pressed:bg-stone-900 aria-pressed:text-white aria-pressed:ring-stone-900 dark:text-stone-300 dark:ring-stone-700 dark:hover:bg-stone-800 dark:aria-pressed:bg-stone-100 dark:aria-pressed:text-stone-900 dark:aria-pressed:ring-stone-100"
+          className={chipClass}
         >
           {option.label}
         </button>
@@ -61,26 +64,34 @@ export function FilterChips<T extends string | number>({
   );
 }
 
-export const selectClass = 'select w-full rounded-full sm:w-48';
+/** Filterknap: base-200 med kant, fyldt med primary, når den er valgt. */
+const chipClass =
+  'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector border border-base-300 bg-base-200 px-4 text-[15px] transition-colors hover:border-base-content/40 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-content';
+
+/** Lille mærkat til status, emne og type. */
+export const badgeClass = 'inline-flex h-6 items-center whitespace-nowrap rounded-selector px-2.5 text-[13px]';
+
+/** Fejl og advarsler: koral kant, fordi designsystemet ikke har statusfarver endnu. */
+export const alertClass = 'flex items-center gap-2 rounded-xl border border-dashed border-secondary px-3 py-2 text-[15px]';
+
+export const selectClass = 'select w-full sm:w-52';
 
 /** "1–50 af 120" med forrige og næste. Skjult, når alt er på én side. */
 export function Pager({ offset, total, onChange }: { offset: number; total: number; onChange: (offset: number) => void }) {
   const { t } = useI18n();
   if (total <= ADMIN_PAGE_SIZE) return null;
-  const button =
-    'rounded-full px-3 py-1.5 font-medium ring-1 ring-stone-200 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 dark:ring-stone-700 dark:hover:bg-stone-800';
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="tabular-nums text-stone-500 dark:text-stone-400">
+      <span className="sv-muted tabular-nums">
         {t('support.pageOf', { from: offset + 1, to: Math.min(offset + ADMIN_PAGE_SIZE, total), total })}
       </span>
       <div className="flex gap-2">
-        <button type="button" className={button} disabled={offset === 0} onClick={() => onChange(offset - ADMIN_PAGE_SIZE)}>
+        <button type="button" className="btn btn-outline" disabled={offset === 0} onClick={() => onChange(offset - ADMIN_PAGE_SIZE)}>
           {t('support.prev')}
         </button>
         <button
           type="button"
-          className={button}
+          className="btn btn-outline"
           disabled={offset + ADMIN_PAGE_SIZE >= total}
           onClick={() => onChange(offset + ADMIN_PAGE_SIZE)}
         >
@@ -91,11 +102,11 @@ export function Pager({ offset, total, onChange }: { offset: number; total: numb
   );
 }
 
-/** Blå prik for ulæst, med tekst til skærmlæsere. */
+/** Koral prik for ulæst, med tekst til skærmlæsere. */
 export function UnreadDot() {
   const { t } = useI18n();
   return (
-    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500">
+    <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-secondary">
       <span className="sr-only">{t('support.unread')}</span>
     </span>
   );

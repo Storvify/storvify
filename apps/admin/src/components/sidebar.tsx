@@ -38,16 +38,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 to={to}
                 end={end}
                 onClick={onNavigate}
-                className="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 aria-[current=page]:bg-stone-100 aria-[current=page]:font-medium aria-[current=page]:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800/60 dark:hover:text-stone-100 dark:aria-[current=page]:bg-stone-800/60 dark:aria-[current=page]:text-stone-100"
+                className="flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] text-base-content/72 transition-colors hover:bg-base-300/60 hover:text-base-content aria-[current=page]:bg-base-300 aria-[current=page]:font-bold aria-[current=page]:text-base-content"
               >
-                <span
-                  aria-hidden
-                  className="absolute -left-3 h-4 w-1 rounded-r-full bg-stone-900 opacity-0 group-aria-[current=page]:opacity-100 dark:bg-stone-100"
-                />
                 <Icon className="size-[18px] shrink-0" />
                 <span className="truncate">{t(label)}</span>
                 {count > 0 && (
-                  <span className="ml-auto rounded-full bg-blue-500 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
+                  <span className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-secondary px-2 text-[13px] font-bold tabular-nums text-secondary-content">
                     <span aria-hidden>{count > 99 ? '99+' : count}</span>
                     <span className="sr-only">{t('nav.unread', { count })}</span>
                   </span>
@@ -58,7 +54,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           })}
         </ul>
       </nav>
-      <p className="px-6 py-4 text-[11px] text-stone-400 dark:text-stone-500">
+      <p className="sv-muted px-6 py-4 text-[13px]">
         © {new Date().getFullYear()} Storvify · Admin
       </p>
     </div>

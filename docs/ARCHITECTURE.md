@@ -144,8 +144,9 @@ fordi admin og app deler Supabase-brugere.
   ligger kun i `apps/api`, som henter tallene og giver dem videre til admin.
   Umami sætter ingen cookies, men tracking-scriptet på landingen følger stadig
   reglen om ingen tredjepartsscripts før samtykke, og der kommer ingen i appen.
-- **Signups og betalende kunder:** fra databasen (profiler og Stripe-ordrer)
-  via et admin-endpoint i `apps/api`.
+- **Signups og betalende kunder:** fra databasen (profiler, betalte ordrer og
+  gavekort) via `GET /admin/metrics` i `apps/api` (`MetricsService`). Besøgende
+  fra Umami er ikke koblet på endnu, så overblikket viser dem tomme.
 
 ## Bogen som data
 

@@ -1,6 +1,14 @@
 @import 'tailwindcss';
-/* daisyUI med admins egne sten-farver. Temaerne hedder light og dark, så de
-   følger data-theme, som admin allerede sætter (index.html og use-theme.ts). */
+/* Skrifterne ligger lokalt, så admin ikke henter noget fra tredjepart. */
+@import '@fontsource/dm-sans/400.css';
+@import '@fontsource/dm-sans/500.css';
+@import '@fontsource/dm-sans/700.css';
+@import '@fontsource/nunito/700.css';
+
+/* Temaerne er designsystemets storvify og storvify-dark ("Storvify -
+   Designsystem", tokens.json). Ret værdierne der først. De hedder light og
+   dark her, fordi admin sætter data-theme til de to navne (index.html og
+   use-theme.ts), og et valg, der allerede er gemt, skal blive ved med at virke. */
 @plugin 'daisyui' {
   themes: false;
 }
@@ -9,29 +17,21 @@
   name: 'light';
   default: true;
   color-scheme: light;
-  --color-base-100: #ffffff;
-  --color-base-200: #fafaf9;
-  --color-base-300: #e7e5e4;
-  --color-base-content: #1c1917;
-  --color-primary: #1c1917;
-  --color-primary-content: #fafaf9;
-  --color-secondary: #57534e;
-  --color-secondary-content: #fafaf9;
-  --color-accent: #2a78d6;
-  --color-accent-content: #ffffff;
-  --color-neutral: #1c1917;
-  --color-neutral-content: #fafaf9;
-  --color-info: #2a78d6;
-  --color-info-content: #ffffff;
-  --color-success: #15803d;
-  --color-success-content: #ffffff;
-  --color-warning: #b45309;
-  --color-warning-content: #ffffff;
-  --color-error: #dc2626;
-  --color-error-content: #ffffff;
+  --color-base-100: #fcf6ea;
+  --color-base-200: #f5ecdc;
+  --color-base-300: #e9dcc6;
+  --color-base-content: #45062a;
+  --color-primary: #45062a;
+  --color-primary-content: #fcf6ea;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #45062a;
+  --color-accent: #18d8b6;
+  --color-accent-content: #45062a;
+  --color-neutral: #431521;
+  --color-neutral-content: #fcf6ea;
   --radius-selector: 1rem;
-  --radius-field: 0.75rem;
-  --radius-box: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -42,30 +42,23 @@
 @plugin 'daisyui/theme' {
   name: 'dark';
   default: false;
+  prefersdark: true;
   color-scheme: dark;
-  --color-base-100: #0c0a09;
-  --color-base-200: #1c1917;
-  --color-base-300: #292524;
-  --color-base-content: #f5f5f4;
-  --color-primary: #f5f5f4;
-  --color-primary-content: #1c1917;
-  --color-secondary: #a8a29e;
-  --color-secondary-content: #1c1917;
-  --color-accent: #3987e5;
-  --color-accent-content: #ffffff;
-  --color-neutral: #f5f5f4;
-  --color-neutral-content: #1c1917;
-  --color-info: #3987e5;
-  --color-info-content: #ffffff;
-  --color-success: #4ade80;
-  --color-success-content: #052e16;
-  --color-warning: #fbbf24;
-  --color-warning-content: #451a03;
-  --color-error: #f87171;
-  --color-error-content: #450a0a;
+  --color-base-100: #1c0a12;
+  --color-base-200: #28101b;
+  --color-base-300: #3d1828;
+  --color-base-content: #fcf6ea;
+  --color-primary: #fcf6ea;
+  --color-primary-content: #45062a;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #45062a;
+  --color-accent: #18d8b6;
+  --color-accent-content: #45062a;
+  --color-neutral: #fcf6ea;
+  --color-neutral-content: #45062a;
   --radius-selector: 1rem;
-  --radius-field: 0.75rem;
-  --radius-box: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -73,24 +66,106 @@
   --noise: 0;
 }
 
-/* Temaet styres af data-theme på <html> (sat i index.html og af toggle'en),
-   ikke direkte af systemindstillingen. */
+/* Temaet styres af data-theme på <html> (sat i index.html og af knappen i
+   topbaren), ikke direkte af systemindstillingen. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* Farver til graferne. Én serie i blåt, resten er rolige gråtoner. */
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
+  /* Topbaren er bordeaux i begge temaer. */
+  --color-topbar: #45062a;
+  --color-topbar-content: #fcf6ea;
+}
+
+/* Storvify-tillæg fra designsystemets bundle.css, plus graferne. */
 :root {
   color-scheme: light;
-  --chart-series: #2a78d6;
-  --chart-grid: #e1e0d9;
-  --chart-axis: #c3c2b7;
-  --chart-muted: #898781;
-  --chart-surface: #ffffff;
+  --radius-input: 0.75rem;
+  --sv-overlay: rgb(31 26 20 / 0.15);
+  --sv-field-border: #e9dcc6;
+  --sv-field-bg: #ffffff;
+  --sv-shadow: rgb(31 26 20 / 0.25);
+  --chart-series: #45062a;
+  --chart-grid: rgb(69 6 42 / 0.12);
+  --chart-axis: rgb(69 6 42 / 0.3);
+  --chart-muted: rgb(69 6 42 / 0.72);
+  --chart-surface: #f5ecdc;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --chart-series: #3987e5;
-  --chart-grid: #2c2c2a;
-  --chart-axis: #383835;
-  --chart-surface: #1c1917;
+  --sv-overlay: rgb(8 3 5 / 0.6);
+  --sv-field-border: #8c6b78;
+  --sv-field-bg: #1c0a12;
+  --sv-shadow: rgb(0 0 0 / 0.8);
+  --chart-series: #fcf6ea;
+  --chart-grid: rgb(252 246 234 / 0.12);
+  --chart-axis: rgb(252 246 234 / 0.3);
+  --chart-muted: rgb(252 246 234 / 0.72);
+  --chart-surface: #28101b;
+}
+
+html {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+}
+
+/* Nunito 700 bruges kun til logo og H1. */
+.sv-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Labels og eyebrows: 13px, versaler, sporing. */
+.sv-eyebrow {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+}
+
+/* Dæmpet tekst er tekstfarven med 72 %, aldrig lavere (designsystemet). */
+.sv-muted {
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+}
+
+/* Felter er ikke piller: 12px hjørner og en kant, der kan ses i begge temaer. */
+.input,
+.select,
+.textarea {
+  border-radius: var(--radius-input);
+  border-color: var(--sv-field-border);
+  background-color: var(--sv-field-bg);
+}
+.input:focus-within,
+.select:is(:focus, :focus-within),
+.textarea:focus {
+  outline: none;
+  border-color: var(--color-base-content);
+  box-shadow: inset 0 0 0 1px var(--color-base-content);
+}
+.textarea {
+  resize: none;
+}
+
+/* Bag modaler, ark og menuer sløres siden, og fladen toner blødt frem. */
+@keyframes sv-overlay-in {
+  from {
+    background-color: transparent;
+    backdrop-filter: blur(0);
+  }
+}
+.sv-overlay {
+  background-color: var(--sv-overlay);
+  backdrop-filter: blur(3px);
+  animation: sv-overlay-in 250ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-overlay {
+    animation: none;
+  }
 }

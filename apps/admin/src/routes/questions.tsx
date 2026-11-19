@@ -19,7 +19,8 @@ import {
 } from '@storvify/shared';
 import { useCallback, useMemo, useState } from 'react';
 import { Card } from '../components/card';
-import { PlusIcon, SearchIcon } from '../components/icons';
+import { PlusIcon, SearchIcon, TranslateIcon } from '../components/icons';
+import { badgeClass, PageHeader } from '../components/support-parts';
 import { QuestionEditor, type EditorTarget } from '../components/question-editor';
 import { QuestionText } from '../components/question-text';
 import { useI18n } from '../i18n/i18n';
@@ -53,13 +54,13 @@ export function Questions() {
   const closeEditor = useCallback(() => setEditor(null), []);
 
   if (bank.isPending) {
-    return <p className="text-sm text-stone-500 dark:text-stone-400">{t('questions.loading')}</p>;
+    return <p className="sv-muted text-sm">{t('questions.loading')}</p>;
   }
   if (bank.error) {
     const forbidden = bank.error instanceof ApiError && bank.error.status === 403;
     return (
       <Card>
-        <p className="text-sm">{t(forbidden ? 'questions.forbidden' : 'questions.error')}</p>
+        <p>{t(forbidden ? 'questions.forbidden' : 'questions.error')}</p>
       </Card>
     );
   }
@@ -77,26 +78,24 @@ export function Questions() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('questions.title')}</h1>
-          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-            {t('questions.summary', {
-              active: active.length,
-              categories: new Set(active.map((question) => question.category)).size,
-              archived: questions.length - active.length,
-            })}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setEditor({ mode: 'new', category: filters.category, type: filters.type })}
-          className="inline-flex items-center gap-2 rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
-        >
-          <PlusIcon className="size-4" />
-          {t('questions.new')}
-        </button>
-      </div>
+      <PageHeader
+        title={t('questions.title')}
+        lead={t('questions.summary', {
+          active: active.length,
+          categories: new Set(active.map((question) => question.category)).size,
+          archived: questions.length - active.length,
+        })}
+        action={
+          <button
+            type="button"
+            onClick={() => setEditor({ mode: 'new', category: filters.category, type: filters.type })}
+            className="btn btn-primary btn-lg"
+          >
+            <PlusIcon className="size-5" />
+            {t('questions.new')}
+          </button>
+        }
+      />
 
       <TranslationBar
         missing={active.filter(needsTranslation).length + followUps.filter(needsTranslation).length}
@@ -130,19 +129,19 @@ function TranslationBar({ missing }: { missing: number }) {
     : 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-stone-900/5 dark:bg-stone-900 dark:ring-white/10">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-box border border-base-300 bg-base-200 px-5 py-4 sm:px-7">
       {usage.data && (
         <div className="flex min-w-56 flex-1 items-center gap-3">
           <div
-            className="h-1.5 w-28 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800"
+            className="h-2 w-32 overflow-hidden rounded-full bg-base-300"
             aria-hidden
           >
             <div
-              className="h-full rounded-full bg-blue-500"
+              className="h-full rounded-full bg-primary"
               style={{ width: `${Math.min(share * 100, 100)}%` }}
             />
           </div>
-          <span className="tabular-nums text-stone-600 dark:text-stone-300">
+          <span className="text-[15px] tabular-nums">
             {t('translation.usage', {
               used: number.format(usage.data.characterCount),
               limit: number.format(usage.data.characterLimit),
@@ -151,7 +150,7 @@ function TranslationBar({ missing }: { missing: number }) {
         </div>
       )}
       {translate.data && (
-        <span className="text-stone-500 dark:text-stone-400" aria-live="polite">
+        <span className="sv-muted text-[15px]" aria-live="polite">
           {translate.data.failed
             ? t('translation.resultFailed', translate.data)
             : t('translation.result', translate.data)}
@@ -161,8 +160,9 @@ function TranslationBar({ missing }: { missing: number }) {
         type="button"
         onClick={() => translate.mutate(undefined)}
         disabled={missing === 0 || translate.isPending}
-        className="ml-auto rounded-full px-3 py-1.5 font-medium ring-1 ring-stone-200 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 dark:ring-stone-700 dark:hover:bg-stone-800"
+        className="btn btn-outline ml-auto"
       >
+        <TranslateIcon className="size-4" />
         {translate.isPending
           ? t('translation.translating')
           : t('translation.translateMissing', { count: missing })}
@@ -174,14 +174,11 @@ function TranslationBar({ missing }: { missing: number }) {
 // Celler farves efter antal, så tynde områder springer i øjnene. Tomme celler
 // er stiplede: der mangler et spørgsmål af den type i kategorien.
 function cellClass(count: number, selected: boolean) {
-  if (selected) return 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900';
-  if (count === 0)
-    return 'border border-dashed border-stone-200 text-stone-300 hover:bg-stone-100 dark:border-stone-800 dark:text-stone-600 dark:hover:bg-stone-800/60';
-  if (count === 1)
-    return 'bg-blue-50 text-blue-900 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-100';
-  if (count <= 3)
-    return 'bg-blue-100 text-blue-900 hover:bg-blue-200 dark:bg-blue-500/25 dark:text-blue-50';
-  return 'bg-blue-300 text-blue-950 hover:bg-blue-400 dark:bg-blue-500/50 dark:text-white';
+  if (selected) return 'bg-secondary font-bold text-secondary-content';
+  if (count === 0) return 'border border-dashed border-base-content/30 text-base-content/72 hover:bg-base-300/60';
+  if (count === 1) return 'bg-base-300 hover:bg-base-content/20';
+  if (count <= 3) return 'bg-base-content/25 hover:bg-base-content/35';
+  return 'bg-primary font-bold text-primary-content hover:opacity-90';
 }
 
 function CoverageMatrix({
@@ -213,10 +210,8 @@ function CoverageMatrix({
 
   return (
     <Card title={t('questions.matrix')}>
-      <p className="-mt-2 mb-4 text-sm text-stone-500 dark:text-stone-400">
-        {t('questions.matrixHint')}
-      </p>
-      <div className="-mx-5 overflow-x-auto px-5">
+      <p className="sv-muted -mt-2 mb-5 text-[15px]">{t('questions.matrixHint')}</p>
+      <div className="-mx-5 overflow-x-auto px-5 sm:-mx-7 sm:px-7">
         <table className="w-full min-w-[720px] border-separate border-spacing-1 text-sm tabular-nums">
           <thead>
             <tr>
@@ -227,13 +222,13 @@ function CoverageMatrix({
                     type="button"
                     onClick={() => pick(undefined, type)}
                     aria-pressed={!filters.category && filters.type === type}
-                    className="w-full truncate rounded-md px-1 py-0.5 text-xs text-stone-500 hover:text-stone-900 aria-pressed:font-semibold aria-pressed:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100 dark:aria-pressed:text-stone-100"
+                    className="w-full truncate rounded-md px-1 py-1 text-[13px] text-base-content/72 hover:text-base-content aria-pressed:font-bold aria-pressed:text-base-content"
                   >
                     {t(`type.${type}`)}
                   </button>
                 </th>
               ))}
-              <th scope="col" className="px-1 pb-1 text-xs font-normal text-stone-400">
+              <th scope="col" className="px-1 pb-1 text-[13px] font-normal text-base-content/72">
                 {t('questions.total')}
               </th>
             </tr>
@@ -251,11 +246,11 @@ function CoverageMatrix({
                       type="button"
                       onClick={() => pick(category)}
                       aria-pressed={filters.category === category && !filters.type}
-                      className="w-full truncate rounded-md px-2 py-1 text-left text-stone-700 hover:bg-stone-100 aria-pressed:bg-stone-900 aria-pressed:text-white dark:text-stone-300 dark:hover:bg-stone-800/60 dark:aria-pressed:bg-stone-100 dark:aria-pressed:text-stone-900"
+                      className="w-full truncate rounded-lg px-2 py-1.5 text-left hover:bg-base-300/60 aria-pressed:bg-primary aria-pressed:font-bold aria-pressed:text-primary-content"
                     >
                       {t(`category.${category}`)}
                       {LATER_QUESTION_CATEGORIES.includes(category) && (
-                        <span className="ml-1.5 text-xs opacity-60">{t('category.later')}</span>
+                        <span className="ml-1.5 text-xs opacity-80">{t('category.later')}</span>
                       )}
                     </button>
                   </th>
@@ -269,14 +264,14 @@ function CoverageMatrix({
                           onClick={() => pick(category, type)}
                           aria-pressed={selected}
                           aria-label={`${t(`category.${category}`)}, ${t(`type.${type}`)}: ${value}`}
-                          className={`h-9 w-full rounded-lg text-center transition-colors ${cellClass(value, selected)}`}
+                          className={`h-9 w-full rounded-[10px] text-center transition-colors ${cellClass(value, selected)}`}
                         >
                           {value || '·'}
                         </button>
                       </td>
                     );
                   })}
-                  <td className="px-2 text-center text-stone-500 dark:text-stone-400">{total}</td>
+                  <td className="sv-muted px-2 text-center">{total}</td>
                 </tr>
               );
             })}
@@ -326,13 +321,13 @@ function QuestionList({
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-56 flex-1">
           <span className="sr-only">{t('questions.search')}</span>
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
+          <SearchIcon className="pointer-events-none absolute left-4 top-1/2 z-10 size-[18px] -translate-y-1/2 opacity-70" />
           <input
             type="search"
             value={filters.search}
             onChange={(event) => onChange({ ...filters, search: event.target.value })}
             placeholder={t('questions.search')}
-            className="w-full rounded-full bg-stone-50 py-2 pl-9 pr-3 text-sm ring-1 ring-stone-200 focus:outline-none focus:ring-2 focus:ring-stone-900 dark:bg-stone-950 dark:ring-stone-700 dark:focus:ring-stone-100"
+            className="input input-lg w-full pl-11"
           />
         </label>
         <select
@@ -341,7 +336,7 @@ function QuestionList({
             onChange({ ...filters, narrator: (event.target.value || undefined) as Narrator })
           }
           aria-label={t('editor.narrator')}
-          className="select w-48 shrink-0 rounded-full"
+          className="select select-lg w-full shrink-0 sm:w-52"
         >
           <option value="">{t('questions.narratorAll')}</option>
           {NarratorSchema.options.map((option) => (
@@ -352,7 +347,7 @@ function QuestionList({
         </select>
         <select
           aria-label={t('translation.section')}
-          className="select w-48 shrink-0 rounded-full"
+          className="select select-lg w-full shrink-0 sm:w-52"
           value={filters.translation ?? ''}
           onChange={(event) =>
             onChange({
@@ -368,28 +363,28 @@ function QuestionList({
             </option>
           ))}
         </select>
-        <label className="inline-flex items-center gap-2 px-2 text-sm text-stone-600 dark:text-stone-300">
+        <label className="inline-flex h-12 items-center gap-2 px-2 text-[15px]">
           <input
             type="checkbox"
             checked={filters.archived}
             onChange={(event) => onChange({ ...filters, archived: event.target.checked })}
-            className="size-4 accent-stone-900 dark:accent-stone-100"
+            className="checkbox checkbox-sm"
           />
           {t('questions.showArchived')}
         </label>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-stone-500 dark:text-stone-400">
+      <div className="mt-5 flex flex-wrap items-center gap-2 text-[15px]">
+        <span className="sv-muted">
           {t('questions.count', { count: shown.length })}
         </span>
         {filters.category && (
-          <span className="rounded-full bg-stone-100 px-2.5 py-0.5 dark:bg-stone-800">
+          <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
             {t(`category.${filters.category}`)}
           </span>
         )}
         {filters.type && (
-          <span className="rounded-full bg-stone-100 px-2.5 py-0.5 dark:bg-stone-800">
+          <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
             {t(`type.${filters.type}`)}
           </span>
         )}
@@ -397,7 +392,7 @@ function QuestionList({
           <button
             type="button"
             onClick={() => onChange(NO_FILTERS)}
-            className="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-stone-100"
+            className="px-1 underline underline-offset-4 hover:opacity-80"
           >
             {t('questions.clearFilters')}
           </button>
@@ -405,69 +400,69 @@ function QuestionList({
       </div>
 
       {shown.length === 0 ? (
-        <p className="py-10 text-center text-sm text-stone-500 dark:text-stone-400">
+        <p className="sv-muted py-10 text-center">
           {t('questions.empty')}
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-stone-100 dark:divide-stone-800">
+        <ul className="mt-3 divide-y divide-base-300 border-t border-base-300">
           {shown.map((question) => (
             <li
               key={question.id}
               className={
                 question.archivedAt
-                  ? 'group flex flex-wrap items-start gap-x-4 gap-y-2 py-3 opacity-50'
-                  : 'group flex flex-wrap items-start gap-x-4 gap-y-2 py-3'
+                  ? 'group flex flex-wrap items-start gap-x-4 gap-y-3 py-4 opacity-60'
+                  : 'group flex flex-wrap items-start gap-x-4 gap-y-3 py-4'
               }
             >
               <button
                 type="button"
                 onClick={() => onEdit(question)}
-                className="min-w-0 flex-1 basis-72 text-left text-[15px] leading-snug hover:text-stone-600 dark:hover:text-stone-300"
+                className="min-w-0 flex-1 basis-72 text-left text-[17px] leading-snug hover:opacity-80"
               >
                 <QuestionText text={question.text} />
                 {question.translations.map((translation) => (
                   <span
                     key={translation.locale}
                     lang={translation.locale}
-                    className="mt-1 block text-sm text-stone-500 dark:text-stone-400"
+                    className="sv-muted mt-1 block text-[15px]"
                   >
                     <QuestionText text={translation.text} />
                   </span>
                 ))}
               </button>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {translationLocales(question.locale).map((locale) => {
                   const state = translationState(question, locale);
                   return (
                     <span
                       key={locale}
                       title={t(`translation.state.${state}`)}
-                      className={`rounded-full px-2 py-0.5 ${stateClass[state]}`}
+                      className={`${badgeClass} ${stateClass[state]}`}
                     >
                       {locale.toUpperCase()} · {t(`translation.state.${state}`)}
                     </span>
                   );
                 })}
                 {!filters.category && (
-                  <span className="rounded-full px-2 py-0.5 text-stone-500 ring-1 ring-stone-200 dark:text-stone-400 dark:ring-stone-700">
+                  <span className={`${badgeClass} border border-base-300`}>
                     {t(`category.${question.category}`)}
                   </span>
                 )}
-                <span className="rounded-full bg-stone-100 px-2 py-0.5 dark:bg-stone-800">
+                <span className={`${badgeClass} bg-base-300`}>
                   {t(`type.${question.type}`)}
                 </span>
-                <span className="rounded-full bg-stone-100 px-2 py-0.5 dark:bg-stone-800">
+                <span className={`${badgeClass} bg-base-300`}>
                   {t(`narrator.${question.narrator}`)}
                 </span>
                 {question.archivedAt && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-500/20 dark:text-amber-100">
+                  <span className={`${badgeClass} border border-dashed border-base-content`}>
                     {t('questions.archived')}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => onEdit(question)}
-                  className="rounded-full px-2 py-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
+                  className="btn btn-sm h-9 border-base-300 bg-transparent font-normal"
                 >
                   {t('questions.edit')}
                 </button>
@@ -477,7 +472,7 @@ function QuestionList({
                   onClick={() =>
                     update.mutate({ id: question.id, input: { archived: !question.archivedAt } })
                   }
-                  className="rounded-full px-2 py-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-40 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
+                  className="btn btn-sm h-9 border-base-300 bg-transparent font-normal"
                 >
                   {t(question.archivedAt ? 'questions.restore' : 'questions.archive')}
                 </button>
@@ -496,19 +491,20 @@ function FollowUpLadder({ followUps }: { followUps: FollowUp[] }) {
   const { t } = useI18n();
   return (
     <Card title={t('questions.followUps')}>
-      <p className="-mt-2 mb-4 text-sm text-stone-500 dark:text-stone-400">
-        {t('questions.followUpsHint')}
-      </p>
+      <p className="sv-muted -mt-2 mb-5 text-[15px]">{t('questions.followUpsHint')}</p>
       <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {STEPS.map((step) => (
           <li
             key={step}
-            className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-900/5 dark:bg-stone-950 dark:ring-white/10"
+            className="flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-4"
           >
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              {step}. {t(`questions.step.${step}`)}
+            <p className="flex items-center gap-2 text-sm font-bold">
+              <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] text-primary-content">
+                {step}
+              </span>
+              {t(`questions.step.${step}`)}
             </p>
-            <ul className="mt-2 space-y-1.5 text-sm leading-snug">
+            <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-snug">
               {followUps
                 .filter((followUp) => followUp.step === step)
                 .map((followUp) => (
@@ -518,7 +514,7 @@ function FollowUpLadder({ followUps }: { followUps: FollowUp[] }) {
                       <span
                         key={translation.locale}
                         lang={translation.locale}
-                        className="block text-xs text-stone-500 dark:text-stone-400"
+                        className="sv-muted block text-[13px]"
                       >
                         {translation.text}
                       </span>

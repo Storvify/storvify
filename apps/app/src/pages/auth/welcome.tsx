@@ -62,6 +62,7 @@ function WelcomeForm({ user }: { user: User }) {
       name: form.get('name'),
       birthDate,
       acceptTerms: form.get('acceptTerms') === 'on',
+      analyticsConsent: form.get('analyticsConsent') === 'on',
     });
     if (!input.success) {
       const tooYoung = birthDate > latestBirthDate();
@@ -186,6 +187,17 @@ function WelcomeForm({ user }: { user: User }) {
               {t('welcome.privacyLink')}
             </button>
             .
+          </span>
+        </label>
+
+        {/* Valgfrit og ikke sat på forhånd (docs/DOMAIN.md, "Samtykke"). */}
+        <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-input)] border border-base-300 bg-base-100 px-4 py-3.5 text-[15px] leading-normal">
+          <input type="checkbox" name="analyticsConsent" className="checkbox checkbox-primary mt-0.5 shrink-0" />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium">
+              {t('welcome.analytics')} <span className="sv-muted font-normal">{t('welcome.optional')}</span>
+            </span>
+            <span className="sv-muted">{t('welcome.analyticsHint')}</span>
           </span>
         </label>
 

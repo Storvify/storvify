@@ -63,7 +63,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | --- | --- | --- | --- | --- |
 | Stemmeprøve (1-2 min) | Bucket `voice-samples`, `voices.sample_path`, klippet ud af lydsvarene (højst 120 sek.) eller guidet optagelse | Til bogen er læst op og genindspilningerne er brugt, 30 dage uden køb, til samtykke 2 trækkes tilbage, eller til kontoen slettes. Længere kun med opt-in | En ny prøve sletter den gamle. Resten: plan | Delvist: gemmes, ingen sletning endnu |
 | Stemmeklon | ElevenLabs | Kun under ét lydjob. Oprydningsjobbet sletter forældreløse efter en time | `finally` i lydjobbet + oprydningsjobbet `delete-orphan-clones` (hver time; kloner over en time gamle, hvis bog ikke har et lydjob i gang) | Nej |
-| Samtykker | `profiles` (fortællingen), `voices` (stemmen) | Tidspunkt og tekstversion, så længe kontoen findes | Cascade med kontoen | Stemmen: ja (`voices.consent_at`, `consent_version`). Fortællingen: kun vilkår, `terms_accepted_at` |
+| Samtykker | `profiles` (fortællingen og analyse), `voices` (stemmen) | Tidspunkt og tekstversion, så længe kontoen findes. Analyse: til brugeren siger nej | Cascade med kontoen. Et nej til analyse sætter tidspunkt og version til null | Stemmen: ja (`voices.consent_at`, `consent_version`). Analyse: ja (`profiles.analytics_consent_at`, `analytics_consent_version`). Fortællingen: kun vilkår, `terms_accepted_at` |
 | Profil og konto | `profiles`, Supabase Auth | Til brugeren sletter kontoen | Plan: sletning af konto med alle bøger | Nej |
 | Gavebevis | `gift_cards` (modtagerens navn og mail, fra-navn, hilsen, levering, Stripes session-id, ordrenummer, beløb, betalingsmetodens type, link til Stripes kvittering, hvornår gaven første gang blev åbnet) | Så længe gaven kan indløses (3 år) eller bruges. Modtagerens mail bruges kun til at sende beviset og er tom for en print-gave. Kopien til køberen og tak-mailen ved indløsning går til køberens login-mail, som ikke gemmes i tabellen. Kortdata og kvitteringer ligger hos Stripe; mailene sendes via Brevo. Ingen nye tredjeparter. `opened_at` er kun et tidspunkt, målt i api'en, når siden for koden åbnes; ingen sporingspixel, IP eller enhed gemmes | Køberens og modtagerens konto sættes til null ved sletning, så gaven gælder stadig. Plan: slet eller anonymisér modtagerens mail og hilsen, når gaven er indløst eller udløbet | Delvist: gemmes, ingen sletning endnu |
 | Anonym smagsprøve | Supabase Auth | 30 dage uden konto | Plan | Nej |
@@ -79,6 +79,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | --- | --- | --- |
 | Køjob (Redis) | Gennemførte job fjernes straks (`removeOnComplete`) | Fejlede job bliver liggende. Plan: `removeOnFail` efter 7 dage. Job indeholder kun id'er |
 | Logs | Coolifys rotation | Kun id'er og tal |
+| Fejl i Sentry | Sentrys opbevaring. Afklares: hvor mange dage på vores plan | Kun fejlbesked og stacktrace fra api, worker og app i produktion. Ingen bodies, headers, cookies, brugeroplysninger, lokale variabler, AI-prompts, kødata eller breadcrumbs (`SENTRY_OPTIONS` i `packages/shared/src/sentry.ts`). En fejlbesked kan stadig indeholde det, koden selv har skrevet i den, så skriv kun id'er i fejlbeskeder |
 | Backups | Supabases rotation | Slettet data ligger i backups til de roterer. Skal stå i privatlivspolitikken |
 
 ## Tredjeparter
@@ -91,6 +92,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | TypeSafe (Jev) | Påstande og fakta med de svar, de bygger på, og punkter fra minderne med de minder, de nævnes i | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
 | Brevo | Udgående: vores svar fra admin og bekræftelsen på en ny sag, med modtagerens mail, emne, tekst (ren tekst) og link til sagen | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
+| Sentry | Fejlbesked og stacktrace fra api, worker og app (browserens fejl kommer med appens bundlede SDK, intet eksternt script). Data ligger i EU (`ingest.de.sentry.io`) | Databehandleraftalen, og om IP-adresser og Sentrys egen dataskrubning skal slås til på organisationen |
 | Cloudflare | Indgående: mails til support@storvify.com (Email Routing og Workeren i apps/inbound-mail), inkl. tekst og HTML | Workeren sender videre til api'en og gemmer ikke selv. Afklares: om Cloudflare logger indholdet, hvor længe en mail ligger i Workerens kø ved fejl, og databehandleraftalen |
 
 ## Når teksten låses

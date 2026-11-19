@@ -1,9 +1,11 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import {
+  UpdateAnalyticsConsentSchema,
   UpdateDisplaySchema,
   UpdateLocaleSchema,
   UpdateProfileSchema,
   type Profile,
+  type UpdateAnalyticsConsent,
   type UpdateDisplay,
   type UpdateLocale,
   type UpdateProfile,
@@ -44,5 +46,13 @@ export class ProfilesController {
     @Body(new ZodValidationPipe(UpdateDisplaySchema)) input: UpdateDisplay,
   ): Promise<Profile> {
     return this.profiles.update(userId, input);
+  }
+
+  @Patch('analytics')
+  updateAnalyticsConsent(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(UpdateAnalyticsConsentSchema)) input: UpdateAnalyticsConsent,
+  ): Promise<Profile> {
+    return this.profiles.updateAnalyticsConsent(userId, input);
   }
 }

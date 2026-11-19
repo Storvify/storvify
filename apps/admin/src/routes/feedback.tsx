@@ -10,8 +10,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import { ReplyThread } from '../components/reply-thread';
-import { StatTile } from '../components/stat-tile';
-import { FilterChips, formatDateTime, LoadState, PageHeader, Pager, UnreadDot } from '../components/support-parts';
+import { badgeClass, FilterChips, formatDateTime, LoadState, PageHeader, Pager, UnreadDot } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 
 // Feedback fra appens /feedback, hvor emne og tekst er påkrævet. Øverst tal og
@@ -53,12 +52,12 @@ export function Feedback() {
 
           {list.data.items.length === 0 ? (
             <Card>
-              <p className="py-6 text-center text-sm text-stone-500 dark:text-stone-400">
+              <p className="sv-muted py-6 text-center">
                 {t(topic ? 'feedback.emptyFilter' : 'feedback.empty')}
               </p>
             </Card>
           ) : (
-            <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-900/5 dark:divide-stone-800 dark:bg-stone-900 dark:ring-white/10">
+            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
               {list.data.items.map((item) => (
                 <FeedbackRow key={item.id} item={item} />
               ))}
@@ -76,29 +75,43 @@ function Stats({ stats }: { stats: FeedbackStats }) {
   const maxTopic = Math.max(1, ...stats.topics.map((topic) => topic.count));
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start">
-      <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:grid-cols-1 xl:grid-cols-3">
-        <StatTile label={t('feedback.total')} value={String(stats.total)} />
-        <StatTile label={t('feedback.unread')} value={String(stats.unread)} />
-        <StatTile label={t('feedback.mayContactCount')} value={String(stats.mayContact)} />
+    <div className="space-y-4">
+      {/* Tre lave tal i en række, så de ikke strækkes ud til emnernes højde. */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Count value={stats.total} label={t('feedback.total')} />
+        <Count value={stats.unread} label={t('feedback.unread')} dot={stats.unread > 0} />
+        <Count value={stats.mayContact} label={t('feedback.mayContactCount')} />
       </div>
       <Card title={t('feedback.topics')}>
         {stats.topics.length === 0 ? (
-          <p className="text-sm text-stone-500 dark:text-stone-400">{t('feedback.noTopics')}</p>
+          <p className="sv-muted">{t('feedback.noTopics')}</p>
         ) : (
-          <ul className="space-y-2 text-sm">
+          <ul className="grid gap-x-12 gap-y-3 text-[15px] lg:grid-cols-2">
             {stats.topics.map(({ topic, count }) => (
               <li key={topic} className="grid grid-cols-[7.5rem_1fr_2rem] items-center gap-3">
-                <span className="truncate text-stone-600 dark:text-stone-300">{t(`feedback.topic.${topic}`)}</span>
-                <span className="h-2 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800">
-                  <span className="block h-full rounded-full bg-blue-500" style={{ width: `${(count / maxTopic) * 100}%` }} />
+                <span className="truncate">{t(`feedback.topic.${topic}`)}</span>
+                <span className="h-2.5 overflow-hidden rounded-full bg-base-300">
+                  <span className="block h-full rounded-full bg-primary" style={{ width: `${(count / maxTopic) * 100}%` }} />
                 </span>
-                <span className="text-right tabular-nums text-stone-500 dark:text-stone-400">{count}</span>
+                <span className="text-right tabular-nums">{count}</span>
               </li>
             ))}
           </ul>
         )}
       </Card>
+    </div>
+  );
+}
+
+// Et tal med forklaring under feedbackens overskrift. Ulæste får en koral prik.
+function Count({ value, label, dot = false }: { value: number; label: string; dot?: boolean }) {
+  return (
+    <div className="flex items-baseline gap-3 rounded-box border border-base-300 bg-base-200 px-6 py-5">
+      <span className="text-4xl font-bold leading-none tabular-nums">{value}</span>
+      <span className="sv-muted inline-flex items-center gap-2">
+        {label}
+        {dot && <span aria-hidden className="size-2.5 rounded-full bg-secondary" />}
+      </span>
     </div>
   );
 }
@@ -122,28 +135,28 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="flex w-full items-start gap-3 px-4 py-4 text-left hover:bg-stone-50 sm:px-5 dark:hover:bg-stone-800/40"
+        className="flex w-full items-start gap-3 px-4 py-5 text-left hover:bg-base-300/50 sm:px-6"
       >
         <span className="min-w-0 flex-1 space-y-1.5">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <span className={unread ? 'font-semibold' : 'font-medium'}>{who}</span>
-            <span className="text-stone-400 dark:text-stone-500">{formatDateTime(item.createdAt, locale)}</span>
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px]">
+            <span className={unread ? 'font-bold' : 'font-medium'}>{who}</span>
+            <span className="sv-muted text-sm">{formatDateTime(item.createdAt, locale)}</span>
             {item.mayContact && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className={`${badgeClass} bg-primary text-primary-content`}>
                 {t('feedback.mayContact')}
               </span>
             )}
           </span>
           <span className="flex flex-wrap gap-1.5">
             {item.topics.map((topic: FeedbackTopic) => (
-              <span key={topic} className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+              <span key={topic} className={`${badgeClass} bg-base-300`}>
                 {t(`feedback.topic.${topic}`)}
               </span>
             ))}
           </span>
           <span
-            className={`block whitespace-pre-wrap break-words text-sm ${open ? '' : 'line-clamp-2'} ${
-              item.message ? 'text-stone-700 dark:text-stone-200' : 'italic text-stone-400 dark:text-stone-500'
+            className={`block whitespace-pre-wrap break-words text-base leading-relaxed ${open ? '' : 'line-clamp-2'} ${
+              item.message ? '' : 'sv-muted italic'
             }`}
           >
             {item.message ?? t('feedback.noMessage')}
@@ -162,7 +175,7 @@ function FeedbackThread({ item, email }: { item: AdminFeedback; email: string })
   const thread = useFeedbackThread(item.id);
   if (!thread.data) return null;
   return (
-    <div className="-mt-1 px-4 pb-4 sm:px-5">
+    <div className="-mt-1 px-4 pb-5 sm:px-6">
       <ReplyThread
         messages={thread.data.thread?.messages ?? []}
         target={thread.data.thread ? { thread: thread.data.thread.id } : { feedback: item.id }}

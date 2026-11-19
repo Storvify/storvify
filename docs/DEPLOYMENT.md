@@ -161,8 +161,47 @@ en midlertidig lås. Access-appen dækker `admin.storvify.com`, og kun vores
 egne mails slipper igennem (one-time PIN eller Google). Først derefter kommer
 admins eget login (mail og adgangskode) og api'ens rolletjek (`StaffGuard`).
 Api'en (`api.storvify.com`) er ikke bag Access, fordi appen også bruger den;
-dens `/admin`-ruter er beskyttet af rollen alene. Fjernes Access fra admin,
-er det en fejl.
+dens `/admin`-ruter er beskyttet af rollen alene. Undtagelsen er Bull Board på
+`/admin/queues` (se herunder). Fjernes Access fra admin, er det en fejl.
+
+### Sentry
+
+Fejl fra api, worker og app går til Sentry-organisationen `storvify`
+(storvify.sentry.io, data i EU: `ingest.de.sentry.io`) med ét projekt pr. app:
+`api`, `worker` og `app`. DSN'erne står i Infisical som `SENTRY_DSN_API`,
+`SENTRY_DSN_WORKER` og `SENTRY_DSN_APP` under både Development og Production.
+Et DSN er ikke hemmeligt, men nøglerne er påkrævede, så de skal findes i begge
+miljøer, ellers starter appen ikke.
+
+Sentry sender kun i produktion: api og worker, når `NODE_ENV=production` (sat i
+Dockerfilen), og appen i et Vite-produktionsbuild. Opsætningen står ét sted,
+`SENTRY_OPTIONS` i `packages/shared/src/sentry.ts`: kun fejl og stacktraces,
+ingen bodies, headers, cookies, brugeroplysninger, lokale variabler,
+AI-prompts, kødata eller breadcrumbs, og ingen tracing eller replay. Api'en og
+workeren starter Sentry i `src/instrument.ts`, som skal importeres først i
+`main.ts`. Workerens jobfejl fanges af Sentrys Nest-integration, der pakker
+`@Processor`-klasserne ind; hvert mislykket forsøg giver en hændelse.
+
+### Bull Board (api.storvify.com/admin/queues)
+
+Api'en serverer Bull Board på `/admin/queues` med alle køer fra `QUEUES`. Siden
+er en HTML-side uden Supabase-token, så `StaffGuard` kan ikke beskytte den.
+Den ligger i stedet bag en Cloudflare Access-app, og api'en tjekker selv
+Access-tokenet (`Cf-Access-Jwt-Assertion`) mod teamets nøgler, så en request,
+der går uden om Cloudflare, afvises med 401 (`apps/api/src/queues`).
+
+Opsætning (gøres af Marc i Cloudflare Zero Trust):
+
+1. `api.storvify.com` skal være proxied gennem Cloudflare (orange sky), ellers
+   når Access ikke requesten.
+2. Opret en self-hosted Access-app for `api.storvify.com` med stien
+   `admin/queues`, og samme politik som admin (kun vores egne mails).
+3. Læg appens Application Audience (AUD) i Infisical som
+   `CF_ACCESS_AUD_QUEUES` og teamdomænet (fx
+   `https://storvify.cloudflareaccess.com`) som `CF_ACCESS_TEAM_DOMAIN`, under
+   både Development og Production.
+
+Lokalt har requests ingen Access-header, så Bull Board svarer 401 i dev.
 
 ### Opsætning af web og app (gøres af Marc, kræver login)
 
