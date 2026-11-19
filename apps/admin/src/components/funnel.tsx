@@ -14,20 +14,20 @@ export function Funnel({ steps, format }: { steps: Step[]; format: (n: number) =
         const previous = steps[i - 1];
         return (
           <li key={step.label}>
-            <div className="flex items-baseline justify-between text-sm">
-              <span className="text-stone-700 dark:text-stone-200">{step.label}</span>
-              <span className="font-medium tabular-nums text-stone-900 dark:text-stone-50">
+            <div className="flex items-baseline justify-between text-base">
+              <span>{step.label}</span>
+              <span className="font-bold tabular-nums">
                 {format(step.value)}
               </span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-stone-100 dark:bg-stone-800">
+            <div className="mt-2 h-3 rounded-full bg-base-300">
               <div
-                className="h-2 rounded-full bg-[var(--chart-series)]"
-                style={{ width: `${Math.max((step.value / first) * 100, 1)}%` }}
+                className="h-3 min-w-3 rounded-full bg-[var(--chart-series)]"
+                style={{ width: `${(step.value / first) * 100}%` }}
               />
             </div>
             {previous && (
-              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
+              <p className="sv-muted mt-1.5 text-sm">
                 {t('chart.funnelOfPrevious', {
                   share: percent.format(step.value / (previous.value || 1)),
                 })}

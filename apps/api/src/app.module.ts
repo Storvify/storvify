@@ -1,5 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { ENV } from 'varlock/env';
 import { AccessModule } from './access/access.module';
 import { AssetsModule } from './assets/assets.module';
@@ -12,6 +14,7 @@ import { FactsModule } from './facts/facts.module';
 import { GapsModule } from './gaps/gaps.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { InterviewModule } from './interview/interview.module';
+import { MetricsModule } from './metrics/metrics.module';
 import { OrdersModule } from './orders/orders.module';
 import { OutlineModule } from './outline/outline.module';
 import { ProfilesModule } from './profiles/profiles.module';
@@ -23,6 +26,7 @@ import { VoiceModule } from './voice/voice.module';
 
 @Module({
   imports: [
+    SentryModule.forRoot(),
     BullModule.forRoot({
       connection: { url: ENV.REDIS_URL },
     }),
@@ -35,6 +39,7 @@ import { VoiceModule } from './voice/voice.module';
     ChaptersModule,
     GiftsModule,
     InterviewModule,
+    MetricsModule,
     FactsModule,
     GapsModule,
     OrdersModule,
@@ -46,5 +51,7 @@ import { VoiceModule } from './voice/voice.module';
     SupportModule,
     VoiceModule,
   ],
+  // Fejl, der ikke er en HttpException, sendes til Sentry (docs/DEPLOYMENT.md, "Sentry").
+  providers: [{ provide: APP_FILTER, useClass: SentryGlobalFilter }],
 })
 export class AppModule {}

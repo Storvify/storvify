@@ -19,6 +19,10 @@ export const profiles = pgTable(
     // Hvornår brugeren sidst satte flueben ved vilkår og privatliv. Uden den
     // kommer brugeren ikke videre end velkomsten.
     termsAcceptedAt: timestamp({ withTimezone: true }),
+    // Valgfrit samtykke til at måle, hvordan appen bruges (docs/DOMAIN.md,
+    // "Samtykke"). Null betyder nej. Tilbagetrækning sætter begge til null.
+    analyticsConsentAt: timestamp({ withTimezone: true }),
+    analyticsConsentVersion: text(),
     // Visning fra indstillinger. Følger brugeren på alle enheder.
     textSize: text().$type<TextSize>().notNull().default('normal'),
     highContrast: boolean().notNull().default(false),

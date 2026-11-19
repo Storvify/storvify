@@ -1,4 +1,11 @@
-import { useProfile, useSessions, useSignOutSession, useUpdateDisplay, useUpdateLocale } from '@storvify/api-client';
+import {
+  useProfile,
+  useSessions,
+  useSignOutSession,
+  useUpdateAnalyticsConsent,
+  useUpdateDisplay,
+  useUpdateLocale,
+} from '@storvify/api-client';
 import { LocaleSchema, type DeviceSession, type Locale, type UpdateDisplay } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
@@ -11,6 +18,7 @@ import {
   DevicesIcon,
   LogOutIcon,
   PhoneIcon,
+  ShieldIcon,
   TabletIcon,
   TypeIcon,
   UserIcon,
@@ -22,11 +30,12 @@ import { initials, useDisplayName } from '../../lib/user';
 // Sprog og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
 // taler" er stadig kun design.
 
-type SectionKey = 'account' | 'display' | 'devices';
+type SectionKey = 'account' | 'display' | 'privacy' | 'devices';
 
 const sections: { key: SectionKey; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { key: 'account', icon: UserIcon },
   { key: 'display', icon: TypeIcon },
+  { key: 'privacy', icon: ShieldIcon },
   { key: 'devices', icon: DevicesIcon },
 ];
 
@@ -257,6 +266,20 @@ function DisplayRows({ name, userId }: { name: string; userId: string }) {
   );
 }
 
+// Analyse-samtykket (docs/DOMAIN.md, "Samtykke"). Et nej sletter tidspunktet med det samme.
+function PrivacyRows({ userId }: { userId: string }) {
+  const { t } = useI18n();
+  const { data: profile } = useProfile(userId);
+  const update = useUpdateAnalyticsConsent(userId);
+  const on = update.isPending ? update.variables.consent : (profile?.analyticsConsent ?? false);
+
+  return (
+    <Row label={t('settings.analytics')} hint={update.isError ? t('settings.saveError') : t('settings.analyticsHint')}>
+      <Switch label={t('settings.analytics')} on={on} onClick={() => update.mutate({ consent: !on })} />
+    </Row>
+  );
+}
+
 const deviceIcons = { phone: PhoneIcon, tablet: TabletIcon, computer: ComputerIcon };
 
 function deviceName(session: DeviceSession, t: ReturnType<typeof useI18n>['t']): string {
@@ -341,6 +364,7 @@ function DevicesRows({ userId }: { userId: string }) {
 function SectionRows({ section, session, name }: { section: SectionKey; session: Session; name: string }) {
   if (section === 'account') return <AccountRows session={session} />;
   if (section === 'display') return <DisplayRows name={name} userId={session.user.id} />;
+  if (section === 'privacy') return <PrivacyRows userId={session.user.id} />;
   return <DevicesRows userId={session.user.id} />;
 }
 
@@ -350,7 +374,9 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
   const { t } = useI18n();
   const session = useOutletContext<Session>();
   const name = useDisplayName(session.user);
-  const textSize = useProfile(session.user.id).data?.textSize ?? 'normal';
+  const profile = useProfile(session.user.id).data;
+  const textSize = profile?.textSize ?? 'normal';
+  const analyticsConsent = profile?.analyticsConsent ?? false;
 
   return (
     <>
@@ -416,6 +442,18 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
               <span className="flex flex-1 flex-col">
                 <span className="text-17 font-bold leading-snug">{t('settings.display.title')}</span>
                 <span className="sv-muted text-sm">{t(`settings.display.summary.${textSize}`)}</span>
+              </span>
+              <ChevronRightIcon className="size-5" />
+            </Link>
+            <Link to="/settings/privacy" className="flex min-h-[72px] items-center gap-3.5 border-t border-base-300">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-base-200">
+                <ShieldIcon className="size-5" />
+              </span>
+              <span className="flex flex-1 flex-col">
+                <span className="text-17 font-bold leading-snug">{t('settings.privacy.title')}</span>
+                <span className="sv-muted text-sm">
+                  {t(analyticsConsent ? 'settings.privacy.summaryOn' : 'settings.privacy.summaryOff')}
+                </span>
               </span>
               <ChevronRightIcon className="size-5" />
             </Link>

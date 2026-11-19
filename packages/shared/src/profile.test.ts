@@ -7,6 +7,7 @@ const profile: Profile = {
   name: 'Karen',
   birthDate: '1953-03-14',
   termsAccepted: true,
+  analyticsConsent: false,
   textSize: 'normal',
   highContrast: false,
 };
@@ -16,6 +17,12 @@ describe('vilkår på velkomsten', () => {
     const input = { name: 'Karen', birthDate: '1953-03-14' };
     expect(UpdateProfileSchema.safeParse(input).success).toBe(false);
     expect(UpdateProfileSchema.safeParse({ ...input, acceptTerms: true }).success).toBe(true);
+  });
+
+  it('analyse-samtykket er valgfrit: velkomsten kan gemmes uden og bliver ikke krævet', () => {
+    const input = { name: 'Karen', birthDate: '1953-03-14', acceptTerms: true };
+    expect(UpdateProfileSchema.safeParse(input).success).toBe(true);
+    expect(isProfileComplete({ ...profile, analyticsConsent: false })).toBe(true);
   });
 
   it('en profil uden accepterede vilkår sender brugeren til velkomsten', () => {

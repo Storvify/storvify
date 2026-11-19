@@ -69,8 +69,11 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
   fra hinanden.** Tilføj kolonnen, ship kode der skriver begge, fjern den gamle
   i en senere migration. Browsere holder gamle bundles, og App Store-builds
   lever i måneder.
-- **Ingen tredjepartsscripts før samtykke, og ingen i appen.** Login findes
-  kun på `my.storvify.com`, og der kører ingen scripts ved siden af brugerens
-  session. Konverteringer måles server-side, hvor det kan lade sig gøre.
+- **Ingen tredjepartsscripts før samtykke.** I appen kun PostHog (EU) og kun
+  efter analyse-samtykket (samtykke 3, `docs/DOMAIN.md`): tekst maskeret,
+  ingen optagelse af interview, transskription, bogtekst, stemmeprøve eller
+  afspiller, og brugeren kendes kun på profil-id. Ellers kører der ingen
+  scripts ved siden af brugerens session på `my.storvify.com`. Trinene i
+  bogens flow måles server-side fra api'en. Besluttet 19. nov. 2026.
 - **Tekst er dansk.** Kommentarer, commit-beskeder og docs skrives på dansk.
   UI-tekst ligger i oversættelsesfiler (da/en), aldrig hardcoded.

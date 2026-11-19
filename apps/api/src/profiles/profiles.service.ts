@@ -1,6 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { profiles, type Db } from '@storvify/db';
-import type { Profile, UpdateDisplay, UpdateLocale, UpdateProfile } from '@storvify/shared';
+import {
+  ANALYTICS_CONSENT_VERSION,
+  type Profile,
+  type UpdateAnalyticsConsent,
+  type UpdateDisplay,
+  type UpdateLocale,
+  type UpdateProfile,
+} from '@storvify/shared';
 import { eq, sql } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
@@ -10,6 +17,7 @@ const columns = {
   name: profiles.name,
   birthDate: profiles.birthDate,
   termsAccepted: sql<boolean>`${profiles.termsAcceptedAt} is not null`,
+  analyticsConsent: sql<boolean>`${profiles.analyticsConsentAt} is not null`,
   textSize: profiles.textSize,
   highContrast: profiles.highContrast,
 };
@@ -27,14 +35,22 @@ export class ProfilesService {
   }
 
   // Velkomsten: navn og fødselsdag, og accepten gemmes som serverens tidspunkt.
-  complete(userId: string, { name, birthDate }: UpdateProfile): Promise<Profile> {
-    return this.update(userId, { name, birthDate, termsAcceptedAt: new Date() });
+  // Analyse-samtykket gemmes kun, hvis brugeren har sat fluebenet.
+  complete(userId: string, { name, birthDate, analyticsConsent }: UpdateProfile): Promise<Profile> {
+    return this.update(userId, {
+      name,
+      birthDate,
+      termsAcceptedAt: new Date(),
+      ...(analyticsConsent && analyticsConsentColumns(true)),
+    });
   }
 
-  async update(
-    userId: string,
-    input: UpdateLocale | UpdateDisplay | (Omit<UpdateProfile, 'acceptTerms'> & { termsAcceptedAt: Date }),
-  ): Promise<Profile> {
+  // Fra indstillinger. Et nej sletter tidspunkt og version.
+  updateAnalyticsConsent(userId: string, { consent }: UpdateAnalyticsConsent): Promise<Profile> {
+    return this.update(userId, analyticsConsentColumns(consent));
+  }
+
+  async update(userId: string, input: Partial<typeof profiles.$inferInsert>): Promise<Profile> {
     const [profile] = await this.db
       .update(profiles)
       .set(input)
@@ -43,4 +59,10 @@ export class ProfilesService {
     if (!profile) throw new NotFoundException();
     return profile;
   }
+}
+
+function analyticsConsentColumns(consent: boolean) {
+  return consent
+    ? { analyticsConsentAt: new Date(), analyticsConsentVersion: ANALYTICS_CONSENT_VERSION }
+    : { analyticsConsentAt: null, analyticsConsentVersion: null };
 }

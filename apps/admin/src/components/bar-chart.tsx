@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { niceMax, Tooltip } from './line-chart';
 import { useWidth } from './use-width';
 
 type Bar = { label: string; tooltipLabel: string; value: number };
 type Props = { bars: Bar[]; format: (n: number) => string; ariaLabel: string };
 
 const HEIGHT = 220;
-const PAD = { top: 12, right: 12, bottom: 28, left: 40 };
-const MAX_BAR = 24;
-const RADIUS = 4;
+const PAD = { top: 12, right: 12, bottom: 30, left: 44 };
+const MAX_BAR = 32;
+const RADIUS = 6;
 
 export function BarChart({ bars, format, ariaLabel }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -41,7 +40,7 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
                 y={y(tick)}
                 dy="0.32em"
                 textAnchor="end"
-                className="fill-[var(--chart-muted)] text-[11px] tabular-nums"
+                className="fill-[var(--chart-muted)] text-[13px] tabular-nums"
               >
                 {format(tick)}
               </text>
@@ -71,7 +70,7 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
                   x={cx(i)}
                   y={HEIGHT - 8}
                   textAnchor="middle"
-                  className="fill-[var(--chart-muted)] text-[11px]"
+                  className="fill-[var(--chart-muted)] text-[13px]"
                 >
                   {bar.label}
                 </text>
@@ -97,4 +96,38 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
 function columnPath(x: number, y: number, w: number, h: number) {
   const r = Math.min(RADIUS, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+
+function Tooltip({
+  left,
+  top,
+  width,
+  label,
+  value,
+}: {
+  left: number;
+  top: number;
+  width: number;
+  label: string;
+  value: string;
+}) {
+  // Hold boksen inden for grafen i begge sider.
+  const clamped = Math.min(Math.max(left, 60), width - 60);
+  return (
+    <div
+      className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-xl bg-neutral px-3 py-2 text-[13px] text-neutral-content shadow-lg"
+      style={{ left: clamped, top: top - 10 }}
+    >
+      <div className="text-neutral-content/80">{label}</div>
+      <div className="font-medium tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+// Runder toppen af aksen op til et pænt tal (1, 2 eller 5 gange en tierpotens).
+function niceMax(value: number) {
+  if (value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 5, 10].find((s) => s * power >= value) ?? 10;
+  return step * power;
 }

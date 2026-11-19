@@ -14,7 +14,7 @@ export function QuestionText({ text, sample = false }: { text: string; sample?: 
         const known = (QUESTION_VARIABLES as readonly string[]).includes(name);
         if (sample && known) {
           return (
-            <span key={i} className="font-medium text-blue-700 dark:text-blue-300">
+            <span key={i} className="font-bold">
               {SAMPLE_VALUES[name]}
             </span>
           );
@@ -24,8 +24,8 @@ export function QuestionText({ text, sample = false }: { text: string; sample?: 
             key={i}
             className={
               known
-                ? 'rounded-md bg-blue-50 px-1 font-mono text-[0.85em] text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
-                : 'rounded-md bg-red-50 px-1 font-mono text-[0.85em] text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                ? 'rounded-md bg-base-300 px-1.5 font-mono text-[0.85em]'
+                : 'rounded-md bg-secondary px-1.5 font-mono text-[0.85em] text-secondary-content'
             }
           >
             {part}

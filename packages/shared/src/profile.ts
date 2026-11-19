@@ -11,6 +11,8 @@ export const ProfileSchema = z.object({
   name: z.string().nullable(),
   birthDate: z.iso.date().nullable(),
   termsAccepted: z.boolean(),
+  // Default, så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
+  analyticsConsent: z.boolean().default(false),
   textSize: TextSizeSchema,
   highContrast: z.boolean(),
 });
@@ -48,17 +50,29 @@ export function lifeStage(birthDate: string, today = new Date()): LifeStage {
 
 // Brugeren skal være mindst MIN_AGE år, og fødselsdagen kan ikke ligge
 // urealistisk langt tilbage. Vilkår og privatliv skal accepteres med et flueben;
-// tidspunktet sættes af api.
+// tidspunktet sættes af api. Analyse-samtykket er valgfrit og står som nej,
+// hvis det mangler.
 export const UpdateProfileSchema = z.object({
   name: z.string().trim().min(1).max(100),
   birthDate: z.iso.date().refine((d) => d >= '1900-01-01' && d <= latestBirthDate()),
   acceptTerms: z.literal(true),
+  analyticsConsent: z.boolean().optional(),
 });
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
 /** Sproget styrer appen, når brugeren er logget ind (profiles.locale). */
 export const UpdateLocaleSchema = z.object({ locale: LocaleSchema });
 export type UpdateLocale = z.infer<typeof UpdateLocaleSchema>;
+
+/**
+ * Versionen af teksten til analyse-samtykket (docs/DOMAIN.md, "Samtykke").
+ * Ret den, når teksten i velkomsten eller indstillinger ændres.
+ */
+export const ANALYTICS_CONSENT_VERSION = '2026-11-19';
+
+/** Analyse-samtykket fra indstillinger: ja eller nej. */
+export const UpdateAnalyticsConsentSchema = z.object({ consent: z.boolean() });
+export type UpdateAnalyticsConsent = z.infer<typeof UpdateAnalyticsConsentSchema>;
 
 /** Visning fra indstillinger. Hvert felt kan gemmes for sig. */
 export const UpdateDisplaySchema = z

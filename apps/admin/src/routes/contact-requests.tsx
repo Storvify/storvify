@@ -12,15 +12,17 @@ import {
   PageHeader,
   Pager,
   selectClass,
+  badgeClass,
   UnreadDot,
 } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 
+// Status vises med flade og tekst, ikke statusfarver, som designsystemet ikke har endnu.
 const statusBadge: Record<ContactStatus, string> = {
-  new: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  read: 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300',
-  handled: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-  closed: 'bg-stone-100 text-stone-400 dark:bg-stone-800 dark:text-stone-500',
+  new: 'bg-secondary font-medium text-secondary-content',
+  read: 'bg-base-300',
+  handled: 'bg-primary text-primary-content',
+  closed: 'border border-dashed border-base-content',
 };
 
 function statusOf(item: AdminThread): ContactStatus {
@@ -39,7 +41,7 @@ function replySubject(item: AdminThread): string {
 function OriginBadge({ item }: { item: AdminThread }) {
   const { t } = useI18n();
   return (
-    <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+    <span className={`${badgeClass} bg-base-100`}>
       {item.topic ? t(`contact.topic.${item.topic}`) : t(`contact.origin.${item.origin}`)}
     </span>
   );
@@ -99,12 +101,12 @@ export function ContactRequests() {
           {list.data &&
             (list.data.items.length === 0 ? (
               <Card>
-                <p className="py-6 text-center text-sm text-stone-500 dark:text-stone-400">
+                <p className="sv-muted py-6 text-center">
                   {t(status || topic ? 'contact.emptyFilter' : 'contact.empty')}
                 </p>
               </Card>
             ) : (
-              <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-900/5 dark:divide-stone-800 dark:bg-stone-900 dark:ring-white/10">
+              <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
                 {list.data.items.map((item) => (
                   <ListRow key={item.id} item={item} selected={item.id === id} search={search} />
                 ))}
@@ -118,7 +120,7 @@ export function ContactRequests() {
             <Detail key={id} id={id} search={search} />
           ) : (
             <Card>
-              <p className="py-10 text-center text-sm text-stone-500 dark:text-stone-400">{t('contact.select')}</p>
+              <p className="sv-muted py-10 text-center">{t('contact.select')}</p>
             </Card>
           )}
         </section>
@@ -135,20 +137,20 @@ function ListRow({ item, selected, search }: { item: AdminThread; selected: bool
       <Link
         to={`/contact-requests/${item.id}${search}`}
         aria-current={selected ? 'page' : undefined}
-        className="flex items-start gap-3 px-4 py-3.5 hover:bg-stone-50 aria-[current=page]:bg-stone-100 aria-[current=page]:shadow-[inset_3px_0_0_var(--color-stone-900)] dark:hover:bg-stone-800/40 dark:aria-[current=page]:bg-stone-800 dark:aria-[current=page]:shadow-[inset_3px_0_0_var(--color-stone-100)]"
+        className="flex items-start gap-3 px-4 py-4 hover:bg-base-300/50 aria-[current=page]:bg-base-300 aria-[current=page]:shadow-[inset_4px_0_0_var(--color-secondary)] sm:px-5"
       >
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className={`truncate text-sm ${status === 'new' ? 'font-semibold' : 'font-medium'}`}>
-              <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span>{' '}
+            <span className={`truncate text-[15px] ${status === 'new' ? 'font-bold' : 'font-medium'}`}>
+              <span className="sv-muted font-medium tabular-nums">#{item.number}</span>{' '}
               {item.customerName ?? item.customerEmail}
             </span>
-            <span className="shrink-0 text-xs text-stone-400 dark:text-stone-500">{formatDateTime(item.lastMessageAt, locale)}</span>
+            <span className="sv-muted shrink-0 text-[13px]">{formatDateTime(item.lastMessageAt, locale)}</span>
           </span>
-          <span className="line-clamp-2 block break-words text-sm text-stone-600 dark:text-stone-300">{item.preview}</span>
+          <span className={`line-clamp-2 block break-words text-[15px] leading-normal ${status === 'new' ? '' : 'sv-muted'}`}>{item.preview}</span>
           <span className="flex flex-wrap gap-1.5">
             <OriginBadge item={item} />
-            <span className={`rounded-full px-2 py-0.5 text-xs ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
+            <span className={`${badgeClass} ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
           </span>
         </span>
         {status === 'new' && <UnreadDot />}
@@ -173,7 +175,7 @@ function Detail({ id, search }: { id: string; search: string }) {
   const back = (
     <Link
       to={`/contact-requests${search}`}
-      className="-ml-2 inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-sm font-medium text-stone-600 hover:bg-stone-100 lg:hidden dark:text-stone-300 dark:hover:bg-stone-800"
+      className="btn btn-ghost -ml-3 lg:hidden"
     >
       <ChevronLeftIcon className="size-4" />
       {t('contact.back')}
@@ -206,26 +208,26 @@ function Detail({ id, search }: { id: string; search: string }) {
   return (
     <div className="space-y-3">
       {back}
-      <article className="space-y-5 rounded-2xl bg-white p-5 ring-1 ring-stone-900/5 sm:p-6 dark:bg-stone-900 dark:ring-white/10">
+      <article className="space-y-6 rounded-box border border-base-300 bg-base-200 p-5 sm:p-8">
         <header className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <OriginBadge item={item} />
-            <span className={`rounded-full px-2 py-0.5 text-xs ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
+            <span className={`${badgeClass} ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
           </div>
-          <h2 className="text-xl font-semibold tracking-tight">
-            <span className="tabular-nums text-stone-400 dark:text-stone-500">#{item.number}</span>{' '}
+          <h2 className="text-2xl font-bold leading-tight">
+            <span className="sv-muted font-medium tabular-nums">#{item.number}</span>{' '}
             {item.subject || t('contact.noSubject')}
           </h2>
-          <p className="break-all text-sm">
-            {item.customerName && <span className="font-medium">{item.customerName} · </span>}
-            <span className="text-stone-600 dark:text-stone-300">{item.customerEmail}</span>
+          <p className="break-all">
+            {item.customerName && <span className="font-bold">{item.customerName} · </span>}
+            <span className="sv-muted">{item.customerEmail}</span>
           </p>
-          <p className="text-xs text-stone-500 dark:text-stone-400">
+          <p className="sv-muted text-sm">
             {t('contact.received', { date: formatDateTime(item.createdAt, locale) })}
             {item.locale && ` · ${t('contact.language', { language: t(`support.locale.${item.locale}`).toLowerCase() })}`}
           </p>
         </header>
-        <div className="border-t border-stone-100 pt-5 dark:border-stone-800">
+        <div className="border-t border-base-300 pt-6">
           <ReplyThread
             messages={item.messages}
             target={{ thread: item.id }}
@@ -233,12 +235,12 @@ function Detail({ id, search }: { id: string; search: string }) {
             defaultSubject={replySubject(item)}
           />
         </div>
-        <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-5 dark:border-stone-800">
+        <div className="flex flex-wrap gap-2 border-t border-base-300 pt-6">
           <button
             type="button"
             disabled={update.isPending}
             onClick={() => update.mutate({ id, input: { handled: !handled } })}
-            className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ring-1 sm:flex-none ring-stone-200 hover:bg-stone-100 disabled:opacity-50 dark:ring-stone-700 dark:hover:bg-stone-800"
+            className="btn btn-outline flex-1 sm:flex-none"
           >
             {handled ? <UndoIcon className="size-4" /> : <CheckIcon className="size-4" />}
             {t(handled ? 'contact.markUnhandled' : 'contact.markHandled')}
@@ -247,7 +249,7 @@ function Detail({ id, search }: { id: string; search: string }) {
             type="button"
             disabled={update.isPending}
             onClick={() => update.mutate({ id, input: { closed: !closed } })}
-            className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ring-1 sm:flex-none ring-stone-200 hover:bg-stone-100 disabled:opacity-50 dark:ring-stone-700 dark:hover:bg-stone-800"
+            className="btn flex-1 border-base-300 bg-transparent sm:flex-none"
           >
             {closed ? <UndoIcon className="size-4" /> : <LockIcon className="size-4" />}
             {t(closed ? 'contact.reopen' : 'contact.close')}

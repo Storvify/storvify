@@ -30,5 +30,7 @@ export * from './dev-host';
 export * from './support';
 export * from './session';
 export * from './book-audio';
+export * from './admin-metrics';
+export * from './sentry';
 export * from './access';
 export * from './mail';

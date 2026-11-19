@@ -2,17 +2,15 @@ import { useOpenAdminAttachment, useSendSupportMessage, type MessageTarget } fro
 import { SUPPORT_EMAIL, type SupportMessage, type SupportMessageStatus } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { PaperclipIcon, ReplyIcon } from './icons';
-import { formatDateTime } from './support-parts';
+import { PaperclipIcon, ReplyIcon, SendIcon } from './icons';
+import { alertClass, badgeClass, formatDateTime } from './support-parts';
 
+// Status med flade og tekst; "Ikke sendt" får koral, fordi den kræver handling.
 const statusBadge: Record<Exclude<SupportMessageStatus, 'received'>, string> = {
-  sending: 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300',
-  sent: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-  failed: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
+  sending: 'bg-base-200',
+  sent: 'bg-primary text-primary-content',
+  failed: 'bg-secondary font-medium text-secondary-content',
 };
-
-const field =
-  'w-full rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-stone-200 focus:outline-none focus:ring-2 focus:ring-stone-900 dark:bg-stone-900 dark:ring-stone-700 dark:focus:ring-stone-100';
 
 /**
  * Beskederne i en tråd og en editor til et svar. Svaret sendes via Brevo fra
@@ -36,7 +34,7 @@ export function ReplyThread({
   return (
     <div className="space-y-4">
       {messages.length > 0 && (
-        <ol aria-label={t('reply.thread')} className="space-y-3">
+        <ol aria-label={t('reply.thread')} className="flex flex-col gap-4">
           {messages.map((message) => (
             <MessageItem key={message.id} message={message} />
           ))}
@@ -48,7 +46,7 @@ export function ReplyThread({
         <button
           type="button"
           onClick={() => setWriting(true)}
-          className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 sm:w-auto dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
+          className="btn btn-outline w-full sm:w-auto"
         >
           <ReplyIcon className="size-4" />
           {t('reply.write')}
@@ -58,7 +56,7 @@ export function ReplyThread({
   );
 }
 
-// Kundens beskeder står til venstre på hvidt, vores til højre på gråt.
+// Kundens beskeder står til venstre på baggrunden, vores til højre på base-300.
 function MessageItem({ message }: { message: SupportMessage }) {
   const { t, locale } = useI18n();
   const [full, setFull] = useState(false);
@@ -67,20 +65,22 @@ function MessageItem({ message }: { message: SupportMessage }) {
 
   return (
     <li
-      className={`space-y-2 rounded-xl p-4 ${
-        ours ? 'ml-6 bg-stone-100 dark:bg-stone-800/70' : 'mr-6 ring-1 ring-stone-200 dark:ring-stone-700'
+      className={`max-w-[88%] space-y-2 p-4 sm:p-5 ${
+        ours
+          ? 'self-end rounded-[20px_20px_6px_20px] bg-base-300'
+          : 'self-start rounded-[20px_20px_20px_6px] border border-base-300 bg-base-100'
       }`}
     >
-      <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         {message.status !== 'received' && (
-          <span className={`rounded-full px-2 py-0.5 ${statusBadge[message.status]}`}>
+          <span className={`${badgeClass} ${statusBadge[message.status]}`}>
             {t(`reply.status.${message.status}`)}
           </span>
         )}
-        <span>{t('reply.sentBy', { name: who, date: formatDateTime(message.createdAt, locale) })}</span>
+        <span className="sv-muted">{t('reply.sentBy', { name: who, date: formatDateTime(message.createdAt, locale) })}</span>
       </div>
-      {message.subject && <p className="text-sm font-medium">{message.subject}</p>}
-      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700 dark:text-stone-200">
+      {message.subject && <p className="font-bold">{message.subject}</p>}
+      <p className="whitespace-pre-wrap break-words leading-relaxed">
         {full && message.fullText ? message.fullText : message.text}
       </p>
       {message.fullText && (
@@ -88,7 +88,7 @@ function MessageItem({ message }: { message: SupportMessage }) {
           type="button"
           onClick={() => setFull(!full)}
           aria-expanded={full}
-          className="text-xs font-medium text-stone-500 underline-offset-2 hover:underline dark:text-stone-400"
+          className="text-sm font-medium underline underline-offset-4 hover:opacity-80"
         >
           {t(full ? 'reply.hideQuoted' : 'reply.showQuoted')}
         </button>
@@ -110,15 +110,15 @@ function Attachments({ attachments }: { attachments: SupportMessage['attachments
             <button
               type="button"
               onClick={() => open.mutate(attachment.id)}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-stone-200 hover:bg-stone-100 dark:ring-stone-700 dark:hover:bg-stone-800"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-base-300 px-3 py-1.5 text-sm hover:bg-base-300/60"
             >
-              <PaperclipIcon className="size-3.5" />
+              <PaperclipIcon className="size-4" />
               <span className="break-all">{attachment.name}</span>
             </button>
           </li>
         ))}
       </ul>
-      {open.isError && <p className="text-xs text-red-600 dark:text-red-400">{t('reply.attachmentError')}</p>}
+      {open.isError && <p className={alertClass}>{t('reply.attachmentError')}</p>}
     </div>
   );
 }
@@ -155,43 +155,44 @@ function Editor({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl p-4 ring-1 ring-stone-200 dark:ring-stone-700">
-      <p className="break-all text-xs text-stone-500 dark:text-stone-400">
+    <form onSubmit={submit} className="space-y-4 rounded-[20px] border border-base-300 bg-base-100 p-4 sm:p-5">
+      <p className="sv-muted break-all text-sm">
         {t('reply.to', { email: to })} · {t('reply.from', { email: SUPPORT_EMAIL })}
       </p>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium">{t('reply.subject')}</span>
-        <input required maxLength={200} value={subject} onChange={(event) => setSubject(event.target.value)} className={field} />
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium">{t('reply.subject')}</span>
+        <input required maxLength={200} value={subject} onChange={(event) => setSubject(event.target.value)} className="input w-full" />
       </label>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium">{t('reply.body')}</span>
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium">{t('reply.body')}</span>
         <textarea
           required
           rows={8}
           maxLength={20000}
           value={body}
           onChange={(event) => setBody(event.target.value)}
-          className={`${field} resize-y leading-relaxed`}
+          className="textarea w-full resize-y text-base leading-relaxed"
         />
       </label>
       {failed && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className={alertClass}>
           {t(send.isError ? 'reply.error' : 'reply.failed')}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <button
           type="submit"
           disabled={send.isPending}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50 sm:flex-none dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
+          className="btn btn-primary order-2 flex-1 sm:flex-none"
         >
+          <SendIcon className="size-4" />
           {t(send.isPending ? 'reply.sending' : 'reply.send')}
         </button>
         <button
           type="button"
           onClick={onDone}
           disabled={send.isPending}
-          className="inline-flex flex-1 items-center justify-center rounded-full px-4 py-2 text-sm font-medium ring-1 ring-stone-200 hover:bg-stone-100 disabled:opacity-50 sm:flex-none dark:ring-stone-700 dark:hover:bg-stone-800"
+          className="btn order-1 flex-1 border-base-300 bg-transparent font-normal sm:flex-none"
         >
           {t('reply.cancel')}
         </button>

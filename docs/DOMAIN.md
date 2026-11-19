@@ -192,6 +192,14 @@ udtrykkelige samtykke (art. 9, stk. 2, litra a).
 - **Fortælleren giver samtykket,** også når en anden har købt bogen.
 - **Tilbagetrækning sletter det, samtykket dækkede:** samtykke 2 sletter
   stemmeprøven straks, samtykke 1 trækkes tilbage ved at slette kontoen.
+- **Samtykke 3, analyse:** vi må måle, hvordan brugeren bruger appen (fx
+  hvor de stopper op), så vi kan se, hvor folk falder fra. Frivilligt, eget
+  flueben på `/welcome` (ikke sat på forhånd), og kan ændres under
+  Indstillinger → Privatliv. Gemmes som `profiles.analytics_consent_at` og
+  `analytics_consent_version` (`ANALYTICS_CONSENT_VERSION`); et nej sætter
+  begge til null. Dækker aldrig det, brugeren fortæller: interviewsvar,
+  transskription, bogtekst og stemme måles ikke, uanset svaret. Besluttet 19.
+  nov. 2026; værktøjet (PostHog i EU) er ikke koblet på endnu.
 - **Det kræver ikke samtykke at tale.** En optagelse, der kun skrives ned, er
   dækket af samtykke 1.
 - **ElevenLabs:** deres EU-vilkår (§4(h)) forbyder art. 9-data "except as

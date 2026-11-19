@@ -1,6 +1,13 @@
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
+  LuArrowDown,
+  LuArrowUp,
   LuChartNoAxesColumn,
+  LuInfo,
+  LuLanguages,
+  LuSend,
+  LuTriangleAlert,
+  LuVolume2,
   LuCheck,
   LuChevronLeft,
   LuChevronRight,
@@ -26,13 +33,21 @@ import {
   LuX,
 } from 'react-icons/lu';
 
-// Alle ikoner kommer fra react-icons (Lucide) med admins streg på 1.75.
+// Alle ikoner kommer fra react-icons (Lucide) med designsystemets streg på 1.8.
 // Ikonerne er dekorative: knappen eller linket omkring dem bærer navnet.
 function lucide(Icon: IconType) {
   return function StrokeIcon(props: IconBaseProps) {
-    return <Icon strokeWidth={1.75} aria-hidden {...props} />;
+    return <Icon strokeWidth={1.8} aria-hidden {...props} />;
   };
 }
+
+export const ArrowUpIcon = lucide(LuArrowUp);
+export const ArrowDownIcon = lucide(LuArrowDown);
+export const InfoIcon = lucide(LuInfo);
+export const WarningIcon = lucide(LuTriangleAlert);
+export const TranslateIcon = lucide(LuLanguages);
+export const SendIcon = lucide(LuSend);
+export const SpeakerIcon = lucide(LuVolume2);
 
 export const OverviewIcon = lucide(LuChartNoAxesColumn);
 export const MenuIcon = lucide(LuMenu);

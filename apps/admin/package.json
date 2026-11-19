@@ -12,6 +12,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@fontsource/dm-sans": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
     "@storvify/api-client": "workspace:*",
     "@storvify/shared": "workspace:*",
     "@supabase/supabase-js": "^2.118.0",

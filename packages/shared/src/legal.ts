@@ -24,7 +24,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   da: {
     privacy: {
       title: 'Privatliv',
-      updated: 'Senest opdateret 1. november 2026',
+      updated: 'Senest opdateret 19. november 2026',
       sections: [
         {
           heading: 'Hvem står bag',
@@ -56,7 +56,8 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Cookies',
           body: [
-            'Vi bruger ingen cookies til sporing eller annoncer. Dit login gemmes i din browser, så du forbliver logget ind.',
+            'Vi bruger ingen cookies til annoncer. Dit login gemmes i din browser, så du forbliver logget ind.',
+            'Siger du ja til at hjælpe os med at gøre Storvify bedre, gemmer vi et id i din browser, så vi kan se, hvordan appen bruges, fx hvor folk stopper op. Det gør vi med PostHog, og data ligger i EU. Vi ser aldrig det, du fortæller: dine svar, din stemme og din bog måles ikke. Du kan altid sige nej under indstillinger.',
           ],
         },
         {
@@ -126,7 +127,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   en: {
     privacy: {
       title: 'Privacy',
-      updated: 'Last updated 1 November 2026',
+      updated: 'Last updated 19 November 2026',
       sections: [
         {
           heading: 'Who we are',
@@ -158,7 +159,8 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Cookies',
           body: [
-            'We use no cookies for tracking or ads. Your sign-in is stored in your browser so you stay signed in.',
+            'We use no cookies for ads. Your sign-in is stored in your browser so you stay signed in.',
+            'If you agree to help us make Storvify better, we store an id in your browser so we can see how the app is used, like where people pause. We use PostHog for this, and the data stays in the EU. We never see what you tell us: your answers, your voice and your book are not measured. You can say no anytime in settings.',
           ],
         },
         {
