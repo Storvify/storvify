@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import {
   AdminFeedbackFilterSchema,
   AdminThreadFilterSchema,
@@ -12,12 +12,14 @@ import {
   type AdminThreadList,
   type AttachmentUrl,
   type SendSupportMessage,
+  type SupportAttachment,
   type SupportUnread,
   type UpdateAdminThread,
 } from '@storvify/shared';
 import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminSupportService } from './admin-support.service';
+import { uploadedFile } from './attachments';
 import { CasesService } from './cases.service';
 import { SupportThreadsService } from './support-threads.service';
 
@@ -61,6 +63,17 @@ export class AdminSupportController {
     @Body(new ZodValidationPipe(SendSupportMessageSchema)) input: SendSupportMessage,
   ): Promise<AdminThreadDetail> {
     return this.threads.replyToFeedback(id, staffId, input);
+  }
+
+  // Et billede til et svar i tråden. Filen er selve body'en, som i appen.
+  @Post('threads/:id/attachments')
+  upload(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('content-type') contentType: string | undefined,
+    @Headers('x-file-name') fileName: string | undefined,
+    @Body() file: unknown,
+  ): Promise<SupportAttachment> {
+    return this.threads.upload(id, uploadedFile(contentType, fileName, file));
   }
 
   @Get('support/attachments/:id')

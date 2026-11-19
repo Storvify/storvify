@@ -182,6 +182,29 @@ workeren starter Sentry i `src/instrument.ts`, som skal importeres først i
 `main.ts`. Workerens jobfejl fanges af Sentrys Nest-integration, der pakker
 `@Processor`-klasserne ind; hvert mislykket forsøg giver en hændelse.
 
+### PostHog
+
+Analyse går til PostHog i EU og kun for brugere med samtykke 3
+(`docs/DOMAIN.md`, "Samtykke"). Projektnøglen og hosten står i Infisical som
+`POSTHOG_KEY` (`phc_…`, ikke hemmelig) og `POSTHOG_HOST`
+(`https://eu.i.posthog.com`) under både Development og Production. De er
+påkrævede, ellers starter api og app ikke. Der sendes kun i produktion, som
+med Sentry.
+
+- **Appen** (`apps/app/src/lib/analytics.ts`) starter først PostHog, når
+  profilen har samtykket. Den sender sidevisninger, klik (autocapture) med al
+  tekst og alle attributter maskeret, heatmaps (klik, musebevægelser og
+  scroll) og web vitals. Alle adresser sendes som rutens mønster
+  (`/book/:code`), aldrig koder, tokens, query eller henvisninger. Ingen
+  sessionsoptagelse og ingen scripts hentet udefra: web vitals bundles med.
+  Et nej eller et logud sletter id'et i browseren. Autocapture, heatmaps og
+  web vitals er også slået til i PostHog-projektets indstillinger.
+- **Api'en** (`apps/api/src/analytics/`) sender `book_stage_reached` med trin og
+  bogtype, når skaberens bog har nået et nyt trin. `books.tracked_stage` husker
+  det sidst målte, så hvert trin sendes én gang. Trinnet udregnes, når bogen
+  hentes, så et skift, workeren laver, måles ved næste visning. Bøger fra før
+  kolonnen sender deres nuværende trin én gang.
+
 ### Bull Board (api.storvify.com/admin/queues)
 
 Api'en serverer Bull Board på `/admin/queues` med alle køer fra `QUEUES`. Siden

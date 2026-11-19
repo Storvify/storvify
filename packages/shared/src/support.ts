@@ -124,9 +124,12 @@ export const AdminThreadFilterSchema = z.object({
 });
 export type AdminThreadFilter = z.infer<typeof AdminThreadFilterSchema>;
 
-/** Markér læst, besvaret og ubesvaret igen, eller luk og genåbn. */
+/**
+ * Markér læst eller ulæst, eller luk og genåbn. Besvaret kan ikke sættes i
+ * hånden: den sættes af et sendt svar og nulstilles, når kunden skriver igen.
+ */
 export const UpdateAdminThreadSchema = z
-  .object({ read: z.literal(true), handled: z.boolean(), closed: z.boolean() })
+  .object({ read: z.boolean(), closed: z.boolean() })
   .partial()
   .refine((input) => Object.keys(input).length > 0);
 export type UpdateAdminThread = z.infer<typeof UpdateAdminThreadSchema>;
@@ -150,6 +153,11 @@ export const SUPPORT_ATTACHMENTS_PER_MESSAGE = 3;
 export const SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR = SUPPORT_ATTACHMENTS_PER_MESSAGE * SUPPORT_RATE_LIMIT_PER_HOUR;
 export const SupportAttachmentMimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf']);
 export type SupportAttachmentMime = z.infer<typeof SupportAttachmentMimeSchema>;
+/**
+ * Billeder, vi selv kan sende til kunden fra admin. Kun dem, Brevo kan
+ * vedhæfte en mail (ikke webp og heic).
+ */
+export const StaffAttachmentMimeSchema = z.enum(['image/jpeg', 'image/png']);
 
 export const SupportAttachmentSchema = z.object({
   id: z.uuid(),
@@ -191,6 +199,8 @@ export type AdminFeedbackThread = z.infer<typeof AdminFeedbackThreadSchema>;
 export const SendSupportMessageSchema = z.object({
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(20000),
+  // Billeder uploadet til tråden fra admin, sendt med svaret.
+  attachmentIds: z.array(z.uuid()).max(SUPPORT_ATTACHMENTS_PER_MESSAGE).optional(),
 });
 export type SendSupportMessage = z.infer<typeof SendSupportMessageSchema>;
 

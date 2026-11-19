@@ -1,6 +1,7 @@
 import type { User } from '@supabase/supabase-js';
 import type { ComponentType, SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { AnalyticsSync } from './analytics-sync';
 import { DisplaySync } from './display-sync';
 import { BookOpenIcon, ChevronLeftIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/icons';
 import { LocaleSync } from './locale-sync';
@@ -46,6 +47,7 @@ export function AppLayout() {
       <div className="flex min-h-dvh flex-col bg-base-100 text-base-content">
         <LocaleSync userId={session.user.id} />
         <DisplaySync userId={session.user.id} />
+        <AnalyticsSync userId={session.user.id} />
         {/* Headeren bliver stående øverst, når man scroller, på alle skærme. Bogsiden
             med afspilleren har ingen menu, kun en fast bjælke med vejen tilbage. */}
         {immersive && (

@@ -10,10 +10,10 @@ export function formatDateTime(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
-/** Indlæsning eller fejl i stedet for siden. Null, når data er klar. */
-export function LoadState({ pending, error }: { pending: boolean; error: unknown }) {
+/** Skelettet, mens data hentes, eller fejlen i stedet for siden. Null, når data er klar. */
+export function LoadState({ pending, error, skeleton }: { pending: boolean; error: unknown; skeleton: ReactNode }) {
   const { t } = useI18n();
-  if (pending) return <p className="sv-muted text-sm">{t('support.loading')}</p>;
+  if (pending) return skeleton;
   if (!error) return null;
   const forbidden = error instanceof ApiError && error.status === 403;
   return (
@@ -23,12 +23,12 @@ export function LoadState({ pending, error }: { pending: boolean; error: unknown
   );
 }
 
-export function PageHeader({ title, lead, action }: { title: string; lead: string; action?: ReactNode }) {
+export function PageHeader({ title, lead, action }: { title: string; lead?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1.5">
         <h1 className="sv-display text-3xl sm:text-[34px]">{title}</h1>
-        <p className="sv-muted max-w-2xl">{lead}</p>
+        {lead && <p className="sv-muted max-w-2xl">{lead}</p>}
       </div>
       {action}
     </div>

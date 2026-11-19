@@ -8,6 +8,7 @@ import { ConflictException, GoneException, NotFoundException } from '@nestjs/com
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
+import { AnalyticsService } from '../analytics/analytics.service';
 import type { SampleService } from '../sample/sample.service';
 import { OrdersService } from '../orders/orders.service';
 import { GiftsService } from './gifts.service';
@@ -46,7 +47,7 @@ beforeEach(async () => {
   await db.insert(profiles).values([{ id: BUYER }, { id: RECIPIENT }, { id: OTHER }]);
   queue = { add: vi.fn().mockResolvedValue(undefined) };
   gifts = new GiftsService(db, { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService, queue as never);
-  booksService = new BooksService(db, {} as never);
+  booksService = new BooksService(db, {} as never, new AnalyticsService(db, null));
 });
 
 async function gift(

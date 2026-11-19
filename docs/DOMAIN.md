@@ -199,7 +199,7 @@ udtrykkelige samtykke (art. 9, stk. 2, litra a).
   `analytics_consent_version` (`ANALYTICS_CONSENT_VERSION`); et nej sætter
   begge til null. Dækker aldrig det, brugeren fortæller: interviewsvar,
   transskription, bogtekst og stemme måles ikke, uanset svaret. Besluttet 19.
-  nov. 2026; værktøjet (PostHog i EU) er ikke koblet på endnu.
+  nov. 2026. Målingen sker med PostHog i EU (`docs/DEPLOYMENT.md`, "PostHog").
 - **Det kræver ikke samtykke at tale.** En optagelse, der kun skrives ned, er
   dækket af samtykke 1.
 - **ElevenLabs:** deres EU-vilkår (§4(h)) forbyder art. 9-data "except as
@@ -417,13 +417,21 @@ når tråden hører til kundens konto; tråde om en feedback vises kun i admin.
 - **Status for kunden:** Lukket, hvis vi har lukket sagen. Ellers "Venter på
   os", når seneste besked er kundens, og "Besvaret", når den er vores. En mail,
   Brevo ikke fik sendt, vises ikke for kunden.
+- **Status i admin:** Lukket vinder over Ny (ulæst), der vinder over
+  Besvaret, der vinder over Læst. Besvaret sættes kun af et sendt svar og
+  nulstilles sammen med læst, når kunden skriver igen; den kan ikke sættes i
+  hånden. Læst sættes, når sagen åbnes, og kan sættes tilbage med "Markér som
+  ulæst".
 - **En ny besked åbner sagen igen**, uanset om den kommer fra kunden i appen,
   fra kunden på mail eller fra os.
 - **Mails:** en ny sag giver en bekræftelse med link til sagen. Vores svar har
   hele teksten og, når kunden kan se sagen i appen, et link, der beder dem svare
   der. Svar på mailen lander stadig i tråden.
-- **Vedhæftninger:** kun fra kunden i appen. Højst 3 pr. besked, 10 MB pr. fil,
-  billeder og PDF.
+- **Vedhæftninger:** fra kunden i appen (billeder og PDF) og fra os i admin
+  (kun JPG og PNG, som Brevo kan vedhæfte en mail). Højst 3 pr. besked og 10 MB
+  pr. fil. Vores billeder sendes med mailen og vises i kundens sag i appen.
+  Det første svar på en feedback kan ikke have billeder, fordi tråden først
+  oprettes med svaret.
 
 ## Datamodel
 

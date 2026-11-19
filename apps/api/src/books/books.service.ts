@@ -93,6 +93,7 @@ import {
   sql,
   sum,
 } from 'drizzle-orm';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
@@ -228,6 +229,7 @@ export class BooksService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @InjectQueue(QUEUES.writing) private readonly writingQueue: Queue<WriteBookJob>,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   // De klarede trin pr. bog og de valgte emner.
@@ -453,7 +455,9 @@ export class BooksService {
       .innerJoin(bookAccess, hasAccess(userId))
       .orderBy(desc(books.updatedAt));
     const states = await this.states(rows.map((r) => r.book.id));
-    return rows.map((r) => toBook(r.book, r.role, states.get(r.book.id)!)).filter(visible);
+    const list = rows.map((r) => ({ row: r.book, book: toBook(r.book, r.role, states.get(r.book.id)!) }));
+    await Promise.all(list.map(({ row, book }) => this.trackStage(userId, row, book)));
+    return list.map(({ book }) => book).filter(visible);
   }
 
   async get(userId: string, id: string): Promise<Book> {
@@ -466,7 +470,24 @@ export class BooksService {
     const states = await this.states([id]);
     const book = toBook(row.book, row.role, states.get(id)!);
     if (!visible(book)) throw new NotFoundException(`Book ${id} not found`);
+    await this.trackStage(userId, row.book, book);
     return book;
+  }
+
+  // Bogens trin måles server-side (PROJECT.md): én hændelse, når skaberens bog
+  // har nået et nyt trin. Trinnet udregnes kun her, så et skift, workeren laver,
+  // måles, næste gang bogen hentes. Den betingede opdatering giver én hændelse,
+  // også når to requests kommer samtidig. updated_at røres ikke, så bogen ikke
+  // rykker op i listen.
+  private async trackStage(userId: string, row: BookRow, book: Book) {
+    const stage = book.progress.stage;
+    if (book.role !== 'creator' || stage === 'unknown' || row.trackedStage === stage) return;
+    const [changed] = await this.db
+      .update(books)
+      .set({ trackedStage: stage, updatedAt: sql`${books.updatedAt}` })
+      .where(and(eq(books.id, row.id), sql`${books.trackedStage} is distinct from ${stage}`))
+      .returning({ id: books.id });
+    if (changed) await this.analytics.capture(userId, 'book_stage_reached', { stage, template: row.template });
   }
 
   /**

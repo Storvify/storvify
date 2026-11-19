@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { InterviewService } from './interview.service';
 
 // Gennemgangen af svarene mod en rigtig Postgres i processen, som
@@ -39,7 +40,7 @@ beforeEach(async () => {
   await client.exec(`insert into profiles (id) values ('${OWNER_ID}')`);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
 
-  bookId = (await new BooksService(db, {} as Queue).create(OWNER_ID, { templateId: 'life-story' })).id;
+  bookId = (await new BooksService(db, {} as Queue, new AnalyticsService(db, null)).create(OWNER_ID, { templateId: 'life-story' })).id;
   [{ id: sessionId }] = (await db
     .insert(interviewSessions)
     .values({ bookId })
@@ -54,7 +55,7 @@ it('viser et lydsvar som fejlet, når transskriberingen er opgivet', async () =>
     getJob: async (id: string) =>
       jobs[id] ? { isFailed: async () => jobs[id] === 'failed' } : undefined,
   } as unknown as Queue;
-  const service = new InterviewService(db, new BooksService(db, {} as Queue), queue, {} as Queue);
+  const service = new InterviewService(db, new BooksService(db, {} as Queue, new AnalyticsService(db, null)), queue, {} as Queue);
   const answers = await service.listAnswers(OWNER_ID, bookId);
   const topicKey = answers.topics[0]!.key;
 
@@ -83,7 +84,7 @@ const followUpQueue = { add: async () => undefined } as unknown as Queue;
 it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises med det', async () => {
   const service = new InterviewService(
     db,
-    new BooksService(db, {} as Queue),
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     {} as Queue,
     followUpQueue,
   );
@@ -110,7 +111,7 @@ it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises 
 it('et opfølgende spørgsmål fra et andet emne afvises', async () => {
   const service = new InterviewService(
     db,
-    new BooksService(db, {} as Queue),
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     {} as Queue,
     followUpQueue,
   );

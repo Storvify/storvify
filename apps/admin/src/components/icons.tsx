@@ -8,13 +8,13 @@ import {
   LuSend,
   LuTriangleAlert,
   LuVolume2,
-  LuCheck,
   LuChevronLeft,
   LuChevronRight,
   LuCircleAlert,
   LuEye,
   LuEyeOff,
   LuGlobe,
+  LuImagePlus,
   LuInbox,
   LuLock,
   LuLogOut,
@@ -23,6 +23,8 @@ import {
   LuMessageCircleQuestion,
   LuMessageSquareHeart,
   LuMoon,
+  LuPanelLeftClose,
+  LuPanelLeftOpen,
   LuPaperclip,
   LuPlus,
   LuReply,
@@ -48,6 +50,9 @@ export const WarningIcon = lucide(LuTriangleAlert);
 export const TranslateIcon = lucide(LuLanguages);
 export const SendIcon = lucide(LuSend);
 export const SpeakerIcon = lucide(LuVolume2);
+export const PanelCloseIcon = lucide(LuPanelLeftClose);
+export const ImagePlusIcon = lucide(LuImagePlus);
+export const PanelOpenIcon = lucide(LuPanelLeftOpen);
 
 export const OverviewIcon = lucide(LuChartNoAxesColumn);
 export const MenuIcon = lucide(LuMenu);
@@ -69,7 +74,6 @@ export const AlertIcon = lucide(LuCircleAlert);
 export const FeedbackIcon = lucide(LuMessageSquareHeart);
 export const InboxIcon = lucide(LuInbox);
 export const ReplyIcon = lucide(LuReply);
-export const CheckIcon = lucide(LuCheck);
 export const UndoIcon = lucide(LuUndo2);
 export const PaperclipIcon = lucide(LuPaperclip);
 export const ChevronLeftIcon = lucide(LuChevronLeft);

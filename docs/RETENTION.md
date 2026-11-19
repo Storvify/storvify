@@ -72,7 +72,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Kontakthenvendelser | `contact_requests` | Ikke besluttet. Forslag: 12 måneder efter sidste svar | Plan | Nej |
 | Tråde med kunder | `support_threads` | Følger brugeren, henvendelsen eller feedbacken. Tråde fra en mail uden bruger: ikke besluttet. Forslag: 12 måneder efter sidste besked | Cascade; tråde uden bruger: Plan | Delvist |
 | Beskeder i tråde (ind og ud, hele teksten og HTML) | `support_messages` | Følger tråden | Cascade | Ja |
-| Vedhæftninger i sager (billeder og PDF fra kunden) | `support_attachments`, Storage `support-attachments` | Følger tråden. En fil, hvis besked aldrig blev sendt: 24 timer | Cascade tager rækken; retention-jobbet sletter rækker uden besked efter 24 timer og filer uden række efter en time | Ja |
+| Vedhæftninger i sager (billeder og PDF fra kunden, billeder fra os i admin) | `support_attachments`, Storage `support-attachments`. Vores billeder sendes også med mailen via Brevo | Følger tråden. En fil, hvis besked aldrig blev sendt: 24 timer | Cascade tager rækken; retention-jobbet sletter rækker uden besked efter 24 timer og filer uden række efter en time | Ja |
 
 ## Drift
 
@@ -92,8 +92,9 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 | Stripe | Bogens id, brugerens id og betalingen (kort og mail indtaster brugeren hos Stripe) | Databehandleraftale og opbevaring af betalingsdata (bogføring). Ingen indhold fra bogen sendes |
 | TypeSafe (Jev) | Påstande og fakta med de svar, de bygger på, og punkter fra minderne med de minder, de nævnes i | Databehandleraftale og hvor data behandles (`docs/BOOK_PIPELINE.md`) |
 | DeepL | Kun vores egne tekster | Må aldrig få brugernes indhold på Developer-planen |
-| Brevo | Udgående: vores svar fra admin og bekræftelsen på en ny sag, med modtagerens mail, emne, tekst (ren tekst) og link til sagen | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
-| Sentry | Fejlbesked og stacktrace fra api, worker og app (browserens fejl kommer med appens bundlede SDK, intet eksternt script). Data ligger i EU (`ingest.de.sentry.io`) | Databehandleraftalen, og om IP-adresser og Sentrys egen dataskrubning skal slås til på organisationen |
+| Brevo | Udgående: vores svar fra admin og bekræftelsen på en ny sag, med modtagerens mail, emne, tekst (ren tekst), link til sagen og de billeder, vi selv vedhæfter i admin (JPG og PNG) | Gemmer sendte mails i sin transaktionslog. Afklares: hvor længe, databehandleraftalen, og om loggen kan slås fra eller forkortes |
+| Sentry | Fejlbesked og stacktrace fra api, worker og app (browserens fejl kommer med appens bundlede SDK, intet eksternt script). Data ligger i EU (`ingest.de.sentry.io`). Sentrys dataskrubning og fjernelse af IP-adresser er slået til på hele organisationen | Databehandleraftalen |
+| PostHog | Kun med samtykke 3: sidevisninger, klik med maskeret tekst og attributter, heatmaps og web vitals i appen (rutens mønster, uden koder, tokens og henvisninger) og bogens trin fra api'en, knyttet til profil-id'et. Intet af det, brugeren fortæller. Data ligger i EU (`eu.i.posthog.com`), og SDK'en er bundlet, så intet script hentes udefra | Hændelser gemmes i 1 år (gratisplanen, loftet forbrug). Afklares: databehandleraftalen, og at en persons hændelser slettes i PostHog, når kontoen slettes eller samtykket trækkes tilbage |
 | Cloudflare | Indgående: mails til support@storvify.com (Email Routing og Workeren i apps/inbound-mail), inkl. tekst og HTML | Workeren sender videre til api'en og gemmer ikke selv. Afklares: om Cloudflare logger indholdet, hvor længe en mail ligger i Workerens kø ved fejl, og databehandleraftalen |
 
 ## Når teksten låses

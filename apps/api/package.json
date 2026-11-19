@@ -28,6 +28,7 @@
     "drizzle-orm": "^0.45.4",
     "email-reply-parser": "^2.3.9",
     "jose": "^6.2.18",
+    "posthog-node": "6.0.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "stripe": "^23.1.0",

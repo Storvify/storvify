@@ -10,6 +10,7 @@ import { PROMPT_MIN_SHOWN } from '@storvify/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookIdPipe } from './book-id.pipe';
 import { BooksService } from './books.service';
+import { AnalyticsService } from '../analytics/analytics.service';
 
 // Adgang til bøger (#43) mod en rigtig Postgres i processen. auth.users ejes af
 // Supabase og laves her i hånden med de kolonner, vi læser.
@@ -37,7 +38,7 @@ beforeEach(async () => {
   for (const statement of statements) await client.exec(statement);
   await client.exec(`insert into profiles (id) values ('${OWNER_ID}'), ('${OTHER_ID}')`);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
-  service = new BooksService(db, {} as Queue);
+  service = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
 });
 
 describe('adgang til bøger', () => {
@@ -47,6 +48,26 @@ describe('adgang til bøger', () => {
     expect((await service.list(OWNER_ID)).map((b) => b.id)).toEqual([book.id]);
     expect(await service.list(OTHER_ID)).toEqual([]);
     await expect(service.get(OTHER_ID, book.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('måling af bogens trin', () => {
+  it('et nyt trin måles én gang og kun med analyse-samtykke', async () => {
+    const capture = vi.fn();
+    const tracked = new BooksService(db, {} as Queue, new AnalyticsService(db, { capture, shutdown: vi.fn() }));
+
+    const before = await tracked.create(OWNER_ID, { templateId: 'life-story' });
+    await tracked.get(OWNER_ID, before.id);
+    expect(capture).not.toHaveBeenCalled();
+
+    await db.update(schema.profiles).set({ analyticsConsentAt: new Date() }).where(eq(schema.profiles.id, OWNER_ID));
+    const after = await tracked.create(OWNER_ID, { templateId: 'life-story' });
+    await tracked.get(OWNER_ID, after.id);
+    await tracked.list(OWNER_ID);
+
+    expect(capture.mock.calls).toEqual([
+      [{ distinctId: OWNER_ID, event: 'book_stage_reached', properties: { stage: 'setup', template: 'life-story' } }],
+    ]);
   });
 });
 

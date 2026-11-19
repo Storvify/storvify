@@ -8,6 +8,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
+import { AnalyticsService } from '../analytics/analytics.service';
 import type { BrevoService } from '../support/brevo.service';
 import { AccessService } from './access.service';
 
@@ -48,7 +49,7 @@ beforeEach(async () => {
       return 'brevo-1@smtp-relay.mailin.fr';
     },
   } as unknown as BrevoService;
-  const books = new BooksService(db, {} as Queue);
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
   access = new AccessService(db, books, brevo);
   bookId = (await books.create(CREATOR, { templateId: 'life-story' })).id;
 });

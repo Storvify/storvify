@@ -1,18 +1,27 @@
 import { ApiError, useAdminThread, useAdminThreads, useUpdateThread } from '@storvify/api-client';
 import { ContactStatusSchema, ContactTopicSchema, type AdminThread, type ContactStatus } from '@storvify/shared';
-import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
-import { CheckIcon, ChevronLeftIcon, LockIcon, UndoIcon } from '../components/icons';
-import { ReplyThread } from '../components/reply-thread';
 import {
+  ChevronLeftIcon,
+  InboxIcon,
+  LockIcon,
+  MailIcon,
+  PanelCloseIcon,
+  PanelOpenIcon,
+  UndoIcon,
+} from '../components/icons';
+import { MessageList, ReplyComposer } from '../components/reply-thread';
+import { ConversationSkeleton, RowsSkeleton } from '../components/skeleton';
+import {
+  badgeClass,
   FilterChips,
   formatDateTime,
   LoadState,
   PageHeader,
   Pager,
   selectClass,
-  badgeClass,
   UnreadDot,
 } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
@@ -25,10 +34,12 @@ const statusBadge: Record<ContactStatus, string> = {
   closed: 'border border-dashed border-base-content',
 };
 
+// Samme regel som api'ens filter: lukket vinder over ulæst, der vinder over
+// besvaret. Besvaret sættes af et sendt svar, aldrig i hånden.
 function statusOf(item: AdminThread): ContactStatus {
   if (item.closedAt) return 'closed';
-  if (item.handledAt) return 'handled';
-  return item.readAt ? 'read' : 'new';
+  if (!item.readAt) return 'new';
+  return item.handledAt ? 'handled' : 'read';
 }
 
 // Emnet, editoren foreslår: henvendelsens eget ("Din henvendelse #1042"), ellers "Re: <emne>".
@@ -47,19 +58,45 @@ function OriginBadge({ item }: { item: AdminThread }) {
   );
 }
 
+// "Kun samtalen" huskes i browseren, så valget holder mellem sagerne.
+const FULL_KEY = 'storvify-admin-contact-full';
+
+function useConversationOnly() {
+  const [full, setFull] = useState(() => {
+    try {
+      return localStorage.getItem(FULL_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setFull(!full);
+    try {
+      localStorage.setItem(FULL_KEY, full ? '0' : '1');
+    } catch {
+      // Valget gælder så kun, til siden genindlæses.
+    }
+  };
+  return [full, toggle] as const;
+}
+
 // Tråde med kunder: henvendelser fra appens /contact, svar på feedback og mails
-// til support@. Nyeste besked øverst. Listen til venstre og den valgte til
-// højre fra lg og op; på mindre skærme enten listen eller den valgte. Filteret
-// står i adressen og følger med, når man åbner en tråd og går tilbage.
+// til support@. Fra xl står listen og den valgte samtale side om side, og
+// samtalen kan vises alene. Under xl er det enten listen eller samtalen. En
+// åben samtale fylder skærmens højde, så beskederne ruller for sig selv og
+// svarfeltet står i bunden. Filteret står i adressen og følger med, når man
+// åbner en tråd og går tilbage.
 export function ContactRequests() {
   const { t } = useI18n();
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
+  const [full, toggleFull] = useConversationOnly();
   const status = ContactStatusSchema.safeParse(params.get('status')).data;
   const topic = ContactTopicSchema.safeParse(params.get('topic')).data;
   const offset = Number(params.get('offset')) || 0;
   const list = useAdminThreads({ status, topic, offset });
   const search = params.toString() ? `?${params}` : '';
+  const split = !(id && full);
 
   const setFilter = (key: string, value: string | number | undefined) =>
     setParams((current) => {
@@ -71,67 +108,83 @@ export function ContactRequests() {
     });
 
   return (
-    <div className="space-y-6">
-      <div className={id ? 'hidden lg:block' : undefined}>
-        <PageHeader title={t('contact.title')} lead={t('contact.lead')} />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
-        <section className={`min-w-0 space-y-4 ${id ? 'hidden lg:block' : ''}`}>
-          <FilterChips
-            label={t('contact.filterStatus')}
-            value={status}
-            onChange={(value) => setFilter('status', value)}
-            options={[
-              { value: undefined, label: t('contact.status.all') },
-              ...ContactStatusSchema.options.map((value) => ({ value, label: t(`contact.status.${value}`) })),
-            ]}
-          />
-          <label className="block">
-            <span className="sr-only">{t('contact.filterTopic')}</span>
-            <select className={selectClass} value={topic ?? ''} onChange={(event) => setFilter('topic', event.target.value)}>
-              <option value="">{t('contact.allTopics')}</option>
-              {ContactTopicSchema.options.map((value) => (
-                <option key={value} value={value}>
-                  {t(`contact.topic.${value}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <LoadState pending={list.isPending} error={list.error} />
-          {list.data &&
-            (list.data.items.length === 0 ? (
-              <Card>
-                <p className="sv-muted py-6 text-center">
-                  {t(status || topic ? 'contact.emptyFilter' : 'contact.empty')}
-                </p>
-              </Card>
-            ) : (
-              <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
-                {list.data.items.map((item) => (
-                  <ListRow key={item.id} item={item} selected={item.id === id} search={search} />
-                ))}
-              </ul>
+    <div
+      className={`grid gap-6 ${id ? 'h-[calc(100dvh-10rem)] min-h-[28rem]' : ''} xl:h-[calc(100dvh-10rem)] xl:min-h-[28rem] ${
+        split ? 'xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : ''
+      }`}
+    >
+      <section
+        className={`min-h-0 min-w-0 flex-col gap-4 xl:overflow-y-auto xl:pr-1 ${id ? 'hidden' : 'flex'} ${split ? 'xl:flex' : ''}`}
+      >
+        <PageHeader title={t('contact.title')} />
+        <FilterChips
+          label={t('contact.filterStatus')}
+          value={status}
+          onChange={(value) => setFilter('status', value)}
+          options={[
+            { value: undefined, label: t('contact.status.all') },
+            ...ContactStatusSchema.options.map((value) => ({ value, label: t(`contact.status.${value}`) })),
+          ]}
+        />
+        <label className="block">
+          <span className="sr-only">{t('contact.filterTopic')}</span>
+          <select className={selectClass} value={topic ?? ''} onChange={(event) => setFilter('topic', event.target.value)}>
+            <option value="">{t('contact.allTopics')}</option>
+            {ContactTopicSchema.options.map((value) => (
+              <option key={value} value={value}>
+                {t(`contact.topic.${value}`)}
+              </option>
             ))}
-          {list.data && <Pager offset={offset} total={list.data.total} onChange={(value) => setFilter('offset', value)} />}
-        </section>
-
-        <section className={`min-w-0 ${id ? '' : 'hidden lg:block'}`}>
-          {id ? (
-            <Detail key={id} id={id} search={search} />
-          ) : (
+          </select>
+        </label>
+        <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
+        {list.data &&
+          (list.data.items.length === 0 ? (
             <Card>
-              <p className="sv-muted py-10 text-center">{t('contact.select')}</p>
+              <p className="sv-muted py-6 text-center">{t(status || topic ? 'contact.emptyFilter' : 'contact.empty')}</p>
             </Card>
-          )}
-        </section>
-      </div>
+          ) : (
+            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
+              {list.data.items.map((item) => (
+                <ListRow key={item.id} item={item} selected={item.id === id} search={search} />
+              ))}
+            </ul>
+          ))}
+        {list.data && <Pager offset={offset} total={list.data.total} onChange={(value) => setFilter('offset', value)} />}
+      </section>
+
+      <section className={`min-h-0 min-w-0 flex-col ${id ? 'flex' : 'hidden xl:flex'}`}>
+        {id ? (
+          <Detail key={id} id={id} search={search} full={full} onToggleFull={toggleFull} />
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-box border border-dashed border-base-300 p-10 text-center">
+            <InboxIcon className="size-8 opacity-70" />
+            <p className="sv-muted">{t('contact.select')}</p>
+          </div>
+        )}
+      </section>
     </div>
   );
+}
+
+// Kort tid i listen: klokken i dag, ellers dag og måned (og år, hvis det ikke er i år).
+function shortTime(iso: string, locale: string): string {
+  const date = new Date(iso);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date);
+  }
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  }).format(date);
 }
 
 function ListRow({ item, selected, search }: { item: AdminThread; selected: boolean; search: string }) {
   const { t, locale } = useI18n();
   const status = statusOf(item);
+  const isNew = status === 'new';
   return (
     <li>
       <Link
@@ -141,42 +194,62 @@ function ListRow({ item, selected, search }: { item: AdminThread; selected: bool
       >
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className={`truncate text-[15px] ${status === 'new' ? 'font-bold' : 'font-medium'}`}>
+            <span className={`truncate text-[15px] ${isNew ? 'font-bold' : 'font-medium'}`}>
               <span className="sv-muted font-medium tabular-nums">#{item.number}</span>{' '}
               {item.customerName ?? item.customerEmail}
             </span>
-            <span className="sv-muted shrink-0 text-[13px]">{formatDateTime(item.lastMessageAt, locale)}</span>
+            <time dateTime={item.lastMessageAt} className="sv-muted shrink-0 text-[13px] tabular-nums">
+              {shortTime(item.lastMessageAt, locale)}
+            </time>
           </span>
-          <span className={`line-clamp-2 block break-words text-[15px] leading-normal ${status === 'new' ? '' : 'sv-muted'}`}>{item.preview}</span>
-          <span className="flex flex-wrap gap-1.5">
+          <span className={`line-clamp-2 block break-words text-[15px] leading-normal ${isNew ? '' : 'sv-muted'}`}>
+            {item.preview}
+          </span>
+          <span className="flex flex-wrap gap-1.5 pt-0.5">
             <OriginBadge item={item} />
             <span className={`${badgeClass} ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
           </span>
         </span>
-        {status === 'new' && <UnreadDot />}
+        {isNew && <UnreadDot />}
       </Link>
     </li>
   );
 }
 
-// Den valgte tråd. Den markeres som læst, når den åbnes.
-function Detail({ id, search }: { id: string; search: string }) {
+// Den valgte tråd. Den markeres som læst, når den åbnes, men kun én gang, så
+// "Markér som ulæst" holder. Derefter går man tilbage til listen. Toppen med handlinger
+// og svarfeltet i bunden står fast; beskederne ruller imellem dem.
+function Detail({
+  id,
+  search,
+  full,
+  onToggleFull,
+}: {
+  id: string;
+  search: string;
+  full: boolean;
+  onToggleFull: () => void;
+}) {
   const { t, locale } = useI18n();
   const query = useAdminThread(id);
   const update = useUpdateThread();
   const item = query.data;
+  const navigate = useNavigate();
   const unread = item?.readAt === null;
   const { mutate } = update;
+  const markedRead = useRef(false);
 
   useEffect(() => {
-    if (unread) mutate({ id, input: { read: true } });
+    if (!unread || markedRead.current) return;
+    markedRead.current = true;
+    mutate({ id, input: { read: true } });
   }, [unread, id, mutate]);
 
+  const markUnread = () =>
+    update.mutate({ id, input: { read: false } }, { onSuccess: () => navigate(`/contact-requests${search}`) });
+
   const back = (
-    <Link
-      to={`/contact-requests${search}`}
-      className="btn btn-ghost -ml-3 lg:hidden"
-    >
+    <Link to={`/contact-requests${search}`} className="btn btn-ghost btn-sm -ml-2 xl:hidden">
       <ChevronLeftIcon className="size-4" />
       {t('contact.back')}
     </Link>
@@ -187,38 +260,63 @@ function Detail({ id, search }: { id: string; search: string }) {
       <div className="space-y-3">
         {back}
         <Card>
-          <p className="text-sm">{t('contact.notFound')}</p>
+          <p>{t('contact.notFound')}</p>
         </Card>
       </div>
     );
   }
   if (!item) {
+    if (query.isPending) return <ConversationSkeleton />;
     return (
       <div className="space-y-3">
         {back}
-        <LoadState pending={query.isPending} error={query.error} />
+        <LoadState pending={false} error={query.error} skeleton={null} />
       </div>
     );
   }
 
   const status = statusOf(item);
-  const handled = status === 'handled';
   const closed = item.closedAt !== null;
 
   return (
-    <div className="space-y-3">
-      {back}
-      <article className="space-y-6 rounded-box border border-base-300 bg-base-200 p-5 sm:p-8">
-        <header className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <OriginBadge item={item} />
-            <span className={`${badgeClass} ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
+    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200">
+      <header className="shrink-0 space-y-3 border-b border-base-300 px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2">
+          {back}
+          <button
+            type="button"
+            onClick={onToggleFull}
+            aria-pressed={full}
+            aria-label={t(full ? 'contact.showList' : 'contact.conversationOnly')}
+            title={t(full ? 'contact.showList' : 'contact.conversationOnly')}
+            className="btn btn-ghost btn-sm btn-square -ml-1 hidden xl:inline-flex"
+          >
+            {full ? <PanelOpenIcon className="size-[18px]" /> : <PanelCloseIcon className="size-[18px]" />}
+          </button>
+          <OriginBadge item={item} />
+          <span className={`${badgeClass} ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <button type="button" disabled={update.isPending} onClick={markUnread} className="btn btn-outline btn-sm">
+              <MailIcon className="size-4" />
+              {t('contact.markUnread')}
+            </button>
+            <button
+              type="button"
+              disabled={update.isPending}
+              onClick={() => update.mutate({ id, input: { closed: !closed } })}
+              className="btn btn-sm border-base-300 bg-transparent"
+            >
+              {closed ? <UndoIcon className="size-4" /> : <LockIcon className="size-4" />}
+              {t(closed ? 'contact.reopen' : 'contact.close')}
+            </button>
           </div>
-          <h2 className="text-2xl font-bold leading-tight">
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-xl font-bold leading-tight sm:text-2xl">
             <span className="sv-muted font-medium tabular-nums">#{item.number}</span>{' '}
             {item.subject || t('contact.noSubject')}
           </h2>
-          <p className="break-all">
+          <p className="break-all text-[15px]">
             {item.customerName && <span className="font-bold">{item.customerName} · </span>}
             <span className="sv-muted">{item.customerEmail}</span>
           </p>
@@ -226,36 +324,14 @@ function Detail({ id, search }: { id: string; search: string }) {
             {t('contact.received', { date: formatDateTime(item.createdAt, locale) })}
             {item.locale && ` · ${t('contact.language', { language: t(`support.locale.${item.locale}`).toLowerCase() })}`}
           </p>
-        </header>
-        <div className="border-t border-base-300 pt-6">
-          <ReplyThread
-            messages={item.messages}
-            target={{ thread: item.id }}
-            to={item.customerEmail}
-            defaultSubject={replySubject(item)}
-          />
         </div>
-        <div className="flex flex-wrap gap-2 border-t border-base-300 pt-6">
-          <button
-            type="button"
-            disabled={update.isPending}
-            onClick={() => update.mutate({ id, input: { handled: !handled } })}
-            className="btn btn-outline flex-1 sm:flex-none"
-          >
-            {handled ? <UndoIcon className="size-4" /> : <CheckIcon className="size-4" />}
-            {t(handled ? 'contact.markUnhandled' : 'contact.markHandled')}
-          </button>
-          <button
-            type="button"
-            disabled={update.isPending}
-            onClick={() => update.mutate({ id, input: { closed: !closed } })}
-            className="btn flex-1 border-base-300 bg-transparent sm:flex-none"
-          >
-            {closed ? <UndoIcon className="size-4" /> : <LockIcon className="size-4" />}
-            {t(closed ? 'contact.reopen' : 'contact.close')}
-          </button>
-        </div>
-      </article>
-    </div>
+      </header>
+
+      <MessageList messages={item.messages} className="min-h-0 flex-1 px-4 py-5 sm:px-6" />
+
+      <div className="shrink-0 border-t border-base-300 p-3 sm:p-4">
+        <ReplyComposer target={{ thread: item.id }} to={item.customerEmail} defaultSubject={replySubject(item)} />
+      </div>
+    </article>
   );
 }

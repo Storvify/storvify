@@ -165,7 +165,8 @@ html {
   animation: sv-overlay-in 250ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .sv-overlay {
+  .sv-overlay,
+  .skeleton {
     animation: none;
   }
 }

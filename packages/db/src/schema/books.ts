@@ -5,6 +5,7 @@ import {
   ReadAloudSchema,
   STOCK_VOICES,
   type BookRole,
+  type BookStage,
   type BookStatus,
   type Locale,
   type ReadAloud,
@@ -64,6 +65,9 @@ export const books = pgTable(
     stockVoice: text().$type<StockVoice>(),
     // Sat af Stripe-webhooken, når bogen er købt. Null: kun smagsprøven.
     paidAt: timestamp({ withTimezone: true }),
+    // Det trin, api'en sidst har målt for bogen (PostHog, kun med samtykke 3).
+    // Et nyt trin giver én hændelse. Null: intet målt endnu.
+    trackedStage: text().$type<BookStage>(),
     // Sat når skaberen sletter bogen. Bogen skjules for alle med adgang, og
     // workeren sletter den helt efter DELETED_BOOK_PURGE_DAYS.
     deletedAt: timestamp({ withTimezone: true }),

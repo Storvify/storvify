@@ -21,6 +21,12 @@ export class SupportStorage {
     if (error) throw new Error(`Upload af vedhæftning fejlede: ${error.message}`);
   }
 
+  async download(path: string): Promise<Buffer> {
+    const { data, error } = await this.bucket.download(path);
+    if (error || !data) throw new Error(`Hentning af vedhæftning fejlede: ${error?.message ?? 'ingen data'}`);
+    return Buffer.from(await data.arrayBuffer());
+  }
+
   async signedUrl(path: string): Promise<string> {
     const { data, error } = await this.bucket.createSignedUrl(path, SIGNED_URL_SECONDS);
     if (error || !data) throw new Error(`Signeret URL fejlede: ${error?.message ?? 'ingen data'}`);

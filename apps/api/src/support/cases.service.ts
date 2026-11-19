@@ -25,17 +25,13 @@ import {
 import { and, count, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../db/db.module';
+import { attachToMessage, saveAttachment, type UploadedFile } from './attachments';
 import { SupportStorage } from './support-storage';
 import { SupportThreadsService } from './support-threads.service';
 import { SupportService } from './support.service';
 
 type Thread = typeof supportThreads.$inferSelect;
 
-export interface UploadedFile {
-  name: string;
-  mimeType: string;
-  file: Buffer;
-}
 
 // Kunden ser kun beskeder, der er modtaget eller sendt, aldrig en fejlet mail.
 const VISIBLE = ['received', 'sent'] as const;
@@ -98,7 +94,6 @@ export class CasesService {
   async reply(userId: string, number: number, input: ReplyCase): Promise<CustomerCaseDetail> {
     const thread = await this.ownThread(userId, number);
     await this.limit(userId);
-    const attachmentIds = [...new Set(input.attachmentIds)];
     await this.db.transaction(async (tx) => {
       const [message] = await tx.insert(supportMessages).values({
         threadId: thread.id,
@@ -109,21 +104,7 @@ export class CasesService {
         subject: thread.subject,
         body: input.body,
       }).returning({ id: supportMessages.id });
-      // Kun filer uploadet til denne sag og ikke sendt med en anden besked.
-      if (attachmentIds.length > 0) {
-        const attached = await tx
-          .update(supportAttachments)
-          .set({ messageId: message!.id })
-          .where(
-            and(
-              inArray(supportAttachments.id, attachmentIds),
-              eq(supportAttachments.threadId, thread.id),
-              isNull(supportAttachments.messageId),
-            ),
-          )
-          .returning({ id: supportAttachments.id });
-        if (attached.length !== attachmentIds.length) throw new BadRequestException('Unknown attachment');
-      }
+      await attachToMessage(tx, thread.id, message!.id, input.attachmentIds);
       await tx
         .update(supportThreads)
         .set({ lastMessageAt: sql`now()`, readAt: null, handledAt: null, closedAt: null })
@@ -132,27 +113,11 @@ export class CasesService {
     return this.detail(userId, number);
   }
 
-  /**
-   * Gemmer en fil til en besked, kunden er ved at skrive. Filen uploades før
-   * rækken, så rækken aldrig peger på en fil, der ikke findes. Indtil beskeden
-   * sendes, er message_id null (retention-jobbet rydder op).
-   */
+  /** Gemmer en fil til en besked, kunden er ved at skrive (se saveAttachment). */
   async upload(userId: string, number: number, upload: UploadedFile): Promise<SupportAttachment> {
     const thread = await this.ownThread(userId, number);
-    const mimeType = SupportAttachmentMimeSchema.safeParse(upload.mimeType);
-    if (!mimeType.success) throw new UnsupportedMediaTypeException();
-    if (upload.file.length === 0) throw new BadRequestException('Empty file');
-    if (upload.file.length > SUPPORT_ATTACHMENT_MAX_BYTES) throw new PayloadTooLargeException();
     await this.limitUploads(userId);
-    const id = randomUUID();
-    const storagePath = `${thread.id}/${id}`;
-    await this.storage.upload(storagePath, upload.file, mimeType.data);
-    const name = upload.name.trim().slice(0, 200) || 'fil';
-    const size = upload.file.length;
-    await this.db
-      .insert(supportAttachments)
-      .values({ id, threadId: thread.id, name, mimeType: mimeType.data, size, storagePath });
-    return { id, name, mimeType: mimeType.data, size };
+    return saveAttachment(this.db, this.storage, thread.id, upload, SupportAttachmentMimeSchema.options);
   }
 
   /** En kort URL til en fil i en af kundens egne sager. */

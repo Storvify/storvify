@@ -11,6 +11,7 @@ import {
 import {
   ADMIN_PAGE_SIZE,
   caseUrl,
+  StaffAttachmentMimeSchema,
   SUPPORT_EMAIL,
   type AdminFeedbackThread,
   type AdminThread,
@@ -20,6 +21,7 @@ import {
   type ContactStatus,
   type Locale,
   type SendSupportMessage,
+  type SupportAttachment,
   type SupportMessage,
   type SupportThreadOrigin,
   type UpdateAdminThread,
@@ -29,7 +31,9 @@ import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
+import { attachToMessage, saveAttachment, type UploadedFile } from './attachments';
 import { BrevoService } from './brevo.service';
+import { SupportStorage } from './support-storage';
 import { replyFooter } from './support-mail';
 
 /** Db eller en transaktion fra db.transaction(). */
@@ -40,12 +44,13 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 // Tråde om en feedback hører til Feedback og vises aldrig under Henvendelser.
 const notFeedback = ne(supportThreads.origin, 'feedback');
 
-// Status udledes af tidsstemplerne: lukket vinder over besvaret, der vinder over læst.
+// Status udledes af tidsstemplerne: lukket vinder over ulæst, der vinder over
+// besvaret, der vinder over læst. Så kan en besvaret sag sættes tilbage til ulæst.
 const open = isNull(supportThreads.closedAt);
 const statusWhere: Record<ContactStatus, SQL | undefined> = {
-  new: and(open, isNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
+  new: and(open, isNull(supportThreads.readAt)),
   read: and(open, isNotNull(supportThreads.readAt), isNull(supportThreads.handledAt)),
-  handled: and(open, isNotNull(supportThreads.handledAt)),
+  handled: and(open, isNotNull(supportThreads.readAt), isNotNull(supportThreads.handledAt)),
   closed: isNotNull(supportThreads.closedAt),
 };
 
@@ -89,7 +94,15 @@ export class SupportThreadsService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly brevo: BrevoService,
+    private readonly storage: SupportStorage,
   ) {}
+
+  /** Et billede til et svar, der er ved at blive skrevet i admin (se saveAttachment). */
+  async upload(id: string, upload: UploadedFile): Promise<SupportAttachment> {
+    const [thread] = await this.db.select({ id: supportThreads.id }).from(supportThreads).where(eq(supportThreads.id, id));
+    if (!thread) throw new NotFoundException();
+    return saveAttachment(this.db, this.storage, thread.id, upload, StaffAttachmentMimeSchema.options);
+  }
 
   async create(tx: Tx, input: NewThread): Promise<typeof supportThreads.$inferSelect> {
     const [thread] = await tx
@@ -138,9 +151,9 @@ export class SupportThreadsService {
     const [row] = await this.db
       .update(supportThreads)
       .set({
-        // Er den besvaret eller lukket, er den også læst.
-        ...(input.read || input.handled || input.closed ? { readAt: sql`coalesce(${supportThreads.readAt}, now())` } : {}),
-        ...(input.handled !== undefined ? { handledAt: input.handled ? sql`now()` : null } : {}),
+        // En lukket sag er også læst. Ulæst nulstiller kun read_at, ikke besvaret.
+        ...(input.read || input.closed ? { readAt: sql`coalesce(${supportThreads.readAt}, now())` } : {}),
+        ...(input.read === false ? { readAt: null } : {}),
         ...(input.closed !== undefined ? { closedAt: input.closed ? sql`now()` : null } : {}),
       })
       .where(eq(supportThreads.id, id))
@@ -214,19 +227,28 @@ export class SupportThreadsService {
     staffId: string,
     input: SendSupportMessage,
   ): Promise<AdminThreadDetail> {
-    const [saved] = await this.db
-      .insert(supportMessages)
-      .values({
-        threadId: thread.id,
-        direction: 'out',
-        status: 'sending',
-        fromEmail: SUPPORT_EMAIL,
-        fromName: 'Storvify',
-        subject: input.subject,
-        body: input.body,
-        sentBy: staffId,
-      })
-      .returning({ id: supportMessages.id });
+    // Beskeden og dens billeder gemmes sammen, så et ukendt billede ikke
+    // efterlader en besked, der aldrig sendes.
+    const { saved, files } = await this.db.transaction(async (tx) => {
+      const [saved] = await tx
+        .insert(supportMessages)
+        .values({
+          threadId: thread.id,
+          direction: 'out',
+          status: 'sending',
+          fromEmail: SUPPORT_EMAIL,
+          fromName: 'Storvify',
+          subject: input.subject,
+          body: input.body,
+          sentBy: staffId,
+        })
+        .returning({ id: supportMessages.id });
+      const files = await attachToMessage(tx, thread.id, saved!.id, input.attachmentIds ?? []);
+      return { saved, files };
+    });
+    const attachments = await Promise.all(
+      files.map(async (file) => ({ name: file.name, content: await this.storage.download(file.storagePath) })),
+    );
     // Kan kunden se sagen i appen, beder mailen dem svare der. Linket gemmes
     // ikke i beskeden.
     const footer =
@@ -238,6 +260,7 @@ export class SupportThreadsService {
       subject: input.subject,
       body: input.body + footer,
       replyTo: SUPPORT_EMAIL,
+      attachments,
     });
     await this.db
       .update(supportMessages)

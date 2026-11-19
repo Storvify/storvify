@@ -1,0 +1,1 @@
+ALTER TABLE "books" ADD COLUMN "tracked_stage" text;

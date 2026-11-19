@@ -4,6 +4,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { ENV } from 'varlock/env';
 import { AccessModule } from './access/access.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { AssetsModule } from './assets/assets.module';
 import { BookAudioModule } from './book-audio/book-audio.module';
 import { BooksModule } from './books/books.module';
@@ -31,6 +32,7 @@ import { VoiceModule } from './voice/voice.module';
       connection: { url: ENV.REDIS_URL },
     }),
     AccessModule,
+    AnalyticsModule,
     AssetsModule,
     DbModule,
     HealthModule,

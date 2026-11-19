@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BooksService } from '../books/books.service';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { BookAudioService } from './book-audio.service';
 
 // Start af oplæsningen mod en rigtig Postgres i processen, som
@@ -42,7 +43,7 @@ beforeEach(async () => {
       if (!jobs.has(opts.jobId)) jobs.set(opts.jobId, { name, data });
     },
   } as unknown as Queue;
-  const bookService = new BooksService(db, {} as Queue);
+  const bookService = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
   service = new BookAudioService(db, bookService, queue);
   bookId = (await bookService.create(OWNER_ID, { templateId: 'life-story' })).id;
   await db.insert(bookChapters).values(

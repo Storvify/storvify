@@ -4,6 +4,7 @@ import { Card } from '../components/card';
 import { DataTable } from '../components/data-table';
 import { Funnel } from '../components/funnel';
 import { StatTile } from '../components/stat-tile';
+import { OverviewSkeleton } from '../components/skeleton';
 import { LoadState, PageHeader } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 
@@ -22,7 +23,7 @@ export function Overview() {
     return (
       <div className="space-y-6">
         <PageHeader title={t('overview.title')} lead={t('overview.period')} />
-        <LoadState pending={metrics.isPending} error={metrics.error} />
+        <LoadState pending={metrics.isPending} error={metrics.error} skeleton={<OverviewSkeleton />} />
       </div>
     );
   }

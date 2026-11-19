@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import { ReplyThread } from '../components/reply-thread';
+import { FeedbackSkeleton } from '../components/skeleton';
 import { badgeClass, FilterChips, formatDateTime, LoadState, PageHeader, Pager, UnreadDot } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 
@@ -35,7 +36,7 @@ export function Feedback() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('feedback.title')} lead={t('feedback.lead')} />
-      <LoadState pending={list.isPending} error={list.error} />
+      <LoadState pending={list.isPending} error={list.error} skeleton={<FeedbackSkeleton />} />
       {list.data && (
         <>
           <Stats stats={list.data.stats} />

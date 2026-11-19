@@ -19,6 +19,7 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookAudioService } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { ChaptersService } from './chapters.service';
 
 // Ønsker om ændringer i gennemlæsningen (#17) mod en rigtig Postgres i
@@ -49,7 +50,7 @@ beforeEach(async () => {
   await client.exec(`insert into profiles (id) values ('${OWNER_ID}'), ('${OTHER_ID}')`);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
 
-  const books = new BooksService(db, {} as Queue);
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
   service = new ChaptersService(db, books, { add: vi.fn() } as unknown as Queue, {
     start: vi.fn(),
   } as unknown as BookAudioService);

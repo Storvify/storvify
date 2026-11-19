@@ -9,6 +9,7 @@ import type { BrevoService } from './brevo.service';
 import { InboundMailService } from './inbound-mail.service';
 import { hasInboundSecret } from './inbound-secret';
 import { SupportThreadsService } from './support-threads.service';
+import type { SupportStorage } from './support-storage';
 
 // Reglerne for POST /inbound-mail (#58) mod en rigtig Postgres i processen.
 // auth.users ejes af Supabase og laves her i hånden med de kolonner, vi læser.
@@ -62,7 +63,8 @@ beforeEach(async () => {
   );
   for (const statement of statements) await client.exec(statement);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
-  threads = new SupportThreadsService(db, brevo);
+  // Lageret bruges kun til vedhæftninger, som indgående mails ikke har her.
+  threads = new SupportThreadsService(db, brevo, {} as SupportStorage);
   inbound = new InboundMailService(db, threads);
 });
 

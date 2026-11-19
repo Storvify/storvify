@@ -141,6 +141,11 @@ export function useOpenAttachment() {
   return useMutation({ mutationFn: (id: string) => openInNewTab(() => api.cases.attachmentUrl(id)) });
 }
 
+export function useUploadAdminAttachment(threadId: string) {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (file: File) => api.admin.support.uploadAttachment(threadId, file) });
+}
+
 export function useOpenAdminAttachment() {
   const api = useApiClient();
   return useMutation({ mutationFn: (id: string) => openInNewTab(() => api.admin.support.attachmentUrl(id)) });

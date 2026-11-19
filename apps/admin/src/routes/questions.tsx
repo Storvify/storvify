@@ -23,6 +23,7 @@ import { PlusIcon, SearchIcon, TranslateIcon } from '../components/icons';
 import { badgeClass, PageHeader } from '../components/support-parts';
 import { QuestionEditor, type EditorTarget } from '../components/question-editor';
 import { QuestionText } from '../components/question-text';
+import { QuestionsSkeleton } from '../components/skeleton';
 import { useI18n } from '../i18n/i18n';
 import {
   needsTranslation,
@@ -54,7 +55,7 @@ export function Questions() {
   const closeEditor = useCallback(() => setEditor(null), []);
 
   if (bank.isPending) {
-    return <p className="sv-muted text-sm">{t('questions.loading')}</p>;
+    return <QuestionsSkeleton />;
   }
   if (bank.error) {
     const forbidden = bank.error instanceof ApiError && bank.error.status === 403;

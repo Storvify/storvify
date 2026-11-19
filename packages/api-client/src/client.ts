@@ -456,6 +456,13 @@ export function createApiClient(options: ApiClientOptions) {
         thread: (id: string): Promise<AdminThreadDetail> => request(AdminThreadDetailSchema, `/admin/threads/${id}`),
         attachmentUrl: (id: string): Promise<AttachmentUrl> =>
           request(AttachmentUrlSchema, `/admin/support/attachments/${id}`),
+        // Et billede til et svar. Filen er selve body'en, som i appens sager.
+        uploadAttachment: (threadId: string, file: File): Promise<SupportAttachment> =>
+          request(SupportAttachmentSchema, `/admin/threads/${threadId}/attachments`, {
+            method: 'POST',
+            body: file,
+            headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+          }),
         updateThread: (id: string, input: UpdateAdminThread): Promise<AdminThreadDetail> =>
           request(AdminThreadDetailSchema, `/admin/threads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
         sendMessage: (id: string, input: SendSupportMessage): Promise<AdminThreadDetail> =>

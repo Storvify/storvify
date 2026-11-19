@@ -51,6 +51,7 @@ let files: Map<string, Buffer>;
 const storage = {
   upload: async (path: string, file: Buffer) => void files.set(path, file),
   signedUrl: async (path: string) => `https://storage.test/${path}`,
+  download: async (path: string) => files.get(path)!,
   remove: async (paths: string[]) => paths.forEach((path) => files.delete(path)),
 } as unknown as SupportStorage;
 
@@ -78,7 +79,7 @@ beforeEach(async () => {
   for (const statement of statements) await client.exec(statement);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: ANNA }, { id: BO }, { id: STAFF }]);
-  threads = new SupportThreadsService(db, brevo);
+  threads = new SupportThreadsService(db, brevo, storage);
   cases = new CasesService(db, new SupportService(db, threads, brevo), threads, storage);
 });
 
@@ -142,10 +143,10 @@ describe('kundens sager', () => {
   it('kundens svar gør sagen ny i admin', async () => {
     const created = await cases.create(ANNA, request);
     const id = await threadId(created.number);
-    await threads.update(id, { handled: true });
+    await threads.reply(id, STAFF, { subject: 'Re', body: 'Svar' });
 
     const detail = await cases.reply(ANNA, created.number, { body: 'Det hjalp ikke', attachmentIds: [] });
-    expect(detail.messages.map((m) => m.text)).toEqual(['Trukket to gange', 'Det hjalp ikke']);
+    expect(detail.messages.map((m) => m.text)).toEqual(['Trukket to gange', 'Svar', 'Det hjalp ikke']);
     const admin = await threads.detail(id);
     expect(admin.readAt).toBeNull();
     expect(admin.handledAt).toBeNull();
@@ -254,12 +255,46 @@ describe('mails med link til sagen', () => {
   });
 });
 
+describe('billeder fra admin', () => {
+  it('et billede sendes med vores svar, og kunden kan se det i sin sag', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    const image = await threads.upload(id, { name: 'skærm.png', mimeType: 'image/png', file: Buffer.from('png') });
+    await threads.reply(id, STAFF, { subject: 'Re', body: 'Se billedet', attachmentIds: [image.id] });
+
+    expect(sent.at(-1)!.attachments).toEqual([{ name: 'skærm.png', content: Buffer.from('png') }]);
+    const detail = await cases.detail(ANNA, created.number);
+    expect(detail.messages.at(-1)!.attachments.map((a) => a.id)).toEqual([image.id]);
+    expect((await cases.attachmentUrl(ANNA, image.id)).url).toContain(image.id);
+  });
+
+  it('vi kan kun sende billeder, Brevo kan vedhæfte', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    await expect(threads.upload(id, pdf)).rejects.toBeInstanceOf(UnsupportedMediaTypeException);
+  });
+});
+
+describe('besvaret og ulæst', () => {
+  it('et sendt svar gør sagen besvaret, og ulæst gør den ny igen', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    await threads.reply(id, STAFF, { subject: 'Re', body: 'Svar' });
+    expect((await threads.list({ status: 'handled', offset: 0 })).items.map((t) => t.id)).toEqual([id]);
+
+    await threads.update(id, { read: false });
+    expect((await threads.list({ status: 'new', offset: 0 })).items.map((t) => t.id)).toEqual([id]);
+    expect(await threads.newCount()).toBe(1);
+    expect((await threads.detail(id)).handledAt).not.toBeNull();
+  });
+});
+
 describe('luk og genåbn', () => {
   it('en lukket sag vises under Lukket og tæller ikke som ny', async () => {
     const created = await cases.create(ANNA, request);
     const id = await threadId(created.number);
     expect(await threads.newCount()).toBe(1);
-    await threads.update(id, { handled: true });
+    await threads.reply(id, STAFF, { subject: 'Re', body: 'Svar' });
     await threads.update(id, { closed: true });
     expect((await threads.list({ status: 'handled', offset: 0 })).items).toEqual([]);
 

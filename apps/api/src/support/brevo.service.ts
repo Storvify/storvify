@@ -8,18 +8,20 @@ export interface SupportMail {
   body: string;
   // Reply-adressen med trådens token, så kundens svar finder tråden.
   replyTo: string;
+  // Billeder, vi sender med fra admin. Navnet skal have filtypen, som Brevo kræver.
+  attachments?: { name: string; content: Buffer }[];
 }
 
 /**
- * Sender mails via Brevos transactional API. Kun ren tekst; Brevo gemmer
- * indholdet i sin log (docs/RETENTION.md).
+ * Sender mails via Brevos transactional API. Ren tekst og evt. billeder fra
+ * admin; Brevo gemmer indholdet i sin log (docs/RETENTION.md).
  */
 @Injectable()
 export class BrevoService {
   private readonly logger = new Logger(BrevoService.name);
 
   /** Brevos Message-ID (normaliseret), eller null hvis Brevo afviste mailen. */
-  async send({ to, subject, body, replyTo }: SupportMail): Promise<string | null> {
+  async send({ to, subject, body, replyTo, attachments = [] }: SupportMail): Promise<string | null> {
     try {
       const res = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
@@ -30,6 +32,9 @@ export class BrevoService {
           to: [{ email: to }],
           subject,
           textContent: body,
+          ...(attachments.length > 0 && {
+            attachment: attachments.map((file) => ({ name: file.name, content: file.content.toString('base64') })),
+          }),
         }),
       });
       if (!res.ok) {

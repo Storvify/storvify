@@ -288,6 +288,13 @@
       "when": 1795094076653,
       "tag": "0040_analytics_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795100162530,
+      "tag": "0041_book_tracked_stage",
+      "breakpoints": true
     }
   ]
 }

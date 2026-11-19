@@ -11,6 +11,7 @@ import {
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { uploadedFile } from './attachments';
 import { CasesService } from './cases.service';
 
 // Kundens sager under Hjælp i appen.
@@ -56,24 +57,11 @@ export class CasesController {
     @Headers('x-file-name') fileName: string | undefined,
     @Body() file: unknown,
   ): Promise<SupportAttachment> {
-    return this.cases.upload(userId, number, {
-      name: decodeName(fileName),
-      mimeType: contentType?.split(';')[0]?.trim() ?? '',
-      // En type, body-parseren ikke kender, giver ingen Buffer; servicen afviser typen.
-      file: Buffer.isBuffer(file) ? file : Buffer.alloc(0),
-    });
+    return this.cases.upload(userId, number, uploadedFile(contentType, fileName, file));
   }
 
   @Get('attachments/:id')
   attachmentUrl(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string): Promise<AttachmentUrl> {
     return this.cases.attachmentUrl(userId, id);
-  }
-}
-
-function decodeName(name: string | undefined): string {
-  try {
-    return decodeURIComponent(name ?? '');
-  } catch {
-    return '';
   }
 }
