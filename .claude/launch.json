@@ -14,6 +14,12 @@
       "port": 5173
     },
     {
+      "name": "api",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@storvify/api", "dev"],
+      "port": 4000
+    },
+    {
       "name": "admin",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@storvify/admin", "dev"],
