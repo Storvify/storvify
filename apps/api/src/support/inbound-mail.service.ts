@@ -1,21 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { feedback, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { normalizeMessageId, parseReplyToken, type InboundMail } from '@storvify/shared';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { authUsersWithEmail } from '../db/auth-users';
 import { DB } from '../db/db.module';
 import { SupportThreadsService, type Tx } from './support-threads.service';
 
 /** Hvad der skete med en indgående mail. */
-export type InboundResult = 'duplicate' | 'token' | 'reply' | 'new';
+export type InboundResult = 'duplicate' | 'token' | 'reply' | 'open' | 'new';
 
 class Duplicate extends Error {}
 
 /**
  * Mails fra Cloudflare-Workeren. Idempotent på Message-ID: Workeren kan sende
- * den samme mail flere gange. Tråden findes ud fra tokenet i reply-adressen,
- * så In-Reply-To/References mod vores udgående mails, og ellers bliver det en
- * ny tråd på afsenderens mail.
+ * den samme mail flere gange. Tråden findes ud fra tokenet i en gammel
+ * reply-adresse, så In-Reply-To/References mod vores udgående mails, så
+ * afsenderens seneste åbne tråd, og ellers bliver det en ny tråd.
  */
 @Injectable()
 export class InboundMailService {
@@ -94,7 +94,17 @@ export class InboundMailService {
       if (message) return { threadId: message.threadId, result: 'reply' };
     }
 
+    // Svar uden headere (ny mail, anden klient, bekræftelsen på en sag, som
+    // ikke gemmes som besked) lander i kundens seneste åbne tråd.
     const email = mail.from.trim().toLowerCase();
+    const [open] = await tx
+      .select({ id: supportThreads.id })
+      .from(supportThreads)
+      .where(and(sql`lower(${supportThreads.customerEmail}) = ${email}`, isNull(supportThreads.closedAt)))
+      .orderBy(desc(supportThreads.lastMessageAt))
+      .limit(1);
+    if (open) return { threadId: open.id, result: 'open' };
+
     const [user] = await tx
       .select({ id: authUsersWithEmail.id })
       .from(authUsersWithEmail)

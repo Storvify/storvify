@@ -11,7 +11,6 @@ import {
 import {
   ADMIN_PAGE_SIZE,
   caseUrl,
-  replyAddress,
   SUPPORT_EMAIL,
   type AdminFeedbackThread,
   type AdminThread,
@@ -238,7 +237,7 @@ export class SupportThreadsService {
       to: thread.customerEmail,
       subject: input.subject,
       body: input.body + footer,
-      replyTo: replyAddress(thread.replyToken),
+      replyTo: SUPPORT_EMAIL,
     });
     await this.db
       .update(supportMessages)

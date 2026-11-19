@@ -2,6 +2,11 @@ import {
   type UpdateAnalyticsConsent,
   AdminMetricsSchema,
   type AdminMetrics,
+  BookAccessSchema,
+  InvitePreviewSchema,
+  type BookAccess,
+  type InviteByEmail,
+  type InvitePreview,
   AdminFeedbackThreadSchema,
   AdminThreadDetailSchema,
   AdminThreadListSchema,
@@ -169,6 +174,22 @@ export function createApiClient(options: ApiClientOptions) {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
     orders: {
       list: (): Promise<Orders> => request(OrdersSchema, '/orders'),
+    },
+    // Familie og køber (docs/DOMAIN.md, "Adgang til en bog").
+    access: {
+      overview: (bookId: string): Promise<BookAccess> => request(BookAccessSchema, `/books/${bookId}/access`),
+      inviteByEmail: (bookId: string, input: InviteByEmail): Promise<BookAccess> =>
+        request(BookAccessSchema, `/books/${bookId}/invites`, { method: 'POST', body: JSON.stringify(input) }),
+      createLink: (bookId: string): Promise<BookAccess> =>
+        request(BookAccessSchema, `/books/${bookId}/invites/link`, { method: 'POST' }),
+      revoke: (bookId: string, inviteId: string): Promise<BookAccess> =>
+        request(BookAccessSchema, `/books/${bookId}/invites/${inviteId}`, { method: 'DELETE' }),
+      remove: (bookId: string, userId: string): Promise<BookAccess> =>
+        request(BookAccessSchema, `/books/${bookId}/access/${userId}`, { method: 'DELETE' }),
+      preview: (token: string): Promise<InvitePreview> =>
+        request(InvitePreviewSchema, `/invites/${encodeURIComponent(token)}`),
+      accept: (token: string): Promise<{ bookId: string }> =>
+        request(z.object({ bookId: z.uuid() }), `/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
     },
     gifts: {
       list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),

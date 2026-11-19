@@ -1,0 +1,27 @@
+// Cloudflare Email Worker: mails til support@storvify.com → POST /inbound-mail i api'en.
+// Deployes af Workers Builds fra main (docs/DEPLOYMENT.md, "inbound-mail").
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "inbound-mail",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "vars": {
+    "API_URL": "https://api.storvify.com"
+  },
+  // INBOUND_MAIL_SECRET er en Worker-secret (npx wrangler secret put INBOUND_MAIL_SECRET),
+  // lokalt i .dev.vars. Den står aldrig i en fil i repoet.
+  "kv_namespaces": [
+    {
+      // Mails, api'en ikke kunne tage imod. Cron'en herunder sender dem igen.
+      "binding": "PENDING_MAIL",
+      // TODO: id'et på namespacet inbound-mail-pending fra Cloudflare (Marc).
+      "id": "inbound-mail-pending"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

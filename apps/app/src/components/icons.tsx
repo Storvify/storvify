@@ -3,6 +3,7 @@ import { FcGoogle } from 'react-icons/fc';
 import {
   LuArrowLeft,
   LuBookOpen,
+  LuCalendar,
   LuCheck,
   LuChevronLeft,
   LuChevronRight,
@@ -28,6 +29,7 @@ import {
   LuInfo,
   LuKeyboard,
   LuListChecks,
+  LuLayoutGrid,
   LuList,
   LuLock,
   LuLogOut,
@@ -79,6 +81,7 @@ export const BookOpenIcon = lucide(LuBookOpen);
 export const CompassIcon = lucide(LuCompass);
 export const ListChecksIcon = lucide(LuListChecks);
 export const ListIcon = lucide(LuList);
+export const GridIcon = lucide(LuLayoutGrid);
 export const VolumeIcon = lucide(LuVolume2);
 export const VolumeLowIcon = lucide(LuVolume1);
 export const VolumeOffIcon = lucide(LuVolumeX);
@@ -124,6 +127,7 @@ export const ComputerIcon = lucide(LuMonitor);
 export const PhoneIcon = lucide(LuSmartphone);
 export const TabletIcon = lucide(LuTablet);
 export const PrinterIcon = lucide(LuPrinter);
+export const CalendarIcon = lucide(LuCalendar);
 export const ChevronDownIcon = lucide(LuChevronDown);
 export const SkipBackIcon = lucide(LuSkipBack);
 export const SkipForwardIcon = lucide(LuSkipForward);

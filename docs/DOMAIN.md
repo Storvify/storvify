@@ -286,6 +286,25 @@ når der skal laves lyd.
 - Gaveaktivering går altid igennem. Over grænsen får brugeren en frist (fx 30
   dage).
 
+## Adgang til en bog
+
+Bygget 19. nov. 2026 (#81). Rollen står i `book_access.role` og kommer med på
+bogen i api'en (`Book.role`).
+
+- **creator:** den, der fortæller og laver bogen. Kun skaberen kan ændre bogen,
+  starte AI-kald og se råmaterialet (svar, fakta, disposition, stemme).
+  `BooksService.getAsCreator()` giver 403 til alle andre.
+- **recipient:** køberen af gaven og familien. Kan kun læse og lytte (bogen,
+  kapitlerne og lyden). Ser først bogen, når den er færdig (trinnet `ready`);
+  før det findes den ikke for dem (404), heller ikke i biblioteket.
+- Køberen af et gavekort får `recipient` automatisk, når modtageren laver sin
+  bog med gaven. Modtageren kan fjerne adgangen igen.
+- Skaberen inviterer familien fra `/family` (`book_invites`): en **mail** sendes
+  via Brevo og kan bruges én gang; et **delelink** sender skaberen selv videre,
+  og det virker for alle, til skaberen lukker det. Begge fører til
+  `/invite/{token}`, hvor man logger ind og får `recipient`. At lukke et link
+  fjerner ikke adgang, der allerede er givet; det gør "Fjern" på personen.
+
 ## Sletning af en bog
 
 - Kun skaberen kan slette en bog, fra ⋯-menuen på bogkortet og efter en
@@ -325,7 +344,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
     mailen går senest 5 minutter efter. En gave, der er indløst før datoen,
     sendes ikke. Har køberen bedt om det (`copy_to_buyer`), får køberen en
     kopi på sin login-mail.
-  - Køberen kan flytte dato og klokkeslæt på gavens side, så længe gaven er
+  - Køberen kan flytte dato og klokkeslæt under Ordrer og gaver, så længe gaven er
     planlagt (hverken sendt eller indløst); ellers svarer api'en 409. Samme
     grænser som ved køb. Er tidspunktet passeret, sendes den ved næste runde.
   - Køberen kan skifte afsender ("Fra", og hilsenen, hvis den er sat) på en
@@ -379,7 +398,7 @@ efter købet (`/gifts/{id}?paid=1`) er uændret.
 - **Forløb for et gavekort:** købt og betalt, kvittering sendt, planlagt
   eller sendt (en print-gave er klar til print), åbnet af modtageren, og
   indløst (eller udløbet). Første trin, der ikke er nået, er "Nu".
-- **Handlinger:** skift tidspunkt og afsender (som på gavens side), download
+- **Handlinger:** skift tidspunkt og afsender (kun her, ikke på gavens side), download
   gavekortet som PDF (printvinduet, som på gavens side), download
   kvitteringen, og for en bog: åbn bogen. En slettet bog kan ikke åbnes, men
   købet står der stadig.

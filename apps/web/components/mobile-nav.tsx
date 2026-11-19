@@ -57,7 +57,11 @@ export function MobileNav({
         aria-label={open ? closeLabel : openLabel}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? <CloseIcon className="size-6" /> : <MenuIcon className="size-6" />}
+        {/* Ikonet drejer rundt mellem menu og kryds (daisyUI swap-rotate). */}
+        <span aria-hidden className={`swap swap-rotate ${open ? 'swap-active' : ''}`}>
+          <CloseIcon className="swap-on size-6" />
+          <MenuIcon className="swap-off size-6" />
+        </span>
       </button>
       {/* Fylder resten af skærmen under toplinjen (100dvh minus linjens højde).
           Farverne står som værdier: toplinjen bytter om på primary. */}

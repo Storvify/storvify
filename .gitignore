@@ -17,3 +17,7 @@ eval-output/
 
 # Lokalt https-certifikat til appen i dev (pnpm dev:cert)
 .cert/
+
+# Wrangler: lokale secrets til apps/inbound-mail (INBOUND_MAIL_SECRET)
+.dev.vars
+.wrangler/

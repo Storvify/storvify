@@ -24,6 +24,10 @@ export const queryKeys = {
   templateTopics: (templateId: string, locale: string) =>
     ['templates', templateId, 'topics', locale] as const,
   orders: ['orders'] as const,
+  access: {
+    book: (bookId: string) => ['books', bookId, 'access'] as const,
+    invite: (token: string) => ['invites', token] as const,
+  },
   gifts: {
     all: ['gifts'] as const,
     preview: (code: string) => ['gifts', 'redeem', code] as const,

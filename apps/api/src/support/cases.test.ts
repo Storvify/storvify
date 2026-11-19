@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
-  replyAddress,
   SUPPORT_ATTACHMENT_MAX_BYTES,
+  SUPPORT_EMAIL,
   SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR,
   SUPPORT_RATE_LIMIT_PER_HOUR,
   type CreateCase,
@@ -220,13 +220,12 @@ describe('vedhæftede filer', () => {
 describe('mails med link til sagen', () => {
   it('en ny sag sender en bekræftelse med link til sagen', async () => {
     const created = await cases.create(ANNA, request);
-    const [thread] = await db.select().from(supportThreads);
 
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toBe('anna@example.com');
     expect(sent[0]!.subject).toContain(`#${created.number}`);
     expect(sent[0]!.body).toContain(`http://app.test/help/cases/${created.number}`);
-    expect(sent[0]!.replyTo).toBe(replyAddress(thread!.replyToken));
+    expect(sent[0]!.replyTo).toBe(SUPPORT_EMAIL);
     // Bekræftelsen er ikke en besked i sagen.
     expect((await cases.detail(ANNA, created.number)).messages).toHaveLength(1);
   });

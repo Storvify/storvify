@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types"],
+    "declaration": false,
+    "noEmit": true
+  },
+  "include": ["src"]
+}

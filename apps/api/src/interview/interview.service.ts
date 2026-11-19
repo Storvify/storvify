@@ -117,7 +117,7 @@ export class InterviewService {
    * kan rettes, mens bogen er i interviewet; derefter bygger fakta på dem.
    */
   async listAnswers(userId: string, bookId: string, locale?: Locale): Promise<BookAnswers> {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     const template = getTemplate(book.templateId, book.templateVersion);
     const topics = bookTopics(template, await this.books.chosenTopics(bookId));
     const rows = await this.db
@@ -173,7 +173,7 @@ export class InterviewService {
     answerId: string,
     input: UpdateAnswer,
   ): Promise<Answer> {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     if (!answersEditable(book)) {
       throw new ConflictException('Answers can only be edited during the interview');
     }
@@ -212,7 +212,7 @@ export class InterviewService {
    * (fx tømt kø), lægges et nyt; er det stadig i gang, sker der intet.
    */
   async retryTranscription(userId: string, bookId: string, answerId: string): Promise<void> {
-    await this.books.get(userId, bookId);
+    await this.books.getAsCreator(userId, bookId);
     const [row] = await this.db
       .select({
         content: interviewMessages.content,
@@ -293,7 +293,7 @@ export class InterviewService {
     bookId: string,
     topicKey: string | undefined,
   ): Promise<string> {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     if (storyMethod(book.templateId) === 'free') {
       if (topicKey !== undefined) throw new BadRequestException('A memory has no topic');
     } else {
