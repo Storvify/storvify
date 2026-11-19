@@ -2,7 +2,7 @@ import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from
 import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
   caseUrl,
-  replyAddress,
+  SUPPORT_EMAIL,
   SUPPORT_RATE_LIMIT_PER_HOUR,
   supportReplySubject,
   type CreateContactRequest,
@@ -85,7 +85,7 @@ export class SupportService {
       number: thread.number,
       url: caseUrl(ENV.APP_URL, thread.number),
     });
-    await this.brevo.send({ to: input.email, ...mail, replyTo: replyAddress(thread.replyToken) });
+    await this.brevo.send({ to: input.email, ...mail, replyTo: SUPPORT_EMAIL });
     return { threadId: thread.id, number: thread.number };
   }
 

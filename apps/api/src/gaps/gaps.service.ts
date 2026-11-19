@@ -28,7 +28,7 @@ export class GapsService {
   ) {}
 
   async get(userId: string, bookId: string): Promise<BookGaps> {
-    await this.books.get(userId, bookId);
+    await this.books.getAsCreator(userId, bookId);
     const [row] = await this.db
       .select({ status: memoryGaps.status, questions: memoryGaps.questions })
       .from(memoryGaps)
@@ -39,7 +39,7 @@ export class GapsService {
   // Kan startes én gang, når minimum er nået i en fri bog, som stadig samler
   // minder, og alle lydminder er skrevet ned. Er det fejlet, kan det startes igen.
   async start(userId: string, bookId: string): Promise<BookGaps> {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     if (storyMethod(book.templateId) !== 'free' || book.progress.stage !== 'memories') {
       throw new ConflictException('The book is not collecting memories');
     }

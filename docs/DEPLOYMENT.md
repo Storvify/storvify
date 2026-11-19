@@ -239,9 +239,22 @@ https://my.storvify.com` (200) og `curl https://storvify.com` (engelsk side).
 ## inbound-mail (Cloudflare Email Worker)
 
 `apps/inbound-mail` deployes ikke til Coolify, men til Cloudflare med Workers
-Builds fra `main` (root directory `apps/inbound-mail`, deploy-kommando `npx
-wrangler deploy`). Email Routing sender `support@storvify.com` (med
-subaddressing, så også `support+<token>@`) til Workeren, som POST'er mailen
+Builds fra `main`:
+
+- Root directory: `apps/inbound-mail`
+- Build-variabel: `SKIP_DEPENDENCY_INSTALL=1`
+- Build-kommando: `cd ../.. && pnpm install --frozen-lockfile --filter
+  "@storvify/inbound-mail..."`
+- Deploy-kommando: `npx wrangler deploy`
+- Build watch paths: `apps/inbound-mail/*`
+
+Installationen køres selv fra roden, fordi lockfilen ligger dér, og
+`@storvify/shared` er en `workspace:*`-afhængighed, som npm ikke kan installere.
+Cloudflare dokumenterer ikke, om deres automatiske installation finder en
+lockfil over root directory. pnpm-versionen kommer fra `packageManager` i rodens
+`package.json`. Email Routing sender `support@storvify.com` (med
+subaddressing, så også `support+<token>@`, som mails sendt før 19/11 har som
+reply-adresse) til Workeren, som POST'er mailen
 til `https://api.storvify.com/inbound-mail`.
 
 - **Secret:** `INBOUND_MAIL_SECRET` ligger som Worker-secret i Cloudflare

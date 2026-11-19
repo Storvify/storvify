@@ -1,10 +1,12 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import {
+  bookAccess,
   bookChapters,
   bookOutlines,
   bookSetupSteps,
+  books,
   bookWritings,
   chapterRequests,
   storyBibles,
@@ -90,6 +92,26 @@ describe('ønsker om ændringer', () => {
     await expect(
       service.createRequest(OTHER_ID, bookId, 0, { wish: 'Gør det kortere' }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('en modtager ser først bogen, når den er færdig, og kan kun læse den', async () => {
+    await db.insert(bookAccess).values({ bookId, userId: OTHER_ID, role: 'recipient' });
+    await expect(service.get(OTHER_ID, bookId)).rejects.toBeInstanceOf(NotFoundException);
+
+    // Færdig: fakta godkendt, disposition valgt, betalt, skrevet og godkendt.
+    await db
+      .insert(bookSetupSteps)
+      .values({ bookId, step: 'topics', answers: { mode: 'suggested', topics: ['childhood'] }, completedAt: new Date() });
+    await db.insert(storyBibles).values({ bookId, status: 'approved' });
+    await db.insert(bookOutlines).values({ bookId, status: 'chosen', chosen: 0 });
+    await db.update(books).set({ paidAt: new Date(), readAloud: 'text' }).where(eq(books.id, bookId));
+    await db.update(bookChapters).set({ lockedAt: new Date() }).where(eq(bookChapters.bookId, bookId));
+
+    expect((await service.get(OTHER_ID, bookId)).chapters).toHaveLength(1);
+    await expect(
+      service.createRequest(OTHER_ID, bookId, 0, { wish: 'Gør det kortere' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.approve(OTHER_ID, bookId)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('et kapitel har højst ét åbent ønske ad gangen', async () => {

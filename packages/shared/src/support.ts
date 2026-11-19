@@ -194,7 +194,10 @@ export const SendSupportMessageSchema = z.object({
 });
 export type SendSupportMessage = z.infer<typeof SendSupportMessageSchema>;
 
-/** Afsender på vores svar. Reply-to er replyAddress(token), så svaret finder tråden. */
+/**
+ * Afsender og reply-to på vores mails. Svaret finder tråden via In-Reply-To/
+ * References, og ellers kundens seneste åbne tråd (InboundMailService).
+ */
 export const SUPPORT_EMAIL = 'support@storvify.com';
 
 // Emnet, editoren foreslår, på brugerens sprog. Sagsnummeret står i emnet, så
@@ -226,8 +229,10 @@ export const InboundMailSchema = z.object({
 export type InboundMail = z.infer<typeof InboundMailSchema>;
 
 /**
- * Tokenet i reply-adressen (support+<token>@storvify.com). Kun a-z og 0-9,
- * fordi mailklienter kan lave store bogstaver om til små.
+ * Tokenet i reply-adressen (support+<token>@storvify.com). Vi sender ikke
+ * længere med den adresse, men mails sendt før 19/11 har den, så svar på dem
+ * finder stadig tråden. Kun a-z og 0-9, fordi mailklienter kan lave store
+ * bogstaver om til små.
  */
 export const REPLY_TOKEN_PATTERN = /^[a-z0-9]{12}$/;
 

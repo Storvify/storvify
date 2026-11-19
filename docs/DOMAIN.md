@@ -278,6 +278,25 @@ når der skal laves lyd.
 - Gaveaktivering går altid igennem. Over grænsen får brugeren en frist (fx 30
   dage).
 
+## Adgang til en bog
+
+Bygget 19. nov. 2026 (#81). Rollen står i `book_access.role` og kommer med på
+bogen i api'en (`Book.role`).
+
+- **creator:** den, der fortæller og laver bogen. Kun skaberen kan ændre bogen,
+  starte AI-kald og se råmaterialet (svar, fakta, disposition, stemme).
+  `BooksService.getAsCreator()` giver 403 til alle andre.
+- **recipient:** køberen af gaven og familien. Kan kun læse og lytte (bogen,
+  kapitlerne og lyden). Ser først bogen, når den er færdig (trinnet `ready`);
+  før det findes den ikke for dem (404), heller ikke i biblioteket.
+- Køberen af et gavekort får `recipient` automatisk, når modtageren laver sin
+  bog med gaven. Modtageren kan fjerne adgangen igen.
+- Skaberen inviterer familien fra `/family` (`book_invites`): en **mail** sendes
+  via Brevo og kan bruges én gang; et **delelink** sender skaberen selv videre,
+  og det virker for alle, til skaberen lukker det. Begge fører til
+  `/invite/{token}`, hvor man logger ind og får `recipient`. At lukke et link
+  fjerner ikke adgang, der allerede er givet; det gør "Fjern" på personen.
+
 ## Sletning af en bog
 
 - Kun skaberen kan slette en bog, fra ⋯-menuen på bogkortet og efter en

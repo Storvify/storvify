@@ -5,6 +5,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { SplashScreen } from '../components/ui/splash-screen';
 import { useI18n } from '../i18n/i18n';
 import { getPendingGift } from '../lib/pending-gift';
+import { getPendingInvite } from '../lib/pending-invite';
 import { useSession } from '../lib/use-session';
 
 // Navn og fødselsdag er påkrævet. Indtil de er udfyldt, kommer brugeren kun til
@@ -46,6 +47,9 @@ function ProfileGate({ session }: { session: Session }) {
   // En ny bruger, der kom fra et gavebevis, skal tilbage og indløse det.
   const pendingGift = getPendingGift();
   if (pendingGift) return <Navigate to={`/gift/${pendingGift}`} replace />;
+  // Og en, der kom fra en invitation til en bog, skal tilbage og sige ja.
+  const pendingInvite = getPendingInvite();
+  if (pendingInvite) return <Navigate to={`/invite/${pendingInvite}`} replace />;
   // Siderne uden layout (bogens flow) får sessionen som siderne i AppLayout.
   return <Outlet context={session} />;
 }

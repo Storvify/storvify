@@ -409,7 +409,7 @@ export function Library() {
                     </span>
                   </Link>
                   <CornerBadge book={book} inline />
-                  <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} inline />
+                  <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
                 </div>
               );
             })}
@@ -446,7 +446,7 @@ export function Library() {
                 </div>
               </Link>
               <CornerBadge book={book} />
-              <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} />
+              <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
               </div>
             );
           })}

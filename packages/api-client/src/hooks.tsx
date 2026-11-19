@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  BookAccess,
+  InviteByEmail,
   CreateGift,
   UpdateGiftDelivery,
   GiftGreeting,
@@ -916,5 +918,43 @@ export function useChapterTrack(id: string, chapterId: string | null) {
     enabled: chapterId !== null,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
+  });
+}
+
+// Hvem der kan læse og lytte til bogen, for skaberen på /family.
+export function useBookAccess(bookId: string | null) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.access.book(bookId ?? ''),
+    queryFn: () => api.access.overview(bookId!),
+    enabled: bookId !== null,
+  });
+}
+
+// Alle ændringer svarer med den nye oversigt, som lægges direkte i cachen.
+export function useChangeBookAccess(bookId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = (access: BookAccess) => queryClient.setQueryData(queryKeys.access.book(bookId), access);
+  return {
+    inviteByEmail: useMutation({ mutationFn: (input: InviteByEmail) => api.access.inviteByEmail(bookId, input), onSuccess }),
+    createLink: useMutation({ mutationFn: () => api.access.createLink(bookId), onSuccess }),
+    revoke: useMutation({ mutationFn: (inviteId: string) => api.access.revoke(bookId, inviteId), onSuccess }),
+    remove: useMutation({ mutationFn: (userId: string) => api.access.remove(bookId, userId), onSuccess }),
+  };
+}
+
+// Invitationen bag et link. 404 og 410 prøves ikke igen.
+export function useInvite(token: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.access.invite(token), queryFn: () => api.access.preview(token), retry: false });
+}
+
+export function useAcceptInvite(token: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.access.accept(token),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.all }),
   });
 }
