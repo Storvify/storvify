@@ -133,8 +133,9 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    Bygget: `sendBookMail` i `apps/worker/src/mail/book-mail.ts`, teksterne i
    `apps/worker/src/mail/i18n`. Kun skiftet til `written` sender, så et job,
    der kører igen, ikke giver to mails. En fejl
-   logges og stopper ikke bogen. Når svar fra admin bygges i api'en, flyttes
-   `sendMail` (`apps/worker/src/mail/mail.ts`), så begge bruger den samme.
+   logges og stopper ikke bogen. Api'en (svar fra admin, invitationer) og
+   workeren sender med den samme `sendBrevoMail` i `@storvify/shared`;
+   `sendMail` i workeren og `BrevoService` i api'en logger kun fejlen.
 6. ✅ **Fase 5b-d og 6:** faktatjek, kvalitetsdom, rettelser og
    helhedslæsning, som beskrevet nedenfor. Bygget, men ikke kørt mod den
    rigtige API endnu.

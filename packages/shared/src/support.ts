@@ -6,7 +6,14 @@ import { LocaleSchema, type Locale } from './locale';
  * kan vise dem på hver sin side (#54).
  */
 
-export const FeedbackTopicSchema = z.enum(['conversations', 'questions', 'book', 'audiobook', 'app', 'other']);
+export const FeedbackTopicSchema = z.enum([
+  'conversations',
+  'questions',
+  'book',
+  'audiobook',
+  'app',
+  'other',
+]);
 export type FeedbackTopic = z.infer<typeof FeedbackTopicSchema>;
 
 // Mindst ét emne og en tekst er påkrævet. Karakteren (fem ansigter) er fjernet
@@ -18,7 +25,14 @@ export const CreateFeedbackSchema = z.object({
 });
 export type CreateFeedback = z.infer<typeof CreateFeedbackSchema>;
 
-export const ContactTopicSchema = z.enum(['book', 'audiobook', 'gift', 'payment', 'login', 'other']);
+export const ContactTopicSchema = z.enum([
+  'book',
+  'audiobook',
+  'gift',
+  'payment',
+  'login',
+  'other',
+]);
 export type ContactTopic = z.infer<typeof ContactTopicSchema>;
 
 /** Navn og email kan rettes i formularen. Vi svarer på den email, der står her. */
@@ -74,7 +88,10 @@ export const ContactStatusSchema = z.enum(['new', 'read', 'handled', 'closed']);
 export type ContactStatus = z.infer<typeof ContactStatusSchema>;
 
 /** Ulæste til badgen i admin-menuen. */
-export const SupportUnreadSchema = z.object({ feedback: z.number().int(), contact: z.number().int() });
+export const SupportUnreadSchema = z.object({
+  feedback: z.number().int(),
+  contact: z.number().int(),
+});
 export type SupportUnread = z.infer<typeof SupportUnreadSchema>;
 
 /** Antal rækker pr. side i admin. */
@@ -147,8 +164,15 @@ export const SUPPORT_ATTACHMENT_BUCKET = 'support-attachments';
 export const SUPPORT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const SUPPORT_ATTACHMENTS_PER_MESSAGE = 3;
 /** Højst så mange uploads pr. kunde i timen, så bucket'en ikke kan fyldes. */
-export const SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR = SUPPORT_ATTACHMENTS_PER_MESSAGE * SUPPORT_RATE_LIMIT_PER_HOUR;
-export const SupportAttachmentMimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf']);
+export const SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR =
+  SUPPORT_ATTACHMENTS_PER_MESSAGE * SUPPORT_RATE_LIMIT_PER_HOUR;
+export const SupportAttachmentMimeSchema = z.enum([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'application/pdf',
+]);
 export type SupportAttachmentMime = z.infer<typeof SupportAttachmentMimeSchema>;
 
 export const SupportAttachmentSchema = z.object({
@@ -181,7 +205,9 @@ export const SupportMessageSchema = z.object({
 });
 export type SupportMessage = z.infer<typeof SupportMessageSchema>;
 
-export const AdminThreadDetailSchema = AdminThreadSchema.extend({ messages: z.array(SupportMessageSchema) });
+export const AdminThreadDetailSchema = AdminThreadSchema.extend({
+  messages: z.array(SupportMessageSchema),
+});
 export type AdminThreadDetail = z.infer<typeof AdminThreadDetailSchema>;
 
 /** Tråden for en feedback, hvis vi har svaret på den. */
@@ -207,7 +233,11 @@ const replySubjects: Record<Locale, { contact: string; feedback: string }> = {
   en: { contact: 'Your enquiry #{number}', feedback: 'Your feedback to Storvify' },
 };
 
-export function supportReplySubject(locale: Locale, kind: 'contact' | 'feedback', number?: number): string {
+export function supportReplySubject(
+  locale: Locale,
+  kind: 'contact' | 'feedback',
+  number?: number,
+): string {
   return replySubjects[locale][kind].replace('{number}', String(number ?? ''));
 }
 
@@ -280,13 +310,18 @@ export type CustomerCase = z.infer<typeof CustomerCaseSchema>;
 export const CustomerCaseMessageSchema = z.object({
   id: z.uuid(),
   direction: SupportMessageDirectionSchema,
+  // Fornavnet på den medarbejder, der skrev vores svar. Aldrig mailen. Default,
+  // så en ny app kan læse svar fra en api, der endnu ikke sender feltet.
+  staffName: z.string().nullable().default(null),
   text: z.string(),
   createdAt: z.iso.datetime(),
   attachments: z.array(SupportAttachmentSchema),
 });
 export type CustomerCaseMessage = z.infer<typeof CustomerCaseMessageSchema>;
 
-export const CustomerCaseDetailSchema = CustomerCaseSchema.extend({ messages: z.array(CustomerCaseMessageSchema) });
+export const CustomerCaseDetailSchema = CustomerCaseSchema.extend({
+  messages: z.array(CustomerCaseMessageSchema),
+});
 export type CustomerCaseDetail = z.infer<typeof CustomerCaseDetailSchema>;
 
 /** En ny sag fra "Skriv til os". Samme felter som den gamle POST /contact. */

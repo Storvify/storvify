@@ -31,3 +31,4 @@ export * from './support';
 export * from './session';
 export * from './book-audio';
 export * from './access';
+export * from './mail';
