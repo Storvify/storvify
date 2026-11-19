@@ -54,7 +54,9 @@ function giftSteps(gift: Gift, email: string | undefined, method: string | null,
     text: gift.openedAt ? moment(gift.openedAt) : undefined,
     done: gift.openedAt !== null,
   });
-  if (gift.status === 'expired') {
+  if (gift.status === 'cancelled') {
+    steps.push({ title: t('orders.step.cancelled'), text: t('gifts.row.cancelled'), done: true });
+  } else if (gift.status === 'expired') {
     steps.push({ title: t('orders.step.expired'), text: formatDay(gift.expiresOn, locale), done: true });
   } else {
     steps.push({

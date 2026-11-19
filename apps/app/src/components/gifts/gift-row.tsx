@@ -10,6 +10,7 @@ export const GIFT_BADGE: Record<Gift['status'], string> = {
   sent: 'bg-secondary text-secondary-content',
   redeemed: 'border border-base-300',
   expired: 'border border-base-300 sv-muted',
+  cancelled: 'border border-base-300 sv-muted',
 };
 
 /** Hvor gaven står, i én linje: sendes, sendt, klar til print, indløst eller udløbet. */
@@ -27,6 +28,8 @@ export function giftStatusLine(gift: Gift, locale: string, t: ReturnType<typeof 
       return t('gifts.row.redeemed', { date: formatMoment(gift.redeemedAt ?? gift.paidAt, locale) });
     case 'expired':
       return t('gifts.row.expired', { date: formatDay(gift.expiresOn, locale) });
+    case 'cancelled':
+      return t('gifts.row.cancelled');
   }
 }
 

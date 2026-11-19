@@ -1,0 +1,97 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  AdminActionFilterSchema,
+  AdminCustomerFilterSchema,
+  AdminGiftCardFilterSchema,
+  CancelGiftSchema,
+  IssueGiftSchema,
+  ResendGiftSchema,
+  type AdminActionFilter,
+  type AdminActionList,
+  type AdminCustomerDetail,
+  type AdminCustomerFilter,
+  type AdminCustomerList,
+  type AdminGiftCardDetail,
+  type AdminGiftCardFilter,
+  type AdminGiftCardList,
+  type CancelGift,
+  type IssueGift,
+  type ResendGift,
+} from '@storvify/shared';
+import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { CustomersService } from './customers.service';
+
+// Kunder, gavekort og loggen i admin (#86). Kun for os (StaffGuard); begge
+// roller må både se og ændre.
+@Controller('admin')
+@UseGuards(AuthGuard, StaffGuard)
+export class CustomersController {
+  constructor(private readonly customers: CustomersService) {}
+
+  @Get('customers')
+  list(
+    @Query(new ZodValidationPipe(AdminCustomerFilterSchema)) filter: AdminCustomerFilter,
+  ): Promise<AdminCustomerList> {
+    return this.customers.list(filter);
+  }
+
+  @Get('customers/:id')
+  detail(@Param('id', ParseUUIDPipe) id: string): Promise<AdminCustomerDetail> {
+    return this.customers.detail(id);
+  }
+
+  @Get('gift-cards')
+  giftCards(
+    @Query(new ZodValidationPipe(AdminGiftCardFilterSchema)) filter: AdminGiftCardFilter,
+  ): Promise<AdminGiftCardList> {
+    return this.customers.giftCards(filter);
+  }
+
+  @Get('gift-cards/:id')
+  giftCard(@Param('id', ParseUUIDPipe) id: string): Promise<AdminGiftCardDetail> {
+    return this.customers.giftCard(id);
+  }
+
+  @Post('gift-cards')
+  issue(
+    @UserId() staffId: string,
+    @Body(new ZodValidationPipe(IssueGiftSchema)) input: IssueGift,
+  ): Promise<AdminGiftCardDetail> {
+    return this.customers.issue(staffId, input);
+  }
+
+  @Post('gift-cards/:id/resend')
+  resend(
+    @UserId() staffId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ResendGiftSchema)) input: ResendGift,
+  ): Promise<AdminGiftCardDetail> {
+    return this.customers.resend(staffId, id, input);
+  }
+
+  @Post('gift-cards/:id/cancel')
+  cancel(
+    @UserId() staffId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(CancelGiftSchema)) input: CancelGift,
+  ): Promise<AdminGiftCardDetail> {
+    return this.customers.cancel(staffId, id, input);
+  }
+
+  @Get('actions')
+  actions(
+    @Query(new ZodValidationPipe(AdminActionFilterSchema)) filter: AdminActionFilter,
+  ): Promise<AdminActionList> {
+    return this.customers.actions(filter.offset);
+  }
+}

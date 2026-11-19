@@ -1,4 +1,20 @@
 import {
+  AdminActionListSchema,
+  AdminCustomerDetailSchema,
+  AdminCustomerListSchema,
+  AdminGiftCardDetailSchema,
+  AdminGiftCardListSchema,
+  type AdminActionFilter,
+  type AdminActionList,
+  type AdminCustomerDetail,
+  type AdminCustomerFilter,
+  type AdminCustomerList,
+  type AdminGiftCardDetail,
+  type AdminGiftCardFilter,
+  type AdminGiftCardList,
+  type CancelGift,
+  type IssueGift,
+  type ResendGift,
   type UpdateAnalyticsConsent,
   AdminMetricsSchema,
   type AdminMetrics,
@@ -445,6 +461,25 @@ export function createApiClient(options: ApiClientOptions) {
         usage: (): Promise<TranslationUsage> =>
           request(TranslationUsageSchema, '/admin/questions/usage'),
       },
+      // Kunder, gavekort og loggen (#86).
+      customers: {
+        list: (filter: Partial<AdminCustomerFilter>): Promise<AdminCustomerList> =>
+          request(AdminCustomerListSchema, `/admin/customers${query(filter)}`),
+        get: (id: string): Promise<AdminCustomerDetail> => request(AdminCustomerDetailSchema, `/admin/customers/${id}`),
+      },
+      giftCards: {
+        list: (filter: Partial<AdminGiftCardFilter>): Promise<AdminGiftCardList> =>
+          request(AdminGiftCardListSchema, `/admin/gift-cards${query(filter)}`),
+        get: (id: string): Promise<AdminGiftCardDetail> => request(AdminGiftCardDetailSchema, `/admin/gift-cards/${id}`),
+        issue: (input: IssueGift): Promise<AdminGiftCardDetail> =>
+          request(AdminGiftCardDetailSchema, '/admin/gift-cards', { method: 'POST', body: JSON.stringify(input) }),
+        resend: (id: string, input: ResendGift): Promise<AdminGiftCardDetail> =>
+          request(AdminGiftCardDetailSchema, `/admin/gift-cards/${id}/resend`, { method: 'POST', body: JSON.stringify(input) }),
+        cancel: (id: string, input: CancelGift): Promise<AdminGiftCardDetail> =>
+          request(AdminGiftCardDetailSchema, `/admin/gift-cards/${id}/cancel`, { method: 'POST', body: JSON.stringify(input) }),
+      },
+      actions: (filter: Partial<AdminActionFilter>): Promise<AdminActionList> =>
+        request(AdminActionListSchema, `/admin/actions${query(filter)}`),
       support: {
         unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),
         feedback: (filter: Partial<AdminFeedbackFilter>): Promise<AdminFeedbackList> =>

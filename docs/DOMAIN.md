@@ -375,8 +375,22 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
 - **Modtageren laver sin egen bog:** den indløste gave gør modtagerens næste
   nye bog betalt (`gift_cards.book_id`), og modtageren er dens skaber. Bogen
   er klar, så snart stemmen er valgt på smagsprøven, uden betaling.
-- **Ikke bygget:** PDF på mail, NFC-kort, og at køberen eller familien får
-  adgang til modtagerens bog (role recipient i `book_access`).
+- **Udstedt fra admin** (bygget 19. nov. 2026, #86): vi kan give et gavekort
+  væk uden betaling (kompensation, konkurrence, presse, test eller andet, med
+  en note). Det har ingen Stripe-session og intet beløb, men en grund
+  (`gift_cards.issue_reason`) og hvem af os der udstedte det (`issued_by`).
+  `paid_at` er udstedelsen, så kode, gyldighed, mail og indløsning er som et
+  købt. Det sendes ved workerens næste runde, tæller ikke som omsætning eller
+  betalende kunde og står ikke i nogens Ordrer og gaver. Begge staff-roller
+  (`admin` og `developer`) må udstede; der er intet loft, men hver handling
+  står i loggen (`admin_actions`).
+- **Gensend fra admin:** sætter `sent_at` til null og tidspunktet til nu,
+  evt. med en rettet modtagermail; en print-gave bliver til en mail-gave.
+- **Annulleret** (`cancelled_at`), kun fra admin og kun før indløsning: sendes
+  ikke, kan ikke indløses (410), og køberen kan ikke ændre den mere (409).
+  Status `cancelled` (Annulleret) i appen og admin. Kan ikke fortrydes.
+- **Refusion:** ikke bygget. Venter på refusionspolitikken (#86).
+- **Ikke bygget:** PDF på mail og NFC-kort.
 
 ## Ordrer og gaver
 

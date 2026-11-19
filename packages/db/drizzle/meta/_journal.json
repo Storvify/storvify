@@ -288,6 +288,13 @@
       "when": 1795094076653,
       "tag": "0040_analytics_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795127141281,
+      "tag": "0041_admin_gift_cards",
+      "breakpoints": true
     }
   ]
 }

@@ -148,7 +148,7 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
         </button>
       </div>
       <p className="sv-muted -mt-5 text-15 md:-mt-6">{t('gifts.print.hint')}</p>
-      {gift.status !== 'redeemed' && gift.status !== 'expired' && (
+      {(gift.status === 'scheduled' || gift.status === 'sent') && (
         <p className="flex max-w-[640px] gap-3 rounded-[18px] bg-base-200 px-5 py-4 text-left text-base">
           <InfoIcon className="mt-0.5 size-5 shrink-0" />
           <span>

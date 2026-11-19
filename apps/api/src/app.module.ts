@@ -8,6 +8,7 @@ import { AssetsModule } from './assets/assets.module';
 import { BookAudioModule } from './book-audio/book-audio.module';
 import { BooksModule } from './books/books.module';
 import { ChaptersModule } from './chapters/chapters.module';
+import { CustomersModule } from './customers/customers.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { FactsModule } from './facts/facts.module';
@@ -32,6 +33,7 @@ import { VoiceModule } from './voice/voice.module';
     }),
     AccessModule,
     AssetsModule,
+    CustomersModule,
     DbModule,
     HealthModule,
     BooksModule,

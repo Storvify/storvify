@@ -3,11 +3,11 @@ import type { SupportUnread } from '@storvify/shared';
 import type { ComponentType, SVGProps } from 'react';
 import { NavLink } from 'react-router';
 import { useI18n } from '../i18n/i18n';
-import { FeedbackIcon, InboxIcon, OverviewIcon, QuestionsIcon } from './icons';
+import { CustomersIcon, FeedbackIcon, GiftIcon, HistoryIcon, InboxIcon, OverviewIcon, QuestionsIcon } from './icons';
 
 type NavItem = {
   to: string;
-  label: 'nav.overview' | 'nav.questions' | 'nav.feedback' | 'nav.contact';
+  label: 'nav.overview' | 'nav.questions' | 'nav.feedback' | 'nav.contact' | 'nav.customers' | 'nav.giftCards' | 'nav.log';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
   // Hvilken ulæst-tæller der vises ved punktet.
@@ -20,6 +20,9 @@ const navItems: NavItem[] = [
   { to: '/questions', label: 'nav.questions', icon: QuestionsIcon },
   { to: '/contact-requests', label: 'nav.contact', icon: InboxIcon, unread: 'contact' },
   { to: '/feedback', label: 'nav.feedback', icon: FeedbackIcon, unread: 'feedback' },
+  { to: '/customers', label: 'nav.customers', icon: CustomersIcon },
+  { to: '/gift-cards', label: 'nav.giftCards', icon: GiftIcon },
+  { to: '/log', label: 'nav.log', icon: HistoryIcon },
 ];
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {

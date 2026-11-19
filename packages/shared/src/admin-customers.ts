@@ -1,0 +1,267 @@
+import { z } from 'zod';
+import { BookStatusSchema } from './status';
+import { GIFT_MESSAGE_MAX, GiftDeliverySchema, GiftStatusSchema, GiftTimeSchema } from './gift';
+import { LocaleSchema } from './locale';
+import { GIFT_EXTRA_PAGES } from './pricing';
+import { AdminThreadSchema } from './support';
+
+// Kunder og gavekort i admin (#86). Kun for os: api'en kræver en StaffRole.
+// Admin viser aldrig interviewsvar, transskriptioner eller bogtekst.
+
+/** Hvorfor vi har givet et gavekort væk uden betaling. */
+export const GiftIssueReasonSchema = z.enum(['compensation', 'contest', 'press', 'test', 'other']);
+export type GiftIssueReason = z.infer<typeof GiftIssueReasonSchema>;
+
+/** Det, vi ændrer for en kunde i admin, og som står i loggen (admin_actions). */
+export const AdminActionSchema = z.enum(['gift_issued', 'gift_resent', 'gift_cancelled']);
+export type AdminAction = z.infer<typeof AdminActionSchema>;
+
+/** Hvad en handling ramte. Køb (refusion) kommer senere. */
+export const AdminTargetSchema = z.enum(['gift_card']);
+export type AdminTarget = z.infer<typeof AdminTargetSchema>;
+
+const MoneySchema = z.object({ amount: z.number().int(), currency: z.string() });
+
+/** En konto, som den står ved en gave eller i loggen. */
+export const AdminPersonSchema = z.object({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+});
+export type AdminPerson = z.infer<typeof AdminPersonSchema>;
+
+// ---------------------------------------------------------------- Kunder
+
+/** Filtrene på kundelisten. */
+export const AdminCustomerKindSchema = z.enum(['paid', 'gave', 'redeemed', 'anonymous']);
+export type AdminCustomerKind = z.infer<typeof AdminCustomerKindSchema>;
+
+export const AdminCustomerFilterSchema = z.object({
+  // Navn, mail, ordrenummer (SV-1001) eller gavekode.
+  q: z.string().trim().max(200).optional(),
+  kind: AdminCustomerKindSchema.optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type AdminCustomerFilter = z.infer<typeof AdminCustomerFilterSchema>;
+
+export const AdminCustomerSchema = z.object({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  // Smagsprøve uden konto (anonym Supabase-bruger).
+  anonymous: z.boolean(),
+  createdAt: z.iso.datetime(),
+  lastSignInAt: z.iso.datetime().nullable(),
+  // Bøger, kunden selv har skabt (ikke slettede).
+  books: z.number().int(),
+  // Betalte køb: bøger og gavekort.
+  purchases: z.number().int(),
+  // Samlet beløb pr. valuta, i mindste enhed.
+  spent: z.array(MoneySchema),
+});
+export type AdminCustomer = z.infer<typeof AdminCustomerSchema>;
+
+export const AdminCustomerListSchema = z.object({
+  items: z.array(AdminCustomerSchema),
+  total: z.number().int(),
+});
+export type AdminCustomerList = z.infer<typeof AdminCustomerListSchema>;
+
+/** En bog på kundens side. Kun status og tal, aldrig indholdet. */
+export const AdminCustomerBookSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  template: z.string(),
+  status: BookStatusSchema,
+  // Betalt med et køb eller en gave; null, når bogen ikke er betalt.
+  paidBy: z.enum(['purchase', 'gift']).nullable(),
+  // Sidetallet med ekstra sider.
+  pages: z.number().int(),
+  extraPages: z.number().int(),
+  // AI-forbrug i USD.
+  aiCost: z.number(),
+  // Det seneste job, der fejlede.
+  failedJob: z
+    .object({ step: z.string(), error: z.string().nullable(), at: z.iso.datetime() })
+    .nullable(),
+  createdAt: z.iso.datetime(),
+  deletedAt: z.iso.datetime().nullable(),
+});
+export type AdminCustomerBook = z.infer<typeof AdminCustomerBookSchema>;
+
+/** Et betalt køb: en bog eller et gavekort. */
+export const AdminPurchaseSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(['book', 'gift']),
+  number: z.number().int(),
+  // Bogens titel eller gavens modtager.
+  title: z.string(),
+  paidAt: z.iso.datetime(),
+  amount: z.number().int().nullable(),
+  currency: z.string().nullable(),
+  paymentMethod: z.string().nullable(),
+  receiptUrl: z.string().nullable(),
+  // Søgning på betalingen i Stripe-dashboardet.
+  stripeUrl: z.string().nullable(),
+});
+export type AdminPurchase = z.infer<typeof AdminPurchaseSchema>;
+
+// ---------------------------------------------------------------- Gavekort
+
+export const AdminGiftSourceSchema = z.enum(['purchased', 'issued']);
+export type AdminGiftSource = z.infer<typeof AdminGiftSourceSchema>;
+
+export const AdminGiftCardSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  number: z.number().int(),
+  source: AdminGiftSourceSchema,
+  status: GiftStatusSchema,
+  recipientName: z.string(),
+  recipientEmail: z.string().nullable(),
+  fromName: z.string(),
+  message: z.string().nullable(),
+  delivery: GiftDeliverySchema,
+  locale: LocaleSchema,
+  extraPages: z.number().int(),
+  deliverOn: z.iso.date(),
+  deliverTime: GiftTimeSchema,
+  purchaser: AdminPersonSchema.nullable(),
+  redeemedBy: AdminPersonSchema.nullable(),
+  issueReason: GiftIssueReasonSchema.nullable(),
+  amount: z.number().int().nullable(),
+  currency: z.string().nullable(),
+  // Betalt, eller udstedt for et udstedt gavekort.
+  paidAt: z.iso.datetime(),
+  sentAt: z.iso.datetime().nullable(),
+  openedAt: z.iso.datetime().nullable(),
+  redeemedAt: z.iso.datetime().nullable(),
+  cancelledAt: z.iso.datetime().nullable(),
+  expiresOn: z.iso.date(),
+});
+export type AdminGiftCard = z.infer<typeof AdminGiftCardSchema>;
+
+export const AdminGiftCardFilterSchema = z.object({
+  // Kode, modtagerens navn eller mail.
+  q: z.string().trim().max(200).optional(),
+  status: GiftStatusSchema.optional(),
+  source: AdminGiftSourceSchema.optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type AdminGiftCardFilter = z.infer<typeof AdminGiftCardFilterSchema>;
+
+export const AdminGiftCardListSchema = z.object({
+  items: z.array(AdminGiftCardSchema),
+  total: z.number().int(),
+});
+export type AdminGiftCardList = z.infer<typeof AdminGiftCardListSchema>;
+
+// ---------------------------------------------------------------- Loggen
+
+export const AdminActionEntrySchema = z.object({
+  id: z.uuid(),
+  action: AdminActionSchema,
+  targetType: AdminTargetSchema,
+  targetId: z.uuid(),
+  reason: GiftIssueReasonSchema.nullable(),
+  note: z.string().nullable(),
+  // Navn eller mail på den af os, der gjorde det. Null, hvis brugeren er slettet.
+  staff: z.string().nullable(),
+  customer: AdminPersonSchema.nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;
+
+export const AdminActionListSchema = z.object({
+  items: z.array(AdminActionEntrySchema),
+  total: z.number().int(),
+});
+export type AdminActionList = z.infer<typeof AdminActionListSchema>;
+
+export const AdminActionFilterSchema = z.object({
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type AdminActionFilter = z.infer<typeof AdminActionFilterSchema>;
+
+export const AdminGiftCardDetailSchema = AdminGiftCardSchema.extend({
+  actions: z.array(AdminActionEntrySchema),
+});
+export type AdminGiftCardDetail = z.infer<typeof AdminGiftCardDetailSchema>;
+
+/** Kundens side: alt, kunden har hos os, uden det, de har fortalt. */
+export const AdminCustomerDetailSchema = z.object({
+  customer: AdminCustomerSchema.extend({
+    locale: LocaleSchema,
+    // Login-metoderne fra Supabase, fx "email", "google", "apple".
+    providers: z.array(z.string()),
+  }),
+  consents: z.object({
+    // Samtykke 1 gives sammen med vilkårene på /welcome.
+    story: z.iso.datetime().nullable(),
+    voice: z
+      .object({ at: z.iso.datetime(), version: z.string(), hasSample: z.boolean() })
+      .nullable(),
+    analytics: z.object({ at: z.iso.datetime(), version: z.string().nullable() }).nullable(),
+  }),
+  books: z.array(AdminCustomerBookSchema),
+  purchases: z.array(AdminPurchaseSchema),
+  gifts: z.object({
+    given: z.array(AdminGiftCardSchema),
+    redeemed: z.array(AdminGiftCardSchema),
+  }),
+  threads: z.array(AdminThreadSchema),
+  actions: z.array(AdminActionEntrySchema),
+});
+export type AdminCustomerDetail = z.infer<typeof AdminCustomerDetailSchema>;
+
+// ---------------------------------------------------------------- Handlinger
+
+const NoteSchema = z.string().trim().max(500);
+
+/** Udsted et gavekort uden betaling. Samme kode, gyldighed, mail og indløsning som et købt. */
+export const IssueGiftSchema = z
+  .object({
+    // Kunden, gaven gives til, så den står på kundens side.
+    customerId: z.uuid().nullable(),
+    recipientName: z.string().trim().min(1).max(80),
+    recipientEmail: z.email().trim().toLowerCase().nullable(),
+    fromName: z.string().trim().min(1).max(80).default('Storvify'),
+    message: z.string().trim().max(GIFT_MESSAGE_MAX).nullable(),
+    delivery: GiftDeliverySchema,
+    // Sproget, mailen og gavekortet skrives på.
+    locale: LocaleSchema,
+    extraPages: z
+      .number()
+      .int()
+      .refine((pages) => (GIFT_EXTRA_PAGES as readonly number[]).includes(pages))
+      .default(0),
+    reason: GiftIssueReasonSchema,
+    note: NoteSchema.nullable(),
+  })
+  .superRefine((gift, ctx) => {
+    if (gift.delivery === 'email' && !gift.recipientEmail) {
+      ctx.addIssue({ code: 'custom', path: ['recipientEmail'], message: 'Mangler mail' });
+    }
+    if (gift.reason === 'other' && !gift.note) {
+      ctx.addIssue({ code: 'custom', path: ['note'], message: 'Mangler note' });
+    }
+  });
+export type IssueGift = z.infer<typeof IssueGiftSchema>;
+
+/** Send gavekortet på mail igen, evt. til en rettet mail. */
+export const ResendGiftSchema = z.object({
+  recipientEmail: z.email().trim().toLowerCase(),
+  note: NoteSchema.min(1),
+});
+export type ResendGift = z.infer<typeof ResendGiftSchema>;
+
+/** Annullér et gavekort, der ikke er indløst. */
+export const CancelGiftSchema = z.object({ note: NoteSchema.min(1) });
+export type CancelGift = z.infer<typeof CancelGiftSchema>;
+
+/** Søgning i Stripe-dashboardet på en Checkout-session (test eller live). */
+export function stripeDashboardUrl(sessionId: string | null): string | null {
+  if (!sessionId) return null;
+  const test = sessionId.startsWith('cs_test_') ? '/test' : '';
+  return `https://dashboard.stripe.com${test}/search?query=${encodeURIComponent(sessionId)}`;
+}

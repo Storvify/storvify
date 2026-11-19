@@ -1,0 +1,170 @@
+import { PGlite } from '@electric-sql/pglite';
+import * as schema from '@storvify/db';
+import { adminActions, giftCards, orders, profiles, books, type Db } from '@storvify/db';
+import type { IssueGift } from '@storvify/shared';
+import { drizzle } from 'drizzle-orm/pglite';
+import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
+import { ConflictException, GoneException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GiftsService } from '../gifts/gifts.service';
+import { MetricsService } from '../metrics/metrics.service';
+import { OrdersService } from '../orders/orders.service';
+import type { SampleService } from '../sample/sample.service';
+import { SupportThreadsService } from '../support/support-threads.service';
+import { CustomersService } from './customers.service';
+
+// Kunder og gavekort i admin (#86) mod en rigtig Postgres i processen.
+vi.mock('varlock/env', () => ({ ENV: { STRIPE_SECRET_KEY: 'rk_test' } }));
+
+const STAFF = '00000000-0000-4000-8000-000000000001';
+const BUYER = '00000000-0000-4000-8000-000000000002';
+const RECIPIENT = '00000000-0000-4000-8000-000000000003';
+
+let db: Db;
+let customers: CustomersService;
+let gifts: GiftsService;
+
+beforeEach(async () => {
+  const client = new PGlite();
+  await client.exec(`
+    create schema auth;
+    create table auth.users (
+      id uuid primary key, email text, last_sign_in_at timestamptz,
+      is_anonymous boolean not null default false, raw_app_meta_data jsonb
+    );
+    create role authenticated;
+    create role anon;
+    create role service_role;
+    create function auth.uid() returns uuid language sql as 'select null::uuid';
+    insert into auth.users (id, email) values
+      ('${STAFF}', 'staff@storvify.com'), ('${BUYER}', 'sofie@example.com'), ('${RECIPIENT}', 'mor@example.com');
+  `);
+  const statements = await generateMigration(
+    generateDrizzleJson({}),
+    generateDrizzleJson(schema as Record<string, unknown>, undefined, undefined, 'snake_case'),
+  );
+  for (const statement of statements) await client.exec(statement);
+  db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
+  await db.insert(profiles).values([
+    { id: STAFF, name: 'Tobias' },
+    { id: BUYER, name: 'Sofie Hansen' },
+    { id: RECIPIENT, name: 'Mor' },
+  ]);
+  customers = new CustomersService(db, new SupportThreadsService(db, {} as never));
+  gifts = new GiftsService(
+    db,
+    { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService,
+    { add: vi.fn().mockResolvedValue(undefined) } as never,
+  );
+});
+
+const issue = (input: Partial<IssueGift> = {}) =>
+  customers.issue(STAFF, {
+    customerId: RECIPIENT,
+    recipientName: 'Mor',
+    recipientEmail: 'mor@example.com',
+    fromName: 'Storvify',
+    message: null,
+    delivery: 'email',
+    locale: 'da',
+    extraPages: 0,
+    reason: 'compensation',
+    note: 'Bogen sad fast i to dage',
+    ...input,
+  });
+
+describe('gavekort fra admin', () => {
+  it('et udstedt gavekort kan indløses som et købt, og udstedelsen står i loggen', async () => {
+    const gift = await issue();
+    expect(gift).toMatchObject({ source: 'issued', status: 'scheduled', amount: null });
+
+    expect((await gifts.redeem(RECIPIENT, gift.code)).redeemed).toBe('byYou');
+
+    const [action] = await db.select().from(adminActions);
+    expect(action).toMatchObject({
+      staffId: STAFF,
+      customerId: RECIPIENT,
+      action: 'gift_issued',
+      targetId: gift.id,
+      reason: 'compensation',
+    });
+  });
+
+  it('et udstedt gavekort tæller ikke som et køb eller en betalende kunde', async () => {
+    await issue({ customerId: null });
+    // Ugegrafen bruger db.execute, som PGlite svarer anderledes på; den er ikke det, der testes.
+    vi.spyOn(MetricsService.prototype as never, 'weeklySignups').mockResolvedValue([] as never);
+    const metrics = await new MetricsService(db).overview();
+    expect(metrics.paying.total).toBe(0);
+    expect((await new OrdersService(db).list(STAFF)).orders).toEqual([]);
+  });
+
+  it('et annulleret gavekort kan ikke indløses', async () => {
+    const gift = await issue();
+    await customers.cancel(STAFF, gift.id, { note: 'Fejl i modtagerens navn' });
+
+    await expect(gifts.redeem(RECIPIENT, gift.code)).rejects.toThrow(GoneException);
+    expect((await gifts.publicPreview('127.0.0.1', gift.code)).state).toBe('cancelled');
+    expect((await customers.giftCard(gift.id)).actions.map((a) => a.action)).toEqual([
+      'gift_cancelled',
+      'gift_issued',
+    ]);
+  });
+
+  it('et indløst gavekort kan hverken gensendes eller annulleres', async () => {
+    const gift = await issue();
+    await gifts.redeem(RECIPIENT, gift.code);
+    await expect(customers.cancel(STAFF, gift.id, { note: 'x' })).rejects.toThrow(
+      ConflictException,
+    );
+    await expect(
+      customers.resend(STAFF, gift.id, { recipientEmail: 'ny@example.com', note: 'x' }),
+    ).rejects.toThrow(ConflictException);
+  });
+});
+
+describe('kunder i admin', () => {
+  it('en kunde findes på navn, mail, ordrenummer og gavekode', async () => {
+    const [book] = await db
+      .insert(books)
+      .values({ creatorId: BUYER, title: 'Mors bog', template: 'one-chapter', language: 'da' })
+      .returning();
+    const [order] = await db
+      .insert(orders)
+      .values({
+        bookId: book!.id,
+        userId: BUYER,
+        stripeSessionId: 'cs_1',
+        paidAt: new Date(),
+        amount: 49900,
+        currency: 'dkk',
+      })
+      .returning();
+    await db.insert(giftCards).values({
+      code: 'ABCDEFGH2345',
+      purchaserId: BUYER,
+      stripeSessionId: 'cs_2',
+      paidAt: new Date(),
+      recipientName: 'Far',
+      fromName: 'Sofie',
+      locale: 'da',
+      deliverOn: '2026-12-24',
+      delivery: 'print',
+    });
+
+    const found = async (q: string) =>
+      (await customers.list({ q, offset: 0 })).items.map((c) => c.id);
+    expect(await found('sofie han')).toEqual([BUYER]);
+    expect(await found('SOFIE@example')).toEqual([BUYER]);
+    expect(await found(`SV-${order!.number}`)).toEqual([BUYER]);
+    expect(await found('abcd-efgh-2345')).toEqual([BUYER]);
+
+    const [buyer] = (await customers.list({ kind: 'paid', offset: 0 })).items;
+    expect(buyer).toMatchObject({
+      id: BUYER,
+      books: 1,
+      purchases: 2,
+      spent: [{ amount: 49900, currency: 'dkk' }],
+    });
+  });
+});

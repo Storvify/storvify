@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { giftCards, orders, profiles, type Db } from '@storvify/db';
 import { ADMIN_METRICS_WEEKS, type AdminMetrics } from '@storvify/shared';
-import { isNotNull, sql } from 'drizzle-orm';
+import { and, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 
 // Perioderne på overblikket: seneste 30 dage og de 30 dage før.
@@ -53,7 +53,8 @@ export class MetricsService {
   }
 
   // Betalende kunder: betalte bøger og gavekort. Et gavekort købt uden konto
-  // (eller fra en slettet konto) tæller som sin egen kunde.
+  // (eller fra en slettet konto) tæller som sin egen kunde. Et gavekort, vi
+  // har udstedt fra admin, er ikke betalt af nogen og tæller ikke.
   private payingCustomers() {
     const payments = this.db
       .select({ payer: sql<string>`${orders.userId}::text`.as('payer'), paidAt: orders.paidAt })
@@ -66,7 +67,7 @@ export class MetricsService {
             paidAt: giftCards.paidAt,
           })
           .from(giftCards)
-          .where(isNotNull(giftCards.paidAt)),
+          .where(and(isNotNull(giftCards.paidAt), isNull(giftCards.issueReason))),
       )
       .as('payments');
 

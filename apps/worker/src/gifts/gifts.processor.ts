@@ -55,6 +55,8 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
           isNotNull(giftCards.paidAt),
           isNull(giftCards.sentAt),
           isNull(giftCards.redeemedAt),
+          // Annulleret fra admin (#86).
+          isNull(giftCards.cancelledAt),
           eq(giftCards.delivery, 'email'),
           // Samme regel som giftSendsNow i shared, så appen viser det, workeren gør.
           or(
