@@ -178,7 +178,7 @@ export function Contact() {
               placeholder={t('contact.messagePlaceholder')}
               maxLength={5000}
               rows={7}
-              className={`${fieldClass} min-h-[200px] resize-y py-3.5 leading-relaxed`}
+              className={`${fieldClass} min-h-[200px] resize-none py-3.5 leading-relaxed`}
             />
           ))}
 

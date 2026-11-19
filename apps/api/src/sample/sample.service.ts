@@ -50,7 +50,7 @@ export class SampleService {
   // Smagsprøven findes, når kapitel 1 er skrevet (get tjekker det), og bliver
   // ved efter købet, mens resten skrives og læses.
   private async sampleBook(userId: string, bookId: string) {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     if (!['sample', 'writing', 'review', 'voicing', 'ready'].includes(book.progress.stage)) {
       throw new ConflictException('The book has no sample yet');
     }

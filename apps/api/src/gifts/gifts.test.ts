@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { books, giftCards, orders, profiles, type Db } from '@storvify/db';
+import { bookAccess, books, giftCards, orders, profiles, type Db } from '@storvify/db';
 import { giftToday } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
@@ -82,6 +82,21 @@ describe('gavebeviser', () => {
     await gifts.redeem(RECIPIENT, code);
     expect(await newBookPaid(RECIPIENT)).toBe(true);
     expect(await newBookPaid(RECIPIENT)).toBe(false);
+  });
+
+  it('køberen får adgang til bogen, modtageren laver med gaven, men ser den først, når den er færdig', async () => {
+    const code = await gift();
+    await gifts.redeem(RECIPIENT, code);
+    const book = await booksService.create(RECIPIENT, { templateId: 'one-chapter' });
+
+    const access = await db.select().from(bookAccess).where(eq(bookAccess.bookId, book.id));
+    expect(access.map((a) => [a.userId, a.role]).sort()).toEqual(
+      [
+        [BUYER, 'recipient'],
+        [RECIPIENT, 'creator'],
+      ].sort(),
+    );
+    expect(await booksService.list(BUYER)).toEqual([]);
   });
 
   it('gavens ekstra sider gør modtagerens bog længere', async () => {

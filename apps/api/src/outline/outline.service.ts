@@ -20,7 +20,7 @@ export class OutlineService {
   ) {}
 
   async get(userId: string, bookId: string): Promise<BookOutline> {
-    await this.books.get(userId, bookId);
+    await this.books.getAsCreator(userId, bookId);
     const [row] = await this.db
       .select({
         status: bookOutlines.status,
@@ -59,7 +59,7 @@ export class OutlineService {
   }
 
   async retry(userId: string, bookId: string): Promise<BookOutline> {
-    await this.books.get(userId, bookId);
+    await this.books.getAsCreator(userId, bookId);
     const [approved] = await this.db
       .select({ bookId: storyBibles.bookId })
       .from(storyBibles)

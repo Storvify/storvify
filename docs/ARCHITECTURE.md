@@ -12,6 +12,7 @@ senere. Node 22.
 | `apps/api` | NestJS REST API. Eneste indgang til forretningslogik | api.storvify.com |
 | `apps/worker` | NestJS worker (BullMQ). AI-skrivning og lyd som jobs | ingen |
 | `apps/admin` | React + Vite SPA til os selv: besøgende, signups og betalende kunder | admin.storvify.com |
+| `apps/inbound-mail` | Cloudflare Email Worker: mails til support@storvify.com → `POST /inbound-mail` i api'en. Afhænger kun af `@storvify/shared` (typen `InboundMail`) | ingen (Cloudflare) |
 | `packages/shared` | zod-skemaer, typer, statusser, kønavne | |
 | `packages/db` | Drizzle-skema, migrations og seed. Bruges af api og worker | |
 | `packages/api-client` | Typet klient + TanStack Query hooks (web og senere mobil) | |
@@ -30,6 +31,8 @@ Supabase Studio og Bull Board til drift.
   er producer, worker er consumer.
 - `api` og `worker` → Supabase, Anthropic, TypeSafe (Jev), ElevenLabs, Stripe.
   Kun de to har hemmelige nøgler.
+- `inbound-mail` → `api` kun via `POST /inbound-mail` med `INBOUND_MAIL_SECRET`.
+  Workeren gemmer intet selv, ud over mails der venter på, at api'en svarer.
 - Apps importerer kun fra `packages/*`, aldrig fra hinanden.
 
 ## Stack

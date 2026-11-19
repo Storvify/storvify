@@ -1,0 +1,6 @@
+{
+  "invite.subject": "{from} has shared their book with you",
+  "invite.subjectNoName": "You're invited to read a book on Storvify",
+  "invite.text": "Hi\n\n{fromLine} has shared the book \"{title}\" with you on Storvify. You can read it and listen to it here:\n{url}\n\nYou'll need to sign in or create a free account to open the book.\n\nBest regards\nStorvify",
+  "invite.someone": "Someone in your family"
+}

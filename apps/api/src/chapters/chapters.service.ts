@@ -232,7 +232,7 @@ export class ChaptersService {
   /** Kapitlet, der må få et nyt ønske: bogen er skrevet, kapitlet åbent og uden åbent ønske. */
   // Gennemlæsningen og ønskerne kommer efter købet.
   private async bought(userId: string, bookId: string): Promise<void> {
-    if ((await this.books.get(userId, bookId)).progress.stage === 'sample') {
+    if ((await this.books.getAsCreator(userId, bookId)).progress.stage === 'sample') {
       throw new ConflictException('The book is not bought yet');
     }
   }
@@ -284,7 +284,7 @@ export class ChaptersService {
   }
 
   private async loadRequest(userId: string, bookId: string, requestId: string) {
-    await this.books.get(userId, bookId);
+    await this.books.getAsCreator(userId, bookId);
     const [row] = await this.db
       .select({ request: chapterRequests, chapter: bookChapters })
       .from(chapterRequests)

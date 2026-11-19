@@ -99,6 +99,18 @@ describe('indgående mail', () => {
     expect(thread).toMatchObject({ origin: 'mail', customerEmail: 'kunde@example.com', userId: USER_ID });
   });
 
+  it('uden token og headere lander mailen i afsenderens seneste åbne tråd', async () => {
+    const open = await threads.create(db, { origin: 'contact', customerEmail: 'Kunde@Example.com', subject: 'Åben' });
+    // En nyere, men lukket tråd tæller ikke.
+    const closed = await threads.create(db, { origin: 'mail', customerEmail: 'kunde@example.com', subject: 'Lukket' });
+    await db.update(supportThreads).set({ closedAt: new Date() }).where(eq(supportThreads.id, closed.id));
+
+    const result = await inbound.receive(mail({ from: 'kunde@example.com' }));
+    expect(result).toBe('open');
+    expect((await threads.detail(open.id)).messages).toHaveLength(1);
+    expect(await threadCount()).toBe(2);
+  });
+
   it('et svar på en feedback bliver på Feedback og kommer aldrig ind under Henvendelser', async () => {
     const [fb] = await db
       .insert(feedback)

@@ -38,7 +38,7 @@ export class FactsService {
   // guidet bog (enoughForBook), minimum i Fortæl frit. Alle lydsvar skal være transskriberet. Er udtrækket fejlet,
   // kan det startes igen.
   async start(userId: string, bookId: string): Promise<BookFacts> {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     if (book.setupStep) throw new ConflictException('Setup is not complete');
     if (storyMethod(book.templateId) === 'free') {
       const { minutes, minimumMinutes } = await this.books.getMemories(userId, bookId);
@@ -82,7 +82,7 @@ export class FactsService {
 
   // Markerede fakta først, så brugeren ser dem, der skal tjekkes.
   async get(userId: string, bookId: string): Promise<BookFacts> {
-    await this.books.get(userId, bookId);
+    await this.books.getAsCreator(userId, bookId);
     const [bible] = await this.db
       .select({ status: storyBibles.status, updatedAt: storyBibles.updatedAt })
       .from(storyBibles)

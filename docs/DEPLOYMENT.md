@@ -236,6 +236,42 @@ Når DNS svarer, udsteder Coolify certifikater automatisk ved første request.
 Tjek med `curl -I https://www.storvify.dk` (301 til apex), `curl -I
 https://my.storvify.com` (200) og `curl https://storvify.com` (engelsk side).
 
+## inbound-mail (Cloudflare Email Worker)
+
+`apps/inbound-mail` deployes ikke til Coolify, men til Cloudflare med Workers
+Builds fra `main`:
+
+- Root directory: `apps/inbound-mail`
+- Build-variabel: `SKIP_DEPENDENCY_INSTALL=1`
+- Build-kommando: `cd ../.. && pnpm install --frozen-lockfile --filter
+  "@storvify/inbound-mail..."`
+- Deploy-kommando: `npx wrangler deploy`
+- Build watch paths: `apps/inbound-mail/*`
+
+Installationen køres selv fra roden, fordi lockfilen ligger dér, og
+`@storvify/shared` er en `workspace:*`-afhængighed, som npm ikke kan installere.
+Cloudflare dokumenterer ikke, om deres automatiske installation finder en
+lockfil over root directory. pnpm-versionen kommer fra `packageManager` i rodens
+`package.json`. Email Routing sender `support@storvify.com` (med
+subaddressing, så også `support+<token>@`, som mails sendt før 19/11 har som
+reply-adresse) til Workeren, som POST'er mailen
+til `https://api.storvify.com/inbound-mail`.
+
+- **Secret:** `INBOUND_MAIL_SECRET` ligger som Worker-secret i Cloudflare
+  (`npx wrangler secret put INBOUND_MAIL_SECRET`), med samme værdi som
+  Production i Infisical. Skiftes den i Infisical, skal den også skiftes her.
+  Den står aldrig i en fil.
+- **Når api'en er nede:** mailen gemmes i Workers KV (`inbound-mail-pending`,
+  binding `PENDING_MAIL`), og en Cron Trigger hvert 5. minut sender den igen.
+  Et 4xx-svar (forkert secret eller body) logges og sendes ikke igen.
+- **Lokalt:** `pnpm --filter @storvify/inbound-mail dev` kører Workeren i
+  Miniflare uden Cloudflare-konto. Læg Development-værdien af
+  `INBOUND_MAIL_SECRET` og `API_URL=http://localhost:4000` i
+  `apps/inbound-mail/.dev.vars` (gitignored). En mail testes med `curl -X POST
+  "http://localhost:8787/cdn-cgi/handler/email?from=a%40example.com&to=support%2Babc123abc123%40storvify.com"
+  --data-binary @mail.eml`, og cron'en med
+  `http://localhost:8787/cdn-cgi/handler/scheduled`.
+
 ## Server
 
 - **VPS:** Webdock `storvify`, Ubuntu 24.04, 2 vCPU / 6 GB / 60 GB.

@@ -64,6 +64,16 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
     };
   }, [open]);
 
+  // Bundmenuen på mobil er modal: siden bagved må ikke kunne scrolle.
+  useEffect(() => {
+    if (!open || !window.matchMedia('(max-width: 767px)').matches) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   const heading = name ?? email ?? t('account.guest');
   const subline = name ? email : null;
   const logout = () => supabase.auth.signOut();
@@ -77,7 +87,8 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="profilmenu"
-        className={`flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-13 font-bold text-secondary-content ring-primary ring-offset-2 ring-offset-base-100 hover:ring-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-10 md:text-sm ${open ? 'ring-2' : ''}`}
+        // Samme højde som "Ny bog" (48px) fra md. Ingen hover- eller aktiv-effekt, heller ikke når menuen er åben.
+        className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-13 font-bold text-secondary-content focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-12 md:text-base"
       >
         {name ? initials(name) : <UserIcon className="size-4" />}
       </button>

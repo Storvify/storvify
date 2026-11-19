@@ -56,7 +56,7 @@ export class VoiceService {
   ) {}
 
   async get(userId: string, bookId: string): Promise<BookVoice> {
-    await this.books.get(userId, bookId);
+    await this.books.getAsCreator(userId, bookId);
     const [book] = await this.db
       .select({ readAloud: books.readAloud })
       .from(books)
@@ -78,7 +78,7 @@ export class VoiceService {
   // Stemmen vælges på smagsprøven, indtil bogen er klar (betalt og valgt).
   // Brugeren kan skifte, så tit de vil; valget gælder først ved købet.
   private async inSampleStep(userId: string, bookId: string) {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     if (book.progress.stage !== 'sample') {
       throw new ConflictException('The book is not waiting for a voice choice');
     }
@@ -102,7 +102,7 @@ export class VoiceService {
   // smagsprøven det, der er, før den sidste lyd slettes; ellers først når der
   // er lyd til hele prøven.
   async consent(userId: string, bookId: string, input: SaveVoiceConsent): Promise<BookVoice> {
-    const book = await this.books.get(userId, bookId);
+    const book = await this.books.getAsCreator(userId, bookId);
     const full = book.progress.stage !== 'sample';
     await this.db
       .insert(voices)

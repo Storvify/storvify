@@ -5,8 +5,9 @@ import { Link, useOutletContext } from 'react-router';
 import { DeliveryEditor } from '../../components/gifts/delivery-editor';
 import { GiftPrint } from '../../components/gifts/gift-print';
 import { canEditGreeting, GreetingEditor } from '../../components/gifts/greeting-editor';
-import { BookOpenIcon, CheckIcon, DownloadIcon, PencilIcon, ReceiptIcon, UserIcon } from '../../components/icons';
+import { BookOpenIcon, CheckIcon, ChevronRightIcon, DownloadIcon, PencilIcon, ReceiptIcon, UserIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
+import type { OrderOrigin } from '../../lib/order-origin';
 import { formatDay, formatMoment, formatMomentTime, formatTime } from '../../lib/format-day';
 import { OrderBadge, orderPrice, OrderThumb } from './orders';
 
@@ -118,7 +119,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const actionClass = 'btn btn-outline h-11 rounded-full border-base-300 px-[18px] text-15 font-bold';
+// Handlingerne er fliser med ikonet over teksten, så de står pænt på række i
+// alle bredder: gitteret laver så mange kolonner, der er plads til, og en lang
+// tekst brydes i fliser i stedet for at presse knapperne.
+const actionClass =
+  'flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-base-300 px-2 py-3 text-center text-15 leading-tight font-bold transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 /** En ordre: forløbet, detaljerne og det, køberen kan gøre ved den. */
 export function OrderDetail({ order }: { order: Order }) {
@@ -143,7 +148,8 @@ export function OrderDetail({ order }: { order: Order }) {
   return (
     <article aria-labelledby="order-title" className="flex flex-col gap-8 lg:rounded-3xl lg:border lg:border-base-300 lg:p-8">
       <div className="flex items-start gap-4 md:items-center md:gap-[18px]">
-        <span className="hidden md:flex">
+        {/* Skjult i det smalle panel (lg), så titlen ikke brydes i mange linjer. */}
+        <span className="hidden md:flex lg:hidden xl:flex">
           <OrderThumb order={order} className="h-[75px] w-[120px]" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -151,19 +157,86 @@ export function OrderDetail({ order }: { order: Order }) {
           <h2 id="order-title" className="sv-display text-3xl leading-tight md:text-[28px]">
             {gift ? t('gifts.to', { name: gift.recipientName }) : order.kind === 'book' && order.book.title}
           </h2>
-          <span className="sv-muted text-15">{t('orders.number', { number })}</span>
+          <span className="sv-muted flex flex-wrap items-center gap-x-2 text-15">
+            {t('orders.number', { number })}
+            {/* En ekstra vej ind til gavens side (PDF og kode). */}
+            {gift && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Link
+                  to={`/gifts/${gift.id}`}
+                  // Så tilbage-linket på gavens side fører hertil igen.
+                  state={{ fromOrder: order.id } satisfies OrderOrigin}
+                  className="inline-flex items-center gap-0.5 font-bold text-base-content underline underline-offset-[3px]"
+                >
+                  {t('orders.openGift')}
+                  <ChevronRightIcon aria-hidden="true" className="size-4" />
+                </Link>
+              </>
+            )}
+          </span>
         </div>
         <OrderBadge order={order} />
       </div>
 
-      <section className="flex flex-col gap-[18px]">
-        <h3 className="text-xl font-medium">{t('orders.timeline')}</h3>
-        <Timeline steps={steps} />
+      {/* Handlingerne står øverst, så de ses uden at scrolle. */}
+      <section aria-label={t('orders.actions')} className="flex flex-col gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2">
+          {canMove && (
+            <button type="button" aria-expanded={editing === 'delivery'} onClick={() => toggle('delivery')} className={`${actionClass} ${editing === 'delivery' ? 'bg-base-200' : ''}`}>
+              <PencilIcon className="size-5" />
+              {t('gifts.detail.edit')}
+            </button>
+          )}
+          {canGreet && (
+            <button type="button" aria-expanded={editing === 'greeting'} onClick={() => toggle('greeting')} className={`${actionClass} ${editing === 'greeting' ? 'bg-base-200' : ''}`}>
+              <UserIcon className="size-5" />
+              {t('gifts.detail.editGreeting')}
+            </button>
+          )}
+          {gift && (
+            // Printvinduet viser kun gavebeviset (GiftPrint nedenfor); "Gem som PDF" giver PDF'en.
+            <button type="button" onClick={() => window.print()} className={actionClass}>
+              <DownloadIcon className="size-5" />
+              {t('orders.pdf')}
+            </button>
+          )}
+          {/* En slettet bog kan ikke åbnes. */}
+          {order.kind === 'book' && order.book.id && (
+            <Link to={`/books/${order.book.id}`} className={actionClass}>
+              <BookOpenIcon className="size-5" />
+              {t('orders.openBook')}
+            </Link>
+          )}
+          {order.receiptUrl && (
+            <a href={order.receiptUrl} target="_blank" rel="noreferrer" className={actionClass}>
+              <ReceiptIcon className="size-5" />
+              {t('orders.receipt')}
+            </a>
+          )}
+        </div>
+        {editing === 'delivery' && gift && canMove && <DeliveryEditor gift={gift} onClose={() => setEditing(null)} />}
+        {editing === 'greeting' && gift && canGreet && <GreetingEditor gift={gift} onClose={() => setEditing(null)} />}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h3 className="text-xl font-medium">{t('orders.details')}</h3>
-        <dl className="border-b border-base-300">
+      {/* Harmonika: de to <details> deler name, så kun ét er åbent ad gangen.
+          Forløbet er åbent fra start, fordi det er det vigtigste. */}
+      <details name="order-info" open className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl font-medium [&::-webkit-details-marker]:hidden">
+          {t('orders.timeline')}
+          <ChevronRightIcon aria-hidden="true" className="size-5 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="mt-[18px]">
+          <Timeline steps={steps} />
+        </div>
+      </details>
+
+      <details name="order-info" className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 border-t border-base-300 pt-4 text-xl font-medium [&::-webkit-details-marker]:hidden">
+          {t('orders.details')}
+          <ChevronRightIcon aria-hidden="true" className="size-5 transition-transform group-open:rotate-90" />
+        </summary>
+        <dl className="mt-2 border-b border-base-300">
           <Row label={t('orders.detail.number')}>{number}</Row>
           {gift && (
             <Row label={t('orders.detail.recipient')}>
@@ -189,54 +262,15 @@ export function OrderDetail({ order }: { order: Order }) {
             </Row>
           )}
         </dl>
-      </section>
+      </details>
 
-      <section className="flex flex-col gap-3">
-        <h3 className="text-xl font-medium">{t('orders.actions')}</h3>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {canMove && (
-            <button type="button" aria-expanded={editing === 'delivery'} onClick={() => toggle('delivery')} className={`${actionClass} ${editing === 'delivery' ? 'bg-base-200' : ''}`}>
-              <PencilIcon className="size-[18px]" />
-              {t('gifts.detail.edit')}
-            </button>
-          )}
-          {canGreet && (
-            <button type="button" aria-expanded={editing === 'greeting'} onClick={() => toggle('greeting')} className={`${actionClass} ${editing === 'greeting' ? 'bg-base-200' : ''}`}>
-              <UserIcon className="size-[18px]" />
-              {t('gifts.detail.editGreeting')}
-            </button>
-          )}
-          {gift && (
-            // Printvinduet viser kun gavebeviset (GiftPrint nedenfor); "Gem som PDF" giver PDF'en.
-            <button type="button" onClick={() => window.print()} className={actionClass}>
-              <DownloadIcon className="size-[18px]" />
-              {t('orders.pdf')}
-            </button>
-          )}
-          {/* En slettet bog kan ikke åbnes. */}
-          {order.kind === 'book' && order.book.id && (
-            <Link to={`/books/${order.book.id}`} className={actionClass}>
-              <BookOpenIcon className="size-[18px]" />
-              {t('orders.openBook')}
-            </Link>
-          )}
-          {order.receiptUrl && (
-            <a href={order.receiptUrl} target="_blank" rel="noreferrer" className={actionClass}>
-              <ReceiptIcon className="size-[18px]" />
-              {t('orders.receipt')}
-            </a>
-          )}
-        </div>
-        {editing === 'delivery' && gift && canMove && <DeliveryEditor gift={gift} onClose={() => setEditing(null)} />}
-        {editing === 'greeting' && gift && canGreet && <GreetingEditor gift={gift} onClose={() => setEditing(null)} />}
-        <p className="sv-muted text-15">
-          {canMove ? `${t('orders.editNote')} ` : canGreet ? `${t('orders.editNotePrint')} ` : ''}
-          {t('orders.help')}{' '}
-          <Link to="/contact" className="font-bold text-base-content underline underline-offset-[3px]">
-            {t('orders.contact')}
-          </Link>
-        </p>
-      </section>
+      <p className="sv-muted -mt-4 text-15">
+        {canMove ? `${t('orders.editNote')} ` : canGreet ? `${t('orders.editNotePrint')} ` : ''}
+        {t('orders.help')}{' '}
+        <Link to="/contact" className="font-bold text-base-content underline underline-offset-[3px]">
+          {t('orders.contact')}
+        </Link>
+      </p>
       {gift && <GiftPrint gift={gift} />}
     </article>
   );

@@ -10,6 +10,8 @@ import { GiftDetail } from './pages/gifts/gift-detail';
 import { GiftRedeem } from './pages/gifts/gift-redeem';
 import { Gifts } from './pages/gifts/gifts';
 import { Help } from './pages/support/help';
+import { Family } from './pages/account/family';
+import { Invite } from './pages/invite/invite';
 import { Library } from './pages/library/library';
 import { Login } from './pages/auth/login';
 import { Orders } from './pages/orders/orders';
@@ -40,6 +42,7 @@ const routes: RouteObject[] = [
   { path: '/reset-password', element: <ResetPassword /> },
   { path: '/gift/:code', element: <GiftRedeem /> },
   { path: '/gifts/redeem', element: <GiftCode /> },
+  { path: '/invite/:token', element: <Invite /> },
   { path: '/welcome', element: <Welcome /> },
   {
     element: <RequireProfile />,
@@ -82,7 +85,7 @@ const routes: RouteObject[] = [
               { path: '/settings/account', element: <SettingsDetail section="account" /> },
               { path: '/settings/display', element: <SettingsDetail section="display" /> },
               { path: '/settings/devices', element: <SettingsDetail section="devices" /> },
-              { path: '/family', element: <PlaceholderPage title="account.family" /> },
+              { path: '/family', element: <Family /> },
               { path: '/books/:id/edit', element: <BookPage section="editor" /> },
               // Bogsiden. Afspilleren åbnes herfra (fase 2), så lyt-links lander her.
               { path: '/books/:id/read', element: <BookHome />, handle: { immersive: true } },

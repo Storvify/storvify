@@ -2,25 +2,22 @@ import { GIFT_PAID_POLLS, queryKeys, useGifts } from '@storvify/api-client';
 import { formatGiftCode, giftSendsNow, type Gift } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, useOutletContext, useParams, useSearchParams } from 'react-router';
-import { DeliveryEditor } from '../../components/gifts/delivery-editor';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftPrint } from '../../components/gifts/gift-print';
 import { giftStatusLine } from '../../components/gifts/gift-row';
-import { canEditGreeting, GreetingEditor } from '../../components/gifts/greeting-editor';
 import {
   ArrowLeftIcon,
   CheckIcon,
   CopyIcon,
   DownloadIcon,
   InfoIcon,
-  PencilIcon,
-  UserIcon,
 } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay, formatTime } from '../../lib/format-day';
 import { saveGiftDraft } from '../../lib/gift-draft';
+import { orderOrigin } from '../../lib/order-origin';
 
 // Et gavekort (designet "Gavekort - købsflow", kvitteringen): kortet med
 // QR-koden, PDF'en og hvordan modtageren indløser det. Stripe sender køberen
@@ -73,10 +70,11 @@ export function GiftDetail() {
 function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
   const { locale, t } = useI18n();
   const session = useOutletContext<Session>();
+  // Tilbage går derhen, man kom fra: ordren under Ordrer og gaver (linket
+  // sender ordrens id med), ellers Gaver.
+  const fromOrder = orderOrigin(useLocation().state);
   const code = formatGiftCode(gift.code);
   // Højst én af formularerne er åben ad gangen.
-  const [editing, setEditing] = useState<'delivery' | 'greeting' | null>(null);
-  const toggle = (form: 'delivery' | 'greeting') => setEditing((open) => (open === form ? null : form));
   const [copied, setCopied] = useState(false);
   const sendsNow = giftSendsNow(gift.deliverOn, gift.deliverTime);
   const lead =
@@ -102,11 +100,11 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
     // hover-3d 0 bredt i Chrome.
     <div className="mx-auto flex w-full max-w-[680px] flex-col items-center gap-8 text-center md:gap-9">
       <Link
-        to="/gifts"
+        to={fromOrder ? `/orders/${fromOrder}` : '/gifts'}
         className="btn btn-ghost -mb-4 h-11 gap-2 self-start px-3 text-base font-bold md:-mb-5"
       >
         <ArrowLeftIcon className="size-5" />
-        {t('nav.gifts')}
+        {fromOrder ? t('account.orders') : t('nav.gifts')}
       </Link>
       <div className="flex flex-col gap-2.5">
         <h1 className="sv-display text-34 leading-tight md:text-5xl">
@@ -116,10 +114,6 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
           {lead}
           {paid && session.user.email && (
             <> {t('gifts.detail.receipt', { email: session.user.email })}</>
-          )}
-          {/* På sin egen linje, så den ikke flyder sammen med tidspunktet. */}
-          {gift.status === 'scheduled' && !sendsNow && (
-            <span className="block">{t('gifts.detail.editHint')}</span>
           )}
         </p>
       </div>
@@ -152,21 +146,8 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
           {copied ? <CheckIcon className="size-5" /> : <CopyIcon className="size-5" />}
           {copied ? t('gifts.detail.copied') : t('gifts.detail.copy')}
         </button>
-        {gift.status === 'scheduled' && (
-          // Knapperne åbner og lukker formularen.
-          <EditButton open={editing === 'delivery'} onClick={() => toggle('delivery')} icon={<PencilIcon className="size-5" />}>
-            {t('gifts.detail.edit')}
-          </EditButton>
-        )}
-        {canEditGreeting(gift) && (
-          <EditButton open={editing === 'greeting'} onClick={() => toggle('greeting')} icon={<UserIcon className="size-5" />}>
-            {t('gifts.detail.editGreeting')}
-          </EditButton>
-        )}
       </div>
       <p className="sv-muted -mt-5 text-15 md:-mt-6">{t('gifts.print.hint')}</p>
-      {editing === 'delivery' && gift.status === 'scheduled' && <DeliveryEditor gift={gift} onClose={() => setEditing(null)} />}
-      {editing === 'greeting' && canEditGreeting(gift) && <GreetingEditor gift={gift} onClose={() => setEditing(null)} />}
       {gift.status !== 'redeemed' && gift.status !== 'expired' && (
         <p className="flex max-w-[640px] gap-3 rounded-[18px] bg-base-200 px-5 py-4 text-left text-base">
           <InfoIcon className="mt-0.5 size-5 shrink-0" />
@@ -179,19 +160,5 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
       )}
       <GiftPrint gift={gift} />
     </div>
-  );
-}
-
-function EditButton({ open, onClick, icon, children }: { open: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={onClick}
-      className={`btn btn-outline h-14 rounded-full border-base-300 px-7 text-17 font-bold ${open ? 'bg-base-200' : ''}`}
-    >
-      {icon}
-      {children}
-    </button>
   );
 }

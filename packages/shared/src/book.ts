@@ -17,8 +17,17 @@ export const BookCodeSchema = z
   .string()
   .regex(new RegExp(`^[${BOOK_CODE_ALPHABET}]{${BOOK_CODE_LENGTH}}$`));
 
+/**
+ * Brugerens forhold til en bog i `book_access`. Skaberen laver bogen; en
+ * modtager (køberen af gaven, familien) kan kun læse og lytte.
+ */
+export const BookRoleSchema = z.enum(['creator', 'recipient']);
+export type BookRole = z.infer<typeof BookRoleSchema>;
+
 export const BookSchema = z.object({
   id: z.uuid(),
+  // Default for en api, der ikke sender rollen endnu.
+  role: BookRoleSchema.default('creator'),
   // Null, indtil alle bøger har fået en kode, og for en api, der ikke sender den.
   code: BookCodeSchema.nullable().default(null),
   title: z.string().min(1).max(200),
@@ -50,10 +59,6 @@ export const BookSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type Book = z.infer<typeof BookSchema>;
-
-/** Brugerens forhold til en bog i `book_access`. */
-export const BookRoleSchema = z.enum(['creator', 'recipient']);
-export type BookRole = z.infer<typeof BookRoleSchema>;
 
 // Titel og sprog sætter api'en ud fra skabelonen og brugerens profil. Bogen
 // oprettes, når opsætningen er færdig, så emnerne kommer med, når bogtypen

@@ -54,6 +54,7 @@ import {
   PROMPT_UNANSWERED_DAYS,
   SETUP_STEPS,
   type Book,
+  type BookRole,
   type BookMemories,
   type BookSetup,
   type BookStory,
@@ -132,7 +133,7 @@ interface BookState {
 // Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
 // bogtypen (docs/BOOK_FLOWS.md). Kapitlerne er dispositionens, når den er
 // valgt, og ellers skabelonens.
-function toBook(row: BookRow, state: BookState): Book {
+function toBook(row: BookRow, role: BookRole, state: BookState): Book {
   const method = storyMethod(row.template);
   const template = getTemplate(row.template, row.templateVersion);
   const setupStep = nextSetupStep(setupSteps(template), state.completed);
@@ -140,6 +141,7 @@ function toBook(row: BookRow, state: BookState): Book {
   const total = state.outlineChapters ?? topics.length;
   return {
     id: row.id,
+    role,
     code: row.code,
     title: row.title,
     locale: row.language,
@@ -195,6 +197,11 @@ const hasAccess = (userId: string) =>
     isNull(bookAccess.archivedAt),
     isNull(books.deletedAt),
   );
+
+// En modtager (køberen af gaven, familien) ser først bogen, når den er
+// færdig, så ingen følger med, mens den bliver fortalt (docs/DOMAIN.md,
+// "Adgang til en bog").
+const visible = (book: Book) => book.role === 'creator' || book.progress.stage === 'ready';
 
 // De formuleringer af en ledetråd, der passer til livsfasen.
 const fitting = (options: PromptOption[], stage: LifeStage) =>
@@ -441,28 +448,41 @@ export class BooksService {
 
   async list(userId: string): Promise<Book[]> {
     const rows = await this.db
-      .select({ book: books })
+      .select({ book: books, role: bookAccess.role })
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
       .orderBy(desc(books.updatedAt));
     const states = await this.states(rows.map((r) => r.book.id));
-    return rows.map((r) => toBook(r.book, states.get(r.book.id)!));
+    return rows.map((r) => toBook(r.book, r.role, states.get(r.book.id)!)).filter(visible);
   }
 
   async get(userId: string, id: string): Promise<Book> {
     const [row] = await this.db
-      .select({ book: books })
+      .select({ book: books, role: bookAccess.role })
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
       .where(eq(books.id, id));
     if (!row) throw new NotFoundException(`Book ${id} not found`);
     const states = await this.states([id]);
-    return toBook(row.book, states.get(id)!);
+    const book = toBook(row.book, row.role, states.get(id)!);
+    if (!visible(book)) throw new NotFoundException(`Book ${id} not found`);
+    return book;
+  }
+
+  /**
+   * Bogen for den, der laver den. Alt, der ændrer bogen, starter et AI-kald
+   * eller viser råmaterialet (svar, fakta, disposition), kræver skaberen. En
+   * modtager kan kun læse og lytte (get, kapitlerne og lyden).
+   */
+  async getAsCreator(userId: string, id: string): Promise<Book> {
+    const book = await this.get(userId, id);
+    if (book.role !== 'creator') throw new ForbiddenException('Only the creator can do this');
+    return book;
   }
 
   /** Svarene fra de klarede trin, så flowet kan vise dem igen. */
   async getSetup(userId: string, id: string): Promise<BookSetup> {
-    await this.get(userId, id);
+    await this.getAsCreator(userId, id);
     const rows = await this.db
       .select({ step: bookSetupSteps.step, answers: bookSetupSteps.answers })
       .from(bookSetupSteps)
@@ -563,7 +583,7 @@ export class BooksService {
    * spørgsmål er på appens sprog, når det sendes med, ellers på bogens.
    */
   async getStory(userId: string, id: string, locale?: Locale): Promise<BookStory> {
-    const book = await this.get(userId, id);
+    const book = await this.getAsCreator(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
     const answers = (await this.answerRows([id])).get(id)?.answers ?? new Map();
     const stage = await this.lifeStage(userId);
@@ -659,7 +679,7 @@ export class BooksService {
    * er forslagene markeret.
    */
   async getTopics(userId: string, id: string, locale?: Locale): Promise<BookTopics> {
-    const book = await this.get(userId, id);
+    const book = await this.getAsCreator(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
     if (!template.choice) throw new NotFoundException(`Book ${id} has no topics to choose`);
     const stage = await this.lifeStage(userId);
@@ -810,7 +830,7 @@ export class BooksService {
     input: UpdateTopics,
     locale?: Locale,
   ): Promise<BookTopics> {
-    const book = await this.get(userId, id);
+    const book = await this.getAsCreator(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
     if (!template.choice || !answersEditable(book)) {
       throw new ConflictException('Topics can only be changed during the interview');
@@ -842,7 +862,7 @@ export class BooksService {
    * der blev stillet.
    */
   async swapQuestion(userId: string, id: string, topicKey: string): Promise<void> {
-    const book = await this.get(userId, id);
+    const book = await this.getAsCreator(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
     if (!answersEditable(book)) {
       throw new ConflictException('Questions can only be changed during the interview');
@@ -879,7 +899,7 @@ export class BooksService {
 
   /** Minderne i en Fortæl frit-bog og hvor meget der er fortalt i alt. */
   async getMemories(userId: string, id: string): Promise<BookMemories> {
-    const book = await this.get(userId, id);
+    const book = await this.getAsCreator(userId, id);
     const rows = await this.memoryRows([id]);
     const memories = rows.map((row) => ({
       id: row.id,
@@ -924,7 +944,7 @@ export class BooksService {
       // Har brugeren indløst en gave, der ikke er brugt, er bogen betalt og
       // springer betalingsmuren over (docs/DOMAIN.md, "Gavekort").
       const [gift] = await tx
-        .select({ id: giftCards.id, extraPages: giftCards.extraPages })
+        .select({ id: giftCards.id, extraPages: giftCards.extraPages, purchaserId: giftCards.purchaserId })
         .from(giftCards)
         .where(and(eq(giftCards.redeemedBy, userId), isNull(giftCards.bookId)))
         .limit(1)
@@ -936,6 +956,14 @@ export class BooksService {
           .update(books)
           .set({ paidAt: new Date(), extraPages: gift.extraPages })
           .where(eq(books.id, book!.id));
+        // Køberen kan læse og lytte, når bogen er færdig. Modtageren kan
+        // fjerne adgangen igen.
+        if (gift.purchaserId && gift.purchaserId !== userId) {
+          await tx
+            .insert(bookAccess)
+            .values({ bookId: book!.id, userId: gift.purchaserId, role: 'recipient' })
+            .onConflictDoNothing();
+        }
       }
       const completedAt = new Date();
       await tx
@@ -956,7 +984,7 @@ export class BooksService {
   // når den er færdig. Bogtypen er også bogens skabelon, så den skrives begge
   // steder: svaret til AI'en, skabelonen til skrivningen.
   async saveSetupStep(userId: string, id: string, input: SaveSetupStep): Promise<Book> {
-    const book = await this.get(userId, id);
+    const book = await this.getAsCreator(userId, id);
     if (book.setupStep === null) throw new ConflictException('Setup is already complete');
     if (SETUP_STEPS.indexOf(input.step) > SETUP_STEPS.indexOf(book.setupStep)) {
       throw new ConflictException(`Step ${input.step} is not reached yet`);
@@ -1071,7 +1099,7 @@ export class BooksService {
 
   /** Nyt forsøg, når skrivningen er fejlet. Dispositionen skal være valgt. */
   async retryWriting(userId: string, id: string): Promise<void> {
-    await this.get(userId, id);
+    await this.getAsCreator(userId, id);
     const [outline] = await this.db
       .select({ status: bookOutlines.status })
       .from(bookOutlines)
