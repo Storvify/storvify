@@ -297,11 +297,15 @@ export async function findGaps(
 // --- Fase 1: opfølgende spørgsmål ------------------------------------------
 
 // Uden grænse på antallet: structured output tager ikke imod den. Koden
-// tager de to første.
+// tager de første af hver slags (FOLLOW_UPS_PER_KIND).
 const FollowUpQuestionsSchema = z.object({
   deeper: z.array(z.string()),
-  newAngle: z.string(),
+  newAngles: z.array(z.string()),
 });
+
+// Højst så mange af hver slags pr. emne: nok til at bladre til "Andre
+// spørgsmål" et par gange, uden at det bliver en lang liste.
+const FOLLOW_UPS_PER_KIND = 3;
 
 export interface FollowUpDraft {
   kind: FollowUpKind;
@@ -310,8 +314,8 @@ export interface FollowUpDraft {
 
 /**
  * Opfølgende spørgsmål til ét emne i en guidet bog (docs/BOOK_PIPELINE.md,
- * "Svarene"): op til to, der uddyber noget, der er fortalt under emnet, og
- * ét i en ny retning. Haiku får emnets svar for sig og resten af bogen ved
+ * "Svarene"): op til tre, der uddyber noget, der er fortalt under emnet, og
+ * op til tre i hver sin nye retning. Haiku får emnets svar for sig og resten af bogen ved
  * siden af, så den kun uddyber emnet og ikke spørger om noget, der er fortalt
  * et andet sted. Jev tjekker hvert spørgsmål bagefter (checkFollowUps), og
  * kun dem, der består, kommer med. Tomme spørgsmål kommer ikke med.
@@ -359,8 +363,12 @@ export async function followUpQuestions(
     ],
   });
   const drafts: FollowUpDraft[] = [
-    ...output.deeper.slice(0, 2).map((text) => ({ kind: 'deeper' as const, text: text.trim() })),
-    { kind: 'new_angle' as const, text: output.newAngle.trim() },
+    ...output.deeper
+      .slice(0, FOLLOW_UPS_PER_KIND)
+      .map((text) => ({ kind: 'deeper' as const, text: text.trim() })),
+    ...output.newAngles
+      .slice(0, FOLLOW_UPS_PER_KIND)
+      .map((text) => ({ kind: 'new_angle' as const, text: text.trim() })),
   ].filter((question) => question.text !== '');
   // Jev sorterer dem fra, der spørger om noget, der allerede er fortalt, eller
   // går ud fra noget, der ikke er. Hele bogen er kilden.

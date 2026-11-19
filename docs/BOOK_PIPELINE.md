@@ -259,10 +259,12 @@ emne har fået tekst (efter transskriptionen, eller når et skrevet svar
 gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
-- Haiku (`follow-up-questions` v1, mellem indsats) får emnets svar for sig,
+- Haiku (`follow-up-questions` v2, mellem indsats) får emnets svar for sig,
   resten af bogens svar, emnets titel, de andre emners titler og de
-  spørgsmål, der er stillet til emnet før. Den skriver op til to uddybende
-  spørgsmål (`deeper`) og ét i en ny retning (`new_angle`). Opus bruges ikke.
+  spørgsmål, der er stillet til emnet før. Den skriver op til tre uddybende
+  spørgsmål (`deeper`) og op til tre i hver sin nye retning (`new_angle`), så
+  der er nogle at bladre i ("Andre spørgsmål" på emnesiden). v1 skrev to og
+  ét. Opus bruges ikke.
 - Spørgsmålene holder sig til stigens trin 1-3 (konkret, hvem, sanser). De
   spørger ikke til følelser eller betydning, og ikke ind til sygdom, død,
   skilsmisse, konflikter, tro, seksualitet, politik eller økonomi, heller
@@ -275,7 +277,8 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   så et spørgsmål aldrig vises utjekket. Grænserne er målt på det opdigtede
   interview (15. nov. 2026) og er et første bud: de syv kendte dårlige
   spørgsmål blev fanget, og de ti gode beholdt, men afstanden på `assumes`
-  er lille (0,76 mod 0,84).
+  er lille (0,76 mod 0,84). Grænserne er målt med v1 og er ikke målt igen
+  med v2's flere spørgsmål.
 - De gemmes i `topic_follow_ups`. Nye spørgsmål afløser de åbne (`replaced`);
   besvarede bliver stående, fordi svaret peger på dem
   (`interview_messages.follow_up_id`).

@@ -1,6 +1,11 @@
 import type { LifeStage, Locale } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
-import { followUpQuestionsDaV1, followUpQuestionsEnV1 } from './follow-ups';
+import {
+  followUpQuestionsDaV1,
+  followUpQuestionsDaV2,
+  followUpQuestionsEnV1,
+  followUpQuestionsEnV2,
+} from './follow-ups';
 import {
   bookReadDaV1,
   bookReadEnV1,
@@ -73,6 +78,8 @@ const prompts: PromptDefinition<any>[] = [
   gapQuestionsEnV1,
   followUpQuestionsDaV1,
   followUpQuestionsEnV1,
+  followUpQuestionsDaV2,
+  followUpQuestionsEnV2,
 ];
 const templates: BookTemplate[] = [
   oneChapterV1,

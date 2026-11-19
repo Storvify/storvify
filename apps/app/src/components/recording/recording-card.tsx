@@ -22,6 +22,7 @@ export function RecordingCard({
   onResume,
   onRestart,
   onFinish,
+  finishLabel,
 }: {
   analyser: AnalyserNode | null;
   time: string;
@@ -31,6 +32,8 @@ export function RecordingCard({
   onResume?: () => void;
   onRestart: () => void;
   onFinish: () => void;
+  // Knappen, der afslutter. Uden den står der "Færdig med svaret" som i interviewet.
+  finishLabel?: string;
 }) {
   const { t } = useI18n();
   const bars = useRef<(HTMLSpanElement | null)[]>([]);
@@ -120,7 +123,7 @@ export function RecordingCard({
             className="btn btn-lg rounded-full border-0 bg-primary-content text-base font-bold text-primary"
           >
             <CheckIcon className="size-5" />
-            {t('interview.finish')}
+            {finishLabel ?? t('interview.finish')}
           </button>
         </div>
       ) : (

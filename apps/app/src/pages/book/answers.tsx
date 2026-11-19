@@ -12,15 +12,18 @@ import {
   enoughForBook,
   topicEnoughMinutes,
   topicMinutes,
-  type Book, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
+  type Book, type BookAnswers, type BookStory } from '@storvify/shared';
+import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
-import { FLOW_BUTTON, FlowBackBar, FlowFooter, STORY_WIDTH } from '../../components/book/flow';
-import { ChevronRightIcon, InfoIcon, KeyboardIcon, LockIcon, MicIcon, PencilIcon } from '../../components/icons';
+import { FADE_ABOVE, FLOW_BUTTON, FlowBackBar, FlowFooter, STORY_WIDTH } from '../../components/book/flow';
+import { ChevronRightIcon, InfoIcon, LockIcon, MessageIcon, MicIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
+import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../components/book/tell-more';
 import { TopicRing } from '../../components/book/topic-ring';
 import { useI18n } from '../../i18n/i18n';
+import { loadDraft } from '../../lib/answer-draft';
 import { topicQuestion } from '../../lib/question';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
 
@@ -36,9 +39,10 @@ export function Answers() {
   const { t, locale } = useI18n();
   const { data: book, isPending, error } = useBook(id);
   const answers = useBookAnswers(id, locale);
+  const story = useBookStory(id, locale);
 
-  if (isPending || answers.isPending) return null;
-  if (error || answers.error) return <Navigate to="/" replace />;
+  if (isPending || answers.isPending || story.isPending) return null;
+  if (error || answers.error || story.error) return <Navigate to="/" replace />;
   // Fortæl frit har ingen emner; minderne har deres egen side.
   if (book.flow.includes('memories')) return <Navigate to={`/books/${id}/memories`} replace />;
 
@@ -95,6 +99,9 @@ export function Answers() {
                 lineAbove={i > 0 && filled[i - 1]! && filled[i]!}
                 lineBelow={filled[i]! && filled[i + 1] === true}
                 editable={editable}
+                followUps={
+                  (story.data.topics.find((item) => item.key === topic.key)?.followUps.length ?? 0) > 0
+                }
               />
             ))}
           </ol>
@@ -271,6 +278,7 @@ function TopicRow({
   lineAbove,
   lineBelow,
   editable,
+  followUps,
 }: {
   book: Book;
   topic: Topic;
@@ -283,6 +291,8 @@ function TopicRow({
   lineAbove: boolean;
   lineBelow: boolean;
   editable: boolean;
+  // Emnet har supplerende spørgsmål, som venter inde bag "Se og ret".
+  followUps: boolean;
 }) {
   const { t } = useI18n();
   // Kortet til at se og rette står, når der er noget at se eller prøve igen.
@@ -333,6 +343,13 @@ function TopicRow({
               </div>
               {texts.length > 0 && (
                 <p className="mt-2 line-clamp-2 text-base leading-relaxed sv-muted">{texts.join(' ')}</p>
+              )}
+              {/* Opfølgende spørgsmål ses først inde på emnet, så kortet siger, at de venter. */}
+              {editable && followUps && (
+                <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent/15 px-3.5 py-1.5 text-[15px] font-medium">
+                  <MessageIcon className="size-4 shrink-0 text-accent" />
+                  {t('answers.followUpsWaiting')}
+                </p>
               )}
             </div>
             {/* Ringen står ved knappen: hvor meget der mangler, og hvor man fortsætter. */}
@@ -432,7 +449,8 @@ const SIDE_BY_SIDE_BUTTON = `${FLOW_BUTTON} sm:max-lg:flex-1`;
 // Ét emne (designet "Se og ret et svar", I7). Et emne kan have flere svar
 // (én række pr. optagelse), men de vises som én tekst med et afsnit pr. svar.
 // Hvert afsnit er sit eget felt, og "Gem ændringer" gemmer dem, der er ændret.
-// Til højre spørgsmålet, der blev stillet, så man kan se, hvad svaret er til.
+// Spørgsmålet, der blev stillet, står øverst i teksten, så man kan se, hvad
+// svaret er til.
 export function AnswerTopic() {
   const { id = '', topic: key = '' } = useParams();
   const { locale } = useI18n();
@@ -445,17 +463,13 @@ export function AnswerTopic() {
   const topic = answers.data.topics.find((item) => item.key === key);
   if (!topic || topic.answers.length === 0) return <Navigate to={`/books/${id}/answers`} replace />;
 
-  // Kommer der et nyt svar til (et lydsvar, der er skrevet ned), starter felterne forfra.
-  const answerIds = topic.answers
-    .map((answer) => `${answer.id}:${answer.text === null}:${answer.failed}`)
-    .join();
   // Det næste emne, der er fortalt om, så man kan læse svarene igennem ét for ét.
   const { topics } = answers.data;
   const next = topics.slice(topics.indexOf(topic) + 1).find((item) => item.answers.length > 0);
   const asked = story.data.topics.find((item) => item.key === key);
   return (
     <TopicEditor
-      key={answerIds}
+      id={id}
       book={book}
       topic={topic}
       asked={asked}
@@ -466,12 +480,15 @@ export function AnswerTopic() {
 }
 
 function TopicEditor({
+  id,
   book,
   topic,
   asked,
   next,
   editable,
 }: {
+  // Bogen i adressen (koden eller uuid'en), som siden henter med.
+  id: string;
   book: Book;
   topic: Topic;
   asked: BookStory['topics'][number] | undefined;
@@ -482,21 +499,47 @@ function TopicEditor({
   const navigate = useNavigate();
   const update = useUpdateAnswer(book.id);
   const retry = useRetryTranscription(book.id);
-  const [drafts, setDrafts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(topic.answers.map((answer) => [answer.id, answer.text ?? ''])),
-  );
-  const words = topic.answers.reduce((sum, answer) => sum + countWords(drafts[answer.id] ?? ''), 0);
+  // Kun de felter, der er rettet i. Resten viser svarets tekst, så et nyt
+  // svar (fortalt her på siden, eller et lydsvar, der er skrevet ned) kommer
+  // med, uden at rettelserne i de andre felter forsvinder.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftOf = (answer: Topic['answers'][number]) => drafts[answer.id] ?? answer.text ?? '';
+  const words = topic.answers.reduce((sum, answer) => sum + countWords(draftOf(answer)), 0);
   // Et tømt felt gemmes også: så er afsnittet slettet.
   const changed = topic.answers.filter(
-    (answer) => answer.text !== null && (drafts[answer.id] ?? '').trim() !== answer.text,
+    (answer) => answer.text !== null && draftOf(answer).trim() !== answer.text,
   );
+
+  // "Tilføj mere om emnet": det, der fortælles til lige nu. Så står optagelsen
+  // i bunden i stedet for "Gem ændringer".
+  const session = useOutletContext<Session>();
+  const userId = session.user.id;
+  const [about, setAbout] = useState<TellMoreAbout | null>(null);
+  const [telling, setTelling] = useState(false);
+  // En optagelse, der ikke blev gemt, ligger som kladde på enheden og hentes
+  // ind i interviewet. Ligger der en til emnet, fortsætter man dér, så en ny
+  // optagelse her ikke skriver over den.
+  const [hasDraft, setHasDraft] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadDraft({ userId, bookId: book.id, topicKey: topic.key }).then((saved) => {
+      if (active) setHasDraft(saved !== null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, book.id, topic.key]);
+  function ask(next: TellMoreAbout) {
+    if (hasDraft) navigate(`${bookPath(book)}/interview?topic=${topic.key}`);
+    else setAbout(next);
+  }
 
   async function save() {
     try {
       for (const answer of changed) {
         await update.mutateAsync({
           answerId: answer.id,
-          input: { text: (drafts[answer.id] ?? '').trim() },
+          input: { text: draftOf(answer).trim() },
         });
       }
       navigate(`${bookPath(book)}/answers`);
@@ -529,16 +572,12 @@ function TopicEditor({
         </p>
         <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{topic.title}</h1>
 
+        {/* Én kolonne i læsebredde: først opgaven (de nye spørgsmål), så teksten. */}
+        <div className="mt-6 flex max-w-4xl flex-col gap-6">
         {editable && (
-          <TellMoreCard
-            book={book}
-            topicKey={topic.key}
-            followUps={asked?.followUps ?? []}
-            className="mt-6 lg:hidden"
-          />
+          <TellMoreCard followUps={asked?.followUps ?? []} about={about} disabled={telling} onAsk={ask} />
         )}
 
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
         <section className="flex flex-col gap-4 sm:rounded-3xl sm:border sm:border-base-300 sm:bg-base-200 sm:p-7">
           <span className="flex items-center gap-3 text-sm sv-muted">
             {voice ? <MicIcon className="size-5 text-base-content" /> : <PencilIcon className="size-5 text-base-content" />}
@@ -550,6 +589,10 @@ function TopicEditor({
           </p>
           {/* Én tekst: optagelserne står som afsnit i samme felt. */}
           <div data-answers className="flex flex-col rounded-xl border border-base-300 bg-base-100 py-2">
+            {/* Emnets spørgsmål står over teksten, som opfølgningerne står over deres afsnit. */}
+            {asked && (
+              <p className="px-4 pt-2 text-sm italic sv-muted sm:px-5">{topicQuestion(asked, t)}</p>
+            )}
             {written.map((answer, n) =>
               editable ? (
                 <div key={answer.id}>
@@ -561,12 +604,12 @@ function TopicEditor({
                   </label>
                   <textarea
                     id={`answer-${answer.id}`}
-                    value={drafts[answer.id] ?? ''}
+                    value={draftOf(answer)}
                     onChange={(event) =>
                       setDrafts((prev) => ({ ...prev, [answer.id]: event.target.value }))
                     }
                     onKeyDown={moveBetweenAnswers}
-                    rows={Math.min(18, Math.max(2, Math.ceil((drafts[answer.id] ?? '').length / 70)))}
+                    rows={Math.min(18, Math.max(2, Math.ceil(draftOf(answer).length / 70)))}
                     className="block w-full resize-none rounded-lg bg-transparent px-4 sm:px-5 py-2 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
                   />
                 </div>
@@ -615,23 +658,6 @@ function TopicEditor({
           )}
 
         </section>
-
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
-          {editable && (
-            <TellMoreCard
-              book={book}
-              topicKey={topic.key}
-              followUps={asked?.followUps ?? []}
-              className="max-lg:hidden"
-            />
-          )}
-          {asked && (
-            <section className="rounded-3xl border border-base-300 px-6 py-5">
-              <h2 className="sv-eyebrow">{t('answers.askedTitle')}</h2>
-              <p className="mt-2 text-lg font-bold leading-snug">{topicQuestion(asked, t)}</p>
-            </section>
-          )}
-        </aside>
         </div>
 
         {/* Skubber bunden ned, så knapperne står i bunden af skærmen, også ved korte svar. */}
@@ -654,7 +680,23 @@ function TopicEditor({
           </FlowFooter>
         )}
 
-        {editable && (
+        {/* Mens man fortæller mere, står optagelsen i bunden, så man bliver hos sin tekst. */}
+        {editable && about && (
+          <div
+            className={`sticky bottom-0 mt-10 bg-base-100 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}
+          >
+            <TellMoreComposer
+              id={id}
+              draftKey={{ userId, bookId: book.id, topicKey: topic.key }}
+              title={topic.title}
+              about={about}
+              onBusy={setTelling}
+              onClose={() => setAbout(null)}
+            />
+          </div>
+        )}
+
+        {editable && !about && (
           <FlowFooter error={update.isError && <FormError>{t('answers.saveError')}</FormError>}>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:gap-5">
               <Link to={list} className="btn btn-ghost btn-lg text-lg font-medium">
@@ -674,63 +716,6 @@ function TopicEditor({
         )}
       </main>
     </div>
-  );
-}
-
-// Kortet "Fortæl mere" på emnesiden. Det står øverst, så man ikke skal forbi
-// hele teksten for at finde det: under titlen på mobil og øverst i højre
-// kolonne på desktop, som står fast, mens man scroller. Har emnet opfølgende
-// spørgsmål, står de her, og hvert åbner interviewet på netop det spørgsmål.
-function TellMoreCard({
-  book,
-  topicKey,
-  followUps,
-  className,
-}: {
-  book: Book;
-  topicKey: string;
-  followUps: TopicFollowUp[];
-  className: string;
-}) {
-  const { t } = useI18n();
-  const interview = `${bookPath(book)}/interview?topic=${topicKey}`;
-  return (
-    <section className={`rounded-3xl border border-base-300 bg-base-200 px-6 py-5 ${className}`}>
-      <h2 className="text-[17px] font-bold">{t('answers.more')}</h2>
-      <p className="mt-1.5 text-[15px] leading-normal sv-muted">{t('answers.moreHint')}</p>
-      {followUps.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-4">
-          {followUps.map((question) => (
-            <li key={question.id}>
-              <p className="sv-eyebrow">{t(`interview.followUp.${question.kind}`)}</p>
-              <p className="mt-1 text-[17px] font-bold leading-snug">{question.text}</p>
-              <Link
-                to={`${interview}&followUp=${question.id}`}
-                className="btn btn-accent mt-2.5 rounded-full font-medium"
-              >
-                <MicIcon className="size-4" />
-                {t('answers.tellAbout')}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-        {followUps.length === 0 && (
-          <Link to={interview} className="btn btn-accent btn-lg rounded-full font-medium">
-            <MicIcon className="size-5" />
-            {t('answers.tellMore')}
-          </Link>
-        )}
-        <Link
-          to={`${interview}&mode=text`}
-          className="link link-hover inline-flex min-h-11 items-center gap-2 text-[15px] font-medium sv-muted"
-        >
-          <KeyboardIcon className="size-4" />
-          {t('answers.writeMore')}
-        </Link>
-      </div>
-    </section>
   );
 }
 

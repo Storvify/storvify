@@ -18,6 +18,9 @@ import {
   SkipBackIcon,
   SkipForwardIcon,
   TextIcon,
+  VolumeIcon,
+  VolumeLowIcon,
+  VolumeOffIcon,
 } from '../icons';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useNavigate } from 'react-router';
@@ -334,6 +337,69 @@ function RateButton({ controls }: { controls: Controls }) {
   );
 }
 
+// iOS (Safari og appen) lader ikke siden styre lydstyrken: værdien kan ikke
+// sættes og læses altid som 1. Der bruger man telefonens knapper, så
+// lydstyrkeknappen vises ikke.
+const canSetVolume = (() => {
+  if (typeof Audio === 'undefined') return false;
+  const probe = new Audio();
+  probe.volume = 0.5;
+  return probe.volume === 0.5;
+})();
+
+// Lydstyrken: højttaleren og en skyder, der altid står fremme. Et tryk på
+// højttaleren slår lyden fra og til igen, som i Spotify. Trækkes skyderen,
+// tændes lyden igen.
+function VolumeButton() {
+  const { t } = useI18n();
+  const player = usePlayer();
+  const { audio } = player;
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+
+  // Elementet er fælles for afspillerbaren og arket, så de følger hinanden.
+  useEffect(() => {
+    const element = audio.current;
+    if (!element) return;
+    const update = () => {
+      setVolume(element.volume);
+      setMuted(element.muted);
+    };
+    update();
+    element.addEventListener('volumechange', update);
+    return () => element.removeEventListener('volumechange', update);
+  }, [audio]);
+
+  if (!canSetVolume) return null;
+  const level = muted ? 0 : volume;
+  const Icon = level === 0 ? VolumeOffIcon : level < 0.5 ? VolumeLowIcon : VolumeIcon;
+  return (
+    <div className="flex h-9 shrink-0 items-center rounded-selector border border-primary-content/35">
+      <button
+        type="button"
+        onClick={player.toggleMute}
+        aria-label={t(muted ? 'player.unmute' : 'player.mute')}
+        aria-pressed={muted}
+        className="flex h-full w-[34px] items-center justify-center rounded-selector hover:bg-primary-content/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content"
+      >
+        <Icon className="size-[18px]" />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={level}
+        onChange={(event) => player.setVolume(Number(event.currentTarget.value))}
+        aria-label={t('player.volume')}
+        aria-valuetext={`${Math.round(level * 100)} %`}
+        className="sv-seek ml-1 mr-3 w-24 shrink-0"
+        style={{ '--progress': `${level * 100}%` } as CSSProperties}
+      />
+    </div>
+  );
+}
+
 // Tidslinjen. inline: tiderne på hver side af linjen på én række (afspillerbaren).
 function Progress({ controls, inline = false }: { controls: Controls; inline?: boolean }) {
   const { t } = useI18n();
@@ -467,6 +533,7 @@ function MiniPlayer({ controls, info, onOpen }: { controls: Controls; info: Info
         </div>
       </div>
       <div className="hidden flex-[1_1_260px] items-center justify-end gap-2 md:flex">
+        <VolumeButton />
         <RateButton controls={controls} />
         <IconButton label={t('player.open', { title })} onClick={onOpen} className="size-11">
           <ChevronUpIcon className="size-6" />
@@ -605,12 +672,13 @@ function Sheet({
           </div>
           <Progress controls={controls} />
           <Transport controls={controls} />
-          <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <RateButton controls={controls} />
+            <VolumeButton />
             <button
               type="button"
               onClick={toChapters}
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-selector border border-primary-content/35 px-3.5 text-sm font-bold hover:bg-primary-content/10"
+              className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-selector border border-primary-content/35 px-3.5 text-sm font-bold hover:bg-primary-content/10"
             >
               <ListIcon className="size-4" />
               {t('player.chapters')}
