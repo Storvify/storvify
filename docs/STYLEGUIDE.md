@@ -67,6 +67,13 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
 - "Kapitler" i bunden af afspilleren lukker arket og går til kapitellisten
   på bogsiden (`/books/:id/read#kapitler`); bogsiden ruller selv derned. Lyden
   spiller videre.
+- Lydstyrken (`VolumeButton`) er en pille med en højttaler og en skyder
+  (`.sv-seek`), der altid står fremme og har fast bredde, så intet flytter
+  sig. Den står ved siden af hastigheden, i afspilleren og i afspillerbaren
+  på desktop. Et tryk på højttaleren slår lyden fra og til igen, som i
+  Spotify; skyderen står i bund, mens lyden er slået fra, og trækkes den,
+  tændes lyden. Ikonet følger niveauet (fuld, lav, slukket). På iOS kan siden
+  ikke styre lydstyrken, så knappen vises ikke; der bruges telefonens knapper.
 - På desktop står afspillerbaren i bunden på alle sider.
 - Den åbne afspiller fylder skærmen i bordeaux, men indholdet (topbjælken med
   "Luk" og "Afslut", betjeningen og teksten) holder appens standardbredde

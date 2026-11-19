@@ -13,6 +13,10 @@ interface Player {
   playing: boolean;
   rate: number;
   setRate: (rate: number) => void;
+  /** Lydstyrken fra 0 til 1, og lyden tændes. Ændringen kommer som volumechange på elementet. */
+  setVolume: (volume: number) => void;
+  /** Slå lyden fra eller til igen (højttaleren ved lydstyrken). */
+  toggleMute: () => void;
   open: boolean;
   setOpen: (open: boolean) => void;
   view: PlayerView;
@@ -50,6 +54,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     removing.current = window.setTimeout(() => setBookId(null), 450);
   }
 
+  function setVolume(volume: number) {
+    const element = audio.current;
+    if (!element) return;
+    element.muted = false;
+    element.volume = volume;
+  }
+
+  function toggleMute() {
+    const element = audio.current;
+    if (!element) return;
+    element.muted = !element.muted;
+    // Står skyderen i bund, giver det ingen lyd at slå til; så skrues der op.
+    if (!element.muted && element.volume === 0) element.volume = 0.5;
+  }
+
   function start(id: string, index: number, { open: show = true } = {}) {
     // Startes en bog lige efter krydset, må den ventende fjernelse ikke ramme den.
     window.clearTimeout(removing.current);
@@ -81,6 +100,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         playing,
         rate,
         setRate,
+        setVolume,
+        toggleMute,
         open,
         setOpen,
         view,

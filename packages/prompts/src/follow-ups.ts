@@ -126,3 +126,62 @@ export const followUpQuestionsEnV1: PromptDefinition<Vars> = {
     `Answers under the topic:\n\n${topicAnswers}\n\n` +
     `The rest of the book's answers:\n\n${otherAnswers}`,
 };
+
+// v2: flere spørgsmål pr. emne (op til tre uddybende og op til tre i hver sin
+// nye retning), så fortælleren kan bladre til "Andre spørgsmål" og få nogle,
+// der handler om noget helt andet under emnet. Reglerne er de samme.
+export const followUpQuestionsDaV2: PromptDefinition<Vars> = {
+  ...followUpQuestionsDaV1,
+  version: 2,
+  system: followUpQuestionsDaV1.system
+    .replace(
+      'op til to, der uddyber noget, fortælleren har sagt ' +
+        'under emnet (deeper), og ét i en ny retning under samme emne (newAngle).',
+      'op til tre, der uddyber noget, fortælleren har sagt ' +
+        'under emnet (deeper), og op til tre i hver sin nye retning under samme emne (newAngles).',
+    )
+    .replace(
+      '- To spørgsmål skal handle om to forskellige ting. Ét godt spørgsmål er bedre end to, ' +
+        'hvor det ene er søgt: er der kun én ting at uddybe, så skriv ét.',
+      '- Spørgsmålene skal handle om hver sin ting. Få gode spørgsmål er bedre end flere, ' +
+        'hvor nogle er søgte: er der kun én ting at uddybe, så skriv ét.',
+    )
+    .replace(
+      'Spørgsmålet i en ny retning (newAngle):\n' +
+        '- Det hører under emnets titel, men handler om noget, fortælleren slet ikke har været ' +
+        'inde på.',
+      'Spørgsmålene i en ny retning (newAngles):\n' +
+        '- Hvert spørgsmål hører under emnets titel, men handler om noget, fortælleren slet ' +
+        'ikke har været inde på. De skal pege i hver sin retning (fx et sted, en vane og en ' +
+        'ting).',
+    ),
+};
+
+export const followUpQuestionsEnV2: PromptDefinition<Vars> = {
+  ...followUpQuestionsEnV1,
+  version: 2,
+  system: followUpQuestionsEnV1.system
+    .replace(
+      'up to two that go deeper into something ' +
+        'the narrator said under the topic (deeper), and one in a new direction under the same ' +
+        'topic (newAngle).',
+      'up to three that go deeper into something ' +
+        'the narrator said under the topic (deeper), and up to three, each in its own new ' +
+        'direction under the same topic (newAngles).',
+    )
+    .replace(
+      '- Two questions must be about two different things. One good question is better than ' +
+        'two where one is a stretch: if there is only one thing to go deeper into, write one.',
+      '- Each question must be about a different thing. A few good questions are better than ' +
+        'more where some are a stretch: if there is only one thing to go deeper into, write one.',
+    )
+    .replace(
+      'The question in a new direction (newAngle):\n' +
+        "- It belongs under the topic's title but is about something the narrator has not " +
+        'touched on at all.',
+      'The questions in a new direction (newAngles):\n' +
+        "- Each question belongs under the topic's title but is about something the narrator " +
+        'has not touched on at all. They must each point in a different direction (e.g. a ' +
+        'place, a habit and a thing).',
+    ),
+};

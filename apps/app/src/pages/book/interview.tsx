@@ -158,17 +158,12 @@ function InterviewScreen({
           : firstOpen;
   const [index, setIndex] = useState(initialIndex);
   // Hvilket af emnets spørgsmål der står som overskrift: opfølgningerne i
-  // rækkefølge og til sidst hovedspørgsmålet. ?followUp= åbner et bestemt.
-  const [questionAt, setQuestionAt] = useState(() =>
-    Math.max(
-      0,
-      (topics[initialIndex]?.followUps ?? []).findIndex((q) => q.id === params.get('followUp')),
-    ),
-  );
+  // rækkefølge og til sidst hovedspørgsmålet.
+  const [questionAt, setQuestionAt] = useState(0);
   // Var der nok til bogen, da runde 2 begyndte? Når bogen når mærket
   // undervejs, vises slutskærmen én gang, så snart man ikke er midt i et svar.
   const [enoughAtStart, setEnoughAtStart] = useState(enough);
-  const [mode, setMode] = useState<Mode>(params.get('mode') === 'text' ? 'text' : 'voice');
+  const [mode, setMode] = useState<Mode>('voice');
   const [text, setText] = useState('');
   // Optagelsen er en kladde fra et tidligere besøg, ikke lige optaget.
   const [restored, setRestored] = useState(false);

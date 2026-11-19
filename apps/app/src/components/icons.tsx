@@ -56,8 +56,12 @@ import {
   LuUser,
   LuUserPlus,
   LuUsers,
+  LuVolume1,
+  LuVolume2,
+  LuVolumeX,
   LuWifiOff,
   LuX,
+  LuShuffle,
 } from 'react-icons/lu';
 import { SiApple } from 'react-icons/si';
 import { TbRewindBackward15, TbRewindForward15 } from 'react-icons/tb';
@@ -78,6 +82,9 @@ export const CompassIcon = lucide(LuCompass);
 export const ListChecksIcon = lucide(LuListChecks);
 export const ListIcon = lucide(LuList);
 export const GridIcon = lucide(LuLayoutGrid);
+export const VolumeIcon = lucide(LuVolume2);
+export const VolumeLowIcon = lucide(LuVolume1);
+export const VolumeOffIcon = lucide(LuVolumeX);
 export const ReceiptIcon = lucide(LuReceipt);
 export const CardIcon = lucide(LuCreditCard);
 export const SettingsIcon = lucide(LuSettings);
@@ -113,6 +120,7 @@ export const KeyboardIcon = lucide(LuKeyboard);
 export const HeadphonesIcon = lucide(LuHeadphones);
 export const InfinityIcon = lucide(LuInfinity);
 export const RetryIcon = lucide(LuRotateCcw);
+export const ShuffleIcon = lucide(LuShuffle);
 export const OfflineIcon = lucide(LuWifiOff);
 export const DevicesIcon = lucide(LuMonitorSmartphone);
 export const ComputerIcon = lucide(LuMonitor);

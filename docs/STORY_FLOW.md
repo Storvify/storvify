@@ -136,10 +136,21 @@ login / opret konto
   "Fortæl mere" i højre kolonne et link til runde 2 (`?more=1`).
   `/books/:id/answers/:emne` (I7) viser emnets svar med ét felt pr. svar og
   "Gem ændringer" (`PATCH /books/:id/interview/answers/:svarId`). Kortet
-  "Fortæl mere" står øverst: under titlen på mobil og øverst i højre kolonne
-  på desktop, over spørgsmålet, der blev stillet. Det viser emnets opfølgende
-  spørgsmål, hvert med "Fortæl om det" (`?topic=&followUp=`), og "Skriv mere
-  i stedet" (`?mode=text`). Uden spørgsmål er det én knap, "Fortæl mere". Et
+  "Tilføj mere om emnet" står øverst som en opgave: under titlen og over
+  teksten, i én kolonne i læsebredde. Har emnet opfølgende spørgsmål, hedder
+  det "Nye spørgsmål til dig", har samme ikon som pillen "Nye spørgsmål venter på
+  dig" på emnets kort i listen, og viser spørgsmålene som rækker med "Svar",
+  to ved siden af hinanden fra tablet. Der vises to ad gangen, et uddybende
+  og et i en ny retning; "Andre spørgsmål" bladrer til de næste to og
+  begynder forfra efter de sidste. Spørgsmålet, der blev stillet til
+  emnet, står øverst i teksten. Uden spørgsmål er
+  det én knap, "Fortæl mere". Et tryk åbner optagelsen i sidens bund, hvor
+  "Annuller" og "Gem ændringer" ellers står: spørgsmålet, mikrofonen og "Skriv
+  i stedet" (`components/book/tell-more.tsx`). Man bliver på siden og sendes
+  ikke tilbage til interviewet. Svaret gemmes med spørgsmålet (`followUpId`)
+  og står derefter i teksten. Midt i en optagelse kan spørgsmålet ikke
+  skiftes. Ligger der en ikke-gemt optagelse til emnet på enheden, åbner
+  trykket i stedet interviewet, hvor den hentes ind. Et
   afsnit, der er svar på en opfølgning, har spørgsmålet stående over sig. Svarene kan kun
   rettes, mens bogen er i interviewet; derefter vises de uden felter, fordi
   fakta bygger på dem. Et lydsvar, der stadig skrives ned, står som "Skrives
