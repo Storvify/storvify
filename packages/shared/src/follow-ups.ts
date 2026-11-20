@@ -12,10 +12,29 @@ export type FollowUpKind = z.infer<typeof FollowUpKindSchema>;
 
 /**
  * open: kan vises. answered: et svar peger på det. replaced: nye spørgsmål
- * har afløst det, fordi der er fortalt mere under emnet.
+ * har afløst det, fordi der er fortalt mere under emnet. dismissed:
+ * fortælleren har meldt, at det ikke passer (FollowUpReport), og det vises
+ * ikke igen. filtered: Jev sorterede det fra (passesFollowUpCheck); det vises
+ * aldrig, men gemmes med Jevs tal, så admin kan se hvad og hvorfor.
  */
-export const FollowUpStatusSchema = z.enum(['open', 'answered', 'replaced']);
+export const FollowUpStatusSchema = z.enum(['open', 'answered', 'replaced', 'dismissed', 'filtered']);
 export type FollowUpStatus = z.infer<typeof FollowUpStatusSchema>;
+
+/**
+ * Hvorfor et opfølgende spørgsmål ikke passer ("Passer ikke?" i interviewet,
+ * M9). not_true: det er ikke sket. cant_remember: det kan fortælleren ikke
+ * huske. too_personal: for personligt. other: noget andet, gerne med en tekst.
+ */
+export const FollowUpReportReasonSchema = z.enum(['not_true', 'cant_remember', 'too_personal', 'other']);
+export type FollowUpReportReason = z.infer<typeof FollowUpReportReasonSchema>;
+
+/** Fortælleren melder, at et opfølgende spørgsmål ikke passer. */
+export const ReportFollowUpSchema = z.object({
+  reason: FollowUpReportReasonSchema,
+  // Kun til "Andet". Brugerens egne ord (docs/RETENTION.md).
+  note: z.string().trim().max(500).optional(),
+});
+export type ReportFollowUp = z.infer<typeof ReportFollowUpSchema>;
 
 /** Et åbent spørgsmål, som appen får det. */
 export const TopicFollowUpSchema = z.object({

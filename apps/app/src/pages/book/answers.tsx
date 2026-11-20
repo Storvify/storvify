@@ -12,6 +12,7 @@ import {
   bookFill,
   countWords,
   enoughForBook,
+  topicEnoughMinutes,
   topicMinutes,
   type Book, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
@@ -36,7 +37,7 @@ import { AnswerMenu, DeleteAnswerDialog, useLongPress } from '../../components/b
 import { useMedia } from '../../components/ui/drag-to-close';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../components/book/tell-more';
-import { TopicBar } from '../../components/book/topic-progress';
+import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource, answerWhen } from '../../lib/answer-source';
@@ -108,6 +109,7 @@ export function Answers() {
                 key={topic.key}
                 book={book}
                 topic={topic}
+                goal={topicEnoughMinutes(book.templateId, topics.length, book.extraPages)}
                 n={i + 1}
                 first={i === 0}
                 last={i === topics.length - 1}
@@ -286,6 +288,7 @@ const CARD_PILL =
 function TopicRow({
   book,
   topic,
+  goal,
   n,
   first,
   last,
@@ -297,6 +300,8 @@ function TopicRow({
 }: {
   book: Book;
   topic: Topic;
+  // Emnets mål i minutter (topicEnoughMinutes).
+  goal: number;
   n: number;
   first: boolean;
   last: boolean;
@@ -314,7 +319,6 @@ function TopicRow({
   const words = texts.reduce((sum, text) => sum + countWords(text), 0);
   const failed = topic.answers.some((answer) => answer.failed);
   const transcribing = topic.answers.some((answer) => answer.text === null && !answer.failed);
-  const voice = topic.answers.some((answer) => answer.kind === 'voice');
   // Ordtallet venter, til alt er skrevet ned, så det ikke står "0 ord" undervejs.
   const status = failed
     ? t('answers.failedShort')
@@ -349,9 +353,12 @@ function TopicRow({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
                 <h2 className="text-xl font-bold leading-snug">{topic.title}</h2>
-                <span className={`flex items-center gap-2 text-sm ${failed ? 'text-error' : 'sv-muted'}`}>
-                  {voice && <SmallWave />}
-                  {`${t(voice ? 'answers.voice' : 'answers.text')} · ${status}`}
+                {/* Hvor mange af emnets tre spørgsmål der er besvaret, og hvor
+                    meget der er fortalt. Et emne kan have både tale og tekst,
+                    så der står ikke, hvordan det er fortalt. */}
+                <span className={`flex items-center gap-2.5 text-sm ${failed ? 'text-error' : 'sv-muted'}`}>
+                  <TopicBar n={n} answered={answeredQuestions(topic.answers)} />
+                  {status}
                 </span>
               </div>
               {texts.length > 0 && (
@@ -365,10 +372,14 @@ function TopicRow({
                 </p>
               )}
             </div>
-            {/* Stregerne står ved knappen: hvor mange af emnets tre spørgsmål der
-                er besvaret, og hvor man fortsætter. */}
+            {/* Ringen står ved knappen: hvor meget der mangler, og hvor man fortsætter. */}
             <div className="flex shrink-0 items-center gap-3">
-              <TopicBar n={n} answered={answeredQuestions(topic.answers)} />
+              <TopicRing
+                n={n}
+                minutes={topicMinutes(topic.answers)}
+                goal={goal}
+                written={topic.answers.every((answer) => answer.kind === 'text')}
+              />
               <span className={`${CARD_PILL} max-sm:flex-1`}>
                 {t(editable ? 'answers.open' : 'answers.view')}
                 <ChevronRightIcon className="size-4" />
@@ -397,7 +408,7 @@ function EmptyTopic({
 }) {
   const { t } = useI18n();
   // Samme form som de fortalte kort, men uden fyld: emnet venter bare på at
-  // blive fortalt. Stregerne er tomme, og "Begynd" er den samme pille som "Se og ret".
+  // blive fortalt. Ringen er tom, og "Begynd" er den samme pille som "Se og ret".
   const card =
     'flex flex-col gap-3 rounded-3xl border border-base-300 px-5 py-4 sm:flex-row sm:items-center sm:gap-6 lg:px-6';
   const body = (
@@ -407,7 +418,7 @@ function EmptyTopic({
         <span className="text-sm sv-muted">{t('answers.empty')}</span>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <TopicBar answered={0} />
+        <span aria-hidden className="size-7 shrink-0 rounded-full border-[2.5px] border-base-300" />
         {editable && (
           <span className={`${CARD_PILL} max-sm:flex-1`}>
             {t('answers.tell')}
@@ -1185,18 +1196,5 @@ function ThreadRow({
       </div>
       <div className="min-w-0">{children}</div>
     </div>
-  );
-}
-
-// Den lille bølge ved emnets status i listen.
-const SMALL_WAVE = [6, 10, 14, 9, 16, 12, 7, 13, 16, 10, 6, 4];
-
-function SmallWave() {
-  return (
-    <span aria-hidden className="flex h-4 items-center gap-0.5">
-      {SMALL_WAVE.map((height, i) => (
-        <span key={i} className="w-[3px] rounded-sm bg-current" style={{ height }} />
-      ))}
-    </span>
   );
 }

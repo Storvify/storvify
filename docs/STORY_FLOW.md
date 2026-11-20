@@ -258,7 +258,15 @@ login / opret konto
   svar, står en opfølgning som overskrift i stedet for hovedspørgsmålet, med
   "Uddyb det, du fortalte" eller "Et nyt spor" over og uden ledetråde. "Et
   andet spørgsmål" åbner arket med hovedspørgsmålet og opfølgningerne med
-  deres badges, og man vælger selv; intet gemmes. Et svar på en opfølgning gemmes med
+  deres badges, og man vælger selv; intet gemmes.
+  Et opfølgende spørgsmål kan meldes med et diskret "Passer ikke?" ud for
+  badget over spørgsmålet og i hjørnet af det i listen (M9). Et lille ark
+  spørger om grunden ("Det er ikke sket", "Det kan jeg ikke huske", "Det er
+  for personligt" eller "Andet" med frivillig tekst), og spørgsmålet
+  forsvinder med det samme (`POST
+  /books/:id/interview/follow-ups/:followUpId/report`, status `dismissed`).
+  Er der ikke flere åbne spørgsmål til emnet, skriver workeren nye, og det
+  meldte står blandt de stillede, så det ikke kommer igen. Et svar på en opfølgning gemmes med
   spørgsmålet (`followUpId`). `?more=1` tager emnerne efter, hvor lidt der er
   fortalt (`followUpOrder`), lagt når runden begynder, og starter på det
   første emne, der har et spørgsmål klar. "Næste emne" går videre uden at

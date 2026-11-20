@@ -1,11 +1,14 @@
 import {
   FollowUpKindSchema,
+  FollowUpReportReasonSchema,
   FollowUpStatusSchema,
   type FollowUpKind,
+  type FollowUpReportReason,
   type FollowUpStatus,
 } from '@storvify/shared';
-import { check, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, real, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
+import { profiles } from './profiles';
 import { createdAt, oneOf } from './columns';
 
 /**
@@ -31,11 +34,49 @@ export const topicFollowUps = pgTable(
     status: text().$type<FollowUpStatus>().notNull().default('open'),
     // Prompten, spørgsmålet blev lavet med (docs/DOMAIN.md: prompts versioneres).
     promptVersion: text(),
+    // Jevs tjek (checkFollowUps i worker): svarene fortæller det allerede,
+    // spørgsmålet går ud fra noget, der ikke er fortalt, og det er svært at
+    // huske. Null for spørgsmål fra før tallene blev gemt (M9, #102).
+    told: real(),
+    assumes: real(),
+    hard: real(),
     createdAt: createdAt(),
   },
   (t) => [
     index('topic_follow_ups_book_topic_idx').on(t.bookId, t.topicKey),
     check('topic_follow_ups_kind_check', oneOf('kind', FollowUpKindSchema.options)),
     check('topic_follow_ups_status_check', oneOf('status', FollowUpStatusSchema.options)),
+  ],
+).enableRLS();
+
+/**
+ * Fortællerens meldinger om et opfølgende spørgsmål, der ikke passer
+ * ("Passer ikke?", M9). Spørgsmålet sættes til dismissed, og meldingen
+ * bruges i admin til at se, hvad AI'en spørger forkert om. Én melding pr.
+ * spørgsmål og fortæller. Noten er brugerens egne ord og følger bogen og
+ * kontoen (docs/RETENTION.md). RLS er slået til uden policies: kun api'en
+ * læser og skriver.
+ */
+export const followUpReports = pgTable(
+  'follow_up_reports',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    followUpId: uuid()
+      .notNull()
+      .references(() => topicFollowUps.id, { onDelete: 'cascade' }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    reason: text().$type<FollowUpReportReason>().notNull(),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('follow_up_reports_follow_up_user_key').on(t.followUpId, t.userId),
+    index('follow_up_reports_book_idx').on(t.bookId),
+    check('follow_up_reports_reason_check', oneOf('reason', FollowUpReportReasonSchema.options)),
   ],
 ).enableRLS();

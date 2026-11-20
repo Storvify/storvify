@@ -15,6 +15,7 @@ import {
 import {
   AudioMimeTypeSchema,
   LocaleSchema,
+  ReportFollowUpSchema,
   SaveAudioAnswerSchema,
   SaveTextAnswerSchema,
   UpdateAnswerSchema,
@@ -22,6 +23,7 @@ import {
   type BookAnswers,
   type InterviewAnswer,
   type Locale,
+  type ReportFollowUp,
   type SaveAudioAnswer,
   type SaveTextAnswer,
   type UpdateAnswer,
@@ -72,6 +74,18 @@ export class InterviewController {
     @Body(new ZodValidationPipe(SaveTextAnswerSchema)) input: SaveTextAnswer,
   ): Promise<InterviewAnswer> {
     return this.interview.saveText(userId, id, input);
+  }
+
+  // "Passer ikke?": fortælleren melder et opfølgende spørgsmål (M9).
+  @Post('follow-ups/:followUpId/report')
+  @HttpCode(204)
+  reportFollowUp(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Param('followUpId', ParseUUIDPipe) followUpId: string,
+    @Body(new ZodValidationPipe(ReportFollowUpSchema)) input: ReportFollowUp,
+  ): Promise<void> {
+    return this.interview.reportFollowUp(userId, id, followUpId, input);
   }
 
   // Lyden er selve body'en (express.raw i main.ts), så den ikke skal pakkes i

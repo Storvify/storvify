@@ -1,7 +1,7 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { storyBibles, topicFollowUps, type Db } from '@storvify/db';
-import { FollowUpJobSchema, QUEUES } from '@storvify/shared';
+import { FollowUpJobSchema, passesFollowUpCheck, QUEUES } from '@storvify/shared';
 import type { Job } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { loadAnswers, loadBook } from '../ai/book-context';
@@ -44,7 +44,7 @@ export class FollowUpsProcessor extends WorkerHost {
       .select({ text: topicFollowUps.text })
       .from(topicFollowUps)
       .where(about);
-    const { questions, promptVersion } = await followUpQuestions(bookAiHooks(this.db, bookId), {
+    const { checked, promptVersion } = await followUpQuestions(bookAiHooks(this.db, bookId), {
       locale: book.language,
       narrator: book.narrator,
       topic: topic.title,
@@ -52,24 +52,36 @@ export class FollowUpsProcessor extends WorkerHost {
       answers,
       asked: asked.map((question) => question.text),
     });
-    if (questions.length === 0) return;
+    if (checked.length === 0) return;
+    // Alle Haikus spørgsmål gemmes med Jevs tal (M9, #102). De, Jev sorterer
+    // fra, får status filtered og vises aldrig, men admin kan se hvad og hvorfor.
+    const passed = checked.filter(passesFollowUpCheck).length;
 
-    // De nye afløser de åbne i ét hug, så emnet aldrig står med to sæt.
     await this.db.transaction(async (tx) => {
-      await tx
-        .update(topicFollowUps)
-        .set({ status: 'replaced' })
-        .where(and(about, eq(topicFollowUps.status, 'open')));
+      // De nye afløser de åbne i ét hug, så emnet aldrig står med to sæt. Kom
+      // der intet igennem, bliver de åbne stående.
+      if (passed > 0) {
+        await tx
+          .update(topicFollowUps)
+          .set({ status: 'replaced' })
+          .where(and(about, eq(topicFollowUps.status, 'open')));
+      }
       await tx.insert(topicFollowUps).values(
-        questions.map((question) => ({
+        checked.map((question) => ({
           bookId,
           topicKey,
           kind: question.kind,
           text: question.text,
+          status: passesFollowUpCheck(question) ? ('open' as const) : ('filtered' as const),
           promptVersion,
+          told: question.told,
+          assumes: question.assumes,
+          hard: question.hard,
         })),
       );
     });
-    this.logger.log(`Wrote ${questions.length} follow-up questions for book ${bookId}`);
+    this.logger.log(
+      `Wrote ${passed} follow-up questions for book ${bookId} (${checked.length - passed} filtered)`,
+    );
   }
 }

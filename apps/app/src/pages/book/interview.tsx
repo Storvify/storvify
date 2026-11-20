@@ -8,6 +8,7 @@ import {
   useStartFacts,
   queryKeys,
   useChooseQuestion,
+  useReportFollowUp,
   useUpdateTopics,
 } from '@storvify/api-client';
 import {
@@ -17,6 +18,7 @@ import {
   topicMinutes,
   answeredQuestions,
   TOPIC_QUESTIONS,
+  type FollowUpReportReason,
   type TopicFollowUp,
   type Answer,
   type BookAnswers,
@@ -192,6 +194,9 @@ function InterviewScreen({
   const saveDraftPart = useSaveAudioAnswer(id);
   const skip = useUpdateTopics(id, locale);
   const choose = useChooseQuestion(id, locale);
+  // "Passer ikke?" (M9): det opfølgende spørgsmål, der meldes, mens arket er åbent.
+  const report = useReportFollowUp(id, locale);
+  const [reporting, setReporting] = useState<TopicFollowUp | null>(null);
   // Listen over emnets spørgsmål ("Et andet spørgsmål").
   const [choosing, setChoosing] = useState(false);
   const saving = saveAudio.isPending;
@@ -451,7 +456,20 @@ function InterviewScreen({
                   <p className="mb-4 text-[17px] leading-relaxed sv-muted">{t('interview.waitingGaveUp')}</p>
                 )}
                 {followUp && (
-                  <p className="sv-eyebrow mb-3">{t(`interview.followUp.${followUp.kind}`)}</p>
+                  // "Passer ikke?" står diskret ud for badget, så man kan sige fra,
+                  // uden at det fylder som en knap.
+                  <div className="mb-3 flex items-baseline justify-between gap-4">
+                    <p className="sv-eyebrow">{t(`interview.followUp.${followUp.kind}`)}</p>
+                    {recording === 'idle' && (
+                      <button
+                        type="button"
+                        onClick={() => setReporting(followUp)}
+                        className="shrink-0 text-sm sv-muted underline-offset-4 hover:underline"
+                      >
+                        {t('interview.report.open')}
+                      </button>
+                    )}
+                  </div>
                 )}
                 <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
                   {followUp ? followUp.text : topicQuestion(topic, t)}
@@ -702,7 +720,19 @@ function InterviewScreen({
               ? setChosen(choice === 'main' ? 'main' : (followUps.find((q) => q.id === choice) ?? null))
               : choose.mutate({ topicKey: topic.key, optionKey: choice })
           }
+          onReport={(choice) => setReporting(followUps.find((q) => q.id === choice) ?? null)}
           onClose={() => setChoosing(false)}
+        />
+      )}
+      {reporting && (
+        <ReportSheet
+          question={reporting.text}
+          onSend={(reason, note) => {
+            report.mutate({ followUpId: reporting.id, input: { reason, note } });
+            // Det meldte spørgsmål står ikke længere som overskrift.
+            if (followUp?.id === reporting.id) setChosen(null);
+          }}
+          onClose={() => setReporting(null)}
         />
       )}
       {showTold && topic && (
@@ -1047,6 +1077,7 @@ function QuestionSheet({
   topic,
   options,
   onChoose,
+  onReport,
   onClose,
 }: {
   topic: string;
@@ -1058,6 +1089,8 @@ function QuestionSheet({
     current: boolean;
   }[];
   onChoose: (id: string) => void;
+  // "Passer ikke?" på et opfølgende spørgsmål.
+  onReport: (id: string) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -1097,7 +1130,7 @@ function QuestionSheet({
         </div>
         <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-6 pt-3 pb-6 lg:px-8">
           {options.map((option) => (
-            <li key={option.id}>
+            <li key={option.id} className="relative">
               <button
                 type="button"
                 aria-pressed={option.current}
@@ -1114,6 +1147,8 @@ function QuestionSheet({
                     </span>
                   )}
                   <span className="block text-[17px] font-bold leading-snug">{option.text}</span>
+                  {/* Plads til "Passer ikke?" i hjørnet. */}
+                  {option.kind && option.kind !== 'main' && <span className="block h-5" />}
                 </span>
                 {option.current && (
                   <span className="flex shrink-0 items-center gap-1 pt-0.5 text-sm font-medium sv-muted">
@@ -1122,9 +1157,118 @@ function QuestionSheet({
                   </span>
                 )}
               </button>
+              {/* Diskret i hjørnet og uden for kortets knap, så et tryk ikke
+                  vælger spørgsmålet. Kun AI'ens opfølgende spørgsmål kan meldes. */}
+              {option.kind && option.kind !== 'main' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    ref.current?.close();
+                    onReport(option.id);
+                  }}
+                  className="absolute right-4 bottom-2.5 text-sm sv-muted underline-offset-4 hover:underline"
+                >
+                  {t('interview.report.open')}
+                </button>
+              )}
             </li>
           ))}
         </ul>
+      </motion.div>
+    </dialog>
+  );
+}
+
+// "Passer ikke?" (M9): hvorfor spørgsmålet ikke passer. Grunden gemmes til
+// admin, og spørgsmålet forsvinder fra emnet. Kun "Andet" har et tekstfelt.
+const REPORT_REASONS: FollowUpReportReason[] = ['not_true', 'cant_remember', 'too_personal', 'other'];
+
+function ReportSheet({
+  question,
+  onSend,
+  onClose,
+}: {
+  question: string;
+  onSend: (reason: FollowUpReportReason, note: string | undefined) => void;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  const drag = useDragToClose(() => ref.current?.close());
+  const [reason, setReason] = useState<FollowUpReportReason | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+
+  return (
+    <dialog ref={ref} className="modal modal-bottom" aria-labelledby="report-title" onClose={onClose}>
+      <motion.div {...drag.sheet} className="modal-box mx-auto flex max-h-[85dvh] w-full max-w-xl flex-col bg-base-100 p-0 pb-[env(safe-area-inset-bottom)]">
+        <div {...drag.handle} className="flex justify-center pb-1 pt-4 sm:hidden">
+          <SheetHandle />
+        </div>
+        <form
+          className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 pt-6 pb-6 lg:px-8"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!reason) return;
+            onSend(reason, reason === 'other' && note.trim() ? note.trim() : undefined);
+            ref.current?.close();
+          }}
+        >
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 id="report-title" className="text-[22px] font-bold leading-tight">
+                {t('interview.report.title')}
+              </h2>
+              <p className="mt-1 text-[15px] leading-relaxed sv-muted">“{question}”</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => ref.current?.close()}
+              aria-label={t('interview.toldClose')}
+              className="btn btn-circle btn-ghost -mr-2"
+            >
+              <XIcon className="size-5" />
+            </button>
+          </div>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="sr-only">{t('interview.report.title')}</legend>
+            {REPORT_REASONS.map((option) => (
+              <label
+                key={option}
+                className="flex cursor-pointer items-center gap-3 rounded-2xl border border-base-300 px-4 py-3 text-[17px] has-checked:border-primary has-checked:bg-base-200"
+              >
+                <input
+                  type="radio"
+                  name="reason"
+                  className="radio radio-primary radio-sm"
+                  checked={reason === option}
+                  onChange={() => setReason(option)}
+                />
+                {t(`interview.report.reason.${option}`)}
+              </label>
+            ))}
+          </fieldset>
+          {reason === 'other' && (
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={500}
+              rows={3}
+              placeholder={t('interview.report.notePlaceholder')}
+              className="textarea w-full rounded-xl text-[17px]"
+            />
+          )}
+          <p className="text-sm sv-muted">{t('interview.report.lead')}</p>
+          <button
+            type="submit"
+            disabled={!reason}
+            className="btn btn-primary rounded-full px-8 text-base font-medium sm:self-end"
+          >
+            {t('interview.report.send')}
+          </button>
+        </form>
       </motion.div>
     </dialog>
   );

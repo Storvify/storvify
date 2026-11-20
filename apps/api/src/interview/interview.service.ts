@@ -8,7 +8,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { interviewMessages, interviewSessions, topicFollowUps, type Db } from '@storvify/db';
+import {
+  followUpReports,
+  interviewMessages,
+  interviewSessions,
+  topicFollowUps,
+  type Db,
+} from '@storvify/db';
 import { bookTopics, getTemplate } from '@storvify/prompts';
 import {
   answersEditable,
@@ -23,6 +29,7 @@ import {
   type FollowUpKind,
   type InterviewAnswer,
   type Locale,
+  type ReportFollowUp,
   type SaveAudioAnswer,
   type SaveTextAnswer,
   type TopicFollowUp,
@@ -100,6 +107,61 @@ export class InterviewService {
         );
     }
     return { id, topicKey: input.topicKey ?? null, kind: 'text' };
+  }
+
+  /**
+   * Fortælleren melder, at et opfølgende spørgsmål ikke passer ("Passer
+   * ikke?", M9). Meldingen gemmes til admin, og et åbent spørgsmål vises ikke
+   * igen. Er der ikke flere åbne spørgsmål til emnet, skriver workeren nye;
+   * det meldte står blandt de stillede, så det ikke kommer igen. Én melding
+   * pr. spørgsmål og fortæller: en melding mere ændrer ikke noget.
+   */
+  async reportFollowUp(
+    userId: string,
+    bookId: string,
+    followUpId: string,
+    input: ReportFollowUp,
+  ): Promise<void> {
+    await this.books.getAsCreator(userId, bookId);
+    const [question] = await this.db
+      .select({ topicKey: topicFollowUps.topicKey })
+      .from(topicFollowUps)
+      .where(and(eq(topicFollowUps.id, followUpId), eq(topicFollowUps.bookId, bookId)));
+    if (!question) throw new NotFoundException(`Follow-up ${followUpId} not found`);
+    const open = await this.db.transaction(async (tx) => {
+      await tx
+        .insert(followUpReports)
+        .values({
+          followUpId,
+          bookId,
+          userId,
+          reason: input.reason,
+          // Kun "Andet" har en tekst; den gemmes ikke ved de faste grunde.
+          note: input.reason === 'other' ? input.note || null : null,
+        })
+        .onConflictDoNothing();
+      await tx
+        .update(topicFollowUps)
+        .set({ status: 'dismissed' })
+        .where(and(eq(topicFollowUps.id, followUpId), eq(topicFollowUps.status, 'open')));
+      return tx
+        .select({ id: topicFollowUps.id })
+        .from(topicFollowUps)
+        .where(
+          and(
+            eq(topicFollowUps.bookId, bookId),
+            eq(topicFollowUps.topicKey, question.topicKey),
+            eq(topicFollowUps.status, 'open'),
+          ),
+        );
+    });
+    if (open.length === 0) {
+      this.followUps
+        .add('write', { bookId, topicKey: question.topicKey }, FOLLOW_UP_JOB)
+        .catch((error: unknown) =>
+          this.logger.error(`Nye spørgsmål efter melding om ${followUpId} kom ikke i kø`, error),
+        );
+    }
   }
 
   // Filen uploades før rækken, så en række aldrig peger på en fil, der ikke

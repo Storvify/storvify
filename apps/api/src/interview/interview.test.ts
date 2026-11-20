@@ -1,8 +1,15 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import { BadRequestException } from '@nestjs/common';
-import { interviewMessages, interviewSessions, topicFollowUps, type Db } from '@storvify/db';
+import {
+  followUpReports,
+  interviewMessages,
+  interviewSessions,
+  topicFollowUps,
+  type Db,
+} from '@storvify/db';
 import type { Queue } from 'bullmq';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -192,4 +199,36 @@ it('et opfølgende spørgsmål fra et andet emne afvises', async () => {
       followUpId: question!.id,
     }),
   ).rejects.toBeInstanceOf(BadRequestException);
+});
+
+// "Passer ikke?" (M9): et meldt spørgsmål vises ikke igen, meldingen gemmes
+// én gang, og er der ikke flere åbne spørgsmål til emnet, bedes der om nye.
+it('et meldt opfølgende spørgsmål forsvinder, og der bedes om nye, når emnet ikke har flere', async () => {
+  const add = vi.fn(async () => ({}));
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    {} as Queue,
+    { add } as unknown as Queue,
+  );
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const [first, second] = await db
+    .insert(topicFollowUps)
+    .values([
+      { bookId, topicKey, kind: 'deeper', text: 'Hvem skød du med pilene mod?' },
+      { bookId, topicKey, kind: 'new_angle', text: 'Hvor legede du helst?' },
+    ])
+    .returning({ id: topicFollowUps.id });
+  const open = async () =>
+    (await db.select().from(topicFollowUps).where(eq(topicFollowUps.status, 'open'))).map((q) => q.id);
+
+  await service.reportFollowUp(OWNER_ID, bookId, first!.id, { reason: 'not_true' });
+  await service.reportFollowUp(OWNER_ID, bookId, first!.id, { reason: 'not_true' });
+  expect(await open()).toEqual([second!.id]);
+  expect(await db.select().from(followUpReports)).toHaveLength(1);
+  expect(add).not.toHaveBeenCalled();
+
+  await service.reportFollowUp(OWNER_ID, bookId, second!.id, { reason: 'other', note: 'Jeg legede alene' });
+  expect(await open()).toEqual([]);
+  expect(add).toHaveBeenCalledWith('write', { bookId, topicKey }, expect.anything());
 });

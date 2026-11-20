@@ -285,7 +285,7 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   (`told`), går spørgsmålet ud fra noget, der ikke står i svarene
   (`assumes`), og kræver det små detaljer fra ét bestemt øjeblik, som de
   færreste husker (`hard`)? Kun spørgsmål med `told` højst 0,6, `assumes`
-  højst 0,8 og `hard` højst 0,7 gemmes (`passesFollowUpCheck`). `hard` er
+  højst 0,8 og `hard` højst 0,7 vises (`passesFollowUpCheck`). `hard` er
   målt på elleve spørgsmål skrevet til formålet (svære 0,73-0,86, gode højst
   0,67), så afstanden er lille. I eval med v3 lå Haikus egne spørgsmål på
   højst 0,60, så tjekket er et net under prompten. Fejler Jev, fejler jobbet og prøves igen,
@@ -296,7 +296,12 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   med v2's flere spørgsmål.
 - De gemmes i `topic_follow_ups`. Nye spørgsmål afløser de åbne (`replaced`);
   besvarede bliver stående, fordi svaret peger på dem
-  (`interview_messages.follow_up_id`).
+  (`interview_messages.follow_up_id`). Kommer intet igennem Jev, bliver de
+  åbne stående.
+- Alle Haikus spørgsmål gemmes med Jevs tre tal (`told`, `assumes`, `hard`;
+  M9, #102). Dem, Jev sorterer fra, får status `filtered` og vises aldrig,
+  men admin kan se hvad og hvorfor, og de står blandt de stillede, så Haiku
+  ikke foreslår dem igen. Spørgsmål fra før 20. nov. 2026 har ingen tal.
 - Trinnet er et tilbud og spærrer ikke: fejler jobbet, viser interviewet
   hovedspørgsmålet, og næste svar under emnet lægger et nyt job. Jobbet
   stopper, når bogen har en story bible.

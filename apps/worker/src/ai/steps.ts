@@ -6,7 +6,6 @@ import {
   countWords,
   FactKindSchema,
   largestGaps,
-  passesFollowUpCheck,
   OutlineStyleSchema,
   quoteInSource,
   unplacedFacts,
@@ -333,8 +332,8 @@ export async function followUpQuestions(
     asked: string[];
   },
 ): Promise<{
-  questions: FollowUpDraft[];
-  // Alle Haikus spørgsmål med Jevs sandsynligheder, til eval.
+  // Alle Haikus spørgsmål med Jevs sandsynligheder. passesFollowUpCheck
+  // afgør, hvilke der vises; alle gemmes (M9, #102).
   checked: (FollowUpDraft & { told: number; assumes: number; hard: number })[];
   promptVersion: string;
 }> {
@@ -370,8 +369,8 @@ export async function followUpQuestions(
       .slice(0, FOLLOW_UPS_PER_KIND)
       .map((text) => ({ kind: 'new_angle' as const, text: text.trim() })),
   ].filter((question) => question.text !== '');
-  // Jev sorterer dem fra, der spørger om noget, der allerede er fortalt, eller
-  // går ud fra noget, der ikke er. Hele bogen er kilden.
+  // Jev vurderer, om de spørger om noget, der allerede er fortalt, går ud fra
+  // noget, der ikke er, eller er svære at huske. Hele bogen er kilden.
   const checks = await checkFollowUps(hooks, {
     narrator: input.narrator,
     // Med spørgsmålet, svaret blev givet til: et kort svar siger ellers ikke,
@@ -384,9 +383,6 @@ export async function followUpQuestions(
   });
   const checked = drafts.map((question, i) => ({ ...question, ...checks[i]! }));
   return {
-    questions: checked
-      .filter(passesFollowUpCheck)
-      .map(({ kind, text }) => ({ kind, text })),
     checked,
     promptVersion: `${prompt.id}@${prompt.version}`,
   };

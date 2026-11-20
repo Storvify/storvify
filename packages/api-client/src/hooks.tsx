@@ -35,6 +35,7 @@ import type {
   UpdateTranslation,
   UpdateTopics,
   BookStory,
+  ReportFollowUp,
   BookTemplateId,
 } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
@@ -729,6 +730,36 @@ export function useUpdateGap(id: string) {
     mutationFn: ({ questionId, input }: { questionId: string; input: UpdateGapQuestion }) =>
       api.books.updateGap(id, questionId, input),
     onSuccess: (data) => queryClient.setQueryData(queryKeys.books.gaps(id), data),
+  });
+}
+
+// "Passer ikke?" (M9): spørgsmålet forsvinder fra emnet med det samme, og
+// emnets spørgsmål hentes igen bagefter, så nye kommer med, når de er klar.
+export function useReportFollowUp(id: string, locale: Locale) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const key = queryKeys.books.story(id, locale);
+  return useMutation({
+    mutationFn: ({ followUpId, input }: { followUpId: string; input: ReportFollowUp }) =>
+      api.books.reportFollowUp(id, followUpId, input),
+    onMutate: async ({ followUpId }: { followUpId: string; input: ReportFollowUp }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<BookStory>(key);
+      if (previous) {
+        queryClient.setQueryData<BookStory>(key, {
+          ...previous,
+          topics: previous.topics.map((topic) => ({
+            ...topic,
+            followUps: topic.followUps.filter((question) => question.id !== followUpId),
+          })),
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   });
 }
 

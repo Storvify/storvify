@@ -43,6 +43,7 @@ import {
   type BookAudio,
   type ChapterTrack,
   type ChooseQuestion,
+  type ReportFollowUp,
   GiftPreviewSchema,
   PublicGiftSchema,
   GiftsSchema,
@@ -393,6 +394,11 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       saveSetupStep: (id: string, input: SaveSetupStep): Promise<Book> =>
         request(BookSchema, `/books/${id}/setup`, { method: 'POST', body: JSON.stringify(input) }),
+      reportFollowUp: (id: string, followUpId: string, input: ReportFollowUp): Promise<void> =>
+        request(z.undefined(), `/books/${id}/interview/follow-ups/${followUpId}/report`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
       saveTextAnswer: (id: string, input: SaveTextAnswer): Promise<InterviewAnswer> =>
         request(InterviewAnswerSchema, `/books/${id}/interview/answers`, {
           method: 'POST',
