@@ -218,7 +218,7 @@ function TopicsStep({
   const [selected, setSelected] = useState<string[] | null>(null);
   const [order, setOrder] = useState<string[]>([]);
   const tall = useTallScreen();
-  const grid = useStartTop();
+  const { attach: attachGrid, top: gridTop } = useStartTop();
 
   if (catalog.isPending) return null;
   if (catalog.error) return <Navigate to="/" replace />;
@@ -297,7 +297,7 @@ function TopicsStep({
         // Boksen flugter øverst med valget af måde og bliver stående dér, når
         // man scroller: den står fast i samme højde, som den starter i.
         <div
-          ref={grid.ref}
+          ref={attachGrid}
           className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16"
         >
           <div className="min-w-0">
@@ -306,7 +306,7 @@ function TopicsStep({
           </div>
           {/* "Sådan foregår det" vises ikke på mobil, så kolonnen giver ingen tom luft. */}
           <div
-            style={{ top: grid.top }}
+            style={{ top: gridTop }}
             className={`lg:sticky lg:block lg:self-start lg:pt-9 ${mode === 'suggested' ? 'hidden' : ''}`}
           >
             {side}
@@ -322,7 +322,7 @@ function TopicsStep({
 // op under topbjælken. Måles igen, når vinduet ændres, når skriften er hentet,
 // og når sidens indtoning er færdig, fordi de alle flytter indholdet.
 function useStartTop() {
-  const [node, ref] = useState<HTMLElement | null>(null);
+  const [node, attach] = useState<HTMLElement | null>(null);
   const [top, setTop] = useState<number>();
   useLayoutEffect(() => {
     if (!node) return;
@@ -336,7 +336,7 @@ function useStartTop() {
       window.removeEventListener('animationend', measure);
     };
   }, [node]);
-  return { ref, top };
+  return { attach, top };
 }
 
 // Om skærmen er høj nok til, at "Din bog" kan starte ud for valget af måde.
@@ -371,7 +371,7 @@ function SetupShell({
 }) {
   const { t } = useI18n();
   const { data: books } = useBooks();
-  const start = useStartTop();
+  const { attach: attachStart, top: startTop } = useStartTop();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -398,7 +398,7 @@ function SetupShell({
             tablet og desktop, så mere af den er i billedet. */}
         <section
           key={step}
-          ref={start.ref}
+          ref={attachStart}
           className={`sv-step-in mt-6 flex-1 lg:mt-8 xl:mt-14 ${aside ? 'grid content-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16' : 'flex flex-col'}`}
         >
           <div className="flex min-w-0 flex-1 flex-col">
@@ -412,7 +412,7 @@ function SetupShell({
           </div>
           {/* Boksen bliver stående i den højde, den starter i, når man scroller. */}
           {aside && (
-            <div style={{ top: start.top }} className="lg:sticky lg:self-start">
+            <div style={{ top: startTop }} className="lg:sticky lg:self-start">
               {aside}
             </div>
           )}

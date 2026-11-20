@@ -3,6 +3,7 @@ import {
   useBookAnswers,
   useBookStory,
   useRetryTranscription,
+  useSaveTextAnswer,
   useUpdateAnswer,
 } from '@storvify/api-client';
 import {
@@ -18,13 +19,28 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FADE_ABOVE, FLOW_BUTTON, FlowBackBar, FlowFooter, STORY_WIDTH } from '../../components/book/flow';
-import { ChevronRightIcon, InfoIcon, LockIcon, MessageIcon, MicIcon, PencilIcon } from '../../components/icons';
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  InfoIcon,
+  LockIcon,
+  MessageIcon,
+  MicIcon,
+  PencilIcon,
+  SendIcon,
+  TrashIcon,
+} from '../../components/icons';
+import { AnswerMenu, DeleteAnswerDialog, useLongPress } from '../../components/book/answer-actions';
+import { useMedia } from '../../components/ui/drag-to-close';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../components/book/tell-more';
 import { TopicRing } from '../../components/book/topic-ring';
 import { useI18n } from '../../i18n/i18n';
-import { loadDraft } from '../../lib/answer-draft';
+import { loadDraft, type DraftKey } from '../../lib/answer-draft';
+import { answerSource, answerWhen } from '../../lib/answer-source';
 import { topicQuestion } from '../../lib/question';
+import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
 
 type Topic = BookAnswers['topics'][number];
@@ -553,43 +569,41 @@ function TopicEditor({
     }
   }
 
+  // Kopier og slet pr. afsnit. Med mus står de ved afsnittet, når musen er
+  // over det. Uden mus (telefon, tablet) holdes afsnittet inde, og en menu
+  // giver Rediger, Kopier og Slet. Teksten er så ikke et felt, før man
+  // vælger Rediger, så et tryk for at rulle ikke åbner tastaturet.
+  const touch = useMedia('(hover: none)');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<Topic['answers'][number] | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const removeAnswer = useUpdateAnswer(book.id);
+
+  function copy(answer: Topic['answers'][number]) {
+    void navigator.clipboard.writeText(draftOf(answer).trim()).then(() => {
+      setCopiedId(answer.id);
+      window.setTimeout(() => setCopiedId((current) => (current === answer.id ? null : current)), 1600);
+    });
+  }
+
+  // Et tomt svar er et slettet afsnit (UpdateAnswerSchema), og det vises ikke mere.
+  async function remove(answerId: string) {
+    try {
+      await removeAnswer.mutateAsync({ answerId, input: { text: '' } });
+      setDrafts(({ [answerId]: _, ...rest }) => rest);
+      setDeleting(null);
+    } catch {
+      // Fejlen vises i dialogen fra removeAnswer.isError.
+    }
+  }
+
   async function retryFailed() {
     try {
       for (const answer of failed) await retry.mutateAsync(answer.id);
     } catch {
       // Fejlen vises fra retry.isError.
     }
-  }
-
-  // Hvordan afsnittet blev til: "Indtalt · 4 min · 12. nov." eller "Skrevet · 14. nov.".
-  function sourceLine(answer: Topic['answers'][number]): string {
-    const date = when(answer.createdAt);
-    if (answer.kind === 'text') return `${t('answers.text')} · ${date}`;
-    const minutes =
-      answer.durationMs === null
-        ? null
-        : t('answers.minutes', { count: Math.max(1, Math.round(answer.durationMs / 60_000)) });
-    return [t('answers.sourceVoice'), minutes, date].filter(Boolean).join(' · ');
-  }
-
-  // Tidspunktet så nært som muligt: "i dag kl. 13.29" og "i går kl. 9.05",
-  // ellers datoen, og året kun når det ikke er i år.
-  function when(iso: string): string {
-    const at = new Date(iso);
-    const today = new Date();
-    const days = Math.round(
-      (new Date(today.toDateString()).getTime() - new Date(at.toDateString()).getTime()) / 86_400_000,
-    );
-    if (days === 0 || days === 1) {
-      const day = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day');
-      const time = at.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-      return t('answers.atTime', { day, time });
-    }
-    return at.toLocaleDateString(locale, {
-      day: 'numeric',
-      month: 'short',
-      year: at.getFullYear() === today.getFullYear() ? undefined : 'numeric',
-    });
   }
 
   // Tomme svar (en tavs optagelse eller et slettet afsnit) vises ikke, så der
@@ -615,7 +629,7 @@ function TopicEditor({
 
         <section className="flex flex-col gap-4 sm:rounded-3xl sm:border sm:border-base-300 sm:bg-base-200 sm:p-7">
           <p className="text-[15px] font-bold">
-            {t(editable ? 'answers.editLabel' : 'answers.readLabel')}
+            {t(editable ? (touch ? 'answers.editLabelTouch' : 'answers.editLabel') : 'answers.readLabel')}
           </p>
           {/* Én tekst som en tråd: hvert afsnit har sit mærke i margenen, der
               viser, om det er indtalt eller skrevet, og hvornår. */}
@@ -627,7 +641,7 @@ function TopicEditor({
               </ThreadRow>
             )}
             {written.map((answer, n) => {
-              const more = n < written.length - 1 || transcribing || failed.length > 0;
+              const more = n < written.length - 1 || transcribing || failed.length > 0 || editable;
               return (
                 <div key={answer.id}>
                   {answer.question && (
@@ -636,43 +650,25 @@ function TopicEditor({
                     </ThreadRow>
                   )}
                   <ThreadRow kind={answer.kind} line={more}>
-                    <p className="pt-1.5 text-[13px] sv-muted">
-                      {sourceLine(answer)}
-                      {/* Et afsnit, brugeren har rettet, siger det, og hvornår. */}
-                      {answer.editedAt && (
-                        <>
-                          {' · '}
-                          <span className="font-medium text-base-content">
-                            {t('answers.updated', { when: when(answer.editedAt) })}
-                          </span>
-                        </>
-                      )}
-                    </p>
-                    {editable ? (
-                      <>
-                        <label htmlFor={`answer-${answer.id}`} className="sr-only">
-                          {t('answers.answerLabel', { n: n + 1 })}
-                        </label>
-                        <textarea
-                          id={`answer-${answer.id}`}
-                          value={draftOf(answer)}
-                          onChange={(event) =>
-                            setDrafts((prev) => ({ ...prev, [answer.id]: event.target.value }))
-                          }
-                          onKeyDown={moveBetweenAnswers}
-                          rows={Math.min(18, Math.max(2, Math.ceil(draftOf(answer).length / 70)))}
-                          className="-mx-2 block w-[calc(100%+1rem)] resize-none rounded-lg bg-transparent px-2 pt-1 pb-3 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
-                        />
-                      </>
-                    ) : (
-                      <p className="whitespace-pre-wrap pt-1 pb-3 text-[17px] leading-[1.75]">{answer.text}</p>
-                    )}
+                    <AnswerParagraph
+                      answer={answer}
+                      n={n}
+                      value={draftOf(answer)}
+                      onChange={(value) => setDrafts((prev) => ({ ...prev, [answer.id]: value }))}
+                      editable={editable}
+                      touch={touch}
+                      editing={editingId === answer.id}
+                      copied={copiedId === answer.id}
+                      onCopy={() => copy(answer)}
+                      onDelete={() => setDeleting(answer.id)}
+                      onMenu={() => setMenuFor(answer)}
+                    />
                   </ThreadRow>
                 </div>
               );
             })}
             {transcribing && (
-              <ThreadRow kind="voice" line={failed.length > 0}>
+              <ThreadRow kind="voice" line={failed.length > 0 || editable}>
                 <p className="flex items-center gap-2.5 pt-1 pb-3 text-[17px] sv-muted">
                   <span className="loading loading-dots loading-sm" />
                   {t('answers.transcribing')}
@@ -680,7 +676,7 @@ function TopicEditor({
               </ThreadRow>
             )}
             {failed.length > 0 && (
-              <ThreadRow kind="voice">
+              <ThreadRow kind="voice" line={editable}>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-3">
                 <p className="text-[15px] text-error">{t('answers.failed')}</p>
                 <button
@@ -697,6 +693,16 @@ function TopicEditor({
                 )}
               </div>
               </ThreadRow>
+            )}
+            {/* Nederst i tråden kan man tilføje mere med tekst. Har man valgt et
+                opfølgende spørgsmål i kortet, hører teksten til det. */}
+            {editable && (
+              <AddText
+                id={id}
+                draftKey={{ userId, bookId: book.id, topicKey: topic.key }}
+                followUpId={about?.question?.id}
+                disabled={telling}
+              />
             )}
           </div>
 
@@ -766,7 +772,218 @@ function TopicEditor({
           </FlowFooter>
         )}
       </main>
+
+      {menuFor && (
+        <AnswerMenu
+          source={answerSource(menuFor, t, locale)}
+          editable={editable}
+          onEdit={() => {
+            setEditingId(menuFor.id);
+            setMenuFor(null);
+          }}
+          onCopy={() => {
+            copy(menuFor);
+            setMenuFor(null);
+          }}
+          onDelete={() => {
+            setDeleting(menuFor.id);
+            setMenuFor(null);
+          }}
+          onClose={() => setMenuFor(null)}
+        />
+      )}
+      {deleting && (
+        <DeleteAnswerDialog
+          pending={removeAnswer.isPending}
+          failed={removeAnswer.isError}
+          onConfirm={() => void remove(deleting)}
+          onClose={() => {
+            setDeleting(null);
+            removeAnswer.reset();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+// Ét afsnit i tråden: linjen om, hvordan det blev til, og teksten. Med mus
+// står Kopier og Slet i linjens højre side, når musen er over afsnittet (eller
+// fokus er i det). Uden mus er teksten almindelig tekst, der holdes inde for
+// menuen, og først et felt, når man har valgt Rediger.
+function AnswerParagraph({
+  answer,
+  n,
+  value,
+  onChange,
+  editable,
+  touch,
+  editing,
+  copied,
+  onCopy,
+  onDelete,
+  onMenu,
+}: {
+  answer: Topic['answers'][number];
+  n: number;
+  value: string;
+  onChange: (value: string) => void;
+  editable: boolean;
+  touch: boolean;
+  editing: boolean;
+  copied: boolean;
+  onCopy: () => void;
+  onDelete: () => void;
+  onMenu: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const hold = useLongPress(onMenu);
+  const asField = editable && (!touch || editing);
+  const action =
+    'btn btn-ghost btn-sm btn-circle opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100';
+
+  return (
+    <div className="group">
+      <div className="flex items-start justify-between gap-3">
+        <p className="pt-1.5 text-[13px] sv-muted">
+          {answerSource(answer, t, locale)}
+          {/* Et afsnit, brugeren har rettet, siger det, og hvornår. */}
+          {answer.editedAt && (
+            <>
+              {' · '}
+              <span className="font-medium text-base-content">
+                {t('answers.updated', { when: answerWhen(answer.editedAt, t, locale) })}
+              </span>
+            </>
+          )}
+          {copied && (
+            <span role="status" className="font-medium text-base-content">
+              {' · '}
+              {t('answers.copied')}
+            </span>
+          )}
+        </p>
+        {!touch && (
+          <div className="-mr-2 flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={onCopy}
+              aria-label={t('answers.copy', { n: n + 1 })}
+              data-tip={t(copied ? 'answers.copied' : 'answers.copyShort')}
+              className={`tooltip ${action} ${copied ? 'opacity-100' : ''}`}
+            >
+              {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
+            </button>
+            {editable && (
+              <button
+                type="button"
+                onClick={onDelete}
+                aria-label={t('answers.delete', { n: n + 1 })}
+                data-tip={t('answers.deleteShort')}
+                className={`tooltip ${action} hover:text-error`}
+              >
+                <TrashIcon className="size-4" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {asField ? (
+        <>
+          <label htmlFor={`answer-${answer.id}`} className="sr-only">
+            {t('answers.answerLabel', { n: n + 1 })}
+          </label>
+          <textarea
+            id={`answer-${answer.id}`}
+            value={value}
+            autoFocus={touch && editing}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={moveBetweenAnswers}
+            rows={Math.min(18, Math.max(2, Math.ceil(value.length / 70)))}
+            className="-mx-2 block w-[calc(100%+1rem)] resize-none rounded-lg bg-transparent px-2 pt-1 pb-3 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
+          />
+        </>
+      ) : (
+        <p
+          {...(touch ? hold : {})}
+          className={`whitespace-pre-wrap pt-1 pb-3 text-[17px] leading-[1.75] ${touch ? 'select-none [-webkit-touch-callout:none]' : ''}`}
+        >
+          {value}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Feltet nederst i tråden, hvor man tilføjer et nyt afsnit med tekst. Det
+// gemmes som et nyt svar med det samme og lægger sig i tråden over feltet.
+// Teksten ligger som kladde under emnet (lib/text-draft.ts), den samme som i
+// interviewets ark, så den står der igen næste gang.
+function AddText({
+  id,
+  draftKey,
+  followUpId,
+  disabled,
+}: {
+  id: string;
+  draftKey: DraftKey;
+  followUpId: string | undefined;
+  // Midt i en optagelse kan man ikke tilføje tekst.
+  disabled: boolean;
+}) {
+  const { t } = useI18n();
+  const saveText = useSaveTextAnswer(id);
+  const [text, setText] = useState(() => loadTextDraft(draftKey));
+  return (
+    <ThreadRow kind="text">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveText.mutate(
+            { topicKey: draftKey.topicKey, text, followUpId },
+            {
+              onSuccess: () => {
+                deleteTextDraft(draftKey);
+                setText('');
+              },
+            },
+          );
+        }}
+        className="flex flex-col gap-2 pt-0.5 pb-1"
+      >
+        <label htmlFor="add-text" className="sr-only">
+          {t('interview.answerLabel')}
+        </label>
+        <div className="flex items-end gap-2">
+          <textarea
+            id="add-text"
+            rows={2}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              saveTextDraft(draftKey, event.target.value);
+            }}
+            disabled={disabled}
+            placeholder={t('interview.answerPlaceholder')}
+            className="textarea min-h-0 w-full flex-1 resize-none rounded-xl bg-base-200/50 px-3 py-2 text-[17px] leading-relaxed [field-sizing:content]"
+          />
+          <button
+            type="submit"
+            disabled={disabled || !text.trim() || saveText.isPending}
+            aria-label={t('interview.toldAdd')}
+            title={t('interview.toldAdd')}
+            className="btn btn-primary btn-circle size-11 shrink-0"
+          >
+            {saveText.isPending ? (
+              <span className="loading loading-spinner loading-sm" />
+            ) : (
+              <SendIcon className="size-5" />
+            )}
+          </button>
+        </div>
+        {saveText.isError && <p className="text-sm text-error">{t('interview.saveError')}</p>}
+      </form>
+    </ThreadRow>
   );
 }
 

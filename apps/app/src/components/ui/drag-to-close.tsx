@@ -13,7 +13,7 @@ const BUFFER = 16;
 // Her starter et træk aldrig: felter, tidslinjen og indhold, der selv ruller.
 const NO_DRAG = 'input, textarea, select, [data-no-drag]';
 
-function useMedia(query: string): boolean {
+export function useMedia(query: string): boolean {
   return useSyncExternalStore(
     (change) => {
       const list = window.matchMedia(query);

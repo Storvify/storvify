@@ -12,7 +12,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useOutletContext, useParams } from 'react-router';
 import { FADE_ABOVE } from '../../components/book/flow';
-import { MicIcon, TypeIcon, XIcon } from '../../components/icons';
+import { MicIcon, SendIcon, TypeIcon, XIcon } from '../../components/icons';
 import { RecordingPanel } from '../../components/recording/recording-panel';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
@@ -21,7 +21,8 @@ import { useRecorder } from '../../lib/use-recorder';
 
 // Fortæl frit (docs/STORY_FLOW.md): ingen emner, kun minder. Øverst hvor meget
 // der er fortalt i forhold til minimum, så listen over minder og en stor
-// optageknap fast nederst. Et minde gemmes som et svar uden emne.
+// optageknap fast nederst. Under listen kan man tilføje et minde med tekst.
+// Et minde gemmes som et svar uden emne.
 export function Memories() {
   const { id = '' } = useParams();
   const { data: book, isPending, error } = useBook(id);
@@ -36,8 +37,6 @@ export function Memories() {
   return <MemoriesScreen id={id} bookId={book.id} data={memories.data} />;
 }
 
-type Mode = 'voice' | 'text';
-
 const IDEAS = ['memories.idea.1', 'memories.idea.2', 'memories.idea.3'] as const;
 
 function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data: BookMemories }) {
@@ -45,8 +44,9 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
   const session = useOutletContext<Session>();
   // Fortæl frit har ingen emner, så den skrevne kladde ligger under ét fast navn.
   const draftKey = { userId: session.user.id, bookId, topicKey: 'memories' };
-  const [mode, setMode] = useState<Mode>('voice');
-  const [text, setText] = useState('');
+  // Den skrevne tekst ligger som kladde (lib/text-draft.ts), så den står der
+  // igen næste gang.
+  const [text, setText] = useState(() => loadTextDraft(draftKey));
   const recorder = useRecorder();
   const saveAudio = useSaveAudioAnswer(id);
   const saveText = useSaveTextAnswer(id);
@@ -76,7 +76,6 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
 
   function reset() {
     recorder.reset();
-    setText('');
     saveAudio.reset();
     saveText.reset();
   }
@@ -87,27 +86,21 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
     reset();
   }
   function save() {
-    if (mode === 'text') {
-      saveText.mutate(
-        { text },
-        {
-          onSuccess: () => {
-            deleteTextDraft(draftKey);
-            saved();
-          },
-        },
-      );
-    } else if (recorder.recording) {
-      const { blob, durationMs } = recorder.recording;
-      saveAudio.mutate({ input: { durationMs }, audio: blob }, { onSuccess: saved });
-    }
+    if (!recorder.recording) return;
+    const { blob, durationMs } = recorder.recording;
+    saveAudio.mutate({ input: { durationMs }, audio: blob }, { onSuccess: saved });
   }
-  // Den skrevne tekst bliver liggende som kladde (lib/text-draft.ts) og står
-  // der igen, når man skifter tilbage til at skrive.
-  function switchMode(next: Mode) {
-    reset();
-    setMode(next);
-    if (next === 'text') setText(loadTextDraft(draftKey));
+  function saveWritten() {
+    saveText.mutate(
+      { text },
+      {
+        onSuccess: () => {
+          deleteTextDraft(draftKey);
+          setText('');
+          saved();
+        },
+      },
+    );
   }
   function write(value: string) {
     setText(value);
@@ -236,20 +229,41 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
             </ul>
           )}
 
-          {mode === 'text' && (
-            <fieldset className="fieldset mt-8">
-              <label className="label text-[15px]" htmlFor="memory">
-                {t('memories.textLabel')}
-              </label>
-              <textarea
-                id="memory"
-                value={text}
-                onChange={(event) => write(event.target.value)}
-                placeholder={t('memories.textPlaceholder')}
-                className="textarea h-48 w-full text-[17px] leading-relaxed"
-              />
-            </fieldset>
-          )}
+          {/* Et minde med tekst tilføjes under listen og gemmes med det samme.
+              Er et spørgsmål valgt, besvarer teksten det. */}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveWritten();
+            }}
+            className="mt-3 flex items-end gap-2"
+          >
+            <label className="sr-only" htmlFor="memory">
+              {t('memories.textLabel')}
+            </label>
+            <textarea
+              id="memory"
+              rows={2}
+              value={text}
+              onChange={(event) => write(event.target.value)}
+              disabled={recording !== 'idle'}
+              placeholder={t('memories.textPlaceholder')}
+              className="textarea min-h-0 w-full flex-1 resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed [field-sizing:content]"
+            />
+            <button
+              type="submit"
+              disabled={recording !== 'idle' || !text.trim() || saving}
+              aria-label={t('memories.save')}
+              title={t('memories.save')}
+              className="btn btn-primary btn-circle size-12 shrink-0"
+            >
+              {saveText.isPending ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <SendIcon className="size-5" />
+              )}
+            </button>
+          </form>
         </section>
 
         {/* Som i interviewet står handlingerne fast nederst, og under optagelsen
@@ -267,7 +281,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
             </div>
           )}
 
-          {mode === 'voice' && recording === 'recording' && (
+          {recording === 'recording' && (
             <RecordingPanel
               analyser={recorder.analyser}
               time={formatTime(recorder.seconds)}
@@ -275,7 +289,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
             />
           )}
 
-          {mode === 'voice' && recording === 'idle' && (
+          {recording === 'idle' && (
             <>
               <p className="flex min-h-6 items-center text-center text-[15px] sv-muted">
                 {asked ? asked.text : t('memories.record')}
@@ -288,17 +302,10 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
               >
                 <MicIcon className="size-8" />
               </button>
-              <button
-                type="button"
-                onClick={() => switchMode('text')}
-                className="btn btn-ghost w-full text-base font-medium"
-              >
-                {t('interview.writeInstead')}
-              </button>
             </>
           )}
 
-          {mode === 'voice' && recording === 'recorded' && (
+          {recording === 'recorded' && (
             <>
               <p className="text-[15px]" aria-live="polite">
                 {t('memories.recorded')}{' '}
@@ -324,27 +331,6 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
             </>
           )}
 
-          {mode === 'text' && (
-            <>
-              <button
-                type="button"
-                onClick={save}
-                disabled={!text.trim() || saving}
-                className="btn btn-primary btn-lg w-full text-lg font-medium"
-              >
-                {saving && <span className="loading loading-spinner loading-sm" />}
-                {t(saving ? 'interview.saving' : 'memories.save')}
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('voice')}
-                disabled={saving}
-                className="btn btn-ghost w-full text-base font-medium"
-              >
-                {t('interview.speakInstead')}
-              </button>
-            </>
-          )}
         </div>
       </main>
     </div>

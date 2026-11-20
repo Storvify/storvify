@@ -6,15 +6,13 @@ import type { DraftKey } from '../../lib/answer-draft';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder } from '../../lib/use-recorder';
 import { FormError } from '../ui/form-error';
-import { MicIcon } from '../icons';
+import { MicIcon, SendIcon } from '../icons';
 import { RecordingPanel } from '../recording/recording-panel';
 
 // "Bed om en ændring" nederst på et kapitel i gennemlæsningen
-// (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"). Brugeren fortæller eller
-// skriver sit ønske; AI'en laver et forslag, som brugeren beholder eller
+// (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"). Brugeren fortæller sit
+// ønske, eller skriver det i feltet under mikrofonen; AI'en laver et forslag, som brugeren beholder eller
 // fortryder. Selve forslaget vises i kapitlets tekst (ReviewChapter).
-
-type Mode = 'closed' | 'voice' | 'text';
 
 export function ChapterRequestPanel({
   bookId,
@@ -93,38 +91,43 @@ function RequestForm({
   draftKey: DraftKey;
 }) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<Mode>(notice ? 'voice' : 'closed');
-  const [text, setText] = useState('');
+  // Feltet åbnes med en knap, så kapitlet ikke slutter med et skema.
+  const [open, setOpen] = useState(notice !== null);
+  // Det skrevne ønske ligger som kladde (lib/text-draft.ts), så det står der
+  // igen næste gang.
+  const [text, setText] = useState(() => loadTextDraft(draftKey));
   const recorder = useRecorder();
   const create = useCreateChapterRequest(bookId, index);
 
+  // Det skrevne bliver stående, når en optagelse kasseres; det tømmes først,
+  // når ønsket er sendt.
   function reset() {
     recorder.reset();
-    setText('');
     create.reset();
   }
   function send() {
-    if (mode === 'text') {
-      create.mutate(
-        { text },
-        {
-          onSuccess: () => {
-            deleteTextDraft(draftKey);
-            reset();
-          },
+    if (!recorder.recording) return;
+    const { blob, durationMs } = recorder.recording;
+    create.mutate({ audio: blob, durationMs }, { onSuccess: reset });
+  }
+  function sendWritten() {
+    create.mutate(
+      { text },
+      {
+        onSuccess: () => {
+          deleteTextDraft(draftKey);
+          setText('');
+          reset();
         },
-      );
-    } else if (recorder.recording) {
-      const { blob, durationMs } = recorder.recording;
-      create.mutate({ audio: blob, durationMs }, { onSuccess: reset });
-    }
+      },
+    );
   }
 
-  if (mode === 'closed') {
+  if (!open) {
     return (
       <button
         type="button"
-        onClick={() => setMode('voice')}
+        onClick={() => setOpen(true)}
         className="btn btn-ghost btn-lg mt-10 w-full border-base-300 text-lg font-medium sm:w-auto sm:self-start"
       >
         {t('request.open')}
@@ -153,7 +156,7 @@ function RequestForm({
         </div>
       )}
 
-      {mode === 'voice' && recorder.state === 'recording' && (
+      {recorder.state === 'recording' && (
         <RecordingPanel
           analyser={recorder.analyser}
           time={formatTime(recorder.seconds)}
@@ -161,7 +164,7 @@ function RequestForm({
         />
       )}
 
-      {mode === 'voice' && recorder.state === 'idle' && (
+      {recorder.state === 'idle' && (
         <div className="flex flex-col items-center gap-3">
           <button
             type="button"
@@ -172,21 +175,46 @@ function RequestForm({
             <MicIcon className="size-7" />
           </button>
           <p className="text-[15px] sv-muted">{t('request.record')}</p>
-          <button
-            type="button"
-            onClick={() => {
-              reset();
-              setMode('text');
-              setText(loadTextDraft(draftKey));
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              sendWritten();
             }}
-            className="btn btn-ghost w-full text-base font-medium"
+            className="mt-1 flex w-full items-end gap-2"
           >
-            {t('interview.writeInstead')}
-          </button>
+            <label className="sr-only" htmlFor={`request-${index}`}>
+              {t('request.title')}
+            </label>
+            <textarea
+              id={`request-${index}`}
+              rows={2}
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value);
+                saveTextDraft(draftKey, event.target.value);
+              }}
+              placeholder={t('request.placeholder')}
+              maxLength={1000}
+              className="textarea min-h-0 w-full flex-1 resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed [field-sizing:content]"
+            />
+            <button
+              type="submit"
+              disabled={!text.trim() || create.isPending}
+              aria-label={t('request.send')}
+              title={t('request.send')}
+              className="btn btn-primary btn-circle size-12 shrink-0"
+            >
+              {create.isPending ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <SendIcon className="size-5" />
+              )}
+            </button>
+          </form>
         </div>
       )}
 
-      {mode === 'voice' && recorder.state === 'recorded' && (
+      {recorder.state === 'recorded' && (
         <>
           <p className="text-[15px]" aria-live="polite">
             {t('request.recorded')}{' '}
@@ -204,29 +232,6 @@ function RequestForm({
         </>
       )}
 
-      {mode === 'text' && (
-        <>
-          <label className="sr-only" htmlFor={`request-${index}`}>
-            {t('request.title')}
-          </label>
-          <textarea
-            id={`request-${index}`}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              saveTextDraft(draftKey, event.target.value);
-            }}
-            placeholder={t('request.placeholder')}
-            maxLength={1000}
-            className="textarea h-32 w-full text-[17px] leading-relaxed"
-          />
-          <SendButton
-            onClick={send}
-            disabled={!text.trim() || create.isPending}
-            pending={create.isPending}
-          />
-        </>
-      )}
     </Box>
   );
 }

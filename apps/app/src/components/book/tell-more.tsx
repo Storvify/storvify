@@ -1,12 +1,11 @@
-import { useSaveAudioAnswer, useSaveTextAnswer } from '@storvify/api-client';
+import { useSaveAudioAnswer } from '@storvify/api-client';
 import type { TopicFollowUp } from '@storvify/shared';
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
 import { clock } from '../../lib/duration';
-import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
-import { KeyboardIcon, MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
+import { MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
 import { RecordingCard } from '../recording/recording-card';
 
 /** Det, man fortæller mere til: et opfølgende spørgsmål, eller emnet uden spørgsmål. */
@@ -124,11 +123,9 @@ export function TellMoreCard({
   );
 }
 
-type Mode = 'voice' | 'text';
-
-// Bunden på emnesiden, mens man fortæller mere: spørgsmålet, mikrofonen og
-// "Skriv i stedet", så man bliver på siden hos sin tekst i stedet for at blive
-// sendt tilbage til interviewet. Optagelsen er den samme som i interviewet
+// Bunden på emnesiden, mens man fortæller mere: spørgsmålet og mikrofonen, så
+// man bliver på siden hos sin tekst i stedet for at blive sendt tilbage til
+// interviewet. Tekst tilføjes nederst i tråden på siden, ikke her. Optagelsen er den samme som i interviewet
 // (RecordingCard), og svaret gemmes, når man er færdig. Lyden skrives som
 // kladde på enheden undervejs (lib/answer-draft.ts); en kladde, der bliver
 // liggende, hentes ind i interviewet.
@@ -154,13 +151,8 @@ export function TellMoreComposer({
   const { t } = useI18n();
   const recorder = useRecorder();
   const saveAudio = useSaveAudioAnswer(id);
-  const saveText = useSaveTextAnswer(id);
-  const [mode, setMode] = useState<Mode>('voice');
-  // Den skrevne tekst ligger som kladde under emnet (lib/text-draft.ts), den
-  // samme som i interviewet, så den står der igen, når kortet åbnes.
-  const [text, setText] = useState(() => loadTextDraft(draftKey));
   const recording = recorder.state;
-  const saving = saveAudio.isPending || saveText.isPending;
+  const saving = saveAudio.isPending;
   const busy = recording !== 'idle' || saving;
   const followUpId = about.question?.id;
 
@@ -180,11 +172,9 @@ export function TellMoreComposer({
       },
     );
   }
-  function switchMode(next: Mode) {
+  function redo() {
     recorder.reset();
     saveAudio.reset();
-    saveText.reset();
-    setMode(next);
   }
 
   return (
@@ -211,10 +201,10 @@ export function TellMoreComposer({
         </button>
       </div>
 
-      {(recorder.error || saveAudio.isError || saveText.isError) && (
+      {(recorder.error || saveAudio.isError) && (
         <div role="alert" className="alert alert-error alert-soft text-[15px]">
           {t(
-            saveAudio.isError || saveText.isError
+            saveAudio.isError
               ? 'interview.saveError'
               : recorder.error === 'denied'
                 ? 'interview.micDenied'
@@ -223,7 +213,7 @@ export function TellMoreComposer({
         </div>
       )}
 
-      {mode === 'voice' && recording === 'idle' && (
+      {recording === 'idle' && (
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
           <button
             type="button"
@@ -235,18 +225,10 @@ export function TellMoreComposer({
             <MicIcon className="size-8 sm:size-7" />
           </button>
           <p className="text-[19px] font-medium">{t('interview.record')}</p>
-          <button
-            type="button"
-            onClick={() => switchMode('text')}
-            className="btn btn-ghost gap-2 text-base font-medium sv-muted sm:ml-auto"
-          >
-            <KeyboardIcon className="size-5" />
-            {t('interview.writeInstead')}
-          </button>
         </div>
       )}
 
-      {mode === 'voice' && (recording === 'recording' || recording === 'paused') && (
+      {(recording === 'recording' || recording === 'paused') && (
         <RecordingCard
           analyser={recorder.analyser}
           time={clock(recorder.seconds)}
@@ -263,7 +245,7 @@ export function TellMoreComposer({
 
       {/* Lyden gemmes af sig selv efter "Gem svaret". Fejler det, eller
           stoppede optagelsen ved loftet, kan man gemme eller optage forfra. */}
-      {mode === 'voice' && recording === 'recorded' && (
+      {recording === 'recorded' && (
         <div className="flex flex-col items-center gap-3" aria-live="polite">
           {saving ? (
             <p className="flex items-center gap-2 py-2 text-[17px]">
@@ -274,7 +256,7 @@ export function TellMoreComposer({
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
               <button
                 type="button"
-                onClick={() => switchMode('voice')}
+                onClick={redo}
                 className="btn btn-ghost btn-lg text-base font-medium"
               >
                 {t('interview.redo')}
@@ -291,57 +273,6 @@ export function TellMoreComposer({
         </div>
       )}
 
-      {mode === 'text' && (
-        <div className="flex flex-col gap-3">
-          <label className="sr-only" htmlFor="tell-more-text">
-            {t('interview.answerLabel')}
-          </label>
-          <textarea
-            id="tell-more-text"
-            autoFocus
-            rows={4}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              saveTextDraft(draftKey, event.target.value);
-            }}
-            placeholder={t('interview.answerPlaceholder')}
-            className="textarea w-full rounded-xl border-2 border-primary bg-base-100 px-4 py-3 text-[17px] leading-relaxed"
-          />
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <button
-              type="button"
-              onClick={() => switchMode('voice')}
-              disabled={saving}
-              className="btn btn-ghost btn-lg gap-3 rounded-full pl-1.5 text-base font-medium"
-            >
-              <span className="flex size-10 items-center justify-center rounded-full bg-accent text-accent-content">
-                <MicIcon className="size-5" />
-              </span>
-              {t('interview.speakInstead')}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                saveText.mutate(
-                  { topicKey: draftKey.topicKey, text, followUpId },
-                  {
-                    onSuccess: () => {
-                      deleteTextDraft(draftKey);
-                      onClose();
-                    },
-                  },
-                )
-              }
-              disabled={!text.trim() || saving}
-              className="btn btn-primary btn-lg rounded-full px-10 text-lg font-medium"
-            >
-              {saving && <span className="loading loading-spinner loading-sm" />}
-              {t(saving ? 'interview.saving' : 'answers.saveMore')}
-            </button>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
