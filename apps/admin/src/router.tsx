@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import { AdminLayout } from './routes/admin-layout';
+import { Analytics } from './routes/analytics';
 import { ContactRequests } from './routes/contact-requests';
 import { Feedback } from './routes/feedback';
 import { Login } from './routes/login';
@@ -20,6 +21,7 @@ export const router = createBrowserRouter([
             errorElement: <RouteError inLayout />,
             children: [
               { index: true, element: <Overview /> },
+              { path: '/analytics', element: <Analytics /> },
               { path: '/questions', element: <Questions /> },
               { path: '/feedback', element: <Feedback /> },
               { path: '/contact-requests', element: <ContactRequests /> },

@@ -3,6 +3,7 @@ import {
   LuArrowDown,
   LuArrowUp,
   LuChartNoAxesColumn,
+  LuChartPie,
   LuInfo,
   LuLanguages,
   LuSend,
@@ -55,6 +56,7 @@ export const ImagePlusIcon = lucide(LuImagePlus);
 export const PanelOpenIcon = lucide(LuPanelLeftOpen);
 
 export const OverviewIcon = lucide(LuChartNoAxesColumn);
+export const AnalyticsIcon = lucide(LuChartPie);
 export const MenuIcon = lucide(LuMenu);
 export const LogoutIcon = lucide(LuLogOut);
 export const LanguageIcon = lucide(LuGlobe);

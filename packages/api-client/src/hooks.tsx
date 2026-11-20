@@ -776,6 +776,14 @@ export function useAdminMetrics() {
   });
 }
 
+export function useAdminAnalytics() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.analytics,
+    queryFn: () => api.admin.analytics(),
+  });
+}
+
 export function useQuestionBank() {
   const api = useApiClient();
   return useQuery({

@@ -1,5 +1,5 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import type { AdminMetrics } from '@storvify/shared';
+import type { AdminAnalytics, AdminMetrics } from '@storvify/shared';
 import { AuthGuard, StaffGuard } from '../common/auth.guard';
 import { MetricsService } from './metrics.service';
 
@@ -12,5 +12,10 @@ export class MetricsController {
   @Get()
   overview(): Promise<AdminMetrics> {
     return this.metrics.overview();
+  }
+
+  @Get('analytics')
+  analytics(): Promise<AdminAnalytics> {
+    return this.metrics.analytics();
   }
 }

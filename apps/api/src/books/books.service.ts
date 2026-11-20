@@ -65,6 +65,7 @@ import {
   type Locale,
   type RenameBook,
   type SaveSetupStep,
+  type SentBookStage,
   type SetupAnswers,
   type SetupStep,
   type UpdateTopics,
@@ -458,6 +459,18 @@ export class BooksService {
     const list = rows.map((r) => ({ row: r.book, book: toBook(r.book, r.role, states.get(r.book.id)!) }));
     await Promise.all(list.map(({ row, book }) => this.trackStage(userId, row, book)));
     return list.map(({ book }) => book).filter(visible);
+  }
+
+  // Trinnet for hver bog, der ikke er slettet, til admins analytics. Udregnes
+  // som for brugeren, så tallene er de samme som i appen.
+  async allStages(): Promise<{ template: string; stage: SentBookStage; paid: boolean }[]> {
+    const rows = await this.db.select().from(books).where(isNull(books.deletedAt));
+    const states = await this.states(rows.map((row) => row.id));
+    return rows.map((row) => ({
+      template: row.template,
+      stage: toBook(row, 'creator', states.get(row.id)!).progress.stage,
+      paid: row.paidAt !== null,
+    }));
   }
 
   async get(userId: string, id: string): Promise<Book> {

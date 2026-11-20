@@ -2,6 +2,8 @@ import {
   type UpdateAnalyticsConsent,
   AdminMetricsSchema,
   type AdminMetrics,
+  AdminAnalyticsSchema,
+  type AdminAnalytics,
   BookAccessSchema,
   InvitePreviewSchema,
   type BookAccess,
@@ -413,6 +415,7 @@ export function createApiClient(options: ApiClientOptions) {
     // Kun for os; api'en kræver en StaffRole.
     admin: {
       metrics: (): Promise<AdminMetrics> => request(AdminMetricsSchema, '/admin/metrics'),
+      analytics: (): Promise<AdminAnalytics> => request(AdminAnalyticsSchema, '/admin/metrics/analytics'),
       questions: {
         bank: (): Promise<QuestionBank> => request(QuestionBankSchema, '/admin/questions'),
         create: (input: CreateQuestion): Promise<Question> =>

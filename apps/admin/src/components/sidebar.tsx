@@ -3,11 +3,11 @@ import type { SupportUnread } from '@storvify/shared';
 import type { ComponentType, SVGProps } from 'react';
 import { NavLink } from 'react-router';
 import { useI18n } from '../i18n/i18n';
-import { FeedbackIcon, InboxIcon, OverviewIcon, QuestionsIcon } from './icons';
+import { AnalyticsIcon, FeedbackIcon, InboxIcon, OverviewIcon, QuestionsIcon } from './icons';
 
 type NavItem = {
   to: string;
-  label: 'nav.overview' | 'nav.questions' | 'nav.feedback' | 'nav.contact';
+  label: 'nav.overview' | 'nav.analytics' | 'nav.questions' | 'nav.feedback' | 'nav.contact';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
   // Hvilken ulæst-tæller der vises ved punktet.
@@ -17,6 +17,7 @@ type NavItem = {
 // Nye sider i admin tilføjes her og i router.tsx.
 const navItems: NavItem[] = [
   { to: '/', label: 'nav.overview', icon: OverviewIcon, end: true },
+  { to: '/analytics', label: 'nav.analytics', icon: AnalyticsIcon },
   { to: '/questions', label: 'nav.questions', icon: QuestionsIcon },
   { to: '/contact-requests', label: 'nav.contact', icon: InboxIcon, unread: 'contact' },
   { to: '/feedback', label: 'nav.feedback', icon: FeedbackIcon, unread: 'feedback' },
