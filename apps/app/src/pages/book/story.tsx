@@ -1,8 +1,10 @@
-import { useBook, useBookOutline, useBookStory } from '@storvify/api-client';
+import { useBook, useBookAnswers, useBookOutline, useBookStory } from '@storvify/api-client';
 import {
   answersEditable,
+  answeredQuestions,
   BookTemplateIdSchema,
   type Book,
+  type BookAnswers,
   type BookStory,
   type TopicStatus,
 } from '@storvify/shared';
@@ -10,6 +12,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { BookScene, FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { CheckIcon, ChevronRightIcon, MicIcon, PencilIcon } from '../../components/icons';
 import { StartFactsButton } from '../../components/book/start-facts-button';
+import { TopicBar } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
 import { bookPath } from '../../lib/stages';
@@ -30,6 +33,8 @@ function StoryOverview({ id }: { id: string }) {
   const { t, locale } = useI18n();
   const { data: book, isPending, error } = useBook(id);
   const story = useBookStory(id, locale);
+  // Svarene giver, hvor meget der er fortalt under hvert emne (stregerne i rejsen).
+  const answers = useBookAnswers(id, locale);
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
@@ -145,6 +150,7 @@ function StoryOverview({ id }: { id: string }) {
             topics={topics}
             nextKey={nextTopic?.key}
             editable={story.data.editable}
+            answerTopics={answers.data?.topics ?? []}
           />
         </section>
 
@@ -232,11 +238,14 @@ function Journey({
   topics,
   nextKey,
   editable,
+  answerTopics,
 }: {
   book: Book;
   topics: BookStory['topics'];
   nextKey: string | undefined;
   editable: boolean;
+  // Svarene pr. emne. Tom, mens de hentes, så stregerne står tomme et øjeblik.
+  answerTopics: BookAnswers['topics'];
 }) {
   const { t } = useI18n();
   // Dispositionen er ikke et trin for brugeren længere: Opus lægger kapitlerne
@@ -312,8 +321,9 @@ function Journey({
               )}
               {stage === 'interview' && state === 'current' && topics.length > 0 && (
                 <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">
-                  {topics.map((topic) => {
+                  {topics.map((topic, i) => {
                     const status = topic.key === nextKey ? 'next' : topic.status;
+                    const told = answerTopics.find((a) => a.key === topic.key)?.answers ?? [];
                     return (
                       // Hele rækken åbner interviewet på emnet, så man selv
                       // kan vælge, hvor man begynder. Bagefter fortsætter
@@ -333,8 +343,14 @@ function Journey({
                           >
                             {topic.title}
                           </span>
-                          {status !== 'todo' && (
-                            <span className="text-sm sv-muted">{t(`story.topic.${status}`)}</span>
+                          {/* Et fortalt emne viser, hvor mange af dets tre
+                              spørgsmål der er besvaret (som i interviewet og "Dine svar"). */}
+                          {status === 'done' ? (
+                            <TopicBar n={i + 1} answered={answeredQuestions(told)} />
+                          ) : (
+                            status !== 'todo' && (
+                              <span className="text-sm sv-muted">{t(`story.topic.${status}`)}</span>
+                            )
                           )}
                           <ChevronRightIcon className="size-4 shrink-0 sv-muted" />
                         </Link>

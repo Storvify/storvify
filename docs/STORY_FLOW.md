@@ -183,7 +183,8 @@ login / opret konto
   bogens titel med bogtypen som overlinje, hvor mange emner der er fortalt,
   antal svar og emnelisten fra skabelonen (`GET /books/:id/story`). Under
   interviewet står det næste emne (det første uden svar) i kortet og er
-  markeret "Næste" i listen. Hvert emne i listen er et link, der åbner
+  markeret "Næste" i listen. Et fortalt emne viser tre små streger for, hvor
+  meget der er fortalt (se "Stregerne" herunder). Hvert emne i listen er et link, der åbner
   interviewet på det emne (`?topic=`), så brugeren selv kan vælge, hvor
   vedkommende begynder. Bagefter fortsætter interviewet med næste emne uden
   svar. Har alle emner et svar, men er bogen under mærket, hedder knappen
@@ -220,20 +221,44 @@ login / opret konto
   om <emne>". Under spørgsmålet står 2-3 ledetråde (`prompts` i
   `packages/prompts/src/templates`) i en sandfarvet boks under "Hvis du går i
   stå", som hjælp og ikke som en tjekliste, så man selv bestemmer retningen. De
-  hører til den formulering af spørgsmålet, der står, og skifter med "Et andet
-  spørgsmål". Har emnet allerede svar, står en bjælke over optageknappen med
-  samme ring som i "Dine svar" og hvor meget der er fortalt mod det vejledende
-  mål (`topicEnoughMinutes`: bogens minutter delt på emnerne). Et tryk løfter det fortalte op i et ark fra
-  bunden. Arket kan kun læses og linker til emnet i "Dine svar", så svarene
-  kun rettes ét sted. Et emne uden svar viser ingen bjælke.
+  hører til den formulering af spørgsmålet, der står, og skifter med den.
+  "Et andet spørgsmål" åbner et ark med alle emnets formuleringer, hvor den
+  nuværende er markeret, og man vælger den, man har lyst til at svare på
+  (`POST /books/:id/topics/:emne/question` med `optionKey`). Før det
+  bladrede knappen i blinde og endte ved den første igen. Har emnet allerede
+  svar, står en bjælke over optageknappen med stregerne og hvor meget der er
+  fortalt. Et tryk løfter det fortalte op i et ark fra bunden. Arket kan kun
+  læses og linker til emnet i "Dine svar", så svarene kun rettes ét sted. Et
+  emne uden svar viser ingen bjælke.
+
+  **Tre spørgsmål pr. emne.** Et emne har tre spørgsmål: hovedspørgsmålet og
+  to opfølgende (`TOPIC_QUESTIONS` og `answeredQuestions` i
+  `packages/shared/src/follow-ups.ts`). Efter et gemt svar, med stemmen eller
+  skrevet i arket, bliver man på emnet og venter på næste spørgsmål ("Godt
+  fortalt. Vi finder dit næste spørgsmål …"), mens emnets spørgsmål hentes
+  igen hvert tredje sekund. Er der et åbent opfølgende spørgsmål i forvejen,
+  kommer det med det samme. Kommer der ikke noget inden for 90 sekunder,
+  står emnets eget spørgsmål igen med en note, og man kan fortælle mere eller
+  gå til næste emne. Først når de tre spørgsmål er besvaret, går et gemt svar
+  videre til næste emne. "Næste emne" i bunden går altid videre. Hvert
+  spørgsmål tæller én gang, uanset hvor mange svar det har.
+
+  **Stregerne.** Tre små streger, én pr. spørgsmål, fyldes, når spørgsmålet er
+  besvaret. De står ved emnet i interviewets topbjælke ("Emne 2 af 6"), i
+  bjælken over optageknappen, ved fortalte emner i overblikket og på kortene i
+  "Dine svar", så de altid siger det samme (`TopicBar` i
+  `components/book/topic-progress.tsx`). De afløste ringen. Bjælken over
+  optageknappen viser stadig minutterne mod emnets vejledende mål
+  (`topicEnoughMinutes`), og det er minutterne, der afgør, om der er nok til
+  bogen.
 
   **Runde 2 ("Fortæl mere").** Når et emne har svar, laver AI'en op til tre
   opfølgende spørgsmål til det: to, der uddyber noget, der er fortalt, og ét
   i en ny retning (`docs/BOOK_PIPELINE.md`, "Svarene"). Åbnes et emne med
   svar, står en opfølgning som overskrift i stedet for hovedspørgsmålet, med
   "Uddyb det, du fortalte" eller "Et nyt spor" over og uden ledetråde. "Et
-  andet spørgsmål" bladrer mellem opfølgningerne og til sidst
-  hovedspørgsmålet; intet gemmes. Et svar på en opfølgning gemmes med
+  andet spørgsmål" åbner arket med hovedspørgsmålet og opfølgningerne med
+  deres badges, og man vælger selv; intet gemmes. Et svar på en opfølgning gemmes med
   spørgsmålet (`followUpId`). `?more=1` tager emnerne efter, hvor lidt der er
   fortalt (`followUpOrder`), lagt når runden begynder, og starter på det
   første emne, der har et spørgsmål klar. "Næste emne" går videre uden at
@@ -325,8 +350,9 @@ ikke: de beholder skabelonens faste emner.
 - **Ret emner** på storyflowet (`/books/:id/topics`) vælger emner til og fra
   og lægger dem i en ny rækkefølge.
 - **Spring emnet over** i interviewet fjerner emnet fra bogen.
-- **Et andet spørgsmål** i interviewet bytter hovedspørgsmålet til næste
-  formulering, der passer til livsfasen.
+- **Et andet spørgsmål** i interviewet lader fortælleren vælge hovedspørgsmålet
+  blandt de formuleringer, der passer til livsfasen. En ældre app uden valg
+  bytter til den næste (`nextInCycle`).
 
 Et emne med svar kan hverken fravælges eller få et andet spørgsmål, så intet
 svar forsvinder, og svarene hører til det spørgsmål, der blev stillet. Et

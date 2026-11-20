@@ -27,11 +27,18 @@ export const BookStorySchema = z.object({
       // Hovedspørgsmålet kan byttes til en anden formulering, så længe emnet
       // ikke har svar.
       swappable: z.boolean(),
-      // Formuleringerne, der kan byttes imellem, i rækkefølge og med hver
-      // deres ledetråde, så appen kan vise den næste med det samme. Tom, når
-      // spørgsmålet ikke kan byttes. Default, så en ny app tåler en ældre api.
+      // Formuleringerne, der kan vælges imellem, i rækkefølge og med hver
+      // deres ledetråde, så appen kan vise den valgte med det samme. `key`
+      // sendes med, når en bestemt vælges; den mangler fra en ældre api. Tom,
+      // når spørgsmålet ikke kan byttes. Default, så en ny app tåler en ældre api.
       questions: z
-        .array(z.object({ question: z.string(), prompts: z.array(z.string()) }))
+        .array(
+          z.object({
+            key: z.string().optional(),
+            question: z.string(),
+            prompts: z.array(z.string()),
+          }),
+        )
         .default([]),
       // Emnets åbne opfølgende spørgsmål, uddybende først. Tom, før emnet har
       // svar, og når bogen er forbi interviewet. Default, så en ny app tåler
@@ -87,8 +94,15 @@ export const UpdateTopicsSchema = z.object({ topics: TopicKeysSchema });
 export type UpdateTopics = z.infer<typeof UpdateTopicsSchema>;
 
 /**
- * Næste formulering, når et spørgsmål byttes: den efter den nuværende, og
- * forfra efter den sidste. Api'en gemmer og appen viser efter samme regel.
+ * Hovedspørgsmålet, fortælleren vælger på listen ("Et andet spørgsmål").
+ * Uden optionKey (en ældre app) byttes til den næste i rækken.
+ */
+export const ChooseQuestionSchema = z.object({ optionKey: z.string().min(1).optional() });
+export type ChooseQuestion = z.infer<typeof ChooseQuestionSchema>;
+
+/**
+ * Næste formulering, når en ældre app bytter spørgsmål uden at vælge: den
+ * efter den nuværende, og forfra efter den sidste.
  */
 export function nextInCycle<T>(items: readonly T[], current: number): T {
   return items[(current + 1) % items.length]!;

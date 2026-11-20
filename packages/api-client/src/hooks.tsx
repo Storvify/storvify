@@ -37,7 +37,6 @@ import type {
   BookStory,
   BookTemplateId,
 } from '@storvify/shared';
-import { nextInCycle } from '@storvify/shared';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ApiClient } from './client';
 import { queryKeys } from './query-keys';
@@ -317,31 +316,29 @@ export function useUpdateTopics(id: string, locale: Locale) {
   });
 }
 
-// Det næste spørgsmål vises med det samme ud fra emnets formuleringer, og
-// byttet gemmes bagefter. Byttene sendes ét ad gangen (scope), så api'en
-// bytter i samme rækkefølge som skærmen. Fejler det, står det gamle igen.
-export function useSwapQuestion(id: string, locale: Locale) {
+// Det valgte spørgsmål vises med det samme ud fra emnets formuleringer, og
+// valget gemmes bagefter. Valgene sendes ét ad gangen (scope), så api'en
+// gemmer i samme rækkefølge som skærmen. Fejler det, står det gamle igen.
+export function useChooseQuestion(id: string, locale: Locale) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   const key = queryKeys.books.story(id, locale);
   return useMutation({
-    scope: { id: `swap-question-${id}` },
-    mutationFn: (topicKey: string) => api.books.swapQuestion(id, topicKey),
-    onMutate: async (topicKey: string) => {
+    scope: { id: `choose-question-${id}` },
+    mutationFn: ({ topicKey, optionKey }: { topicKey: string; optionKey: string }) =>
+      api.books.chooseQuestion(id, topicKey, { optionKey }),
+    onMutate: async ({ topicKey, optionKey }: { topicKey: string; optionKey: string }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<BookStory>(key);
       if (previous) {
         queryClient.setQueryData<BookStory>(key, {
           ...previous,
           topics: previous.topics.map((topic) =>
-            topic.key === topicKey && topic.questions.length > 1
+            topic.key === topicKey
               ? {
                   ...topic,
                   // Spørgsmålet og dets ledetråde skifter sammen.
-                  ...nextInCycle(
-                    topic.questions,
-                    topic.questions.findIndex((option) => option.question === topic.question),
-                  ),
+                  ...topic.questions.find((option) => option.key === optionKey),
                 }
               : topic,
           ),
@@ -349,7 +346,7 @@ export function useSwapQuestion(id: string, locale: Locale) {
       }
       return { previous };
     },
-    onError: (_error, _topicKey, context) => {
+    onError: (_error, _input, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
     },
   });

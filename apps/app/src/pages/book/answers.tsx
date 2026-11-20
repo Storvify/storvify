@@ -7,11 +7,11 @@ import {
   useUpdateAnswer,
 } from '@storvify/api-client';
 import {
+  answeredQuestions,
   BOOK_ENOUGH_SHARE,
   bookFill,
   countWords,
   enoughForBook,
-  topicEnoughMinutes,
   topicMinutes,
   type Book, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
@@ -108,7 +108,6 @@ export function Answers() {
                 key={topic.key}
                 book={book}
                 topic={topic}
-                goal={topicEnoughMinutes(book.templateId, topics.length, book.extraPages)}
                 n={i + 1}
                 first={i === 0}
                 last={i === topics.length - 1}
@@ -287,7 +286,6 @@ const CARD_PILL =
 function TopicRow({
   book,
   topic,
-  goal,
   n,
   first,
   last,
@@ -299,8 +297,6 @@ function TopicRow({
 }: {
   book: Book;
   topic: Topic;
-  // Emnets mål i minutter (topicEnoughMinutes).
-  goal: number;
   n: number;
   first: boolean;
   last: boolean;
@@ -369,14 +365,10 @@ function TopicRow({
                 </p>
               )}
             </div>
-            {/* Stregerne står ved knappen: hvor meget der mangler, og hvor man fortsætter. */}
+            {/* Stregerne står ved knappen: hvor mange af emnets tre spørgsmål der
+                er besvaret, og hvor man fortsætter. */}
             <div className="flex shrink-0 items-center gap-3">
-              <TopicBar
-                n={n}
-                minutes={topicMinutes(topic.answers)}
-                goal={goal}
-                written={topic.answers.every((answer) => answer.kind === 'text')}
-              />
+              <TopicBar n={n} answered={answeredQuestions(topic.answers)} />
               <span className={`${CARD_PILL} max-sm:flex-1`}>
                 {t(editable ? 'answers.open' : 'answers.view')}
                 <ChevronRightIcon className="size-4" />
@@ -415,7 +407,7 @@ function EmptyTopic({
         <span className="text-sm sv-muted">{t('answers.empty')}</span>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <TopicBar minutes={0} written={false} goal={1} />
+        <TopicBar answered={0} />
         {editable && (
           <span className={`${CARD_PILL} max-sm:flex-1`}>
             {t('answers.tell')}
@@ -1032,15 +1024,17 @@ function QuestionRow({
   const { t } = useI18n();
   const text = question ?? t('answers.tellMore');
   const buttons = (
-    <div className="flex shrink-0 flex-wrap gap-2">
-      <button type="button" onClick={onRecord} className="btn btn-accent btn-sm rounded-full px-4 font-medium">
+    // Knapperne står altid vandret ved siden af hinanden og krymper ikke, så et
+    // langt spørgsmål brydes i stedet.
+    <div className="flex shrink-0 flex-nowrap gap-2">
+      <button type="button" onClick={onRecord} className="btn btn-accent btn-sm whitespace-nowrap rounded-full px-4 font-medium">
         <MicIcon className="size-4" />
         {t('answers.tellMore')}
       </button>
       <button
         type="button"
         onClick={onWrite}
-        className="btn btn-sm rounded-full border-base-300 bg-base-100 px-4 font-medium"
+        className="btn btn-sm whitespace-nowrap rounded-full border-base-300 bg-base-100 px-4 font-medium"
       >
         <PencilIcon className="size-4" />
         {t('answers.write')}
@@ -1049,8 +1043,8 @@ function QuestionRow({
   );
   return (
     <ThreadRow kind="question" line={line}>
-      <div className="flex flex-col gap-2 pt-1 pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-4 pt-1 pb-3">
+        <div className="min-w-0 flex-1">
           {actions && touch ? (
             <button
               type="button"
@@ -1066,7 +1060,7 @@ function QuestionRow({
           )}
         </div>
         {actions && !touch && (
-          <div className="opacity-0 transition-opacity group-hover/q:opacity-100 group-focus-within/q:opacity-100">
+          <div className="shrink-0 opacity-0 transition-opacity group-hover/q:opacity-100 group-focus-within/q:opacity-100">
             {buttons}
           </div>
         )}

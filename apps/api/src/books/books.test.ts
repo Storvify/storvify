@@ -318,6 +318,18 @@ describe('bogens emner', () => {
     await expect(service.swapQuestion(OWNER_ID, id, 'love')).rejects.toThrow();
   });
 
+  it('fortælleren kan vælge et bestemt spørgsmål på listen', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today', 'people', 'childhood']));
+    const love = async () => (await service.getStory(OWNER_ID, id)).topics.find((t) => t.key === 'love')!;
+
+    const last = (await love()).questions.at(-1)!;
+    await service.swapQuestion(OWNER_ID, id, 'love', last.key);
+    expect((await love()).question).toBe(last.question);
+
+    await expect(service.swapQuestion(OWNER_ID, id, 'love', 'findes-ikke')).rejects.toThrow();
+  });
+
   it('ledetrådene skifter med spørgsmålet', async () => {
     const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
     await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today', 'people', 'childhood']));

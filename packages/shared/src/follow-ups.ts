@@ -66,3 +66,21 @@ export function passesFollowUpCheck(check: { told: number; assumes: number; hard
     check.told <= FOLLOW_UP_TOLD && check.assumes <= FOLLOW_UP_ASSUMES && check.hard <= FOLLOW_UP_HARD
   );
 }
+
+/**
+ * Et emne har tre spørgsmål i interviewet: hovedspørgsmålet og to opfølgende
+ * (docs/STORY_FLOW.md, "Tre spørgsmål pr. emne"). Interviewet bliver på emnet,
+ * til de tre er besvaret, og stregerne ved emnet viser, hvor mange der er.
+ */
+export const TOPIC_QUESTIONS = 3;
+
+/**
+ * Hvor mange af emnets spørgsmål der er besvaret, højst TOPIC_QUESTIONS. Hvert
+ * spørgsmål tæller én gang, uanset hvor mange svar det har: hovedspørgsmålet
+ * (svar uden spørgsmål) og hvert opfølgende spørgsmål for sig. Et tømt svar
+ * tæller ikke; et, der venter på at blive skrevet ned, gør.
+ */
+export function answeredQuestions(answers: { text: string | null; question: string | null }[]): number {
+  const asked = new Set(answers.filter((answer) => answer.text !== '').map((answer) => answer.question ?? ''));
+  return Math.min(TOPIC_QUESTIONS, asked.size);
+}

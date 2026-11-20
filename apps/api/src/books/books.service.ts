@@ -653,7 +653,7 @@ export class BooksService {
       const texts: string[] = [];
       // Formuleringerne af hovedspørgsmålet og den valgte. Har den sine egne
       // ledetråde, erstatter de emnets.
-      let questions: { question: string; prompts: string[] }[] = [];
+      let questions: { key: string; question: string; prompts: string[] }[] = [];
       let ownPrompts: string[] | undefined;
       for (const [slot, prompt] of slots.entries()) {
         if (!Array.isArray(prompt)) {
@@ -663,6 +663,7 @@ export class BooksService {
         const options = fitting(prompt, stage);
         if (slot === 0 && topic.question) {
           questions = options.map((o) => ({
+            key: o.key,
             question: o.text[lang],
             prompts: (o.prompts ?? topic.prompts).flatMap((p) => (Array.isArray(p) ? [] : p[lang])),
           }));
@@ -895,7 +896,12 @@ export class BooksService {
    * livsfasen. Kun før emnet har svar, så svarene hører til det spørgsmål,
    * der blev stillet.
    */
-  async swapQuestion(userId: string, id: string, topicKey: string): Promise<void> {
+  async swapQuestion(
+    userId: string,
+    id: string,
+    topicKey: string,
+    optionKey?: string,
+  ): Promise<void> {
     const book = await this.getAsCreator(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
     if (!answersEditable(book)) {
@@ -921,7 +927,11 @@ export class BooksService {
           eq(bookPromptChoices.slot, 0),
         ),
       );
-    const next = nextInCycle(options, options.findIndex((o) => o.key === current?.optionKey));
+    // Den, fortælleren har valgt på listen, eller (fra en ældre app) den næste.
+    const next = optionKey
+      ? options.find((o) => o.key === optionKey)
+      : nextInCycle(options, options.findIndex((o) => o.key === current?.optionKey));
+    if (!next) throw new BadRequestException(`Unknown question ${optionKey}`);
     await this.db
       .insert(bookPromptChoices)
       .values({ bookId: id, topicKey, slot: 0, optionKey: next.key, lifeStage: stage })

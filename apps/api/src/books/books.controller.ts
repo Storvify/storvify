@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   BookTemplateIdSchema,
+  ChooseQuestionSchema,
   CreateBookSchema,
   LocaleSchema,
   RenameBookSchema,
@@ -24,6 +25,7 @@ import {
   type BookStory,
   type BookTemplateId,
   type BookTopics,
+  type ChooseQuestion,
   type CreateBook,
   type Locale,
   type RenameBook,
@@ -102,8 +104,9 @@ export class BooksController {
     @UserId() userId: string,
     @Param('id', BookIdPipe) id: string,
     @Param('topic') topic: string,
+    @Body(new ZodValidationPipe(ChooseQuestionSchema)) input: ChooseQuestion,
   ): Promise<void> {
-    return this.books.swapQuestion(userId, id, topic);
+    return this.books.swapQuestion(userId, id, topic, input.optionKey);
   }
 
   @Get(':id/memories')

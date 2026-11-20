@@ -42,6 +42,7 @@ import {
   ChapterTrackSchema,
   type BookAudio,
   type ChapterTrack,
+  type ChooseQuestion,
   GiftPreviewSchema,
   PublicGiftSchema,
   GiftsSchema,
@@ -278,9 +279,10 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'PUT',
           body: JSON.stringify(input),
         }),
-      swapQuestion: (id: string, topicKey: string): Promise<void> =>
+      chooseQuestion: (id: string, topicKey: string, input: ChooseQuestion): Promise<void> =>
         request(z.undefined(), `/books/${id}/topics/${encodeURIComponent(topicKey)}/question`, {
           method: 'POST',
+          body: JSON.stringify(input),
         }),
       facts: (id: string): Promise<BookFacts> => request(BookFactsSchema, `/books/${id}/facts`),
       startFacts: (id: string): Promise<BookFacts> =>
