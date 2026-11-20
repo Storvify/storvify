@@ -4,8 +4,6 @@ import {
   ANALYTICS_CONSENT_VERSION,
   type Profile,
   type UpdateAnalyticsConsent,
-  type UpdateDisplay,
-  type UpdateLocale,
   type UpdateProfile,
 } from '@storvify/shared';
 import { eq, sql } from 'drizzle-orm';

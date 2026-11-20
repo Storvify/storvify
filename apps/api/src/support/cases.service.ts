@@ -1,16 +1,12 @@
 import {
-  BadRequestException,
   HttpException,
   HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
-  PayloadTooLargeException,
-  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { contactRequests, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
-  SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR,
   SUPPORT_RATE_LIMIT_PER_HOUR,
   SupportAttachmentMimeSchema,
@@ -22,8 +18,7 @@ import {
   type ReplyCase,
   type SupportAttachment,
 } from '@storvify/shared';
-import { and, count, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
+import { and, count, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 import { attachToMessage, saveAttachment, type UploadedFile } from './attachments';
 import { SupportStorage } from './support-storage';
