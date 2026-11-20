@@ -108,6 +108,31 @@ it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises 
   ]);
 });
 
+// Dine svar viser "Opdateret" ved et afsnit, brugeren har rettet, så man kan
+// se, hvad der er ens egen rettelse.
+it('et rettet svar vises som opdateret, et urørt svar gør ikke', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  // Svar kan kun rettes i interviewet. En ny bog står i opsætningen, så den
+  // sættes i interviewet her i stedet for at gå hele opsætningen igennem.
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const edited = await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Vi boede i Ribe.' });
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Far var bager.' });
+
+  await service.updateAnswer(OWNER_ID, bookId, edited.id, { text: 'Vi boede uden for Ribe.' });
+
+  const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
+  expect(topic.answers.map((answer) => [answer.text, answer.editedAt !== null])).toEqual([
+    ['Vi boede uden for Ribe.', true],
+    ['Far var bager.', false],
+  ]);
+});
+
 it('et opfølgende spørgsmål fra et andet emne afvises', async () => {
   const service = new InterviewService(
     db,

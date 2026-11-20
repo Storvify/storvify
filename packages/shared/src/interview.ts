@@ -64,6 +64,9 @@ export const AnswerSchema = z.object({
   failed: z.boolean(),
   durationMs: z.number().int().min(0).nullable(),
   createdAt: z.iso.datetime(),
+  // Sidst brugeren rettede teksten. Null, hvis den ikke er rettet. Default,
+  // så en ny app tåler en ældre api.
+  editedAt: z.iso.datetime().nullable().default(null),
 });
 export type Answer = z.infer<typeof AnswerSchema>;
 

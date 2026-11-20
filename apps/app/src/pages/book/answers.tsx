@@ -14,7 +14,7 @@ import {
   topicMinutes,
   type Book, type BookAnswers, type BookStory } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FADE_ABOVE, FLOW_BUTTON, FlowBackBar, FlowFooter, STORY_WIDTH } from '../../components/book/flow';
@@ -446,6 +446,11 @@ function moveBetweenAnswers(event: KeyboardEvent<HTMLTextAreaElement>) {
 // så fuld bredde ved siden af "Annuller" skubber knappen ud over kanten.
 const SIDE_BY_SIDE_BUTTON = `${FLOW_BUTTON} sm:max-lg:flex-1`;
 
+// Emnet har ingen kolonne til højre, så siden er smallere og står i midten:
+// teksten i læsebredde (max-w-4xl, 56rem) plus sidernes luft. xl:px-24 som
+// STORY_WIDTH, så FlowFooter og tilbage-linjen flugter med indholdet.
+const TOPIC_WIDTH = 'max-w-[62rem] xl:max-w-[68rem] xl:px-24';
+
 // Ét emne (designet "Se og ret et svar", I7). Et emne kan have flere svar
 // (én række pr. optagelse), men de vises som én tekst med et afsnit pr. svar.
 // Hvert afsnit er sit eget felt, og "Gem ændringer" gemmer dem, der er ændret.
@@ -495,7 +500,7 @@ function TopicEditor({
   next: string | undefined;
   editable: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const update = useUpdateAnswer(book.id);
   const retry = useRetryTranscription(book.id);
@@ -556,7 +561,37 @@ function TopicEditor({
     }
   }
 
-  const voice = topic.answers.some((answer) => answer.kind === 'voice');
+  // Hvordan afsnittet blev til: "Indtalt · 4 min · 12. nov." eller "Skrevet · 14. nov.".
+  function sourceLine(answer: Topic['answers'][number]): string {
+    const date = when(answer.createdAt);
+    if (answer.kind === 'text') return `${t('answers.text')} · ${date}`;
+    const minutes =
+      answer.durationMs === null
+        ? null
+        : t('answers.minutes', { count: Math.max(1, Math.round(answer.durationMs / 60_000)) });
+    return [t('answers.sourceVoice'), minutes, date].filter(Boolean).join(' · ');
+  }
+
+  // Tidspunktet så nært som muligt: "i dag kl. 13.29" og "i går kl. 9.05",
+  // ellers datoen, og året kun når det ikke er i år.
+  function when(iso: string): string {
+    const at = new Date(iso);
+    const today = new Date();
+    const days = Math.round(
+      (new Date(today.toDateString()).getTime() - new Date(at.toDateString()).getTime()) / 86_400_000,
+    );
+    if (days === 0 || days === 1) {
+      const day = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day');
+      const time = at.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+      return t('answers.atTime', { day, time });
+    }
+    return at.toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: at.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+    });
+  }
+
   // Tomme svar (en tavs optagelse eller et slettet afsnit) vises ikke, så der
   // ikke står tomme felter midt i teksten.
   const written = topic.answers.filter((answer) => answer.text !== null && answer.text.trim() !== '');
@@ -565,73 +600,88 @@ function TopicEditor({
   const list = `${bookPath(book)}/answers`;
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to={list} label={t('answers.toAnswers')} width={STORY_WIDTH} />
-      <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10 ${STORY_WIDTH}`}>
+      <FlowBackBar to={list} label={t('answers.toAnswers')} width={TOPIC_WIDTH} />
+      <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10 ${TOPIC_WIDTH}`}>
         <p className="sv-eyebrow">
           {transcribing || written.length === 0 ? t('answers.eyebrowPlain') : t('answers.eyebrow', { words })}
         </p>
         <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{topic.title}</h1>
 
         {/* Én kolonne i læsebredde: først opgaven (de nye spørgsmål), så teksten. */}
-        <div className="mt-6 flex max-w-4xl flex-col gap-6">
+        <div className="mt-6 flex flex-col gap-6">
         {editable && (
           <TellMoreCard followUps={asked?.followUps ?? []} about={about} disabled={telling} onAsk={ask} />
         )}
 
         <section className="flex flex-col gap-4 sm:rounded-3xl sm:border sm:border-base-300 sm:bg-base-200 sm:p-7">
-          <span className="flex items-center gap-3 text-sm sv-muted">
-            {voice ? <MicIcon className="size-5 text-base-content" /> : <PencilIcon className="size-5 text-base-content" />}
-            {voice && <Wave />}
-            {t(voice ? (transcribing ? 'answers.voice' : 'answers.voiceNoted') : 'answers.text')}
-          </span>
           <p className="text-[15px] font-bold">
             {t(editable ? 'answers.editLabel' : 'answers.readLabel')}
           </p>
-          {/* Én tekst: optagelserne står som afsnit i samme felt. */}
-          <div data-answers className="flex flex-col rounded-xl border border-base-300 bg-base-100 py-2">
+          {/* Én tekst som en tråd: hvert afsnit har sit mærke i margenen, der
+              viser, om det er indtalt eller skrevet, og hvornår. */}
+          <div data-answers className="flex flex-col rounded-xl border border-base-300 bg-base-100 px-4 py-3 sm:px-5">
             {/* Emnets spørgsmål står over teksten, som opfølgningerne står over deres afsnit. */}
             {asked && (
-              <p className="px-4 pt-2 text-sm italic sv-muted sm:px-5">{topicQuestion(asked, t)}</p>
+              <ThreadRow>
+                <p className="pb-2 text-sm italic sv-muted">{topicQuestion(asked, t)}</p>
+              </ThreadRow>
             )}
-            {written.map((answer, n) =>
-              editable ? (
+            {written.map((answer, n) => {
+              const more = n < written.length - 1 || transcribing || failed.length > 0;
+              return (
                 <div key={answer.id}>
                   {answer.question && (
-                    <p className="px-4 pt-2 sm:px-5 text-sm italic sv-muted">{answer.question}</p>
+                    <ThreadRow line>
+                      <p className="pb-2 text-sm italic sv-muted">{answer.question}</p>
+                    </ThreadRow>
                   )}
-                  <label htmlFor={`answer-${answer.id}`} className="sr-only">
-                    {t('answers.answerLabel', { n: n + 1 })}
-                  </label>
-                  <textarea
-                    id={`answer-${answer.id}`}
-                    value={draftOf(answer)}
-                    onChange={(event) =>
-                      setDrafts((prev) => ({ ...prev, [answer.id]: event.target.value }))
-                    }
-                    onKeyDown={moveBetweenAnswers}
-                    rows={Math.min(18, Math.max(2, Math.ceil(draftOf(answer).length / 70)))}
-                    className="block w-full resize-none rounded-lg bg-transparent px-4 sm:px-5 py-2 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
-                  />
+                  <ThreadRow kind={answer.kind} line={more}>
+                    <p className="pt-1.5 text-[13px] sv-muted">
+                      {sourceLine(answer)}
+                      {/* Et afsnit, brugeren har rettet, siger det, og hvornår. */}
+                      {answer.editedAt && (
+                        <>
+                          {' · '}
+                          <span className="font-medium text-base-content">
+                            {t('answers.updated', { when: when(answer.editedAt) })}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                    {editable ? (
+                      <>
+                        <label htmlFor={`answer-${answer.id}`} className="sr-only">
+                          {t('answers.answerLabel', { n: n + 1 })}
+                        </label>
+                        <textarea
+                          id={`answer-${answer.id}`}
+                          value={draftOf(answer)}
+                          onChange={(event) =>
+                            setDrafts((prev) => ({ ...prev, [answer.id]: event.target.value }))
+                          }
+                          onKeyDown={moveBetweenAnswers}
+                          rows={Math.min(18, Math.max(2, Math.ceil(draftOf(answer).length / 70)))}
+                          className="-mx-2 block w-[calc(100%+1rem)] resize-none rounded-lg bg-transparent px-2 pt-1 pb-3 text-[17px] leading-[1.75] [field-sizing:content] focus:bg-base-200/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-base-content/20"
+                        />
+                      </>
+                    ) : (
+                      <p className="whitespace-pre-wrap pt-1 pb-3 text-[17px] leading-[1.75]">{answer.text}</p>
+                    )}
+                  </ThreadRow>
                 </div>
-              ) : (
-                <div key={answer.id}>
-                  {answer.question && (
-                    <p className="px-4 pt-2 sm:px-5 text-sm italic sv-muted">{answer.question}</p>
-                  )}
-                  <p className="whitespace-pre-wrap px-4 sm:px-5 py-2 text-[17px] leading-[1.75]">
-                    {answer.text}
-                  </p>
-                </div>
-              ),
-            )}
+              );
+            })}
             {transcribing && (
-              <p className="flex items-center gap-2.5 px-4 sm:px-5 py-2 text-[17px] sv-muted">
-                <span className="loading loading-dots loading-sm" />
-                {t('answers.transcribing')}
-              </p>
+              <ThreadRow kind="voice" line={failed.length > 0}>
+                <p className="flex items-center gap-2.5 pt-1 pb-3 text-[17px] sv-muted">
+                  <span className="loading loading-dots loading-sm" />
+                  {t('answers.transcribing')}
+                </p>
+              </ThreadRow>
             )}
             {failed.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-5 py-2">
+              <ThreadRow kind="voice">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-3">
                 <p className="text-[15px] text-error">{t('answers.failed')}</p>
                 <button
                   type="button"
@@ -646,6 +696,7 @@ function TopicEditor({
                   <p className="basis-full text-sm sv-muted">{t('answers.retryError')}</p>
                 )}
               </div>
+              </ThreadRow>
             )}
           </div>
 
@@ -719,8 +770,37 @@ function TopicEditor({
   );
 }
 
-// Lydbølgen ved "Fortalt med din stemme": kun pynt, så skærmlæsere springer den over.
-const WAVE = [6, 12, 9, 16, 11, 20, 14, 8, 18, 12, 22, 15, 9, 17, 11, 7, 14, 10, 18, 9, 13, 7];
+// Én række i tråden: margenen med afsnittets mærke (mikrofon for indtalt,
+// blyant for skrevet) og stregen ned til næste række, og indholdet til højre.
+// Uden `kind` står der kun stregen, fx ud for et opfølgende spørgsmål.
+function ThreadRow({
+  kind,
+  line = false,
+  children,
+}: {
+  kind?: 'voice' | 'text';
+  line?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
+      <div aria-hidden className="flex flex-col items-center">
+        {kind === 'voice' && (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <MicIcon className="size-4" />
+          </span>
+        )}
+        {kind === 'text' && (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-base-300 sv-muted">
+            <PencilIcon className="size-4" />
+          </span>
+        )}
+        {line && <span className="w-px flex-1 bg-base-300" />}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
 
 // Den lille bølge ved emnets status i listen.
 const SMALL_WAVE = [6, 10, 14, 9, 16, 12, 7, 13, 16, 10, 6, 4];
@@ -730,16 +810,6 @@ function SmallWave() {
     <span aria-hidden className="flex h-4 items-center gap-0.5">
       {SMALL_WAVE.map((height, i) => (
         <span key={i} className="w-[3px] rounded-sm bg-current" style={{ height }} />
-      ))}
-    </span>
-  );
-}
-
-function Wave() {
-  return (
-    <span aria-hidden className="sv-wave-fade flex h-6 items-center gap-[3px]">
-      {WAVE.map((height, i) => (
-        <span key={i} className="w-[2px] rounded-full bg-base-content/70" style={{ height }} />
       ))}
     </span>
   );

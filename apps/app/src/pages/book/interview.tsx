@@ -599,10 +599,7 @@ function InterviewScreen({
             {mode === 'voice' && recording === 'recorded' && !(restored && !saving) && (
               <div className="flex w-full flex-col items-center gap-3 py-2" aria-live="polite">
                 {saving ? (
-                  <p className="flex items-center gap-2 text-[17px]">
-                    <span className="loading loading-spinner loading-sm" />
-                    {t('interview.saving')}
-                  </p>
+                  <SavingAnswer />
                 ) : (
                   <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
                     <button
@@ -882,6 +879,27 @@ function ToldSheet({
         <button type="submit">{t('interview.toldClose')}</button>
       </form>
     </dialog>
+  );
+}
+
+// Mens lyden gemmes: en bjælke, der bevæger sig, så man kan se, at der sker
+// noget. Tager det mere end 15 sekunder (langsomt net eller en lang optagelse),
+// står der det, så det ikke ligner, at siden er gået i stå.
+const SLOW_SAVE_MS = 15_000;
+
+function SavingAnswer() {
+  const { t } = useI18n();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), SLOW_SAVE_MS);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <div role="status" className="flex w-full max-w-xs flex-col items-center gap-3 text-center">
+      <p className="text-[17px] font-medium">{t('interview.savingAnswer')}</p>
+      <progress className="progress progress-accent h-1.5 w-full" aria-hidden />
+      {slow && <p className="text-[15px] leading-normal sv-muted">{t('interview.savingSlow')}</p>}
+    </div>
   );
 }
 

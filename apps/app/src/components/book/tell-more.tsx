@@ -61,7 +61,7 @@ export function TellMoreCard({
             type="button"
             onClick={() => setPage(at + 1)}
             disabled={disabled}
-            className="btn btn-ghost btn-sm -mr-2 gap-2 rounded-full text-[15px] font-medium"
+            className="btn btn-ghost btn-sm -mr-2 hidden gap-2 rounded-full text-[15px] font-medium md:inline-flex"
           >
             <ShuffleIcon className="size-4" />
             {t('answers.otherQuestions')}
@@ -72,28 +72,38 @@ export function TellMoreCard({
         {t(followUps.length > 0 ? 'answers.morePick' : 'answers.moreHint')}
       </p>
       {followUps.length > 0 ? (
-        <ul className="mt-4 grid gap-2 md:grid-cols-2">
-          {mixed.slice(at * SHOWN, at * SHOWN + SHOWN).map((question) => (
-            <li key={question.id}>
+        // På mobil ligger alle spørgsmål i en række, man swiper igennem, og det
+        // næste kort stikker frem. Fra tablet vises to ad gangen, og "Andre
+        // spørgsmål" bladrer.
+        <ul className="sv-slides -mx-6 mt-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
+          {mixed.map((question, index) => (
+            <li
+              key={question.id}
+              className={`w-[85%] shrink-0 snap-center md:w-auto ${Math.floor(index / SHOWN) === at ? '' : 'md:hidden'}`}
+            >
               <button
                 type="button"
                 onClick={() => onAsk({ question })}
                 disabled={disabled}
                 aria-pressed={about?.question?.id === question.id}
-                className="group flex h-full w-full items-center gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20 focus-visible:border-base-content/20 disabled:opacity-60 aria-pressed:border-primary"
+                className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20 focus-visible:border-base-content/20 disabled:opacity-60 aria-pressed:border-primary"
               >
-                <span className="min-w-0 flex-1">
-                  <span className="sv-eyebrow block">{t(`interview.followUp.${question.kind}`)}</span>
-                  <span className="mt-1 block text-base font-bold leading-snug">{question.text}</span>
+                <span className="w-full min-w-0 flex-1">
+                  <span
+                    className={`badge badge-soft font-bold ${question.kind === 'deeper' ? 'badge-primary' : 'badge-accent'}`}
+                  >
+                    {t(`interview.followUp.${question.kind}`)}
+                  </span>
+                  <span className="mt-2 block text-base font-bold leading-snug">{question.text}</span>
                   <span className="sr-only">{t('answers.tellAbout')}</span>
                 </span>
-                {/* Synlig "Svar", så rækken læses som en knap og ikke som en note. */}
+                {/* Synlig knap under spørgsmålet, så kortet læses som en knap og ikke som en note. */}
                 <span
                   aria-hidden
                   className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-sm font-medium text-accent-content"
                 >
                   <MicIcon className="size-4" />
-                  {t('answers.answerShort')}
+                  {t('answers.answerQuestion')}
                 </span>
               </button>
             </li>
