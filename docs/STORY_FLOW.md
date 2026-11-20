@@ -207,6 +207,10 @@ login / opret konto
   stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Lyden
   bliver i browseren, til brugeren trykker "Gem svar", så "Optag igen" sender
   intet. "Gem svar" gemmer lyden eller teksten og går videre til næste emne.
+  I arket med det fortalte tilføjer send-knappen teksten, og arket bliver
+  stående; "Gem svar og fortsæt" gemmer teksten og går videre til næste emne,
+  som efter et lydsvar. Har emnet et svar, står "Næste emne" også i bunden
+  under mikrofonen.
   Under optagelsen viser bunden, på samme cremefarvede baggrund, tid,
   stopknap og en bølge i bordeaux og koral, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
   Optagelsen stopper af sig selv efter 10 minutter. Overskriften er emnets
