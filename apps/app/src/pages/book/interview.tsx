@@ -426,30 +426,18 @@ function InterviewScreen({
                 )}
               </div>
             )}
-            {/* Emnet har svar: bladr mellem opfølgningerne og hovedspørgsmålet,
-                eller gå til næste emne i runde 2. Intet af det gemmes. */}
-            {recording === 'idle' && (followUps.length > 0 || more) && (
+            {/* Emnet har svar: bladr mellem opfølgningerne og hovedspørgsmålet.
+                Intet gemmes. "Næste emne" står i bunden ved mikrofonen. */}
+            {recording === 'idle' && followUps.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-2 lg:mt-6">
-                {followUps.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setQuestionAt((at) => (at + 1) % (followUps.length + 1))}
-                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
-                  >
-                    <RetryIcon className="size-4" />
-                    {t('interview.swap')}
-                  </button>
-                )}
-                {more && (
-                  <button
-                    type="button"
-                    onClick={next}
-                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
-                  >
-                    <ChevronRightIcon className="size-4" />
-                    {t('interview.nextTopic')}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setQuestionAt((at) => (at + 1) % (followUps.length + 1))}
+                  className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                >
+                  <RetryIcon className="size-4" />
+                  {t('interview.swap')}
+                </button>
               </div>
             )}
             {(swap.isError || skip.isError) && (
@@ -537,6 +525,19 @@ function InterviewScreen({
                   <MicIcon className="size-9 lg:size-10" />
                 </button>
                 <p className="text-[19px] font-medium">{t('interview.record')}</p>
+                {/* Har emnet svar, kan man gå videre uden at gemme noget. Et
+                    skrevet svar går ikke videre af sig selv som et lydsvar, så
+                    knappen står her i bunden, hvor den altid kan ses. */}
+                {(more || told.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={next}
+                    className="btn btn-ghost gap-1.5 text-[15px] font-medium"
+                  >
+                    {t('interview.nextTopic')}
+                    <ChevronRightIcon className="size-4" />
+                  </button>
+                )}
               </>
             )}
 
@@ -594,6 +595,7 @@ function InterviewScreen({
           followUpId={followUp?.id}
           answers={told}
           onClose={() => setShowTold(false)}
+          onNext={next}
         />
       )}
       <InterviewGuide />
@@ -741,7 +743,8 @@ function ToldBar({
 // Det, man har fortalt under emnet, i et ark fra bunden: svarene i den
 // rækkefølge, de kom, med hvordan og hvornår, og nederst et felt, hvor man kan
 // tilføje mere med tekst. Et tilføjet svar lægger sig nederst i listen, og
-// arket bliver stående, så man kan fortsætte. Rettelser sker ét sted, i
+// arket bliver stående, så man kan fortsætte. "Gem svar og fortsæt" gemmer
+// teksten og går videre til næste emne, som efter et lydsvar. Rettelser sker ét sted, i
 // "Dine svar". Teksten i feltet ligger som kladde under emnet
 // (lib/text-draft.ts), så den står der igen, når arket åbnes.
 function ToldSheet({
@@ -751,6 +754,7 @@ function ToldSheet({
   followUpId,
   answers,
   onClose,
+  onNext,
 }: {
   id: string;
   draftKey: DraftKey;
@@ -759,6 +763,8 @@ function ToldSheet({
   followUpId: string | undefined;
   answers: Answer[];
   onClose: () => void;
+  // Videre til næste emne, som når et lydsvar er gemt.
+  onNext: () => void;
 }) {
   const { t, locale } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
@@ -775,16 +781,26 @@ function ToldSheet({
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [answers.length]);
 
-  function add() {
+  function add(then?: () => void) {
     saveText.mutate(
       { topicKey: draftKey.topicKey, text, followUpId },
       {
         onSuccess: () => {
           deleteTextDraft(draftKey);
           setText('');
+          then?.();
         },
       },
     );
+  }
+  // Står der tekst i feltet, gemmes den først. Ellers går man bare videre.
+  function saveAndNext() {
+    const go = () => {
+      ref.current?.close();
+      onNext();
+    };
+    if (text.trim()) add(go);
+    else go();
   }
 
   return (
@@ -882,6 +898,14 @@ function ToldSheet({
               )}
             </button>
           </div>
+          <button
+            type="button"
+            onClick={saveAndNext}
+            disabled={(!text.trim() && answers.length === 0) || saveText.isPending}
+            className="btn btn-primary mt-1 rounded-full px-8 text-base font-medium sm:self-end"
+          >
+            {t('interview.save')}
+          </button>
         </form>
       </motion.div>
       <form method="dialog" className="modal-backdrop">
