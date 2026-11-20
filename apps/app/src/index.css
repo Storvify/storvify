@@ -129,6 +129,17 @@ html {
   color: color-mix(in oklab, currentColor 72%, transparent);
 }
 
+/* daisyUI's bløde fejlboks blander kun 8 % rød i baggrunden og forsvinder på
+   den sandfarvede bund (base-200). Her får den en tydelig rød kant, en kraftigere
+   tone og mørkere tekst, så den skiller sig ud og kan læses (AA). Boksen er
+   kun så bred som teksten, så der ikke står tom plads til højre. */
+.alert-error.alert-soft {
+  width: fit-content;
+  color: color-mix(in oklab, var(--color-error) 80%, black);
+  background: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100));
+  border-color: var(--color-error);
+}
+
 .sv-eyebrow {
   font-size: var(--text-13);
   font-weight: 500;

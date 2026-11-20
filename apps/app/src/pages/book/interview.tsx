@@ -400,8 +400,13 @@ function InterviewScreen({
 
             {/* Man bestemmer selv retningen: et andet spørgsmål eller et andet
                 emne, så længe man ikke er i gang med at svare. */}
+<<<<<<< Updated upstream
             {recording === 'idle' && (topic.swappable || topic.skippable) && (
               <div className="mt-8 flex flex-wrap gap-2 lg:mt-10">
+=======
+            {recording === 'idle' && !text && (topic.swappable || topic.skippable) && (
+              <div className="mt-5 flex flex-wrap gap-2 lg:mt-6">
+>>>>>>> Stashed changes
                 {topic.swappable && (
                   <button
                     type="button"
@@ -428,8 +433,13 @@ function InterviewScreen({
             )}
             {/* Emnet har svar: bladr mellem opfølgningerne og hovedspørgsmålet,
                 eller gå til næste emne i runde 2. Intet af det gemmes. */}
+<<<<<<< Updated upstream
             {recording === 'idle' && (followUps.length > 0 || more) && (
               <div className="mt-8 flex flex-wrap gap-2 lg:mt-10">
+=======
+            {recording === 'idle' && !text && (followUps.length > 0 || more) && (
+              <div className="mt-5 flex flex-wrap gap-2 lg:mt-6">
+>>>>>>> Stashed changes
                 {followUps.length > 0 && (
                   <button
                     type="button"
@@ -480,7 +490,7 @@ function InterviewScreen({
             {(recorder.error || saveFailed) && (
               <div
                 role="alert"
-                className="alert alert-error alert-soft w-full max-w-3xl text-[15px]"
+                className="alert alert-error alert-soft max-w-3xl text-[15px]"
               >
                 {t(
                   saveFailed
@@ -495,7 +505,7 @@ function InterviewScreen({
             {saveDraftPart.isError && (
               <div
                 role="alert"
-                className="alert alert-error alert-soft w-full max-w-3xl text-[15px]"
+                className="alert alert-error alert-soft max-w-3xl text-[15px]"
               >
                 <span>{t('interview.draftPartError')}</span>
                 <button

@@ -17,6 +17,13 @@ vi.mock('varlock/env', () => ({
   ENV: { SUPABASE_URL: 'http://localhost:54321', SUPABASE_SECRET_KEY: 'test' },
 }));
 
+// Lyden lægges i Storage, før svaret gemmes. Her er Storage en attrap.
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({
+    storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({}) }) },
+  }),
+}));
+
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 
 let db: Db;
@@ -73,6 +80,38 @@ it('viser et lydsvar som fejlet, når transskriberingen er opgivet', async () =>
   expect(topic.answers.map((answer) => [answer.id, answer.failed])).toEqual([
     [failed!.id, true],
     [waiting!.id, false],
+  ]);
+});
+
+// Uden Redis svarer køen aldrig. Svaret er gemt, så kaldet må ikke hænge:
+// ellers beholder appen optagelsen som kladde, mens overblikket viser emnet
+// som fortalt, og "Dine svar" kan ikke åbnes.
+it('svar gemmes og vises, selv om køen ikke svarer', async () => {
+  const silent = {
+    add: () => new Promise(() => undefined),
+    getJob: () => new Promise(() => undefined),
+  } as unknown as Queue;
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    silent,
+    silent,
+  );
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Vi boede i Ribe.' });
+  await service.saveAudio(
+    OWNER_ID,
+    bookId,
+    { topicKey, durationMs: 5_000 },
+    'audio/webm',
+    Buffer.from('lyd'),
+  );
+
+  const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
+  expect(topic.answers.map((answer) => [answer.kind, answer.text, answer.failed])).toEqual([
+    ['text', 'Vi boede i Ribe.', false],
+    ['voice', null, false],
   ]);
 });
 

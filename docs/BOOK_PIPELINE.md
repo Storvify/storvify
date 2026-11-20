@@ -238,7 +238,11 @@ skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højs
 `POST /books/:id/interview/answers`.
 
 Når lydsvaret er gemt, lægger api'en et job i køen `transcription` med svarets
-id som job-id. Workeren henter lyden, sender den til Scribe (`scribe_v2`, med
+id som job-id. Kaldet venter ikke på køen: uden Redis ville det hænge, og appen
+ville beholde optagelsen som kladde, selvom svaret var gemt. Kommer jobbet ikke
+i kø, står svaret som fejlet i "Dine svar" med "Prøv igen", og svarer køen
+ikke, står det som "Skrives ned …". Det samme gælder jobbet til de opfølgende
+spørgsmål, når et skrevet svar gemmes. Workeren henter lyden, sender den til Scribe (`scribe_v2`, med
 bogens sprog som `language_code` og `no_verbatim`, der fjerner fyldord som
 "øh", gentagelser og falske starter) og gemmer teksten i `content`, kun hvis den
 stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler

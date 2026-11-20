@@ -202,7 +202,7 @@ function Record({ bookId, onBack }: { bookId: string; onBack: () => void }) {
       </div>
 
       {(recorder.error || save.isError) && (
-        <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+        <div role="alert" className="alert alert-error alert-soft text-[15px]">
           {t(
             save.isError
               ? 'voice.saveError'

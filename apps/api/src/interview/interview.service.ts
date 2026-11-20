@@ -5,6 +5,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { interviewMessages, interviewSessions, topicFollowUps, type Db } from '@storvify/db';
@@ -46,8 +47,14 @@ const TRANSCRIBE_JOB = {
   removeOnComplete: true,
 } as const;
 
+// Så længe "Dine svar" venter på køen for at se, om en transskribering er
+// fejlet. Redis svarer på millisekunder; uden Redis svarer køen aldrig.
+const QUEUE_WAIT_MS = 1_000;
+
 @Injectable()
 export class InterviewService {
+  private readonly logger = new Logger(InterviewService.name);
+
   // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
   private readonly audio = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -70,9 +77,14 @@ export class InterviewService {
       followUpId,
     });
     // Emnet har fået ny tekst: workeren skriver nye opfølgende spørgsmål. Et
-    // lydsvar gør det samme, når det er skrevet ned.
+    // lydsvar gør det samme, når det er skrevet ned. Svaret er gemt nu, så
+    // kaldet venter ikke på køen; uden Redis ville det ellers hænge.
     if (input.topicKey) {
-      await this.followUps.add('write', { bookId, topicKey: input.topicKey }, FOLLOW_UP_JOB);
+      this.followUps
+        .add('write', { bookId, topicKey: input.topicKey }, FOLLOW_UP_JOB)
+        .catch((error: unknown) =>
+          this.logger.error(`Opfølgende spørgsmål til svar ${id} kom ikke i kø`, error),
+        );
     }
     return { id, topicKey: input.topicKey ?? null, kind: 'text' };
   }
@@ -107,7 +119,14 @@ export class InterviewService {
       await this.audio.remove([path]);
       throw err;
     }
-    await this.transcription.add('transcribe', { messageId: id }, { ...TRANSCRIBE_JOB, jobId: id });
+    // Svaret er gemt nu, så kaldet venter ikke på køen. Hang det uden Redis,
+    // beholdt appen optagelsen som kladde, selvom svaret var gemt. Kommer
+    // jobbet ikke i kø, viser "Dine svar" svaret som fejlet med "Prøv igen".
+    this.transcription
+      .add('transcribe', { messageId: id }, { ...TRANSCRIBE_JOB, jobId: id })
+      .catch((error: unknown) =>
+        this.logger.error(`Transskribering af svar ${id} kom ikke i kø`, error),
+      );
     return { id, topicKey: input.topicKey ?? null, kind: 'voice' };
   }
 
@@ -244,9 +263,16 @@ export class InterviewService {
   }
 
   // Et svar uden tekst er fejlet, når jobbet har opbrugt sine forsøg eller er væk.
-  private async transcriptionFailed(answerId: string): Promise<boolean> {
-    const job = await this.transcription.getJob(answerId);
-    return !job || (await job.isFailed());
+  // Svarer køen ikke (fx uden Redis), står svaret som "Skrives ned …", så
+  // "Dine svar" ikke hænger.
+  private transcriptionFailed(answerId: string): Promise<boolean> {
+    const lookup = this.transcription
+      .getJob(answerId)
+      .then(async (job) => !job || (await job.isFailed()));
+    const unknown = new Promise<boolean>((resolve) => {
+      setTimeout(resolve, QUEUE_WAIT_MS, false).unref();
+    });
+    return Promise.race([lookup, unknown]);
   }
 
   // Spørgsmålet, svaret er givet til, skal høre til bogen og til svarets emne.

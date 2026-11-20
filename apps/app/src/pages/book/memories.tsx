@@ -270,7 +270,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
             viser feltet bølgen. */}
         <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col items-center gap-3 bg-base-100 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 ${FADE_ABOVE}`}>
           {(recorder.error || saveFailed) && (
-            <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+            <div role="alert" className="alert alert-error alert-soft text-[15px]">
               {t(
                 saveFailed
                   ? 'memories.saveError'
