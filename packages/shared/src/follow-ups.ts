@@ -47,10 +47,22 @@ export const FOLLOW_UP_TOLD = 0.6;
 export const FOLLOW_UP_ASSUMES = 0.8;
 
 /**
- * Et opfølgende spørgsmål må vises, når Jev hverken mener, at svarene
- * allerede fortæller det, eller at det går ud fra noget, der ikke er fortalt.
- * Et spørgsmål for lidt koster intet: interviewet har altid hovedspørgsmålet.
+ * Over HARD kræver spørgsmålet små detaljer fra ét bestemt øjeblik ("Hvad
+ * kunne du se og høre, da …?"), som de færreste husker. Målt 20. nov. 2026 på
+ * et svar om en lade: elleve spørgsmål skrevet til formålet. De fem svære lå
+ * på 0,73-0,86 og de seks gode på højst 0,67 ("Er der en gang i laden, du
+ * husker særligt godt?"), så afstanden er lille. Et første bud.
  */
-export function passesFollowUpCheck(check: { told: number; assumes: number }): boolean {
-  return check.told <= FOLLOW_UP_TOLD && check.assumes <= FOLLOW_UP_ASSUMES;
+export const FOLLOW_UP_HARD = 0.7;
+
+/**
+ * Et opfølgende spørgsmål må vises, når Jev hverken mener, at svarene
+ * allerede fortæller det, at det går ud fra noget, der ikke er fortalt, eller
+ * at det er for svært at huske. Et spørgsmål for lidt koster intet:
+ * interviewet har altid hovedspørgsmålet.
+ */
+export function passesFollowUpCheck(check: { told: number; assumes: number; hard: number }): boolean {
+  return (
+    check.told <= FOLLOW_UP_TOLD && check.assumes <= FOLLOW_UP_ASSUMES && check.hard <= FOLLOW_UP_HARD
+  );
 }

@@ -120,11 +120,14 @@ export function AnswerMenu({
 // Bekræftelsen før et afsnit slettes. Den oprindelige tekst gemmes ikke, så
 // det kan ikke fortrydes. I midten på desktop og som et ark fra bunden på mobil.
 export function DeleteAnswerDialog({
+  text,
   pending,
   failed,
   onConfirm,
   onClose,
 }: {
+  // Afsnittets tekst, så man kan se, at det er det rigtige, der slettes.
+  text: string;
   pending: boolean;
   failed: boolean;
   onConfirm: () => void;
@@ -146,7 +149,11 @@ export function DeleteAnswerDialog({
         <h2 id="delete-answer-title" className="text-22 font-bold leading-tight">
           {t('answers.deleteTitle')}
         </h2>
-        <p className="sv-muted mt-2 leading-relaxed">{t('answers.deleteText')}</p>
+        {/* Starten af afsnittet, højst tre linjer. */}
+        <blockquote className="mt-4 line-clamp-3 border-l-[3px] border-base-300 pl-3 leading-relaxed whitespace-pre-wrap">
+          {text}
+        </blockquote>
+        <p className="sv-muted mt-4 leading-relaxed">{t('answers.deleteText')}</p>
         {failed && (
           <p role="alert" className="mt-3 font-medium text-error">
             {t('answers.deleteError')}

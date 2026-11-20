@@ -185,3 +185,53 @@ export const followUpQuestionsEnV2: PromptDefinition<Vars> = {
         'place, a habit and a thing).',
     ),
 };
+
+// v3: spørgsmål, der er til at huske. v2 bad om sanser fra én bestemt dag
+// ("Hvad kunne du se og høre, da …?"), og det husker de færreste. Nu spørges
+// der om det, man plejede at gøre, om personer og steder, man kender godt,
+// eller om en episode, fortælleren selv vælger. Højst én sans, bredt om et
+// sted, man kender godt, og kun én ting pr. spørgsmål.
+const DEEPER_DA_V2 =
+  '- Spørg efter én bestemt dag eller situation, hvem der var der, eller hvad man kunne ' +
+  'se, høre eller lugte.';
+const DEEPER_DA_V3 =
+  '- Spørgsmålet skal være til at huske mange år efter. Spørg om det, fortælleren plejede ' +
+  'at gøre, om personer og steder, fortælleren kendte godt, eller lad fortælleren selv ' +
+  'vælge en episode ("Er der en gang i …, du husker særligt godt?").\n' +
+  '- Spørg ikke efter små detaljer fra ét bestemt øjeblik, fx hvad man kunne se eller ' +
+  'høre en bestemt dag. Vil du spørge til sanser, så spørg bredt om et sted, fortælleren ' +
+  'kendte godt ("Hvordan så laden ud?"), og om én sans ad gangen.\n' +
+  '- Spørg om én ting ad gangen, heller ikke to ting bundet sammen med "og" (fx "se og ' +
+  'høre" eller "hvem og hvor").';
+
+export const followUpQuestionsDaV3: PromptDefinition<Vars> = {
+  ...followUpQuestionsDaV2,
+  version: 3,
+  system: replaceOnce(followUpQuestionsDaV2.system, DEEPER_DA_V2, DEEPER_DA_V3),
+};
+
+const DEEPER_EN_V2 =
+  '- Ask for one particular day or situation, who was there, or what could be seen, ' +
+  'heard or smelled.';
+const DEEPER_EN_V3 =
+  '- The question must be easy to remember many years later. Ask about what the narrator ' +
+  'used to do, about people and places the narrator knew well, or let the narrator choose ' +
+  'an episode ("Is there a time in …, that you remember especially well?").\n' +
+  '- Do not ask for small details from one particular moment, e.g. what could be seen or ' +
+  'heard on a particular day. If you ask about the senses, ask broadly about a place the ' +
+  'narrator knew well ("What did the barn look like?"), and about one sense at a time.\n' +
+  '- Ask about one thing at a time, also not two things joined by "and" (e.g. "see and ' +
+  'hear" or "who and where").';
+
+export const followUpQuestionsEnV3: PromptDefinition<Vars> = {
+  ...followUpQuestionsEnV2,
+  version: 3,
+  system: replaceOnce(followUpQuestionsEnV2.system, DEEPER_EN_V2, DEEPER_EN_V3),
+};
+
+// En regel, der ikke findes i den forrige version, ville ellers forsvinde i
+// stilhed, og v3 ville være den samme prompt som v2.
+function replaceOnce(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`follow-up-questions: rule not found: ${from}`);
+  return text.replace(from, to);
+}

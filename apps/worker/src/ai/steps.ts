@@ -335,7 +335,7 @@ export async function followUpQuestions(
 ): Promise<{
   questions: FollowUpDraft[];
   // Alle Haikus spørgsmål med Jevs sandsynligheder, til eval.
-  checked: (FollowUpDraft & { told: number; assumes: number })[];
+  checked: (FollowUpDraft & { told: number; assumes: number; hard: number })[];
   promptVersion: string;
 }> {
   const prompt = getPrompt('follow-up-questions', input.locale);

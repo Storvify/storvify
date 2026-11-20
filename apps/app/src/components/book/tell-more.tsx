@@ -1,6 +1,6 @@
 import { useSaveAudioAnswer } from '@storvify/api-client';
 import type { TopicFollowUp } from '@storvify/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
 import { clock } from '../../lib/duration';
@@ -134,6 +134,7 @@ export function TellMoreComposer({
   draftKey,
   title,
   about,
+  autoStart = false,
   onBusy,
   onClose,
 }: {
@@ -143,6 +144,9 @@ export function TellMoreComposer({
   // Emnets titel, vist når der ikke er et spørgsmål.
   title: string;
   about: TellMoreAbout;
+  // Optagelsen starter med det samme, når kortet åbnes (mikrofonen i trådens
+  // felt), i stedet for at vente på et tryk mere.
+  autoStart?: boolean;
   // Midt i en optagelse eller en gemning: så kan spørgsmålet ikke skiftes.
   onBusy: (busy: boolean) => void;
   // Kaldes også, når svaret er gemt.
@@ -155,6 +159,18 @@ export function TellMoreComposer({
   const saving = saveAudio.isPending;
   const busy = recording !== 'idle' || saving;
   const followUpId = about.question?.id;
+
+  // Kun én gang, også når React kører effekten to gange i udvikling.
+  // Mens mikrofonen gøres klar, vises knappen "Tryk og fortæl" ikke, så den
+  // ikke blinker, før optagelsen står der. Fejler det, kommer knappen frem.
+  const started = useRef(false);
+  const [starting, setStarting] = useState(autoStart);
+  useEffect(() => {
+    if (!autoStart || started.current) return;
+    started.current = true;
+    void recorder.start(draftKey).finally(() => setStarting(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- kun når kortet åbnes
+  }, []);
 
   useEffect(() => {
     onBusy(busy);
@@ -213,7 +229,7 @@ export function TellMoreComposer({
         </div>
       )}
 
-      {recording === 'idle' && (
+      {recording === 'idle' && !starting && (
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
           <button
             type="button"

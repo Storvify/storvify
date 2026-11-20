@@ -142,8 +142,8 @@ it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises 
   const [row] = await db.select({ status: topicFollowUps.status }).from(topicFollowUps);
   expect(row!.status).toBe('answered');
   const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
-  expect(topic.answers.map((answer) => answer.question)).toEqual([
-    'Hvem var med den dag i bageriet?',
+  expect(topic.answers.map((answer) => answer.followUp)).toEqual([
+    { id: question!.id, kind: 'deeper', text: 'Hvem var med den dag i bageriet?' },
   ]);
 });
 

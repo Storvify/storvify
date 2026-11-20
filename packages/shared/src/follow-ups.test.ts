@@ -15,8 +15,9 @@ describe('runde 2 i interviewet', () => {
 
 describe('Jevs tjek af et opfølgende spørgsmål', () => {
   it('spørgsmålet vises kun, når det hverken er fortalt i forvejen eller går ud fra noget', () => {
-    expect(passesFollowUpCheck({ told: 0.1, assumes: 0.5 })).toBe(true);
-    expect(passesFollowUpCheck({ told: 0.9, assumes: 0.1 })).toBe(false);
-    expect(passesFollowUpCheck({ told: 0.1, assumes: 0.9 })).toBe(false);
+    expect(passesFollowUpCheck({ told: 0.1, assumes: 0.5, hard: 0.2 })).toBe(true);
+    expect(passesFollowUpCheck({ told: 0.9, assumes: 0.1, hard: 0.2 })).toBe(false);
+    expect(passesFollowUpCheck({ told: 0.1, assumes: 0.9, hard: 0.2 })).toBe(false);
+    expect(passesFollowUpCheck({ told: 0.1, assumes: 0.5, hard: 0.8 })).toBe(false);
   });
 });

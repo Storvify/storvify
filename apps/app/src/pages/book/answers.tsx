@@ -13,7 +13,7 @@ import {
   enoughForBook,
   topicEnoughMinutes,
   topicMinutes,
-  type Book, type BookAnswers, type BookStory } from '@storvify/shared';
+  type Book, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
@@ -23,19 +23,20 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CopyIcon,
+  HelpIcon,
   InfoIcon,
   LockIcon,
   MessageIcon,
   MicIcon,
   PencilIcon,
-  SendIcon,
+  PlusIcon,
   TrashIcon,
 } from '../../components/icons';
 import { AnswerMenu, DeleteAnswerDialog, useLongPress } from '../../components/book/answer-actions';
 import { useMedia } from '../../components/ui/drag-to-close';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../components/book/tell-more';
-import { TopicRing } from '../../components/book/topic-ring';
+import { TopicBar } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource, answerWhen } from '../../lib/answer-source';
@@ -368,9 +369,9 @@ function TopicRow({
                 </p>
               )}
             </div>
-            {/* Ringen står ved knappen: hvor meget der mangler, og hvor man fortsætter. */}
+            {/* Stregerne står ved knappen: hvor meget der mangler, og hvor man fortsætter. */}
             <div className="flex shrink-0 items-center gap-3">
-              <TopicRing
+              <TopicBar
                 n={n}
                 minutes={topicMinutes(topic.answers)}
                 goal={goal}
@@ -404,7 +405,7 @@ function EmptyTopic({
 }) {
   const { t } = useI18n();
   // Samme form som de fortalte kort, men uden fyld: emnet venter bare på at
-  // blive fortalt. Ringen er tom, og "Begynd" er den samme pille som "Se og ret".
+  // blive fortalt. Stregerne er tomme, og "Begynd" er den samme pille som "Se og ret".
   const card =
     'flex flex-col gap-3 rounded-3xl border border-base-300 px-5 py-4 sm:flex-row sm:items-center sm:gap-6 lg:px-6';
   const body = (
@@ -414,7 +415,7 @@ function EmptyTopic({
         <span className="text-sm sv-muted">{t('answers.empty')}</span>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <span aria-hidden className="size-7 shrink-0 rounded-full border-[2.5px] border-base-300" />
+        <TopicBar minutes={0} written={false} goal={1} />
         {editable && (
           <span className={`${CARD_PILL} max-sm:flex-1`}>
             {t('answers.tell')}
@@ -537,6 +538,13 @@ function TopicEditor({
   const userId = session.user.id;
   const [about, setAbout] = useState<TellMoreAbout | null>(null);
   const [telling, setTelling] = useState(false);
+  // Mikrofonen i trådens felt starter optagelsen med det samme. Tallet tæller
+  // trykkene, så optagelsen også starter, når kortet allerede står åbent.
+  const [autoStart, setAutoStart] = useState(0);
+  // Spørgsmålet, man skriver mere til, og på mobil det spørgsmål, hvis valg
+  // (Fortæl mere eller Skriv) er foldet ud.
+  const [writingTo, setWritingTo] = useState<string | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   // En optagelse, der ikke blev gemt, ligger som kladde på enheden og hentes
   // ind i interviewet. Ligger der en til emnet, fortsætter man dér, så en ny
   // optagelse her ikke skriver over den.
@@ -591,7 +599,11 @@ function TopicEditor({
   async function remove(answerId: string) {
     try {
       await removeAnswer.mutateAsync({ answerId, input: { text: '' } });
-      setDrafts(({ [answerId]: _, ...rest }) => rest);
+      setDrafts((prev) => {
+        const rest = { ...prev };
+        delete rest[answerId];
+        return rest;
+      });
       setDeleting(null);
     } catch {
       // Fejlen vises i dialogen fra removeAnswer.isError.
@@ -612,6 +624,40 @@ function TopicEditor({
   const failed = topic.answers.filter((answer) => answer.failed);
   const transcribing = topic.answers.some((answer) => answer.text === null && !answer.failed);
   const list = `${bookPath(book)}/answers`;
+
+  // Tråden samlet under spørgsmålene: emnets hovedspørgsmål og hvert
+  // opfølgende spørgsmål med de afsnit, der er fortalt til det, nyeste først.
+  // Spørgsmålet med det nyeste står øverst. Hovedspørgsmålet står altid med,
+  // så man kan fortælle mere om emnet. Er man i gang med at fortælle til et nyt
+  // spørgsmål fra kortet, står det øverst, til svaret er gemt.
+  const shown = topic.answers.filter((answer) => answer.text === null || answer.text.trim() !== '');
+  const order = new Map(written.map((answer, n) => [answer.id, n]));
+  const groups: QuestionGroup[] = [];
+  for (const answer of shown) {
+    const key = answer.followUp?.id ?? TOPIC_GROUP;
+    let group = groups.find((item) => item.key === key);
+    if (!group) {
+      group = { key, followUp: answer.followUp, question: answer.followUp?.text ?? null, answers: [] };
+      groups.push(group);
+    }
+    group.answers.unshift(answer);
+  }
+  const latest = (group: QuestionGroup) => group.answers[0]?.createdAt ?? '';
+  groups.sort((a, b) => latest(b).localeCompare(latest(a)));
+  const main = groups.find((group) => group.key === TOPIC_GROUP);
+  if (main) main.question = asked ? topicQuestion(asked, t) : null;
+  else groups.push({ key: TOPIC_GROUP, followUp: null, question: asked ? topicQuestion(asked, t) : null, answers: [] });
+  const tellingTo = about === null ? null : (about.question?.id ?? TOPIC_GROUP);
+  if (about?.question && !groups.some((group) => group.key === about.question!.id)) {
+    groups.unshift({ key: about.question.id, followUp: about.question, question: about.question.text, answers: [] });
+  }
+  function record(group: QuestionGroup) {
+    setWritingTo(null);
+    setOpenGroup(null);
+    setAutoStart((count) => count + 1);
+    ask(group.followUp ? { question: group.followUp } : {});
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar to={list} label={t('answers.toAnswers')} width={TOPIC_WIDTH} />
@@ -634,76 +680,105 @@ function TopicEditor({
           {/* Én tekst som en tråd: hvert afsnit har sit mærke i margenen, der
               viser, om det er indtalt eller skrevet, og hvornår. */}
           <div data-answers className="flex flex-col rounded-xl border border-base-300 bg-base-100 px-4 py-3 sm:px-5">
-            {/* Emnets spørgsmål står over teksten, som opfølgningerne står over deres afsnit. */}
-            {asked && (
-              <ThreadRow>
-                <p className="pb-2 text-sm italic sv-muted">{topicQuestion(asked, t)}</p>
-              </ThreadRow>
-            )}
-            {written.map((answer, n) => {
-              const more = n < written.length - 1 || transcribing || failed.length > 0 || editable;
+            {groups.map((group, g) => {
+              const writing = editable && writingTo === group.key;
+              const telling = tellingTo === group.key;
               return (
-                <div key={answer.id}>
-                  {answer.question && (
-                    <ThreadRow line>
-                      <p className="pb-2 text-sm italic sv-muted">{answer.question}</p>
+                // Hvert spørgsmål er sin egen blok, adskilt fra det næste med en
+                // streg, så man kan se, hvilke afsnit der hører til hvilket spørgsmål.
+                <div
+                  key={group.key}
+                  className={`group/q ${g > 0 ? 'mt-2 border-t border-base-300 pt-5' : 'pt-1'} pb-1`}
+                >
+                  <QuestionRow
+                    question={group.question}
+                    line={writing || telling || group.answers.length > 0}
+                    // Man vælger kun én ting ad gangen: ikke mens man skriver eller fortæller.
+                    actions={editable && !writing && tellingTo === null}
+                    touch={touch}
+                    open={openGroup === group.key}
+                    onToggle={() => setOpenGroup((current) => (current === group.key ? null : group.key))}
+                    onRecord={() => record(group)}
+                    onWrite={() => {
+                      setOpenGroup(null);
+                      setWritingTo(group.key);
+                    }}
+                  />
+                  {writing && (
+                    <AddText
+                      id={id}
+                      draftKey={{ userId, bookId: book.id, topicKey: topic.key }}
+                      followUpId={group.followUp?.id}
+                      line={telling || group.answers.length > 0}
+                      onDone={() => setWritingTo(null)}
+                    />
+                  )}
+                  {telling && (
+                    <ThreadRow kind="voice" line={group.answers.length > 0}>
+                      <p className="flex items-center gap-2.5 pt-1.5 pb-4 text-[15px] font-medium">
+                        <span aria-hidden className="size-2 animate-pulse rounded-full bg-error" />
+                        {t('answers.telling')}
+                      </p>
                     </ThreadRow>
                   )}
-                  <ThreadRow kind={answer.kind} line={more}>
-                    <AnswerParagraph
-                      answer={answer}
-                      n={n}
-                      value={draftOf(answer)}
-                      onChange={(value) => setDrafts((prev) => ({ ...prev, [answer.id]: value }))}
-                      editable={editable}
-                      touch={touch}
-                      editing={editingId === answer.id}
-                      copied={copiedId === answer.id}
-                      onCopy={() => copy(answer)}
-                      onDelete={() => setDeleting(answer.id)}
-                      onMenu={() => setMenuFor(answer)}
-                    />
-                  </ThreadRow>
+                  {group.answers.map((answer, a) => {
+                    // Stregen binder kun spørgsmålet og dets egne afsnit sammen.
+                    const line = a < group.answers.length - 1;
+                    if (answer.failed) {
+                      return (
+                        <ThreadRow key={answer.id} kind="voice" line={line}>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-3">
+                            <p className="text-[15px] text-error">{t('answers.failed')}</p>
+                            <button
+                              type="button"
+                              onClick={retryFailed}
+                              disabled={retry.isPending}
+                              className="btn btn-sm rounded-full border-base-300 bg-base-200 font-medium"
+                            >
+                              {retry.isPending && <span className="loading loading-spinner loading-xs" />}
+                              {t('answers.retry')}
+                            </button>
+                            {retry.isError && (
+                              <p className="basis-full text-sm sv-muted">{t('answers.retryError')}</p>
+                            )}
+                          </div>
+                        </ThreadRow>
+                      );
+                    }
+                    if (answer.text === null) {
+                      return (
+                        <ThreadRow key={answer.id} kind="voice" line={line}>
+                          <p className="flex items-center gap-2.5 pt-1 pb-3 text-[17px] sv-muted">
+                            <span className="loading loading-dots loading-sm" />
+                            {t('answers.transcribing')}
+                          </p>
+                        </ThreadRow>
+                      );
+                    }
+                    // Nummeret er afsnittets plads fra det ældste, så "Afsnit 1"
+                    // altid er det første, man fortalte.
+                    const n = order.get(answer.id) ?? 0;
+                    return (
+                      <ThreadRow key={answer.id} kind={answer.kind} line={line}>
+                        <AnswerParagraph
+                          answer={answer}
+                          n={n}
+                          value={draftOf(answer)}
+                          onChange={(value) => setDrafts((prev) => ({ ...prev, [answer.id]: value }))}
+                          editable={editable}
+                          touch={touch}
+                          editing={editingId === answer.id}
+                          copied={copiedId === answer.id}
+                          onCopy={() => copy(answer)}
+                          onDelete={() => setDeleting(answer.id)}
+                          onMenu={() => setMenuFor(answer)}
+                        />
+                      </ThreadRow>
+                    );
+                  })}
                 </div>
               );
             })}
-            {transcribing && (
-              <ThreadRow kind="voice" line={failed.length > 0 || editable}>
-                <p className="flex items-center gap-2.5 pt-1 pb-3 text-[17px] sv-muted">
-                  <span className="loading loading-dots loading-sm" />
-                  {t('answers.transcribing')}
-                </p>
-              </ThreadRow>
-            )}
-            {failed.length > 0 && (
-              <ThreadRow kind="voice" line={editable}>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-3">
-                <p className="text-[15px] text-error">{t('answers.failed')}</p>
-                <button
-                  type="button"
-                  onClick={retryFailed}
-                  disabled={retry.isPending}
-                  className="btn btn-sm rounded-full border-base-300 bg-base-200 font-medium"
-                >
-                  {retry.isPending && <span className="loading loading-spinner loading-xs" />}
-                  {t('answers.retry')}
-                </button>
-                {retry.isError && (
-                  <p className="basis-full text-sm sv-muted">{t('answers.retryError')}</p>
-                )}
-              </div>
-              </ThreadRow>
-            )}
-            {/* Nederst i tråden kan man tilføje mere med tekst. Har man valgt et
-                opfølgende spørgsmål i kortet, hører teksten til det. */}
-            {editable && (
-              <AddText
-                id={id}
-                draftKey={{ userId, bookId: book.id, topicKey: topic.key }}
-                followUpId={about?.question?.id}
-                disabled={telling}
-              />
-            )}
           </div>
 
           {/* Hvor knapperne til at tilføje mere normalt står: hvorfor svarene er låst. */}
@@ -743,12 +818,17 @@ function TopicEditor({
             className={`sticky bottom-0 mt-10 bg-base-100 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}
           >
             <TellMoreComposer
+              key={autoStart}
+              autoStart={autoStart > 0}
               id={id}
               draftKey={{ userId, bookId: book.id, topicKey: topic.key }}
               title={topic.title}
               about={about}
               onBusy={setTelling}
-              onClose={() => setAbout(null)}
+              onClose={() => {
+                setAbout(null);
+                setAutoStart(0);
+              }}
             />
           </div>
         )}
@@ -794,6 +874,7 @@ function TopicEditor({
       )}
       {deleting && (
         <DeleteAnswerDialog
+          text={(drafts[deleting] ?? topic.answers.find((answer) => answer.id === deleting)?.text ?? '').trim()}
           pending={removeAnswer.isPending}
           failed={removeAnswer.isError}
           onConfirm={() => void remove(deleting)}
@@ -915,27 +996,110 @@ function AnswerParagraph({
   );
 }
 
-// Feltet nederst i tråden, hvor man tilføjer et nyt afsnit med tekst. Det
-// gemmes som et nyt svar med det samme og lægger sig i tråden over feltet.
-// Teksten ligger som kladde under emnet (lib/text-draft.ts), den samme som i
-// interviewets ark, så den står der igen næste gang.
+// Spørgsmålet, emnets hovedspørgsmål ("topic") eller et opfølgende, og de
+// afsnit, der er fortalt til det.
+const TOPIC_GROUP = 'topic';
+type QuestionGroup = {
+  key: string;
+  followUp: TopicFollowUp | null;
+  question: string | null;
+  answers: Topic['answers'];
+};
+
+// Spørgsmålet over sine afsnit. Herfra fortæller man mere til netop det
+// spørgsmål: Fortæl mere (stemmen, først) eller Skriv. Med mus står de to i
+// højre side, når musen er over spørgsmålet og dets afsnit. Uden mus trykker
+// man på spørgsmålet, så foldes de ud under det.
+function QuestionRow({
+  question,
+  line,
+  actions,
+  touch,
+  open,
+  onToggle,
+  onRecord,
+  onWrite,
+}: {
+  question: string | null;
+  line: boolean;
+  actions: boolean;
+  touch: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onRecord: () => void;
+  onWrite: () => void;
+}) {
+  const { t } = useI18n();
+  const text = question ?? t('answers.tellMore');
+  const buttons = (
+    <div className="flex shrink-0 flex-wrap gap-2">
+      <button type="button" onClick={onRecord} className="btn btn-accent btn-sm rounded-full px-4 font-medium">
+        <MicIcon className="size-4" />
+        {t('answers.tellMore')}
+      </button>
+      <button
+        type="button"
+        onClick={onWrite}
+        className="btn btn-sm rounded-full border-base-300 bg-base-100 px-4 font-medium"
+      >
+        <PencilIcon className="size-4" />
+        {t('answers.write')}
+      </button>
+    </div>
+  );
+  return (
+    <ThreadRow kind="question" line={line}>
+      <div className="flex flex-col gap-2 pt-1 pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0">
+          {actions && touch ? (
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={open}
+              className="block text-left text-[17px] font-bold leading-snug"
+            >
+              {text}
+              <span className="sr-only"> {t('answers.addTo')}</span>
+            </button>
+          ) : (
+            <h3 className="text-[17px] font-bold leading-snug">{text}</h3>
+          )}
+        </div>
+        {actions && !touch && (
+          <div className="opacity-0 transition-opacity group-hover/q:opacity-100 group-focus-within/q:opacity-100">
+            {buttons}
+          </div>
+        )}
+      </div>
+      {actions && touch && open && <div className="pb-3">{buttons}</div>}
+    </ThreadRow>
+  );
+}
+
+// Feltet under et spørgsmål, når man har valgt Skriv. Et skrevet afsnit gemmes
+// som et nyt svar til spørgsmålet med det samme og lægger sig under feltet,
+// og så lukker feltet. Teksten ligger som kladde under emnet
+// (lib/text-draft.ts), den samme som i interviewets ark, så den står der
+// igen, næste gang man vælger Skriv.
 function AddText({
   id,
   draftKey,
   followUpId,
-  disabled,
+  line,
+  onDone,
 }: {
   id: string;
   draftKey: DraftKey;
   followUpId: string | undefined;
-  // Midt i en optagelse kan man ikke tilføje tekst.
-  disabled: boolean;
+  // Stregen ned til afsnittene under feltet.
+  line: boolean;
+  onDone: () => void;
 }) {
   const { t } = useI18n();
   const saveText = useSaveTextAnswer(id);
   const [text, setText] = useState(() => loadTextDraft(draftKey));
   return (
-    <ThreadRow kind="text">
+    <ThreadRow kind="text" line={line}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -945,43 +1109,49 @@ function AddText({
               onSuccess: () => {
                 deleteTextDraft(draftKey);
                 setText('');
+                onDone();
               },
             },
           );
         }}
-        className="flex flex-col gap-2 pt-0.5 pb-1"
+        className="flex flex-col gap-2 pt-0.5 pb-4"
       >
         <label htmlFor="add-text" className="sr-only">
           {t('interview.answerLabel')}
         </label>
-        <div className="flex items-end gap-2">
-          <textarea
-            id="add-text"
-            rows={2}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              saveTextDraft(draftKey, event.target.value);
-            }}
-            disabled={disabled}
-            placeholder={t('interview.answerPlaceholder')}
-            className="textarea min-h-0 w-full flex-1 resize-none rounded-xl bg-base-200/50 px-3 py-2 text-[17px] leading-relaxed [field-sizing:content]"
-          />
+        <textarea
+          id="add-text"
+          rows={3}
+          autoFocus
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            saveTextDraft(draftKey, event.target.value);
+          }}
+          placeholder={t('interview.answerPlaceholder')}
+          className="textarea min-h-0 w-full resize-none rounded-xl bg-base-200/50 px-3 py-2 text-[17px] leading-relaxed [field-sizing:content]"
+        />
+        {saveText.isError && <p className="text-sm text-error">{t('interview.saveError')}</p>}
+        <div className="flex justify-end gap-2">
+          {/* Lukker feltet, men teksten bliver liggende som kladde. */}
+          <button type="button" onClick={onDone} className="btn btn-ghost rounded-full font-medium">
+            {t('answers.cancel')}
+          </button>
+          {/* Teksten sættes ind i tråden, den sendes ikke til nogen: derfor
+              "Tilføj" med et plus og ikke en send-knap. */}
           <button
             type="submit"
-            disabled={disabled || !text.trim() || saveText.isPending}
-            aria-label={t('interview.toldAdd')}
-            title={t('interview.toldAdd')}
-            className="btn btn-primary btn-circle size-11 shrink-0"
+            disabled={!text.trim() || saveText.isPending}
+            className="btn btn-primary gap-1.5 rounded-full px-5 font-medium"
           >
             {saveText.isPending ? (
               <span className="loading loading-spinner loading-sm" />
             ) : (
-              <SendIcon className="size-5" />
+              <PlusIcon className="size-5" />
             )}
+            {t('interview.toldAdd')}
           </button>
         </div>
-        {saveText.isError && <p className="text-sm text-error">{t('interview.saveError')}</p>}
       </form>
     </ThreadRow>
   );
@@ -995,7 +1165,7 @@ function ThreadRow({
   line = false,
   children,
 }: {
-  kind?: 'voice' | 'text';
+  kind?: 'voice' | 'text' | 'question';
   line?: boolean;
   children: ReactNode;
 }) {
@@ -1005,6 +1175,11 @@ function ThreadRow({
         {kind === 'voice' && (
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
             <MicIcon className="size-4" />
+          </span>
+        )}
+        {kind === 'question' && (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-base-content text-base-100">
+            <HelpIcon className="size-4" />
           </span>
         )}
         {kind === 'text' && (

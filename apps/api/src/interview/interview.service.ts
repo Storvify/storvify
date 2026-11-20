@@ -20,10 +20,12 @@ import {
   type AudioMimeType,
   type BookAnswers,
   type FollowUpJob,
+  type FollowUpKind,
   type InterviewAnswer,
   type Locale,
   type SaveAudioAnswer,
   type SaveTextAnswer,
+  type TopicFollowUp,
   type TranscribeAnswerJob,
   type UpdateAnswer,
 } from '@storvify/shared';
@@ -39,6 +41,17 @@ const EXTENSIONS: Record<AudioMimeType, string> = {
   'audio/mp4': 'm4a',
   'audio/ogg': 'ogg',
 };
+
+// Det opfølgende spørgsmål, et svar er givet til, fra et left join. Null for
+// svar på emnets hovedspørgsmål.
+function followUpOf(row: {
+  question: string | null;
+  followUpId: string | null;
+  followUpKind: FollowUpKind | null;
+}): TopicFollowUp | null {
+  if (row.followUpId === null || row.followUpKind === null || row.question === null) return null;
+  return { id: row.followUpId, kind: row.followUpKind, text: row.question };
+}
 
 // Svarets id som job-id, så samme svar aldrig transskriberes to gange.
 const TRANSCRIBE_JOB = {
@@ -145,6 +158,8 @@ export class InterviewService {
         topicKey: interviewMessages.topicKey,
         content: interviewMessages.content,
         question: topicFollowUps.text,
+        followUpId: topicFollowUps.id,
+        followUpKind: topicFollowUps.kind,
         audioPath: interviewMessages.audioPath,
         audioDeletedAt: interviewMessages.audioDeletedAt,
         durationMs: interviewMessages.audioDurationMs,
@@ -171,6 +186,7 @@ export class InterviewService {
       kind: row.audioPath ? 'voice' : 'text',
       text: row.content,
       question: row.question,
+      followUp: followUpOf(row),
       failed: failed.has(row.id),
       durationMs: row.durationMs,
       createdAt: row.createdAt.toISOString(),
@@ -199,7 +215,12 @@ export class InterviewService {
       throw new ConflictException('Answers can only be edited during the interview');
     }
     const [row] = await this.db
-      .select({ content: interviewMessages.content, question: topicFollowUps.text })
+      .select({
+        content: interviewMessages.content,
+        question: topicFollowUps.text,
+        followUpId: topicFollowUps.id,
+        followUpKind: topicFollowUps.kind,
+      })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
       .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
@@ -223,6 +244,7 @@ export class InterviewService {
       kind: updated!.audioPath ? 'voice' : 'text',
       text: updated!.content,
       question: row.question,
+      followUp: followUpOf(row),
       failed: false,
       durationMs: updated!.durationMs,
       createdAt: updated!.createdAt.toISOString(),

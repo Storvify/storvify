@@ -90,6 +90,15 @@ function cardSubtitle(book: Book, t: T, locale: string): string {
   return t(`status.${book.status}`);
 }
 
+// Indtil skrivningen starter, tælles fortalte emner, derefter skrevne
+// kapitler. Et ukendt trin (ældre app) tæller kapitler. Bruges af både
+// hjørnets ring og "Fortsæt hvor du slap", så de altid siger det samme.
+function counted(book: Book): 'topics' | 'chapters' {
+  const writing = BOOK_STAGES.indexOf('writing');
+  const stage = book.progress.stage === 'unknown' ? -1 : BOOK_STAGES.indexOf(book.progress.stage);
+  return stage !== -1 && stage < writing ? 'topics' : 'chapters';
+}
+
 const RING = 2 * Math.PI * 7;
 
 // Hjørnet øverst til venstre: en ring med færdige kapitler, mens bogen laves,
@@ -138,11 +147,7 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
     );
   }
 
-  // Indtil skrivningen starter, tæller ringen fortalte emner, derefter skrevne
-  // kapitler. Et ukendt trin (ældre app) tæller kapitler.
-  const writing = BOOK_STAGES.indexOf('writing');
-  const stage = book.progress.stage === 'unknown' ? -1 : BOOK_STAGES.indexOf(book.progress.stage);
-  const counting = stage !== -1 && stage < writing ? 'topics' : 'chapters';
+  const counting = counted(book);
   const { done, total } = book[counting];
   // Uden emner eller kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
   if (total === 0) return null;
@@ -299,11 +304,16 @@ export function Library() {
                 {current.title}
               </h2>
               <p className="text-15 text-primary-content/80 md:text-lg">
-                {/* En Fortæl frit-bog har ingen kapitler, før AI'en finder dem. */}
+                {/* Emner under interviewet, kapitler fra skrivningen, som ringen
+                    på kortet. En Fortæl frit-bog har ingen emner eller kapitler,
+                    før AI'en finder dem. */}
                 {locked
                   ? t('continue.readyLead')
-                  : current.chapters.total > 0
-                    ? t('continue.lastActive', { ...current.chapters, when: sinceDays(current.updatedAt, locale) })
+                  : current[counted(current)].total > 0
+                    ? t(`continue.lastActive.${counted(current)}`, {
+                        ...current[counted(current)],
+                        when: sinceDays(current.updatedAt, locale),
+                      })
                     : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
               </p>
             </div>

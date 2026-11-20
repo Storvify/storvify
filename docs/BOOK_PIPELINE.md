@@ -263,7 +263,7 @@ emne har fået tekst (efter transskriptionen, eller når et skrevet svar
 gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
-- Haiku (`follow-up-questions` v2, mellem indsats) får emnets svar for sig,
+- Haiku (`follow-up-questions` v3, mellem indsats) får emnets svar for sig,
   resten af bogens svar, emnets titel, de andre emners titler og de
   spørgsmål, der er stillet til emnet før. Den skriver op til tre uddybende
   spørgsmål (`deeper`) og op til tre i hver sin nye retning (`new_angle`), så
@@ -273,11 +273,22 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   spørger ikke til følelser eller betydning, og ikke ind til sygdom, død,
   skilsmisse, konflikter, tro, seksualitet, politik eller økonomi, heller
   ikke når fortælleren selv har nævnt det.
+- De skal være til at huske mange år efter (v3, 20. nov. 2026). v2 bad om
+  sanser fra én bestemt dag ("Hvad kunne du se og høre, da I legede softgun
+  i laden?"), og det husker de færreste. De uddybende spørger nu om det,
+  fortælleren plejede at gøre, om personer og steder, fortælleren kendte
+  godt, eller lader fortælleren vælge en episode ("Er der en gang i laden,
+  du husker særligt godt?"). Sanser kun bredt om et kendt sted og én ad
+  gangen, og kun én ting pr. spørgsmål.
 - Jev tjekker hvert spørgsmål (`checkFollowUps` i `ai/jev.ts`, ét kald med
   hele bogens svar): fortæller svarene allerede det, der spørges om
-  (`told`), og går spørgsmålet ud fra noget, der ikke står i svarene
-  (`assumes`)? Kun spørgsmål med `told` højst 0,6 og `assumes` højst 0,8
-  gemmes (`passesFollowUpCheck`). Fejler Jev, fejler jobbet og prøves igen,
+  (`told`), går spørgsmålet ud fra noget, der ikke står i svarene
+  (`assumes`), og kræver det små detaljer fra ét bestemt øjeblik, som de
+  færreste husker (`hard`)? Kun spørgsmål med `told` højst 0,6, `assumes`
+  højst 0,8 og `hard` højst 0,7 gemmes (`passesFollowUpCheck`). `hard` er
+  målt på elleve spørgsmål skrevet til formålet (svære 0,73-0,86, gode højst
+  0,67), så afstanden er lille. I eval med v3 lå Haikus egne spørgsmål på
+  højst 0,60, så tjekket er et net under prompten. Fejler Jev, fejler jobbet og prøves igen,
   så et spørgsmål aldrig vises utjekket. Grænserne er målt på det opdigtede
   interview (15. nov. 2026) og er et første bud: de syv kendte dårlige
   spørgsmål blev fanget, og de ti gode beholdt, men afstanden på `assumes`

@@ -104,11 +104,12 @@ export async function hasEpisode(
 }
 
 /**
- * To sandsynligheder pr. opfølgende spørgsmål (docs/BOOK_PIPELINE.md,
- * "Svarene"): at svarene allerede fortæller det, der spørges om (told), og at
- * spørgsmålet går ud fra noget, der ikke står i svarene (assumes). Det er de
- * to fejl, Haiku laver, og som koden ikke kan se. Ét kald for alle emnets
- * spørgsmål, med hele bogens svar.
+ * Tre sandsynligheder pr. opfølgende spørgsmål (docs/BOOK_PIPELINE.md,
+ * "Svarene"): at svarene allerede fortæller det, der spørges om (told), at
+ * spørgsmålet går ud fra noget, der ikke står i svarene (assumes), og at det
+ * kræver små detaljer fra ét bestemt øjeblik, som de færreste husker (hard).
+ * Det er de fejl, Haiku laver, og som koden ikke kan se. Ét kald for alle
+ * emnets spørgsmål, med hele bogens svar.
  */
 export async function checkFollowUps(
   hooks: AiHooks,
@@ -117,7 +118,7 @@ export async function checkFollowUps(
     answers: { label: string; text: string }[];
     questions: string[];
   },
-): Promise<{ told: number; assumes: number }[]> {
+): Promise<{ told: number; assumes: number; hard: number }[]> {
   if (input.questions.length === 0) return [];
   await hooks.before();
   const questions = Object.fromEntries(
@@ -130,6 +131,17 @@ export async function checkFollowUps(
             true: 'Svarene fortæller det, spørgsmålet beder om, så fortælleren skulle gentage sig selv.',
             false:
               'Svarene fortæller ikke det, spørgsmålet beder om, eller de nævner det kun i forbifarten.',
+          },
+        ),
+      ],
+      [
+        `hard${i}`,
+        noul(
+          `Skal fortælleren huske små detaljer fra ét bestemt øjeblik for at svare på dette spørgsmål? Spørgsmål: "${question}"`,
+          {
+            true: 'Spørgsmålet beder om detaljer fra én bestemt dag eller situation, fx hvad man kunne se, høre eller lugte, eller om flere ting på én gang. De fleste ville ikke kunne huske det mange år efter.',
+            false:
+              'Spørgsmålet handler om noget, man plejede at gøre, om personer eller steder, man kendte godt, eller lader fortælleren selv vælge, hvad der skal fortælles om.',
           },
         ),
       ],
@@ -161,6 +173,7 @@ export async function checkFollowUps(
   return input.questions.map((_, i) => ({
     told: answers[`told${i}`]!.noul,
     assumes: answers[`assumes${i}`]!.noul,
+    hard: answers[`hard${i}`]!.noul,
   }));
 }
 

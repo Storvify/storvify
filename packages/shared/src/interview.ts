@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TopicFollowUpSchema } from './follow-ups';
 
 /**
  * Interviewets svar (docs/BOOK_PIPELINE.md, fase 1). Lydsvar gemmes i den
@@ -60,6 +61,9 @@ export const AnswerSchema = z.object({
   // Det opfølgende spørgsmål, svaret er givet til. Null for svar på emnets
   // hovedspørgsmål. Default, så en ny app tåler en ældre api.
   question: z.string().nullable().default(null),
+  // Det opfølgende spørgsmål, så man kan fortælle mere til det i Dine svar.
+  // Null for svar på emnets hovedspørgsmål. Default, så en ny app tåler en ældre api.
+  followUp: TopicFollowUpSchema.nullable().default(null),
   // Lydsvaret kunne ikke skrives ned. Brugeren kan prøve igen.
   failed: z.boolean(),
   durationMs: z.number().int().min(0).nullable(),

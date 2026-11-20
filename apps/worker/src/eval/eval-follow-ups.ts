@@ -64,12 +64,12 @@ async function main() {
       asked: [],
     });
     report += `\n## ${topic} (${promptVersion})\n\n`;
-    // Alle Haikus spørgsmål med Jevs to sandsynligheder; de frasorterede er streget ud.
+    // Alle Haikus spørgsmål med Jevs tre sandsynligheder; de frasorterede er streget ud.
     report +=
       checked
         .map((q) => {
           const line = `**${q.kind}:** ${q.text}`;
-          const jev = `(fortalt ${q.told.toFixed(2)}, går ud fra ${q.assumes.toFixed(2)})`;
+          const jev = `(fortalt ${q.told.toFixed(2)}, går ud fra ${q.assumes.toFixed(2)}, svær at huske ${q.hard.toFixed(2)})`;
           return passesFollowUpCheck(q) ? `- ${line} ${jev}` : `- ~~${line}~~ ${jev}`;
         })
         .join('\n') + '\n';

@@ -46,7 +46,7 @@ import {
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
-import { topicProgress, TopicRing } from '../../components/book/topic-ring';
+import { TopicBar, topicProgress } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource } from '../../lib/answer-source';
@@ -728,7 +728,7 @@ function ToldBar({
       aria-haspopup="dialog"
       className="mb-1 flex w-full max-w-md items-center gap-3 rounded-full border border-base-300 bg-base-100 py-2 pr-4 pl-2 text-left transition-colors hover:border-base-content/20"
     >
-      <TopicRing minutes={minutes} written={written} goal={goal} />
+      <TopicBar minutes={minutes} written={written} goal={goal} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-[15px] font-bold">{status}</span>
         <span className="text-sm sv-muted">{t('interview.toldOpen')}</span>

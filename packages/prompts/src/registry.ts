@@ -3,8 +3,10 @@ import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
 import {
   followUpQuestionsDaV1,
   followUpQuestionsDaV2,
+  followUpQuestionsDaV3,
   followUpQuestionsEnV1,
   followUpQuestionsEnV2,
+  followUpQuestionsEnV3,
 } from './follow-ups';
 import {
   bookReadDaV1,
@@ -80,6 +82,8 @@ const prompts: PromptDefinition<any>[] = [
   followUpQuestionsEnV1,
   followUpQuestionsDaV2,
   followUpQuestionsEnV2,
+  followUpQuestionsDaV3,
+  followUpQuestionsEnV3,
 ];
 const templates: BookTemplate[] = [
   oneChapterV1,
