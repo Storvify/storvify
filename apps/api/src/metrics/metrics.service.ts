@@ -54,40 +54,44 @@ export class MetricsService {
 
   // Slettede bøger er ikke med nogen steder: de forsvinder helt efter 30 dage,
   // så de ellers ville få de seneste uger til at se større ud end de før.
+  //
+  // Forespørgslerne køres én ad gangen, ikke med Promise.all. Flere samtidige
+  // forespørgsler end puljens 5 forbindelser lægges i kø på en optaget
+  // forbindelse, og gennem Supabase-pooleren hænger det for forespørgsler uden
+  // parametre (som optællingerne her). Siden er kun for admin, så et halvt
+  // sekund er fint.
   async analytics(): Promise<AdminAnalytics> {
-    const [[started], [paid], [revenue], [gifts], weekly, purchases, [purchase], all] = await Promise.all([
-      this.db.select(periodCount(books.createdAt)).from(books).where(isNull(books.deletedAt)),
-      this.db.select(periodCount(books.paidAt)).from(books).where(isNull(books.deletedAt)),
-      this.revenue(),
-      this.db
-        .select({
-          ...periodCount(giftCards.paidAt),
-          opened: sql<number>`count(${giftCards.openedAt})::int`,
-          redeemed: sql<number>`count(${giftCards.redeemedAt})::int`,
-          used: sql<number>`count(${giftCards.bookId})::int`,
-          paid: sql<number>`count(*)::int`,
-        })
-        .from(giftCards)
-        .where(isNotNull(giftCards.paidAt)),
-      this.weekly(sql`select ${books.createdAt} from ${books} where ${books.deletedAt} is null`),
-      this.weekly(sql`
+    const [started] = await this.db.select(periodCount(books.createdAt)).from(books).where(isNull(books.deletedAt));
+    const [paid] = await this.db.select(periodCount(books.paidAt)).from(books).where(isNull(books.deletedAt));
+    const [revenue] = await this.revenue();
+    const [gifts] = await this.db
+      .select({
+        ...periodCount(giftCards.paidAt),
+        opened: sql<number>`count(${giftCards.openedAt})::int`,
+        redeemed: sql<number>`count(${giftCards.redeemedAt})::int`,
+        used: sql<number>`count(${giftCards.bookId})::int`,
+        paid: sql<number>`count(*)::int`,
+      })
+      .from(giftCards)
+      .where(isNotNull(giftCards.paidAt));
+    const weekly = await this.weekly(sql`select ${books.createdAt} from ${books} where ${books.deletedAt} is null`);
+    const purchases = await this.weekly(sql`
         select ${orders.paidAt} from ${orders} where ${orders.paidAt} is not null
         union all
         select ${giftCards.paidAt} from ${giftCards} where ${giftCards.paidAt} is not null
-      `),
-      // En bog er lavet med en gave, når et gavekort peger på den. Tiden til
-      // køb gælder kun egne køb; en gavebog er betalt fra starten.
-      this.db
-        .select({
-          own: sql<number>`count(*) filter (where ${giftCards.id} is null)::int`,
-          gift: sql<number>`count(${giftCards.id})::int`,
-          days: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from ${books.paidAt} - ${books.createdAt}) / 86400) filter (where ${giftCards.id} is null)`,
-        })
-        .from(books)
-        .leftJoin(giftCards, eq(giftCards.bookId, books.id))
-        .where(and(isNotNull(books.paidAt), isNull(books.deletedAt))),
-      this.booksService.allStages(),
-    ]);
+      `);
+    // En bog er lavet med en gave, når et gavekort peger på den. Tiden til
+    // køb gælder kun egne køb; en gavebog er betalt fra starten.
+    const [purchase] = await this.db
+      .select({
+        own: sql<number>`count(*) filter (where ${giftCards.id} is null)::int`,
+        gift: sql<number>`count(${giftCards.id})::int`,
+        days: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from ${books.paidAt} - ${books.createdAt}) / 86400) filter (where ${giftCards.id} is null)`,
+      })
+      .from(books)
+      .leftJoin(giftCards, eq(giftCards.bookId, books.id))
+      .where(and(isNotNull(books.paidAt), isNull(books.deletedAt)));
+    const all = await this.booksService.allStages();
 
     const positions = all.flatMap(({ stage }) => (stage === 'unknown' ? [] : [funnelPosition(stage)]));
     const templates = new Map<string, { started: number; paid: number }>();

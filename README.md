@@ -38,6 +38,12 @@ kører også på https på port 5443 med et selvsigneret certifikat til telefone
 (fx https://192.168.1.80:5443). Godkend advarslen første gang. Api-kaldene går
 gennem `/api` på appens egen adresse.
 
+Links i mails (svar på sager, invitationer, bøger, gavebeviser) peger på
+http://localhost:5173, så de åbner i den browser, du er logget ind i. Skal
+linket kunne åbnes på telefonen, så start med `pnpm dev:phone` i stedet. Så
+peger mails på appens https-adresse på IP'en (fx https://192.168.1.80:5443).
+I produktion er det https://my.storvify.com.
+
 Vil du slippe for advarslen, kan certifikatet udstedes af en lokal udsteder,
 som dine enheder stoler på: `brew install mkcert`, `mkcert -install` (én gang)
 og derefter `pnpm dev:cert`. Kør `pnpm dev:cert` igen, hvis maskinens IP
