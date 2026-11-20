@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
 import { clock } from '../../lib/duration';
+import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 import { KeyboardIcon, MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
 import { RecordingCard } from '../recording/recording-card';
@@ -145,7 +146,9 @@ export function TellMoreComposer({
   const saveAudio = useSaveAudioAnswer(id);
   const saveText = useSaveTextAnswer(id);
   const [mode, setMode] = useState<Mode>('voice');
-  const [text, setText] = useState('');
+  // Den skrevne tekst ligger som kladde under emnet (lib/text-draft.ts), den
+  // samme som i interviewet, så den står der igen, når kortet åbnes.
+  const [text, setText] = useState(() => loadTextDraft(draftKey));
   const recording = recorder.state;
   const saving = saveAudio.isPending || saveText.isPending;
   const busy = recording !== 'idle' || saving;
@@ -288,7 +291,10 @@ export function TellMoreComposer({
             autoFocus
             rows={4}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              saveTextDraft(draftKey, event.target.value);
+            }}
             placeholder={t('interview.answerPlaceholder')}
             className="textarea w-full rounded-xl border-2 border-primary bg-base-100 px-4 py-3 text-[17px] leading-relaxed"
           />
@@ -309,7 +315,12 @@ export function TellMoreComposer({
               onClick={() =>
                 saveText.mutate(
                   { topicKey: draftKey.topicKey, text, followUpId },
-                  { onSuccess: onClose },
+                  {
+                    onSuccess: () => {
+                      deleteTextDraft(draftKey);
+                      onClose();
+                    },
+                  },
                 )
               }
               disabled={!text.trim() || saving}

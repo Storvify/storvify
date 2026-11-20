@@ -2,6 +2,8 @@ import { useCreateChapterRequest, useDecideChapterRequest } from '@storvify/api-
 import type { ChapterRequest } from '@storvify/shared';
 import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
+import type { DraftKey } from '../../lib/answer-draft';
+import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder } from '../../lib/use-recorder';
 import { FormError } from '../ui/form-error';
 import { MicIcon } from '../icons';
@@ -18,10 +20,13 @@ export function ChapterRequestPanel({
   bookId,
   index,
   request,
+  draftKey,
 }: {
   bookId: string;
   index: number;
   request: ChapterRequest | null;
+  // Hvor det skrevne ønske ligger som kladde (lib/text-draft.ts).
+  draftKey: DraftKey;
 }) {
   const { t } = useI18n();
   const decide = useDecideChapterRequest(bookId);
@@ -73,17 +78,19 @@ export function ChapterRequestPanel({
       : request?.status === 'failed'
         ? t('request.failed')
         : null;
-  return <RequestForm bookId={bookId} index={index} notice={notice} />;
+  return <RequestForm bookId={bookId} index={index} notice={notice} draftKey={draftKey} />;
 }
 
 function RequestForm({
   bookId,
   index,
   notice,
+  draftKey,
 }: {
   bookId: string;
   index: number;
   notice: string | null;
+  draftKey: DraftKey;
 }) {
   const { t } = useI18n();
   const [mode, setMode] = useState<Mode>(notice ? 'voice' : 'closed');
@@ -98,7 +105,15 @@ function RequestForm({
   }
   function send() {
     if (mode === 'text') {
-      create.mutate({ text }, { onSuccess: reset });
+      create.mutate(
+        { text },
+        {
+          onSuccess: () => {
+            deleteTextDraft(draftKey);
+            reset();
+          },
+        },
+      );
     } else if (recorder.recording) {
       const { blob, durationMs } = recorder.recording;
       create.mutate({ audio: blob, durationMs }, { onSuccess: reset });
@@ -162,6 +177,7 @@ function RequestForm({
             onClick={() => {
               reset();
               setMode('text');
+              setText(loadTextDraft(draftKey));
             }}
             className="btn btn-ghost w-full text-base font-medium"
           >
@@ -196,7 +212,10 @@ function RequestForm({
           <textarea
             id={`request-${index}`}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              saveTextDraft(draftKey, event.target.value);
+            }}
             placeholder={t('request.placeholder')}
             maxLength={1000}
             className="textarea h-32 w-full text-[17px] leading-relaxed"

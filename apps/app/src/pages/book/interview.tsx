@@ -50,6 +50,7 @@ import { topicProgress, TopicRing } from '../../components/book/topic-ring';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { topicQuestion } from '../../lib/question';
+import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
@@ -287,7 +288,16 @@ function InterviewScreen({
   function save() {
     if (!topic) return;
     if (mode === 'text') {
-      saveText.mutate({ topicKey: topic.key, text, followUpId: followUp?.id }, { onSuccess: next });
+      const key = { userId, bookId, topicKey: topic.key };
+      saveText.mutate(
+        { topicKey: topic.key, text, followUpId: followUp?.id },
+        {
+          onSuccess: () => {
+            deleteTextDraft(key);
+            next();
+          },
+        },
+      );
     } else if (recorder.recording) {
       saveRecording(recorder.recording);
     }
@@ -330,13 +340,21 @@ function InterviewScreen({
   // næste emne.
   function skipTopic() {
     if (!topic) return;
+    deleteTextDraft({ userId, bookId, topicKey: topic.key });
     reset();
     setMode('voice');
     skip.mutate({ topics: topics.filter((item) => item !== topic).map((item) => item.key) });
   }
+  // Den skrevne tekst bliver liggende som kladde, når man skifter til tale, og
+  // står der igen, når man skifter tilbage.
   function switchMode(next: Mode) {
     reset();
     setMode(next);
+    if (next === 'text' && topic) setText(loadTextDraft({ userId, bookId, topicKey: topic.key }));
+  }
+  function write(value: string) {
+    setText(value);
+    if (topic) saveTextDraft({ userId, bookId, topicKey: topic.key }, value);
   }
 
   const done = topics.filter((item) => item.status === 'done').length;
@@ -615,7 +633,7 @@ function InterviewScreen({
                   id="answer"
                   rows={5}
                   value={text}
-                  onChange={(event) => setText(event.target.value)}
+                  onChange={(event) => write(event.target.value)}
                   placeholder={t('interview.answerPlaceholder')}
                   className="textarea w-full rounded-xl border-2 border-primary bg-base-100 px-4 py-3 text-[17px] leading-relaxed"
                 />

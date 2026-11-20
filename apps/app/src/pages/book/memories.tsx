@@ -8,13 +8,15 @@ import {
   useUpdateGap,
 } from '@storvify/api-client';
 import type { BookMemories, GapQuestion } from '@storvify/shared';
+import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useOutletContext, useParams } from 'react-router';
 import { FADE_ABOVE } from '../../components/book/flow';
 import { MicIcon, TypeIcon, XIcon } from '../../components/icons';
 import { RecordingPanel } from '../../components/recording/recording-panel';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { useI18n } from '../../i18n/i18n';
+import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder } from '../../lib/use-recorder';
 
 // Fortæl frit (docs/STORY_FLOW.md): ingen emner, kun minder. Øverst hvor meget
@@ -31,15 +33,18 @@ export function Memories() {
   if (!book.flow.includes('memories') || book.setupStep || book.progress.stage === 'ready') {
     return <Navigate to={`/books/${id}`} replace />;
   }
-  return <MemoriesScreen id={id} data={memories.data} />;
+  return <MemoriesScreen id={id} bookId={book.id} data={memories.data} />;
 }
 
 type Mode = 'voice' | 'text';
 
 const IDEAS = ['memories.idea.1', 'memories.idea.2', 'memories.idea.3'] as const;
 
-function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
+function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data: BookMemories }) {
   const { t, locale } = useI18n();
+  const session = useOutletContext<Session>();
+  // Fortæl frit har ingen emner, så den skrevne kladde ligger under ét fast navn.
+  const draftKey = { userId: session.user.id, bookId, topicKey: 'memories' };
   const [mode, setMode] = useState<Mode>('voice');
   const [text, setText] = useState('');
   const recorder = useRecorder();
@@ -83,15 +88,30 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
   }
   function save() {
     if (mode === 'text') {
-      saveText.mutate({ text }, { onSuccess: saved });
+      saveText.mutate(
+        { text },
+        {
+          onSuccess: () => {
+            deleteTextDraft(draftKey);
+            saved();
+          },
+        },
+      );
     } else if (recorder.recording) {
       const { blob, durationMs } = recorder.recording;
       saveAudio.mutate({ input: { durationMs }, audio: blob }, { onSuccess: saved });
     }
   }
+  // Den skrevne tekst bliver liggende som kladde (lib/text-draft.ts) og står
+  // der igen, når man skifter tilbage til at skrive.
   function switchMode(next: Mode) {
     reset();
     setMode(next);
+    if (next === 'text') setText(loadTextDraft(draftKey));
+  }
+  function write(value: string) {
+    setText(value);
+    saveTextDraft(draftKey, value);
   }
 
   return (
@@ -224,7 +244,7 @@ function MemoriesScreen({ id, data }: { id: string; data: BookMemories }) {
               <textarea
                 id="memory"
                 value={text}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) => write(event.target.value)}
                 placeholder={t('memories.textPlaceholder')}
                 className="textarea h-48 w-full text-[17px] leading-relaxed"
               />

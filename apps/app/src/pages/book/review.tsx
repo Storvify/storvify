@@ -5,8 +5,9 @@ import {
   type Book,
   type BookChapters,
 } from '@storvify/shared';
+import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { ChapterRequestPanel } from '../../components/book/chapter-request';
 import { FLOW_BUTTON, FLOW_WIDTH, FlowBackBar, FlowFooter, FlowPage } from '../../components/book/flow';
@@ -161,6 +162,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
 export function ReviewChapter() {
   const { id = '', number = '' } = useParams();
   const { t } = useI18n();
+  const session = useOutletContext<Session>();
   const { data: book, isPending, error } = useBook(id);
   const chapters = useBookChapters(id);
   const index = Number(number) - 1;
@@ -213,7 +215,16 @@ export function ReviewChapter() {
           })}
         </div>
         {!chapters.data.locked && (
-          <ChapterRequestPanel bookId={id} index={chapter.index} request={chapter.request} />
+          <ChapterRequestPanel
+            bookId={id}
+            index={chapter.index}
+            request={chapter.request}
+            draftKey={{
+              userId: session.user.id,
+              bookId: book.id,
+              topicKey: `chapter-request-${chapter.index}`,
+            }}
+          />
         )}
         <nav
           aria-label={t('review.chapterNav')}
