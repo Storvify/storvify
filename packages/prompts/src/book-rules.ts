@@ -15,7 +15,7 @@ export interface BookRule {
   text: Record<Locale, string>;
 }
 
-export const BOOK_RULES_VERSION = 1;
+export const BOOK_RULES_VERSION = 2;
 
 export const BOOK_RULES: BookRule[] = [
   {
@@ -88,6 +88,17 @@ export const BOOK_RULES: BookRule[] = [
     text: {
       da: 'Almindeligt, varmt dansk i korte og mellemlange sætninger. Ingen tankestreger og ingen pyntede vendinger som "et vidnesbyrd om" eller "i en verden hvor".',
       en: 'Plain, warm English in short and medium sentences. No dashes and no ornate phrases like "a testament to" or "in a world where".',
+    },
+  },
+  // v2: med meget korte svar skrev modellen noter til forfatteren i teksten
+  // ("[Her mangler svar fra …]"), og de kom med på smagsprøven og i
+  // oplæsningen (#99). Kodetjekket fanger klammer (fundet "note").
+  {
+    id: 'no-notes',
+    check: 'code',
+    text: {
+      da: 'Skriv kun bogens tekst. Aldrig noter, spørgsmål eller pladsholdere til forfatteren eller kunden, og aldrig klammer. Er der for lidt materiale, så skriv kortere end ordtallet.',
+      en: 'Write only the text of the book. Never notes, questions or placeholders for the author or the customer, and never square brackets. If there is too little material, write shorter than the word count.',
     },
   },
   {

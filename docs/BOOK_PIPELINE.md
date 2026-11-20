@@ -508,7 +508,7 @@ relevant for bøger om en anden (mindebog).
 ### Regler og rammer
 
 Reglerne for, hvordan en bog bygges, ligger ét sted:
-`packages/prompts/src/book-rules.ts` (`BOOK_RULES`, version 1). Skriveren får
+`packages/prompts/src/book-rules.ts` (`BOOK_RULES`, version 2). Skriveren får
 dem i hvert kald, kodetjekket bruger klichélisten (`BANNED_PHRASES`), og
 kvalitetsdommeren skal bruge dem som rubrik. Hver regel er mærket med, hvem
 der håndhæver den: `code`, `facts` eller `judge`.
@@ -517,7 +517,11 @@ der håndhæver den: `code`, `facts` eller `judge`.
   scener frem for opsummering, ingen moral eller tolkning af følelser,
   svære emner med fortællerens egen vægt, kapitler der åbner i en scene og
   slutter med fortællerens egne ord, navne som i fakta, almindeligt dansk
-  uden tankestreger og klichéer, og længde inden for 15 %.
+  uden tankestreger og klichéer, kun bogens tekst uden noter eller
+  pladsholdere til forfatteren, og længde inden for 15 %. Version 2 kom med
+  noterne (#99): med meget korte svar skrev modellen "[Her mangler svar fra
+  …]" i kapitlet. Kodetjekket fanger klammer (fundet `note`), og afsnittet
+  skrives om. Er der for lidt materiale, skal kapitlet hellere blive kortere.
 - **Rammer pr. bogtype (`BOOK_FRAMES`):** tragten for Ét kapitel af livet,
   en bue fra barndom til i dag for Livshistorie, henvendt til modtageren for
   Brev til fremtiden, og dispositionen alene for Fortæl frit.

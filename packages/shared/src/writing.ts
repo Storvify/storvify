@@ -41,6 +41,8 @@ export const ChapterIssueSchema = z.object({
     'quote_not_found',
     'unused_fact',
     'banned',
+    // Klammer i teksten: en note eller pladsholder til forfatteren (#99).
+    'note',
     // Fase 5b: en påstand, Jev ikke finder i afsnittets fakta og svar.
     'unsupported_claim',
     // Fase 5c: dommeren vil have afsnittet skrevet om, eller giver et mål 1-2.
@@ -74,8 +76,9 @@ const NOT_NAMES = new Set(['I']);
 /**
  * Kodetjekket af et kapitel (fase 5a). Gratis og deterministisk: længde,
  * navne og årstal, der ikke findes i fakta eller svar, citater der ikke står
- * ordret i svarene, fakta fra dispositionen, der ikke er brugt, og forbudte
- * ord. Tjekket finder kun mistanker; Opus retter dem i fase 5d.
+ * ordret i svarene, fakta fra dispositionen, der ikke er brugt, forbudte
+ * ord og noter til forfatteren i klammer. Tjekket finder kun mistanker; Opus
+ * retter dem i fase 5d.
  */
 export function checkChapter(chapter: {
   paragraphs: Paragraph[];
@@ -114,6 +117,8 @@ export function checkChapter(chapter: {
         issues.push({ kind: 'quote_not_found', paragraphId: p.id, detail: match[1]! });
       }
     }
+    const note = p.text.match(/\[[^\]]*\]?|\]/);
+    if (note) issues.push({ kind: 'note', paragraphId: p.id, detail: note[0] });
     const lower = p.text.toLowerCase();
     for (const phrase of chapter.banned) {
       if (lower.includes(phrase.toLowerCase())) {

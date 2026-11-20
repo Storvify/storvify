@@ -31,6 +31,26 @@ describe('kodetjek af et kapitel', () => {
   it('fanger forbudte tegn og forkert længde', () => {
     expect(kinds('Det regnede — igen.')).toEqual(['length', 'banned']);
   });
+
+  // Med meget korte svar skrev modellen noter til forfatteren i kapitel 1, og
+  // de blev vist og læst op på smagsprøven (#99).
+  it('fanger en note til forfatteren i klammer', () => {
+    const issues = checkChapter({
+      ...base,
+      paragraphs: [
+        p(
+          'Min mor Karen syede om aftenen. [her mangler svar fra fortælleren: hvad kunne du se og høre?]',
+        ),
+      ],
+    });
+    expect(issues.filter((i) => i.kind === 'note')).toEqual([
+      {
+        kind: 'note',
+        paragraphId: 'p1',
+        detail: '[her mangler svar fra fortælleren: hvad kunne du se og høre?]',
+      },
+    ]);
+  });
 });
 
 // Helhedslæsningen svarede med tom tekst for at slette en gentagelse, og de
