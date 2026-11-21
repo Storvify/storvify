@@ -317,6 +317,16 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   siden, hvor mange spørgsmål med tal den ville sortere fra, og hvor mange
   meldinger vurderet som rimelige den ville fange. Promptens regler kan kun
   ses i admin; de ændres i koden med en ny version og eval.
+- Løkken fra melding til bedre spørgsmål (#105): fortælleren melder
+  ("Passer ikke?"), staff vurderer i admin, og `pnpm -F @storvify/worker
+  eval:reports` bruger de vurderede meldinger som testsager. Den læser fra
+  databasen og skriver kun spørgsmålene og tallene til `eval-output/`
+  (gitignored), aldrig svarene. Meldinger uden tal (fra før #102) tjekkes af
+  Jev igen som i drift (`jevAnswers`). Rimelige meldinger skal sorteres fra;
+  ikke rimelige og viste spørgsmål uden melding er gode. For en række
+  grænser for `assumes` viser den, hvor mange rimelige der fanges, og hvor
+  mange gode det koster. En ny grænse sættes i admin; en ny prompt laves i
+  koden og måles med `eval:follow-ups` og `eval:reports`.
 - Trinnet er et tilbud og spærrer ikke: fejler jobbet, viser interviewet
   hovedspørgsmålet, og næste svar under emnet lægger et nyt job. Jobbet
   stopper, når bogen har en story bible.

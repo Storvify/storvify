@@ -28,6 +28,19 @@ import { checkClaims, checkFollowUps, hasEpisode, SUPPORTED } from './jev';
  * mærker, og koden slår dem op igen.
  */
 
+/**
+ * Bogens svar, som Jev får dem til tjekket af opfølgende spørgsmål. Med
+ * spørgsmålet, svaret blev givet til: et kort svar siger ellers ikke, hvad
+ * der allerede er fortalt. Bruges også af evalen af meldinger (#105), så den
+ * tjekker som i drift.
+ */
+export function jevAnswers(answers: Answer[]): { label: string; text: string }[] {
+  return answers.map((a) => ({
+    label: a.label,
+    text: a.question ? `Spørgsmål: ${a.question}\nSvar: ${a.content}` : a.content,
+  }));
+}
+
 export interface Answer {
   id: string;
   label: string;
@@ -373,12 +386,7 @@ export async function followUpQuestions(
   // noget, der ikke er, eller er svære at huske. Hele bogen er kilden.
   const checks = await checkFollowUps(hooks, {
     narrator: input.narrator,
-    // Med spørgsmålet, svaret blev givet til: et kort svar siger ellers ikke,
-    // hvad der allerede er fortalt.
-    answers: input.answers.map((a) => ({
-      label: a.label,
-      text: a.question ? `Spørgsmål: ${a.question}\nSvar: ${a.content}` : a.content,
-    })),
+    answers: jevAnswers(input.answers),
     questions: drafts.map((question) => question.text),
   });
   const checked = drafts.map((question, i) => ({ ...question, ...checks[i]! }));
