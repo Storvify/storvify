@@ -48,7 +48,9 @@
   --color-base-200: #28101b;
   --color-base-300: #3d1828;
   --color-base-content: #fcf6ea;
-  --color-primary: #fcf6ea;
+  /* Dæmpet creme i stedet for designsystemets #fcf6ea. Den lyse creme skreg
+     mod den mørke flade på knapper, badges og grafer. */
+  --color-primary: #e0d6c5;
   --color-primary-content: #45062a;
   --color-secondary: #ff665e;
   --color-secondary-content: #45062a;
@@ -86,7 +88,7 @@
   --sv-field-border: #e9dcc6;
   --sv-field-bg: #ffffff;
   --sv-shadow: rgb(31 26 20 / 0.25);
-  --chart-series: #45062a;
+  --chart-series: var(--color-primary);
   --chart-grid: rgb(69 6 42 / 0.12);
   --chart-axis: rgb(69 6 42 / 0.3);
   --chart-muted: rgb(69 6 42 / 0.72);
@@ -99,8 +101,6 @@
   --sv-field-border: #8c6b78;
   --sv-field-bg: #1c0a12;
   --sv-shadow: rgb(0 0 0 / 0.8);
-  /* Dæmpet creme. Teksternes lyse creme skreg mod den mørke flade. */
-  --chart-series: #d6c9b1;
   --chart-grid: rgb(252 246 234 / 0.12);
   --chart-axis: rgb(252 246 234 / 0.3);
   --chart-muted: rgb(252 246 234 / 0.72);

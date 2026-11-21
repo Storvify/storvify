@@ -16,6 +16,7 @@
     "@storvify/shared": "workspace:*",
     "@varlock/nextjs-integration": "^2.0.0",
     "next": "^15.5.0",
+    "posthog-js": "1.453.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-icons": "^5.7.0",

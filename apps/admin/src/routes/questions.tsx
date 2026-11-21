@@ -90,9 +90,9 @@ export function Questions() {
           <button
             type="button"
             onClick={() => setEditor({ mode: 'new', category: filters.category, type: filters.type })}
-            className="btn btn-primary btn-lg"
+            className="btn btn-primary"
           >
-            <PlusIcon className="size-5" />
+            <PlusIcon className="size-4" />
             {t('questions.new')}
           </button>
         }

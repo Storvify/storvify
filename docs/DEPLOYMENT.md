@@ -184,12 +184,22 @@ workeren starter Sentry i `src/instrument.ts`, som skal importeres først i
 
 ### PostHog
 
-Analyse går til PostHog i EU og kun for brugere med samtykke 3
-(`docs/DOMAIN.md`, "Samtykke"). Projektnøglen og hosten står i Infisical som
-`POSTHOG_KEY` (`phc_…`, ikke hemmelig) og `POSTHOG_HOST`
+Analyse går til PostHog i EU: landingen uden cookies, appen kun for brugere
+med samtykke 3 (`docs/DOMAIN.md`, "Samtykke"). Projektnøglen og hosten står i
+Infisical som `POSTHOG_KEY` (`phc_…`, ikke hemmelig) og `POSTHOG_HOST`
 (`https://eu.i.posthog.com`) under både Development og Production. De er
-påkrævede, ellers starter api og app ikke. Der sendes kun i produktion, som
-med Sentry.
+påkrævede, ellers starter web, api og app ikke. Der sendes kun i produktion,
+som med Sentry.
+
+- **Landingen** (`apps/web/components/analytics.tsx`) kører PostHog i
+  cookiefri tilstand (`cookieless_mode: 'always'`): intet gemmes i browseren,
+  og PostHog tæller unikke besøgende ud fra et dagligt hash af IP og browser på
+  sin server. Derfor intet samtykkebanner. Den sender kun sidevisninger med
+  stien og utm-parametrene, ingen klik, heatmaps eller sessionsoptagelse. Kun
+  markedsføringssiderne måles, ikke gave-links (`/g`, `/indlos`, `/redeem`)
+  eller delte bøger (`/b`). Cookieless-tilstanden skal være slået til i
+  PostHog-projektets indstillinger (Web analytics), ellers afviser PostHog
+  hændelserne.
 
 - **Appen** (`apps/app/src/lib/analytics.ts`) starter først PostHog, når
   profilen har samtykket. Den sender sidevisninger, klik (autocapture) med al
@@ -199,6 +209,14 @@ med Sentry.
   sessionsoptagelse og ingen scripts hentet udefra: web vitals bundles med.
   Et nej eller et logud sletter id'et i browseren. Autocapture, heatmaps og
   web vitals er også slået til i PostHog-projektets indstillinger.
+- **Besøgende til admin** (`apps/api/src/metrics/visitors.service.ts`): api'en
+  tæller sidevisningernes unikke besøgende på de to landingsdomæner med
+  PostHogs query-API og genbruger tallet i 10 minutter. En besøgende tæller én
+  gang pr. dag, fordi hashet skifter dagligt. Nøglen er
+  `POSTHOG_PERSONAL_API_KEY` (`phx_…`, hemmelig, kun i `apps/api`): en personlig
+  API-nøgle med kun `query:read` og kun adgang til Storvify-projektet. Den skal
+  ligge i Infisical under både Development og Production, ellers starter api'en
+  ikke.
 - **Api'en** (`apps/api/src/analytics/`) sender `book_stage_reached` med trin og
   bogtype, når skaberens bog har nået et nyt trin. `books.tracked_stage` husker
   det sidst målte, så hvert trin sendes én gang. Trinnet udregnes, når bogen

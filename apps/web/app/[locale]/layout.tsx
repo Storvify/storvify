@@ -2,7 +2,9 @@ import { LocaleSchema, type Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { ENV } from 'varlock/env';
 import { signedInScript } from '@/components/account-link';
+import { Analytics } from '@/components/analytics';
 import { content, siteUrl } from '@/lib/content';
 import '../globals.css';
 
@@ -43,7 +45,10 @@ export default async function LocaleLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: signedInScript }} />
       </head>
-      <body className="bg-[#fcf6ea] text-stone-900 antialiased">{children}</body>
+      <body className="bg-[#fcf6ea] text-stone-900 antialiased">
+        {children}
+        <Analytics apiKey={ENV.POSTHOG_KEY} host={ENV.POSTHOG_HOST} />
+      </body>
     </html>
   );
 }

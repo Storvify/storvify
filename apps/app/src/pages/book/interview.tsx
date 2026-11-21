@@ -44,16 +44,16 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   HelpIcon,
+  KeyboardIcon,
   MicIcon,
   PencilIcon,
   RetryIcon,
-  SendIcon,
   XIcon,
 } from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
-import { TopicBar, topicProgress } from '../../components/book/topic-progress';
+import { TopicBar, TopicRing, topicProgress } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource } from '../../lib/answer-source';
@@ -225,7 +225,9 @@ function InterviewScreen({
     if (!guideSeen()) setParams({ guide: '1' }, { replace: true });
   }
 
-  const [showTold, setShowTold] = useState(false);
+  // Arket med det, man har fortalt. 'write' er åbnet fra "Skriv i stedet" og
+  // sætter markøren i tekstfeltet.
+  const [showTold, setShowTold] = useState<false | 'view' | 'write'>(false);
   const reached = more && enough && !enoughAtStart;
   const topic = reached && recording === 'idle' && !showTold ? undefined : topics[index];
   const topicKey = topic?.key;
@@ -243,6 +245,8 @@ function InterviewScreen({
   const waitingNow = waiting && !timedOut && followUps.length === 0 && chosen === null;
   const followUp = chosen === 'main' ? undefined : (chosen ?? followUps[0]);
   const answered = answeredQuestions(told);
+  // Det spørgsmål i emnet, man er på. Er alle tre besvaret, står man på det sidste.
+  const question = Math.min(answered + 1, TOPIC_QUESTIONS);
 
   // Mens der ventes, hentes emnets spørgsmål og svar igen hvert tredje sekund,
   // og efter WAIT_MS gives der op.
@@ -401,23 +405,35 @@ function InterviewScreen({
         <div
           className={`mx-auto flex h-16 items-center gap-3 px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
         >
+          {/* På mobil er "Gem og luk" kun et kryds, så emnet kan stå på én linje. */}
           <Link
             to={`/books/${id}/story`}
-            className="btn btn-ghost -ml-3 gap-1.5 px-3 text-[15px] font-medium"
+            className="btn btn-ghost -ml-3 shrink-0 gap-1.5 px-3 text-[15px] font-medium"
           >
             <XIcon className="size-5" />
-            {t('interview.close')}
+            <span className="max-sm:sr-only">{t('interview.close')}</span>
           </Link>
-          <div className="flex flex-1 justify-center">
+          <div className="flex min-w-0 flex-1 justify-center">
             {topic && (
-              // Stregerne viser, hvor mange af emnets tre spørgsmål der er
-              // besvaret, og fyldes, når et svar er gemt. Som i "Dine svar".
-              <span className="flex items-center gap-3 rounded-full border border-base-300 bg-base-200 px-4 py-1.5 text-[15px] font-medium">
-                <span>
-                  <span className="max-sm:hidden">{topic.title} · </span>
-                  {t('interview.topic', { current: index + 1, total: topics.length })}
+              // Emnet, hvor langt man er i bogen, og stregerne for det
+              // spørgsmål i emnet, man er på (ikke hvor mange der er besvaret).
+              <span className="flex min-w-0 items-center gap-3 rounded-full border border-base-300 bg-base-200 px-4 py-1.5 text-[15px] font-medium">
+                <span className="flex min-w-0">
+                  <span className="truncate">{topic.title}</span>
+                  <span className="shrink-0 whitespace-pre">
+                    {' · '}
+                    <span className="sm:hidden">
+                      {t('interview.topicShort', { current: index + 1, total: topics.length })}
+                    </span>
+                    <span className="max-sm:hidden">
+                      {t('interview.topic', { current: index + 1, total: topics.length })}
+                    </span>
+                  </span>
                 </span>
-                <TopicBar n={index + 1} answered={answered} />
+                <span className="sr-only">
+                  {t('interview.questionOf', { current: question, total: TOPIC_QUESTIONS })}
+                </span>
+                <TopicBar answered={question} />
               </span>
             )}
           </div>
@@ -498,10 +514,14 @@ function InterviewScreen({
             )}
 
             {/* Man bestemmer selv retningen: et andet spørgsmål eller et andet
-                emne, så længe man ikke er i gang med at svare. */}
-            {recording === 'idle' && (topic.swappable || topic.skippable) && (
+                emne, så længe man ikke er i gang med at svare. Uden svar kan
+                hovedspørgsmålet byttes og emnet springes over. Med svar vælger
+                man mellem opfølgningerne og hovedspørgsmålet, og "Næste emne"
+                går videre uden at gemme noget. */}
+            {recording === 'idle' &&
+              (topic.swappable || topic.skippable || followUps.length > 0 || more || told.length > 0) && (
               <div className="mt-5 flex flex-wrap gap-2 lg:mt-6">
-                {topic.swappable && (
+                {(topic.swappable || followUps.length > 0) && (
                   <button
                     type="button"
                     onClick={() => setChoosing(true)}
@@ -523,20 +543,16 @@ function InterviewScreen({
                     {t('interview.skip')}
                   </button>
                 )}
-              </div>
-            )}
-            {/* Emnet har svar: vælg mellem opfølgningerne og hovedspørgsmålet.
-                Intet gemmes. "Næste emne" står i bunden ved mikrofonen. */}
-            {recording === 'idle' && followUps.length > 0 && (
-              <div className="mt-5 flex flex-wrap gap-2 lg:mt-6">
-                <button
-                  type="button"
-                  onClick={() => setChoosing(true)}
-                  className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
-                >
-                  <RetryIcon className="size-4" />
-                  {t('interview.swap')}
-                </button>
+                {(more || told.length > 0) && !topic.skippable && (
+                  <button
+                    type="button"
+                    onClick={next}
+                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                  >
+                    <ChevronRightIcon className="size-4" />
+                    {t('interview.nextTopic')}
+                  </button>
+                )}
               </div>
             )}
             {(choose.isError || skip.isError) && (
@@ -612,7 +628,9 @@ function InterviewScreen({
 
             {recording === 'idle' && (
               <>
-                <ToldBar answers={told} goal={topicGoal} onOpen={() => setShowTold(true)} />
+                {told.length > 0 && (
+                  <ToldBar answers={told} goal={topicGoal} onOpen={() => setShowTold('view')} />
+                )}
                 <button
                   type="button"
                   onClick={() =>
@@ -624,19 +642,15 @@ function InterviewScreen({
                   <MicIcon className="size-9 lg:size-10" />
                 </button>
                 <p className="text-[19px] font-medium">{t('interview.record')}</p>
-                {/* Har emnet svar, kan man gå videre uden at gemme noget. Et
-                    skrevet svar går ikke videre af sig selv som et lydsvar, så
-                    knappen står her i bunden, hvor den altid kan ses. */}
-                {(more || told.length > 0) && (
-                  <button
-                    type="button"
-                    onClick={next}
-                    className="btn btn-ghost gap-1.5 text-[15px] font-medium"
-                  >
-                    {t('interview.nextTopic')}
-                    <ChevronRightIcon className="size-4" />
-                  </button>
-                )}
+                {/* At skrive er et sekundært valg ved siden af stemmen. */}
+                <button
+                  type="button"
+                  onClick={() => setShowTold('write')}
+                  className="btn btn-ghost gap-2 text-[15px] font-medium sv-muted"
+                >
+                  <KeyboardIcon className="size-5" />
+                  {t('interview.writeInstead')}
+                </button>
               </>
             )}
 
@@ -741,7 +755,11 @@ function InterviewScreen({
           draftKey={{ userId, bookId, topicKey: topic.key }}
           topic={topic}
           followUpId={followUp?.id}
+          question={followUp ? followUp.text : topicQuestion(topic, t)}
+          // Ledetrådene hører til hovedspørgsmålet, som på siden.
+          prompts={followUp ? [] : topic.prompts}
           answers={told}
+          write={showTold === 'write'}
           onClose={() => setShowTold(false)}
           // Et skrevet svar følger samme regel som et lydsvar: man bliver på
           // emnet, til de tre spørgsmål er besvaret. Uden ny tekst lukkes arket
@@ -852,9 +870,10 @@ function Finished({
   );
 }
 
-// Hvor meget der er fortalt under emnet mod det vejledende mål, og et tryk
-// løfter det, man har fortalt, op fra bunden (ToldSheet), hvor man også kan
-// tilføje mere med tekst. Uden svar står der bare, at intet er fortalt endnu.
+// Hvor meget der er fortalt under emnet mod det vejledende mål, som en ring
+// uden tal, og et tryk løfter det, man har fortalt, op fra bunden (ToldSheet),
+// hvor det kan ses og rettes. Vises kun, når der er fortalt noget. Stregerne
+// for emnets spørgsmål står i pillen øverst og gentages ikke her.
 function ToldBar({
   answers,
   goal,
@@ -869,21 +888,15 @@ function ToldBar({
   const minutes = topicMinutes(answers);
   const written = answers.every((answer) => answer.kind === 'text');
   const p = topicProgress(minutes, written, goal);
-  const status = answers.length === 0
-    ? t('interview.toldNone')
-    : p.enough
-    ? t('interview.toldEnough')
-    : written
-      ? t('interview.toldWords', { words: p.words, goal: p.goalWords })
-      : t('interview.toldMinutes', { minutes: Math.max(1, p.minutes), goal: p.goalMinutes });
+  const status = p.enough ? t('interview.toldEnough') : t('interview.toldGoing');
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className="mb-1 flex w-full max-w-md items-center gap-3 rounded-full border border-base-300 bg-base-100 py-2 pr-4 pl-2 text-left transition-colors hover:border-base-content/20"
+      className="mb-1 flex w-full max-w-md items-center gap-3 rounded-full border border-base-300 bg-base-100 py-2 pr-4 pl-3 text-left transition-colors hover:border-base-content/20"
     >
-      <TopicBar answered={answeredQuestions(answers)} />
+      <TopicRing minutes={minutes} written={written} goal={goal} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-[15px] font-bold">{status}</span>
         <span className="text-sm sv-muted">{t('interview.toldOpen')}</span>
@@ -893,11 +906,10 @@ function ToldBar({
   );
 }
 
-// Det, man har fortalt under emnet, i et ark fra bunden: svarene i den
-// rækkefølge, de kom, med hvordan og hvornår, og nederst et felt, hvor man kan
-// tilføje mere med tekst. Et tilføjet svar lægger sig nederst i listen, og
-// arket bliver stående, så man kan fortsætte. "Gem svar og fortsæt" gemmer
-// teksten og går videre til næste emne, som efter et lydsvar. Rettelser sker ét sted, i
+// Det, man har fortalt under emnet, i et ark fra bunden: øverst spørgsmålet og
+// dets ledetråde, så svarene i den rækkefølge, de kom, med hvordan og hvornår,
+// og nederst et felt, hvor man kan tilføje mere med tekst. "Gem svar og
+// fortsæt" gemmer teksten og går videre, som efter et lydsvar. Rettelser sker ét sted, i
 // "Dine svar". Teksten i feltet ligger som kladde under emnet
 // (lib/text-draft.ts), så den står der igen, når arket åbnes.
 function ToldSheet({
@@ -905,7 +917,10 @@ function ToldSheet({
   draftKey,
   topic,
   followUpId,
+  question,
+  prompts,
   answers,
+  write,
   onClose,
   onNext,
 }: {
@@ -914,7 +929,12 @@ function ToldSheet({
   topic: BookStory['topics'][number];
   // Det opfølgende spørgsmål, der står som overskrift, så teksten hører til det.
   followUpId: string | undefined;
+  // Spørgsmålet, man svarer på, og dets ledetråde, så de kan ses, mens man skriver.
+  question: string;
+  prompts: string[];
   answers: Answer[];
+  // Åbnet for at skrive: markøren står i tekstfeltet med det samme.
+  write: boolean;
   onClose: () => void;
   // Videre til næste emne, som når et lydsvar er gemt.
   // saved: der blev gemt ny tekst lige før.
@@ -923,43 +943,44 @@ function ToldSheet({
   const { t, locale } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const drag = useDragToClose(() => ref.current?.close());
   const saveText = useSaveTextAnswer(id);
   const [text, setText] = useState(() => loadTextDraft(draftKey));
   useEffect(() => {
     ref.current?.showModal();
-  }, []);
+    if (write) field.current?.focus();
+  }, [write]);
   // Det nyeste står nederst ved feltet, så listen rulles derned, når arket
-  // åbner, og når et svar er tilføjet.
+  // åbner.
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [answers.length]);
 
-  function add(then?: () => void) {
-    saveText.mutate(
-      { topicKey: draftKey.topicKey, text, followUpId },
-      {
-        onSuccess: () => {
-          deleteTextDraft(draftKey);
-          setText('');
-          then?.();
-        },
-      },
-    );
-  }
   // Står der tekst i feltet, gemmes den først. Ellers går man bare videre.
   function saveAndNext() {
     const go = (saved: boolean) => {
       ref.current?.close();
       onNext(saved);
     };
-    if (text.trim()) add(() => go(true));
-    else go(false);
+    if (!text.trim()) return go(false);
+    saveText.mutate(
+      { topicKey: draftKey.topicKey, text, followUpId },
+      {
+        onSuccess: () => {
+          deleteTextDraft(draftKey);
+          setText('');
+          go(true);
+        },
+      },
+    );
   }
 
   return (
     <dialog ref={ref} className="modal modal-bottom" aria-labelledby="told-title" onClose={onClose}>
-      <motion.div {...drag.sheet} className="modal-box mx-auto flex max-h-[85dvh] w-full max-w-3xl flex-col bg-base-100 p-0 pb-[env(safe-area-inset-bottom)]">
+      {/* På mobil må arket gå næsten helt op, så der er plads til spørgsmålet,
+          svarene og feltet. */}
+      <motion.div {...drag.sheet} className="modal-box mx-auto flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full max-w-3xl flex-col bg-base-100 p-0 pb-[env(safe-area-inset-bottom)] sm:max-h-[85dvh]">
         {/* Træk ned i håndtaget for at lukke (mobil). */}
         <div {...drag.handle} className="flex justify-center pb-1 pt-4 sm:hidden">
           <SheetHandle />
@@ -968,17 +989,8 @@ function ToldSheet({
           <div className="min-w-0 flex-1">
             <p className="sv-eyebrow">{topic.title}</p>
             <h2 id="told-title" className="mt-1 text-[22px] font-bold leading-tight">
-              {t('interview.toldTitle')}
+              {question}
             </h2>
-            {answers.length > 0 && (
-              <Link
-                to={`/books/${id}/answers/${topic.key}`}
-                className="mt-1 -ml-1 inline-flex items-center gap-1.5 rounded px-1 text-[15px] font-medium sv-muted hover:text-base-content"
-              >
-                <PencilIcon className="size-4" />
-                {t('interview.toldEdit')}
-              </Link>
-            )}
           </div>
           <button
             type="button"
@@ -989,32 +1001,57 @@ function ToldSheet({
             <XIcon className="size-5" />
           </button>
         </div>
-        <div
-          ref={list}
-          className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 text-[17px] leading-relaxed lg:px-8"
-        >
-          {answers.length === 0 && <p className="sv-muted">{t('interview.toldEmpty')}</p>}
-          {answers.map((answer) => (
-            <div key={answer.id} className="flex flex-col gap-1">
-              {answer.question && <p className="text-sm italic sv-muted">{answer.question}</p>}
-              {answer.failed ? (
-                <p className="text-error">{t('answers.failedShort')}</p>
-              ) : answer.text === null ? (
-                <p className="flex items-center gap-2 sv-muted">
-                  <span className="loading loading-spinner loading-sm" />
-                  {t('answers.transcribing')}
-                </p>
-              ) : (
-                <p className="whitespace-pre-line">{answer.text}</p>
-              )}
-              <p className="text-[13px] sv-muted">{answerSource(answer, t, locale)}</p>
-            </div>
-          ))}
-        </div>
+        {(prompts.length > 0 || answers.length > 0) && (
+          <div
+            ref={list}
+            className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 text-[17px] leading-relaxed lg:px-8"
+          >
+            {prompts.length > 0 && (
+              <section aria-labelledby="told-prompts">
+                <h3 id="told-prompts" className="sv-eyebrow mb-2">
+                  {t('interview.promptsTitle')}
+                </h3>
+                <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-primary">
+                  {prompts.map((prompt) => (
+                    <li key={prompt}>{prompt}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {answers.length > 0 && (
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="sv-eyebrow">{t('interview.toldTitle')}</h3>
+                <Link
+                  to={`/books/${id}/answers/${topic.key}`}
+                  className="-mr-1 inline-flex items-center gap-1.5 rounded px-1 text-[15px] font-medium sv-muted hover:text-base-content"
+                >
+                  <PencilIcon className="size-4" />
+                  {t('interview.toldEdit')}
+                </Link>
+              </div>
+            )}
+            {answers.map((answer) => (
+              <div key={answer.id} className="flex flex-col gap-1">
+                {answer.question && <p className="text-sm italic sv-muted">{answer.question}</p>}
+                {answer.failed ? (
+                  <p className="text-error">{t('answers.failedShort')}</p>
+                ) : answer.text === null ? (
+                  <p className="flex items-center gap-2 sv-muted">
+                    <span className="loading loading-spinner loading-sm" />
+                    {t('answers.transcribing')}
+                  </p>
+                ) : (
+                  <p className="whitespace-pre-line">{answer.text}</p>
+                )}
+                <p className="text-[13px] sv-muted">{answerSource(answer, t, locale)}</p>
+              </div>
+            ))}
+          </div>
+        )}
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            add();
+            saveAndNext();
           }}
           className="flex flex-col gap-2 border-t border-base-300 bg-base-200 px-6 py-4 lg:px-8"
         >
@@ -1023,41 +1060,31 @@ function ToldSheet({
               {t('interview.saveError')}
             </div>
           )}
-          <label className="sr-only" htmlFor="told-add">
-            {t('interview.answerLabel')}
-          </label>
-          <div className="flex items-end gap-2">
+          {/* Feltet går i fuld bredde og vokser med teksten op til en
+              grænse, hvorefter det ruller: 5 linjer på mobil, så spørgsmålet
+              stadig kan ses, når tastaturet er oppe. Rammen og luften sidder
+              på label'en udenom, så scrollbaren holder sig fra de runde
+              hjørner, og et tryk i luften sætter markøren i feltet. */}
+          <label className="textarea block h-auto min-h-0 w-full rounded-xl bg-base-100 px-4 py-3">
+            <span className="sr-only">{t('interview.answerLabel')}</span>
             <textarea
+              ref={field}
               id="told-add"
-              rows={2}
               value={text}
               onChange={(event) => {
                 setText(event.target.value);
                 saveTextDraft(draftKey, event.target.value);
               }}
               placeholder={t('interview.answerPlaceholder')}
-              className="textarea min-h-0 w-full flex-1 rounded-xl bg-base-100 px-4 py-3 text-[17px] leading-relaxed"
+              className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] sm:max-h-[40dvh] sm:min-h-[2lh]"
             />
-            <button
-              type="submit"
-              disabled={!text.trim() || saveText.isPending}
-              aria-label={t('interview.toldAdd')}
-              title={t('interview.toldAdd')}
-              className="btn btn-primary btn-circle size-12 shrink-0"
-            >
-              {saveText.isPending ? (
-                <span className="loading loading-spinner loading-sm" />
-              ) : (
-                <SendIcon className="size-5" />
-              )}
-            </button>
-          </div>
+          </label>
           <button
-            type="button"
-            onClick={saveAndNext}
+            type="submit"
             disabled={(!text.trim() && answers.length === 0) || saveText.isPending}
             className="btn btn-primary mt-1 rounded-full px-8 text-base font-medium sm:self-end"
           >
+            {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
             {t('interview.save')}
           </button>
         </form>

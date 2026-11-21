@@ -8,8 +8,8 @@ import { OverviewSkeleton } from '../components/skeleton';
 import { LoadState, PageHeader } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 
-// Tallene kommer fra databasen via api'en (GET /admin/metrics). Besøgende fra
-// Umami er ikke koblet på endnu (docs/ARCHITECTURE.md), så de står tomme.
+// Tallene kommer fra api'en (GET /admin/metrics): besøgende på landingen fra
+// PostHog, resten fra databasen.
 export function Overview() {
   const { t, locale } = useI18n();
   const metrics = useAdminMetrics();
@@ -28,7 +28,7 @@ export function Overview() {
     );
   }
 
-  const { signups, paying } = metrics.data;
+  const { visitors, signups, paying } = metrics.data;
   const signupBars = signups.weekly.map((w) => ({
     label: String(w.week),
     tooltipLabel: t('chart.signupsWeek', { week: w.week }),
@@ -40,7 +40,15 @@ export function Overview() {
       <PageHeader title={t('overview.title')} lead={t('overview.period')} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label={t('kpi.visitors')} value="–" hint={t('kpi.visitorsMissing')} />
+        {visitors ? (
+          <StatTile
+            label={t('kpi.visitors')}
+            value={format(visitors.total)}
+            delta={change(visitors.total, visitors.previous)}
+          />
+        ) : (
+          <StatTile label={t('kpi.visitors')} value="–" hint={t('kpi.visitorsMissing')} />
+        )}
         <StatTile label={t('kpi.signups')} value={format(signups.total)} delta={change(signups.total, signups.previous)} />
         <StatTile label={t('kpi.paying')} value={format(paying.total)} delta={change(paying.total, paying.previous)} />
         <StatTile

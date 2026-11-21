@@ -127,10 +127,9 @@ hvordan det styres ét sted, står i `docs/BOOK_FLOWS.md`.
 
 ## Admin og statistik
 
-`apps/admin` viser besøgende, signups, betalende kunder og konvertering. Indtil
-videre er tallene eksempeldata med et tydeligt mærkat, og `useMetrics` i
-`apps/admin/src/lib/metrics.ts` er det eneste sted, der skal skiftes til et
-api-kald. Admin har også spørgsmålsbanken (docs/BOOK_PIPELINE.md).
+`apps/admin` viser besøgende, signups, betalende kunder og konvertering, og
+under Analytics bøger, køb og gavekort. Admin har også spørgsmålsbanken
+(docs/BOOK_PIPELINE.md).
 
 Admin ligger altid bag Cloudflare Zero Trust (docs/DEPLOYMENT.md). Login i
 admin er mail og adgangskode, ikke Google. Kun brugere med en rolle
@@ -143,13 +142,13 @@ dashboardet (Authentication → Users) eller med SQL på `auth.users`, og den
 gælder fra næste login. Adgangskoden sættes med "Glemt adgangskode" i appen,
 fordi admin og app deler Supabase-brugere.
 
-- **Besøgende:** Umami (selvhostet i Coolify). Umamis API-nøgle er hemmelig og
-  ligger kun i `apps/api`, som henter tallene og giver dem videre til admin.
-  Umami sætter ingen cookies, men tracking-scriptet på landingen følger stadig
-  reglen om ingen tredjepartsscripts før samtykke, og der kommer ingen i appen.
-- **Signups og betalende kunder:** fra databasen (profiler, betalte ordrer og
-  gavekort) via `GET /admin/metrics` i `apps/api` (`MetricsService`). Besøgende
-  fra Umami er ikke koblet på endnu, så overblikket viser dem tomme.
+- **Besøgende:** PostHog, som tæller landingen uden cookies
+  (docs/DEPLOYMENT.md, "PostHog"). `apps/api` henter tallet med en hemmelig
+  API-nøgle (`VisitorsService`) og giver det videre til admin. Svarer PostHog
+  ikke, viser overblikket en streg.
+- **Signups, betalende kunder, bøger og køb:** fra databasen (profiler, bøger,
+  betalte ordrer og gavekort) via `GET /admin/metrics` og
+  `GET /admin/metrics/analytics` i `apps/api` (`MetricsService`).
 
 ## Bogen som data
 

@@ -4,6 +4,7 @@ import { BarChart } from '../components/bar-chart';
 import { BarList } from '../components/bar-list';
 import { Card } from '../components/card';
 import { DataTable } from '../components/data-table';
+import { Donut } from '../components/donut';
 import { Funnel } from '../components/funnel';
 import { OverviewSkeleton } from '../components/skeleton';
 import { StatTile } from '../components/stat-tile';
@@ -42,6 +43,14 @@ export function Analytics() {
     const known = BookTemplateIdSchema.safeParse(id);
     return known.success ? t(`template.${known.data}`) : id;
   };
+  // Alle bogtyper vises, også dem uden bøger endnu. Ukendte typer fra
+  // databasen kommer bagefter.
+  const templateRows = [
+    ...BookTemplateIdSchema.options.map(
+      (id) => templates.find((row) => row.template === id) ?? { template: id, started: 0, paid: 0 },
+    ),
+    ...templates.filter((row) => !BookTemplateIdSchema.safeParse(row.template).success),
+  ];
 
   return (
     <div className="space-y-6">
@@ -81,57 +90,55 @@ export function Analytics() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card title={t('analytics.stages')}>
-          <p className="sv-muted mb-5 text-sm">{t('analytics.stagesHint')}</p>
-          <Funnel format={format} steps={stages.map((s) => ({ label: t(`stage.${s.stage}`), value: s.reached }))} />
-          <DataTable
-            columns={[t('analytics.stage'), t('analytics.stageNow')]}
-            rows={stages.map((s) => [t(`stage.${s.stage}`), format(s.current)])}
+        <Card title={t('analytics.gifts')}>
+          <Funnel
+            format={format}
+            steps={[
+              { label: t('analytics.giftPaid'), value: gifts.paid },
+              { label: t('analytics.giftOpened'), value: gifts.opened },
+              { label: t('analytics.giftRedeemed'), value: gifts.redeemed },
+              { label: t('analytics.giftUsed'), value: gifts.used },
+            ]}
           />
         </Card>
-        <div className="space-y-4">
-          <Card title={t('analytics.templates')}>
-            {templates.length === 0 ? (
-              <p className="sv-muted">{t('analytics.empty')}</p>
-            ) : (
-              <BarList
-                format={format}
-                items={templates.map((row) => ({
-                  label: templateName(row.template),
-                  value: row.started,
-                  note: t('analytics.templatePaid', { paid: format(row.paid), started: format(row.started) }),
-                }))}
-              />
-            )}
-          </Card>
-          <Card title={t('analytics.purchase')}>
-            <BarList
-              format={format}
-              items={[
-                { label: t('analytics.purchaseOwn'), value: purchase.own },
-                { label: t('analytics.purchaseGift'), value: purchase.gift },
-              ]}
-            />
-            <p className="sv-muted mt-4 text-sm">
-              {daysToPurchase === null
-                ? t('analytics.noPurchases')
-                : t('analytics.daysToPurchase', {
-                    days: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(daysToPurchase),
-                  })}
-            </p>
-          </Card>
-        </div>
+        <Card title={t('analytics.purchase')}>
+          <Donut
+            format={format}
+            total={format(purchase.own + purchase.gift)}
+            caption={t('analytics.purchaseTotal')}
+            ariaLabel={t('analytics.purchase')}
+            slices={[
+              { label: t('analytics.purchaseOwn'), value: purchase.own, color: 'var(--chart-series)' },
+              { label: t('analytics.purchaseGift'), value: purchase.gift, color: 'var(--color-secondary)' },
+            ]}
+          />
+          <p className="sv-muted mt-6 text-sm">
+            {daysToPurchase === null
+              ? t('analytics.noPurchases')
+              : t('analytics.daysToPurchase', {
+                  days: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(daysToPurchase),
+                })}
+          </p>
+        </Card>
       </div>
 
-      <Card title={t('analytics.gifts')}>
-        <Funnel
+      <Card title={t('analytics.templates')}>
+        <BarList
           format={format}
-          steps={[
-            { label: t('analytics.giftPaid'), value: gifts.paid },
-            { label: t('analytics.giftOpened'), value: gifts.opened },
-            { label: t('analytics.giftRedeemed'), value: gifts.redeemed },
-            { label: t('analytics.giftUsed'), value: gifts.used },
-          ]}
+          items={templateRows.map((row) => ({
+            label: templateName(row.template),
+            value: row.started,
+            note: t('analytics.templatePaid', { paid: format(row.paid), started: format(row.started) }),
+          }))}
+        />
+      </Card>
+
+      <Card title={t('analytics.stages')}>
+        <p className="sv-muted mb-5 text-sm">{t('analytics.stagesHint')}</p>
+        <Funnel format={format} steps={stages.map((s) => ({ label: t(`stage.${s.stage}`), value: s.reached }))} />
+        <DataTable
+          columns={[t('analytics.stage'), t('analytics.stageNow')]}
+          rows={stages.map((s) => [t(`stage.${s.stage}`), format(s.current)])}
         />
       </Card>
     </div>

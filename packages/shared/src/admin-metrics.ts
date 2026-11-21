@@ -16,12 +16,13 @@ const PeriodCountSchema = z.object({
 });
 
 /**
- * Tallene på admins overblik, fra databasen. Signups er nye profiler.
- * Betalende kunder er dem, der har betalt for en bog eller et gavekort i
- * perioden; et gavekort købt uden konto tæller som én kunde. Besøgende fra
- * Umami er ikke med endnu (docs/ARCHITECTURE.md).
+ * Tallene på admins overblik. Besøgende på landingen kommer fra PostHog og er
+ * null, hvis PostHog ikke svarede. Resten er fra databasen: signups er nye
+ * profiler, og betalende kunder er dem, der har betalt for en bog eller et
+ * gavekort i perioden; et gavekort købt uden konto tæller som én kunde.
  */
 export const AdminMetricsSchema = z.object({
+  visitors: PeriodCountSchema.nullable(),
   signups: PeriodCountSchema.extend({ weekly: z.array(WeeklyCountSchema) }),
   paying: PeriodCountSchema,
 });

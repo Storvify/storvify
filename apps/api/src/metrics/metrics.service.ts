@@ -11,6 +11,7 @@ import {
 import { and, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
+import { VisitorsService } from './visitors.service';
 
 // Perioderne på overblikket: seneste 30 dage og de 30 dage før.
 const inLast30 = (column: unknown) => sql`${column} >= now() - interval '30 days'`;
@@ -37,16 +38,19 @@ export class MetricsService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly booksService: BooksService,
+    private readonly visitors: VisitorsService,
   ) {}
 
   async overview(): Promise<AdminMetrics> {
-    const [[signups], weekly, [paying]] = await Promise.all([
+    const [[signups], weekly, [paying], visitors] = await Promise.all([
       this.db.select(periodCount(profiles.createdAt)).from(profiles),
       this.weekly(sql`select ${profiles.createdAt} from ${profiles}`),
       this.payingCustomers(),
+      this.visitors.count(),
     ]);
 
     return {
+      visitors,
       signups: { total: signups?.total ?? 0, previous: signups?.previous ?? 0, weekly },
       paying: { total: paying?.total ?? 0, previous: paying?.previous ?? 0 },
     };
