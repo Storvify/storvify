@@ -493,7 +493,7 @@ function FollowUpLadder({ followUps }: { followUps: FollowUp[] }) {
   return (
     <Card title={t('questions.followUps')}>
       <p className="sv-muted -mt-2 mb-5 text-[15px]">{t('questions.followUpsHint')}</p>
-      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {STEPS.map((step) => (
           <li
             key={step}

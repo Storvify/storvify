@@ -47,7 +47,7 @@ export function Analytics() {
     <div className="space-y-6">
       {header}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label={t('analytics.started')} value={format(books.total)} delta={change(books.total, books.previous)} />
         <StatTile
           label={t('analytics.paidBooks')}
@@ -66,7 +66,7 @@ export function Analytics() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card title={t('analytics.booksWeekly')}>
           <BarChart bars={bookBars} format={format} ariaLabel={t('analytics.booksWeekly')} />
           <DataTable columns={[t('table.week'), t('table.count')]} rows={bookBars.map((b) => [b.label, format(b.value)])} />
@@ -80,7 +80,7 @@ export function Analytics() {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card title={t('analytics.stages')}>
           <p className="sv-muted mb-5 text-sm">{t('analytics.stagesHint')}</p>
           <Funnel format={format} steps={stages.map((s) => ({ label: t(`stage.${s.stage}`), value: s.reached }))} />

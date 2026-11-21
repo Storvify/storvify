@@ -73,7 +73,7 @@
 @theme {
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
-  /* Topbaren er bordeaux i begge temaer. */
+  /* Topbaren er bordeaux, i mørkt tema som sidebaren (se nedenfor). */
   --color-topbar: #45062a;
   --color-topbar-content: #fcf6ea;
 }
@@ -99,11 +99,14 @@
   --sv-field-border: #8c6b78;
   --sv-field-bg: #1c0a12;
   --sv-shadow: rgb(0 0 0 / 0.8);
-  --chart-series: #fcf6ea;
+  /* Dæmpet creme. Teksternes lyse creme skreg mod den mørke flade. */
+  --chart-series: #d6c9b1;
   --chart-grid: rgb(252 246 234 / 0.12);
   --chart-axis: rgb(252 246 234 / 0.3);
   --chart-muted: rgb(252 246 234 / 0.72);
   --chart-surface: #28101b;
+  /* I mørkt tema har topbaren samme flade som sidebaren i stedet for bordeaux. */
+  --color-topbar: var(--color-base-200);
 }
 
 html {

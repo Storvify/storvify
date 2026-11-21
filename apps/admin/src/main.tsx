@@ -5,10 +5,16 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import './index.css';
 import { I18nProvider } from './i18n/i18n';
-import { api } from './lib/api';
+import { api, isTimeout } from './lib/api';
 import { router } from './router';
 
-const queryClient = new QueryClient();
+// Et kald, der har ventet til timeout, prøves ikke igen: tre forsøg mere ville
+// holde skeleton i over et minut. Andre fejl prøves 3 gange som standard.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: (failures, error) => !isTimeout(error) && failures < 3 },
+  },
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

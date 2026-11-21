@@ -39,7 +39,7 @@ export function Overview() {
     <div className="space-y-6">
       <PageHeader title={t('overview.title')} lead={t('overview.period')} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label={t('kpi.visitors')} value="–" hint={t('kpi.visitorsMissing')} />
         <StatTile label={t('kpi.signups')} value={format(signups.total)} delta={change(signups.total, signups.previous)} />
         <StatTile label={t('kpi.paying')} value={format(paying.total)} delta={change(paying.total, paying.previous)} />
@@ -50,8 +50,8 @@ export function Overview() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <div className="lg:col-span-3">
+      <div className="grid gap-4 xl:grid-cols-5">
+        <div className="xl:col-span-3">
           <Card title={t('chart.signups')}>
             <BarChart bars={signupBars} format={format} ariaLabel={t('chart.signups')} />
             <DataTable
@@ -60,7 +60,7 @@ export function Overview() {
             />
           </Card>
         </div>
-        <div className="lg:col-span-2">
+        <div className="xl:col-span-2">
           <Card title={t('chart.funnel')}>
             <Funnel
               format={format}

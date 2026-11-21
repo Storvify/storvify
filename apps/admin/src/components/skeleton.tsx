@@ -28,7 +28,7 @@ export function OverviewSkeleton() {
   return (
     <Loading>
       <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <CardBones key={i} className="space-y-3">
               <Bone className="h-3 w-24" />
@@ -37,8 +37,8 @@ export function OverviewSkeleton() {
             </CardBones>
           ))}
         </div>
-        <div className="grid gap-4 lg:grid-cols-5">
-          <CardBones className="space-y-5 lg:col-span-3">
+        <div className="grid gap-4 xl:grid-cols-5">
+          <CardBones className="space-y-5 xl:col-span-3">
             <Bone className="h-5 w-40" />
             <div className="flex h-52 items-end gap-2">
               {[35, 50, 45, 60, 55, 70, 65, 80, 75, 90, 85, 95].map((height, i) => (
@@ -46,7 +46,7 @@ export function OverviewSkeleton() {
               ))}
             </div>
           </CardBones>
-          <CardBones className="space-y-6 lg:col-span-2">
+          <CardBones className="space-y-6 xl:col-span-2">
             <Bone className="h-5 w-48" />
             {[100, 45].map((width, i) => (
               <div key={i} className="space-y-2">
