@@ -15,6 +15,7 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
+import { AdminFollowUpsService } from './admin-follow-ups.service';
 import { InterviewService } from './interview.service';
 
 // Gennemgangen af svarene mod en rigtig Postgres i processen, som
@@ -231,4 +232,49 @@ it('et meldt opfølgende spørgsmål forsvinder, og der bedes om nye, når emnet
   await service.reportFollowUp(OWNER_ID, bookId, second!.id, { reason: 'other', note: 'Jeg legede alene' });
   expect(await open()).toEqual([]);
   expect(add).toHaveBeenCalledWith('write', { bookId, topicKey }, expect.anything());
+});
+
+// Admins overblik (#103): pr. promptversion tælles lavede, frasorterede (og
+// på hvilket tal) og meldte spørgsmål, hvert spørgsmål én gang.
+it('overblikket tæller hvert spørgsmål én gang pr. promptversion', async () => {
+  const topicKey = 'childhood';
+  const rows = await db
+    .insert(topicFollowUps)
+    .values([
+      { bookId, topicKey, kind: 'deeper', text: 'A', promptVersion: 'v@3', told: 0.1, assumes: 0.2, hard: 0.1 },
+      { bookId, topicKey, kind: 'deeper', text: 'B', promptVersion: 'v@3', status: 'filtered', told: 0.9, assumes: 0.9, hard: 0.1 },
+      { bookId, topicKey, kind: 'new_angle', text: 'C', promptVersion: 'v@3', status: 'filtered', told: 0.1, assumes: 0.2, hard: 0.8 },
+      { bookId, topicKey, kind: 'deeper', text: 'D', promptVersion: 'v@2' },
+    ])
+    .returning({ id: topicFollowUps.id });
+  await db.insert(followUpReports).values({ followUpId: rows[0]!.id, bookId, userId: OWNER_ID, reason: 'not_true' });
+
+  const { versions } = await new AdminFollowUpsService(db).stats();
+
+  expect(versions).toEqual([
+    { promptVersion: 'v@3', generated: 3, filtered: 2, filteredBy: { told: 1, assumes: 1, hard: 1 }, reported: 1 },
+    { promptVersion: 'v@2', generated: 1, filtered: 0, filteredBy: { told: 0, assumes: 0, hard: 0 }, reported: 0 },
+  ]);
+});
+
+// En melding viser de svar, spørgsmålet blev lavet ud fra: dem fra før det.
+// Tomme svar og svar, der kom bagefter, er ikke med.
+it('en melding viser kun svarene fra før spørgsmålet blev stillet', async () => {
+  const topicKey = 'childhood';
+  const at = (minutes: number) => new Date(Date.UTC(2026, 10, 20, 12, minutes));
+  await db.insert(interviewMessages).values([
+    { sessionId, topicKey, content: 'Jeg legede i skoven.', createdAt: at(0) },
+    { sessionId, topicKey, content: '  ', createdAt: at(1) },
+    { sessionId, topicKey, content: 'Senere svar.', createdAt: at(10) },
+  ]);
+  const [question] = await db
+    .insert(topicFollowUps)
+    .values({ bookId, topicKey, kind: 'deeper', text: 'Hvem skød du mod?', createdAt: at(5) })
+    .returning({ id: topicFollowUps.id });
+  const [report] = await db
+    .insert(followUpReports)
+    .values({ followUpId: question!.id, bookId, userId: OWNER_ID, reason: 'not_true' })
+    .returning({ id: followUpReports.id });
+
+  expect(await new AdminFollowUpsService(db).answers(report!.id)).toEqual({ answers: ['Jeg legede i skoven.'] });
 });

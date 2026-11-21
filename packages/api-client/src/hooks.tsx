@@ -7,6 +7,8 @@ import type {
   GiftGreeting,
   AdminThreadFilter,
   AdminFeedbackFilter,
+  AdminFollowUpReportFilter,
+  FollowUpReportVerdict,
   UpdateAdminThread,
   CreateBook,
   CreateContactRequest,
@@ -920,6 +922,43 @@ export function useFeedbackThread(feedbackId: string) {
 }
 
 // Læst og besvaret ændrer lister og badge, så alt under support hentes igen.
+// Admins moderering af AI'ens opfølgende spørgsmål (M9, #103).
+export function useAdminFollowUpReports(filter: Partial<AdminFollowUpReportFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.followUpReports(filter),
+    queryFn: () => api.admin.followUps.reports(filter),
+  });
+}
+
+// Fortællerens svar hentes først, når en melding åbnes.
+export function useAdminFollowUpReportAnswers(reportId: string, enabled: boolean) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.followUpReportAnswers(reportId),
+    queryFn: () => api.admin.followUps.answers(reportId),
+    enabled,
+  });
+}
+
+export function useAdminFollowUpStats() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.followUpStats,
+    queryFn: () => api.admin.followUps.stats(),
+  });
+}
+
+export function useReviewFollowUpReport() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reportId, verdict }: { reportId: string; verdict: FollowUpReportVerdict }) =>
+      api.admin.followUps.review(reportId, { verdict }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.followUps }),
+  });
+}
+
 export function useMarkFeedbackRead() {
   const api = useApiClient();
   const queryClient = useQueryClient();

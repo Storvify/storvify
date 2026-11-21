@@ -14,6 +14,7 @@ import {
   LuCircleAlert,
   LuEye,
   LuEyeOff,
+  LuFlag,
   LuGlobe,
   LuImagePlus,
   LuInbox,
@@ -74,6 +75,7 @@ export const ShieldIcon = lucide(LuShieldCheck);
 export const AlertIcon = lucide(LuCircleAlert);
 
 export const FeedbackIcon = lucide(LuMessageSquareHeart);
+export const FlagIcon = lucide(LuFlag);
 export const InboxIcon = lucide(LuInbox);
 export const ReplyIcon = lucide(LuReply);
 export const UndoIcon = lucide(LuUndo2);

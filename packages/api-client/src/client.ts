@@ -13,6 +13,9 @@ import {
   AdminThreadDetailSchema,
   AdminThreadListSchema,
   AdminFeedbackListSchema,
+  AdminFollowUpReportAnswersSchema,
+  AdminFollowUpReportListSchema,
+  AdminFollowUpStatsSchema,
   SupportUnreadSchema,
   type SendSupportMessage,
   type AdminFeedbackThread,
@@ -21,6 +24,11 @@ import {
   type AdminThreadList,
   type AdminFeedbackFilter,
   type AdminFeedbackList,
+  type AdminFollowUpReportAnswers,
+  type AdminFollowUpReportFilter,
+  type AdminFollowUpReportList,
+  type AdminFollowUpStats,
+  type ReviewFollowUpReport,
   type SupportUnread,
   type UpdateAdminThread,
   AnswerSchema,
@@ -455,6 +463,20 @@ export function createApiClient(options: ApiClientOptions) {
           }),
         usage: (): Promise<TranslationUsage> =>
           request(TranslationUsageSchema, '/admin/questions/usage'),
+      },
+      // Moderering af AI'ens opfølgende spørgsmål (M9, #103).
+      followUps: {
+        reports: (filter: Partial<AdminFollowUpReportFilter>): Promise<AdminFollowUpReportList> =>
+          request(AdminFollowUpReportListSchema, `/admin/follow-ups/reports${query(filter)}`),
+        answers: (reportId: string): Promise<AdminFollowUpReportAnswers> =>
+          request(AdminFollowUpReportAnswersSchema, `/admin/follow-ups/reports/${reportId}/answers`),
+        review: (reportId: string, input: ReviewFollowUpReport): Promise<void> =>
+          request(z.undefined(), `/admin/follow-ups/reports/${reportId}`, {
+            method: 'PATCH',
+            body: JSON.stringify(input),
+          }),
+        stats: (): Promise<AdminFollowUpStats> =>
+          request(AdminFollowUpStatsSchema, '/admin/follow-ups/stats'),
       },
       support: {
         unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),

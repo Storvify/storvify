@@ -1,12 +1,14 @@
 import {
   FollowUpKindSchema,
   FollowUpReportReasonSchema,
+  FollowUpReportVerdictSchema,
   FollowUpStatusSchema,
   type FollowUpKind,
   type FollowUpReportReason,
+  type FollowUpReportVerdict,
   type FollowUpStatus,
 } from '@storvify/shared';
-import { check, index, pgTable, real, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, real, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { profiles } from './profiles';
 import { createdAt, oneOf } from './columns';
@@ -73,10 +75,15 @@ export const followUpReports = pgTable(
     reason: text().$type<FollowUpReportReason>().notNull(),
     note: text(),
     createdAt: createdAt(),
+    // Admins vurdering (#103). Null, til en fra staff har set meldingen.
+    verdict: text().$type<FollowUpReportVerdict>(),
+    reviewedAt: timestamp({ withTimezone: true }),
+    reviewedBy: uuid().references(() => profiles.id, { onDelete: 'set null' }),
   },
   (t) => [
     unique('follow_up_reports_follow_up_user_key').on(t.followUpId, t.userId),
     index('follow_up_reports_book_idx').on(t.bookId),
     check('follow_up_reports_reason_check', oneOf('reason', FollowUpReportReasonSchema.options)),
+    check('follow_up_reports_verdict_check', oneOf('verdict', FollowUpReportVerdictSchema.options)),
   ],
 ).enableRLS();

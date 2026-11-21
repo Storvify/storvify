@@ -36,6 +36,78 @@ export const ReportFollowUpSchema = z.object({
 });
 export type ReportFollowUp = z.infer<typeof ReportFollowUpSchema>;
 
+/**
+ * Admins vurdering af en melding (M9, #103). reasonable: AI'en tog fejl, og
+ * meldingen kan blive en testsag (#105). not_reasonable: spørgsmålet var fint.
+ */
+export const FollowUpReportVerdictSchema = z.enum(['reasonable', 'not_reasonable']);
+export type FollowUpReportVerdict = z.infer<typeof FollowUpReportVerdictSchema>;
+
+/** Et meldt spørgsmål i admins liste. Svarene hentes først, når det åbnes. */
+export const AdminFollowUpReportSchema = z.object({
+  id: z.uuid(),
+  createdAt: z.iso.datetime(),
+  reason: FollowUpReportReasonSchema,
+  note: z.string().nullable(),
+  verdict: FollowUpReportVerdictSchema.nullable(),
+  reviewedAt: z.iso.datetime().nullable(),
+  // Emnets titel på bogens sprog.
+  topic: z.string(),
+  question: z.object({
+    id: z.uuid(),
+    kind: FollowUpKindSchema,
+    text: z.string(),
+    promptVersion: z.string().nullable(),
+    // Jevs tal. Null for spørgsmål fra før de blev gemt (#102).
+    told: z.number().nullable(),
+    assumes: z.number().nullable(),
+    hard: z.number().nullable(),
+  }),
+});
+export type AdminFollowUpReport = z.infer<typeof AdminFollowUpReportSchema>;
+
+/** Filter i admin: nye (uden vurdering) eller efter vurdering. */
+export const AdminFollowUpReportFilterSchema = z.object({
+  verdict: z.enum(['new', ...FollowUpReportVerdictSchema.options]).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type AdminFollowUpReportFilter = z.infer<typeof AdminFollowUpReportFilterSchema>;
+
+export const AdminFollowUpReportListSchema = z.object({
+  items: z.array(AdminFollowUpReportSchema),
+  total: z.number().int(),
+});
+export type AdminFollowUpReportList = z.infer<typeof AdminFollowUpReportListSchema>;
+
+/**
+ * Det, spørgsmålet blev lavet ud fra: fortællerens svar under emnet. Vises
+ * kun, når en melding åbnes i admin (docs/RETENTION.md).
+ */
+export const AdminFollowUpReportAnswersSchema = z.object({ answers: z.array(z.string()) });
+export type AdminFollowUpReportAnswers = z.infer<typeof AdminFollowUpReportAnswersSchema>;
+
+export const ReviewFollowUpReportSchema = z.object({ verdict: FollowUpReportVerdictSchema });
+export type ReviewFollowUpReport = z.infer<typeof ReviewFollowUpReportSchema>;
+
+/**
+ * Overblik pr. promptversion i admin: lavede spørgsmål, hvor mange Jev
+ * sorterede fra og på hvilket tal (et spørgsmål kan falde på flere), og hvor
+ * mange fortællerne meldte. Spørgsmål fra før tallene blev gemt (#102) tæller
+ * med i lavede og meldte, men ikke i frasorterede.
+ */
+export const AdminFollowUpStatsSchema = z.object({
+  versions: z.array(
+    z.object({
+      promptVersion: z.string(),
+      generated: z.number().int(),
+      filtered: z.number().int(),
+      filteredBy: z.object({ told: z.number().int(), assumes: z.number().int(), hard: z.number().int() }),
+      reported: z.number().int(),
+    }),
+  ),
+});
+export type AdminFollowUpStats = z.infer<typeof AdminFollowUpStatsSchema>;
+
 /** Et åbent spørgsmål, som appen får det. */
 export const TopicFollowUpSchema = z.object({
   id: z.uuid(),

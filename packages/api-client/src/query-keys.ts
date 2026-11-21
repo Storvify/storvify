@@ -50,5 +50,9 @@ export const queryKeys = {
     thread: (id: string) => ['admin', 'support', 'threads', id] as const,
     feedbackThread: (feedbackId: string) =>
       ['admin', 'support', 'feedback-thread', feedbackId] as const,
+    followUps: ['admin', 'follow-ups'] as const,
+    followUpReports: (filter: object) => ['admin', 'follow-ups', 'reports', filter] as const,
+    followUpReportAnswers: (id: string) => ['admin', 'follow-ups', 'answers', id] as const,
+    followUpStats: ['admin', 'follow-ups', 'stats'] as const,
   },
 };

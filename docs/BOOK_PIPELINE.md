@@ -302,6 +302,13 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   M9, #102). Dem, Jev sorterer fra, får status `filtered` og vises aldrig,
   men admin kan se hvad og hvorfor, og de står blandt de stillede, så Haiku
   ikke foreslår dem igen. Spørgsmål fra før 20. nov. 2026 har ingen tal.
+- Fortælleren kan melde et spørgsmål med "Passer ikke?" (`follow_up_reports`,
+  M9, #101). I admin ("AI-spørgsmål", #103) ses meldingerne med grund,
+  Jevs tal og promptversion, og ved et klik svarene, spørgsmålet blev lavet
+  ud fra. Staff vurderer hver melding som rimelig (AI'en tog fejl) eller ikke
+  rimelig. Siden viser også pr. promptversion, hvor mange spørgsmål der er
+  lavet, sorteret fra (og på hvilket af Jevs tal) og meldt, så en ny version
+  kan sammenlignes med den forrige.
 - Trinnet er et tilbud og spærrer ikke: fejler jobbet, viser interviewet
   hovedspørgsmålet, og næste svar under emnet lægger et nyt job. Jobbet
   stopper, når bogen har en story bible.
