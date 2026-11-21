@@ -64,9 +64,13 @@ export function FilterChips<T extends string | number>({
   );
 }
 
-/** Filterknap: base-200 med kant, fyldt med primary, når den er valgt. */
+/**
+ * Filterknap: base-200 med kant. Valgt får den en blød tone af primary og
+ * en tydeligere kant i stedet for fuld primary, som i mørk tilstand er næsten
+ * hvid og lyser for meget.
+ */
 const chipClass =
-  'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector border border-base-300 bg-base-200 px-4 text-[15px] transition-colors hover:border-base-content/40 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:font-medium aria-pressed:text-primary-content';
+  'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector border border-base-300 bg-base-200 px-4 text-[15px] transition-colors hover:border-base-content/40 aria-pressed:border-primary/50 aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
 
 /** Lille mærkat til status, emne og type. */
 export const badgeClass = 'inline-flex h-6 items-center whitespace-nowrap rounded-selector px-2.5 text-[13px]';
