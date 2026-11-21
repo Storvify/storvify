@@ -8,8 +8,8 @@ const migrationsFolder = join(dirname(fileURLToPath(import.meta.url)), '../drizz
 
 /**
  * Kører migrations i drizzle/. Bruger createDb() i stedet for `drizzle-kit
- * migrate`, fordi drizzle-kit bruger prepared statements, som transaction
- * pooleren ikke understøtter.
+ * migrate`, så migrations går gennem samme forbindelse som api og worker
+ * (uden prepared statements, som transaction mode ikke understøtter).
  */
 export async function migrateDb(url: string): Promise<void> {
   const db = createDb(url);

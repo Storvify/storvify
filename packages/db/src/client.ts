@@ -3,8 +3,11 @@ import postgres from 'postgres';
 import * as schema from './schema';
 
 /**
- * Forbinder via Supabases transaction pooler (port 6543). Den deler
- * forbindelser mellem klienter, så prepared statements skal slås fra.
+ * Forbinder via Supabases pooler i session mode (port 5432, .env.schema):
+ * hver forbindelse har sin egen forbindelse til databasen. Transaction mode
+ * (port 6543) er til serverless; dér hang forespørgsler midt i sig selv og
+ * blokerede poolen. Prepared statements er stadig slået fra, så klienten også
+ * virker mod transaction mode.
  */
 export function createDb(url: string) {
   // onnotice: Postgres' NOTICEs (fx "already exists, skipping") skal ikke i loggen.

@@ -23,6 +23,7 @@ Drizzle-skema, migrations og seed for Supabase Postgres.
   i håndskrevne migrations (`drizzle-kit generate --custom`).
 - Statusser gemmes som `text` med en check-constraint fra zod-enums i
   `@storvify/shared`, ikke som Postgres-enum.
-- Forbindelsen går gennem transaction pooleren (port 6543), så prepared
-  statements er slået fra. Derfor migrerer `migrateDb()` med `createDb()`
-  i stedet for `drizzle-kit migrate`.
+- Forbindelsen går gennem Supabases pooler i session mode (port 5432), ikke
+  transaction mode (port 6543), hvor forespørgsler hang og blokerede poolen.
+  Prepared statements er stadig slået fra, og `migrateDb()` migrerer med
+  `createDb()` i stedet for `drizzle-kit migrate`.
