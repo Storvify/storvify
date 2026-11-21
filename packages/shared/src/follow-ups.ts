@@ -147,15 +147,33 @@ export const FOLLOW_UP_ASSUMES = 0.8;
 export const FOLLOW_UP_HARD = 0.7;
 
 /**
+ * Jevs tre grænser. Kodens værdier er standarden; staff kan rette dem i admin
+ * (M9, #104), og de seneste gemte gælder (follow_up_thresholds).
+ */
+export const FollowUpThresholdsSchema = z.object({
+  told: z.number().min(0).max(1),
+  assumes: z.number().min(0).max(1),
+  hard: z.number().min(0).max(1),
+});
+export type FollowUpThresholds = z.infer<typeof FollowUpThresholdsSchema>;
+
+export const FOLLOW_UP_DEFAULTS: FollowUpThresholds = {
+  told: FOLLOW_UP_TOLD,
+  assumes: FOLLOW_UP_ASSUMES,
+  hard: FOLLOW_UP_HARD,
+};
+
+/**
  * Et opfølgende spørgsmål må vises, når Jev hverken mener, at svarene
  * allerede fortæller det, at det går ud fra noget, der ikke er fortalt, eller
  * at det er for svært at huske. Et spørgsmål for lidt koster intet:
  * interviewet har altid hovedspørgsmålet.
  */
-export function passesFollowUpCheck(check: { told: number; assumes: number; hard: number }): boolean {
-  return (
-    check.told <= FOLLOW_UP_TOLD && check.assumes <= FOLLOW_UP_ASSUMES && check.hard <= FOLLOW_UP_HARD
-  );
+export function passesFollowUpCheck(
+  check: { told: number; assumes: number; hard: number },
+  limits: FollowUpThresholds = FOLLOW_UP_DEFAULTS,
+): boolean {
+  return check.told <= limits.told && check.assumes <= limits.assumes && check.hard <= limits.hard;
 }
 
 /**
@@ -175,3 +193,38 @@ export function answeredQuestions(answers: { text: string | null; question: stri
   const asked = new Set(answers.filter((answer) => answer.text !== '').map((answer) => answer.question ?? ''));
   return Math.min(TOPIC_QUESTIONS, asked.size);
 }
+
+/**
+ * Guardrails for opfølgende spørgsmål i admin (#104): reglerne i den aktive
+ * prompt (kan kun ses; ændres i koden med ny version og eval), Jevs gældende
+ * grænser, kodens standard og hver ændring med hvem og hvornår, nyeste først.
+ */
+export const AdminFollowUpGuardrailsSchema = z.object({
+  promptVersion: z.string(),
+  rules: z.string(),
+  thresholds: FollowUpThresholdsSchema,
+  defaults: FollowUpThresholdsSchema,
+  history: z.array(
+    FollowUpThresholdsSchema.extend({
+      changedAt: z.iso.datetime(),
+      // Navn eller mail på den fra staff, der ændrede. Null, hvis kontoen er væk.
+      changedBy: z.string().nullable(),
+    }),
+  ),
+});
+export type AdminFollowUpGuardrails = z.infer<typeof AdminFollowUpGuardrailsSchema>;
+
+/**
+ * Hvad nye grænser ville gøre, før de gemmes: blandt spørgsmål med Jevs tal,
+ * hvor mange der sorteres fra nu og med de nye, og blandt meldinger, staff har
+ * vurderet som rimelige, hvor mange der fanges nu og med de nye.
+ */
+export const FollowUpThresholdPreviewSchema = z.object({
+  scored: z.number().int(),
+  filteredNow: z.number().int(),
+  filteredWith: z.number().int(),
+  reasonable: z.number().int(),
+  reasonableCaughtNow: z.number().int(),
+  reasonableCaughtWith: z.number().int(),
+});
+export type FollowUpThresholdPreview = z.infer<typeof FollowUpThresholdPreviewSchema>;

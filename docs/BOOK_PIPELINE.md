@@ -309,6 +309,14 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   rimelig. Siden viser også pr. promptversion, hvor mange spørgsmål der er
   lavet, sorteret fra (og på hvilket af Jevs tal) og meldt, så en ny version
   kan sammenlignes med den forrige.
+- Jevs tre grænser kan rettes af staff i admin under "Guardrails" (#104).
+  Hver ændring er en ny række i `follow_up_thresholds`, og den seneste
+  gælder; uden rækker gælder kodens standard (`FOLLOW_UP_DEFAULTS`).
+  Workeren læser dem, hver gang den sorterer spørgsmål fra
+  (`loadFollowUpThresholds` i `packages/db`). Før en ny grænse gemmes, viser
+  siden, hvor mange spørgsmål med tal den ville sortere fra, og hvor mange
+  meldinger vurderet som rimelige den ville fange. Promptens regler kan kun
+  ses i admin; de ændres i koden med en ny version og eval.
 - Trinnet er et tilbud og spærrer ikke: fejler jobbet, viser interviewet
   hovedspørgsmålet, og næste svar under emnet lægger et nyt job. Jobbet
   stopper, når bogen har en story bible.

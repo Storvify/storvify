@@ -87,3 +87,19 @@ export const followUpReports = pgTable(
     check('follow_up_reports_verdict_check', oneOf('verdict', FollowUpReportVerdictSchema.options)),
   ],
 ).enableRLS();
+
+/**
+ * Jevs grænser for opfølgende spørgsmål, rettet af staff i admin (M9, #104).
+ * Hver ændring er en ny række, så den seneste gælder, og rækkerne er loggen
+ * med gammel og ny værdi, hvem og hvornår. Uden rækker gælder kodens
+ * standard (FOLLOW_UP_DEFAULTS). Intet indhold fra brugerne. RLS er slået til
+ * uden policies: kun api og worker læser og skriver.
+ */
+export const followUpThresholds = pgTable('follow_up_thresholds', {
+  id: uuid().primaryKey().defaultRandom(),
+  told: real().notNull(),
+  assumes: real().notNull(),
+  hard: real().notNull(),
+  changedBy: uuid().references(() => profiles.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}).enableRLS();

@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { storyBibles, topicFollowUps, type Db } from '@storvify/db';
+import { loadFollowUpThresholds, storyBibles, topicFollowUps, type Db } from '@storvify/db';
 import { FollowUpJobSchema, passesFollowUpCheck, QUEUES } from '@storvify/shared';
 import type { Job } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
@@ -55,7 +55,10 @@ export class FollowUpsProcessor extends WorkerHost {
     if (checked.length === 0) return;
     // Alle Haikus spørgsmål gemmes med Jevs tal (M9, #102). De, Jev sorterer
     // fra, får status filtered og vises aldrig, men admin kan se hvad og hvorfor.
-    const passed = checked.filter(passesFollowUpCheck).length;
+    // Grænserne kan være rettet i admin (#104); ellers gælder kodens.
+    const limits = await loadFollowUpThresholds(this.db);
+    const passes = (question: (typeof checked)[number]) => passesFollowUpCheck(question, limits);
+    const passed = checked.filter(passes).length;
 
     await this.db.transaction(async (tx) => {
       // De nye afløser de åbne i ét hug, så emnet aldrig står med to sæt. Kom
@@ -72,7 +75,7 @@ export class FollowUpsProcessor extends WorkerHost {
           topicKey,
           kind: question.kind,
           text: question.text,
-          status: passesFollowUpCheck(question) ? ('open' as const) : ('filtered' as const),
+          status: passes(question) ? ('open' as const) : ('filtered' as const),
           promptVersion,
           told: question.told,
           assumes: question.assumes,

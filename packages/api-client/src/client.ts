@@ -16,6 +16,8 @@ import {
   AdminFollowUpReportAnswersSchema,
   AdminFollowUpReportListSchema,
   AdminFollowUpStatsSchema,
+  AdminFollowUpGuardrailsSchema,
+  FollowUpThresholdPreviewSchema,
   SupportUnreadSchema,
   type SendSupportMessage,
   type AdminFeedbackThread,
@@ -28,6 +30,9 @@ import {
   type AdminFollowUpReportFilter,
   type AdminFollowUpReportList,
   type AdminFollowUpStats,
+  type AdminFollowUpGuardrails,
+  type FollowUpThresholdPreview,
+  type FollowUpThresholds,
   type ReviewFollowUpReport,
   type SupportUnread,
   type UpdateAdminThread,
@@ -477,6 +482,18 @@ export function createApiClient(options: ApiClientOptions) {
           }),
         stats: (): Promise<AdminFollowUpStats> =>
           request(AdminFollowUpStatsSchema, '/admin/follow-ups/stats'),
+        guardrails: (): Promise<AdminFollowUpGuardrails> =>
+          request(AdminFollowUpGuardrailsSchema, '/admin/follow-ups/guardrails'),
+        setThresholds: (input: FollowUpThresholds): Promise<void> =>
+          request(z.undefined(), '/admin/follow-ups/thresholds', {
+            method: 'PUT',
+            body: JSON.stringify(input),
+          }),
+        preview: (input: FollowUpThresholds): Promise<FollowUpThresholdPreview> =>
+          request(FollowUpThresholdPreviewSchema, '/admin/follow-ups/thresholds/preview', {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
       },
       support: {
         unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),

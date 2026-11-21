@@ -9,6 +9,7 @@ import type {
   AdminFeedbackFilter,
   AdminFollowUpReportFilter,
   FollowUpReportVerdict,
+  FollowUpThresholds,
   UpdateAdminThread,
   CreateBook,
   CreateContactRequest,
@@ -946,6 +947,34 @@ export function useAdminFollowUpStats() {
   return useQuery({
     queryKey: queryKeys.admin.followUpStats,
     queryFn: () => api.admin.followUps.stats(),
+  });
+}
+
+// Guardrails (#104): promptens regler, Jevs grænser og loggen.
+export function useAdminFollowUpGuardrails() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.followUpGuardrails,
+    queryFn: () => api.admin.followUps.guardrails(),
+  });
+}
+
+// Hvad nye grænser ville gøre, før de gemmes. Slået fra, til der er ændret noget.
+export function useFollowUpThresholdPreview(limits: FollowUpThresholds, enabled: boolean) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.followUpPreview(limits),
+    queryFn: () => api.admin.followUps.preview(limits),
+    enabled,
+  });
+}
+
+export function useSetFollowUpThresholds() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (limits: FollowUpThresholds) => api.admin.followUps.setThresholds(limits),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.followUps }),
   });
 }
 

@@ -1,19 +1,22 @@
 import {
+  useAdminFollowUpGuardrails,
   useAdminFollowUpReportAnswers,
   useAdminFollowUpReports,
   useAdminFollowUpStats,
+  useFollowUpThresholdPreview,
   useReviewFollowUpReport,
+  useSetFollowUpThresholds,
 } from '@storvify/api-client';
 import {
   AdminFollowUpReportFilterSchema,
-  FOLLOW_UP_ASSUMES,
-  FOLLOW_UP_HARD,
-  FOLLOW_UP_TOLD,
+  FOLLOW_UP_DEFAULTS,
+  type AdminFollowUpGuardrails,
   type AdminFollowUpReport,
   type AdminFollowUpStats,
   type FollowUpReportVerdict,
+  type FollowUpThresholds,
 } from '@storvify/shared';
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import { RowsSkeleton } from '../components/skeleton';
@@ -32,6 +35,9 @@ export function FollowUps() {
   const offset = Number(params.get('offset')) || 0;
   const list = useAdminFollowUpReports({ verdict, offset });
   const stats = useAdminFollowUpStats();
+  const guardrails = useAdminFollowUpGuardrails();
+  // Jevs gældende grænser. Fremhæver tal, der ville sortere et spørgsmål fra.
+  const limits = guardrails.data?.thresholds ?? FOLLOW_UP_DEFAULTS;
 
   const setFilter = (key: string, value: string | number | undefined) =>
     setParams((current) => {
@@ -46,6 +52,10 @@ export function FollowUps() {
     <div className="space-y-6">
       <PageHeader title={t('followUps.title')} lead={t('followUps.lead')} />
       {stats.data && <Stats stats={stats.data} />}
+      {/* Nøglen er seneste ændring, så felterne starter forfra efter en gemning. */}
+      {guardrails.data && (
+        <Guardrails key={guardrails.data.history[0]?.changedAt ?? 'default'} guardrails={guardrails.data} />
+      )}
 
       <FilterChips
         label={t('followUps.filter')}
@@ -69,7 +79,7 @@ export function FollowUps() {
           ) : (
             <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
               {list.data.items.map((item) => (
-                <ReportRow key={item.id} item={item} />
+                <ReportRow key={item.id} item={item} limits={limits} />
               ))}
             </ul>
           )}
@@ -121,7 +131,7 @@ function Stats({ stats }: { stats: AdminFollowUpStats }) {
 }
 
 // Én melding. Et klik folder den ud, henter fortællerens svar og viser knapperne.
-function ReportRow({ item }: { item: AdminFollowUpReport }) {
+function ReportRow({ item, limits }: { item: AdminFollowUpReport; limits: FollowUpThresholds }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const answers = useAdminFollowUpReportAnswers(item.id, open);
@@ -152,7 +162,7 @@ function ReportRow({ item }: { item: AdminFollowUpReport }) {
           </span>
           <span className="block text-base font-bold leading-relaxed">{item.question.text}</span>
           {item.note && <span className="block whitespace-pre-wrap text-base leading-relaxed">“{item.note}”</span>}
-          <Scores question={item.question} />
+          <Scores question={item.question} limits={limits} />
         </span>
       </button>
       {open && (
@@ -201,13 +211,13 @@ function ReportRow({ item }: { item: AdminFollowUpReport }) {
 // Jevs tre tal ved spørgsmålet. Et tal over grænsen er fremhævet, fordi det
 // ville have sorteret spørgsmålet fra. Mangler tallene, er spørgsmålet fra før
 // de blev gemt (#102).
-function Scores({ question }: { question: AdminFollowUpReport['question'] }) {
+function Scores({ question, limits }: { question: AdminFollowUpReport['question']; limits: FollowUpThresholds }) {
   const { t } = useI18n();
   const { told, assumes, hard, promptVersion } = question;
   const scores = [
-    { key: 'told' as const, value: told, limit: FOLLOW_UP_TOLD },
-    { key: 'assumes' as const, value: assumes, limit: FOLLOW_UP_ASSUMES },
-    { key: 'hard' as const, value: hard, limit: FOLLOW_UP_HARD },
+    { key: 'told' as const, value: told, limit: limits.told },
+    { key: 'assumes' as const, value: assumes, limit: limits.assumes },
+    { key: 'hard' as const, value: hard, limit: limits.hard },
   ];
   return (
     <span className="sv-muted flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
@@ -222,5 +232,117 @@ function Scores({ question }: { question: AdminFollowUpReport['question'] }) {
       )}
       {promptVersion && <span>{promptVersion}</span>}
     </span>
+  );
+}
+
+const SCORE_KEYS = ['told', 'assumes', 'hard'] as const;
+
+// Guardrails for opfølgende spørgsmål (#104). Promptens regler kan kun ses:
+// de ændres i koden med en ny version og eval. Jevs tre grænser kan rettes.
+// Før de gemmes, viser kortet, hvad de nye grænser ville sortere fra, og hvor
+// mange af de meldinger, staff har vurderet som rimelige, de ville fange.
+function Guardrails({ guardrails }: { guardrails: AdminFollowUpGuardrails }) {
+  const { t, locale } = useI18n();
+  const [draft, setDraft] = useState<FollowUpThresholds>(guardrails.thresholds);
+  const save = useSetFollowUpThresholds();
+  const changed = SCORE_KEYS.some((key) => draft[key] !== guardrails.thresholds[key]);
+  const valid = SCORE_KEYS.every((key) => draft[key] >= 0 && draft[key] <= 1);
+  // Forhåndsvisningen følger tallene uden at spørge ved hvert tastetryk.
+  const deferred = useDeferredValue(draft);
+  const preview = useFollowUpThresholdPreview(deferred, changed && valid);
+  const number = (value: number) => value.toLocaleString(locale, { minimumFractionDigits: 2 });
+
+  return (
+    <Card title={t('followUps.guardrails.title')}>
+      <div className="space-y-5">
+        <details className="rounded-box border border-base-300 bg-base-100 px-4 py-3">
+          <summary className="cursor-pointer text-[15px] font-medium">
+            {t('followUps.guardrails.rules', { version: guardrails.promptVersion })}
+          </summary>
+          <p className="sv-muted mt-2 text-sm">{t('followUps.guardrails.rulesNote')}</p>
+          <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">{guardrails.rules}</p>
+        </details>
+
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (changed && valid) save.mutate(draft);
+          }}
+        >
+          <p className="sv-muted text-[15px]">{t('followUps.guardrails.lead')}</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {SCORE_KEYS.map((key) => (
+              <label key={key} className="flex flex-col gap-1.5">
+                <span className="text-[15px] font-medium">{t(`followUps.score.${key}`)}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={draft[key]}
+                  onChange={(event) => setDraft({ ...draft, [key]: Number(event.target.value) })}
+                  className="input w-full tabular-nums"
+                />
+                <span className="sv-muted text-sm">
+                  {t('followUps.guardrails.default', { value: number(guardrails.defaults[key]) })}
+                </span>
+              </label>
+            ))}
+          </div>
+
+          {changed && valid && preview.data && (
+            <div className="rounded-box border border-dashed border-secondary px-4 py-3 text-[15px] leading-relaxed">
+              <p>
+                {t('followUps.guardrails.previewFiltered', {
+                  now: preview.data.filteredNow,
+                  with: preview.data.filteredWith,
+                  total: preview.data.scored,
+                })}
+              </p>
+              <p>
+                {t('followUps.guardrails.previewReasonable', {
+                  now: preview.data.reasonableCaughtNow,
+                  with: preview.data.reasonableCaughtWith,
+                  total: preview.data.reasonable,
+                })}
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={!changed || !valid || save.isPending} className="btn btn-primary">
+              {t('followUps.guardrails.save')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDraft(guardrails.defaults)}
+              disabled={SCORE_KEYS.every((key) => draft[key] === guardrails.defaults[key])}
+              className="btn btn-ghost border-base-300"
+            >
+              {t('followUps.guardrails.reset')}
+            </button>
+          </div>
+          {save.isError && <p className="text-error text-[15px]">{t('support.error')}</p>}
+        </form>
+
+        {guardrails.history.length > 0 && (
+          <div>
+            <p className="sv-eyebrow mb-2">{t('followUps.guardrails.history')}</p>
+            <ul className="divide-y divide-base-300 text-[15px]">
+              {guardrails.history.slice(0, 10).map((row) => (
+                <li key={row.changedAt} className="flex flex-wrap gap-x-4 gap-y-1 py-2 tabular-nums">
+                  <span className="sv-muted">{formatDateTime(row.changedAt, locale)}</span>
+                  <span>{row.changedBy ?? t('followUps.guardrails.unknown')}</span>
+                  <span>
+                    {SCORE_KEYS.map((key) => `${t(`followUps.score.${key}`)} ${number(row[key])}`).join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

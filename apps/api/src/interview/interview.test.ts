@@ -3,6 +3,7 @@ import * as schema from '@storvify/db';
 import { BadRequestException } from '@nestjs/common';
 import {
   followUpReports,
+  followUpThresholds,
   interviewMessages,
   interviewSessions,
   topicFollowUps,
@@ -277,4 +278,50 @@ it('en melding viser kun svarene fra før spørgsmålet blev stillet', async () 
     .returning({ id: followUpReports.id });
 
   expect(await new AdminFollowUpsService(db).answers(report!.id)).toEqual({ answers: ['Jeg legede i skoven.'] });
+});
+
+// Guardrails (#104): uden ændringer gælder kodens grænser, og de senest
+// gemte gælder ellers. Hver ændring står i loggen, nyeste først.
+it('de senest gemte grænser gælder, og hver ændring står i loggen', async () => {
+  const admin = new AdminFollowUpsService(db);
+  expect((await admin.guardrails()).thresholds).toEqual({ told: 0.6, assumes: 0.8, hard: 0.7 });
+
+  await db.insert(followUpThresholds).values({
+    told: 0.5, assumes: 0.8, hard: 0.7, changedBy: OWNER_ID, createdAt: new Date(Date.UTC(2026, 10, 20)),
+  });
+  await admin.setThresholds(OWNER_ID, { told: 0.6, assumes: 0.75, hard: 0.7 });
+
+  const guardrails = await admin.guardrails();
+  expect(guardrails.thresholds).toEqual({ told: 0.6, assumes: 0.75, hard: 0.7 });
+  expect(guardrails.history.map((row) => row.assumes)).toEqual([0.75, 0.8]);
+  expect(guardrails.defaults).toEqual({ told: 0.6, assumes: 0.8, hard: 0.7 });
+});
+
+// Før nye grænser gemmes, vises hvad de ville sortere fra, og hvor mange
+// meldinger vurderet som rimelige de ville fange.
+it('forhåndsvisningen tæller, hvad nye grænser sorterer fra og fanger', async () => {
+  const topicKey = 'childhood';
+  const rows = await db
+    .insert(topicFollowUps)
+    .values([
+      { bookId, topicKey, kind: 'deeper', text: 'Fint', told: 0.1, assumes: 0.3, hard: 0.2 },
+      { bookId, topicKey, kind: 'deeper', text: 'Dut-pil', told: 0.1, assumes: 0.76, hard: 0.2 },
+      { bookId, topicKey, kind: 'deeper', text: 'Fortalt', status: 'filtered', told: 0.9, assumes: 0.2, hard: 0.2 },
+      { bookId, topicKey, kind: 'deeper', text: 'Gammelt' },
+    ])
+    .returning({ id: topicFollowUps.id });
+  await db.insert(followUpReports).values({
+    followUpId: rows[1]!.id, bookId, userId: OWNER_ID, reason: 'not_true', verdict: 'reasonable',
+  });
+
+  const preview = await new AdminFollowUpsService(db).preview({ told: 0.6, assumes: 0.7, hard: 0.7 });
+
+  expect(preview).toEqual({
+    scored: 3,
+    filteredNow: 1,
+    filteredWith: 2,
+    reasonable: 1,
+    reasonableCaughtNow: 0,
+    reasonableCaughtWith: 1,
+  });
 });

@@ -2,22 +2,26 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   books,
   followUpReports,
+  followUpThresholds,
   interviewMessages,
   interviewSessions,
+  loadFollowUpThresholds,
+  profiles,
   topicFollowUps,
   type Db,
 } from '@storvify/db';
-import { getTemplate } from '@storvify/prompts';
+import { getPrompt, getTemplate } from '@storvify/prompts';
 import {
   ADMIN_PAGE_SIZE,
-  FOLLOW_UP_ASSUMES,
-  FOLLOW_UP_HARD,
-  FOLLOW_UP_TOLD,
+  FOLLOW_UP_DEFAULTS,
+  type AdminFollowUpGuardrails,
   type AdminFollowUpReportAnswers,
   type AdminFollowUpReportFilter,
   type AdminFollowUpReportList,
   type AdminFollowUpStats,
   type FollowUpReportVerdict,
+  type FollowUpThresholdPreview,
+  type FollowUpThresholds,
 } from '@storvify/shared';
 import { and, asc, count, countDistinct, desc, eq, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import { DB } from '../db/db.module';
@@ -116,6 +120,8 @@ export class AdminFollowUpsService {
   }
 
   async stats(): Promise<AdminFollowUpStats> {
+    // Hvilket tal et spørgsmål faldt på, tælles med de gældende grænser.
+    const limits = await loadFollowUpThresholds(this.db);
     const filtered = eq(topicFollowUps.status, 'filtered');
     const rows = await this.db
       .select({
@@ -124,13 +130,13 @@ export class AdminFollowUpsService {
         generated: countDistinct(topicFollowUps.id),
         filtered: countDistinct(sql`case when ${filtered} then ${topicFollowUps.id} end`),
         told: countDistinct(
-          sql`case when ${filtered} and ${topicFollowUps.told} > ${FOLLOW_UP_TOLD} then ${topicFollowUps.id} end`,
+          sql`case when ${filtered} and ${topicFollowUps.told} > ${limits.told} then ${topicFollowUps.id} end`,
         ),
         assumes: countDistinct(
-          sql`case when ${filtered} and ${topicFollowUps.assumes} > ${FOLLOW_UP_ASSUMES} then ${topicFollowUps.id} end`,
+          sql`case when ${filtered} and ${topicFollowUps.assumes} > ${limits.assumes} then ${topicFollowUps.id} end`,
         ),
         hard: countDistinct(
-          sql`case when ${filtered} and ${topicFollowUps.hard} > ${FOLLOW_UP_HARD} then ${topicFollowUps.id} end`,
+          sql`case when ${filtered} and ${topicFollowUps.hard} > ${limits.hard} then ${topicFollowUps.id} end`,
         ),
         reported: countDistinct(followUpReports.followUpId),
       })
@@ -147,6 +153,84 @@ export class AdminFollowUpsService {
         filteredBy: { told: row.told, assumes: row.assumes, hard: row.hard },
         reported: row.reported,
       })),
+    };
+  }
+
+  /**
+   * Reglerne i den aktive prompt (dansk, som de fleste bøger) og Jevs
+   * grænser med hver ændring (#104). Reglerne ændres kun i koden.
+   */
+  async guardrails(): Promise<AdminFollowUpGuardrails> {
+    const prompt = getPrompt('follow-up-questions', 'da');
+    const history = await this.db
+      .select({
+        told: followUpThresholds.told,
+        assumes: followUpThresholds.assumes,
+        hard: followUpThresholds.hard,
+        createdAt: followUpThresholds.createdAt,
+        name: profiles.name,
+        email: sql<string | null>`(select email from auth.users where id = ${followUpThresholds.changedBy})`,
+      })
+      .from(followUpThresholds)
+      .leftJoin(profiles, eq(profiles.id, followUpThresholds.changedBy))
+      .orderBy(desc(followUpThresholds.createdAt));
+    const [current] = history;
+    return {
+      promptVersion: `${prompt.id}@${prompt.version}`,
+      rules: prompt.system,
+      thresholds: current
+        ? { told: current.told, assumes: current.assumes, hard: current.hard }
+        : FOLLOW_UP_DEFAULTS,
+      defaults: FOLLOW_UP_DEFAULTS,
+      history: history.map((row) => ({
+        told: row.told,
+        assumes: row.assumes,
+        hard: row.hard,
+        changedAt: row.createdAt.toISOString(),
+        changedBy: row.name ?? row.email,
+      })),
+    };
+  }
+
+  /** Nye grænser gælder fra næste sæt spørgsmål. Rækken er også loggen. */
+  async setThresholds(userId: string, input: FollowUpThresholds): Promise<void> {
+    await this.db.insert(followUpThresholds).values({ ...input, changedBy: userId });
+  }
+
+  /**
+   * Hvad grænserne ville gøre, før de gemmes: blandt spørgsmål med Jevs tal
+   * og blandt meldinger vurderet som rimelige, hvor mange der falder nu og
+   * med de nye.
+   */
+  async preview(input: FollowUpThresholds): Promise<FollowUpThresholdPreview> {
+    const now = await loadFollowUpThresholds(this.db);
+    const fails = (limits: FollowUpThresholds) =>
+      sql`(${topicFollowUps.told} > ${limits.told} or ${topicFollowUps.assumes} > ${limits.assumes} or ${topicFollowUps.hard} > ${limits.hard})`;
+    const scored = isNotNull(topicFollowUps.told);
+    const [all] = await this.db
+      .select({
+        scored: count(),
+        filteredNow: count(sql`case when ${fails(now)} then 1 end`),
+        filteredWith: count(sql`case when ${fails(input)} then 1 end`),
+      })
+      .from(topicFollowUps)
+      .where(scored);
+    const [reasonable] = await this.db
+      .select({
+        total: countDistinct(topicFollowUps.id),
+        caughtNow: countDistinct(sql`case when ${fails(now)} then ${topicFollowUps.id} end`),
+        caughtWith: countDistinct(sql`case when ${fails(input)} then ${topicFollowUps.id} end`),
+      })
+      .from(followUpReports)
+      .innerJoin(topicFollowUps, eq(topicFollowUps.id, followUpReports.followUpId))
+      .where(and(eq(followUpReports.verdict, 'reasonable'), scored));
+    return {
+      scored: all!.scored,
+      filteredNow: all!.filteredNow,
+      filteredWith: all!.filteredWith,
+      reasonable: reasonable!.total,
+      reasonableCaughtNow: reasonable!.caughtNow,
+      reasonableCaughtWith: reasonable!.caughtWith,
     };
   }
 }

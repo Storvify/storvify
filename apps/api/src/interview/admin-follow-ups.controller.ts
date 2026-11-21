@@ -1,11 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   AdminFollowUpReportFilterSchema,
+  FollowUpThresholdsSchema,
   ReviewFollowUpReportSchema,
+  type AdminFollowUpGuardrails,
   type AdminFollowUpReportAnswers,
   type AdminFollowUpReportFilter,
   type AdminFollowUpReportList,
   type AdminFollowUpStats,
+  type FollowUpThresholdPreview,
+  type FollowUpThresholds,
   type ReviewFollowUpReport,
 } from '@storvify/shared';
 import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
@@ -44,5 +48,29 @@ export class AdminFollowUpsController {
   @Get('stats')
   stats(): Promise<AdminFollowUpStats> {
     return this.followUps.stats();
+  }
+
+  // Guardrails (#104): promptens regler kan ses, Jevs grænser kan rettes.
+  @Get('guardrails')
+  guardrails(): Promise<AdminFollowUpGuardrails> {
+    return this.followUps.guardrails();
+  }
+
+  @Put('thresholds')
+  @HttpCode(204)
+  setThresholds(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(FollowUpThresholdsSchema)) input: FollowUpThresholds,
+  ): Promise<void> {
+    return this.followUps.setThresholds(userId, input);
+  }
+
+  // Hvad nye grænser ville gøre. POST, fordi det er tre tal i en body, ikke en ændring.
+  @Post('thresholds/preview')
+  @HttpCode(200)
+  preview(
+    @Body(new ZodValidationPipe(FollowUpThresholdsSchema)) input: FollowUpThresholds,
+  ): Promise<FollowUpThresholdPreview> {
+    return this.followUps.preview(input);
   }
 }

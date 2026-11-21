@@ -19,6 +19,8 @@ describe('Jevs tjek af et opfølgende spørgsmål', () => {
     expect(passesFollowUpCheck({ told: 0.9, assumes: 0.1, hard: 0.2 })).toBe(false);
     expect(passesFollowUpCheck({ told: 0.1, assumes: 0.9, hard: 0.2 })).toBe(false);
     expect(passesFollowUpCheck({ told: 0.1, assumes: 0.5, hard: 0.8 })).toBe(false);
+    // Grænser rettet i admin (#104) gælder i stedet for kodens.
+    expect(passesFollowUpCheck({ told: 0.1, assumes: 0.5, hard: 0.8 }, { told: 0.6, assumes: 0.8, hard: 0.9 })).toBe(true);
   });
 });
 

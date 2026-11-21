@@ -80,6 +80,7 @@ svarer på fem spørgsmål i samme ændring og får en række i tabellen nedenfo
 
 | Data | Lever til | Bemærkning |
 | --- | --- | --- |
+| Jevs grænser for opfølgende spørgsmål | `follow_up_thresholds`: tre tal, hvornår og hvem fra staff (sættes til null, når kontoen slettes). Så længe vi bruger dem; rækkerne er loggen over ændringer | Intet indhold fra brugerne (#104) |
 | Køjob (Redis) | Gennemførte job fjernes straks (`removeOnComplete`) | Fejlede job bliver liggende. Plan: `removeOnFail` efter 7 dage. Job indeholder kun id'er |
 | Logs | Coolifys rotation | Kun id'er og tal |
 | Fejl i Sentry | Sentrys opbevaring. Afklares: hvor mange dage på vores plan | Kun fejlbesked og stacktrace fra api, worker og app i produktion. Ingen bodies, headers, cookies, brugeroplysninger, lokale variabler, AI-prompts, kødata eller breadcrumbs (`SENTRY_OPTIONS` i `packages/shared/src/sentry.ts`). En fejlbesked kan stadig indeholde det, koden selv har skrevet i den, så skriv kun id'er i fejlbeskeder |

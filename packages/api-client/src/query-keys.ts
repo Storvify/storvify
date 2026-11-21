@@ -54,5 +54,7 @@ export const queryKeys = {
     followUpReports: (filter: object) => ['admin', 'follow-ups', 'reports', filter] as const,
     followUpReportAnswers: (id: string) => ['admin', 'follow-ups', 'answers', id] as const,
     followUpStats: ['admin', 'follow-ups', 'stats'] as const,
+    followUpGuardrails: ['admin', 'follow-ups', 'guardrails'] as const,
+    followUpPreview: (limits: object) => ['admin', 'follow-ups', 'preview', limits] as const,
   },
 };
