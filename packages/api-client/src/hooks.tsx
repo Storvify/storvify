@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AdminActionFilter,
+  AdminCustomerFilter,
+  AdminGiftCardFilter,
+  CancelGift,
+  IssueGift,
+  ResendGift,
   BookAccess,
   InviteByEmail,
   CreateGift,
@@ -1084,4 +1090,63 @@ export function useAcceptInvite(token: string) {
     mutationFn: () => api.access.accept(token),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.all }),
   });
+}
+
+// Kunder, gavekort og loggen i admin (#86).
+export function useAdminCustomers(filter: Partial<AdminCustomerFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.customerList(filter),
+    queryFn: () => api.admin.customers.list(filter),
+  });
+}
+
+export function useAdminCustomer(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.customer(id),
+    queryFn: () => api.admin.customers.get(id),
+  });
+}
+
+export function useAdminGiftCards(filter: Partial<AdminGiftCardFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.giftCards(filter),
+    queryFn: () => api.admin.giftCards.list(filter),
+  });
+}
+
+export function useAdminGiftCard(id: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.giftCard(id),
+    queryFn: () => api.admin.giftCards.get(id),
+  });
+}
+
+export function useAdminActions(filter: Partial<AdminActionFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.actions(filter),
+    queryFn: () => api.admin.actions(filter),
+  });
+}
+
+/** Udsted, gensend eller annullér. Alle lister og sider under kunder hentes igen. */
+export function useChangeGiftCard() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers });
+  return {
+    issue: useMutation({ mutationFn: (input: IssueGift) => api.admin.giftCards.issue(input), onSuccess }),
+    resend: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: ResendGift }) => api.admin.giftCards.resend(id, input),
+      onSuccess,
+    }),
+    cancel: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: CancelGift }) => api.admin.giftCards.cancel(id, input),
+      onSuccess,
+    }),
+  };
 }

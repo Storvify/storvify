@@ -5,7 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { contactRequests, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
+import {
+  contactRequests,
+  profiles,
+  supportAttachments,
+  supportMessages,
+  supportThreads,
+  type Db,
+} from '@storvify/db';
 import {
   SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR,
   SUPPORT_RATE_LIMIT_PER_HOUR,
@@ -78,11 +85,41 @@ export class CasesService {
   // At åbne sagen markerer vores svar som læst.
   async detail(userId: string, number: number): Promise<CustomerCaseDetail> {
     const thread = await this.ownThread(userId, number);
-    await this.db.update(supportThreads).set({ customerReadAt: sql`now()` }).where(eq(supportThreads.id, thread.id));
+    await this.db
+      .update(supportThreads)
+      .set({ customerReadAt: sql`now()` })
+      .where(eq(supportThreads.id, thread.id));
+    const names = await this.staffNames(thread.id);
     const messages = (await this.threads.messages(thread.id))
       .filter((m) => (VISIBLE as readonly string[]).includes(m.status))
-      .map(({ id, direction, text, createdAt, attachments }) => ({ id, direction, text, createdAt, attachments }));
+      .map(({ id, direction, text, createdAt, attachments }) => ({
+        id,
+        direction,
+        staffName: names.get(id) ?? null,
+        text,
+        createdAt,
+        attachments,
+      }));
     return { ...(await this.summary(userId, number)), messages };
+  }
+
+  /**
+   * Fornavnet på medarbejderen bag hvert af vores svar, fra profilen.
+   * threads.messages falder tilbage til mailen, når der ikke er et navn; den
+   * må kunden ikke se, så navnet hentes her for sig.
+   */
+  private async staffNames(threadId: string): Promise<Map<string, string>> {
+    const rows = await this.db
+      .select({ id: supportMessages.id, name: profiles.name })
+      .from(supportMessages)
+      .innerJoin(profiles, eq(profiles.id, supportMessages.sentBy))
+      .where(eq(supportMessages.threadId, threadId));
+    return new Map(
+      rows.flatMap(({ id, name }) => {
+        const first = name?.trim().split(/\s+/)[0];
+        return first ? [[id, first] as const] : [];
+      }),
+    );
   }
 
   // Kundens svar gør sagen ny i admin og åbner den igen, hvis den var lukket.
@@ -167,7 +204,10 @@ export class CasesService {
       .from(supportAttachments)
       .innerJoin(supportThreads, eq(supportThreads.id, supportAttachments.threadId))
       .where(
-        and(eq(supportThreads.userId, userId), gt(supportAttachments.createdAt, sql`now() - interval '1 hour'`)),
+        and(
+          eq(supportThreads.userId, userId),
+          gt(supportAttachments.createdAt, sql`now() - interval '1 hour'`),
+        ),
       );
     if ((row?.count ?? 0) >= SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR) {
       throw new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
@@ -206,7 +246,11 @@ function toCase({
   lastDirection: 'in' | 'out' | null;
   unread: boolean;
 }): CustomerCase {
-  const status: CaseStatus = thread.closedAt ? 'closed' : lastDirection === 'out' ? 'answered' : 'waiting';
+  const status: CaseStatus = thread.closedAt
+    ? 'closed'
+    : lastDirection === 'out'
+      ? 'answered'
+      : 'waiting';
   return {
     number: thread.number,
     subject: thread.subject,

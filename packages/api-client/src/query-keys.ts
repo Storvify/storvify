@@ -41,6 +41,13 @@ export const queryKeys = {
   admin: {
     metrics: ['admin', 'metrics'] as const,
     analytics: ['admin', 'metrics', 'analytics'] as const,
+    // Alt under kunder, gavekort og loggen; en ændring af et gavekort gør dem alle forældede.
+    customers: ['admin', 'customers'] as const,
+    customerList: (filter: object) => ['admin', 'customers', 'list', filter] as const,
+    customer: (id: string) => ['admin', 'customers', 'detail', id] as const,
+    giftCards: (filter: object) => ['admin', 'customers', 'gift-cards', filter] as const,
+    giftCard: (id: string) => ['admin', 'customers', 'gift-card', id] as const,
+    actions: (filter: object) => ['admin', 'customers', 'actions', filter] as const,
     questions: ['admin', 'questions'] as const,
     translationUsage: ['admin', 'questions', 'usage'] as const,
     support: ['admin', 'support'] as const,

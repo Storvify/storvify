@@ -4,6 +4,9 @@ import {
   LuArrowUp,
   LuChartNoAxesColumn,
   LuChartPie,
+  LuGift,
+  LuHistory,
+  LuUsers,
   LuInfo,
   LuLanguages,
   LuSend,
@@ -77,6 +80,9 @@ export const AlertIcon = lucide(LuCircleAlert);
 export const FeedbackIcon = lucide(LuMessageSquareHeart);
 export const FlagIcon = lucide(LuFlag);
 export const InboxIcon = lucide(LuInbox);
+export const CustomersIcon = lucide(LuUsers);
+export const GiftIcon = lucide(LuGift);
+export const HistoryIcon = lucide(LuHistory);
 export const ReplyIcon = lucide(LuReply);
 export const UndoIcon = lucide(LuUndo2);
 export const PaperclipIcon = lucide(LuPaperclip);

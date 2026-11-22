@@ -144,6 +144,9 @@ function SignedOut({ code }: { code: string }) {
     return (
       <Notice title={t('giftRedeem.taken')} lead={t('giftRedeem.takenLead')} signedIn={false} />
     );
+  if (gift.state === 'cancelled') {
+    return <Notice title={t('giftRedeem.cancelled')} lead={t('giftRedeem.cancelledLead')} signedIn={false} />;
+  }
   if (gift.state === 'expired') {
     return (
       <Notice
@@ -193,6 +196,8 @@ function SignedIn({ code }: { code: string }) {
   const gift = preview.data;
   const expiredLead = t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) });
   if (gift.redeemed === 'byOther') return <Notice title={t('giftRedeem.taken')} signedIn />;
+  if (gift.redeemed === 'cancelled')
+    return <Notice title={t('giftRedeem.cancelled')} lead={t('giftRedeem.cancelledLead')} signedIn />;
   if (gift.redeemed === 'expired')
     return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
   if (redeem.error instanceof ApiError && redeem.error.status === 410) {

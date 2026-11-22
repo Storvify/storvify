@@ -43,7 +43,7 @@ import { SampleService } from '../sample/sample.service';
 const MAX_MISSES = 10;
 const MISS_WINDOW_MS = 60 * 60 * 1000;
 
-function newCode(): string {
+export function newCode(): string {
   return Array.from({ length: GIFT_CODE_LENGTH }, () => GIFT_CODE_ALPHABET[randomInt(GIFT_CODE_ALPHABET.length)]).join('');
 }
 
@@ -62,8 +62,10 @@ function isExpired(gift: PaidGift): boolean {
   return giftExpiresOn(gift.paidAt) < giftToday();
 }
 
-function status(gift: PaidGift): GiftStatus {
+export function giftStatus(gift: PaidGift): GiftStatus {
   if (gift.redeemedAt) return 'redeemed';
+  // Kun en gave, der ikke er indløst, kan annulleres.
+  if (gift.cancelledAt) return 'cancelled';
   if (isExpired(gift)) return 'expired';
   // En print-gave er klar, så snart den er betalt.
   return gift.delivery === 'print' || gift.sentAt ? 'sent' : 'scheduled';
@@ -82,7 +84,7 @@ export function toGift(row: PaidGift): Gift {
     copyToBuyer: row.copyToBuyer,
     deliverOn: row.deliverOn,
     deliverTime: row.deliverTime.slice(0, 5),
-    status: status(row),
+    status: giftStatus(row),
     locale: row.locale,
     expiresOn: giftExpiresOn(row.paidAt),
     paidAt: row.paidAt.toISOString(),
@@ -198,7 +200,15 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     const [updated] = await this.db
       .update(giftCards)
       .set({ deliverOn: input.deliverOn, deliverTime: input.deliverTime })
-      .where(and(mine, eq(giftCards.delivery, 'email'), isNull(giftCards.sentAt), isNull(giftCards.redeemedAt)))
+      .where(
+        and(
+          mine,
+          eq(giftCards.delivery, 'email'),
+          isNull(giftCards.sentAt),
+          isNull(giftCards.redeemedAt),
+          isNull(giftCards.cancelledAt),
+        ),
+      )
       .returning({ id: giftCards.id });
     if (updated) return;
     const [exists] = await this.db.select({ id: giftCards.id }).from(giftCards).where(mine);
@@ -213,7 +223,14 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     const [updated] = await this.db
       .update(giftCards)
       .set({ fromName: input.fromName, message: input.message || null })
-      .where(and(mine, isNull(giftCards.redeemedAt), or(eq(giftCards.delivery, 'print'), isNull(giftCards.sentAt))))
+      .where(
+        and(
+          mine,
+          isNull(giftCards.redeemedAt),
+          isNull(giftCards.cancelledAt),
+          or(eq(giftCards.delivery, 'print'), isNull(giftCards.sentAt)),
+        ),
+      )
       .returning({ id: giftCards.id });
     if (updated) return;
     const [exists] = await this.db.select({ id: giftCards.id }).from(giftCards).where(mine);
@@ -248,7 +265,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       recipientName: gift.recipientName,
       fromName: gift.fromName,
       message: gift.message,
-      state: gift.redeemedBy ? 'redeemed' : isExpired(gift) ? 'expired' : 'open',
+      state: gift.redeemedBy ? 'redeemed' : gift.cancelledAt ? 'cancelled' : isExpired(gift) ? 'expired' : 'open',
       expiresOn: giftExpiresOn(gift.paidAt),
       locale: gift.locale,
     };
@@ -257,15 +274,16 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
   // Idempotent for den, der allerede har indløst den.
   async redeem(userId: string, code: string): Promise<GiftPreview> {
     const gift = await this.find(userId, code);
+    if (!gift.redeemedBy && gift.cancelledAt) throw new GoneException('The gift is cancelled');
     if (!gift.redeemedBy && isExpired(gift)) throw new GoneException('The gift has expired');
-    // Kun en ikke-indløst kode opdateres, så to samtidige indløsninger ikke
-    // begge vinder.
+    // Kun en ikke-indløst, ikke annulleret kode opdateres, så to samtidige
+    // indløsninger (eller en annullering) ikke begge vinder.
     const [redeemed] = gift.redeemedBy
       ? [gift]
       : await this.db
           .update(giftCards)
           .set({ redeemedBy: userId, redeemedAt: new Date() })
-          .where(and(eq(giftCards.id, gift.id), isNull(giftCards.redeemedBy)))
+          .where(and(eq(giftCards.id, gift.id), isNull(giftCards.redeemedBy), isNull(giftCards.cancelledAt)))
           .returning();
     if (!redeemed || redeemed.redeemedBy !== userId) {
       throw new ConflictException('The gift is already redeemed');
@@ -306,9 +324,11 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       ? gift.redeemedBy === userId
         ? 'byYou'
         : 'byOther'
-      : isExpired(gift)
-        ? 'expired'
-        : 'no';
+      : gift.cancelledAt
+        ? 'cancelled'
+        : isExpired(gift)
+          ? 'expired'
+          : 'no';
     return {
       fromName: gift.fromName,
       recipientName: gift.recipientName,

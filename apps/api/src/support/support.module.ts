@@ -14,5 +14,7 @@ import { SupportService } from './support.service';
 @Module({
   controllers: [SupportController, CasesController, AdminSupportController, InboundMailController],
   providers: [SupportService, AdminSupportService, BrevoService, SupportThreadsService, InboundMailService, CasesService, SupportStorage],
+  // Kundens side i admin viser kundens tråde.
+  exports: [SupportThreadsService],
 })
 export class SupportModule {}

@@ -129,7 +129,10 @@ hvordan det styres ét sted, står i `docs/BOOK_FLOWS.md`.
 
 `apps/admin` viser besøgende, signups, betalende kunder og konvertering, og
 under Analytics bøger, køb og gavekort. Admin har også spørgsmålsbanken
-(docs/BOOK_PIPELINE.md).
+(docs/BOOK_PIPELINE.md) og Kunder, Gavekort og Log (#86,
+`apps/api/src/customers`): find en kunde, se køb, bøger, gaver og sager, og
+udsted, gensend eller annullér gavekort. Kundens mail og login hentes fra
+`auth.users` i api'en. Interviewsvar og bogtekst vises aldrig.
 
 Admin ligger altid bag Cloudflare Zero Trust (docs/DEPLOYMENT.md). Login i
 admin er mail og adgangskode, ikke Google. Kun brugere med en rolle

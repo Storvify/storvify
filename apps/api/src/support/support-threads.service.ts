@@ -137,6 +137,17 @@ export class SupportThreadsService {
     return { items: rows.map(toThread), total: total?.count ?? 0 };
   }
 
+  // Alle kundens tråde, også feedback, til kundens side i admin (#86).
+  async forCustomer(userId: string): Promise<AdminThread[]> {
+    const rows = await this.db
+      .select(threadColumns)
+      .from(supportThreads)
+      .leftJoin(contactRequests, eq(contactRequests.id, supportThreads.contactRequestId))
+      .where(eq(supportThreads.userId, userId))
+      .orderBy(desc(supportThreads.lastMessageAt));
+    return rows.map(toThread);
+  }
+
   async detail(id: string): Promise<AdminThreadDetail> {
     const [row] = await this.db
       .select(threadColumns)

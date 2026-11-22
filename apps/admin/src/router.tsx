@@ -2,6 +2,8 @@ import { createBrowserRouter } from 'react-router';
 import { AdminLayout } from './routes/admin-layout';
 import { Analytics } from './routes/analytics';
 import { ContactRequests } from './routes/contact-requests';
+import { CustomerDetail, Customers } from './routes/customers';
+import { ActionLogPage, GiftCards } from './routes/gift-cards';
 import { Feedback } from './routes/feedback';
 import { FollowUps } from './routes/follow-ups';
 import { Login } from './routes/login';
@@ -28,6 +30,11 @@ export const router = createBrowserRouter([
               { path: '/feedback', element: <Feedback /> },
               { path: '/contact-requests', element: <ContactRequests /> },
               { path: '/contact-requests/:id', element: <ContactRequests /> },
+              { path: '/customers', element: <Customers /> },
+              { path: '/customers/:id', element: <CustomerDetail /> },
+              { path: '/gift-cards', element: <GiftCards /> },
+              { path: '/gift-cards/:id', element: <GiftCards /> },
+              { path: '/log', element: <ActionLogPage /> },
             ],
           },
         ],

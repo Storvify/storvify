@@ -88,9 +88,9 @@ export type UpdateGiftDelivery = z.infer<typeof UpdateGiftDeliverySchema>;
 
 /**
  * Hvor langt et betalt gavebevis er nået: venter på datoen, sendt (eller klar
- * til print), indløst eller udløbet.
+ * til print), indløst, udløbet eller annulleret af os i admin.
  */
-export const GiftStatusSchema = z.enum(['scheduled', 'sent', 'redeemed', 'expired']);
+export const GiftStatusSchema = z.enum(['scheduled', 'sent', 'redeemed', 'expired', 'cancelled']);
 export type GiftStatus = z.infer<typeof GiftStatusSchema>;
 
 /** Et betalt gavebevis, som køberen ser det under Gaver. */
@@ -127,8 +127,8 @@ export const GiftPreviewSchema = z.object({
   fromName: z.string(),
   recipientName: z.string(),
   message: z.string().nullable(),
-  // Indløst af en anden konto, af den, der spørger, eller udløbet.
-  redeemed: z.enum(['no', 'byYou', 'byOther', 'expired']),
+  // Indløst af en anden konto, af den, der spørger, udløbet eller annulleret.
+  redeemed: z.enum(['no', 'byYou', 'byOther', 'expired', 'cancelled']),
   expiresOn: z.iso.date(),
 });
 export type GiftPreview = z.infer<typeof GiftPreviewSchema>;
@@ -138,7 +138,7 @@ export const PublicGiftSchema = z.object({
   recipientName: z.string(),
   fromName: z.string(),
   message: z.string().nullable(),
-  state: z.enum(['open', 'redeemed', 'expired']),
+  state: z.enum(['open', 'redeemed', 'expired', 'cancelled']),
   expiresOn: z.iso.date(),
   // Køberens sprog; siden fra QR-koden vises på det for en modtager uden konto.
   locale: LocaleSchema,
