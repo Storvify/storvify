@@ -68,11 +68,10 @@ export function Answers() {
   // Arket med bogens kort, som procenten ved titlen åbner på mobil.
   const [bookOpen, setBookOpen] = useState(false);
   // Guiden til siden åbner af sig selv første gang, så længe svarene kan rettes.
-  const [guide, setGuide] = useState(false);
-  const editableNow = answers.data?.editable;
-  useEffect(() => {
-    if (editableNow && !answersGuideSeen()) setGuide(true);
-  }, [editableNow]);
+  // Indtil brugeren selv åbner eller lukker den (guide er null), følger den
+  // om svarene kan rettes, og om den er set før.
+  const [guide, setGuide] = useState<boolean | null>(null);
+  const guideOpen = guide ?? (answers.data?.editable === true && !answersGuideSeen());
 
   if (isPending || answers.isPending || story.isPending) return null;
   if (error || answers.error || story.error) return <Navigate to="/" replace />;
@@ -206,7 +205,7 @@ export function Answers() {
           </aside>
         </div>
       </main>
-      {editable && <AnswersGuide open={guide} onClose={() => setGuide(false)} />}
+      {editable && <AnswersGuide open={guideOpen}onClose={() => setGuide(false)} />}
       <BookSheet open={bookOpen} onClose={() => setBookOpen(false)} title={t('answers.book')}>
         <BookCard
           id={id}
