@@ -8,6 +8,7 @@ import {
 } from '@storvify/api-client';
 import {
   answeredQuestions,
+  followUpQueue,
   countWords,
   topicEnoughMinutes,
   TOPIC_QUESTIONS,
@@ -774,10 +775,9 @@ function TopicEditor({
   const pool = (asked?.followUps ?? []).filter(
     (question) => !shown.some((answer) => answer.followUp?.id === question.id),
   );
-  const deeper = pool.filter((question) => question.kind === 'deeper');
-  const angles = pool.filter((question) => question.kind === 'new_angle');
-  const mixed = Array.from({ length: Math.max(deeper.length, angles.length) }).flatMap((_, i) =>
-    [deeper[i], angles[i]].filter((question) => question !== undefined),
+  const mixed = followUpQueue(
+    pool,
+    shown.flatMap((answer) => (answer.followUp ? [answer.followUp.kind] : [])),
   );
   const turn = mixed.length > 0 ? skip % mixed.length : 0;
   const queue = [...mixed.slice(turn), ...mixed.slice(0, turn)];

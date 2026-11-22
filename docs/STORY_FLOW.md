@@ -240,7 +240,10 @@ login / opret konto
   under mikrofonen.
   Under optagelsen viser bunden, på samme cremefarvede baggrund, tid,
   stopknap og en bølge i bordeaux og koral, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
-  Optagelsen stopper af sig selv efter 10 minutter. Overskriften er emnets
+  Optagelsen stopper af sig selv efter 10 minutter. Skærmen holdes tændt, mens
+  der optages (Wake Lock), så mikrofonen ikke stopper, når telefonen låser.
+  "Start forfra" spørger først, når optagelsen er længere end 10 sekunder
+  (`RecordingCard`). Overskriften er emnets
   hovedspørgsmål (`question` i skabelonen), og et emne er klaret, når det har
   ét svar med indhold. En tavs optagelse (tom tekst) eller et afsnit, brugeren
   har slettet, tæller ikke. Bøger fra før hovedspørgsmålene (skabelonversion 1) viser "Fortæl
@@ -253,9 +256,15 @@ login / opret konto
   (`POST /books/:id/topics/:emne/question` med `optionKey`). Før det
   bladrede knappen i blinde og endte ved den første igen. Har emnet allerede
   svar, står en bjælke over optageknappen med stregerne og hvor meget der er
-  fortalt. Et tryk løfter det fortalte op i et ark fra bunden. Arket kan kun
-  læses og linker til emnet i "Dine svar", så svarene kun rettes ét sted. Et
-  emne uden svar viser ingen bjælke.
+  fortalt. Et tryk løfter det fortalte op i et ark fra bunden. Arket viser
+  emnet øverst, så tråden med de tidligere spørgsmål og deres svar, og nederst
+  det spørgsmål, man er på, med ledetrådene og feltet til svaret lige under,
+  så det ikke blandes med de tidligere spørgsmål. "Fortæl mere" ved et
+  tidligere spørgsmål gør det til det, man svarer på, i arket og som
+  overskrift, så både mikrofonen og teksten hører til det; det tæller ikke
+  som et nyt spørgsmål. Med mus kan et svar kopieres
+  og slettes, når musen er over det, som i "Dine svar"; rettelser sker i
+  "Dine svar", som arket linker til. Et emne uden svar viser ingen bjælke.
 
   **Tre spørgsmål pr. emne.** Et emne har tre spørgsmål: hovedspørgsmålet og
   to opfølgende (`TOPIC_QUESTIONS` og `answeredQuestions` i
@@ -267,13 +276,27 @@ login / opret konto
   står emnets eget spørgsmål igen med en note, og man kan fortælle mere eller
   gå til næste emne. Først når de tre spørgsmål er besvaret, går et gemt svar
   videre til næste emne. "Næste emne" i bunden går altid videre. Hvert
-  spørgsmål tæller én gang, uanset hvor mange svar det har.
+  spørgsmål tæller én gang, uanset hvor mange svar det har. De opfølgende
+  spørgsmål stilles skiftevis: først en uddybning, og et nyt spor, når en
+  uddybning er besvaret, så emnet får både dybde og bredde. Mangler den ene
+  slags, bruges den anden (`followUpQueue`, samme kø i interviewet og i
+  "Dine svar"). Et opfølgende spørgsmål hører til emnet, ikke til ét bestemt
+  tidligere spørgsmål: det er lavet ud fra alle emnets svar.
 
   **Stregerne.** Tre små streger, én pr. spørgsmål, fyldes, når spørgsmålet er
-  besvaret. De står ved emnet i interviewets topbjælke ("Emne 2 af 6"), i
+  besvaret. De står over spørgsmålet i interviewet med samme tal kort
+  ("2 af 3"), så de ikke blandes med emnetælleren i topbjælken ("Emne 2 af
+  6"). Her er stregen for det spørgsmål, man er på, halvt tonet, til det er
+  besvaret. Efter tallet står, hvad spørgsmålet er: "Uddyb dit svar" eller
+  "Noget nyt om emnet" ved et opfølgende spørgsmål, og "Ekstra spørgsmål",
+  når emnets tre er besvaret. På en smal telefon står de korte navne
+  ("Uddyb", "Nyt spor", "Ekstra"), så linjen ikke brydes. De står også i
   bjælken over optageknappen, ved fortalte emner i overblikket og på kortene i
   "Dine svar", så de altid siger det samme (`TopicBar` i
-  `components/book/topic-progress.tsx`). De afløste ringen. Bjælken over
+  `components/book/topic-progress.tsx`). I overblikket får et emne først
+  flueben, når alle tre spørgsmål er besvaret; med færre har det en ring med
+  en prik (i gang), og det næste emne har en tom ring.
+  De afløste ringen. Bjælken over
   optageknappen viser stadig minutterne mod emnets vejledende mål
   (`topicEnoughMinutes`), og det er minutterne, der afgør, om der er nok til
   bogen.
@@ -282,7 +305,7 @@ login / opret konto
   opfølgende spørgsmål til det: to, der uddyber noget, der er fortalt, og ét
   i en ny retning (`docs/BOOK_PIPELINE.md`, "Svarene"). Åbnes et emne med
   svar, står en opfølgning som overskrift i stedet for hovedspørgsmålet, med
-  "Uddyb det, du fortalte" eller "Et nyt spor" over og uden ledetråde. "Et
+  "Uddyb dit svar" eller "Noget nyt om emnet" over og uden ledetråde. "Et
   andet spørgsmål" åbner arket med hovedspørgsmålet og opfølgningerne med
   deres badges, og man vælger selv; intet gemmes.
   Et opfølgende spørgsmål kan meldes med et diskret "Passer ikke?" ud for

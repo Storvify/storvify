@@ -10,8 +10,8 @@ import { followUpQuestions } from '../ai/steps';
 import { DB } from '../db/db.module';
 
 /**
- * Skriver opfølgende spørgsmål til ét emne, når der er fortalt mere under det
- * (docs/BOOK_PIPELINE.md, "Svarene"). Selve trinnet er followUpQuestions i
+ * Skriver opfølgende spørgsmål til ét emne, når der er fortalt mere under det,
+ * eller et svar er rettet eller slettet (docs/BOOK_PIPELINE.md, "Svarene"). Selve trinnet er followUpQuestions i
  * ai/steps.ts; her hentes og gemmes. Spørgsmålene er et tilbud: fejler jobbet,
  * viser interviewet emnets hovedspørgsmål, og næste svar lægger et nyt job.
  */
@@ -37,9 +37,16 @@ export class FollowUpsProcessor extends WorkerHost {
     if (bible) return;
 
     const answers = await loadAnswers(this.db, book, bookId);
-    if (!answers.some((a) => a.topic === topic.title && a.content.trim() !== '')) return;
-
     const about = and(eq(topicFollowUps.bookId, bookId), eq(topicFollowUps.topicKey, topicKey));
+    if (!answers.some((a) => a.topic === topic.title && a.content.trim() !== '')) {
+      // Emnets svar er slettet. De åbne spørgsmål byggede på dem, så de
+      // lukkes, og interviewet viser emnets eget spørgsmål igen.
+      await this.db
+        .update(topicFollowUps)
+        .set({ status: 'replaced' })
+        .where(and(about, eq(topicFollowUps.status, 'open')));
+      return;
+    }
     const asked = await this.db
       .select({ text: topicFollowUps.text })
       .from(topicFollowUps)

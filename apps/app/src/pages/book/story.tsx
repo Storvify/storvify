@@ -3,6 +3,7 @@ import {
   answersEditable,
   answeredQuestions,
   BookTemplateIdSchema,
+  TOPIC_QUESTIONS,
   type Book,
   type BookAnswers,
   type BookStory,
@@ -345,6 +346,7 @@ function Journey({
                   {topics.map((topic, i) => {
                     const status = topic.key === nextKey ? 'next' : topic.status;
                     const told = answerTopics.find((a) => a.key === topic.key)?.answers ?? [];
+                    const answered = answeredQuestions(told);
                     return (
                       // Hele rækken åbner interviewet på emnet, så man selv
                       // kan vælge, hvor man begynder. Bagefter fortsætter
@@ -354,7 +356,11 @@ function Journey({
                           to={`${bookPath(book)}/interview?topic=${topic.key}`}
                           className="-mx-2 flex min-h-11 items-center gap-3 rounded-field px-2 py-2.5 transition-colors hover:bg-base-300/60"
                         >
-                          <TopicMark status={status} />
+                          {/* Fluebenet kommer først, når emnets tre spørgsmål er
+                              besvaret, så det siger det samme som stregerne. */}
+                          <TopicMark
+                            status={status === 'done' && answered < TOPIC_QUESTIONS ? 'started' : status}
+                          />
                           <span
                             className={
                               status === 'todo' || status === 'done'
@@ -367,7 +373,7 @@ function Journey({
                           {/* Et fortalt emne viser, hvor mange af dets tre
                               spørgsmål der er besvaret (som i interviewet og "Dine svar"). */}
                           {status === 'done' ? (
-                            <TopicBar n={i + 1} answered={answeredQuestions(told)} />
+                            <TopicBar n={i + 1} answered={answered} />
                           ) : (
                             status !== 'todo' && (
                               <span className="text-sm sv-muted">{t(`story.topic.${status}`)}</span>
@@ -450,8 +456,9 @@ function StageMark({ state, working }: { state: StageState; working: boolean }) 
   return <span className="block size-7 rounded-full border-2 border-base-300 bg-base-100" />;
 }
 
-// Emnets status fra api'en, eller "next" for det emne, interviewet fortsætter med.
-function TopicMark({ status }: { status: TopicStatus | 'next' }) {
+// Emnets status fra api'en, "next" for det emne, interviewet fortsætter med,
+// eller "started" for et emne med svar, hvor ikke alle spørgsmål er besvaret.
+function TopicMark({ status }: { status: TopicStatus | 'next' | 'started' }) {
   if (status === 'done') {
     return (
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
@@ -459,12 +466,17 @@ function TopicMark({ status }: { status: TopicStatus | 'next' }) {
       </span>
     );
   }
-  if (status === 'active' || status === 'next') {
+  // Prikken betyder "i gang": emnet har svar, men ikke til alle spørgsmål.
+  if (status === 'active' || status === 'started') {
     return (
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
         <span className="size-2 rounded-full bg-primary" />
       </span>
     );
+  }
+  // Det næste emne er ikke begyndt endnu: en tom ring i bogens farve.
+  if (status === 'next') {
+    return <span className="size-6 shrink-0 rounded-full border-2 border-primary" />;
   }
   return <span className="size-6 shrink-0 rounded-full border border-base-300 bg-base-100" />;
 }

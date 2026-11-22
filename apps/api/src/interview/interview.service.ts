@@ -20,6 +20,7 @@ import {
   answersEditable,
   AUDIO_BUCKET,
   FOLLOW_UP_JOB,
+  followUpEditJob,
   QUEUES,
   storyMethod,
   type Answer,
@@ -279,6 +280,7 @@ export class InterviewService {
     const [row] = await this.db
       .select({
         content: interviewMessages.content,
+        topicKey: interviewMessages.topicKey,
         question: topicFollowUps.text,
         followUpId: topicFollowUps.id,
         followUpKind: topicFollowUps.kind,
@@ -301,6 +303,15 @@ export class InterviewService {
         createdAt: interviewMessages.createdAt,
         editedAt: interviewMessages.editedAt,
       });
+    // De opfølgende spørgsmål bygger på svarene, så de laves om, når et svar
+    // er rettet eller slettet. Kaldet venter ikke på køen, som i saveText.
+    if (row.topicKey && input.text !== row.content) {
+      this.followUps
+        .add('write', { bookId: book.id, topicKey: row.topicKey }, followUpEditJob(book.id, row.topicKey))
+        .catch((error: unknown) =>
+          this.logger.error(`Nye spørgsmål efter rettelse af svar ${answerId} kom ikke i kø`, error),
+        );
+    }
     return {
       id: updated!.id,
       kind: updated!.audioPath ? 'voice' : 'text',

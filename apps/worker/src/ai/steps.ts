@@ -4,6 +4,7 @@ import { getPrompt, renderBookContext, renderBookRules } from '@storvify/prompts
 import {
   checkChapter,
   countWords,
+  enoughToDeepen,
   FactKindSchema,
   largestGaps,
   OutlineStyleSchema,
@@ -374,8 +375,13 @@ export async function followUpQuestions(
       },
     ],
   });
+  // Er der fortalt for lidt i emnet, stilles der ingen uddybende spørgsmål:
+  // de bliver smalle. De smides væk før Jevs tjek og gemmes ikke.
+  const deepen = enoughToDeepen(
+    input.answers.filter((a) => a.topic === input.topic).map((a) => a.content),
+  );
   const drafts: FollowUpDraft[] = [
-    ...output.deeper
+    ...(deepen ? output.deeper : [])
       .slice(0, FOLLOW_UPS_PER_KIND)
       .map((text) => ({ kind: 'deeper' as const, text: text.trim() })),
     ...output.newAngles

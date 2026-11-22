@@ -5,6 +5,7 @@ import {
   useBookVoice,
   useSaveAudioAnswer,
   useSaveTextAnswer,
+  useUpdateAnswer,
   useStartFacts,
   queryKeys,
   useChooseQuestion,
@@ -17,6 +18,7 @@ import {
   topicEnoughMinutes,
   topicMinutes,
   answeredQuestions,
+  followUpQueue,
   TOPIC_QUESTIONS,
   type FollowUpReportReason,
   type TopicFollowUp,
@@ -28,7 +30,8 @@ import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { SheetHandle, useDragToClose } from '../../components/ui/drag-to-close';
+import { SheetHandle, useDragToClose, useMedia } from '../../components/ui/drag-to-close';
+import { DeleteAnswerDialog } from '../../components/book/answer-actions';
 import {
   Link,
   Navigate,
@@ -44,11 +47,13 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  CopyIcon,
   HelpIcon,
   KeyboardIcon,
   MicIcon,
   PencilIcon,
   RetryIcon,
+  TrashIcon,
   XIcon,
 } from '../../components/icons';
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
@@ -104,6 +109,7 @@ export function Interview() {
       userId={session.user.id}
       topics={story.data.topics}
       answerTopics={answers.data.topics}
+      editable={answers.data.editable}
       answerCount={story.data.answerCount}
       enough={story.data.enough}
     />
@@ -117,6 +123,7 @@ function InterviewScreen({
   userId,
   topics,
   answerTopics,
+  editable,
   answerCount,
   enough,
 }: {
@@ -130,6 +137,8 @@ function InterviewScreen({
   topics: BookStory['topics'];
   // Svarene pr. emne: det, der er fortalt, og hvor meget.
   answerTopics: BookAnswers['topics'];
+  // Svarene kan rettes og slettes (BookAnswers.editable).
+  editable: boolean;
   answerCount: number;
   enough: boolean;
 }) {
@@ -252,10 +261,28 @@ function InterviewScreen({
   // spørgsmål. Er det besvaret, står det ikke længere i listen, og så gælder
   // det første igen.
   const linked = followUps.find((question) => question.id === params.get('question'));
-  const followUp = chosen === 'main' ? undefined : (chosen ?? linked ?? followUps[0]);
+  // Uden et valg står det næste i køen: en uddybning først, og et nyt spor,
+  // når en uddybning er besvaret (followUpQueue).
+  const followUp =
+    chosen === 'main'
+      ? undefined
+      : (chosen ??
+        linked ??
+        followUpQueue(
+          followUps,
+          told.flatMap((answer) => (answer.followUp ? [answer.followUp.kind] : [])),
+        )[0]);
   const answered = answeredQuestions(told);
-  // Det spørgsmål i emnet, man er på. Er alle tre besvaret, står man på det sidste.
-  const question = Math.min(answered + 1, TOPIC_QUESTIONS);
+  // Er spørgsmålet i overskriften ikke besvaret endnu, er det emnets næste,
+  // og dets streg er halvt tonet. Efter de tre er det et ekstra spørgsmål.
+  const fresh = !told.some((answer) => answer.question === (followUp?.text ?? null));
+  const extra = fresh && answered >= TOPIC_QUESTIONS;
+  // Hvad spørgsmålet er: ekstra, eller slagsen for et opfølgende spørgsmål.
+  const questionLabel = extra
+    ? { long: t('interview.extraQuestion'), short: t('interview.extraQuestionShort') }
+    : followUp
+      ? { long: t(`interview.followUp.${followUp.kind}`), short: t(`interview.followUpShort.${followUp.kind}`) }
+      : null;
 
   // Mens der ventes, hentes emnets spørgsmål og svar igen hvert tredje sekund,
   // og efter WAIT_MS gives der op.
@@ -434,9 +461,9 @@ function InterviewScreen({
           </Link>
           <div className="flex min-w-0 flex-1 justify-center">
             {topic && (
-              // Emnet, hvor langt man er i bogen, og stregerne for det
-              // spørgsmål i emnet, man er på (ikke hvor mange der er besvaret).
-              <span className="flex min-w-0 items-center gap-3 rounded-full border border-base-300 bg-base-200 px-4 py-1.5 text-[15px] font-medium">
+              // Emnet og hvor langt man er i bogen. Stregerne for spørgsmålet i
+              // emnet står over spørgsmålet, så de ikke blandes med emnetælleren.
+              <span className="flex min-w-0 items-center rounded-full border border-base-300 bg-base-200 px-4 py-1.5 text-[15px] font-medium">
                 <span className="flex min-w-0">
                   <span className="truncate">{topic.title}</span>
                   <span className="shrink-0 whitespace-pre">
@@ -449,10 +476,6 @@ function InterviewScreen({
                     </span>
                   </span>
                 </span>
-                <span className="sr-only">
-                  {t('interview.questionOf', { current: question, total: TOPIC_QUESTIONS })}
-                </span>
-                <TopicBar answered={question} />
               </span>
             )}
           </div>
@@ -490,22 +513,42 @@ function InterviewScreen({
                 {waiting && timedOut && !followUp && chosen === null && (
                   <p className="mb-4 text-[17px] leading-relaxed sv-muted">{t('interview.waitingGaveUp')}</p>
                 )}
-                {followUp && (
-                  // "Passer ikke?" står diskret ud for badget, så man kan sige fra,
-                  // uden at det fylder som en knap.
-                  <div className="mb-3 flex items-baseline justify-between gap-4">
-                    <p className="sv-eyebrow">{t(`interview.followUp.${followUp.kind}`)}</p>
-                    {recording === 'idle' && (
-                      <button
-                        type="button"
-                        onClick={() => setReporting(followUp)}
-                        className="shrink-0 text-sm sv-muted underline-offset-4 hover:underline"
-                      >
-                        {t('interview.report.open')}
-                      </button>
-                    )}
-                  </div>
-                )}
+                {/* Over spørgsmålet: stregerne for emnets spørgsmål (besvarede
+                    fyldt, det man er på halvt tonet) og samme tal i ord, som i
+                    "Dine svar", og hvad spørgsmålet er: en opfølgning på ens
+                    svar eller et ekstra. "Passer ikke?" står diskret ud for
+                    det, så man kan sige fra, uden at det fylder som en knap. */}
+                <div className="mb-3 flex items-center justify-between gap-4">
+                  <p className="sv-eyebrow flex items-center gap-2.5 whitespace-nowrap">
+                    <TopicBar answered={answered} current={fresh ? answered + 1 : undefined} />
+                    <span className="sr-only">
+                      {t('interview.waitingEyebrow', { done: answered, total: TOPIC_QUESTIONS })}
+                    </span>
+                    {/* Kort, så det står på én linje: "2 af 3 · Uddyb" på en
+                        smal telefon og den længere slags fra sm. */}
+                    <span aria-hidden={!questionLabel}>
+                      <span aria-hidden>{t('interview.answeredShort', { done: answered, total: TOPIC_QUESTIONS })}</span>
+                      {questionLabel && (
+                        <>
+                          {' · '}
+                          <span className="sm:hidden">{questionLabel.short}</span>
+                          <span className="max-sm:hidden">{questionLabel.long}</span>
+                        </>
+                      )}
+                    </span>
+                  </p>
+                  {/* Kun et åbent spørgsmål kan meldes, ikke et besvaret, man
+                      fortæller mere til. */}
+                  {followUp && recording === 'idle' && followUps.some((q) => q.id === followUp.id) && (
+                    <button
+                      type="button"
+                      onClick={() => setReporting(followUp)}
+                      className="shrink-0 text-sm sv-muted underline-offset-4 hover:underline"
+                    >
+                      {t('interview.report.open')}
+                    </button>
+                  )}
+                </div>
                 {/* På en kort telefon (fx iPhone SE) er spørgsmålet mindre, så
                     der er plads til ledetrådene og mikrofonen. */}
                 <h1 className="sv-display text-[32px] leading-tight max-sm:[@media(max-height:700px)]:text-[26px] lg:text-5xl">
@@ -637,7 +680,7 @@ function InterviewScreen({
             {(recording === 'recording' || recording === 'paused') && (
               <RecordingCard
                 analyser={recorder.analyser}
-                time={formatTime(seconds)}
+                seconds={seconds}
                 paused={recording === 'paused'}
                 onPause={recorder.pause}
                 onResume={recorder.resume}
@@ -686,7 +729,7 @@ function InterviewScreen({
                 <p className="text-center text-[17px]">{t('interview.draftFound')}</p>
                 <RecordingCard
                   analyser={null}
-                  time={formatTime(seconds)}
+                  seconds={seconds}
                   paused
                   onPause={() => undefined}
                   onResume={seconds < MAX_ANSWER_SECONDS ? () => void continueDraft() : undefined}
@@ -785,7 +828,12 @@ function InterviewScreen({
           // Ledetrådene hører til hovedspørgsmålet, som på siden.
           prompts={followUp ? [] : topic.prompts}
           answers={told}
+          editable={editable}
           write={showTold === 'write'}
+          // "Fortæl mere" ved et tidligere spørgsmål gør det til det, man
+          // svarer på, både i arket og som overskrift, så mikrofonen og
+          // teksten hører til det.
+          onPick={(picked) => setChosen(picked ?? 'main')}
           onClose={() => setShowTold(false)}
           // Et skrevet svar følger samme regel som et lydsvar: man bliver på
           // emnet, til de tre spørgsmål er besvaret. Uden ny tekst lukkes arket
@@ -954,9 +1002,11 @@ function ToldButton({
   );
 }
 
-// Det, man har fortalt under emnet, i et ark fra bunden: øverst spørgsmålet og
-// dets ledetråde, så svarene i den rækkefølge, de kom, med hvordan og hvornår,
-// og nederst et felt, hvor man kan tilføje mere med tekst. "Gem svar og
+// Det, man har fortalt under emnet, i et ark fra bunden: øverst emnet, så
+// tråden med de tidligere spørgsmål og deres svar, og nederst det spørgsmål,
+// man er på, med sine ledetråde og feltet til svaret lige under. Spørgsmålet
+// står ved feltet og ikke i toppen, så det ikke blandes med tidligere
+// spørgsmål i tråden. "Gem svar og
 // fortsæt" gemmer teksten og går videre, som efter et lydsvar. Rettelser sker ét sted, i
 // "Dine svar". Teksten i feltet ligger som kladde under emnet
 // (lib/text-draft.ts), så den står der igen, når arket åbnes.
@@ -968,7 +1018,9 @@ function ToldSheet({
   question,
   prompts,
   answers,
+  editable,
   write,
+  onPick,
   onClose,
   onNext,
 }: {
@@ -981,8 +1033,12 @@ function ToldSheet({
   question: string;
   prompts: string[];
   answers: Answer[];
+  // Svarene kan slettes. Kopier kan man altid.
+  editable: boolean;
   // Åbnet for at skrive: markøren står i tekstfeltet med det samme.
   write: boolean;
+  // Vælger et tidligere spørgsmål som det, man svarer på. null er emnets eget.
+  onPick: (followUp: TopicFollowUp | null) => void;
   onClose: () => void;
   // Videre til næste emne, som når et lydsvar er gemt.
   // saved: der blev gemt ny tekst lige før.
@@ -996,15 +1052,50 @@ function ToldSheet({
   const [open, setOpen] = useState<string | null>(null);
   // Svarene samlet under det spørgsmål, de svarer på, i den rækkefølge
   // spørgsmålene først blev besvaret. Uden spørgsmål er det emnets eget.
-  const groups: { question: string; answers: Answer[] }[] = [];
+  // pick er det, "Fortæl mere" vælger: null for emnets eget spørgsmål,
+  // spørgsmålet selv for et opfølgende, og undefined, når en ældre api ikke
+  // har sendt det med.
+  const groups: { question: string; pick: TopicFollowUp | null | undefined; answers: Answer[] }[] = [];
   for (const answer of answers) {
     const asked = answer.question ?? topicQuestion(topic, t);
     const group = groups.find((item) => item.question === asked);
     if (group) group.answers.push(answer);
-    else groups.push({ question: asked, answers: [answer] });
+    else
+      groups.push({
+        question: asked,
+        pick: answer.question === null ? null : (answer.followUp ?? undefined),
+        answers: [answer],
+      });
   }
   const drag = useDragToClose(() => ref.current?.close());
   const saveText = useSaveTextAnswer(id);
+  // Kopier og slet står ved svaret, når musen er over det, som i "Dine svar".
+  // Uden mus rettes og slettes der i "Dine svar".
+  const touch = useMedia('(hover: none)');
+  const queryClient = useQueryClient();
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Answer | null>(null);
+  const remove = useUpdateAnswer(id);
+
+  function copy(answer: Answer) {
+    void navigator.clipboard.writeText((answer.text ?? '').trim()).then(() => {
+      setCopiedId(answer.id);
+      window.setTimeout(() => setCopiedId((current) => (current === answer.id ? null : current)), 1600);
+    });
+  }
+  // Et tomt svar er et slettet svar (UpdateAnswerSchema). Emnets status kan
+  // ændre sig, så historien hentes også igen.
+  function confirmDelete(answer: Answer) {
+    remove.mutate(
+      { answerId: answer.id, input: { text: '' } },
+      {
+        onSuccess: () => {
+          setDeleting(null);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.books.story(id, locale) });
+        },
+      },
+    );
+  }
   const [text, setText] = useState(() => loadTextDraft(draftKey));
   useEffect(() => {
     ref.current?.showModal();
@@ -1045,12 +1136,9 @@ function ToldSheet({
           <SheetHandle />
         </div>
         <div className="flex items-start gap-3 border-b border-base-300 px-6 pt-6 pb-4 lg:px-8">
-          <div className="min-w-0 flex-1">
-            <p className="sv-eyebrow">{topic.title}</p>
-            <h2 id="told-title" className="mt-1 text-[22px] font-bold leading-tight">
-              {question}
-            </h2>
-          </div>
+          <h2 id="told-title" className="min-w-0 flex-1 pt-1.5 text-[22px] font-bold leading-tight">
+            {topic.title}
+          </h2>
           <button
             type="button"
             onClick={() => ref.current?.close()}
@@ -1060,55 +1148,57 @@ function ToldSheet({
             <XIcon className="size-5" />
           </button>
         </div>
-        {(prompts.length > 0 || answers.length > 0) && (
+        {answers.length > 0 && (
           <div
             ref={list}
             className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 text-[17px] leading-relaxed lg:px-8"
           >
-            {prompts.length > 0 && (
-              <section aria-labelledby="told-prompts">
-                <h3 id="told-prompts" className="sv-eyebrow mb-2">
-                  {t('interview.promptsTitle')}
-                </h3>
-                <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-primary">
-                  {prompts.map((prompt) => (
-                    <li key={prompt}>{prompt}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {answers.length > 0 && (
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="sv-eyebrow">
-                  {t('interview.toldTitle')} · {answers.length}
-                </h3>
-                <Link
-                  to={`/books/${id}/answers/${topic.key}`}
-                  className="-mr-1 inline-flex items-center gap-1.5 rounded px-1 text-[15px] font-medium sv-muted hover:text-base-content"
-                >
-                  <PencilIcon className="size-4" />
-                  {t('interview.toldEdit')}
-                </Link>
-              </div>
-            )}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="sv-eyebrow">
+                {t('interview.toldTitle')} · {answers.length}
+              </h3>
+              <Link
+                to={`/books/${id}/answers/${topic.key}`}
+                className="-mr-1 inline-flex items-center gap-1.5 rounded px-1 text-[15px] font-medium sv-muted hover:text-base-content"
+              >
+                <PencilIcon className="size-4" />
+                {t('interview.toldEdit')}
+              </Link>
+            </div>
             {/* Samme tråd som i "Dine svar": spørgsmålet med sit mærke og
                 under det svarene med mikrofon (indtalt) eller blyant
                 (skrevet). Svarene står sammenfoldet til to linjer, så
                 spørgsmålene kan ses, uden at teksten fylder arket. Et tryk
                 folder ét ud ad gangen. */}
-            {answers.length > 0 && (
-              <div className="flex flex-col">
-                {groups.map((group, g) => (
-                  <div key={group.question} className={g > 0 ? 'mt-2 border-t border-base-300 pt-5' : ''}>
-                    <ThreadRow kind="question" line>
-                      <h4 className="pt-1 pb-3 font-bold leading-snug">{group.question}</h4>
-                    </ThreadRow>
-                    {group.answers.map((answer, a) => (
-                      <ThreadRow
-                        key={answer.id}
-                        kind={answer.kind === 'text' ? 'text' : 'voice'}
-                        line={a < group.answers.length - 1}
-                      >
+            <div className="flex flex-col">
+              {groups.map((group, g) => (
+                <div key={group.question} className={g > 0 ? 'mt-2 border-t border-base-300 pt-5' : ''}>
+                  <ThreadRow kind="question" line>
+                    <div className="flex items-start justify-between gap-3 pb-3">
+                      <h4 className="pt-1 font-bold leading-snug">{group.question}</h4>
+                      {/* Ikke ved det spørgsmål, der allerede står ved feltet. */}
+                      {group.pick !== undefined && (group.pick?.id ?? null) !== (followUpId ?? null) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onPick(group.pick ?? null);
+                            field.current?.focus();
+                          }}
+                          className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded px-1 text-[15px] font-medium whitespace-nowrap sv-muted hover:text-base-content"
+                        >
+                          <MicIcon className="size-4" />
+                          {t('interview.tellMore')}
+                        </button>
+                      )}
+                    </div>
+                  </ThreadRow>
+                  {group.answers.map((answer, a) => (
+                    <ThreadRow
+                      key={answer.id}
+                      kind={answer.kind === 'text' ? 'text' : 'voice'}
+                      line={a < group.answers.length - 1}
+                    >
+                      <div className="group relative">
                         <button
                           type="button"
                           onClick={() => setOpen(open === answer.id ? null : answer.id)}
@@ -1116,7 +1206,15 @@ function ToldSheet({
                           className="-mx-2 flex w-[calc(100%+1rem)] flex-col gap-1 rounded-lg px-2 pt-1.5 pb-3 text-left transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary"
                         >
                           <span className="flex items-center justify-between gap-3 text-[13px] sv-muted">
-                            {answerSource(answer, t, locale)}
+                            <span>
+                              {answerSource(answer, t, locale)}
+                              {copiedId === answer.id && (
+                                <span role="status" className="font-medium text-base-content">
+                                  {' · '}
+                                  {t('answers.copied')}
+                                </span>
+                              )}
+                            </span>
                             <ChevronDownIcon
                               className={`size-4 shrink-0 transition-transform ${open === answer.id ? 'rotate-180' : ''}`}
                             />
@@ -1134,12 +1232,37 @@ function ToldSheet({
                             </span>
                           )}
                         </button>
-                      </ThreadRow>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            )}
+                        {/* Uden for foldeknappen, så et tryk ikke folder svaret ud. */}
+                        {!touch && answer.text && (
+                          <div className="absolute top-0 right-6 flex items-center">
+                            <button
+                              type="button"
+                              onClick={() => copy(answer)}
+                              aria-label={t('answers.copy', { n: answers.indexOf(answer) + 1 })}
+                              data-tip={t(copiedId === answer.id ? 'answers.copied' : 'answers.copyShort')}
+                              className={`tooltip ${HOVER_ACTION} ${copiedId === answer.id ? 'opacity-100' : ''}`}
+                            >
+                              {copiedId === answer.id ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
+                            </button>
+                            {editable && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleting(answer)}
+                                aria-label={t('answers.delete', { n: answers.indexOf(answer) + 1 })}
+                                data-tip={t('answers.deleteShort')}
+                                className={`tooltip ${HOVER_ACTION} hover:text-error`}
+                              >
+                                <TrashIcon className="size-4" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </ThreadRow>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         )}
         <form
@@ -1149,6 +1272,25 @@ function ToldSheet({
           }}
           className="flex flex-col gap-2 border-t border-base-300 bg-base-200 px-6 py-4 lg:px-8"
         >
+          {/* Det spørgsmål, feltet svarer på, med samme mærke som i tråden, så
+              det læses som trådens næste trin. Ledetrådene står småt under
+              det; på en kort telefon udgår de, så feltet har plads over
+              tastaturet. */}
+          <ThreadRow kind="question">
+            <p id="told-question" className="pt-1 text-[17px] font-bold leading-snug">
+              {question}
+            </p>
+            {prompts.length > 0 && (
+              <ul
+                aria-label={t('interview.promptsTitle')}
+                className="mt-1.5 flex list-disc flex-col gap-0.5 pl-5 text-[15px] leading-snug sv-muted marker:text-primary max-sm:[@media(max-height:700px)]:hidden"
+              >
+                {prompts.map((prompt) => (
+                  <li key={prompt}>{prompt}</li>
+                ))}
+              </ul>
+            )}
+          </ThreadRow>
           {saveText.isError && (
             <div role="alert" className="alert alert-error alert-soft text-[15px]">
               {t('interview.saveError')}
@@ -1165,6 +1307,7 @@ function ToldSheet({
             <textarea
               ref={field}
               id="told-add"
+              aria-describedby="told-question"
               value={text}
               onChange={(event) => {
                 setText(event.target.value);
@@ -1187,9 +1330,26 @@ function ToldSheet({
       <form method="dialog" className="modal-backdrop">
         <button type="submit">{t('interview.toldClose')}</button>
       </form>
+      {deleting && (
+        <DeleteAnswerDialog
+          text={(deleting.text ?? '').trim()}
+          pending={remove.isPending}
+          failed={remove.isError}
+          onConfirm={() => confirmDelete(deleting)}
+          onClose={() => {
+            setDeleting(null);
+            remove.reset();
+          }}
+        />
+      )}
     </dialog>
   );
 }
+
+// Kopier og slet ved et svar: usynlige, til musen er over svaret eller
+// knappen har fokus.
+const HOVER_ACTION =
+  'btn btn-ghost btn-xs btn-circle opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100';
 
 // Emnets spørgsmål i et ark fra bunden ("Et andet spørgsmål"): man ser dem
 // alle og vælger det, man har lyst til at svare på, i stedet for at bladre i
@@ -1420,10 +1580,4 @@ function SavingAnswer() {
       {slow && <p className="text-[15px] leading-normal sv-muted">{t('interview.savingSlow')}</p>}
     </div>
   );
-}
-
-function formatTime(total: number) {
-  const minutes = Math.floor(total / 60);
-  const seconds = String(total % 60).padStart(2, '0');
-  return `${minutes}:${seconds}`;
 }

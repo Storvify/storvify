@@ -261,7 +261,12 @@ allerede en prøve, sletter transskriptionen lyden lige efter. Ellers sletter
 
 **Opfølgende spørgsmål (bygget, første del af #14).** Når et svar under et
 emne har fået tekst (efter transskriptionen, eller når et skrevet svar
-gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
+gemmes), lægges et job på køen `follow-ups`. Det samme sker, når et svar
+rettes eller slettes i "Dine svar" eller i interviewets ark, så spørgsmålene
+ikke spørger til noget, der ikke står der mere. Dét job har et fast id pr.
+emne og 15 sekunders forsinkelse (`followUpEditJob`), så flere rettelser i
+træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
+(`replaced`), og interviewet viser emnets eget spørgsmål igen. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
 - Haiku (`follow-up-questions` v3, mellem indsats) får emnets svar for sig,
@@ -295,6 +300,14 @@ gemmes), lægges et job på køen `follow-ups`. Trinnet er `followUpQuestions` i
   spørgsmål blev fanget, og de ti gode beholdt, men afstanden på `assumes`
   er lille (0,76 mod 0,84). Grænserne er målt med v1 og er ikke målt igen
   med v2's flere spørgsmål.
+- Uddybende spørgsmål kræver, at der er fortalt mindst 60 ord i emnet, talt
+  over alle emnets svar (`DEEPER_MIN_WORDS` og `enoughToDeepen` i
+  `packages/shared/src/follow-ups.ts`). Et kort svar giver smalle spørgsmål
+  om små detaljer. Under grænsen smides Haikus uddybende spørgsmål væk før
+  Jevs tjek, og kun dem i en ny retning kan vises; de fravalgte gemmes ikke,
+  så admin ser dem ikke. Haiku skriver dem stadig, for prompten er ikke
+  ændret. Grænsen er et første bud (ca. et halvt minuts tale) og er ikke målt
+  på rigtige interviews (22. nov. 2026).
 - De gemmes i `topic_follow_ups`. Nye spørgsmål afløser de åbne (`replaced`);
   besvarede bliver stående, fordi svaret peger på dem
   (`interview_messages.follow_up_id`). Kommer intet igennem Jev, bliver de

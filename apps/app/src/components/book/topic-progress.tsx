@@ -31,8 +31,10 @@ export function topicProgress(minutes: number, written: boolean, goal: number) {
 // Tre små streger for emnets tre spørgsmål (TOPIC_QUESTIONS i shared):
 // hovedspørgsmålet og to opfølgende. En streg fyldes for hvert besvaret
 // spørgsmål. Med n får de en tekst til skærmlæsere og et tip ved hover; uden
-// n er de pynt ved siden af en tekst, der siger det samme.
-export function TopicBar({ n, answered }: { n?: number; answered: number }) {
+// n er de pynt ved siden af en tekst, der siger det samme. current er det
+// spørgsmål, man er på i interviewet (1-3): er det ikke besvaret endnu, er
+// dets streg halvt tonet, så "i gang" ikke ligner "besvaret".
+export function TopicBar({ n, answered, current }: { n?: number; answered: number; current?: number }) {
   const { t } = useI18n();
   const done = Math.min(answered, TOPIC_QUESTIONS);
   const left = TOPIC_QUESTIONS - done;
@@ -48,7 +50,10 @@ export function TopicBar({ n, answered }: { n?: number; answered: number }) {
       className={`flex shrink-0 items-center gap-1 ${n === undefined ? '' : 'tooltip before:text-sm before:font-medium'}`}
     >
       {Array.from({ length: TOPIC_QUESTIONS }, (_, i) => (
-        <span key={i} className={`h-1.5 w-4 rounded-full ${i < done ? 'bg-primary' : 'bg-base-content/15'}`} />
+        <span
+          key={i}
+          className={`h-1.5 w-4 rounded-full ${i < done ? 'bg-primary' : i + 1 === current ? 'bg-primary/40' : 'bg-base-content/15'}`}
+        />
       ))}
     </span>
   );

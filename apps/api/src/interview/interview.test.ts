@@ -181,6 +181,35 @@ it('et rettet svar vises som opdateret, et urørt svar gør ikke', async () => {
   ]);
 });
 
+// Opfølgende spørgsmål bygger på svarene. Rettes eller slettes et svar, skal
+// de laves om, ellers spørger de til noget, der ikke står der mere.
+it('en rettelse og en sletning af et svar lægger nye spørgsmål til emnet i kø', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const jobs: unknown[] = [];
+  const queue = {
+    add: async (_name: string, data: unknown) => {
+      jobs.push(data);
+    },
+  } as unknown as Queue;
+  const service = new InterviewService(db, books, {} as Queue, queue);
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const answer = await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Vi boede i Ribe.' });
+  jobs.length = 0;
+
+  await service.updateAnswer(OWNER_ID, bookId, answer.id, { text: 'Vi boede uden for Ribe.' });
+  await service.updateAnswer(OWNER_ID, bookId, answer.id, { text: '' });
+
+  expect(jobs).toEqual([
+    { bookId, topicKey },
+    { bookId, topicKey },
+  ]);
+});
+
 it('et opfølgende spørgsmål fra et andet emne afvises', async () => {
   const service = new InterviewService(
     db,

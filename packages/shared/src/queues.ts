@@ -68,6 +68,16 @@ export const FOLLOW_UP_JOB = {
   removeOnFail: true,
 } as const;
 
+/**
+ * Jobbet, når et svar rettes eller slettes: spørgsmålene bygger på svarene og
+ * skal laves om. Her er der et fast job-id pr. emne og en forsinkelse, så
+ * flere rettelser i træk giver ét job og ét sæt AI-kald, ikke ét pr. svar.
+ * BullMQ springer et job over, når et med samme id allerede venter.
+ */
+export function followUpEditJob(bookId: string, topicKey: string) {
+  return { ...FOLLOW_UP_JOB, jobId: `edit-${bookId}-${topicKey}`, delay: 15_000 };
+}
+
 export const DraftOutlineJobSchema = z.object({
   bookId: z.uuid(),
 });

@@ -3,7 +3,6 @@ import type { TopicFollowUp } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
-import { clock } from '../../lib/duration';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 import { MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
 import { RecordingCard } from '../recording/recording-card';
@@ -247,7 +246,7 @@ export function TellMoreComposer({
       {(recording === 'recording' || recording === 'paused') && (
         <RecordingCard
           analyser={recorder.analyser}
-          time={clock(recorder.seconds)}
+          seconds={recorder.seconds}
           paused={recording === 'paused'}
           onPause={recorder.pause}
           onResume={recorder.resume}

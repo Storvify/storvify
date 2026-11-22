@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countWords } from './writing';
 
 /**
  * Opfølgende spørgsmål i interviewet (docs/STORY_FLOW.md, "Interviewet"): når
@@ -9,6 +10,20 @@ import { z } from 'zod';
 /** deeper: går et lag dybere i noget, der er fortalt. new_angle: et nyt spor i samme emne. */
 export const FollowUpKindSchema = z.enum(['deeper', 'new_angle']);
 export type FollowUpKind = z.infer<typeof FollowUpKindSchema>;
+
+/**
+ * Så mange ord skal der være fortalt i et emne, før der stilles uddybende
+ * spørgsmål. Et kort svar giver smalle spørgsmål om små detaljer; indtil da
+ * stilles kun spørgsmål i en ny retning, som ikke kræver, at der er sagt
+ * meget. Et første bud (ca. et halvt minuts tale), ikke målt på rigtige
+ * interviews (22. nov. 2026).
+ */
+export const DEEPER_MIN_WORDS = 60;
+
+/** Er der fortalt nok i emnet til at uddybe? `answers` er emnets svar som tekst. */
+export function enoughToDeepen(answers: readonly string[]): boolean {
+  return answers.reduce((sum, text) => sum + countWords(text), 0) >= DEEPER_MIN_WORDS;
+}
 
 /**
  * open: kan vises. answered: et svar peger på det. replaced: nye spørgsmål
@@ -192,6 +207,26 @@ export const TOPIC_QUESTIONS = 3;
 export function answeredQuestions(answers: { text: string | null; question: string | null }[]): number {
   const asked = new Set(answers.filter((answer) => answer.text !== '').map((answer) => answer.question ?? ''));
   return Math.min(TOPIC_QUESTIONS, asked.size);
+}
+
+/**
+ * Emnets åbne opfølgende spørgsmål i den rækkefølge, de stilles: skiftevis
+ * uddybning og nyt spor, så emnet får både dybde og bredde. Køen begynder med
+ * en uddybning; er en uddybning allerede besvaret i emnet, men intet nyt spor,
+ * begynder den med et nyt spor. Mangler den ene slags, bruges den anden.
+ * `answered` er slagsen for de opfølgende spørgsmål, der er svaret på.
+ */
+export function followUpQueue<T extends { kind: FollowUpKind }>(
+  open: readonly T[],
+  answered: readonly FollowUpKind[],
+): T[] {
+  const first: FollowUpKind =
+    answered.includes('deeper') && !answered.includes('new_angle') ? 'new_angle' : 'deeper';
+  const lead = open.filter((question) => question.kind === first);
+  const rest = open.filter((question) => question.kind !== first);
+  return Array.from({ length: Math.max(lead.length, rest.length) }).flatMap((_, i) =>
+    [lead[i], rest[i]].filter((question) => question !== undefined),
+  );
 }
 
 /**

@@ -54,6 +54,33 @@ export function useRecorder() {
     };
   }, [state]);
 
+  // Man taler i minutter uden at røre telefonen, og slukker skærmen, stopper
+  // mikrofonen på iPhone. Skærmen holdes derfor tændt, mens der optages (#96).
+  // Låsen slippes af browseren, når siden går i baggrunden, så den tages igen,
+  // når man kommer tilbage. Uden Wake Lock (ældre browsere) sker der ingenting.
+  useEffect(() => {
+    if (state !== 'recording' || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let active = true;
+    const acquire = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then(
+        (sentinel) => {
+          if (active) lock = sentinel;
+          else void sentinel.release();
+        },
+        () => undefined,
+      );
+    };
+    acquire();
+    document.addEventListener('visibilitychange', acquire);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', acquire);
+      void lock?.release();
+    };
+  }, [state]);
+
   // Lukkes skærmen midt i en optagelse, slippes mikrofonen.
   useEffect(() => () => stopRecorder(recorder.current), []);
 
