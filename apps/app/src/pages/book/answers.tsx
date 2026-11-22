@@ -8,22 +8,23 @@ import {
 } from '@storvify/api-client';
 import {
   answeredQuestions,
-  BOOK_ENOUGH_SHARE,
-  bookFill,
   countWords,
-  enoughForBook,
   topicEnoughMinutes,
+  TOPIC_QUESTIONS,
   topicMinutes,
   type Book, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FADE_ABOVE, FLOW_BUTTON, FlowBackBar, FlowFooter, STORY_WIDTH } from '../../components/book/flow';
 import {
   CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   CopyIcon,
+  ShuffleIcon,
   HelpIcon,
   InfoIcon,
   LockIcon,
@@ -32,10 +33,15 @@ import {
   PencilIcon,
   PlusIcon,
   TrashIcon,
+  XIcon,
 } from '../../components/icons';
 import { AnswerMenu, DeleteAnswerDialog, useLongPress } from '../../components/book/answer-actions';
-import { useMedia } from '../../components/ui/drag-to-close';
+import { SheetHandle, useDragToClose, useMedia } from '../../components/ui/drag-to-close';
 import { StartFactsButton } from '../../components/book/start-facts-button';
+import { ThreadRow } from '../../components/book/thread-row';
+import { AnswersGuide, answersGuideSeen } from '../../components/book/answers-guide';
+import { BookProgress, BookStats } from '../../components/book/book-progress';
+import { HelpSheet } from '../../components/book/help-sheet';
 import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../components/book/tell-more';
 import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
@@ -43,6 +49,7 @@ import { loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource, answerWhen } from '../../lib/answer-source';
 import { topicQuestion } from '../../lib/question';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
+import { bookTotals, hasContent } from '../../lib/book-progress';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
 
 type Topic = BookAnswers['topics'][number];
@@ -58,6 +65,14 @@ export function Answers() {
   const { data: book, isPending, error } = useBook(id);
   const answers = useBookAnswers(id, locale);
   const story = useBookStory(id, locale);
+  // Arket med bogens kort, som procenten ved titlen åbner på mobil.
+  const [bookOpen, setBookOpen] = useState(false);
+  // Guiden til siden åbner af sig selv første gang, så længe svarene kan rettes.
+  const [guide, setGuide] = useState(false);
+  const editableNow = answers.data?.editable;
+  useEffect(() => {
+    if (editableNow && !answersGuideSeen()) setGuide(true);
+  }, [editableNow]);
 
   if (isPending || answers.isPending || story.isPending) return null;
   if (error || answers.error || story.error) return <Navigate to="/" replace />;
@@ -65,25 +80,13 @@ export function Answers() {
   if (book.flow.includes('memories')) return <Navigate to={`/books/${id}/memories`} replace />;
 
   const { topics, editable } = answers.data;
-  // Et emne er fortalt, når der står noget i det, som i api'en (answerRows).
-  // Tidslinjen er kun bordeaux der og på stregen mellem to fortalte emner.
-  const filled = topics.map((topic) => topic.answers.some(hasContent));
-  const told = filled.filter(Boolean).length;
+  // Bogens tal (lib/book-progress.ts), de samme som i "Overblik". Tidslinjen
+  // er kun bordeaux ved fortalte emner og på stregen mellem to af dem, og
+  // bjælken viser, hvor fuld bogen er, med et mærke ved "nok til en bog".
+  const { filled, told, percent, enough, questions, questionsTotal, words, minutes } = bookTotals(book, topics);
   const allTold = topics.length > 0 && told === topics.length;
-  // Bjælken viser, hvor fuld bogen er, med et mærke ved "nok til en bog". Samme
-  // regel som api'en, før bogen kan samles (enoughForBook).
-  const perTopic = topics.map((topic) => topicMinutes(topic.answers));
-  const percent = Math.round(bookFill(book.templateId, perTopic, book.extraPages) * 100);
-  const enough = enoughForBook(
-    book.templateId,
-    perTopic.map((m, i) => ({ told: filled[i]!, minutes: m })),
-    book.extraPages,
-  );
   const gatherTip = t(enough ? 'answers.gatherNote' : allTold ? 'answers.gatherMore' : 'answers.gatherLocked');
   const next = topics.find((_, i) => !filled[i]);
-  const all = topics.flatMap((topic) => topic.answers);
-  const words = all.reduce((sum, answer) => sum + countWords(answer.text ?? ''), 0);
-  const minutes = Math.round(all.reduce((sum, answer) => sum + (answer.durationMs ?? 0), 0) / 60_000);
   const ready = book.progress.stage === 'ready';
 
   return (
@@ -92,15 +95,47 @@ export function Answers() {
         to={ready ? `${bookPath(book)}/read` : bookOverviewPath(book)}
         label={t(ready ? 'book.toBook' : 'book.toOverview')}
         width={STORY_WIDTH}
+        // Titlen står i headeren og ?-knappen til højre. Ved titlen står, hvor
+        // mange procent af en fuld bog der er fortalt; et tryk åbner bogens
+        // kort i et ark. Fra lg står kortet på siden, så procenten skjules.
+        title={
+          <span className="inline-flex items-center gap-2 align-middle">
+            {t('answers.title')}
+            <button
+              type="button"
+              onClick={() => setBookOpen(true)}
+              aria-haspopup="dialog"
+              aria-label={`${t('answers.book')}: ${t('answers.fill', { percent })}`}
+              className="rounded-full bg-primary px-2.5 py-1 text-[13px] leading-none font-bold text-primary-content tabular-nums lg:hidden"
+            >
+              {t('progress.percent', { percent })}
+            </button>
+          </span>
+        }
+        action={
+          editable && (
+            <button
+              type="button"
+              onClick={() => setGuide(true)}
+              aria-label={t('answersGuide.open')}
+              title={t('answersGuide.open')}
+              className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted max-sm:size-10 sm:btn-sm"
+            >
+              <HelpIcon className="size-5" />
+            </button>
+          )
+        }
       />
       <main className={`sv-step-in mx-auto w-full flex-1 ${STORY_WIDTH} px-4 pt-6 pb-14 sm:px-8 lg:px-12 lg:pt-10`}>
-        <p className="sv-eyebrow">{book.title}</p>
-        <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{t('answers.title')}</h1>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed sv-muted lg:text-lg">
-          {t(editable ? 'answers.lead' : 'answers.leadLocked')}
-        </p>
+        {/* Forklaringen står i guiden (?-knappen), så længe svarene kan rettes.
+            Er de låst, står det her. */}
+        {!editable && (
+          <p className="mb-8 max-w-2xl text-[17px] leading-relaxed sv-muted lg:text-lg">
+            {t('answers.leadLocked')}
+          </p>
+        )}
 
-        <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
           {/* daisyUI-tidslinje med emnernes numre til venstre, ud for titlen.
               Stregen er mørk, så længe emnerne over den er fortalt. */}
           <ol className="timeline timeline-vertical timeline-compact">
@@ -124,57 +159,26 @@ export function Answers() {
             ))}
           </ol>
 
+          {/* "Din bog" står til højre fra lg og under emnerne på tablet: det
+              samme lyse kort som i "Overblik", med "Saml min bog" under
+              tallene. På mobil åbnes kortet fra procenten ved titlen, og det
+              står først under emnerne, når der er nok til en bog, så "Saml min
+              bog" kan ses. */}
           <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
-            <section className="rounded-3xl bg-primary p-7 text-primary-content">
-              {/* Tippet ved ikonet siger, hvad der skal til, før bogen kan samles.
-                  Ikonet står i kortets højre kant, så tippet har kortets bredde. */}
-              <div className="-my-1.5 flex items-center justify-between gap-3">
-                <h2 className="text-[13px] font-medium uppercase tracking-[0.12em] opacity-80">
-                  {t('answers.book')}
-                </h2>
-                {editable && (
-                  <button
-                    type="button"
-                    aria-label={gatherTip}
-                    data-tip={gatherTip}
-                    className="tooltip tooltip-left min-[1440px]:tooltip-top -mr-1.5 flex size-8 [--tt-bg:var(--color-base-200)] before:text-base-content items-center justify-center rounded-full opacity-80 before:w-64 before:max-w-none before:rounded-xl before:px-4 before:py-3 before:text-left before:text-sm before:leading-snug before:whitespace-normal hover:opacity-100 focus-visible:opacity-100"
-                  >
-                    <InfoIcon className="size-5" />
-                  </button>
-                )}
-              </div>
-              <BookFill bookId={book.id} percent={percent} />
-              <dl className="mt-5 grid grid-cols-3 gap-3">
-                <div>
-                  <dt className="text-sm opacity-80">{t('answers.statTopics')}</dt>
-                  <dd className="mt-0.5 text-[22px] font-bold">
-                    {t('answers.topicsValue', { done: told, total: topics.length })}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm opacity-80">{t('answers.statWords')}</dt>
-                  <dd className="mt-0.5 text-[22px] font-bold">{words.toLocaleString(locale)}</dd>
-                </div>
-                {minutes > 0 && (
-                  <div>
-                    <dt className="text-sm opacity-80">{t('answers.statTold')}</dt>
-                    <dd className="mt-0.5 text-[22px] font-bold">{t('answers.minutes', { count: minutes })}</dd>
-                  </div>
-                )}
-              </dl>
-              {editable && (
-                <>
-                  <div className="mt-6 flex flex-col [&_.alert]:mb-3">
-                    <StartFactsButton
-                      id={id}
-                      label="answers.gather"
-                      disabled={!enough}
-                      className="btn btn-lg w-full rounded-full border-0 bg-base-100 text-lg font-medium text-base-content hover:bg-base-200 disabled:bg-primary-content/20 disabled:text-primary-content/60"
-                    />
-                  </div>
-                </>
-              )}
-            </section>
+            <BookCard
+              id={id}
+              percent={percent}
+              told={told}
+              total={topics.length}
+              questions={questions}
+              questionsTotal={questionsTotal}
+              words={words}
+              minutes={minutes}
+              editable={editable}
+              enough={enough}
+              gatherTip={gatherTip}
+              className={enough ? '' : 'max-sm:hidden'}
+            />
 
             {/* Næste tomme emne, eller runde 2, når alle emner har et svar. */}
             {editable && (next || allTold) && (
@@ -202,81 +206,149 @@ export function Answers() {
           </aside>
         </div>
       </main>
+      {editable && <AnswersGuide open={guide} onClose={() => setGuide(false)} />}
+      <BookSheet open={bookOpen} onClose={() => setBookOpen(false)} title={t('answers.book')}>
+        <BookCard
+          id={id}
+          percent={percent}
+          told={told}
+          total={topics.length}
+          questions={questions}
+          questionsTotal={questionsTotal}
+          words={words}
+          minutes={minutes}
+          editable={editable}
+          enough={enough}
+          gatherTip={gatherTip}
+          tipAsText
+        />
+      </BookSheet>
     </div>
   );
 }
 
-// Den procent, bjælken sidst viste pr. bog i denne fane. Kommer man tilbage
-// efter at have fortalt mere, glider bjælken og tallet op derfra.
-const lastFill = new Map<string, number>();
-
-// Procenten og bjælken med mærket ved "nok til en bog". Som en download, der
-// kan bruges før den er færdig: resten gør bogen rigere. Tallet tælles op, og
-// bjælken følger det samme tal, så de bevæger sig sammen.
-function BookFill({ bookId, percent }: { bookId: string; percent: number }) {
+// "Din bog": det lyse kort med, hvor fuld bogen er (BookProgress, som i
+// "Overblik"), og "Saml min bog", der først kan trykkes, når der er nok. Tippet
+// om, hvad der skal til, står bag ikonet, eller som tekst (`tipAsText`), hvor
+// der ikke er en mus at holde over det.
+function BookCard({
+  id,
+  percent,
+  told,
+  total,
+  questions,
+  questionsTotal,
+  words,
+  minutes,
+  editable,
+  enough,
+  gatherTip,
+  tipAsText = false,
+  className = '',
+}: {
+  // Bogen i adressen (koden eller uuid'en), som knappen sender med.
+  id: string;
+  percent: number;
+  told: number;
+  total: number;
+  questions: number;
+  questionsTotal: number;
+  words: number;
+  minutes: number;
+  editable: boolean;
+  enough: boolean;
+  gatherTip: string;
+  tipAsText?: boolean;
+  className?: string;
+}) {
   const { t } = useI18n();
-  const shown = useCountUp(lastFill.get(bookId) ?? percent, percent);
-  useEffect(() => {
-    lastFill.set(bookId, percent);
-  }, [bookId, percent]);
   return (
-    <>
-      <p className="mt-2.5 text-2xl font-bold tabular-nums">{t('answers.fill', { percent: shown })}</p>
-      <div className="relative mt-3.5 pb-7">
-        <div
-          role="progressbar"
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={t('answers.fillLabel', { percent, mark: BOOK_ENOUGH_SHARE * 100 })}
-          className="h-2 w-full overflow-hidden rounded-full bg-primary-content/20"
-        >
-          <div className="h-full rounded-full bg-primary-content" style={{ width: `${shown}%` }} />
-        </div>
-        <span
-          aria-hidden
-          style={{ left: `${BOOK_ENOUGH_SHARE * 100}%` }}
-          className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
-        >
-          <span className="-mt-1 h-4 w-[3px] rounded-full bg-primary-content ring-2 ring-primary" />
-          <span className="mt-1 text-xs whitespace-nowrap opacity-80">{t('answers.mark')}</span>
-        </span>
+    <section className={`card border border-base-300 bg-base-200 p-5 ${className}`}>
+      {/* Ikonet står i kortets højre kant, så tippet har kortets bredde. */}
+      <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
+        <h2 className="sv-eyebrow">{t('answers.book')}</h2>
+        {editable && !tipAsText && (
+          <button
+            type="button"
+            aria-label={gatherTip}
+            data-tip={gatherTip}
+            className="tooltip tooltip-left min-[1440px]:tooltip-top -mr-1.5 flex size-8 items-center justify-center rounded-full sv-muted before:w-64 before:max-w-none before:rounded-xl before:px-4 before:py-3 before:text-left before:text-sm before:leading-snug before:whitespace-normal hover:text-base-content focus-visible:text-base-content"
+          >
+            <InfoIcon className="size-5" />
+          </button>
+        )}
       </div>
-    </>
+      <BookProgress percent={percent} />
+      <BookStats
+        told={told}
+        topics={total}
+        questions={questions}
+        questionsTotal={questionsTotal}
+        words={words}
+        minutes={minutes}
+      />
+      {editable && tipAsText && <p className="mt-4 text-[15px] leading-snug sv-muted">{gatherTip}</p>}
+      {editable && (
+        <div className="mt-5 flex flex-col [&_.alert]:mb-3">
+          <StartFactsButton
+            id={id}
+            label="answers.gather"
+            disabled={!enough}
+            className="btn btn-primary btn-lg w-full rounded-full text-lg font-medium"
+          />
+        </div>
+      )}
+    </section>
   );
 }
 
-// Et tal, der tælles op (eller ned) fra `from` til `to` med en blød
-// opbremsning. Ændres `to` undervejs, fortsætter det fra det viste tal. Uden
-// bevægelse (prefers-reduced-motion) står det bare på `to`.
-function useCountUp(from: number, to: number, duration = 1100): number {
-  const [value, setValue] = useState(from);
-  const current = useRef(from);
+// Et ark med bogens kort: bundark på mobil og dialog midt på skærmen fra sm.
+// Escape, klik udenfor, krydset og et træk i håndtaget lukker det.
+function BookSheet({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  const drag = useDragToClose(() => ref.current?.close());
   useEffect(() => {
-    const start = current.current;
-    if (start === to || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      current.current = to;
-      setValue(to);
-      return;
-    }
-    const began = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - began) / duration);
-      const next = Math.round(start + (to - start) * (1 - (1 - p) ** 3));
-      current.current = next;
-      setValue(next);
-      if (p < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [to, duration]);
-  return value;
-}
-
-// Et svar med indhold: tekst, eller et lydsvar, der stadig skrives ned.
-function hasContent(answer: Topic['answers'][number]): boolean {
-  return answer.text === null ? !answer.failed : answer.text.trim() !== '';
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className="modal modal-bottom sm:modal-middle" aria-label={title} onClose={onClose}>
+      <motion.div
+        {...drag.sheet}
+        className="modal-box relative flex max-h-[90dvh] flex-col overflow-y-auto bg-base-100 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-w-md"
+      >
+        {/* Træk ned i håndtaget for at lukke (mobil). */}
+        <div {...drag.handle} className="flex justify-center pb-3 pt-1 sm:hidden">
+          <SheetHandle />
+        </div>
+        <button
+          type="button"
+          onClick={() => ref.current?.close()}
+          aria-label={t('guide.close')}
+          className="btn btn-circle btn-ghost btn-sm absolute top-9 right-6 z-10 sm:top-6"
+        >
+          <XIcon className="size-5" />
+        </button>
+        {children}
+      </motion.div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="submit">{t('guide.close')}</button>
+      </form>
+    </dialog>
+  );
 }
 
 // Hele kortet er linket. Pillen til højre er kun et visuelt tegn på det.
@@ -329,10 +401,12 @@ function TopicRow({
   return (
     // Den tomme venstrekolonne fjernes, så numrene flugter med siden. Rækken
     // over nummeret har fast højde, så nummeret står ud for titlen, og stregen
-    // over det fylder afstanden helt op til forrige emne: ingen huller.
-    <li className="[--timeline-col-start:0] [--timeline-row-start:1.375rem]">
-      {!first && <hr className={`w-[3px] ${lineAbove ? 'bg-primary' : 'bg-base-300'}`} />}
-      <div className="timeline-middle">
+    // over det fylder afstanden helt op til forrige emne: ingen huller. På
+    // mobil er der ingen tidslinje: nummeret står i kortet, og emnerne står som
+    // en almindelig liste.
+    <li className="[--timeline-col-start:0] [--timeline-row-start:1.375rem] max-sm:block!">
+      {!first && <hr className={`w-[3px] max-sm:hidden ${lineAbove ? 'bg-primary' : 'bg-base-300'}`} />}
+      <div className="timeline-middle max-sm:hidden">
         <span
           aria-hidden
           className={
@@ -344,36 +418,66 @@ function TopicRow({
           {n}
         </span>
       </div>
-      <div className={`timeline-end w-full min-w-0 pl-2 sm:pl-3 ${last ? '' : 'mb-3'}`}>
+      <div className={`timeline-end w-full min-w-0 pl-2 sm:pl-3 max-sm:pl-0 ${last ? '' : 'mb-3'}`}>
         {told ? (
           <Link
             to={`${bookPath(book)}/answers/${topic.key}`}
-            className="flex flex-col gap-3 rounded-3xl border border-base-300 bg-base-200 px-5 py-5 hover:border-base-content/20 focus-visible:border-base-content/20 sm:flex-row sm:items-center sm:gap-6 lg:px-6"
+            className="relative flex flex-col gap-3 rounded-3xl border border-base-300 bg-base-200 px-5 py-5 hover:border-base-content/20 focus-visible:border-base-content/20 max-sm:rounded-2xl max-sm:px-4 max-sm:py-4 sm:flex-row sm:items-center sm:gap-6 lg:px-6"
           >
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
-                <h2 className="text-xl font-bold leading-snug">{topic.title}</h2>
+              {/* På mobil står nummeret foran titlen, og stregerne og ordene
+                  står altid på linjen under den, med pilen yderst til højre.
+                  Hele kortet er knappen, og pilen viser det. */}
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 max-sm:flex-col max-sm:items-start">
+                {/* På mobil står ringen foran titlen: hvor meget af emnet der
+                    er fortalt mod målet, med et flueben, når der er nok. */}
+                <div className="flex items-start gap-2.5">
+                  <span className="-mt-0.5 sm:hidden">
+                    <TopicRing
+                      n={n}
+                      minutes={topicMinutes(topic.answers)}
+                      goal={goal}
+                      written={topic.answers.every((answer) => answer.kind === 'text')}
+                    />
+                  </span>
+                  <h2 className="text-xl font-bold leading-snug max-sm:text-[17px]">{topic.title}</h2>
+                </div>
                 {/* Hvor mange af emnets tre spørgsmål der er besvaret, og hvor
                     meget der er fortalt. Et emne kan have både tale og tekst,
                     så der står ikke, hvordan det er fortalt. */}
-                <span className={`flex items-center gap-2.5 text-sm ${failed ? 'text-error' : 'sv-muted'}`}>
+                {/* På mobil viser ringen, hvor meget der er fortalt, så linjen
+                    med streger og ord står kun fra sm. En fejl vises dog altid. */}
+                <span
+                  className={`flex items-center gap-2.5 text-sm ${failed ? 'text-error' : 'sv-muted max-sm:hidden'}`}
+                >
                   <TopicBar n={n} answered={answeredQuestions(topic.answers)} />
                   {status}
                 </span>
               </div>
               {texts.length > 0 && (
-                <p className="mt-2 line-clamp-2 text-base leading-relaxed sv-muted">{texts.join(' ')}</p>
+                <p className="mt-2 line-clamp-2 text-base leading-relaxed sv-muted max-sm:text-[15px]">{texts.join(' ')}</p>
               )}
-              {/* Opfølgende spørgsmål ses først inde på emnet, så kortet siger, at de venter. */}
-              {editable && followUps && (
-                <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent/15 px-3.5 py-1.5 text-[15px] font-medium">
-                  <MessageIcon className="size-4 shrink-0 text-accent" />
-                  {t('answers.followUpsWaiting')}
-                </p>
-              )}
+              {/* Opfølgende spørgsmål ses først inde på emnet, så kortet siger, at
+                  de venter. På mobil står "Se og ret" nederst til højre på samme
+                  linje; på desktop står knappen ved ringen til højre. */}
+              <div
+                className={`flex flex-wrap items-center gap-2 max-sm:mt-3 ${editable && followUps ? 'mt-3' : 'sm:hidden'}`}
+              >
+                {editable && followUps && (
+                  <p className="inline-flex items-center gap-2 rounded-full bg-accent/15 px-3.5 py-1.5 text-[15px] font-medium max-sm:px-3 max-sm:py-1 max-sm:text-[13px]">
+                    <MessageIcon className="size-4 shrink-0 text-accent" />
+                    <span className="max-sm:hidden">{t('answers.followUpsWaiting')}</span>
+                    <span className="sm:hidden">{t('answers.followUpsShort')}</span>
+                  </p>
+                )}
+                <span className={`${CARD_PILL} btn-sm ml-auto sm:hidden`}>
+                  {t(editable ? 'answers.open' : 'answers.view')}
+                  <ChevronRightIcon className="size-4" />
+                </span>
+              </div>
             </div>
             {/* Ringen står ved knappen: hvor meget der mangler, og hvor man fortsætter. */}
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3 max-sm:hidden">
               <TopicRing
                 n={n}
                 minutes={topicMinutes(topic.answers)}
@@ -409,15 +513,21 @@ function EmptyTopic({
   const { t } = useI18n();
   // Samme form som de fortalte kort, men uden fyld: emnet venter bare på at
   // blive fortalt. Ringen er tom, og "Begynd" er den samme pille som "Se og ret".
+  // På mobil er emner, der ikke er begyndt, hvide kasser, så de skiller sig fra
+  // de fortalte kort, og "Ikke fortalt endnu" står under titlen. Pilen viser, at
+  // de kan trykkes.
   const card =
-    'flex flex-col gap-3 rounded-3xl border border-base-300 px-5 py-4 sm:flex-row sm:items-center sm:gap-6 lg:px-6';
+    'flex flex-col gap-3 rounded-3xl border border-base-300 px-5 py-4 max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:rounded-2xl max-sm:bg-base-100 max-sm:px-4 sm:flex-row sm:items-center sm:gap-6 lg:px-6';
   const body = (
     <>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1.5">
-        <h2 className="text-xl font-bold leading-snug">{topic.title}</h2>
+      {/* På mobil en tom ring foran titlen, som på de fortalte kort. */}
+      <span aria-hidden className="size-7 shrink-0 rounded-full border-[2.5px] border-base-300 sm:hidden" />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5">
+        <h2 className="text-xl font-bold leading-snug max-sm:text-[17px]">{topic.title}</h2>
         <span className="text-sm sv-muted">{t('answers.empty')}</span>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
+      {editable && <ChevronRightIcon className="size-5 shrink-0 sv-muted sm:hidden" />}
+      <div className="flex shrink-0 items-center gap-3 max-sm:hidden">
         <span aria-hidden className="size-7 shrink-0 rounded-full border-[2.5px] border-base-300" />
         {editable && (
           <span className={`${CARD_PILL} max-sm:flex-1`}>
@@ -529,7 +639,6 @@ function TopicEditor({
   // med, uden at rettelserne i de andre felter forsvinder.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draftOf = (answer: Topic['answers'][number]) => drafts[answer.id] ?? answer.text ?? '';
-  const words = topic.answers.reduce((sum, answer) => sum + countWords(draftOf(answer)), 0);
   // Et tømt felt gemmes også: så er afsnittet slettet.
   const changed = topic.answers.filter(
     (answer) => answer.text !== null && draftOf(answer).trim() !== answer.text,
@@ -544,10 +653,11 @@ function TopicEditor({
   // Mikrofonen i trådens felt starter optagelsen med det samme. Tallet tæller
   // trykkene, så optagelsen også starter, når kortet allerede står åbent.
   const [autoStart, setAutoStart] = useState(0);
-  // Spørgsmålet, man skriver mere til, og på mobil det spørgsmål, hvis valg
-  // (Fortæl mere eller Skriv) er foldet ud.
+  // Spørgsmålet, man skriver mere til.
   const [writingTo, setWritingTo] = useState<string | null>(null);
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  // Hvor mange gange "Et andet spørgsmål" er trykket: køen af nye spørgsmål
+  // drejes så mange pladser.
+  const [skip, setSkip] = useState(0);
   // En optagelse, der ikke blev gemt, ligger som kladde på enheden og hentes
   // ind i interviewet. Ligger der en til emnet, fortsætter man dér, så en ny
   // optagelse her ikke skriver over den.
@@ -585,6 +695,12 @@ function TopicEditor({
   // giver Rediger, Kopier og Slet. Teksten er så ikke et felt, før man
   // vælger Rediger, så et tryk for at rulle ikke åbner tastaturet.
   const touch = useMedia('(hover: none)');
+  // Fra tablet står kortet "Nye spørgsmål til dig" øverst, som en opgave. På
+  // mobil er siden ét forløb: fremskridt øverst og "Næste spørgsmål" efter
+  // teksten.
+  const wide = useMedia('(min-width: 768px)');
+  // Hjælpearket, som ?-knappen i toppen åbner.
+  const [help, setHelp] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<Topic['answers'][number] | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -625,7 +741,6 @@ function TopicEditor({
   // ikke står tomme felter midt i teksten.
   const written = topic.answers.filter((answer) => answer.text !== null && answer.text.trim() !== '');
   const failed = topic.answers.filter((answer) => answer.failed);
-  const transcribing = topic.answers.some((answer) => answer.text === null && !answer.failed);
   const list = `${bookPath(book)}/answers`;
 
   // Tråden samlet under spørgsmålene: emnets hovedspørgsmål og hvert
@@ -651,35 +766,105 @@ function TopicEditor({
   if (main) main.question = asked ? topicQuestion(asked, t) : null;
   else groups.push({ key: TOPIC_GROUP, followUp: null, question: asked ? topicQuestion(asked, t) : null, answers: [] });
   const tellingTo = about === null ? null : (about.question?.id ?? TOPIC_GROUP);
-  if (about?.question && !groups.some((group) => group.key === about.question!.id)) {
-    groups.unshift({ key: about.question.id, followUp: about.question, question: about.question.text, answers: [] });
-  }
-  function record(group: QuestionGroup) {
+
+  // Emnet har tre spørgsmål (TOPIC_QUESTIONS). De nye spørgsmål, der ikke er
+  // svaret på, står i kø efter teksten: skiftevis uddybende og ny retning, så
+  // man får lidt af hvert. Det første er "Næste spørgsmål".
+  const answeredCount = answeredQuestions(topic.answers);
+  const missing = Math.max(0, TOPIC_QUESTIONS - answeredCount);
+  const pool = (asked?.followUps ?? []).filter(
+    (question) => !shown.some((answer) => answer.followUp?.id === question.id),
+  );
+  const deeper = pool.filter((question) => question.kind === 'deeper');
+  const angles = pool.filter((question) => question.kind === 'new_angle');
+  const mixed = Array.from({ length: Math.max(deeper.length, angles.length) }).flatMap((_, i) =>
+    [deeper[i], angles[i]].filter((question) => question !== undefined),
+  );
+  const turn = mixed.length > 0 ? skip % mixed.length : 0;
+  const queue = [...mixed.slice(turn), ...mixed.slice(0, turn)];
+  const nextQuestion = queue[0];
+
+  // Et nyt spørgsmål besvares i interviewet, åbnet på netop det spørgsmål.
+  // Siden her er til at rette og tilføje til det, der allerede er fortalt.
+  const interviewAt = (question: TopicFollowUp) =>
+    `${bookPath(book)}/interview?topic=${topic.key}&question=${question.id}`;
+  function record(followUp: TopicFollowUp | null) {
     setWritingTo(null);
-    setOpenGroup(null);
     setAutoStart((count) => count + 1);
-    ask(group.followUp ? { question: group.followUp } : {});
+    ask(followUp ? { question: followUp } : {});
   }
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to={list} label={t('answers.toAnswers')} width={TOPIC_WIDTH} />
+      {/* Emnets titel står i headeren som en creme pille, som emnet i
+          interviewets top. På mobil skjules overlinjen også. */}
+      <FlowBackBar
+        to={list}
+        label={t('answers.toAnswers')}
+        width={TOPIC_WIDTH}
+        title={
+          <span className="inline-block max-w-full truncate rounded-full border border-base-300 bg-base-200 px-4 py-1.5 align-middle text-[15px] font-medium">
+            {topic.title}
+          </span>
+        }
+        action={
+          editable && (
+            <button
+              type="button"
+              onClick={() => setHelp(true)}
+              aria-label={t('topicGuide.title')}
+              title={t('topicGuide.title')}
+              className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted max-sm:size-10 sm:btn-sm"
+            >
+              <HelpIcon className="size-5" />
+            </button>
+          )
+        }
+      />
       <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10 ${TOPIC_WIDTH}`}>
-        <p className="sv-eyebrow">
-          {transcribing || written.length === 0 ? t('answers.eyebrowPlain') : t('answers.eyebrow', { words })}
-        </p>
-        <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{topic.title}</h1>
-
-        {/* Én kolonne i læsebredde: først opgaven (de nye spørgsmål), så teksten. */}
-        <div className="mt-6 flex flex-col gap-6">
-        {editable && (
-          <TellMoreCard followUps={asked?.followUps ?? []} about={about} disabled={telling} onAsk={ask} />
+        {/* Én kolonne i læsebredde. Fra tablet: først opgaven (de nye
+            spørgsmål), så teksten. På mobil: hvor langt emnet er, teksten, og
+            under den det næste spørgsmål. */}
+        <div className="flex flex-col gap-6">
+        {editable && wide && (
+          <TellMoreCard
+            followUps={asked?.followUps ?? []}
+            about={about}
+            disabled={telling}
+            // Et spørgsmål fra kortet åbner interviewet. Uden spørgsmål er
+            // kortet én knap, der fortæller mere om emnet her på siden.
+            onAsk={(next) => (next.question ? navigate(interviewAt(next.question)) : ask(next))}
+          />
         )}
+        {/* På mobil står emnets fremskridt og det næste spørgsmål øverst i én
+            boks, der er foldet sammen, så teksten stadig er det første, man
+            læser. Boksens knapper fører til interviewet. Uden flere spørgsmål
+            står kun fremskridtet. */}
+        {editable &&
+          !wide &&
+          (nextQuestion ? (
+            tellingTo === null &&
+            writingTo === null && (
+              <NextQuestion
+                question={nextQuestion}
+                answered={Math.min(answeredCount, TOPIC_QUESTIONS)}
+                extra={missing === 0}
+                canSwap={mixed.length > 1}
+                onSwap={() => setSkip((count) => count + 1)}
+                interview={interviewAt(nextQuestion)}
+              />
+            )
+          ) : (
+            <p className="flex items-center gap-2.5 text-[15px] font-medium sv-muted">
+              <TopicBar answered={answeredCount} />
+              {t('interview.waitingEyebrow', { done: Math.min(answeredCount, TOPIC_QUESTIONS), total: TOPIC_QUESTIONS })}
+            </p>
+          ))}
 
         <section className="flex flex-col gap-4 sm:rounded-3xl sm:border sm:border-base-300 sm:bg-base-200 sm:p-7">
-          <p className="text-[15px] font-bold">
-            {t(editable ? (touch ? 'answers.editLabelTouch' : 'answers.editLabel') : 'answers.readLabel')}
-          </p>
+          {/* Instruktionen står i ?-arket i toppen, så længe svarene kan rettes.
+              Er de låst, står det her. */}
+          {!editable && <p className="text-[15px] font-bold">{t('answers.readLabel')}</p>}
           {/* Én tekst som en tråd: hvert afsnit har sit mærke i margenen, der
               viser, om det er indtalt eller skrevet, og hvornår. */}
           <div data-answers className="flex flex-col rounded-xl border border-base-300 bg-base-100 px-4 py-3 sm:px-5">
@@ -696,16 +881,11 @@ function TopicEditor({
                   <QuestionRow
                     question={group.question}
                     line={writing || telling || group.answers.length > 0}
+                    // Med mus står valgene ved spørgsmålet, når musen er over det.
                     // Man vælger kun én ting ad gangen: ikke mens man skriver eller fortæller.
-                    actions={editable && !writing && tellingTo === null}
-                    touch={touch}
-                    open={openGroup === group.key}
-                    onToggle={() => setOpenGroup((current) => (current === group.key ? null : group.key))}
-                    onRecord={() => record(group)}
-                    onWrite={() => {
-                      setOpenGroup(null);
-                      setWritingTo(group.key);
-                    }}
+                    actions={editable && !touch && writingTo === null && tellingTo === null}
+                    onRecord={() => record(group.followUp)}
+                    onWrite={() => setWritingTo(group.key)}
                   />
                   {writing && (
                     <AddText
@@ -779,6 +959,18 @@ function TopicEditor({
                       </ThreadRow>
                     );
                   })}
+                  {/* Uden mus (telefon, tablet) står Fortæl mere og Skriv altid
+                      fremme under svarene, fordi der ikke er noget at holde
+                      musen over. */}
+                  {editable && touch && writingTo === null && tellingTo === null && (
+                    <div className="pt-1 pb-2 pl-11">
+                      <QuestionActions
+                        quiet={!wide}
+                        onRecord={() => record(group.followUp)}
+                        onWrite={() => setWritingTo(group.key)}
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -793,6 +985,7 @@ function TopicEditor({
           )}
 
         </section>
+
         </div>
 
         {/* Skubber bunden ned, så knapperne står i bunden af skærmen, også ved korte svar. */}
@@ -836,26 +1029,58 @@ function TopicEditor({
           </div>
         )}
 
-        {editable && !about && (
+        {/* "Gem ændringer" står kun, når der er rettet noget. Man går tilbage
+            med tilbage-knappen i toppen, så der er ingen "Annuller". */}
+        {editable && !about && (changed.length > 0 || update.isPending || update.isError) && (
           <FlowFooter error={update.isError && <FormError>{t('answers.saveError')}</FormError>}>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:gap-5">
-              <Link to={list} className="btn btn-ghost btn-lg text-lg font-medium">
-                {t('answers.cancel')}
-              </Link>
-              <button
-                type="button"
-                onClick={save}
-                disabled={changed.length === 0 || update.isPending}
-                className={SIDE_BY_SIDE_BUTTON}
-              >
-                {update.isPending && <span className="loading loading-spinner loading-sm" />}
-                {t('answers.save')}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={save}
+              disabled={changed.length === 0 || update.isPending}
+              className={SIDE_BY_SIDE_BUTTON}
+            >
+              {update.isPending && <span className="loading loading-spinner loading-sm" />}
+              {t('answers.save')}
+            </button>
           </FlowFooter>
         )}
       </main>
 
+      {editable && (
+        <HelpSheet
+          open={help}
+          onClose={() => setHelp(false)}
+          title={t('topicGuide.title')}
+          items={[
+            {
+              key: 'edit',
+              icon: <PencilIcon className="size-6" />,
+              title: t('topicGuide.edit'),
+              text: t(touch ? 'answers.editLabelTouch' : 'answers.editLabel'),
+            },
+            {
+              key: 'questions',
+              icon: (
+                <span className="flex size-8 items-center justify-center rounded-full bg-accent/15">
+                  <MessageIcon className="size-4 text-accent" />
+                </span>
+              ),
+              title: t('topicNext.title'),
+              text: t('topicNext.help'),
+            },
+            {
+              key: 'save',
+              icon: (
+                <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
+                  <CheckIcon className="size-4" />
+                </span>
+              ),
+              title: t('answers.save'),
+              text: t('topicGuide.save'),
+            },
+          ]}
+        />
+      )}
       {menuFor && (
         <AnswerMenu
           source={answerSource(menuFor, t, locale)}
@@ -1009,36 +1234,27 @@ type QuestionGroup = {
   answers: Topic['answers'];
 };
 
-// Spørgsmålet over sine afsnit. Herfra fortæller man mere til netop det
-// spørgsmål: Fortæl mere (stemmen, først) eller Skriv. Med mus står de to i
-// højre side, når musen er over spørgsmålet og dets afsnit. Uden mus trykker
-// man på spørgsmålet, så foldes de ud under det.
-function QuestionRow({
-  question,
-  line,
-  actions,
-  touch,
-  open,
-  onToggle,
+// Fortæl mere (stemmen, først) eller Skriv til ét spørgsmål. Knapperne står
+// altid vandret ved siden af hinanden og krymper ikke, så et langt spørgsmål
+// brydes i stedet. `quiet`: begge er diskrete, hvor "Næste spørgsmål" har den
+// tydelige mikrofon (mobil).
+function QuestionActions({
   onRecord,
   onWrite,
+  quiet = false,
 }: {
-  question: string | null;
-  line: boolean;
-  actions: boolean;
-  touch: boolean;
-  open: boolean;
-  onToggle: () => void;
   onRecord: () => void;
   onWrite: () => void;
+  quiet?: boolean;
 }) {
   const { t } = useI18n();
-  const text = question ?? t('answers.tellMore');
-  const buttons = (
-    // Knapperne står altid vandret ved siden af hinanden og krymper ikke, så et
-    // langt spørgsmål brydes i stedet.
+  return (
     <div className="flex shrink-0 flex-nowrap gap-2">
-      <button type="button" onClick={onRecord} className="btn btn-accent btn-sm whitespace-nowrap rounded-full px-4 font-medium">
+      <button
+        type="button"
+        onClick={onRecord}
+        className={`btn btn-sm whitespace-nowrap rounded-full px-4 font-medium ${quiet ? 'border-base-300 bg-base-100' : 'btn-accent'}`}
+      >
         <MicIcon className="size-4" />
         {t('answers.tellMore')}
       </button>
@@ -1052,32 +1268,128 @@ function QuestionRow({
       </button>
     </div>
   );
+}
+
+// Spørgsmålet over sine afsnit. Herfra fortæller man mere til netop det
+// spørgsmål. Med mus (`actions`) står Fortæl mere og Skriv i højre side, når
+// musen er over spørgsmålet og dets afsnit. Uden mus står de under afsnittene
+// (TopicEditor).
+function QuestionRow({
+  question,
+  line,
+  actions,
+  onRecord,
+  onWrite,
+}: {
+  question: string | null;
+  line: boolean;
+  actions: boolean;
+  onRecord: () => void;
+  onWrite: () => void;
+}) {
+  const { t } = useI18n();
   return (
     <ThreadRow kind="question" line={line}>
       <div className="flex items-start justify-between gap-4 pt-1 pb-3">
-        <div className="min-w-0 flex-1">
-          {actions && touch ? (
-            <button
-              type="button"
-              onClick={onToggle}
-              aria-expanded={open}
-              className="block text-left text-[17px] font-bold leading-snug"
-            >
-              {text}
-              <span className="sr-only"> {t('answers.addTo')}</span>
-            </button>
-          ) : (
-            <h3 className="text-[17px] font-bold leading-snug">{text}</h3>
-          )}
-        </div>
-        {actions && !touch && (
+        <h3 className="min-w-0 flex-1 text-[17px] font-bold leading-snug">{question ?? t('answers.tellMore')}</h3>
+        {actions && (
           <div className="shrink-0 opacity-0 transition-opacity group-hover/q:opacity-100 group-focus-within/q:opacity-100">
-            {buttons}
+            <QuestionActions onRecord={onRecord} onWrite={onWrite} />
           </div>
         )}
       </div>
-      {actions && touch && open && <div className="pb-3">{buttons}</div>}
     </ThreadRow>
+  );
+}
+
+// Emnets fremskridt og det næste spørgsmål i én boks øverst på mobil. Foldet
+// sammen viser den stregerne for emnets tre spørgsmål, hvor mange der er
+// besvaret, og det næste spørgsmål på én linje. Foldet ud står spørgsmålet med,
+// hvilken slags det er (uddybning eller et nyt spor), og de to måder at svare
+// på, stemmen først. Begge fører til interviewet på netop det spørgsmål, for
+// nye spørgsmål besvares dér. "Et andet spørgsmål" bytter til det næste i køen. Har
+// emnet allerede sine tre svar (`extra`), er spørgsmålet et tilbud om at
+// fortælle mere.
+function NextQuestion({
+  question,
+  answered,
+  extra,
+  canSwap,
+  onSwap,
+  interview,
+}: {
+  question: TopicFollowUp;
+  answered: number;
+  extra: boolean;
+  canSwap: boolean;
+  onSwap: () => void;
+  // Interviewet åbnet på netop det spørgsmål; "Skriv" lægger write=1 til.
+  interview: string;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <section
+      aria-labelledby="next-question-title"
+      className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls="next-question-body"
+        className="block w-full text-left"
+      >
+        <span className="flex items-center gap-2.5 text-[15px] font-medium">
+          <TopicBar answered={answered} />
+          {t('interview.waitingEyebrow', { done: answered, total: TOPIC_QUESTIONS })}
+          <ChevronDownIcon className={`ml-auto size-5 shrink-0 sv-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+        {!open && (
+          <span className="mt-1.5 block truncate text-[15px]">
+            <span className="sv-muted">{t('topicNext.label')} </span>
+            {question.text}
+          </span>
+        )}
+      </button>
+      <div id="next-question-body" className={open ? 'mt-4 border-t border-accent/30 pt-4' : 'hidden'}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="next-question-title" className="sv-eyebrow">
+          {t(extra ? 'topicNext.extra' : 'topicNext.title')}
+        </h2>
+        {canSwap && (
+          <button
+            type="button"
+            onClick={onSwap}
+            aria-label={t('interview.swap')}
+            title={t('interview.swap')}
+            className="btn btn-circle btn-ghost btn-sm -mr-2"
+          >
+            <ShuffleIcon className="size-4" />
+          </button>
+        )}
+      </div>
+      {/* Spørgsmålet toner ind, når man bytter, så man kan se, at det er et nyt. */}
+      <div key={question.id} className="sv-step-in mt-3">
+        <span
+          className={`badge badge-soft font-bold ${question.kind === 'deeper' ? 'badge-primary' : 'badge-accent'}`}
+        >
+          {t(`interview.followUp.${question.kind}`)}
+        </span>
+        <p className="mt-2 text-xl font-bold leading-snug">{question.text}</p>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to={interview} className="btn btn-accent rounded-full px-5 font-medium">
+          <MicIcon className="size-5" />
+          {t('topicNext.answer')}
+        </Link>
+        <Link to={`${interview}&write=1`} className="btn rounded-full border-base-300 bg-base-100 px-5 font-medium">
+          <PencilIcon className="size-4" />
+          {t('answers.write')}
+        </Link>
+      </div>
+      </div>
+    </section>
   );
 }
 
@@ -1159,42 +1471,5 @@ function AddText({
         </div>
       </form>
     </ThreadRow>
-  );
-}
-
-// Én række i tråden: margenen med afsnittets mærke (mikrofon for indtalt,
-// blyant for skrevet) og stregen ned til næste række, og indholdet til højre.
-// Uden `kind` står der kun stregen, fx ud for et opfølgende spørgsmål.
-function ThreadRow({
-  kind,
-  line = false,
-  children,
-}: {
-  kind?: 'voice' | 'text' | 'question';
-  line?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
-      <div aria-hidden className="flex flex-col items-center">
-        {kind === 'voice' && (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <MicIcon className="size-4" />
-          </span>
-        )}
-        {kind === 'question' && (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-base-content text-base-100">
-            <HelpIcon className="size-4" />
-          </span>
-        )}
-        {kind === 'text' && (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-base-300 sv-muted">
-            <PencilIcon className="size-4" />
-          </span>
-        )}
-        {line && <span className="w-px flex-1 bg-base-300" />}
-      </div>
-      <div className="min-w-0">{children}</div>
-    </div>
   );
 }

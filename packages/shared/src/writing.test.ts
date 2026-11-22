@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkChapter, usableRevisions } from './writing';
+import { checkChapter, stripNotes, usableRevisions } from './writing';
 
 const base = {
   targetWords: 20,
@@ -49,6 +49,20 @@ describe('kodetjek af et kapitel', () => {
         paragraphId: 'p1',
         detail: '[her mangler svar fra fortælleren: hvad kunne du se og høre?]',
       },
+    ]);
+  });
+
+  // En note, der overlever rettelserne, må ikke nå smagsprøven (#99).
+  it('fjerner noter, der står tilbage, og afsnit der kun var en note', () => {
+    expect(
+      stripNotes([
+        { id: 'p1', text: 'Der var engang en stor kage. [Her mangler svar fra Inge: hvor var du?]', factIds: ['F2'] },
+        { id: 'p2', text: '[Her mangler svar fra Inge: hvad skete der lige før?]', factIds: [] },
+        { id: 'p3', text: 'Min mor var der.', factIds: ['F1'] },
+      ]),
+    ).toEqual([
+      { id: 'p1', text: 'Der var engang en stor kage.', factIds: ['F2'] },
+      { id: 'p3', text: 'Min mor var der.', factIds: ['F1'] },
     ]);
   });
 });

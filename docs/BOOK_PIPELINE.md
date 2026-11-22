@@ -547,6 +547,8 @@ der håndhæver den: `code`, `facts` eller `judge`.
   noterne (#99): med meget korte svar skrev modellen "[Her mangler svar fra
   …]" i kapitlet. Kodetjekket fanger klammer (fundet `note`), og afsnittet
   skrives om. Er der for lidt materiale, skal kapitlet hellere blive kortere.
+  Står der stadig klammer efter sidste rettelse, fjerner `polishChapter` dem
+  (`stripNotes`), og et afsnit, der kun var en note, udgår.
 - **Rammer pr. bogtype (`BOOK_FRAMES`):** tragten for Ét kapitel af livet,
   en bue fra barndom til i dag for Livshistorie, henvendt til modtageren for
   Brev til fremtiden, og dispositionen alene for Fortæl frit.

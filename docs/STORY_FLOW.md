@@ -133,19 +133,45 @@ login / opret konto
   dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",
   de første linjer af teksten og "Se og ret". Storyflowet linker til den med
   "Se dine svar", når der er svar. Har alle emner et svar, viser boksen
-  "Fortæl mere" i højre kolonne et link til runde 2 (`?more=1`).
+  "Fortæl mere" i højre kolonne et link til runde 2 (`?more=1`). På mobil er
+  der ingen tidslinje: en ring foran titlen viser, hvor meget af emnet der er
+  fortalt, og under titlen står ordene til venstre og stregerne ude ved pilen, hele kortet er
+  knappen, og emner, der ikke er begyndt, er hvide kasser med "Ikke fortalt
+  endnu" under titlen. Emner, der ikke er begyndt, har en tom
+  ring. På mobil står procenten af en fuld bog ved titlen i toppen, og et tryk
+  åbner bogens kort i et ark; kortet står først under emnerne, når der er nok
+  til en bog. På tablet står kortet under emnerne. Bogens tal (procent af en
+  fuld bog, om der er nok, emner, spørgsmål, ord og minutter) beregnes ét
+  sted, `apps/app/src/lib/book-progress.ts`, og deles med kortet i "Overblik".
+  Begge sider viser det samme lyse kort (`components/book/book-progress.tsx`)
+  med procenten og mærket "Nok til en bog". Kun "Dine svar" viser detaljerne
+  under bjælken (emner, spørgsmål, ord og minutter, mindst 1 min, når der er
+  indtalt noget) og "Saml min bog", både i højre kolonne og i arket på mobil.
+  Første gang siden åbnes, mens svarene kan rettes, forklarer et ark (kort,
+  numre, streger, nye spørgsmål og bogens bjælke); ?-knappen i toppen åbner
+  det igen. På mobil står forklaringen kun i arket, ikke under titlen.
   `/books/:id/answers/:emne` (I7) viser emnets svar med ét felt pr. svar og
-  "Gem ændringer" (`PATCH /books/:id/interview/answers/:svarId`). Kortet
-  "Tilføj mere om emnet" står øverst som en opgave: under titlen og over
-  teksten, i én kolonne i læsebredde. Har emnet opfølgende spørgsmål, hedder
-  det "Nye spørgsmål til dig", har samme ikon som pillen "Nye spørgsmål venter på
-  dig" på emnets kort i listen, og viser spørgsmålene som rækker med "Svar",
-  to ved siden af hinanden fra tablet. Der vises to ad gangen, et uddybende
-  og et i en ny retning; "Andre spørgsmål" bladrer til de næste to og
-  begynder forfra efter de sidste. Spørgsmålet, der blev stillet til
-  emnet, står øverst i teksten. Uden spørgsmål er
-  det én knap, "Fortæl mere". Et tryk åbner optagelsen i sidens bund, hvor
-  "Annuller" og "Gem ændringer" ellers står: spørgsmålet, mikrofonen og "Skriv
+  "Gem ændringer" (`PATCH /books/:id/interview/answers/:svarId`), som kun står
+  i bunden, når noget er rettet. Fra tablet (`md`) står kortet "Tilføj mere om
+  emnet" øverst som en opgave: under titlen og over teksten, i én kolonne i
+  læsebredde. Har emnet opfølgende spørgsmål, hedder det "Nye spørgsmål til
+  dig" og viser to ad gangen, et uddybende og et i en ny retning; "Andre
+  spørgsmål" bladrer til de næste to. Et tryk på et spørgsmål åbner
+  interviewet på netop det spørgsmål. Uden spørgsmål er det én knap, "Fortæl
+  mere". Med mus står "Fortæl mere" og "Skriv" ved hvert spørgsmål i teksten,
+  når musen er over det; uden mus står de altid fremme under svarene. På mobil
+  står emnets fremskridt og det næste spørgsmål øverst i én boks, der er foldet
+  sammen: stregerne for emnets tre spørgsmål, "Spørgsmål 1 af 3 besvaret" og
+  det næste spørgsmål på én linje. Foldet ud viser den det første ubesvarede
+  opfølgende spørgsmål (skiftevis uddybende og ny retning) med sit mærke, "Svar
+  med stemmen", "Skriv" og en knap, der bytter til det næste i køen. Har
+  emnet sine tre svar, hedder det "Et spørgsmål mere, hvis du har lyst". Begge knapper
+  fører til interviewet på netop det spørgsmål (`?topic=…&question=<id>`, og
+  `&write=1` åbner skrive-arket), for nye spørgsmål besvares dér; siden her er
+  til at rette og tilføje til det, der allerede er fortalt.
+  Spørgsmålet, der blev stillet til emnet, står øverst i
+  teksten. Et tryk åbner optagelsen i sidens bund, hvor
+  "Gem ændringer" ellers står: spørgsmålet, mikrofonen og "Skriv
   i stedet" (`components/book/tell-more.tsx`). Man bliver på siden og sendes
   ikke tilbage til interviewet. Svaret gemmes med spørgsmålet (`followUpId`)
   og står derefter i teksten. Midt i en optagelse kan spørgsmålet ikke

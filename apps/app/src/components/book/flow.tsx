@@ -45,17 +45,53 @@ export function FlowPage({ book, children }: { book: Book; children: ReactNode }
  * ud, også langt nede på en lang side. width er sidens max-bredde, så linket
  * flugter med indholdet.
  */
-export function FlowBackBar({ to, label, width }: { to: string; label: string; width: string }) {
+// Sidens titel (`title`) står i midten af headeren og `action` (fx en
+// hjælpeknap) til højre, på alle skærme. På mobil er tilbage en rund knap med
+// en pil til venstre, samme sted som krydset i interviewets header og i samme
+// stil som hjælpeknappen; med `short` (fx "Bibliotek") står det korte navn ved
+// pilen i en afrundet knap. Fra sm er tilbage et tekstlink.
+export function FlowBackBar({
+  to,
+  label,
+  width,
+  short,
+  title,
+  action,
+}: {
+  to: string;
+  label: string;
+  width: string;
+  short?: string;
+  title?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className="sticky top-0 z-20 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
-      <div className={`mx-auto flex h-14 items-center px-4 sm:px-8 lg:px-12 ${width}`}>
+      <div
+        className={`mx-auto grid h-16 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 sm:h-14 sm:px-8 lg:px-12 ${width}`}
+      >
         <Link
           to={to}
-          className="link link-hover -ml-1 inline-flex min-h-11 items-center gap-1 text-[15px] sv-muted"
+          aria-label={label}
+          title={label}
+          className={`btn -ml-1 justify-self-start border-base-300 bg-base-100 sm:hidden ${
+            short ? 'gap-1 rounded-full pr-4 pl-2.5 text-[15px] font-medium' : 'btn-circle'
+          }`}
+        >
+          <ChevronLeftIcon className="size-5" />
+          {short}
+        </Link>
+        <Link
+          to={to}
+          className="link link-hover -ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 justify-self-start text-[15px] whitespace-nowrap sv-muted max-sm:hidden"
         >
           <ChevronLeftIcon className="size-4" />
           {label}
         </Link>
+        <div className="max-w-[calc(100vw-8.5rem)] min-w-0 text-center sm:max-w-[50vw]">
+          {title && <h1 className="truncate text-[17px] font-bold">{title}</h1>}
+        </div>
+        <div className="flex justify-end">{action}</div>
       </div>
     </div>
   );

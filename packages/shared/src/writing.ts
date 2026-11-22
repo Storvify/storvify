@@ -70,6 +70,23 @@ export function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
 
+// En note eller pladsholder til forfatteren i klammer, også uden slutklamme (#99).
+const NOTE = /\[[^\]]*\]?|\]/g;
+
+/**
+ * Sikkerhedsnet for noter til forfatteren (#99): fjerner klammer og det, der
+ * står i dem, og afsnit, der kun var en note. Bruges efter sidste rettelse,
+ * så en note aldrig når smagsprøven eller oplæsningen.
+ */
+export function stripNotes(paragraphs: Paragraph[]): Paragraph[] {
+  return paragraphs
+    .map((p) => ({
+      ...p,
+      text: p.text.replace(NOTE, '').replace(/ {2,}/g, ' ').replace(/ +([.,!?;:])/g, '$1').trim(),
+    }))
+    .filter((p) => p.text !== '');
+}
+
 // Ord med stort begyndelsesbogstav, der ikke er navne. "I" er 2. person flertal.
 const NOT_NAMES = new Set(['I']);
 
@@ -117,7 +134,7 @@ export function checkChapter(chapter: {
         issues.push({ kind: 'quote_not_found', paragraphId: p.id, detail: match[1]! });
       }
     }
-    const note = p.text.match(/\[[^\]]*\]?|\]/);
+    const note = p.text.match(NOTE);
     if (note) issues.push({ kind: 'note', paragraphId: p.id, detail: note[0] });
     const lower = p.text.toLowerCase();
     for (const phrase of chapter.banned) {

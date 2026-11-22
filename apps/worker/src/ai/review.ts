@@ -1,5 +1,6 @@
 import { getPrompt } from '@storvify/prompts';
 import {
+  stripNotes,
   usableRevisions,
   type ChapterIssue,
   type ChapterRequestAction,
@@ -319,6 +320,13 @@ export async function polishChapter(
     );
     issues = [...(await check(paragraphs, changed)), ...unchanged];
   }
+  // Sikkerhedsnet (#99): en note, der overlevede rettelserne, fjernes, så den
+  // ikke vises eller læses op. Fund på afsnit, der forsvandt, smides væk.
+  paragraphs = stripNotes(paragraphs);
+  const kept = new Set(paragraphs.map((p) => p.id));
+  issues = issues.filter(
+    (i) => i.kind !== 'note' && (i.paragraphId === null || kept.has(i.paragraphId)),
+  );
   return { paragraphs, issues };
 }
 

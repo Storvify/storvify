@@ -48,7 +48,7 @@ export function TopicBar({ n, answered }: { n?: number; answered: number }) {
       className={`flex shrink-0 items-center gap-1 ${n === undefined ? '' : 'tooltip before:text-sm before:font-medium'}`}
     >
       {Array.from({ length: TOPIC_QUESTIONS }, (_, i) => (
-        <span key={i} className={`h-1.5 w-4 rounded-full ${i < done ? 'bg-primary' : 'bg-base-300'}`} />
+        <span key={i} className={`h-1.5 w-4 rounded-full ${i < done ? 'bg-primary' : 'bg-base-content/15'}`} />
       ))}
     </span>
   );

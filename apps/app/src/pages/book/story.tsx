@@ -8,13 +8,17 @@ import {
   type BookStory,
   type TopicStatus,
 } from '@storvify/shared';
+import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { BookScene, FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
-import { CheckIcon, ChevronRightIcon, MicIcon, PencilIcon } from '../../components/icons';
+import { CheckIcon, ChevronRightIcon, HelpIcon, MicIcon, PencilIcon } from '../../components/icons';
+import { BookProgress } from '../../components/book/book-progress';
+import { StoryGuide } from '../../components/book/story-guide';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TopicBar } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
+import { bookTotals } from '../../lib/book-progress';
 import { bookPath } from '../../lib/stages';
 
 // Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie" (vises som "Overblik").
@@ -35,6 +39,8 @@ function StoryOverview({ id }: { id: string }) {
   const story = useBookStory(id, locale);
   // Svarene giver, hvor meget der er fortalt under hvert emne (stregerne i rejsen).
   const answers = useBookAnswers(id, locale);
+  // Hjælpearket, som ?-knappen i toppen åbner.
+  const [guide, setGuide] = useState(false);
 
   if (isPending || story.isPending) return null;
   if (error || story.error) return <Navigate to="/" replace />;
@@ -46,7 +52,9 @@ function StoryOverview({ id }: { id: string }) {
 
   const { topics, answerCount } = story.data;
   const done = topics.filter((topic) => topic.status === 'done').length;
-  const percent = topics.length ? Math.round((100 * done) / topics.length) : 0;
+  // Bogens tal (lib/book-progress.ts), de samme som i "Dine svar". De kommer
+  // fra svarene, så kortet viser dem, når svarene er hentet.
+  const totals = answers.data ? bookTotals(book, answers.data.topics) : null;
   const templateId = BookTemplateIdSchema.safeParse(book.templateId).data;
   // Bogtypen står over titlen, medmindre bogen stadig hedder det samme som typen.
   const typeName = templateId ? t(`bookType.${templateId}.title`) : null;
@@ -65,18 +73,32 @@ function StoryOverview({ id }: { id: string }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} />
+      {/* Titlen står i headeren, og ?-knappen forklarer siden, så bogens kort er
+          det første på siden. */}
+      <FlowBackBar
+        to="/"
+        label={t('nav.toLibrary')}
+        short={t('nav.library')}
+        width={STORY_WIDTH}
+        title={t('story.title')}
+        action={
+          <button
+            type="button"
+            onClick={() => setGuide(true)}
+            aria-label={t('storyGuide.open')}
+            title={t('storyGuide.open')}
+            className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted max-sm:size-10 sm:btn-sm"
+          >
+            <HelpIcon className="size-5" />
+          </button>
+        }
+      />
       <main
         className={`mx-auto grid w-full flex-1 gap-10 ${STORY_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}
       >
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
-          <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
-            {t('story.title')}
-          </h1>
-          <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('story.lead')}</p>
-
           {/* Bogtypen står som overlinje, og bogens egen titel er kortets overskrift. */}
-          <section className="card mt-6 border border-base-300 bg-base-200">
+          <section className="card border border-base-300 bg-base-200">
             <div className="card-body gap-0 p-5">
               {showType && <p className="sv-eyebrow">{typeName}</p>}
               <div
@@ -87,25 +109,23 @@ function StoryOverview({ id }: { id: string }) {
                 }
               >
                 <h2 className="text-xl font-bold leading-snug [overflow-wrap:anywhere]">{book.title}</h2>
-                <span className="shrink-0 text-sm sv-muted">
-                  {t('story.topics', { done, total: topics.length })}
-                </span>
               </div>
-              <progress
-                className="progress mt-3 w-full"
-                value={percent}
-                max={100}
-                aria-label={t('story.topics', { done, total: topics.length })}
-              />
+              {/* Hvor fuld bogen er, med mærket ved "nok til en bog". Emner,
+                  spørgsmål, ord og minutter står i "Dine svar". */}
+              {totals && (
+                <div className="mt-4">
+                  <BookProgress percent={totals.percent} />
+                </div>
+              )}
               {nextTopic && (
                 <>
-                  <p className="sv-eyebrow mt-6">{t('story.nextTopic')}</p>
+                  <p className="sv-eyebrow mt-2 border-t border-base-300 pt-4">{t('story.nextTopic')}</p>
                   <p className="mt-1 text-lg font-bold leading-snug">{nextTopic.title}</p>
                 </>
               )}
               {needMore && (
                 <>
-                  <p className="sv-eyebrow mt-6">{t('story.moreStep')}</p>
+                  <p className="sv-eyebrow mt-2 border-t border-base-300 pt-4">{t('story.moreStep')}</p>
                   <p className="mt-1 text-lg font-bold leading-snug">{t('story.moreNeeded')}</p>
                 </>
               )}
@@ -162,6 +182,7 @@ function StoryOverview({ id }: { id: string }) {
           </div>
         )}
       </main>
+      <StoryGuide open={guide} onClose={() => setGuide(false)} telling={telling} />
     </div>
   );
 }

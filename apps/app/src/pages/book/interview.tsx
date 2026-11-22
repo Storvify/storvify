@@ -39,10 +39,11 @@ import {
 } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FADE_ABOVE, STORY_WIDTH } from '../../components/book/flow';
+import { ThreadRow } from '../../components/book/thread-row';
 import {
   CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
-  ChevronUpIcon,
   HelpIcon,
   KeyboardIcon,
   MicIcon,
@@ -53,7 +54,7 @@ import {
 import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
-import { TopicBar, TopicRing, topicProgress } from '../../components/book/topic-progress';
+import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource } from '../../lib/answer-source';
@@ -227,7 +228,11 @@ function InterviewScreen({
 
   // Arket med det, man har fortalt. 'write' er åbnet fra "Skriv i stedet" og
   // sætter markøren i tekstfeltet.
-  const [showTold, setShowTold] = useState<false | 'view' | 'write'>(false);
+  // ?write=1 (fra "Skriv" ved et nyt spørgsmål i "Dine svar") åbner arket med
+  // markøren i feltet fra start.
+  const [showTold, setShowTold] = useState<false | 'view' | 'write'>(
+    params.get('write') === '1' ? 'write' : false,
+  );
   const reached = more && enough && !enoughAtStart;
   const topic = reached && recording === 'idle' && !showTold ? undefined : topics[index];
   const topicKey = topic?.key;
@@ -243,7 +248,11 @@ function InterviewScreen({
   );
   // Mens der ventes på næste spørgsmål, står der ikke et gammelt som overskrift.
   const waitingNow = waiting && !timedOut && followUps.length === 0 && chosen === null;
-  const followUp = chosen === 'main' ? undefined : (chosen ?? followUps[0]);
+  // ?question=<id> (fra et nyt spørgsmål i "Dine svar") vælger netop det
+  // spørgsmål. Er det besvaret, står det ikke længere i listen, og så gælder
+  // det første igen.
+  const linked = followUps.find((question) => question.id === params.get('question'));
+  const followUp = chosen === 'main' ? undefined : (chosen ?? linked ?? followUps[0]);
   const answered = answeredQuestions(told);
   // Det spørgsmål i emnet, man er på. Er alle tre besvaret, står man på det sidste.
   const question = Math.min(answered + 1, TOPIC_QUESTIONS);
@@ -405,13 +414,23 @@ function InterviewScreen({
         <div
           className={`mx-auto flex h-16 items-center gap-3 px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
         >
-          {/* På mobil er "Gem og luk" kun et kryds, så emnet kan stå på én linje. */}
+          {/* På mobil er "Gem og luk" en rund knap med et kryds, samme sted og i
+              samme stil som tilbage-knappen på de andre sider, så emnet kan stå
+              på én linje. Fra sm står teksten ved krydset. */}
           <Link
             to={`/books/${id}/story`}
-            className="btn btn-ghost -ml-3 shrink-0 gap-1.5 px-3 text-[15px] font-medium"
+            aria-label={t('interview.close')}
+            title={t('interview.close')}
+            className="btn btn-circle -ml-1 shrink-0 border-base-300 bg-base-100 sm:hidden"
           >
             <XIcon className="size-5" />
-            <span className="max-sm:sr-only">{t('interview.close')}</span>
+          </Link>
+          <Link
+            to={`/books/${id}/story`}
+            className="btn btn-ghost -ml-3 shrink-0 gap-1.5 px-3 text-[15px] font-medium max-sm:hidden"
+          >
+            <XIcon className="size-5" />
+            {t('interview.close')}
           </Link>
           <div className="flex min-w-0 flex-1 justify-center">
             {topic && (
@@ -487,7 +506,9 @@ function InterviewScreen({
                     )}
                   </div>
                 )}
-                <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
+                {/* På en kort telefon (fx iPhone SE) er spørgsmålet mindre, så
+                    der er plads til ledetrådene og mikrofonen. */}
+                <h1 className="sv-display text-[32px] leading-tight max-sm:[@media(max-height:700px)]:text-[26px] lg:text-5xl">
                   {followUp ? followUp.text : topicQuestion(topic, t)}
                 </h1>
               </>
@@ -626,32 +647,37 @@ function InterviewScreen({
               />
             )}
 
+            {/* Tre faste pladser som i en kamera-app: det fortalte til
+                venstre, mikrofonen i midten og skriv til højre. At skrive er et
+                sekundært valg, så knappen er lille. Hver plads er ét trykfelt:
+                cirklen og teksten under den. */}
             {recording === 'idle' && (
-              <>
-                {told.length > 0 && (
-                  <ToldBar answers={told} goal={topicGoal} onOpen={() => setShowTold('view')} />
-                )}
+              <div className="grid w-full max-w-sm grid-cols-[1fr_auto_1fr] items-start justify-items-center">
+                <ToldButton answers={told} goal={topicGoal} onOpen={() => setShowTold('view')} />
                 <button
                   type="button"
                   onClick={() =>
                     topic && void recorder.start({ userId, bookId, topicKey: topic.key })
                   }
-                  aria-label={t('interview.record')}
-                  className="btn btn-accent btn-circle size-[88px] lg:size-24 shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)]"
+                  className={`${SLOT} gap-3`}
                 >
-                  <MicIcon className="size-9 lg:size-10" />
+                  <span className="flex size-[88px] items-center justify-center rounded-full bg-accent text-accent-content shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] transition group-hover:brightness-95 group-active:scale-95 lg:size-24">
+                    <MicIcon className="size-9 lg:size-10" />
+                  </span>
+                  <span className="text-[19px] font-medium">{t('interview.record')}</span>
                 </button>
-                <p className="text-[19px] font-medium">{t('interview.record')}</p>
-                {/* At skrive er et sekundært valg ved siden af stemmen. */}
                 <button
                   type="button"
                   onClick={() => setShowTold('write')}
-                  className="btn btn-ghost gap-2 text-[15px] font-medium sv-muted"
+                  aria-label={t('interview.writeInstead')}
+                  className={`${SLOT} ${SIDE_SLOT}`}
                 >
-                  <KeyboardIcon className="size-5" />
-                  {t('interview.writeInstead')}
+                  <span className={SIDE_CIRCLE}>
+                    <KeyboardIcon className="size-5" />
+                  </span>
+                  <span className="text-[13px] font-medium sv-muted">{t('interview.write')}</span>
                 </button>
-              </>
+              </div>
             )}
 
             {/* En kladde fra et tidligere besøg står som en optagelse på pause. */}
@@ -870,11 +896,20 @@ function Finished({
   );
 }
 
-// Hvor meget der er fortalt under emnet mod det vejledende mål, som en ring
-// uden tal, og et tryk løfter det, man har fortalt, op fra bunden (ToldSheet),
-// hvor det kan ses og rettes. Vises kun, når der er fortalt noget. Stregerne
-// for emnets spørgsmål står i pillen øverst og gentages ikke her.
-function ToldBar({
+// Venstre plads i bunden: en ring, der fyldes efter, hvor meget der er fortalt
+// under emnet mod det vejledende mål, med antallet af svar. Et tryk løfter det,
+// man har fortalt, op fra bunden (ToldSheet), hvor det kan ses og rettes.
+// Uden svar står en dæmpet, tom ring, der ikke kan trykkes, så bunden ser ens
+// ud fra første spørgsmål og fyldes, når det første svar er gemt.
+// Én plads i bunden: cirklen og teksten under den er ét trykfelt.
+const SLOT =
+  'group flex flex-col items-center rounded-2xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content';
+// Sidepladserne er lavere end mikrofonen og står ud for dens midte.
+const SIDE_SLOT = 'mt-5 gap-1.5 lg:mt-6';
+const SIDE_CIRCLE =
+  'relative flex size-12 items-center justify-center rounded-full border border-base-300 bg-base-100 transition-colors group-hover:border-base-content/20 group-active:scale-95';
+
+function ToldButton({
   answers,
   goal,
   onOpen,
@@ -887,21 +922,34 @@ function ToldBar({
   const { t } = useI18n();
   const minutes = topicMinutes(answers);
   const written = answers.every((answer) => answer.kind === 'text');
-  const p = topicProgress(minutes, written, goal);
-  const status = p.enough ? t('interview.toldEnough') : t('interview.toldGoing');
+  if (answers.length === 0)
+    return (
+      <span
+        role="img"
+        aria-label={t('interview.toldNone')}
+        className={`flex flex-col items-center px-2 py-1 opacity-60 ${SIDE_SLOT}`}
+      >
+        <span className="flex size-12 items-center justify-center rounded-full border border-base-300 bg-base-100">
+          <TopicRing minutes={0} written={false} goal={goal} />
+        </span>
+        <span className="text-[13px] font-medium sv-muted">{t('interview.toldShort')}</span>
+      </span>
+    );
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className="mb-1 flex w-full max-w-md items-center gap-3 rounded-full border border-base-300 bg-base-100 py-2 pr-4 pl-3 text-left transition-colors hover:border-base-content/20"
+      aria-label={t('interview.toldCount', { count: answers.length })}
+      className={`${SLOT} ${SIDE_SLOT}`}
     >
-      <TopicRing minutes={minutes} written={written} goal={goal} />
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="text-[15px] font-bold">{status}</span>
-        <span className="text-sm sv-muted">{t('interview.toldOpen')}</span>
+      <span className={SIDE_CIRCLE}>
+        <TopicRing minutes={minutes} written={written} goal={goal} />
+        <span className="badge badge-primary badge-sm absolute -top-1 -right-1 min-w-5 px-1 font-bold">
+          {answers.length}
+        </span>
       </span>
-      <ChevronUpIcon className="size-5 shrink-0 sv-muted" />
+      <span className="text-[13px] font-medium sv-muted">{t('interview.toldShort')}</span>
     </button>
   );
 }
@@ -944,6 +992,17 @@ function ToldSheet({
   const ref = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  // Det svar, der er foldet ud.
+  const [open, setOpen] = useState<string | null>(null);
+  // Svarene samlet under det spørgsmål, de svarer på, i den rækkefølge
+  // spørgsmålene først blev besvaret. Uden spørgsmål er det emnets eget.
+  const groups: { question: string; answers: Answer[] }[] = [];
+  for (const answer of answers) {
+    const asked = answer.question ?? topicQuestion(topic, t);
+    const group = groups.find((item) => item.question === asked);
+    if (group) group.answers.push(answer);
+    else groups.push({ question: asked, answers: [answer] });
+  }
   const drag = useDragToClose(() => ref.current?.close());
   const saveText = useSaveTextAnswer(id);
   const [text, setText] = useState(() => loadTextDraft(draftKey));
@@ -1020,7 +1079,9 @@ function ToldSheet({
             )}
             {answers.length > 0 && (
               <div className="flex items-center justify-between gap-3">
-                <h3 className="sv-eyebrow">{t('interview.toldTitle')}</h3>
+                <h3 className="sv-eyebrow">
+                  {t('interview.toldTitle')} · {answers.length}
+                </h3>
                 <Link
                   to={`/books/${id}/answers/${topic.key}`}
                   className="-mr-1 inline-flex items-center gap-1.5 rounded px-1 text-[15px] font-medium sv-muted hover:text-base-content"
@@ -1030,22 +1091,55 @@ function ToldSheet({
                 </Link>
               </div>
             )}
-            {answers.map((answer) => (
-              <div key={answer.id} className="flex flex-col gap-1">
-                {answer.question && <p className="text-sm italic sv-muted">{answer.question}</p>}
-                {answer.failed ? (
-                  <p className="text-error">{t('answers.failedShort')}</p>
-                ) : answer.text === null ? (
-                  <p className="flex items-center gap-2 sv-muted">
-                    <span className="loading loading-spinner loading-sm" />
-                    {t('answers.transcribing')}
-                  </p>
-                ) : (
-                  <p className="whitespace-pre-line">{answer.text}</p>
-                )}
-                <p className="text-[13px] sv-muted">{answerSource(answer, t, locale)}</p>
+            {/* Samme tråd som i "Dine svar": spørgsmålet med sit mærke og
+                under det svarene med mikrofon (indtalt) eller blyant
+                (skrevet). Svarene står sammenfoldet til to linjer, så
+                spørgsmålene kan ses, uden at teksten fylder arket. Et tryk
+                folder ét ud ad gangen. */}
+            {answers.length > 0 && (
+              <div className="flex flex-col">
+                {groups.map((group, g) => (
+                  <div key={group.question} className={g > 0 ? 'mt-2 border-t border-base-300 pt-5' : ''}>
+                    <ThreadRow kind="question" line>
+                      <h4 className="pt-1 pb-3 font-bold leading-snug">{group.question}</h4>
+                    </ThreadRow>
+                    {group.answers.map((answer, a) => (
+                      <ThreadRow
+                        key={answer.id}
+                        kind={answer.kind === 'text' ? 'text' : 'voice'}
+                        line={a < group.answers.length - 1}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setOpen(open === answer.id ? null : answer.id)}
+                          aria-expanded={open === answer.id}
+                          className="-mx-2 flex w-[calc(100%+1rem)] flex-col gap-1 rounded-lg px-2 pt-1.5 pb-3 text-left transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          <span className="flex items-center justify-between gap-3 text-[13px] sv-muted">
+                            {answerSource(answer, t, locale)}
+                            <ChevronDownIcon
+                              className={`size-4 shrink-0 transition-transform ${open === answer.id ? 'rotate-180' : ''}`}
+                            />
+                          </span>
+                          {answer.failed ? (
+                            <span className="text-error">{t('answers.failedShort')}</span>
+                          ) : answer.text === null ? (
+                            <span className="flex items-center gap-2 sv-muted">
+                              <span className="loading loading-spinner loading-sm" />
+                              {t('answers.transcribing')}
+                            </span>
+                          ) : (
+                            <span className={`whitespace-pre-line ${open === answer.id ? '' : 'line-clamp-2'}`}>
+                              {answer.text}
+                            </span>
+                          )}
+                        </button>
+                      </ThreadRow>
+                    ))}
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         )}
         <form
@@ -1061,8 +1155,9 @@ function ToldSheet({
             </div>
           )}
           {/* Feltet går i fuld bredde og vokser med teksten op til en
-              grænse, hvorefter det ruller: 5 linjer på mobil, så spørgsmålet
-              stadig kan ses, når tastaturet er oppe. Rammen og luften sidder
+              grænse, hvorefter det ruller. På mobil 3 til 5 linjer og på en
+              kort telefon (fx iPhone SE) 2 til 4, så spørgsmålet stadig kan
+              ses, når tastaturet er oppe. Fra sm 4 til 10 linjer. Rammen og luften sidder
               på label'en udenom, så scrollbaren holder sig fra de runde
               hjørner, og et tryk i luften sætter markøren i feltet. */}
           <label className="textarea block h-auto min-h-0 w-full rounded-xl bg-base-100 px-4 py-3">
@@ -1076,7 +1171,7 @@ function ToldSheet({
                 saveTextDraft(draftKey, event.target.value);
               }}
               placeholder={t('interview.answerPlaceholder')}
-              className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] sm:max-h-[40dvh] sm:min-h-[2lh]"
+              className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
             />
           </label>
           <button
