@@ -484,6 +484,13 @@ når tråden hører til kundens konto; tråde om en feedback vises kun i admin.
 - **Arkiveret feedback:** en af os kan arkivere en feedback med ikonet i
   hjørnet. Den står så kun under Arkiveret og tæller ikke med i tallene,
   emnerne eller ulæste. Den kan hentes frem igen. Begge dele står i loggen.
+- **Sagen på brugeren:** en sag hører til en bruger, når kunden var logget ind
+  i "Skriv til os", eller når afsenderen af en mail har samme adresse som en
+  bruger. Mails fra en ukendt adresse hører ikke til nogen. Brugere i admin
+  viser antal sager pr. bruger med et mærke for ulæste og åbne, filteret "Har
+  skrevet til os", og brugerens sager under Henvendelser. Sagen linker til
+  brugeren ("Se brugeren"). Henvendelser har ét filter, enten en status eller
+  et emne.
 
 ## Datamodel
 
