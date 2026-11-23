@@ -78,14 +78,9 @@ export function Analytics() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title={t('analytics.booksWeekly')}>
           <BarChart bars={bookBars} format={format} ariaLabel={t('analytics.booksWeekly')} />
-          <DataTable columns={[t('table.week'), t('table.count')]} rows={bookBars.map((b) => [b.label, format(b.value)])} />
         </Card>
         <Card title={t('analytics.purchasesWeekly')}>
           <BarChart bars={purchaseBars} format={format} ariaLabel={t('analytics.purchasesWeekly')} />
-          <DataTable
-            columns={[t('table.week'), t('table.count')]}
-            rows={purchaseBars.map((b) => [b.label, format(b.value)])}
-          />
         </Card>
       </div>
 

@@ -56,8 +56,9 @@
   --color-secondary-content: #45062a;
   --color-accent: #18d8b6;
   --color-accent-content: #45062a;
-  --color-neutral: #fcf6ea;
-  --color-neutral-content: #45062a;
+  /* Som appens mørke tema, så tooltips ser ens ud i admin og app. */
+  --color-neutral: #2b0219;
+  --color-neutral-content: #ffffff;
   --radius-selector: 1rem;
   --radius-field: 2rem;
   --radius-box: 1.5rem;

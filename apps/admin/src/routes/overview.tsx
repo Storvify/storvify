@@ -1,7 +1,6 @@
 import { useAdminMetrics } from '@storvify/api-client';
 import { BarChart } from '../components/bar-chart';
 import { Card } from '../components/card';
-import { DataTable } from '../components/data-table';
 import { Funnel } from '../components/funnel';
 import { StatTile } from '../components/stat-tile';
 import { OverviewSkeleton } from '../components/skeleton';
@@ -62,10 +61,6 @@ export function Overview() {
         <div className="xl:col-span-3">
           <Card title={t('chart.signups')}>
             <BarChart bars={signupBars} format={format} ariaLabel={t('chart.signups')} />
-            <DataTable
-              columns={[t('table.week'), t('table.count')]}
-              rows={signupBars.map((b) => [b.label, format(b.value)])}
-            />
           </Card>
         </div>
         <div className="xl:col-span-2">

@@ -23,8 +23,6 @@
   "chart.funnel": "Fra signup til betaling",
   "chart.funnelOfPrevious": "{share} af trinnet før",
   "chart.showTable": "Vis som tabel",
-  "table.week": "Uge",
-  "table.count": "Antal",
   "nav.questions": "Spørgsmålsbank",
   "questions.title": "Spørgsmålsbank",
   "questions.summary": "{active} aktive spørgsmål i {categories} kategorier · {archived} arkiverede",
