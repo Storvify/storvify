@@ -25,6 +25,19 @@ const CARD_PINK = '#FFD0CB';
 const CARD_CORAL = '#FF8A80';
 const CARD_FRONT = `linear-gradient(160deg, ${CARD_PLUM} 0%, ${CARD_PLUM} 40%, #A01C47 85%, #C4234F 110%)`;
 
+/**
+ * Logoerne i mailen. Api'en serverer dem under /assets, fordi storvify.com og
+ * my.storvify.com står bag Cloudflare Access. De caches i et år, så skifter et
+ * logo, SKAL tallet i filnavnet tælle op.
+ */
+export const MAIL_LOGOS = { color: 'logo-1.png', cream: 'logo-cream-1.png' } as const;
+
+// Logoet i farver på den lyse top. Bredde og højde står i tagget, så mailen
+// ikke hopper, mens billedet hentes, og alt-teksten vises, hvis billeder er slået fra.
+function topLogo(apiUrl: string): string {
+  return `<img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.color}`)}" width="132" height="35" alt="Storvify" style="display:inline-block;border:0;outline:none;width:132px;height:35px">`;
+}
+
 export interface GiftForMail {
   id: string;
   code: string;
@@ -81,8 +94,8 @@ function filler(gift: GiftForMail, url: string) {
  * som i appen (sloganet, til, fra og koden), knap til indløsning og "Sådan virker det". Kun tabeller og
  * inline styles, og alle værdier escapes. Tekstudgaven sendes ved siden af.
  */
-export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
-  if (gift.issueReason === 'test') return testMail(gift, appUrl);
+export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
+  if (gift.issueReason === 'test') return testMail(gift, appUrl, apiUrl);
   const url = `${appUrl}/gift/${gift.code}`;
   const fill = filler(gift, url);
   const t = (key: string) => escape(fill(key));
@@ -125,7 +138,6 @@ export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
   .sv-msg{font-size:17px!important}
   /* Kortets tekster er mindre på mobil, så kortet ikke fylder hele skærmen. */
   .sv-slogan{font-size:20px!important}
-  .sv-logo{font-size:15px!important}
   .sv-badge{font-size:9px!important}
   .sv-small{font-size:12px!important}
   .sv-code{font-size:11px!important}
@@ -137,7 +149,7 @@ export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREME}"><tr><td class="sv-outer" align="center" style="padding:24px 12px">
 <table class="sv-box" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
   <tr><td class="sv-px" align="center" style="background:${ROSA};padding:36px 40px 32px;text-align:center">
-    <p style="margin:0 0 28px;font:800 22px ${DISPLAY};letter-spacing:-.01em;color:${PLUM}">Storvify</p>
+    <p style="margin:0 0 28px;line-height:0">${topLogo(apiUrl)}</p>
     <p style="margin:0 0 12px"><span style="display:inline-block;background:#ffffff;border-radius:999px;padding:6px 14px;font:700 12px ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${KORAL}">${t('giftHtml.kicker')}</span></p>
     <h1 class="sv-h1" style="margin:0 0 14px;font:800 32px/1.15 ${DISPLAY};letter-spacing:-.02em;color:${PLUM}">${t('giftHtml.title')}</h1>
     <p class="sv-lead" style="margin:0 auto;max-width:420px;font:17px/1.55 ${FONT};color:${PLUM}">${t('giftHtml.lead')}</p>
@@ -148,7 +160,7 @@ export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${CARD_PLUM}" style="background:${CARD_PLUM};background-image:${CARD_FRONT};border-radius:18px;color:${CARD_CREME}">
       <tr><td class="sv-card sv-card-top" style="padding:26px 28px 0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-          <td class="sv-logo" style="font:800 18px ${DISPLAY};letter-spacing:-.01em;color:${CARD_PINK}">Storvify</td>
+          <td class="sv-logo"><img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.cream}`)}" width="94" height="28" alt="Storvify" style="display:block;border:0;outline:none;width:94px;height:28px"></td>
           <td class="sv-badge" align="right" style="font:500 11px ${FONT};letter-spacing:.14em;text-transform:uppercase;color:${CARD_PINK}">${t('giftHtml.badge')}</td>
         </tr></table>
       </td></tr>
@@ -194,7 +206,7 @@ export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
  * hjælpen, hvad vi gerne vil høre om, og koden. Intet gavekort og ingen
  * hilsen. Svar på mailen lander i Henvendelser i admin.
  */
-function testMail(gift: GiftForMail, appUrl: string): GiftMail {
+function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
   const url = `${appUrl}/gift/${gift.code}`;
   const fill = filler(gift, url);
   const t = (key: string) => escape(fill(key));
@@ -222,7 +234,7 @@ function testMail(gift: GiftForMail, appUrl: string): GiftMail {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREME}"><tr><td class="sv-outer" align="center" style="padding:24px 12px">
 <table class="sv-box" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
   <tr><td class="sv-px" align="center" style="background:${ROSA};padding:36px 40px 32px;text-align:center">
-    <p style="margin:0 0 28px;font:800 22px ${DISPLAY};letter-spacing:-.01em;color:${PLUM}">Storvify</p>
+    <p style="margin:0 0 28px;line-height:0">${topLogo(apiUrl)}</p>
     <p style="margin:0 0 12px"><span style="display:inline-block;background:#ffffff;border-radius:999px;padding:6px 14px;font:700 12px ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${KORAL}">${t('test.kicker')}</span></p>
     <h1 class="sv-h1" style="margin:0 0 14px;font:800 32px/1.15 ${DISPLAY};letter-spacing:-.02em;color:${PLUM}">${t('test.title')}</h1>
     <p class="sv-lead" style="margin:0 auto;max-width:420px;font:17px/1.55 ${FONT};color:${PLUM}">${t('test.lead')}</p>
@@ -248,8 +260,8 @@ function testMail(gift: GiftForMail, appUrl: string): GiftMail {
 }
 
 /** Samme mail som modtagerens, til køberen, der bad om en kopi. */
-export function giftCopyMail(gift: GiftForMail, appUrl: string): GiftMail {
-  const mail = giftMail(gift, appUrl);
+export function giftCopyMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
+  const mail = giftMail(gift, appUrl, apiUrl);
   return { ...mail, subject: `${MESSAGES[gift.locale]['gift.copyPrefix']}${mail.subject}` };
 }
 

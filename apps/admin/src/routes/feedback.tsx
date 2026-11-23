@@ -1,4 +1,4 @@
-import { useAdminFeedback, useFeedbackThread, useMarkFeedbackRead } from '@storvify/api-client';
+import { useAdminFeedback, useArchiveFeedback, useFeedbackThread, useMarkFeedbackRead } from '@storvify/api-client';
 import {
   FeedbackTopicSchema,
   supportReplySubject,
@@ -9,6 +9,7 @@ import {
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
+import { ArchiveIcon, RestoreIcon } from '../components/icons';
 import { ReplyThread } from '../components/reply-thread';
 import { FeedbackSkeleton } from '../components/skeleton';
 import { badgeClass, FilterChips, formatDateTime, LoadState, PageHeader, Pager, UnreadDot } from '../components/support-parts';
@@ -21,8 +22,9 @@ export function Feedback() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const topic = FeedbackTopicSchema.safeParse(params.get('topic')).data;
+  const archived = params.get('archived') === 'true';
   const offset = Number(params.get('offset')) || 0;
-  const list = useAdminFeedback({ topic, offset });
+  const list = useAdminFeedback({ topic, archived: archived || undefined, offset });
 
   const setFilter = (key: string, value: string | number | undefined) =>
     setParams((current) => {
@@ -41,20 +43,29 @@ export function Feedback() {
         <>
           <Stats stats={list.data.stats} />
 
+          {/* Et emne eller Arkiveret. Arkiveret feedback står kun under Arkiveret. */}
           <FilterChips
             label={t('feedback.filterTopic')}
-            value={topic}
-            onChange={(value) => setFilter('topic', value)}
+            value={archived ? 'archived' : topic}
+            onChange={(value) =>
+              setParams(() => {
+                const next = new URLSearchParams();
+                if (value === 'archived') next.set('archived', 'true');
+                else if (value) next.set('topic', value);
+                return next;
+              })
+            }
             options={[
               { value: undefined, label: t('feedback.allTopics') },
               ...FeedbackTopicSchema.options.map((value) => ({ value, label: t(`feedback.topic.${value}`) })),
+              { value: 'archived' as const, label: t('feedback.archived') },
             ]}
           />
 
           {list.data.items.length === 0 ? (
             <Card>
               <p className="sv-muted py-6 text-center">
-                {t(topic ? 'feedback.emptyFilter' : 'feedback.empty')}
+                {t(archived ? 'feedback.emptyArchived' : topic ? 'feedback.emptyFilter' : 'feedback.empty')}
               </p>
             </Card>
           ) : (
@@ -131,12 +142,12 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
   };
 
   return (
-    <li>
+    <li className="relative">
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="flex w-full items-start gap-3 px-4 py-5 text-left hover:bg-base-300/50 sm:px-6"
+        className="flex w-full items-start gap-3 py-5 pl-4 pr-14 text-left hover:bg-base-300/50 sm:pl-6 sm:pr-16"
       >
         <span className="min-w-0 flex-1 space-y-1.5">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px]">
@@ -170,7 +181,8 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
         </span>
         {unread && <UnreadDot />}
       </button>
-      {open && item.mayContact && item.user?.email && <FeedbackThread item={item} email={item.user.email} />}
+      <ArchiveButton item={item} />
+      {open && item.mayContact && item.user?.email && <FeedbackThread item={item} />}
       {open && item.source && (
         <p className="-mt-1 px-4 pb-5 sm:px-6">
           <Link
@@ -185,9 +197,30 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
   );
 }
 
+// Ikonet oppe i højre hjørne: arkivér, eller hent frem under Arkiveret.
+function ArchiveButton({ item }: { item: AdminFeedback }) {
+  const { t } = useI18n();
+  const archive = useArchiveFeedback();
+  const archived = item.archivedAt !== null;
+  const label = t(archived ? 'feedback.restore' : 'feedback.archive');
+  return (
+    <span className="tooltip tooltip-left absolute right-2 top-3 sm:right-4" data-tip={label}>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={archive.isPending}
+        onClick={() => archive.mutate({ id: item.id, archived: !archived })}
+        className="btn btn-circle btn-ghost btn-sm"
+      >
+        {archived ? <RestoreIcon className="size-[18px]" /> : <ArchiveIcon className="size-[18px]" />}
+      </button>
+    </span>
+  );
+}
+
 // Tråden med brugeren om feedbacken. Første svar opretter den; svar fra
 // brugeren lander også under Henvendelser.
-function FeedbackThread({ item, email }: { item: AdminFeedback; email: string }) {
+function FeedbackThread({ item }: { item: AdminFeedback }) {
   const thread = useFeedbackThread(item.id);
   if (!thread.data) return null;
   return (
@@ -195,7 +228,6 @@ function FeedbackThread({ item, email }: { item: AdminFeedback; email: string })
       <ReplyThread
         messages={thread.data.thread?.messages ?? []}
         target={thread.data.thread ? { thread: thread.data.thread.id } : { feedback: item.id }}
-        to={email}
         defaultSubject={supportReplySubject(item.locale, 'feedback')}
       />
     </div>

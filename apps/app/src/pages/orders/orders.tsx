@@ -143,7 +143,7 @@ export function Orders() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setParams(filter.kind ? { type: filter.kind } : {})}
-                      className={`btn h-11 rounded-full px-[18px] text-base font-bold ${active ? 'btn-primary' : 'btn-outline border-base-content/50'}`}
+                      className={`btn h-11 rounded-full px-[18px] text-base font-bold ${active ? 'btn-primary' : 'border-0 bg-base-200 hover:bg-base-300'}`}
                     >
                       {t(filter.label)} <span className="font-medium opacity-75">{count}</span>
                     </button>
@@ -196,7 +196,7 @@ export function Orders() {
                       type="button"
                       disabled={page === 1}
                       onClick={() => goTo(page - 1)}
-                      className="btn btn-outline h-11 rounded-full border-base-300 px-4 text-15 font-bold"
+                      className="btn border-0 bg-base-200 hover:bg-base-300 h-11 rounded-full px-4 text-15 font-bold"
                     >
                       <ChevronLeftIcon className="size-[18px]" />
                       {t('orders.prev')}
@@ -208,7 +208,7 @@ export function Orders() {
                       type="button"
                       disabled={page === pages}
                       onClick={() => goTo(page + 1)}
-                      className="btn btn-outline h-11 rounded-full border-base-300 px-4 text-15 font-bold"
+                      className="btn border-0 bg-base-200 hover:bg-base-300 h-11 rounded-full px-4 text-15 font-bold"
                     >
                       {t('orders.next')}
                       <ChevronRightIcon className="size-[18px]" />

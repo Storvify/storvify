@@ -101,19 +101,19 @@ export function GiftCards() {
                     <th scope="col" className="pl-6 font-medium">
                       {t('giftCards.code')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('giftCards.toColumn')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('giftCards.from')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('giftCards.origin')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('giftCards.statusColumn')}
                     </th>
-                    <th scope="col" className="font-medium pr-6 text-center">
+                    <th scope="col" className="pr-6 font-medium text-right">
                       {t('giftCards.validUntil')}
                     </th>
                   </tr>
@@ -130,15 +130,15 @@ export function GiftCards() {
                           {formatGiftCode(gift.code)}
                         </Link>
                       </td>
-                      <td className="max-w-48 truncate text-center">{gift.recipientName}</td>
-                      <td className="max-w-56 truncate text-center">{giver(gift)}</td>
-                      <td className="text-center">
+                      <td className="max-w-48 truncate pl-8">{gift.recipientName}</td>
+                      <td className="max-w-56 truncate pl-8">{giver(gift)}</td>
+                      <td className="pl-8">
                         <OriginBadge gift={gift} />
                       </td>
-                      <td className="text-center">
+                      <td className="pl-8">
                         <StatusBadge gift={gift} />
                       </td>
-                      <td className="whitespace-nowrap pr-6 text-center">
+                      <td className="whitespace-nowrap pr-6 text-right">
                         <ValidUntil gift={gift} />
                       </td>
                     </tr>

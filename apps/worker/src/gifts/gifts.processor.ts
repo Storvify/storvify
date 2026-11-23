@@ -73,14 +73,14 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
       );
     for (const gift of due) {
       if (!gift.recipientEmail) continue;
-      const sent = await sendMail({ to: gift.recipientEmail, ...giftMail(gift, ENV.APP_URL) });
+      const sent = await sendMail({ to: gift.recipientEmail, ...giftMail(gift, ENV.APP_URL, ENV.API_URL) });
       if (!sent) continue;
       await this.db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.id, gift.id));
       this.logger.log(`Sent gift card ${gift.id}`);
       if (gift.copyToBuyer && gift.purchaserId) {
         const email = await this.buyerEmail(gift.purchaserId);
         // Kopien er en ekstra; går den galt, er gaven stadig sendt.
-        if (email) await sendMail({ to: email, ...giftCopyMail(gift, ENV.APP_URL) });
+        if (email) await sendMail({ to: email, ...giftCopyMail(gift, ENV.APP_URL, ENV.API_URL) });
       }
     }
   }

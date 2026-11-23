@@ -330,7 +330,7 @@ function RateButton({ controls }: { controls: Controls }) {
       type="button"
       onClick={controls.cycleRate}
       aria-label={t('player.speed', { rate: controls.rateLabel })}
-      className="h-9 shrink-0 rounded-selector border border-primary-content/35 px-3.5 text-sm font-bold tabular-nums hover:bg-primary-content/10"
+      className="h-9 shrink-0 rounded-selector bg-primary-content/10 px-3.5 text-sm font-bold tabular-nums hover:bg-primary-content/20"
     >
       {controls.rateLabel}
     </button>
@@ -678,7 +678,7 @@ function Sheet({
             <button
               type="button"
               onClick={toChapters}
-              className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-selector border border-primary-content/35 px-3.5 text-sm font-bold hover:bg-primary-content/10"
+              className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-selector bg-primary-content/10 px-3.5 text-sm font-bold hover:bg-primary-content/20"
             >
               <ListIcon className="size-4" />
               {t('player.chapters')}

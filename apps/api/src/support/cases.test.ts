@@ -8,6 +8,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import {
+  adminActions,
   contactRequests,
   feedback,
   profiles,
@@ -88,6 +89,7 @@ beforeEach(async () => {
     insert into auth.users values ('${ANNA}', 'anna@example.com'), ('${BO}', 'bo@example.com'), ('${STAFF}', 'os@storvify.com');
   `);
   const tables = {
+    adminActions,
     profiles,
     feedback,
     contactRequests,
@@ -158,7 +160,7 @@ describe('kundens sager', () => {
     const id = await threadId(created.number);
     await threads.reply(id, STAFF, { subject: 'Re', body: 'Vi har refunderet' });
     expect((await cases.detail(ANNA, created.number)).status).toBe('answered');
-    await threads.update(id, { closed: true });
+    await threads.update(id, STAFF, { closed: true });
     expect((await cases.detail(ANNA, created.number)).status).toBe('closed');
   });
 
@@ -360,7 +362,7 @@ describe('besvaret og ulæst', () => {
     await threads.reply(id, STAFF, { subject: 'Re', body: 'Svar' });
     expect((await threads.list({ status: 'handled', offset: 0 })).items.map((t) => t.id)).toEqual([id]);
 
-    await threads.update(id, { read: false });
+    await threads.update(id, STAFF, { read: false });
     expect((await threads.list({ status: 'new', offset: 0 })).items.map((t) => t.id)).toEqual([id]);
     expect(await threads.newCount()).toBe(1);
     expect((await threads.detail(id)).handledAt).not.toBeNull();
@@ -373,7 +375,7 @@ describe('luk og genåbn', () => {
     const id = await threadId(created.number);
     expect(await threads.newCount()).toBe(1);
     await threads.reply(id, STAFF, { subject: 'Re', body: 'Svar' });
-    await threads.update(id, { closed: true });
+    await threads.update(id, STAFF, { closed: true });
     expect((await threads.list({ status: 'handled', offset: 0 })).items).toEqual([]);
 
     expect(await threads.newCount()).toBe(0);
@@ -381,13 +383,13 @@ describe('luk og genåbn', () => {
     expect((await threads.list({ status: 'closed', offset: 0 })).items.map((t) => t.id)).toEqual([
       id,
     ]);
-    await threads.update(id, { closed: false });
+    await threads.update(id, STAFF, { closed: false });
     expect((await threads.list({ status: 'closed', offset: 0 })).items).toEqual([]);
   });
 
   it('kundens svar i appen genåbner en lukket sag', async () => {
     const created = await cases.create(ANNA, request);
-    await threads.update(await threadId(created.number), { closed: true });
+    await threads.update(await threadId(created.number), STAFF, { closed: true });
     const detail = await cases.reply(ANNA, created.number, { body: 'Igen', attachmentIds: [] });
     expect(detail.status).toBe('waiting');
   });
@@ -395,7 +397,7 @@ describe('luk og genåbn', () => {
   it('vores svar i en lukket sag genåbner den', async () => {
     const created = await cases.create(ANNA, request);
     const id = await threadId(created.number);
-    await threads.update(id, { closed: true });
+    await threads.update(id, STAFF, { closed: true });
     const admin = await threads.reply(id, STAFF, { subject: 'Re', body: 'En ting mere' });
     expect(admin.closedAt).toBeNull();
   });
@@ -488,5 +490,65 @@ describe('feedback fra en besked i en sag', () => {
     await admin.createFromMessage(await customerMessage(created.number), STAFF, input);
     await db.delete(supportThreads).where(eq(supportThreads.id, await threadId(created.number)));
     expect(await db.select().from(feedback)).toHaveLength(0);
+  });
+});
+
+describe('søgning i henvendelser', () => {
+  it('finder sager på nummer, navn og tekst i en besked, og kun dem', async () => {
+    const anna = await cases.create(ANNA, request);
+    const bo = await cases.create(BO, { ...request, name: 'Bo', email: 'bo@example.com', message: 'Lydbogen hakker' });
+    const found = async (q: string) => (await threads.list({ q, offset: 0 })).items.map((item) => item.number);
+
+    expect(await found(`#${anna.number}`)).toEqual([anna.number]);
+    expect(await found('bo@EXAMPLE')).toEqual([bo.number]);
+    expect(await found('hakker')).toEqual([bo.number]);
+    expect(await found('100%')).toEqual([]);
+  });
+});
+
+describe('admin-loggen', () => {
+  it('det, vi gør i en sag, står i loggen med hvem og kunden, men at åbne den gør ikke', async () => {
+    const created = await cases.create(ANNA, request);
+    const id = await threadId(created.number);
+    await threads.update(id, STAFF, { read: true });
+    await threads.reply(id, STAFF, { subject: 'Re', body: 'Tak' });
+    await threads.update(id, STAFF, { closed: true });
+    await threads.update(id, STAFF, { closed: false, read: false });
+
+    const rows = await db.select().from(adminActions).orderBy(adminActions.createdAt);
+    expect(rows.map((row) => row.action)).toEqual([
+      'thread_replied',
+      'thread_closed',
+      'thread_reopened',
+      'thread_marked_unread',
+    ]);
+    expect(rows.every((row) => row.staffId === STAFF && row.customerId === ANNA && row.targetId === id)).toBe(true);
+  });
+});
+
+describe('arkiveret feedback', () => {
+  it('forsvinder fra listen, tallene, emnerne og ulæste, ligger under Arkiveret og kan hentes frem', async () => {
+    const admin = new AdminSupportService(db, threads);
+    const [kept, archived] = await db
+      .insert(feedback)
+      .values([
+        { userId: ANNA, topics: ['book'], message: 'Fin', mayContact: false, locale: 'da' },
+        { userId: ANNA, topics: ['app'], message: 'Støj', mayContact: false, locale: 'da' },
+      ])
+      .returning();
+    await admin.archiveFeedback(archived!.id, STAFF, true);
+
+    const list = await admin.feedback({ offset: 0 });
+    expect(list.items.map((item) => item.id)).toEqual([kept!.id]);
+    expect(list.stats).toMatchObject({ total: 1, unread: 1, topics: [{ topic: 'book', count: 1 }] });
+    expect((await admin.unread()).feedback).toBe(1);
+    expect((await admin.feedback({ offset: 0, archived: true })).items.map((item) => item.id)).toEqual([archived!.id]);
+
+    await admin.archiveFeedback(archived!.id, STAFF, false);
+    expect((await admin.feedback({ offset: 0 })).total).toBe(2);
+    expect((await db.select().from(adminActions)).map((row) => row.action)).toEqual([
+      'feedback_archived',
+      'feedback_restored',
+    ]);
   });
 });

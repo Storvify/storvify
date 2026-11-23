@@ -53,7 +53,7 @@ export function GiftDetail() {
       {gaveUp ? (
         <>
           <p className="text-19">{t('gifts.detail.notYet')}</p>
-          <Link to="/orders" className="btn btn-outline h-14 rounded-full px-7 text-17 font-bold">
+          <Link to="/orders" className="btn border-0 bg-base-200 hover:bg-base-300 h-14 rounded-full px-7 text-17 font-bold">
             {t('account.orders')}
           </Link>
         </>
@@ -141,7 +141,7 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
               setTimeout(() => setCopied(false), 2000);
             })
           }
-          className="btn btn-outline h-14 rounded-full border-base-300 px-7 text-17 font-bold"
+          className="btn border-0 bg-base-200 hover:bg-base-300 h-14 rounded-full px-7 text-17 font-bold"
         >
           {copied ? <CheckIcon className="size-5" /> : <CopyIcon className="size-5" />}
           {copied ? t('gifts.detail.copied') : t('gifts.detail.copy')}

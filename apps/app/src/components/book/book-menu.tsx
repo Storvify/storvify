@@ -165,7 +165,7 @@ export function BookMenu({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="btn mt-4 h-auto min-h-[52px] border-base-300 bg-transparent text-17 font-bold"
+                className="btn border-0 bg-base-200 hover:bg-base-300 mt-4 h-auto min-h-[52px] text-17 font-bold"
               >
                 {t('books.menu.close')}
               </button>

@@ -75,7 +75,7 @@ export function RenameBookDialog({
           <button
             type="button"
             onClick={() => ref.current?.close()}
-            className="btn btn-lg btn-ghost border-base-300"
+            className="btn btn-lg btn-ghost"
           >
             {t('books.rename.cancel')}
           </button>

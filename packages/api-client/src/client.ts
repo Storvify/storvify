@@ -66,6 +66,7 @@ import {
   BookStorySchema,
   BookTopicsSchema,
   BookVoiceSchema,
+  BookPriceSchema,
   BookSampleSchema,
   BookAudioSchema,
   ChapterTrackSchema,
@@ -105,6 +106,7 @@ import {
   type UpdateTopics,
   type BookVoice,
   type StockVoice,
+  type BookPrice,
   type BookSample,
   type CreateGift,
   type GiftPreview,
@@ -174,7 +176,7 @@ export class ApiError extends Error {
 }
 
 /** Filter til en query string. Tomme værdier udelades. */
-function query(filter: Record<string, string | number | undefined>): string {
+function query(filter: Record<string, string | number | boolean | undefined>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filter)) {
     if (value !== undefined && value !== '') params.set(key, String(value));
@@ -521,6 +523,7 @@ export function createApiClient(options: ApiClientOptions) {
       giftCards: {
         list: (filter: Partial<AdminGiftCardFilter>): Promise<AdminGiftCardList> =>
           request(AdminGiftCardListSchema, `/admin/gift-cards${query(filter)}`),
+        price: (): Promise<BookPrice> => request(BookPriceSchema, '/admin/gift-cards/price'),
         get: (id: string): Promise<AdminGiftCardDetail> => request(AdminGiftCardDetailSchema, `/admin/gift-cards/${id}`),
         issue: (input: IssueGift): Promise<AdminGiftCardDetail> =>
           request(AdminGiftCardDetailSchema, '/admin/gift-cards', { method: 'POST', body: JSON.stringify(input) }),
@@ -539,6 +542,11 @@ export function createApiClient(options: ApiClientOptions) {
           request(z.object({ id: z.uuid() }), `/admin/support/messages/${messageId}/feedback`, {
             method: 'POST',
             body: JSON.stringify(input),
+          }),
+        archiveFeedback: (id: string, archived: boolean): Promise<void> =>
+          request(z.undefined(), `/admin/feedback/${id}/archive`, {
+            method: 'POST',
+            body: JSON.stringify({ archived }),
           }),
         markFeedbackRead: (id: string): Promise<void> =>
           request(z.undefined(), `/admin/feedback/${id}/read`, { method: 'POST' }),

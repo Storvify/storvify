@@ -1,0 +1,4 @@
+ALTER TABLE "admin_actions" DROP CONSTRAINT "admin_actions_action_check";--> statement-breakpoint
+ALTER TABLE "admin_actions" DROP CONSTRAINT "admin_actions_target_type_check";--> statement-breakpoint
+ALTER TABLE "admin_actions" ADD CONSTRAINT "admin_actions_action_check" CHECK (action in ('gift_issued', 'gift_resent', 'gift_cancelled', 'thread_replied', 'thread_closed', 'thread_reopened', 'thread_marked_unread', 'feedback_created', 'feedback_replied', 'question_created', 'question_updated', 'question_archived', 'question_restored', 'translation_edited', 'report_reasonable', 'report_not_reasonable', 'thresholds_changed'));--> statement-breakpoint
+ALTER TABLE "admin_actions" ADD CONSTRAINT "admin_actions_target_type_check" CHECK (target_type in ('gift_card', 'support_thread', 'feedback', 'question', 'follow_up_report', 'follow_up_thresholds'));

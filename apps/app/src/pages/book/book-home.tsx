@@ -126,7 +126,7 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
               </button>
               <Link
                 to={chapterPath(here ? player.chapterIndex : 0)}
-                className="btn h-auto min-h-[52px] flex-1 border-primary bg-transparent text-17 font-medium text-primary md:min-h-14 md:flex-none md:px-6"
+                className="btn border-0 h-auto min-h-[52px] flex-1 bg-primary/10 text-17 font-medium text-primary md:min-h-14 md:flex-none md:px-6 hover:bg-primary/15"
               >
                 <BookOpenIcon className="size-5" />
                 {t('review.open')}

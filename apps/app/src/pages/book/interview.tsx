@@ -501,7 +501,7 @@ function InterviewScreen({
             to={`/books/${id}/story`}
             aria-label={t('interview.close')}
             title={t('interview.close')}
-            className="btn btn-circle -ml-1 shrink-0 border-base-300 bg-base-100 sm:hidden"
+            className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -ml-1 shrink-0 sm:hidden"
           >
             <XIcon className="size-5" />
           </Link>
@@ -537,7 +537,7 @@ function InterviewScreen({
             onClick={() => setParams({ guide: '1' }, { replace: true })}
             aria-label={t('interview.howItWorks')}
             title={t('interview.howItWorks')}
-            className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted"
+            className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -mr-1 sv-muted"
           >
             <HelpIcon className="size-5" />
           </button>
@@ -644,7 +644,7 @@ function InterviewScreen({
                     type="button"
                     onClick={() => setChoosing(true)}
                     disabled={skip.isPending}
-                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                    className="btn btn-ghost gap-2 text-[15px] font-medium"
                   >
                     <RetryIcon className="size-4" />
                     {t('interview.swap')}
@@ -655,7 +655,7 @@ function InterviewScreen({
                     type="button"
                     onClick={skipTopic}
                     disabled={choose.isPending || skip.isPending}
-                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                    className="btn btn-ghost gap-2 text-[15px] font-medium"
                   >
                     <ChevronRightIcon className="size-4" />
                     {t('interview.skip')}
@@ -665,7 +665,7 @@ function InterviewScreen({
                   <button
                     type="button"
                     onClick={next}
-                    className="btn btn-ghost gap-2 border-base-300 text-[15px] font-medium"
+                    className="btn btn-ghost gap-2 text-[15px] font-medium"
                   >
                     <ChevronRightIcon className="size-4" />
                     {t('interview.nextTopic')}

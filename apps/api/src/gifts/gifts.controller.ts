@@ -60,16 +60,18 @@ return this.gifts.checkout(userId, input, email, appUrlFor(origin));
   @Get('redeem/:code')
   preview(
     @UserId() userId: string,
+    @UserEmail() email: string | undefined,
     @Param('code', new ZodValidationPipe(GiftCodeSchema)) code: GiftCode,
   ): Promise<GiftPreview> {
-    return this.gifts.preview(userId, code);
+    return this.gifts.preview(userId, code, email);
   }
 
   @Post('redeem/:code')
   redeem(
     @UserId() userId: string,
+    @UserEmail() email: string | undefined,
     @Param('code', new ZodValidationPipe(GiftCodeSchema)) code: GiftCode,
   ): Promise<GiftPreview> {
-    return this.gifts.redeem(userId, code);
+    return this.gifts.redeem(userId, code, email);
   }
 }

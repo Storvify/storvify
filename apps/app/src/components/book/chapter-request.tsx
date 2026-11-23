@@ -60,7 +60,7 @@ export function ChapterRequestPanel({
             type="button"
             onClick={() => decide.mutate({ requestId: request.id, keep: false })}
             disabled={decide.isPending}
-            className="btn btn-ghost btn-lg flex-1 border-base-300 text-lg font-medium"
+            className="btn btn-ghost btn-lg flex-1 text-lg font-medium"
           >
             {t('request.discard')}
           </button>
@@ -128,7 +128,7 @@ function RequestForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="btn btn-ghost btn-lg mt-10 w-full border-base-300 text-lg font-medium sm:w-auto sm:self-start"
+        className="btn btn-ghost btn-lg mt-10 w-full text-lg font-medium sm:w-auto sm:self-start"
       >
         {t('request.open')}
       </button>

@@ -1,5 +1,7 @@
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
+  LuArchive,
+  LuArchiveRestore,
   LuArrowDown,
   LuArrowUp,
   LuChartNoAxesColumn,
@@ -16,7 +18,8 @@ import {
   LuChevronRight,
   LuCircleAlert,
   LuCopy,
-  LuEllipsis,
+  LuListFilter,
+  LuCheck,
   LuEye,
   LuEyeOff,
   LuFlag,
@@ -29,6 +32,7 @@ import {
   LuMenu,
   LuMessageCircleQuestion,
   LuMessageSquareHeart,
+  LuMinus,
   LuMoon,
   LuPanelLeftClose,
   LuPanelLeftOpen,
@@ -70,6 +74,7 @@ export const SunIcon = lucide(LuSun);
 export const MoonIcon = lucide(LuMoon);
 export const QuestionsIcon = lucide(LuMessageCircleQuestion);
 export const PlusIcon = lucide(LuPlus);
+export const MinusIcon = lucide(LuMinus);
 export const SearchIcon = lucide(LuSearch);
 export const CloseIcon = lucide(LuX);
 export const MailIcon = lucide(LuMail);
@@ -91,4 +96,7 @@ export const PaperclipIcon = lucide(LuPaperclip);
 export const ChevronLeftIcon = lucide(LuChevronLeft);
 export const ChevronRightIcon = lucide(LuChevronRight);
 export const CopyIcon = lucide(LuCopy);
-export const MoreIcon = lucide(LuEllipsis);
+export const ArchiveIcon = lucide(LuArchive);
+export const RestoreIcon = lucide(LuArchiveRestore);
+export const FilterIcon = lucide(LuListFilter);
+export const CheckIcon = lucide(LuCheck);

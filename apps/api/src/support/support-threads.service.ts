@@ -1,5 +1,6 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  adminActions,
   contactRequests,
   feedback,
   profiles,
@@ -13,6 +14,7 @@ import {
   caseUrl,
   StaffAttachmentMimeSchema,
   SUPPORT_EMAIL,
+  type AdminAction,
   type AdminFeedbackThread,
   type AdminThread,
   type AdminThreadDetail,
@@ -26,7 +28,7 @@ import {
   type SupportThreadOrigin,
   type UpdateAdminThread,
 } from '@storvify/shared';
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
 import { ENV } from 'varlock/env';
@@ -53,6 +55,22 @@ const statusWhere: Record<ContactStatus, SQL | undefined> = {
   handled: and(open, isNotNull(supportThreads.readAt), isNotNull(supportThreads.handledAt)),
   closed: isNotNull(supportThreads.closedAt),
 };
+
+/**
+ * Fritekst under Henvendelser. Et tal (med eller uden #) er et sagsnummer;
+ * ellers søges der i navn, mail, emne og beskedernes tekst.
+ */
+function searchWhere(q: string): SQL | undefined {
+  const number = /^#?(\d{1,9})$/.exec(q)?.[1];
+  if (number) return eq(supportThreads.number, Number(number));
+  const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return or(
+    ilike(supportThreads.customerName, pattern),
+    ilike(supportThreads.customerEmail, pattern),
+    ilike(supportThreads.subject, pattern),
+    sql`exists (select 1 from ${supportMessages} where ${supportMessages.threadId} = ${supportThreads.id} and ${supportMessages.body} ilike ${pattern})`,
+  );
+}
 
 const TOKEN_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -118,6 +136,8 @@ export class SupportThreadsService {
       notFeedback,
       filter.status ? statusWhere[filter.status] : undefined,
       filter.topic ? eq(contactRequests.topic, filter.topic) : undefined,
+      filter.origin ? eq(supportThreads.origin, filter.origin) : undefined,
+      filter.q ? searchWhere(filter.q) : undefined,
     );
     const [rows, [total]] = await Promise.all([
       this.db
@@ -158,7 +178,11 @@ export class SupportThreadsService {
     return { ...toThread(row), messages: await this.messages(id) };
   }
 
-  async update(id: string, input: UpdateAdminThread): Promise<AdminThreadDetail> {
+  /**
+   * Luk, genåbn eller markér som læst/ulæst. Det står i loggen, undtagen
+   * "læst", som sker af sig selv, når sagen åbnes.
+   */
+  async update(id: string, staffId: string, input: UpdateAdminThread): Promise<AdminThreadDetail> {
     const [row] = await this.db
       .update(supportThreads)
       .set({
@@ -168,8 +192,18 @@ export class SupportThreadsService {
         ...(input.closed !== undefined ? { closedAt: input.closed ? sql`now()` : null } : {}),
       })
       .where(eq(supportThreads.id, id))
-      .returning({ id: supportThreads.id });
+      .returning({ id: supportThreads.id, userId: supportThreads.userId });
     if (!row) throw new NotFoundException();
+    const logged: AdminAction[] = [
+      ...(input.closed === true ? (['thread_closed'] as const) : []),
+      ...(input.closed === false ? (['thread_reopened'] as const) : []),
+      ...(input.read === false ? (['thread_marked_unread'] as const) : []),
+    ];
+    if (logged.length > 0) {
+      await this.db.insert(adminActions).values(
+        logged.map((action) => ({ staffId, customerId: row.userId, action, targetType: 'support_thread' as const, targetId: id })),
+      );
+    }
     return this.detail(id);
   }
 
@@ -184,7 +218,24 @@ export class SupportThreadsService {
   async reply(id: string, staffId: string, input: SendSupportMessage): Promise<AdminThreadDetail> {
     const [thread] = await this.db.select().from(supportThreads).where(eq(supportThreads.id, id));
     if (!thread) throw new NotFoundException();
-    return this.send(thread, staffId, input);
+    const detail = await this.send(thread, staffId, input);
+    await this.logReply(thread, staffId, 'thread_replied');
+    return detail;
+  }
+
+  // Et svar står i loggen på sagen, også når mailen ikke kom afsted.
+  private async logReply(
+    thread: typeof supportThreads.$inferSelect,
+    staffId: string,
+    action: 'thread_replied' | 'feedback_replied',
+  ): Promise<void> {
+    await this.db.insert(adminActions).values({
+      staffId,
+      customerId: thread.userId,
+      action,
+      targetType: action === 'thread_replied' ? 'support_thread' : 'feedback',
+      targetId: action === 'thread_replied' ? thread.id : thread.feedbackId!,
+    });
   }
 
   async feedbackThread(feedbackId: string): Promise<AdminFeedbackThread> {
@@ -201,7 +252,11 @@ export class SupportThreadsService {
    */
   async replyToFeedback(feedbackId: string, staffId: string, input: SendSupportMessage): Promise<AdminThreadDetail> {
     const [existing] = await this.db.select().from(supportThreads).where(eq(supportThreads.feedbackId, feedbackId));
-    if (existing) return this.send(existing, staffId, input);
+    if (existing) {
+      const detail = await this.send(existing, staffId, input);
+      await this.logReply(existing, staffId, 'feedback_replied');
+      return detail;
+    }
 
     const [row] = await this.db
       .select({
@@ -226,7 +281,9 @@ export class SupportThreadsService {
       subject: input.subject,
       locale: row.locale,
     });
-    return this.send(thread, staffId, input);
+    const detail = await this.send(thread, staffId, input);
+    await this.logReply(thread, staffId, 'feedback_replied');
+    return detail;
   }
 
   /**

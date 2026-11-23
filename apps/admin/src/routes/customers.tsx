@@ -22,10 +22,11 @@ import { GiftIcon, LockIcon, SearchIcon } from '../components/icons';
 import {
   alertClass,
   badgeClass,
-  FilterChips,
+  FilterButton,
   formatDateTime,
   LoadState,
   Pager,
+  softButton,
 } from '../components/support-parts';
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
@@ -118,13 +119,17 @@ export function Customers() {
   return (
     <div className="space-y-6">
       <UsersHeader />
-      <div className="space-y-4">
-        <SearchBox
-          value={q}
-          label={t('customers.searchLabel')}
-          onSearch={(value) => setFilter('q', value)}
-        />
-        <FilterChips
+      {/* Filteret står lige til højre for søgefeltet, som under Henvendelser. */}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 sm:max-w-md">
+          <SearchBox
+            value={q}
+            label={t('customers.searchLabel')}
+            onSearch={(value) => setFilter('q', value)}
+          />
+        </div>
+        <FilterButton
+          className="size-10"
           label={t('customers.filter')}
           value={kind}
           onChange={(value) => setFilter('kind', value)}
@@ -152,22 +157,22 @@ export function Customers() {
                     <th scope="col" className="pl-6 font-medium">
                       {t('customers.user')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('customers.createdAt')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('customers.lastSignInAt')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('customers.booksTitle')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('customers.purchasesTitle')}
                     </th>
-                    <th scope="col" className="font-medium text-center">
+                    <th scope="col" className="pl-8 font-medium">
                       {t('customers.threadsColumn')}
                     </th>
-                    <th scope="col" className="pr-6 font-medium text-center">
+                    <th scope="col" className="pr-6 font-medium text-right">
                       {t('customers.total')}
                     </th>
                   </tr>
@@ -196,23 +201,23 @@ export function Customers() {
                           {customer.tester && <TesterBadge />}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap text-center">
+                      <td className="whitespace-nowrap pl-8">
                         {formatDate(customer.createdAt, locale)}
                       </td>
-                      <td className="whitespace-nowrap text-center">
+                      <td className="whitespace-nowrap pl-8">
                         {customer.lastSignInAt ? (
                           formatDate(customer.lastSignInAt, locale)
                         ) : (
                           <span className="sv-muted">{t('customers.never')}</span>
                         )}
                       </td>
-                      <td className="text-center">{customer.books}</td>
-                      <td className="text-center">{customer.purchases}</td>
-                      <td className="text-center">
+                      <td className="pl-8">{customer.books}</td>
+                      <td className="pl-8">{customer.purchases}</td>
+                      <td className="pl-8">
                         <ThreadCount customer={customer} />
                       </td>
                       <td
-                        className={`whitespace-nowrap pr-6 text-center ${customer.spent.length ? 'font-bold' : 'sv-muted'}`}
+                        className={`whitespace-nowrap pr-6 text-right ${customer.spent.length ? 'font-bold' : 'sv-muted'}`}
                       >
                         {spentText(customer, locale)}
                       </td>
@@ -583,7 +588,7 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                           href={purchase.receiptUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="btn btn-sm btn-outline"
+                          className={`${softButton} btn-sm`}
                         >
                           {t('customers.receipt')}
                         </a>
@@ -593,7 +598,7 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                           href={purchase.stripeUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="btn btn-sm btn-outline"
+                          className={`${softButton} btn-sm`}
                         >
                           Stripe
                         </a>

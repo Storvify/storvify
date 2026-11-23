@@ -6,6 +6,22 @@ designsystemet "Storvify - Designsystem" (artefakt på claude.ai), og
 værdierne ligger i appens `index.css`. Siger de to noget forskelligt, vinder
 designsystemet, og den her fil rettes.
 
+## Knapper
+
+- **Knapper har aldrig en kant.** Ingen `btn-outline`, og ingen `border-*` på
+  en `btn`. Det gælder alle apps, også admin. Besluttet 23. nov. 2026.
+- En knap skiller sig ud med sin flade, ikke med en kant: `btn-primary` til
+  den vigtigste handling, en blød flade uden kant til andre handlinger (i
+  appen `btn border-0 bg-base-200 hover:bg-base-300`, i admin `softButton`
+  fra `components/support-parts.tsx`), og `btn-ghost` til Annullér, Tilbage
+  og andet, der skal fylde mindst.
+- Reglen går forud for designsystemet, som stadig viser knapper med kant.
+  Designsystemet skal rettes.
+- Det samme gælder små vælgerknapper (chips): valgt vises med en tonet flade,
+  ikke en kant.
+- Felter (input, select, tekstfelt) har stadig en kant; det er kun knapper,
+  der ikke har.
+
 ## Ikoner
 
 - Alle ikoner kommer fra react-icons gennem appens `components/icons.tsx`.

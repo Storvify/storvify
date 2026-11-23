@@ -249,7 +249,7 @@ function Record({ bookId, onBack }: { bookId: string; onBack: () => void }) {
                 type="button"
                 onClick={recorder.reset}
                 disabled={save.isPending}
-                className="btn btn-lg border-base-300 bg-base-100 text-lg font-medium"
+                className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg text-lg font-medium"
               >
                 {t('interview.redo')}
               </button>

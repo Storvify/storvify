@@ -459,7 +459,7 @@ function VoiceFailed({ onRetry, onFallback }: { onRetry: () => void; onFallback?
           className={
             onFallback
               ? 'link link-hover min-h-11 text-[15px] sv-muted'
-              : 'btn btn-lg rounded-full border-base-300 bg-base-100 font-medium'
+              : 'btn btn-lg rounded-full border-0 bg-base-200 font-medium hover:bg-base-300'
           }
         >
           {t('sample.retry')}

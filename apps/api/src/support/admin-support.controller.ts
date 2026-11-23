@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, 
 import {
   AdminFeedbackFilterSchema,
   AdminThreadFilterSchema,
+  ArchiveFeedbackSchema,
   CreateFeedbackFromMessageSchema,
   SendSupportMessageSchema,
   UpdateAdminThreadSchema,
@@ -11,6 +12,7 @@ import {
   type AdminThreadDetail,
   type AdminThreadFilter,
   type AdminThreadList,
+  type ArchiveFeedback,
   type AttachmentUrl,
   type CreateFeedbackFromMessage,
   type SendSupportMessage,
@@ -55,6 +57,16 @@ export class AdminSupportController {
     @Body(new ZodValidationPipe(CreateFeedbackFromMessageSchema)) input: CreateFeedbackFromMessage,
   ): Promise<{ id: string }> {
     return this.support.createFromMessage(id, staffId, input);
+  }
+
+  @Post('feedback/:id/archive')
+  @HttpCode(204)
+  archiveFeedback(
+    @UserId() staffId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ArchiveFeedbackSchema)) input: ArchiveFeedback,
+  ): Promise<void> {
+    return this.support.archiveFeedback(id, staffId, input.archived);
   }
 
   @Post('feedback/:id/read')
@@ -105,10 +117,11 @@ export class AdminSupportController {
 
   @Patch('threads/:id')
   updateThread(
+    @UserId() staffId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateAdminThreadSchema)) input: UpdateAdminThread,
   ): Promise<AdminThreadDetail> {
-    return this.threads.update(id, input);
+    return this.threads.update(id, staffId, input);
   }
 
   @Post('threads/:id/messages')

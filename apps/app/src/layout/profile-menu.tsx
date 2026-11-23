@@ -185,7 +185,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="btn mt-3 h-[52px] border-base-300 bg-transparent text-17 font-bold"
+                className="btn border-0 bg-base-200 hover:bg-base-300 mt-3 h-[52px] text-17 font-bold"
               >
                 {t('account.close')}
               </button>

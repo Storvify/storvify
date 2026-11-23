@@ -130,6 +130,9 @@ export const GiftPreviewSchema = z.object({
   // Indløst af en anden konto, af den, der spørger, udløbet eller annulleret.
   redeemed: z.enum(['no', 'byYou', 'byOther', 'expired', 'cancelled']),
   expiresOn: z.iso.date(),
+  // Gaven blev mailet til en anden adresse end kontoens. Kun et flag: mailen
+  // selv vises ikke for den, der har koden.
+  sentToOtherEmail: z.boolean(),
 });
 export type GiftPreview = z.infer<typeof GiftPreviewSchema>;
 

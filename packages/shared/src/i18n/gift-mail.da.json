@@ -12,7 +12,7 @@
   "giftHtml.slogan1": "Din historie fortjener",
   "giftHtml.slogan2": "at leve videre.",
   "giftHtml.messageFrom": "Hilsen fra {from}",
-  "giftHtml.button": "Indløs din gave",
+  "giftHtml.button": "Åbn din gave",
   "giftHtml.fallback": "Vil du hellere bruge en anden skærm? Gå til {site}, og skriv koden:",
   "giftHtml.fallbackSite": "storvify.com/indlos",
   "giftHtml.howTitle": "Sådan virker det",
@@ -37,7 +37,7 @@
   "test.feedback2": "Var det let at fortælle med stemmen?",
   "test.feedback3": "Lyder bogen som dig?",
   "test.reply": "Svar bare på denne mail, når du har noget på hjerte. Alt hjælper, også det, der ikke virkede.",
-  "test.button": "Start din bog",
+  "test.button": "Åbn din gave",
   "test.footer": "Du får denne mail, fordi du er med i en brugertest af Storvify. Spørgsmål? Skriv til support@storvify.com.",
   "test.text": "Hej {recipient}\n\nTak fordi du vil teste Storvify. Du er blandt de første, der prøver det. Du fortæller om dit liv med din egen stemme, og vi skriver det til en bog. Bogen er gratis.\n\nDin kode er {code}, og den kan bruges til og med {expires}. Kom i gang her:\n{url}\n\nDet vil vi gerne høre om:\n- Føltes spørgsmålene naturlige?\n- Var det let at fortælle med stemmen?\n- Lyder bogen som dig?\n\nSvar bare på denne mail, når du har noget på hjerte. Alt hjælper, også det, der ikke virkede.\n\nVenlig hilsen\nStorvify"
 }

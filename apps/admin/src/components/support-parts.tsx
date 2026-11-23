@@ -3,6 +3,7 @@ import { ADMIN_PAGE_SIZE } from '@storvify/shared';
 import type { ReactNode } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { Card } from './card';
+import { CheckIcon, FilterIcon } from './icons';
 
 // Fælles stykker til siderne i admin.
 
@@ -31,6 +32,68 @@ export function PageHeader({ title, lead, action }: { title: string; lead?: stri
         {lead && <p className="sv-muted max-w-2xl">{lead}</p>}
       </div>
       {action}
+    </div>
+  );
+}
+
+/**
+ * Filterknappen til højre for et søgefelt: et filterikon i fast størrelse, der
+ * åbner en lille menu, så knappen ikke vokser med det valgte ord. En prik på
+ * knappen viser, at et filter er valgt. Samme hjørner som felterne, men en
+ * flade i stedet for en kant (knapper har aldrig en kant). className sætter
+ * størrelsen, så den passer til søgefeltets højde.
+ */
+export function FilterButton<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  className = 'size-11',
+}: {
+  label: string;
+  options: { value: T | undefined; label: string }[];
+  value: T | undefined;
+  onChange: (value: T | undefined) => void;
+  className?: string;
+}) {
+  const chosen = options.find((option) => option.value === value && value !== undefined);
+  const choose = (option: T | undefined) => {
+    onChange(option);
+    // Menuen er en daisyUI-dropdown, der lukker, når fokus forlader den.
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  return (
+    <div className="dropdown dropdown-end shrink-0">
+      <button
+        type="button"
+        tabIndex={0}
+        aria-label={chosen ? `${label}: ${chosen.label}` : label}
+        title={label}
+        className={`relative inline-flex items-center justify-center rounded-[var(--radius-input)] bg-base-300 transition-colors hover:bg-base-300/70 ${className}`}
+      >
+        <FilterIcon className="size-[18px]" />
+        {chosen && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-secondary" />}
+      </button>
+      <ul
+        tabIndex={0}
+        className="dropdown-content menu z-20 mt-2 w-56 rounded-box border border-base-300 bg-base-200 p-1.5 shadow-[0_18px_40px_-16px_var(--sv-shadow)]"
+      >
+        <li className="menu-title px-3 pb-1 pt-1.5 text-[12px] font-bold uppercase tracking-wider">{label}</li>
+        {options.map((option) => (
+          <li key={option.value ?? 'all'}>
+            <button
+              type="button"
+              aria-pressed={option.value === value}
+              onClick={() => choose(option.value)}
+              className="flex justify-between"
+            >
+              {option.label}
+              {option.value === value && <CheckIcon className="size-4" />}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -70,15 +133,20 @@ export function FilterChips<T extends string | number>({
  * hvid og lyser for meget.
  */
 export const chipClass =
-  'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector border border-base-300 bg-base-200 px-4 text-[15px] transition-colors hover:border-base-content/40 aria-pressed:border-primary/50 aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
+  'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector bg-base-200 px-4 text-[15px] transition-colors hover:bg-base-300 aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
+
+/**
+ * Knap til en handling, der ikke er den primære: en blød flade uden kant.
+ * Knapper har aldrig en kant (docs/STYLEGUIDE.md); en mindre vigtig knap er
+ * btn-ghost, en vigtigere softButton eller btn-primary.
+ */
+export const softButton = 'btn border-0 bg-base-300 hover:bg-base-300/70';
 
 /** Lille mærkat til status, emne og type. */
 export const badgeClass = 'inline-flex h-6 items-center whitespace-nowrap rounded-selector px-2.5 text-[13px]';
 
 /** Fejl og advarsler: koral kant, fordi designsystemet ikke har statusfarver endnu. */
 export const alertClass = 'flex items-center gap-2 rounded-xl border border-dashed border-secondary px-3 py-2 text-[15px]';
-
-export const selectClass = 'select w-full sm:w-52';
 
 /** "1–50 af 120" med forrige og næste. Skjult, når alt er på én side. */
 export function Pager({ offset, total, onChange }: { offset: number; total: number; onChange: (offset: number) => void }) {
@@ -90,12 +158,12 @@ export function Pager({ offset, total, onChange }: { offset: number; total: numb
         {t('support.pageOf', { from: offset + 1, to: Math.min(offset + ADMIN_PAGE_SIZE, total), total })}
       </span>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-outline" disabled={offset === 0} onClick={() => onChange(offset - ADMIN_PAGE_SIZE)}>
+        <button type="button" className={softButton} disabled={offset === 0} onClick={() => onChange(offset - ADMIN_PAGE_SIZE)}>
           {t('support.prev')}
         </button>
         <button
           type="button"
-          className="btn btn-outline"
+          className={softButton}
           disabled={offset + ADMIN_PAGE_SIZE >= total}
           onClick={() => onChange(offset + ADMIN_PAGE_SIZE)}
         >

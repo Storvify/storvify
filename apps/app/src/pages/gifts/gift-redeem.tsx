@@ -9,6 +9,7 @@ import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
 import { setPendingGift } from '../../lib/pending-gift';
+import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 import { LOGO } from '../../lib/brand';
 
@@ -23,7 +24,8 @@ interface ShownGift {
 // Uden login vises gaven fra det offentlige opslag, og koden gemmes, så en ny
 // bruger kommer tilbage hertil efter konto og profil (RequireProfile). Med
 // login indløses den direkte, modtagerens næste nye bog er betalt, og man
-// sendes videre til opsætningen af bogen.
+// sendes videre til opsætningen af bogen. Siden viser, hvilken konto gaven
+// lægges på, og advarer, hvis gaven blev mailet til en anden adresse.
 export function GiftRedeem() {
   const { t } = useI18n();
   const session = useSession();
@@ -32,7 +34,7 @@ export function GiftRedeem() {
   if (!parsed.success) return <Notice title={t('giftRedeem.invalid')} signedIn={!!session} />;
   if (session === undefined) return <SplashScreen />;
   if (!session) return <SignedOut code={parsed.data} />;
-  return <SignedIn code={parsed.data} />;
+  return <SignedIn code={parsed.data} email={session.user.email} />;
 }
 
 /** Siderne for modtageren, der kan åbnes uden login: logo og evt. "Log ind". */
@@ -70,7 +72,7 @@ function Notice({ title, lead, signedIn }: { title: string; lead?: string; signe
         <h1 className="sv-display text-34 leading-tight sm:text-5xl">{title}</h1>
         {lead && <p className="sv-muted text-19">{lead}</p>}
       </div>
-      <Link to="/" className="btn btn-outline h-14 self-start rounded-full px-7 text-17 font-bold">
+      <Link to="/" className="btn border-0 bg-base-200 hover:bg-base-300 h-14 self-start rounded-full px-7 text-17 font-bold">
         {t(signedIn ? 'nav.toLibrary' : 'giftRedeem.toFront')}
       </Link>
     </Page>
@@ -188,7 +190,7 @@ function SignedOut({ code }: { code: string }) {
   );
 }
 
-function SignedIn({ code }: { code: string }) {
+function SignedIn({ code, email }: { code: string; email: string | undefined }) {
   const { locale, t } = useI18n();
   const navigate = useNavigate();
   const preview = useGiftPreview(code);
@@ -210,6 +212,15 @@ function SignedIn({ code }: { code: string }) {
   }
   if (gift.redeemed === 'byYou') return <Yours code={code} gift={gift} />;
 
+  const onRedeem = () => {
+    if (redeem.isPending) return;
+    redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') });
+  };
+  // Logger kun ud her i browseren. Siden viser så gaven uden login og husker
+  // koden, så man kommer tilbage hertil efter login på den rigtige konto.
+  const switchAccount = () => void supabase.auth.signOut({ scope: 'local' });
+  const spinner = redeem.isPending && <span className="loading loading-spinner loading-sm" />;
+
   return (
     <Page signedIn>
       <Landing
@@ -218,21 +229,57 @@ function SignedIn({ code }: { code: string }) {
         action={
           <div className="flex flex-col gap-3">
             {redeem.isError && <FormError>{t('giftRedeem.redeemError')}</FormError>}
-            <button
-              type="button"
-              // Ikke disabled: daisyUI gør en disabled knap grå. Den bliver plum
-              // med en spinner, og et ekstra tryk gør ingenting.
-              aria-busy={redeem.isPending}
-              // Knappen lover "begynd", så man lander direkte i opsætningen af bogen.
-              onClick={() => {
-                if (redeem.isPending) return;
-                redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') });
-              }}
-              className="btn btn-primary h-14 rounded-full text-17 font-bold"
-            >
-              {redeem.isPending && <span className="loading loading-spinner loading-sm" />}
-              {t('giftRedeem.redeem')}
-            </button>
+            {gift.sentToOtherEmail ? (
+              // Mailet til en anden adresse: at skifte konto er det oplagte, men
+              // det er ikke spærret, for modtageren kan have flere mails.
+              <>
+                <div role="status" className="alert alert-warning alert-soft flex flex-col items-start gap-1 text-15">
+                  <span className="font-bold">{t('giftRedeem.otherEmailTitle')}</span>
+                  <span>{t('giftRedeem.otherEmailLead', { email: email ?? '' })}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={switchAccount}
+                  className="btn btn-primary h-14 rounded-full text-17 font-bold"
+                >
+                  {t('giftRedeem.switchAccount')}
+                </button>
+                <button
+                  type="button"
+                  aria-busy={redeem.isPending}
+                  onClick={onRedeem}
+                  className="btn btn-ghost h-auto min-h-14 rounded-full text-17 font-bold break-all whitespace-normal"
+                >
+                  {spinner}
+                  {t('giftRedeem.redeemAnyway', { email: email ?? '' })}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  // Ikke disabled: daisyUI gør en disabled knap grå. Den bliver plum
+                  // med en spinner, og et ekstra tryk gør ingenting.
+                  aria-busy={redeem.isPending}
+                  // Knappen lover "begynd", så man lander direkte i opsætningen af bogen.
+                  onClick={onRedeem}
+                  className="btn btn-primary h-14 rounded-full text-17 font-bold"
+                >
+                  {spinner}
+                  {t('giftRedeem.redeem')}
+                </button>
+                {email && (
+                  <p className="text-center text-base break-all">
+                    <span className="sv-muted">{t('giftRedeem.account')}</span>{' '}
+                    <span className="font-bold">{email}</span>
+                    {' · '}
+                    <button type="button" onClick={switchAccount} className="link font-bold">
+                      {t('giftRedeem.switchAccount')}
+                    </button>
+                  </p>
+                )}
+              </>
+            )}
           </div>
         }
       />
@@ -263,7 +310,7 @@ function Yours({ code, gift }: { code: string; gift: ShownGift }) {
         >
           {t('giftRedeem.start')}
         </Link>
-        <Link to="/" className="btn btn-outline h-14 flex-1 rounded-full text-17 font-bold">
+        <Link to="/" className="btn border-0 bg-base-200 hover:bg-base-300 h-14 flex-1 rounded-full text-17 font-bold">
           {t('giftRedeem.library')}
         </Link>
       </div>

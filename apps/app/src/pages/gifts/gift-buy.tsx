@@ -444,7 +444,7 @@ export function GiftBuy() {
                 <button
                   type="button"
                   onClick={() => go((step - 1) as Step)}
-                  className="btn btn-outline h-14 rounded-full px-6 text-17 font-bold"
+                  className="btn border-0 bg-base-200 hover:bg-base-300 h-14 rounded-full px-6 text-17 font-bold"
                 >
                   {t('gifts.buy.back')}
                 </button>

@@ -1,0 +1,3 @@
+ALTER TABLE "admin_actions" DROP CONSTRAINT "admin_actions_action_check";--> statement-breakpoint
+ALTER TABLE "feedback" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "admin_actions" ADD CONSTRAINT "admin_actions_action_check" CHECK (action in ('gift_issued', 'gift_resent', 'gift_cancelled', 'thread_replied', 'thread_closed', 'thread_reopened', 'thread_marked_unread', 'feedback_created', 'feedback_replied', 'feedback_archived', 'feedback_restored', 'question_created', 'question_updated', 'question_archived', 'question_restored', 'translation_edited', 'report_reasonable', 'report_not_reasonable', 'thresholds_changed'));

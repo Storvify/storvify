@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  adminActions,
   followUps,
   followUpTranslations,
   questions,
@@ -7,6 +8,7 @@ import {
   type Db,
 } from '@storvify/db';
 import {
+  type AdminAction,
   sameVariables,
   translationLocales,
   type CreateQuestion,
@@ -133,13 +135,14 @@ export class QuestionsService {
     }
   }
 
-  async create(input: CreateQuestion): Promise<Question> {
+  async create(staffId: string, input: CreateQuestion): Promise<Question> {
     const [row] = await this.db.insert(questions).values(input).returning();
+    await this.log(staffId, 'question_created', row!.id);
     await this.translateQuestion(row!, true);
     return this.get(row!.id);
   }
 
-  async update(id: string, { archived, ...input }: UpdateQuestion): Promise<Question> {
+  async update(id: string, staffId: string, { archived, ...input }: UpdateQuestion): Promise<Question> {
     const [before] = await this.db.select().from(questions).where(eq(questions.id, id));
     if (!before) throw new NotFoundException();
     const archivedAt = archived === undefined ? {} : { archivedAt: archived ? new Date() : null };
@@ -148,6 +151,8 @@ export class QuestionsService {
       .set({ ...input, ...archivedAt })
       .where(eq(questions.id, id))
       .returning();
+    if (Object.keys(input).length > 0) await this.log(staffId, 'question_updated', id);
+    if (archived !== undefined) await this.log(staffId, archived ? 'question_archived' : 'question_restored', id);
     // Gennemlæste oversættelser bliver stående som forældede, så et menneske
     // kan tage stilling; maskinoversættelser laves bare om.
     if (row!.text !== before.text) await this.translateQuestion(row!, true);
@@ -169,7 +174,7 @@ export class QuestionsService {
     return this.get(id);
   }
 
-  async updateTranslation(id: string, locale: Locale, { text }: UpdateTranslation) {
+  async updateTranslation(id: string, staffId: string, locale: Locale, { text }: UpdateTranslation) {
     const question = await this.get(id);
     if (locale === question.locale || !sameVariables(question.text, text)) {
       throw new BadRequestException({ message: 'variables_mismatch' });
@@ -181,7 +186,13 @@ export class QuestionsService {
       status: 'reviewed',
       sourceText: question.text,
     });
+    await this.log(staffId, 'translation_edited', id);
     return this.get(id);
+  }
+
+  // Ændringer i spørgsmålsbanken står i admin-loggen. De rammer ingen kunde.
+  private async log(staffId: string, action: AdminAction, questionId: string): Promise<void> {
+    await this.db.insert(adminActions).values({ staffId, action, targetType: 'question', targetId: questionId });
   }
 
   /**

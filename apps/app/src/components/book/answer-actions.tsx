@@ -108,7 +108,7 @@ export function AnswerMenu({
         <button
           type="button"
           onClick={onClose}
-          className="btn mt-4 h-auto min-h-[52px] border-base-300 bg-transparent text-17 font-bold"
+          className="btn border-0 bg-base-200 hover:bg-base-300 mt-4 h-auto min-h-[52px] text-17 font-bold"
         >
           {t('answers.menuClose')}
         </button>
@@ -160,7 +160,7 @@ export function DeleteAnswerDialog({
           </p>
         )}
         <div className="modal-action mt-6 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={() => ref.current?.close()} className="btn btn-lg btn-ghost border-base-300">
+          <button type="button" onClick={() => ref.current?.close()} className="btn btn-lg btn-ghost">
             {t('answers.cancel')}
           </button>
           <button type="button" disabled={pending} onClick={onConfirm} className="btn btn-lg btn-error font-bold">

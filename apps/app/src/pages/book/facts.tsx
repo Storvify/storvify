@@ -256,7 +256,7 @@ function FactItem({ id, fact, flagged = false }: { id: string; fact: Fact; flagg
               type="button"
               onClick={() => save({ value: fact.value, detail: fact.detail })}
               disabled={update.isPending}
-              className="btn btn-sm mt-1 h-11 self-start rounded-field border-base-300 bg-base-100 px-5 text-[15px] font-medium"
+              className="btn border-0 bg-base-200 hover:bg-base-300 btn-sm mt-1 h-11 self-start rounded-field px-5 text-[15px] font-medium"
             >
               {update.isPending && <span className="loading loading-spinner loading-xs" />}
               {t('facts.confirm')}

@@ -23,7 +23,7 @@ import {
   type UpdateQuestion,
   type UpdateTranslation,
 } from '@storvify/shared';
-import { AuthGuard, StaffGuard } from '../common/auth.guard';
+import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { QuestionsService } from './questions.service';
 
@@ -50,17 +50,19 @@ export class QuestionsController {
 
   @Post()
   create(
+    @UserId() staffId: string,
     @Body(new ZodValidationPipe(CreateQuestionSchema)) input: CreateQuestion,
   ): Promise<Question> {
-    return this.questions.create(input);
+    return this.questions.create(staffId, input);
   }
 
   @Patch(':id')
   update(
+    @UserId() staffId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateQuestionSchema)) input: UpdateQuestion,
   ): Promise<Question> {
-    return this.questions.update(id, input);
+    return this.questions.update(id, staffId, input);
   }
 
   // Ny maskinoversættelse, også hvis den gamle var gennemlæst.
@@ -75,10 +77,11 @@ export class QuestionsController {
   // En rettet oversættelse gemmes som gennemlæst.
   @Put(':id/translations/:locale')
   updateTranslation(
+    @UserId() staffId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('locale', new ZodValidationPipe(LocaleSchema)) locale: Locale,
     @Body(new ZodValidationPipe(UpdateTranslationSchema)) input: UpdateTranslation,
   ): Promise<Question> {
-    return this.questions.updateTranslation(id, locale, input);
+    return this.questions.updateTranslation(id, staffId, locale, input);
   }
 }

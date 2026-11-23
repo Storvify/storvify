@@ -46,6 +46,7 @@ export const queryKeys = {
     customerList: (filter: object) => ['admin', 'customers', 'list', filter] as const,
     customer: (id: string) => ['admin', 'customers', 'detail', id] as const,
     giftCards: (filter: object) => ['admin', 'customers', 'gift-cards', filter] as const,
+    giftPrice: ['admin', 'gift-price'] as const,
     giftCard: (id: string) => ['admin', 'customers', 'gift-card', id] as const,
     actions: (filter: object) => ['admin', 'customers', 'actions', filter] as const,
     questions: ['admin', 'questions'] as const,

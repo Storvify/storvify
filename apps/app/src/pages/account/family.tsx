@@ -209,7 +209,7 @@ function ShareLink({ bookId, access }: { bookId: string; access: BookAccess }) {
               type="button"
               disabled={revoke.isPending}
               onClick={() => revoke.mutate(access.link!.id)}
-              className="btn btn-outline h-14 rounded-full border-base-300 px-7 text-17 font-bold"
+              className="btn border-0 bg-base-200 hover:bg-base-300 h-14 rounded-full px-7 text-17 font-bold"
             >
               {t('family.closeLink')}
             </button>
@@ -220,7 +220,7 @@ function ShareLink({ bookId, access }: { bookId: string; access: BookAccess }) {
           type="button"
           disabled={createLink.isPending}
           onClick={() => createLink.mutate()}
-          className="btn btn-outline h-14 self-start rounded-full border-base-300 px-7 text-17 font-bold"
+          className="btn border-0 bg-base-200 hover:bg-base-300 h-14 self-start rounded-full px-7 text-17 font-bold"
         >
           {t('family.createLink')}
         </button>

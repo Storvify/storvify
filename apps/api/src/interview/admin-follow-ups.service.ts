@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   books,
+  adminActions,
   followUpReports,
   followUpThresholds,
   interviewMessages,
@@ -117,6 +118,12 @@ export class AdminFollowUpsService {
       .where(eq(followUpReports.id, reportId))
       .returning({ id: followUpReports.id });
     if (!row) throw new NotFoundException(`Report ${reportId} not found`);
+    await this.db.insert(adminActions).values({
+      staffId: userId,
+      action: verdict === 'reasonable' ? 'report_reasonable' : 'report_not_reasonable',
+      targetType: 'follow_up_report',
+      targetId: reportId,
+    });
   }
 
   async stats(): Promise<AdminFollowUpStats> {
@@ -194,7 +201,16 @@ export class AdminFollowUpsService {
 
   /** Nye grænser gælder fra næste sæt spørgsmål. Rækken er også loggen. */
   async setThresholds(userId: string, input: FollowUpThresholds): Promise<void> {
-    await this.db.insert(followUpThresholds).values({ ...input, changedBy: userId });
+    const [row] = await this.db
+      .insert(followUpThresholds)
+      .values({ ...input, changedBy: userId })
+      .returning({ id: followUpThresholds.id });
+    await this.db.insert(adminActions).values({
+      staffId: userId,
+      action: 'thresholds_changed',
+      targetType: 'follow_up_thresholds',
+      targetId: row!.id,
+    });
   }
 
   /**

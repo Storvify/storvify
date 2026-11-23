@@ -66,7 +66,7 @@ export function Voicing() {
         </ol>
         <Link
           to={`${bookPath(book.data)}/review`}
-          className="btn btn-lg mt-8 self-start border-base-300 bg-base-100 text-lg font-medium"
+          className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg mt-8 self-start text-lg font-medium"
         >
           <BookOpenIcon className="size-5" />
           {t('voicing.read')}

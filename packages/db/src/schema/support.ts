@@ -49,6 +49,9 @@ export const feedback = pgTable(
       .references((): AnyPgColumn => supportMessages.id, { onDelete: 'cascade' }),
     // Den af os, der oprettede den. Null for feedback fra appen.
     createdBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
+    // Sat, når en af os har arkiveret den. Arkiveret feedback tæller ikke med
+    // i tallene, emnerne eller ulæste og vises kun under Arkiveret.
+    archivedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     index('feedback_created_at_idx').on(t.createdAt),

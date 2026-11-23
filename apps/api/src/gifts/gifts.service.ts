@@ -238,11 +238,11 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     throw new ConflictException('The gift is already sent or redeemed');
   }
 
-  async preview(userId: string, code: string): Promise<GiftPreview> {
+  async preview(userId: string, code: string, email?: string): Promise<GiftPreview> {
     const gift = await this.find(userId, code);
     // Køberens egne besøg tæller ikke som åbnet.
     if (gift.purchaserId !== userId) await this.markOpened(gift);
-    return this.toPreview(userId, gift);
+    return this.toPreview(userId, gift, email);
   }
 
   // Første gang gaven åbnes på /gift/{code} (docs/DOMAIN.md, "Ordrer og
@@ -272,7 +272,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
   }
 
   // Idempotent for den, der allerede har indløst den.
-  async redeem(userId: string, code: string): Promise<GiftPreview> {
+  async redeem(userId: string, code: string, email?: string): Promise<GiftPreview> {
     const gift = await this.find(userId, code);
     if (!gift.redeemedBy && gift.cancelledAt) throw new GoneException('The gift is cancelled');
     if (!gift.redeemedBy && isExpired(gift)) throw new GoneException('The gift has expired');
@@ -295,7 +295,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
         .add('gift-redeemed', { giftId: gift.id })
         .catch((error: unknown) => this.logger.error(`Takkemail for gave ${gift.id} kom ikke i kø`, error));
     }
-    return this.toPreview(userId, redeemed as PaidGift);
+    return this.toPreview(userId, redeemed as PaidGift, email);
   }
 
   // En ukendt eller ubetalt kode tæller som en forkert kode. Nøglen er
@@ -319,7 +319,9 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     return gift as PaidGift;
   }
 
-  private toPreview(userId: string, gift: PaidGift): GiftPreview {
+  // `email` er den indloggede kontos mail. En print-gave har ingen modtagermail,
+  // og uden mail på kontoen kan vi ikke sammenligne; så advares der ikke.
+  private toPreview(userId: string, gift: PaidGift, email?: string): GiftPreview {
     const redeemed = gift.redeemedBy
       ? gift.redeemedBy === userId
         ? 'byYou'
@@ -335,6 +337,8 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       message: gift.message,
       redeemed,
       expiresOn: giftExpiresOn(gift.paidAt),
+      sentToOtherEmail:
+        !!gift.recipientEmail && !!email && gift.recipientEmail.trim().toLowerCase() !== email.trim().toLowerCase(),
     };
   }
 }

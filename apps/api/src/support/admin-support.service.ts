@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
+import { adminActions, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
   ADMIN_PAGE_SIZE,
   FeedbackTopicSchema,
@@ -9,11 +9,14 @@ import {
   type FeedbackStats,
   type SupportUnread,
 } from '@storvify/shared';
-import { arrayContains, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, arrayContains, count, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 import { SupportThreadsService } from './support-threads.service';
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
+
+// Arkiveret feedback tæller ikke med i listen, tallene, emnerne eller ulæste.
+const notArchived = isNull(feedback.archivedAt);
 
 // Feedback og ulæst-tælleren i admin. Henvendelser er tråde (SupportThreadsService).
 // Kun for os (StaffGuard i controlleren).
@@ -25,7 +28,10 @@ export class AdminSupportService {
   ) {}
 
   async feedback(filter: AdminFeedbackFilter): Promise<AdminFeedbackList> {
-    const where = filter.topic ? arrayContains(feedback.topics, [filter.topic]) : undefined;
+    const where = and(
+      filter.archived ? isNotNull(feedback.archivedAt) : notArchived,
+      filter.topic ? arrayContains(feedback.topics, [filter.topic]) : undefined,
+    );
     const [rows, [total], stats] = await Promise.all([
       this.db
         .select({
@@ -58,6 +64,7 @@ export class AdminSupportService {
         readAt: iso(row.readAt),
         user: row.userId ? { id: row.userId, name, email } : null,
         source: threadId && threadNumber !== null ? { threadId, threadNumber } : null,
+        archivedAt: iso(row.archivedAt),
       })),
       total: total?.count ?? 0,
       stats,
@@ -92,7 +99,31 @@ export class AdminSupportService {
       .onConflictDoNothing({ target: feedback.sourceMessageId })
       .returning({ id: feedback.id });
     if (!row) throw new ConflictException('Beskeden er allerede blevet til feedback');
+    await this.db.insert(adminActions).values({
+      staffId,
+      customerId: source.userId,
+      action: 'feedback_created',
+      targetType: 'feedback',
+      targetId: row.id,
+    });
     return row;
+  }
+
+  /** Arkivér en feedback, eller hent den frem igen. Begge dele står i loggen. */
+  async archiveFeedback(id: string, staffId: string, archived: boolean): Promise<void> {
+    const [row] = await this.db
+      .update(feedback)
+      .set({ archivedAt: archived ? sql`coalesce(${feedback.archivedAt}, now())` : null })
+      .where(eq(feedback.id, id))
+      .returning({ userId: feedback.userId });
+    if (!row) throw new NotFoundException();
+    await this.db.insert(adminActions).values({
+      staffId,
+      customerId: row.userId,
+      action: archived ? 'feedback_archived' : 'feedback_restored',
+      targetType: 'feedback',
+      targetId: id,
+    });
   }
 
   async markFeedbackRead(id: string): Promise<void> {
@@ -106,7 +137,7 @@ export class AdminSupportService {
 
   async unread(): Promise<SupportUnread> {
     const [[fb], contact] = await Promise.all([
-      this.db.select({ count: count() }).from(feedback).where(isNull(feedback.readAt)),
+      this.db.select({ count: count() }).from(feedback).where(and(isNull(feedback.readAt), notArchived)),
       this.threads.newCount(),
     ]);
     return { feedback: fb?.count ?? 0, contact };
@@ -120,10 +151,12 @@ export class AdminSupportService {
           unread: sql<number>`count(*) filter (where ${feedback.readAt} is null)::int`,
           mayContact: sql<number>`count(*) filter (where ${feedback.mayContact})::int`,
         })
-        .from(feedback),
+        .from(feedback)
+        .where(notArchived),
       this.db
         .select({ topic: sql<string>`t`, count: sql<number>`count(*)::int` })
         .from(sql`${feedback}, unnest(${feedback.topics}) as t`)
+        .where(notArchived)
         .groupBy(sql`t`)
         .orderBy(desc(sql`count(*)`)),
     ]);

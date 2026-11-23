@@ -81,7 +81,7 @@ export function Case() {
       <div className="mx-auto flex w-full max-w-[840px] flex-col gap-5">
         <Link
           to="/help"
-          className="btn h-auto min-h-12 self-start border-base-300 bg-base-200 pl-3.5 pr-5 text-17 font-bold"
+          className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-12 self-start pl-3.5 pr-5 text-17 font-bold"
         >
           <ChevronLeftIcon className="size-5" />
           {t('support.backToHelp')}
@@ -447,7 +447,7 @@ function ReplyForm({
       )}
     </>
   );
-  const attachClass = `btn btn-outline h-auto min-h-14 border-[1.5px] text-17 font-bold ${full ? 'btn-disabled' : ''}`;
+  const attachClass = `btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-14 text-17 font-bold ${full ? 'btn-disabled' : ''}`;
   const reopenHint = closed && <p className="sv-muted text-15">{t('cases.reopenHint')}</p>;
 
   if (drag.mobile) {
@@ -482,7 +482,7 @@ function ReplyForm({
                 <button
                   type="button"
                   onClick={close}
-                  className="btn h-auto min-h-12 border-base-300 bg-base-200 px-5 text-17 font-bold"
+                  className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-12 px-5 text-17 font-bold"
                 >
                   <XIcon className="size-5" />
                   {t('cases.close')}

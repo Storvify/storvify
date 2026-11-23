@@ -423,7 +423,7 @@ export function Library() {
                 </div>
               );
             })}
-            <Link to="/books/create" className="mt-4 flex items-center gap-3 self-start rounded-full border border-base-300 py-2 pr-5 pl-2 font-bold">
+            <Link to="/books/create" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
               <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
                 <PlusIcon className="size-5" />
               </span>

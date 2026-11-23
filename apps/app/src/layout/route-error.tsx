@@ -62,7 +62,7 @@ export function RouteError({ inLayout = false }: { inLayout?: boolean }) {
             <RetryIcon className="size-5" />
             {t('error.retry')}
           </button>
-          <Link to="/" reloadDocument className="btn btn-outline btn-lg text-lg font-medium">
+          <Link to="/" reloadDocument className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg text-lg font-medium">
             {t('error.home')}
           </Link>
         </div>

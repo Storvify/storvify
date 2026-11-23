@@ -34,7 +34,7 @@ function Notice({ title, lead, signedIn }: { title: string; lead?: string; signe
         <h1 className="sv-display text-34 leading-tight sm:text-5xl">{title}</h1>
         {lead && <p className="sv-muted text-19">{lead}</p>}
       </div>
-      <Link to="/" className="btn btn-outline h-14 self-start rounded-full px-7 text-17 font-bold">
+      <Link to="/" className="btn border-0 bg-base-200 hover:bg-base-300 h-14 self-start rounded-full px-7 text-17 font-bold">
         {t(signedIn ? 'nav.toLibrary' : 'giftRedeem.toFront')}
       </Link>
     </Page>

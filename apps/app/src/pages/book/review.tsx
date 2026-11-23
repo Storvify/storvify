@@ -233,7 +233,7 @@ export function ReviewChapter() {
           {index > 0 ? (
             <Link
               to={`/books/${id}/review/${index}`}
-              className="btn btn-lg btn-ghost border-base-300 text-lg font-medium"
+              className="btn btn-lg btn-ghost text-lg font-medium"
             >
               <ChevronLeftIcon className="size-5" />
               {t('review.previous')}

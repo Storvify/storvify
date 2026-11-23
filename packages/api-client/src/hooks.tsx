@@ -1002,6 +1002,16 @@ export function useReviewFollowUpReport() {
   });
 }
 
+/** Arkivér en feedback eller hent den frem. Listen, tallene og badgen hentes igen. */
+export function useArchiveFeedback() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) => api.admin.support.archiveFeedback(id, archived),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
 export function useMarkFeedbackRead() {
   const api = useApiClient();
   const queryClient = useQueryClient();
@@ -1132,6 +1142,16 @@ export function useAdminGiftCards(filter: Partial<AdminGiftCardFilter>) {
   return useQuery({
     queryKey: queryKeys.admin.giftCards(filter),
     queryFn: () => api.admin.giftCards.list(filter),
+  });
+}
+
+/** Grundprisen for en bog fra Stripe. Ændrer sig sjældent, så den hentes én gang. */
+export function useAdminGiftPrice() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.giftPrice,
+    queryFn: () => api.admin.giftCards.price(),
+    staleTime: Infinity,
   });
 }
 

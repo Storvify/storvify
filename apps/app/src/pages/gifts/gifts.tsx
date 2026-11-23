@@ -21,7 +21,7 @@ export function Gifts() {
     <div className="flex flex-col gap-8 md:gap-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('nav.gifts')}</h1>
-        <Link to="/orders" className="btn btn-outline h-11 rounded-full border-base-300 px-[18px] text-15 font-bold">
+        <Link to="/orders" className="btn border-0 bg-base-200 hover:bg-base-300 h-11 rounded-full px-[18px] text-15 font-bold">
           <ReceiptIcon className="size-[18px]" />
           {t('account.orders')}
         </Link>

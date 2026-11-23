@@ -12,10 +12,10 @@ import { createdAt, oneOf } from './columns';
 import { profiles } from './profiles';
 
 /**
- * Log over det, vi ændrer for en kunde i admin (#86): udsted, gensend og
- * annullér gavekort. Til os selv ("hvem gav den gave?") og til GDPR, fordi vi
- * ændrer i persondata. Rækken slettes med kunden. Uden policies: kun api'en
- * læser og skriver.
+ * Log over det, vi gør og ændrer i admin: gavekort, sager, feedback,
+ * spørgsmålsbanken og AI-spørgsmålene. Til os selv ("hvem gjorde hvad?") og
+ * til GDPR, når vi ændrer i en kundes data. En række om en kunde slettes med
+ * kunden. Uden policies: kun api'en læser og skriver.
  */
 export const adminActions = pgTable(
   'admin_actions',

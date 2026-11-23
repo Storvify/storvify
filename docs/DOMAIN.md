@@ -373,6 +373,15 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   indløsningen sendes modtageren direkte til `/books/create`; åbnes linket
   igen, vises "Nu begynder din historie" med kortet som indløst. Højst 10
   forkerte koder i timen pr. bruger, og pr. IP uden login.
+- **Hvilken konto** (bygget 23. nov. 2026): koden er ikke bundet til en
+  mail, så den, der er logget ind, indløser den. Siden viser derfor kontoens
+  mail ved knappen og "Skift konto", der logger ud i browseren og bliver på
+  gaven, så man kan logge ind på den rigtige konto. Er gaven mailet til en
+  anden adresse end kontoens (`sentToOtherEmail`, sammenlignet i api'en uden
+  forskel på store og små bogstaver), advarer siden, og "Skift konto" bliver
+  den primære knap. Indløsningen er ikke spærret, for modtageren kan have
+  flere mails. Modtagerens mail sendes ikke til appen. En print-gave har
+  ingen modtagermail og giver ingen advarsel.
 - **Åbnet:** `gift_cards.opened_at` sættes første gang siden for koden
   (`/gift/{code}`) åbnes, af en uden login eller en anden end køberen. Målt
   i api'en, ingen sporingspixel i mailen. Køberen ser det i forløbet under
@@ -383,8 +392,8 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   nye bog betalt (`gift_cards.book_id`), og modtageren er dens skaber. Bogen
   er klar, så snart stemmen er valgt på smagsprøven, uden betaling.
 - **Udstedt fra admin** (bygget 19. nov. 2026, #86): vi kan give et gavekort
-  væk uden betaling (kompensation, konkurrence, presse, test eller andet, med
-  en note). Det har ingen Stripe-session og intet beløb, men en grund
+  væk uden betaling (kompensation, konkurrence, presse eller test, med en
+  frivillig note). Det har ingen Stripe-session og intet beløb, men en grund
   (`gift_cards.issue_reason`) og hvem af os der udstedte det (`issued_by`).
   `paid_at` er udstedelsen, så kode, gyldighed, mail og indløsning er som et
   købt. Det sendes ved workerens næste runde, tæller ikke som omsætning eller
@@ -472,6 +481,9 @@ når tråden hører til kundens konto; tråde om en feedback vises kun i admin.
   sagens bruger, eller ingen, hvis mailen kom fra en ukendt afsender. Den må
   ikke kontaktes som feedback (vi svarer i sagen), tæller som læst og linker
   tilbage til sagen. Beskeden får mærket "Feedback oprettet".
+- **Arkiveret feedback:** en af os kan arkivere en feedback med ikonet i
+  hjørnet. Den står så kun under Arkiveret og tæller ikke med i tallene,
+  emnerne eller ulæste. Den kan hentes frem igen. Begge dele står i loggen.
 
 ## Datamodel
 

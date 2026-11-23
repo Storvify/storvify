@@ -196,7 +196,7 @@ function ReportRow({ item, limits }: { item: AdminFollowUpReport; limits: Follow
               onClick={() => verdict('not_reasonable')}
               disabled={review.isPending}
               aria-pressed={item.verdict === 'not_reasonable'}
-              className="btn btn-ghost border-base-300"
+              className="btn btn-ghost"
             >
               {t('followUps.markNotReasonable')}
             </button>
@@ -318,7 +318,7 @@ function Guardrails({ guardrails }: { guardrails: AdminFollowUpGuardrails }) {
               type="button"
               onClick={() => setDraft(guardrails.defaults)}
               disabled={SCORE_KEYS.every((key) => draft[key] === guardrails.defaults[key])}
-              className="btn btn-ghost border-base-300"
+              className="btn btn-ghost"
             >
               {t('followUps.guardrails.reset')}
             </button>

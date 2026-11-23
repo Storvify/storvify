@@ -68,10 +68,15 @@ export const AdminFeedbackSchema = z.object({
   user: z.object({ id: z.uuid(), name: z.string().nullable(), email: z.string().nullable() }).nullable(),
   // Sagen, feedbacken er lavet ud fra i admin. Null for feedback fra appen.
   source: z.object({ threadId: z.uuid(), threadNumber: z.number().int() }).nullable(),
+  archivedAt: z.iso.datetime().nullable(),
 });
 export type AdminFeedback = z.infer<typeof AdminFeedbackSchema>;
 
-/** Tal over al feedback, uanset filter. */
+/** Arkivér en feedback, eller hent den frem igen. */
+export const ArchiveFeedbackSchema = z.object({ archived: z.boolean() });
+export type ArchiveFeedback = z.infer<typeof ArchiveFeedbackSchema>;
+
+/** Tal over al feedback, der ikke er arkiveret, uanset filter. */
 export const FeedbackStatsSchema = z.object({
   total: z.number().int(),
   unread: z.number().int(),
@@ -89,6 +94,8 @@ export type AdminFeedbackList = z.infer<typeof AdminFeedbackListSchema>;
 
 export const AdminFeedbackFilterSchema = z.object({
   topic: FeedbackTopicSchema.optional(),
+  // Kun arkiveret feedback. Ellers vises kun den, der ikke er arkiveret.
+  archived: z.stringbool().optional(),
   offset: z.coerce.number().int().min(0).default(0),
 });
 export type AdminFeedbackFilter = z.infer<typeof AdminFeedbackFilterSchema>;
@@ -144,9 +151,16 @@ export const AdminThreadListSchema = z.object({
 });
 export type AdminThreadList = z.infer<typeof AdminThreadListSchema>;
 
+/** Kilder, der kan filtreres på under Henvendelser. Feedback-tråde vises under Feedback. */
+export const ThreadOriginFilterSchema = SupportThreadOriginSchema.exclude(['feedback']);
+export type ThreadOriginFilter = z.infer<typeof ThreadOriginFilterSchema>;
+
 export const AdminThreadFilterSchema = z.object({
   status: ContactStatusSchema.optional(),
   topic: ContactTopicSchema.optional(),
+  origin: ThreadOriginFilterSchema.optional(),
+  // Fritekst: sagsnummer (med eller uden #), navn, mail, emne eller tekst i en besked.
+  q: z.string().trim().max(200).optional(),
   offset: z.coerce.number().int().min(0).default(0),
 });
 export type AdminThreadFilter = z.infer<typeof AdminThreadFilterSchema>;

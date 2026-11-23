@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
+import { adminActions, contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { replyAddress, type InboundMail } from '@storvify/shared';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -56,13 +56,15 @@ beforeEach(async () => {
     insert into auth.users values ('${USER_ID}', 'Kunde@Example.com'), ('${STAFF_ID}', 'os@storvify.com');
   `);
   // Tabellerne laves fra Drizzle-skemaet med samme casing som createDb.
-  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages, supportAttachments };
+  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages, supportAttachments, adminActions };
   const statements = await generateMigration(
     generateDrizzleJson({}),
     generateDrizzleJson(tables, undefined, undefined, 'snake_case'),
   );
   for (const statement of statements) await client.exec(statement);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
+  // Alle brugere har en profil, som loggen over vores handlinger peger på.
+  await db.insert(profiles).values([{ id: USER_ID }, { id: STAFF_ID }]);
   // Lageret bruges kun til vedhæftninger, som indgående mails ikke har her.
   threads = new SupportThreadsService(db, brevo, {} as SupportStorage);
   inbound = new InboundMailService(db, threads);
@@ -130,7 +132,7 @@ describe('indgående mail', () => {
 
   it('kundens svar på mail genåbner en lukket sag', async () => {
     const { thread } = await answeredThread();
-    await threads.update(thread.id, { closed: true });
+    await threads.update(thread.id, STAFF_ID, { closed: true });
     await inbound.receive(mail({ to: replyAddress(thread.replyToken) }));
     expect((await threads.detail(thread.id)).closedAt).toBeNull();
   });

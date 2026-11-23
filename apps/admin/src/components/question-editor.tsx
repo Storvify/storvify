@@ -23,7 +23,7 @@ import { useI18n } from '../i18n/i18n';
 import { questionHints } from '../lib/question-hints';
 import { stateClass, translationState } from '../lib/translation-state';
 import { CloseIcon, InfoIcon, SpeakerIcon, WarningIcon } from './icons';
-import { alertClass, badgeClass } from './support-parts';
+import { alertClass, badgeClass, softButton } from './support-parts';
 import { QuestionText } from './question-text';
 
 export type EditorTarget =
@@ -351,7 +351,7 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
           type="button"
           onClick={() => retranslate.mutate({ id: question.id, locale })}
           disabled={pending}
-          className="btn border-base-300 bg-transparent font-normal"
+          className="btn btn-ghost font-normal"
         >
           {t('translation.retranslate')}
         </button>
@@ -364,7 +364,7 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
             !sameVariables(question.text, text) ||
             (!changed && state === 'reviewed')
           }
-          className="btn btn-outline"
+          className={softButton}
         >
           {t('translation.approve')}
         </button>

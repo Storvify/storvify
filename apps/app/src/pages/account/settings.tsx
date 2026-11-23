@@ -75,7 +75,7 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
 function RowButton({ label }: { label: 'settings.edit' | 'settings.add' | 'settings.change' }) {
   const { t } = useI18n();
   return (
-    <button type="button" className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-5 text-15 font-bold">
+    <button type="button" className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold">
       {t(label)}
     </button>
   );
@@ -165,7 +165,7 @@ function LanguageRow({ userId }: { userId: string }) {
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-controls="sprogvalg"
-          className="btn h-auto min-h-11 border-base-300 bg-transparent px-5 text-15 font-bold"
+          className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 px-5 text-15 font-bold"
         >
           {t('settings.change')}
         </button>
@@ -336,7 +336,7 @@ function DevicesRows({ userId }: { userId: string }) {
                 onClick={() => signOut.mutate(session.id)}
                 disabled={signOut.isPending}
                 aria-label={t('settings.signOutDevice', { device: name })}
-                className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-5 text-15 font-bold"
+                className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold"
               >
                 {t('logout')}
               </button>
@@ -350,7 +350,7 @@ function DevicesRows({ userId }: { userId: string }) {
             type="button"
             onClick={() => signOut.mutate(undefined)}
             disabled={signOut.isPending}
-            className="btn h-auto min-h-11 shrink-0 border-base-300 bg-transparent px-5 text-15 font-bold"
+            className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold"
           >
             {t('logout')}
           </button>
@@ -462,7 +462,7 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
         <button
           type="button"
           onClick={() => supabase.auth.signOut()}
-          className="btn h-[52px] border-base-300 bg-transparent text-17 font-bold"
+          className="btn border-0 bg-base-200 hover:bg-base-300 h-[52px] text-17 font-bold"
         >
           <LogOutIcon className="size-5" />
           {t('logout')}

@@ -34,7 +34,7 @@ export function DeleteBookDialog({ id, title, onClose }: { id: string; title: st
           </p>
         )}
         <div className="modal-action mt-6 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={() => ref.current?.close()} className="btn btn-lg btn-ghost border-base-300">
+          <button type="button" onClick={() => ref.current?.close()} className="btn btn-lg btn-ghost">
             {t('books.delete.cancel')}
           </button>
           <button

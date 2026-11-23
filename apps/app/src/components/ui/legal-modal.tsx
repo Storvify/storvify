@@ -92,7 +92,7 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
             href={legalPageUrl(locale, doc)}
             target="_blank"
             rel="noopener"
-            className="btn btn-ghost border-base-300 sm:flex-1"
+            className="btn btn-ghost sm:flex-1"
           >
             {t('legal.fullPage')}
           </a>

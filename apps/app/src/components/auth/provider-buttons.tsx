@@ -52,7 +52,7 @@ export function ProviderButtons({
     <div className="flex flex-col gap-3">
       <button
         type="button"
-        className="btn btn-outline btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
+        className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
         disabled={busy}
         onClick={() => login('google')}
       >
@@ -65,7 +65,7 @@ export function ProviderButtons({
       </button>
       <button
         type="button"
-        className="btn btn-outline btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
+        className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
         disabled={busy}
         onClick={() => login('apple')}
       >

@@ -120,7 +120,7 @@ export function Answers() {
               onClick={() => setGuide(true)}
               aria-label={t('answersGuide.open')}
               title={t('answersGuide.open')}
-              className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted max-sm:size-10 sm:btn-sm"
+              className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -mr-1 sv-muted max-sm:size-10 sm:btn-sm"
             >
               <HelpIcon className="size-5" />
             </button>
@@ -198,7 +198,7 @@ export function Answers() {
                 </p>
                 <Link
                   to={`${bookPath(book)}/interview?${next ? `topic=${next.key}` : 'more=1'}`}
-                  className="btn mt-3.5 rounded-full border-base-300 bg-base-200 font-medium"
+                  className="btn border-0 bg-base-200 hover:bg-base-300 mt-3.5 rounded-full font-medium"
                 >
                   <MicIcon className="size-4" />
                   {t(next ? 'answers.continue' : 'answers.tellMore')}
@@ -355,7 +355,7 @@ function BookSheet({
 
 // Hele kortet er linket. Pillen til højre er kun et visuelt tegn på det.
 const CARD_PILL =
-  'btn btn-ghost pointer-events-none shrink-0 gap-1 rounded-full border-base-300 bg-base-100 px-4 font-medium';
+  'btn btn-ghost pointer-events-none shrink-0 gap-1 rounded-full bg-base-200 px-4 font-medium';
 
 // Ét emne i listen: fortalte emner som kort med "Se og ret", resten stiplede.
 // Nummeret står i kortet, udfyldt når emnet er fortalt.
@@ -827,7 +827,7 @@ function TopicEditor({
               onClick={() => setHelp(true)}
               aria-label={t('topicGuide.title')}
               title={t('topicGuide.title')}
-              className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted max-sm:size-10 sm:btn-sm"
+              className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -mr-1 sv-muted max-sm:size-10 sm:btn-sm"
             >
               <HelpIcon className="size-5" />
             </button>
@@ -929,7 +929,7 @@ function TopicEditor({
                               type="button"
                               onClick={retryFailed}
                               disabled={retry.isPending}
-                              className="btn btn-sm rounded-full border-base-300 bg-base-200 font-medium"
+                              className="btn border-0 bg-base-200 hover:bg-base-300 btn-sm rounded-full font-medium"
                             >
                               {retry.isPending && <span className="loading loading-spinner loading-xs" />}
                               {t('answers.retry')}
@@ -1266,7 +1266,7 @@ function QuestionActions({
       <button
         type="button"
         onClick={onRecord}
-        className={`btn btn-sm whitespace-nowrap rounded-full px-4 font-medium ${quiet ? 'border-base-300 bg-base-100' : 'btn-accent'}`}
+        className={`btn btn-sm whitespace-nowrap rounded-full px-4 font-medium ${quiet ? 'border-0 bg-base-200 hover:bg-base-300' : 'btn-accent'}`}
       >
         <MicIcon className="size-4" />
         {t('answers.tellMore')}
@@ -1274,7 +1274,7 @@ function QuestionActions({
       <button
         type="button"
         onClick={onWrite}
-        className="btn btn-sm whitespace-nowrap rounded-full border-base-300 bg-base-100 px-4 font-medium"
+        className="btn border-0 bg-base-200 hover:bg-base-300 btn-sm whitespace-nowrap rounded-full px-4 font-medium"
       >
         <PencilIcon className="size-4" />
         {t('answers.write')}
@@ -1394,7 +1394,7 @@ function NextQuestion({
           <MicIcon className="size-5" />
           {t('topicNext.answer')}
         </Link>
-        <Link to={`${interview}&write=1`} className="btn rounded-full border-base-300 bg-base-100 px-5 font-medium">
+        <Link to={`${interview}&write=1`} className="btn border-0 bg-base-200 hover:bg-base-300 rounded-full px-5 font-medium">
           <PencilIcon className="size-4" />
           {t('answers.write')}
         </Link>

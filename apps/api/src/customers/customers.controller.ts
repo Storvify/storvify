@@ -26,9 +26,11 @@ import {
   type CancelGift,
   type IssueGift,
   type ResendGift,
+  type BookPrice,
 } from '@storvify/shared';
 import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { SampleService } from '../sample/sample.service';
 import { CustomersService } from './customers.service';
 
 // Kunder, gavekort og loggen i admin (#86). Kun for os (StaffGuard); begge
@@ -36,7 +38,10 @@ import { CustomersService } from './customers.service';
 @Controller('admin')
 @UseGuards(AuthGuard, StaffGuard)
 export class CustomersController {
-  constructor(private readonly customers: CustomersService) {}
+  constructor(
+    private readonly customers: CustomersService,
+    private readonly sample: SampleService,
+  ) {}
 
   @Get('customers')
   list(
@@ -55,6 +60,13 @@ export class CustomersController {
     @Query(new ZodValidationPipe(AdminGiftCardFilterSchema)) filter: AdminGiftCardFilter,
   ): Promise<AdminGiftCardList> {
     return this.customers.giftCards(filter);
+  }
+
+  // Grundprisen for en bog (10 sider) fra Stripe, så admin kan vise, hvad et
+  // udstedt gavekort er værd. Står før :id, så "price" ikke læses som et id.
+  @Get('gift-cards/price')
+  giftPrice(): Promise<BookPrice> {
+    return this.sample.basePrice();
   }
 
   @Get('gift-cards/:id')

@@ -2,22 +2,51 @@ import { z } from 'zod';
 import { BookStatusSchema } from './status';
 import { GIFT_MESSAGE_MAX, GiftDeliverySchema, GiftStatusSchema, GiftTimeSchema } from './gift';
 import { LocaleSchema } from './locale';
-import { GIFT_EXTRA_PAGES } from './pricing';
 import { AdminThreadSchema } from './support';
 
 // Kunder og gavekort i admin (#86). Kun for os: api'en kræver en StaffRole.
 // Admin viser aldrig interviewsvar, transskriptioner eller bogtekst.
 
 /** Hvorfor vi har givet et gavekort væk uden betaling. */
-export const GiftIssueReasonSchema = z.enum(['compensation', 'contest', 'press', 'test', 'other']);
+export const GiftIssueReasonSchema = z.enum(['compensation', 'contest', 'press', 'test']);
 export type GiftIssueReason = z.infer<typeof GiftIssueReasonSchema>;
 
-/** Det, vi ændrer for en kunde i admin, og som står i loggen (admin_actions). */
-export const AdminActionSchema = z.enum(['gift_issued', 'gift_resent', 'gift_cancelled']);
+/**
+ * Det, vi gør og ændrer i admin, og som står i loggen (admin_actions). At
+ * åbne og læse noget logges ikke, kun ændringer.
+ */
+export const AdminActionSchema = z.enum([
+  'gift_issued',
+  'gift_resent',
+  'gift_cancelled',
+  'thread_replied',
+  'thread_closed',
+  'thread_reopened',
+  'thread_marked_unread',
+  'feedback_created',
+  'feedback_replied',
+  'feedback_archived',
+  'feedback_restored',
+  'question_created',
+  'question_updated',
+  'question_archived',
+  'question_restored',
+  'translation_edited',
+  'report_reasonable',
+  'report_not_reasonable',
+  'thresholds_changed',
+]);
 export type AdminAction = z.infer<typeof AdminActionSchema>;
 
 /** Hvad en handling ramte. Køb (refusion) kommer senere. */
-export const AdminTargetSchema = z.enum(['gift_card']);
+export const AdminTargetSchema = z.enum([
+  'gift_card',
+  'support_thread',
+  'feedback',
+  'question',
+  'follow_up_report',
+  'follow_up_thresholds',
+]);
 export type AdminTarget = z.infer<typeof AdminTargetSchema>;
 
 const MoneySchema = z.object({ amount: z.number().int(), currency: z.string() });
@@ -180,6 +209,8 @@ export const AdminActionEntrySchema = z.object({
   // Navn eller mail på den af os, der gjorde det. Null, hvis brugeren er slettet.
   staff: z.string().nullable(),
   customer: AdminPersonSchema.nullable(),
+  // Sagsnummeret, når handlingen ramte en sag. Null, hvis sagen er slettet.
+  threadNumber: z.number().int().nullable(),
   createdAt: z.iso.datetime(),
 });
 export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;
@@ -230,6 +261,9 @@ export type AdminCustomerDetail = z.infer<typeof AdminCustomerDetailSchema>;
 
 const NoteSchema = z.string().trim().max(500);
 
+/** Højst så mange ekstra sider på et gavekort, vi udsteder i admin. */
+export const ISSUED_GIFT_EXTRA_PAGES_MAX = 50;
+
 /** Udsted et gavekort uden betaling. Samme kode, gyldighed, mail og indløsning som et købt. */
 export const IssueGiftSchema = z
   .object({
@@ -242,20 +276,15 @@ export const IssueGiftSchema = z
     delivery: GiftDeliverySchema,
     // Sproget, mailen og gavekortet skrives på.
     locale: LocaleSchema,
-    extraPages: z
-      .number()
-      .int()
-      .refine((pages) => (GIFT_EXTRA_PAGES as readonly number[]).includes(pages))
-      .default(0),
+    // Bygges op af trinene i PAGE_STEPS (5 og 10 sider), så mange gange man
+    // vil, op til grænsen. Et købt gavekort har kun pakkerne i GIFT_EXTRA_PAGES.
+    extraPages: z.number().int().min(0).max(ISSUED_GIFT_EXTRA_PAGES_MAX).multipleOf(5).default(0),
     reason: GiftIssueReasonSchema,
     note: NoteSchema.nullable(),
   })
   .superRefine((gift, ctx) => {
     if (gift.delivery === 'email' && !gift.recipientEmail) {
       ctx.addIssue({ code: 'custom', path: ['recipientEmail'], message: 'Mangler mail' });
-    }
-    if (gift.reason === 'other' && !gift.note) {
-      ctx.addIssue({ code: 'custom', path: ['note'], message: 'Mangler note' });
     }
   });
 export type IssueGift = z.infer<typeof IssueGiftSchema>;

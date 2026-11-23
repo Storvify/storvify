@@ -89,7 +89,7 @@ function StoryOverview({ id }: { id: string }) {
             onClick={() => setGuide(true)}
             aria-label={t('storyGuide.open')}
             title={t('storyGuide.open')}
-            className="btn btn-circle -mr-1 border-base-300 bg-base-100 sv-muted max-sm:size-10 sm:btn-sm"
+            className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -mr-1 sv-muted max-sm:size-10 sm:btn-sm"
           >
             <HelpIcon className="size-5" />
           </button>
@@ -226,7 +226,7 @@ function AnswersButton({ book, className }: { book: Book; className: string }) {
   return (
     <Link
       to={`${bookPath(book)}/answers`}
-      className={`btn btn-lg border-base-300 bg-base-200 text-[17px] font-medium ${className}`}
+      className={`btn border-0 bg-base-200 hover:bg-base-300 btn-lg text-[17px] font-medium ${className}`}
     >
       {answersEditable(book) && <PencilIcon className="size-5" />}
       {t(answersEditable(book) ? 'story.editAnswers' : 'story.seeAnswers')}
@@ -241,7 +241,7 @@ function MoreFirstButton({ id, className }: { id: string; className: string }) {
   return (
     <Link
       to={`/books/${id}/interview?more=1`}
-      className={`btn btn-lg border-base-300 bg-base-200 text-[17px] font-medium ${className}`}
+      className={`btn border-0 bg-base-200 hover:bg-base-300 btn-lg text-[17px] font-medium ${className}`}
     >
       <MicIcon className="size-5" />
       {t('story.tellMoreFirst')}

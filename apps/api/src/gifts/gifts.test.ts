@@ -117,6 +117,12 @@ describe('gavebeviser', () => {
     expect((await gifts.preview(OTHER, code)).redeemed).toBe('byOther');
   });
 
+  it('advarer, når en mail-gave åbnes af en konto med en anden mail', async () => {
+    const code = await gift({ recipientEmail: 'Mor@Example.com' });
+    expect((await gifts.preview(OTHER, code, 'o@example.com')).sentToOtherEmail).toBe(true);
+    expect((await gifts.preview(RECIPIENT, code, 'mor@example.com')).sentToOtherEmail).toBe(false);
+  });
+
   it('en ubetalt kode findes ikke', async () => {
     const code = await gift({ paid: false });
     await expect(gifts.preview(RECIPIENT, code)).rejects.toThrow('Unknown gift code');

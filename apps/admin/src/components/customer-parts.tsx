@@ -1,10 +1,14 @@
-import { useChangeGiftCard } from '@storvify/api-client';
+import { useAdminGiftPrice, useChangeGiftCard } from '@storvify/api-client';
 import {
-  GIFT_EXTRA_PAGES,
+  BASE_PAGES,
+  ISSUED_GIFT_EXTRA_PAGES_MAX,
+  PAGE_STEPS,
   GIFT_MESSAGE_MAX,
   GiftIssueReasonSchema,
   giftMail,
+  onPageHost,
   type AdminActionEntry,
+  type AdminTarget,
   type AdminGiftCard,
   type GiftDelivery,
   type GiftIssueReason,
@@ -12,10 +16,11 @@ import {
   type Locale,
 } from '@storvify/shared';
 import { useEffect, useState, type FormEvent } from 'react';
+import { ENV } from 'varlock/env';
 import { Link, useNavigate } from 'react-router';
 import { useI18n } from '../i18n/i18n';
-import { CloseIcon, EyeIcon, GiftIcon, HistoryIcon } from './icons';
-import { alertClass, badgeClass, chipClass, formatDateTime } from './support-parts';
+import { CloseIcon, EyeIcon, GiftIcon, MinusIcon, PlusIcon } from './icons';
+import { alertClass, badgeClass, chipClass, formatDateTime, softButton } from './support-parts';
 
 // Fælles stykker til Kunder, Gavekort og Log (#86).
 
@@ -63,7 +68,17 @@ export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   );
 }
 
-/** Loggen over handlinger, nyeste først. Gavekortet og kunden er links. */
+// Hvor en handling i loggen fører hen. Feedback og AI-spørgsmål har ingen side pr. række.
+const targetPath: Record<AdminTarget, (id: string) => string> = {
+  gift_card: (id) => `/users/gift-cards/${id}`,
+  support_thread: (id) => `/contact-requests/${id}`,
+  feedback: () => '/feedback',
+  question: () => '/questions',
+  follow_up_report: () => '/follow-ups',
+  follow_up_thresholds: () => '/follow-ups',
+};
+
+/** Loggen over handlinger, nyeste først. Det, der blev ændret, og kunden er links. */
 export function ActionLog({
   actions,
   showCustomer = false,
@@ -78,8 +93,9 @@ export function ActionLog({
       {actions.map((action) => (
         <li key={action.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
           <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
-            <Link to={`/users/gift-cards/${action.targetId}`} className="link font-medium">
+            <Link to={targetPath[action.targetType](action.targetId)} className="link font-medium">
               {t(`log.action.${action.action}`)}
+              {action.threadNumber !== null && ` #${action.threadNumber}`}
             </Link>
             <span className="sv-muted text-[13px]">{formatDateTime(action.createdAt, locale)}</span>
           </p>
@@ -128,17 +144,9 @@ export function IssueGiftPanel({
   prefill: IssuePrefill;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale: uiLocale } = useI18n();
   const { issue } = useChangeGiftCard();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const [recipientName, setRecipientName] = useState(prefill.name);
   const [recipientEmail, setRecipientEmail] = useState(prefill.email);
@@ -146,11 +154,49 @@ export function IssueGiftPanel({
   const [message, setMessage] = useState('');
   const [delivery, setDelivery] = useState<GiftDelivery>('email');
   const [locale, setLocale] = useState<Locale>(prefill.locale);
-  const [extraPages, setExtraPages] = useState(0);
+  // Grundprisen fra Stripe. Mangler den, vises kun det ekstra.
+  const basePrice = useAdminGiftPrice().data ?? null;
+  // Antal af hvert trin i PAGE_STEPS (+5 og +10 sider).
+  const [stepCounts, setStepCounts] = useState<number[]>(() => PAGE_STEPS.map(() => 0));
+  const extraPages = PAGE_STEPS.reduce((sum, step, i) => sum + step.pages * stepCounts[i]!, 0);
+  const extraValue = PAGE_STEPS.reduce((sum, step, i) => sum + step.amount * stepCounts[i]!, 0);
+  const changeStep = (i: number, by: number) =>
+    setStepCounts((counts) => counts.map((count, j) => (j === i ? Math.max(0, count + by) : count)));
+  // To +5 er dyrere end én +10, så det foreslås at bytte.
+  const [small, big] = PAGE_STEPS;
+  const ratio = big.pages / small.pages;
+  const cheaper = stepCounts[0]! >= ratio && small.amount * ratio > big.amount;
   const [reason, setReason] = useState<GiftIssueReason>('compensation');
   const [note, setNote] = useState('');
   const [previewing, setPreviewing] = useState(false);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   const test = reason === 'test';
+
+  // Er der ændret noget, spørges der, før arket lukkes, så et halvt udfyldt
+  // gavekort ikke forsvinder ved et klik ved siden af eller på Escape.
+  const dirty =
+    recipientName !== prefill.name ||
+    recipientEmail !== prefill.email ||
+    fromName !== 'Storvify' ||
+    message !== '' ||
+    delivery !== 'email' ||
+    locale !== prefill.locale ||
+    extraPages !== 0 ||
+    reason !== 'compensation' ||
+    note !== '';
+  const requestClose = () => (dirty ? setConfirmingLeave(true) : onClose());
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      // Escape i spørgsmålet betyder "bliv".
+      if (confirmingLeave) setConfirmingLeave(false);
+      else if (dirty) setConfirmingLeave(true);
+      else onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, dirty, confirmingLeave]);
   const sender = test ? 'Storvify' : fromName.trim() || 'Storvify';
   const greeting = test ? null : message.trim() || null;
 
@@ -187,7 +233,7 @@ export function IssueGiftPanel({
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
       role="presentation"
     >
-      <div className="sv-overlay absolute inset-0" onClick={onClose} />
+      <div className="sv-overlay absolute inset-0" onClick={requestClose} />
       <form
         onSubmit={submit}
         // Et tomt felt skal kunne ses, også når mailen vises.
@@ -197,22 +243,29 @@ export function IssueGiftPanel({
         aria-labelledby="issue-title"
         className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-2xl sm:rounded-box"
       >
-        <header className="flex items-start justify-between gap-4 px-5 pt-6 sm:px-8 sm:pt-8">
-          <div className="space-y-1">
-            <h2 id="issue-title" className="text-2xl font-bold">
-              {t('issue.title')}
-            </h2>
-            <p className="sv-muted text-[15px]">{t('issue.lead')}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('editor.close')}
-            className="btn btn-circle shrink-0 border-0 bg-base-300 hover:bg-base-300/70"
-          >
-            <CloseIcon className="size-5" />
-          </button>
-        </header>
+        {/* Mens mailen vises, er der kun mailen og knappen tilbage; titlen står kun for skærmlæsere. */}
+        {previewing ? (
+          <h2 id="issue-title" className="sr-only">
+            {t('issue.title')}
+          </h2>
+        ) : (
+          <header className="flex items-start justify-between gap-4 px-5 pt-6 sm:px-8 sm:pt-8">
+            <div className="space-y-1">
+              <h2 id="issue-title" className="text-2xl font-bold">
+                {t('issue.title')}
+              </h2>
+              <p className="sv-muted text-[15px]">{t('issue.lead')}</p>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              aria-label={t('editor.close')}
+              className="btn btn-circle shrink-0 border-0 bg-base-300 hover:bg-base-300/70"
+            >
+              <CloseIcon className="size-5" />
+            </button>
+          </header>
+        )}
 
         {previewing && (
           <div className="flex-1 overflow-hidden px-5 py-6 sm:px-8">
@@ -235,6 +288,8 @@ export function IssueGiftPanel({
                     issueReason: reason,
                   },
                   PREVIEW_APP_URL,
+                  // Logoerne hentes fra api'en, som i den rigtige mail.
+                  onPageHost(ENV.API_URL),
                 ).html
               }
             />
@@ -340,35 +395,84 @@ export function IssueGiftPanel({
             </Field>
           )}
 
-          <Field label={t('issue.extraPages')}>
-            <select
-              className="select w-full sm:w-1/2"
-              value={extraPages}
-              onChange={(e) => setExtraPages(Number(e.target.value))}
-            >
-              {GIFT_EXTRA_PAGES.map((pages) => (
-                <option key={pages} value={pages}>
-                  {pages === 0 ? t('issue.noExtraPages') : t('issue.pages', { count: pages })}
-                </option>
+          {/* Ekstra sider bygges op af trinene (+5 og +10 til købets priser),
+              så mange gange man vil, op til grænsen. Gavekortet er kredit, så
+              værdien vokser med. Er to små trin dyrere end ét stort, foreslås
+              det store. */}
+          <fieldset className="space-y-2">
+            <legend className="flex w-full items-baseline justify-between pb-1 text-[15px] font-medium">
+              {t('issue.extraPages')}
+              <span className="sv-muted text-[13px] font-normal">
+                {t('issue.extraPagesMax', { count: ISSUED_GIFT_EXTRA_PAGES_MAX })}
+              </span>
+            </legend>
+            <div className="divide-y divide-base-300 rounded-[var(--radius-input)] border border-[var(--sv-field-border)]">
+              {PAGE_STEPS.map((step, i) => (
+                <div key={step.pages} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="flex flex-col">
+                    <span className="text-[15px] font-medium">{t('issue.pages', { count: step.pages })}</span>
+                    <span className="sv-muted text-[13px] tabular-nums">
+                      {formatMoney(step.amount * 100, 'dkk', uiLocale)}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={stepCounts[i] === 0}
+                      onClick={() => changeStep(i, -1)}
+                      aria-label={t('issue.pagesLess', { count: step.pages })}
+                      className="btn btn-circle btn-ghost btn-sm"
+                    >
+                      <MinusIcon className="size-4" />
+                    </button>
+                    <span className="w-8 text-center text-[15px] font-bold tabular-nums" aria-live="polite">
+                      {stepCounts[i]}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={extraPages + step.pages > ISSUED_GIFT_EXTRA_PAGES_MAX}
+                      onClick={() => changeStep(i, 1)}
+                      aria-label={t('issue.pagesMore', { count: step.pages })}
+                      className="btn btn-circle btn-ghost btn-sm"
+                    >
+                      <PlusIcon className="size-4" />
+                    </button>
+                  </span>
+                </div>
               ))}
-            </select>
-          </Field>
+            </div>
+            {/* Den samlede værdi: bogen (grundprisen fra Stripe, BASE_PAGES sider) plus de ekstra sider. */}
+            <div className="flex items-baseline justify-between gap-3 rounded-xl bg-base-300 px-4 py-3">
+              <span className="text-[15px]">{t('issue.pagesTotal', { pages: BASE_PAGES + extraPages })}</span>
+              <span className="text-lg font-bold tabular-nums">
+                {basePrice
+                  ? formatMoney(basePrice.amount + extraValue * 100, basePrice.currency, uiLocale)
+                  : `+${formatMoney(extraValue * 100, 'dkk', uiLocale)}`}
+              </span>
+            </div>
+            {cheaper && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-base-300 px-4 py-2.5 text-[15px]">
+                {t('issue.pagesCheaper', { small: small.pages, big: big.pages, ratio })}
+                <button
+                  type="button"
+                  onClick={() => setStepCounts([stepCounts[0]! - ratio, stepCounts[1]! + 1])}
+                  className="font-medium underline underline-offset-4 hover:opacity-80"
+                >
+                  {t('issue.pagesSwap', { big: big.pages })}
+                </button>
+              </p>
+            )}
+          </fieldset>
 
-          <Field label={t(reason === 'other' ? 'issue.noteRequired' : 'issue.note')}>
+          <Field label={t('issue.note')}>
             <textarea
               className="textarea w-full"
               rows={2}
               maxLength={500}
-              required={reason === 'other'}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
           </Field>
-
-          <p className="flex items-start gap-2.5 rounded-xl bg-base-300 px-4 py-3 text-[15px]">
-            <HistoryIcon className="mt-0.5 size-[18px] shrink-0" />
-            {t('issue.logHint')}
-          </p>
           {issue.isError && <p className={alertClass}>{t('issue.error')}</p>}
         </div>
 
@@ -383,14 +487,49 @@ export function IssueGiftPanel({
               {t(previewing ? 'issue.backToForm' : 'issue.preview')}
             </button>
           )}
-          <button type="button" onClick={onClose} className="btn btn-ghost">
-            {t('issue.cancel')}
-          </button>
-          <button type="submit" disabled={issue.isPending} className="btn btn-primary">
-            <GiftIcon className="size-[18px]" />
-            {t(delivery === 'email' ? 'issue.submitSend' : 'issue.submit')}
-          </button>
+          {/* Mens mailen vises, kan man kun gå tilbage; udsted og annullér står på formularen. */}
+          {!previewing && (
+            <>
+              <button type="button" onClick={requestClose} className="btn btn-ghost">
+                {t('issue.cancel')}
+              </button>
+              <button type="submit" disabled={issue.isPending} className="btn btn-primary">
+                <GiftIcon className="size-[18px]" />
+                {t(delivery === 'email' ? 'issue.submitSend' : 'issue.submit')}
+              </button>
+            </>
+          )}
         </footer>
+
+        {confirmingLeave && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-t-box bg-base-200/85 p-6 backdrop-blur-[2px] sm:rounded-box">
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="issue-leave-title"
+              aria-describedby="issue-leave-text"
+              className="w-full max-w-sm space-y-4 rounded-box border border-base-300 bg-base-100 p-6 shadow-[0_25px_50px_-12px_var(--sv-shadow)]"
+            >
+              <div className="space-y-1.5">
+                <h3 id="issue-leave-title" className="text-lg font-bold">
+                  {t('issue.leaveTitle')}
+                </h3>
+                <p id="issue-leave-text" className="sv-muted text-[15px]">
+                  {t('issue.leaveText')}
+                </p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={onClose} className="btn btn-ghost">
+                  {t('issue.leave')}
+                </button>
+                {/* "Bliv" har fokus, så Enter ikke smider arbejdet væk. */}
+                <button type="button" autoFocus onClick={() => setConfirmingLeave(false)} className="btn btn-primary">
+                  {t('issue.stay')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );
@@ -453,7 +592,7 @@ export function GiftActions({ gift }: { gift: AdminGiftCard }) {
           type="button"
           aria-pressed={mode === 'resend'}
           onClick={() => choose('resend')}
-          className="btn btn-outline flex-1 sm:flex-none"
+          className={`${softButton} flex-1 sm:flex-none`}
         >
           {t('giftCards.resend')}
         </button>
@@ -461,7 +600,7 @@ export function GiftActions({ gift }: { gift: AdminGiftCard }) {
           type="button"
           aria-pressed={mode === 'cancel'}
           onClick={() => choose('cancel')}
-          className="btn flex-1 border-base-300 bg-transparent sm:flex-none"
+          className="btn btn-ghost flex-1 sm:flex-none"
         >
           {t('giftCards.cancel')}
         </button>

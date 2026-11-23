@@ -1,5 +1,11 @@
 import { ApiError, useAdminThread, useAdminThreads, useUpdateThread } from '@storvify/api-client';
-import { ContactStatusSchema, ContactTopicSchema, type AdminThread, type ContactStatus } from '@storvify/shared';
+import {
+  ContactStatusSchema,
+  ContactTopicSchema,
+  ThreadOriginFilterSchema,
+  type AdminThread,
+  type ContactStatus,
+} from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
@@ -14,13 +20,14 @@ import {
 } from '../components/icons';
 import { MessageList, ReplyComposer } from '../components/reply-thread';
 import { ConversationSkeleton, RowsSkeleton } from '../components/skeleton';
+import { ThreadSearch } from '../components/thread-search';
 import {
   badgeClass,
+  FilterButton,
   formatDateTime,
   LoadState,
   PageHeader,
   Pager,
-  selectClass,
   UnreadDot,
 } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
@@ -92,8 +99,10 @@ export function ContactRequests() {
   const [full, toggleFull] = useConversationOnly();
   const status = ContactStatusSchema.safeParse(params.get('status')).data;
   const topic = ContactTopicSchema.safeParse(params.get('topic')).data;
+  const origin = ThreadOriginFilterSchema.safeParse(params.get('origin')).data;
+  const q = params.get('q') || undefined;
   const offset = Number(params.get('offset')) || 0;
-  const list = useAdminThreads({ status, topic, offset });
+  const list = useAdminThreads({ status, topic, origin, q, offset });
   const search = params.toString() ? `?${params}` : '';
   const split = !(id && full);
 
@@ -109,53 +118,41 @@ export function ContactRequests() {
   return (
     <div
       className={`grid gap-6 ${id ? 'h-[calc(100dvh-10rem)] min-h-[28rem]' : ''} xl:h-[calc(100dvh-10rem)] xl:min-h-[28rem] ${
-        split ? 'xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : ''
+        split ? 'xl:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]' : ''
       }`}
     >
       <section
         className={`min-h-0 min-w-0 flex-col gap-4 xl:overflow-y-auto xl:pr-1 ${id ? 'hidden' : 'flex'} ${split ? 'xl:flex' : ''}`}
       >
         <PageHeader title={t('contact.title')} />
-        {/* Ét filter: status eller emne. Et valg i den ene gruppe nulstiller den anden. */}
-        <label className="block">
-          <span className="sr-only">{t('contact.filter')}</span>
-          <select
-            className={selectClass}
-            value={status ? `status:${status}` : topic ? `topic:${topic}` : ''}
-            onChange={(event) => {
-              const [key, value] = event.target.value.split(':');
+        {/* Søgning med emne og kilde som mærker, og et lille statusfilter til højre. */}
+        <div className="flex items-start gap-2">
+          <ThreadSearch
+            value={{ q, topic, origin }}
+            onChange={(value) =>
               setParams((current) => {
                 const next = new URLSearchParams(current);
-                next.delete('status');
-                next.delete('topic');
-                next.delete('offset');
-                if (key && value) next.set(key, value);
+                for (const key of ['q', 'topic', 'origin', 'offset']) next.delete(key);
+                for (const [key, v] of Object.entries(value)) if (v) next.set(key, v);
                 return next;
-              });
-            }}
-          >
-            <option value="">{t('contact.status.all')}</option>
-            <optgroup label={t('contact.filterStatus')}>
-              {ContactStatusSchema.options.map((value) => (
-                <option key={value} value={`status:${value}`}>
-                  {t(`contact.status.${value}`)}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={t('contact.filterTopic')}>
-              {ContactTopicSchema.options.map((value) => (
-                <option key={value} value={`topic:${value}`}>
-                  {t(`contact.topic.${value}`)}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
+              })
+            }
+          />
+          <FilterButton
+            label={t('contact.filterStatus')}
+            value={status}
+            onChange={(value) => setFilter('status', value)}
+            options={[
+              { value: undefined, label: t('contact.status.all') },
+              ...ContactStatusSchema.options.map((value) => ({ value, label: t(`contact.status.${value}`) })),
+            ]}
+          />
+        </div>
         <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
         {list.data &&
           (list.data.items.length === 0 ? (
             <Card>
-              <p className="sv-muted py-6 text-center">{t(status || topic ? 'contact.emptyFilter' : 'contact.empty')}</p>
+              <p className="sv-muted py-6 text-center">{t(status || topic || origin || q ? 'contact.emptyFilter' : 'contact.empty')}</p>
             </Card>
           ) : (
             <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
@@ -310,7 +307,7 @@ function Detail({
           <OriginBadge item={item} />
           <span className={`${badgeClass} ${statusBadge[status]}`}>{t(`contact.status.${status}`)}</span>
           <div className="ml-auto flex flex-wrap gap-2">
-            <button type="button" disabled={update.isPending} onClick={markUnread} className="btn btn-outline btn-sm">
+            <button type="button" disabled={update.isPending} onClick={markUnread} className="btn btn-ghost btn-sm">
               <MailIcon className="size-4" />
               {t('contact.markUnread')}
             </button>
@@ -318,7 +315,7 @@ function Detail({
               type="button"
               disabled={update.isPending}
               onClick={() => update.mutate({ id, input: { closed: !closed } })}
-              className="btn btn-sm border-base-300 bg-transparent"
+              className="btn btn-ghost btn-sm"
             >
               {closed ? <UndoIcon className="size-4" /> : <LockIcon className="size-4" />}
               {t(closed ? 'contact.reopen' : 'contact.close')}
@@ -326,10 +323,8 @@ function Detail({
           </div>
         </div>
         <div className="space-y-1">
-          <h2 className="text-xl font-bold leading-tight sm:text-2xl">
-            <span className="sv-muted font-medium tabular-nums">#{item.number}</span>{' '}
-            {item.subject || t('contact.noSubject')}
-          </h2>
+          {/* Kun sagsnummeret: emnet står i svarfeltet nedenunder. */}
+          <h2 className="text-xl font-bold leading-tight tabular-nums sm:text-2xl">#{item.number}</h2>
           <p className="break-all text-[15px]">
             {item.customerName && <span className="font-bold">{item.customerName} · </span>}
             <span className="sv-muted">{item.customerEmail}</span>
@@ -352,7 +347,7 @@ function Detail({
       <MessageList messages={item.messages} className="min-h-0 flex-1 px-4 py-5 sm:px-6" />
 
       <div className="shrink-0 border-t border-base-300 p-3 sm:p-4">
-        <ReplyComposer target={{ thread: item.id }} to={item.customerEmail} defaultSubject={replySubject(item)} />
+        <ReplyComposer target={{ thread: item.id }} defaultSubject={replySubject(item)} />
       </div>
     </article>
   );

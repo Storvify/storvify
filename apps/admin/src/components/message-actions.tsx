@@ -2,24 +2,27 @@ import { ApiError, useFeedbackFromMessage } from '@storvify/api-client';
 import { FeedbackTopicSchema, type FeedbackTopic, type SupportMessage } from '@storvify/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { CloseIcon, CopyIcon, FeedbackIcon, MoreIcon } from './icons';
+import { CloseIcon, CopyIcon, FeedbackIcon } from './icons';
 import { alertClass, chipClass } from './support-parts';
 
+// Lille rund ikonknap med et tip ved hover. Navnet står også som aria-label.
+const iconButton = 'btn btn-circle btn-ghost btn-sm';
+
 /**
- * Knappen ud for en besked i en sag, med det, man kan gøre med beskeden.
- * Vises ved hover på desktop og altid på en skærm uden hover.
+ * Handlingerne ud for en besked i en sag: to ikoner med et tip, når musen
+ * står over dem. "Opret feedback" kun på kundens beskeder, der ikke allerede
+ * er blevet til feedback. Vises ved hover på desktop og altid på en skærm
+ * uden hover.
  */
 export function MessageActions({ message }: { message: SupportMessage }) {
   const { t } = useI18n();
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState(false);
-  const customer = message.direction === 'in';
-
-  // Menuen er en daisyUI-dropdown, der lukker, når fokus forlader den.
-  const close = () => (document.activeElement as HTMLElement | null)?.blur();
+  const canCreate = message.direction === 'in' && !message.feedbackId;
+  // Ikonerne står inde mod midten, så tippet vender væk fra boblen.
+  const side = message.direction === 'in' ? 'tooltip-right' : 'tooltip-left';
 
   const copy = async () => {
-    close();
     await navigator.clipboard.writeText(message.text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -27,54 +30,35 @@ export function MessageActions({ message }: { message: SupportMessage }) {
 
   return (
     <>
-      <div className={`dropdown ${customer ? 'dropdown-start' : 'dropdown-end'}`}>
-        <button
-          type="button"
-          tabIndex={0}
-          aria-label={t('message.actions')}
-          className="btn btn-circle btn-ghost btn-sm opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-        >
-          <MoreIcon className="size-[18px]" />
-        </button>
-        <ul
-          tabIndex={0}
-          className="dropdown-content menu z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-200 p-1.5 shadow-[0_12px_30px_-12px_var(--sv-shadow)]"
-        >
-          {customer &&
-            (message.feedbackId ? (
-              <li className="menu-disabled">
-                <span>
-                  <FeedbackIcon className="size-4" />
-                  {t('message.feedbackCreated')}
-                </span>
-              </li>
-            ) : (
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    close();
-                    setCreating(true);
-                  }}
-                >
-                  <FeedbackIcon className="size-4" />
-                  {t('message.createFeedback')}
-                </button>
-              </li>
-            ))}
-          <li>
-            <button type="button" onClick={() => void copy()}>
-              <CopyIcon className="size-4" />
-              {t('message.copy')}
+      <div
+        className={`flex shrink-0 flex-col gap-0.5 transition-opacity [@media(hover:none)]:opacity-100 ${
+          copied ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+        }`}
+      >
+        {canCreate && (
+          <span className={`tooltip ${side}`} data-tip={t('message.createFeedback')}>
+            <button
+              type="button"
+              aria-label={t('message.createFeedback')}
+              onClick={() => setCreating(true)}
+              className={iconButton}
+            >
+              <FeedbackIcon className="size-[18px]" />
             </button>
-          </li>
-        </ul>
-      </div>
-      {copied && (
-        <span role="status" className="sv-muted self-center text-[13px]">
-          {t('message.copied')}
+          </span>
+        )}
+        <span
+          className={`tooltip ${side} ${copied ? 'tooltip-open' : ''}`}
+          data-tip={t(copied ? 'message.copied' : 'message.copy')}
+        >
+          <button type="button" aria-label={t('message.copy')} onClick={() => void copy()} className={iconButton}>
+            <CopyIcon className="size-[18px]" />
+          </button>
         </span>
-      )}
+        <span role="status" className="sr-only">
+          {copied ? t('message.copied') : ''}
+        </span>
+      </div>
       {creating && <CreateFeedbackPanel message={message} onClose={() => setCreating(false)} />}
     </>
   );
@@ -172,7 +156,7 @@ function CreateFeedbackPanel({ message, onClose }: { message: SupportMessage; on
         </div>
 
         <footer className="flex justify-end gap-2 border-t border-base-300 px-5 py-4 sm:px-8">
-          <button type="button" onClick={onClose} className="btn border-base-300 bg-transparent font-normal">
+          <button type="button" onClick={onClose} className="btn btn-ghost font-normal">
             {t('reply.cancel')}
           </button>
           <button

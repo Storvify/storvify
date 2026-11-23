@@ -227,6 +227,8 @@ const actionColumns = {
   customerEmail: sql<
     string | null
   >`(select email from auth.users where id = ${adminActions.customerId})`,
+  threadNumber: sql<number | null>`case when ${adminActions.targetType} = 'support_thread'
+    then (select number from ${supportThreads} where id = ${adminActions.targetId}) end`,
 };
 
 function toAction(row: {
@@ -234,6 +236,7 @@ function toAction(row: {
   staff: string | null;
   customerName: string | null;
   customerEmail: string | null;
+  threadNumber: number | null;
 }): AdminActionEntry {
   const { action } = row;
   return {
@@ -247,6 +250,7 @@ function toAction(row: {
     customer: action.customerId
       ? { id: action.customerId, name: row.customerName, email: row.customerEmail }
       : null,
+    threadNumber: row.threadNumber,
     createdAt: action.createdAt.toISOString(),
   };
 }

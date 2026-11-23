@@ -20,7 +20,7 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import { Card } from '../components/card';
 import { PlusIcon, SearchIcon, TranslateIcon } from '../components/icons';
-import { badgeClass, PageHeader } from '../components/support-parts';
+import { badgeClass, PageHeader, softButton } from '../components/support-parts';
 import { QuestionEditor, type EditorTarget } from '../components/question-editor';
 import { QuestionText } from '../components/question-text';
 import { QuestionsSkeleton } from '../components/skeleton';
@@ -161,7 +161,7 @@ function TranslationBar({ missing }: { missing: number }) {
         type="button"
         onClick={() => translate.mutate(undefined)}
         disabled={missing === 0 || translate.isPending}
-        className="btn btn-outline ml-auto"
+        className={`${softButton} ml-auto`}
       >
         <TranslateIcon className="size-4" />
         {translate.isPending
@@ -463,7 +463,7 @@ function QuestionList({
                 <button
                   type="button"
                   onClick={() => onEdit(question)}
-                  className="btn btn-sm h-9 border-base-300 bg-transparent font-normal"
+                  className="btn btn-ghost btn-sm h-9 font-normal"
                 >
                   {t('questions.edit')}
                 </button>
@@ -473,7 +473,7 @@ function QuestionList({
                   onClick={() =>
                     update.mutate({ id: question.id, input: { archived: !question.archivedAt } })
                   }
-                  className="btn btn-sm h-9 border-base-300 bg-transparent font-normal"
+                  className="btn btn-ghost btn-sm h-9 font-normal"
                 >
                   {t(question.archivedAt ? 'questions.restore' : 'questions.archive')}
                 </button>

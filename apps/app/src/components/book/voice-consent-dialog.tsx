@@ -95,7 +95,7 @@ export function VoiceConsentDialog({
             type="button"
             onClick={finish}
             disabled={consent.isPending}
-            className="btn btn-lg flex-1 border-base-300 bg-base-100 text-lg font-medium"
+            className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg flex-1 text-lg font-medium"
           >
             {t('voiceConsent.no')}
           </button>

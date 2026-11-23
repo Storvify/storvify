@@ -74,7 +74,7 @@ export function FlowBackBar({
           to={to}
           aria-label={label}
           title={label}
-          className={`btn -ml-1 justify-self-start border-base-300 bg-base-100 sm:hidden ${
+          className={`btn border-0 bg-base-200 hover:bg-base-300 -ml-1 justify-self-start sm:hidden ${
             short ? 'gap-1 rounded-full pr-4 pl-2.5 text-[15px] font-medium' : 'btn-circle'
           }`}
         >

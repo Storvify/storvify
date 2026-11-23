@@ -8,7 +8,6 @@ import {
   StaffAttachmentMimeSchema,
   SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_ATTACHMENTS_PER_MESSAGE,
-  SUPPORT_EMAIL,
   type SupportAttachment,
   type SupportMessage,
   type SupportMessageStatus,
@@ -26,7 +25,7 @@ import {
 import { useI18n } from '../i18n/i18n';
 import { CloseIcon, FeedbackIcon, ImagePlusIcon, PaperclipIcon, ReplyIcon, SendIcon } from './icons';
 import { MessageActions } from './message-actions';
-import { alertClass, badgeClass } from './support-parts';
+import { alertClass, badgeClass, softButton } from './support-parts';
 
 // Status med flade og tekst; "Ikke sendt" får koral, fordi den kræver handling.
 const statusBadge: Record<Exclude<SupportMessageStatus, 'received'>, string> = {
@@ -43,12 +42,10 @@ const statusBadge: Record<Exclude<SupportMessageStatus, 'received'>, string> = {
 export function ReplyThread({
   messages,
   target,
-  to,
   defaultSubject,
 }: {
   messages: SupportMessage[];
   target: MessageTarget;
-  to: string;
   defaultSubject: string;
 }) {
   const { t } = useI18n();
@@ -58,9 +55,9 @@ export function ReplyThread({
     <div className="flex flex-col gap-4">
       {messages.length > 0 && <MessageList messages={messages} />}
       {writing ? (
-        <ReplyComposer target={target} to={to} defaultSubject={defaultSubject} onClose={() => setWriting(false)} />
+        <ReplyComposer target={target} defaultSubject={defaultSubject} onClose={() => setWriting(false)} />
       ) : (
-        <button type="button" onClick={() => setWriting(true)} className="btn btn-outline w-full sm:w-auto sm:self-start">
+        <button type="button" onClick={() => setWriting(true)} className={`${softButton} w-full sm:w-auto sm:self-start`}>
           <ReplyIcon className="size-4" />
           {t('reply.write')}
         </button>
@@ -115,9 +112,9 @@ function MessageItem({ message }: { message: SupportMessage }) {
   const who = ours ? (message.sentBy ?? t('reply.unknownSender')) : (message.fromName ?? message.fromEmail);
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(new Date(message.createdAt));
 
-  // Knappen med beskedens handlinger står lige ud for boblen, på den side der vender ind mod midten.
+  // Beskedens handlinger står lodret midt ud for boblen, på den side der vender ind mod midten.
   return (
-    <li className={`group flex max-w-[88%] items-start gap-1 sm:max-w-[75%] ${ours ? 'flex-row-reverse self-end' : 'self-start'}`}>
+    <li className={`group flex max-w-[88%] items-center gap-1 sm:max-w-[75%] ${ours ? 'flex-row-reverse self-end' : 'self-start'}`}>
       <div
         className={`min-w-0 space-y-2 p-4 sm:p-5 ${
           ours
@@ -243,12 +240,10 @@ function useImages(threadId: string | null) {
  */
 export function ReplyComposer({
   target,
-  to,
   defaultSubject,
   onClose,
 }: {
   target: MessageTarget;
-  to: string;
   defaultSubject: string;
   onClose?: () => void;
 }) {
@@ -311,26 +306,20 @@ export function ReplyComposer({
       onDrop={onDrop}
       className="space-y-3 rounded-[20px] border border-base-300 bg-base-100 p-3 sm:p-4"
     >
-      <div className="sv-muted flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[13px]">
-        <span className="break-all">
-          {t('reply.to', { email: to })} · {t('reply.from', { email: SUPPORT_EMAIL })}
-        </span>
-        {!editSubject && (
-          <>
-            <span aria-hidden>·</span>
-            <span className="min-w-0 truncate">
-              {t('reply.subject')}: {subject}
-            </span>
-            <button
-              type="button"
-              onClick={() => setEditSubject(true)}
-              className="font-medium text-base-content underline underline-offset-4 hover:opacity-80"
-            >
-              {t('reply.editSubject')}
-            </button>
-          </>
-        )}
-      </div>
+      {!editSubject && (
+        <div className="sv-muted flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[13px]">
+          <span className="min-w-0 truncate">
+            {t('reply.subject')}: {subject}
+          </span>
+          <button
+            type="button"
+            onClick={() => setEditSubject(true)}
+            className="font-medium text-base-content underline underline-offset-4 hover:opacity-80"
+          >
+            {t('reply.editSubject')}
+          </button>
+        </div>
+      )}
       {editSubject && (
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">{t('reply.subject')}</span>
@@ -360,7 +349,7 @@ export function ReplyComposer({
                 type="button"
                 onClick={() => images.remove(attachment.id)}
                 aria-label={t('reply.removeImage', { name: attachment.name })}
-                className="btn btn-circle btn-xs absolute -right-2 -top-2 border-base-300 bg-base-100"
+                className="btn btn-circle btn-xs absolute -right-2 -top-2 border-0 bg-base-300"
               >
                 <CloseIcon className="size-3.5" />
               </button>
@@ -410,7 +399,7 @@ export function ReplyComposer({
         )}
         <span className="sv-muted mr-auto hidden px-1 text-[13px] sm:inline">{t('reply.sendHint')}</span>
         {onClose && (
-          <button type="button" onClick={onClose} disabled={send.isPending} className="btn border-base-300 bg-transparent font-normal">
+          <button type="button" onClick={onClose} disabled={send.isPending} className="btn btn-ghost font-normal">
             {t('reply.cancel')}
           </button>
         )}
