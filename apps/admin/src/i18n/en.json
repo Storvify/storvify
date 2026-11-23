@@ -23,8 +23,6 @@
   "chart.funnel": "From signup to payment",
   "chart.funnelOfPrevious": "{share} of the previous step",
   "chart.showTable": "Show as table",
-  "table.week": "Week",
-  "table.count": "Count",
   "nav.questions": "Question bank",
   "questions.title": "Question bank",
   "questions.summary": "{active} active questions in {categories} categories · {archived} archived",

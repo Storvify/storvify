@@ -8,16 +8,23 @@ const HEIGHT = 220;
 const PAD = { top: 12, right: 12, bottom: 30, left: 44 };
 const MAX_BAR = 32;
 const RADIUS = 6;
+// Mindste bredde pr. label på x-aksen, før der springes labels over.
+const LABEL_SPACE = 28;
 
 export function BarChart({ bars, format, ariaLabel }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
 
-  const max = niceMax(Math.max(...bars.map((b) => b.value)));
+  const top = Math.max(...bars.map((b) => b.value));
+  const step = niceStep(top);
+  const max = Math.max(Math.ceil(top / step) * step, step);
+  const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
   const innerW = Math.max(width - PAD.left - PAD.right, 0);
   const innerH = HEIGHT - PAD.top - PAD.bottom;
   const band = innerW / bars.length;
   const barW = Math.min(MAX_BAR, band - 2);
+  // Labels med fast afstand, talt fra den nyeste søjle, så den altid har en.
+  const labelEvery = Math.max(1, Math.ceil(LABEL_SPACE / band));
   const y = (v: number) => PAD.top + innerH - (v / max) * innerH;
   const cx = (i: number) => PAD.left + band * i + band / 2;
   const active = hover === null ? null : bars[hover];
@@ -26,7 +33,7 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
     <div ref={ref} className="relative">
       {width > 0 && (
         <svg width={width} height={HEIGHT} role="img" aria-label={ariaLabel} className="block">
-          {[0, max / 2, max].map((tick) => (
+          {ticks.map((tick) => (
             <g key={tick}>
               <line
                 x1={PAD.left}
@@ -65,12 +72,12 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
                 fill="var(--chart-series)"
                 opacity={hover === null || hover === i ? 1 : 0.55}
               />
-              {(i === 0 || i === bars.length - 1 || i % 3 === 0) && (
+              {(bars.length - 1 - i) % labelEvery === 0 && (
                 <text
                   x={cx(i)}
                   y={HEIGHT - 8}
                   textAnchor="middle"
-                  className="fill-[var(--chart-muted)] text-[13px]"
+                  className="fill-[var(--chart-muted)] text-[13px] tabular-nums"
                 >
                   {bar.label}
                 </text>
@@ -80,12 +87,11 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
         </svg>
       )}
       {active && hover !== null && (
-        <Tooltip
-          left={cx(hover)}
-          top={y(active.value)}
-          width={width}
-          label={active.tooltipLabel}
-          value={format(active.value)}
+        // daisyUI's tooltip, så den ligner tooltips i resten af Storvify.
+        <div
+          className="tooltip tooltip-open pointer-events-none absolute size-0"
+          style={{ left: cx(hover), top: y(active.value) }}
+          data-tip={`${active.tooltipLabel}: ${format(active.value)}`}
         />
       )}
     </div>
@@ -98,36 +104,10 @@ function columnPath(x: number, y: number, w: number, h: number) {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
-function Tooltip({
-  left,
-  top,
-  width,
-  label,
-  value,
-}: {
-  left: number;
-  top: number;
-  width: number;
-  label: string;
-  value: string;
-}) {
-  // Hold boksen inden for grafen i begge sider.
-  const clamped = Math.min(Math.max(left, 60), width - 60);
-  return (
-    <div
-      className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-xl bg-neutral px-3 py-2 text-[13px] text-neutral-content shadow-lg"
-      style={{ left: clamped, top: top - 10 }}
-    >
-      <div className="text-neutral-content/80">{label}</div>
-      <div className="font-medium tabular-nums">{value}</div>
-    </div>
-  );
-}
-
-// Runder toppen af aksen op til et pænt tal (1, 2 eller 5 gange en tierpotens).
-function niceMax(value: number) {
-  if (value <= 0) return 1;
-  const power = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 5, 10].find((s) => s * power >= value) ?? 10;
-  return step * power;
+// Trin på y-aksen: 1, 2 eller 5 gange en tierpotens, så aksen får cirka fem
+// streger. Mindst 1, fordi søjlerne altid er antal.
+function niceStep(value: number) {
+  const raw = Math.max(value / 5, 1);
+  const power = 10 ** Math.floor(Math.log10(raw));
+  return ([1, 2, 5, 10].find((s) => s * power >= raw) ?? 10) * power;
 }
