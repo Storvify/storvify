@@ -59,7 +59,7 @@ export type PaidGift = typeof giftCards.$inferSelect & { paidAt: Date };
 
 // Sidste dag er med; dagen efter er gaven udløbet.
 function isExpired(gift: PaidGift): boolean {
-  return giftExpiresOn(gift.paidAt) < giftToday();
+  return giftExpiresOn(gift.paidAt, gift.issueReason) < giftToday();
 }
 
 export function giftStatus(gift: PaidGift): GiftStatus {
@@ -86,7 +86,7 @@ export function toGift(row: PaidGift): Gift {
     deliverTime: row.deliverTime.slice(0, 5),
     status: giftStatus(row),
     locale: row.locale,
-    expiresOn: giftExpiresOn(row.paidAt),
+    expiresOn: giftExpiresOn(row.paidAt, row.issueReason),
     paidAt: row.paidAt.toISOString(),
     sentAt: row.sentAt?.toISOString() ?? null,
     openedAt: row.openedAt?.toISOString() ?? null,
@@ -266,7 +266,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       fromName: gift.fromName,
       message: gift.message,
       state: gift.redeemedBy ? 'redeemed' : gift.cancelledAt ? 'cancelled' : isExpired(gift) ? 'expired' : 'open',
-      expiresOn: giftExpiresOn(gift.paidAt),
+      expiresOn: giftExpiresOn(gift.paidAt, gift.issueReason),
       locale: gift.locale,
     };
   }
@@ -336,7 +336,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       recipientName: gift.recipientName,
       message: gift.message,
       redeemed,
-      expiresOn: giftExpiresOn(gift.paidAt),
+      expiresOn: giftExpiresOn(gift.paidAt, gift.issueReason),
       sentToOtherEmail:
         !!gift.recipientEmail && !!email && gift.recipientEmail.trim().toLowerCase() !== email.trim().toLowerCase(),
     };

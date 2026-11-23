@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Controller, Get, Header, Module, StreamableFile } from '@nestjs/common';
-import { MAIL_LOGOS } from '@storvify/shared';
+import { MAIL_LOGOS, TEST_GUIDE_PDF } from '@storvify/shared';
 
 // Logoerne i mails. De ligger her, fordi storvify.com og my.storvify.com står
 // bag Cloudflare Access, så en mailklient får et login i stedet for billedet.
@@ -16,6 +16,7 @@ import { MAIL_LOGOS } from '@storvify/shared';
 const read = (file: string) => readFileSync(join(process.cwd(), 'assets', file));
 const color = read('logo.png');
 const cream = read('logo-cream.png');
+const testGuide = read(TEST_GUIDE_PDF);
 
 @Controller('assets')
 class AssetsController {
@@ -34,6 +35,14 @@ class AssetsController {
   @Header('Cache-Control', 'public, max-age=31536000, immutable')
   logoCream(): StreamableFile {
     return new StreamableFile(cream);
+  }
+
+  // Testguiden, som testmailen linker til.
+  @Get(TEST_GUIDE_PDF)
+  @Header('Content-Type', 'application/pdf')
+  @Header('Cache-Control', 'public, max-age=31536000, immutable')
+  testGuide(): StreamableFile {
+    return new StreamableFile(testGuide);
   }
 }
 

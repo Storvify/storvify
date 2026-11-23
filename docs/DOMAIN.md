@@ -362,6 +362,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
 - **Status** i appen: `scheduled` (Planlagt), `sent` (Aktiv; en print-gave er
   aktiv, så snart den er betalt), `redeemed` (Indløst) og `expired` (Udløbet).
 - **Gyldighed:** 3 år fra købsdagen (dansk dato), regnet ud fra `paid_at`.
+  Et testgavekort (grunden `test`) gælder kun i 3 måneder.
   En udløbet gave kan ikke indløses (410).
 - **Kode:** 12 tegn uden 0/O og 1/I (60 bit), engangs. Vises som
   `XXXX-XXXX-XXXX`; små bogstaver, mellemrum og bindestreger ignoreres.
@@ -403,9 +404,11 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   en gave" i stedet for "via Storvify".
 - **Testbrugere** (bygget 23. nov. 2026): et gavekort udstedt med grunden
   `test` er fra Storvify uden hilsen og sender en testmail i stedet for
-  gavekortet: tak, bogen er gratis, hvad vi gerne vil høre om (spørgsmålene,
-  at fortælle med stemmen, om bogen lyder som dem), koden og "svar på
-  mailen", så svaret lander i Henvendelser. En testbruger er den, gavekortet
+  gavekortet. Testmailen er testens vejledning: de tre trin (optag
+  skærmen, løs opgaverne, upload), de seks opgaver, koden og linket
+  til Google-formularen, hvor optagelsen uploades. Hele guiden ligger som PDF
+  på api'en (`TEST_GUIDE_PDF`), og knappen går til appen, ikke til
+  indløsning. Svar på mailen lander i Henvendelser. En testbruger er den, gavekortet
   blev udstedt til fra brugerens side, eller den, der indløste det. Ingen
   kolonne: reglen står ét sted (`apps/api/src/customers/testers.ts`).
   Testbrugere har et mærke og et filter i Brugere og tæller ikke på

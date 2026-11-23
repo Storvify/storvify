@@ -466,7 +466,7 @@
   "giftCards.scheduledFor": "Planlagt {date}",
   "giftCards.fromName": "Fra {name}",
   "issue.printHint": "Vi giver koden videre selv. Den står på gavekortet, når det er udstedt.",
-  "issue.testHint": "Til en testbruger. Gavekortet er fra Storvify uden hilsen.",
+  "issue.testHint": "Til en testbruger. Mailen er testens vejledning med opgaverne og linket til upload, og gavekortet er fra Storvify uden hilsen.",
   "issue.submitSend": "Udsted og send",
   "issue.preview": "Se mailen",
   "issue.backToForm": "Tilbage til formularen",

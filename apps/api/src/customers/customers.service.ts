@@ -18,6 +18,7 @@ import {
   giftExpiresOn,
   giftTimeNow,
   giftToday,
+  GIFT_TEST_VALID_MONTHS,
   GIFT_VALID_YEARS,
   stripeDashboardUrl,
   type AdminActionEntry,
@@ -187,13 +188,17 @@ function toAdminGift({ gift, ...people }: GiftRow): AdminGiftCard {
     openedAt: iso(gift.openedAt),
     redeemedAt: iso(gift.redeemedAt),
     cancelledAt: iso(gift.cancelledAt),
-    expiresOn: giftExpiresOn(paid.paidAt),
+    expiresOn: giftExpiresOn(paid.paidAt, gift.issueReason),
   };
 }
 
 // Samme regler som giftStatus, i SQL til filteret. Udløbet regnes i dansk dato.
+// Et testgavekort gælder i måneder i stedet for år (giftExpiresOn).
 const expired = sql`((${giftCards.paidAt} at time zone 'Europe/Copenhagen')::date
-  + make_interval(years => ${GIFT_VALID_YEARS}::int))::date < (now() at time zone 'Europe/Copenhagen')::date`;
+  + case when ${giftCards.issueReason} = 'test'
+      then make_interval(months => ${GIFT_TEST_VALID_MONTHS}::int)
+      else make_interval(years => ${GIFT_VALID_YEARS}::int) end)::date
+  < (now() at time zone 'Europe/Copenhagen')::date`;
 const live = and(isNull(giftCards.redeemedAt), isNull(giftCards.cancelledAt), sql`not ${expired}`);
 const giftStatusWhere: Record<GiftStatus, SQL | undefined> = {
   redeemed: isNotNull(giftCards.redeemedAt),

@@ -15,6 +15,8 @@ const CREME = '#FFF3F0';
 const ROSA = '#FCE7E2';
 const KORAL = '#FF665E';
 const MINT = '#18D8B6';
+// Dæmpet plum til småtekst. Ikke opacity, som Outlook ignorerer.
+const MUTED = '#8A6B79';
 const FONT = "'DM Sans', Arial, sans-serif";
 const DISPLAY = "'Nunito', Arial, sans-serif";
 // Gavekortets forside, samme farver som kortet i appen (gift-card.tsx, "Aftenrød").
@@ -32,10 +34,21 @@ const CARD_FRONT = `linear-gradient(160deg, ${CARD_PLUM} 0%, ${CARD_PLUM} 40%, #
  */
 export const MAIL_LOGOS = { color: 'logo-1.png', cream: 'logo-cream-1.png' } as const;
 
+/**
+ * Testguiden som PDF, eksporteret fra dokumentet "Brugertest af Storvify:
+ * vejledning og opgaver". Api'en serverer den som logoerne og med samme cache,
+ * så rettes guiden, SKAL tallet i filnavnet tælle op.
+ */
+export const TEST_GUIDE_PDF = 'brugertest-1.pdf';
+
+// Google-formularen, hvor testbrugeren uploader optagelsen og svarer på seks spørgsmål.
+const TEST_UPLOAD_URL = 'https://forms.gle/px2pNCVyTy5QTtUQ8';
+
 // Logoet i farver på den lyse top. Bredde og højde står i tagget, så mailen
-// ikke hopper, mens billedet hentes, og alt-teksten vises, hvis billeder er slået fra.
+// ikke hopper, mens billedet hentes. Alt-teksten er tom, så der ikke står
+// "Storvify" hen over toppen, hvis billedet ikke kan hentes.
 function topLogo(apiUrl: string): string {
-  return `<img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.color}`)}" width="132" height="35" alt="Storvify" style="display:inline-block;border:0;outline:none;width:132px;height:35px">`;
+  return `<img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.color}`)}" width="132" height="35" alt="" style="display:inline-block;border:0;outline:none;width:132px;height:35px">`;
 }
 
 export interface GiftForMail {
@@ -68,7 +81,7 @@ function escape(value: string): string {
 }
 
 function expires(gift: GiftForMail): string {
-  const day = giftExpiresOn(gift.paidAt ?? new Date());
+  const day = giftExpiresOn(gift.paidAt ?? new Date(), gift.issueReason);
   return new Intl.DateTimeFormat(gift.locale === 'da' ? 'da-DK' : 'en-GB', {
     day: 'numeric',
     month: 'long',
@@ -160,7 +173,7 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${CARD_PLUM}" style="background:${CARD_PLUM};background-image:${CARD_FRONT};border-radius:18px;color:${CARD_CREME}">
       <tr><td class="sv-card sv-card-top" style="padding:26px 28px 0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-          <td class="sv-logo"><img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.cream}`)}" width="94" height="28" alt="Storvify" style="display:block;border:0;outline:none;width:94px;height:28px"></td>
+          <td class="sv-logo"><img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.cream}`)}" width="94" height="28" alt="" style="display:block;border:0;outline:none;width:94px;height:28px"></td>
           <td class="sv-badge" align="right" style="font:500 11px ${FONT};letter-spacing:.14em;text-transform:uppercase;color:${CARD_PINK}">${t('giftHtml.badge')}</td>
         </tr></table>
       </td></tr>
@@ -202,21 +215,28 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
 }
 
 /**
- * Mailen til en testbruger (gavekort udstedt med grunden "Test"): tak for
- * hjælpen, hvad vi gerne vil høre om, og koden. Intet gavekort og ingen
- * hilsen. Svar på mailen lander i Henvendelser i admin.
+ * Mailen til en testbruger (gavekort udstedt med grunden "Test"). Den er
+ * testens vejledning: sådan foregår det, opgaverne, gavekortet og hvor
+ * optagelsen uploades, med et link til hele guiden som PDF. Knappen går til
+ * appen, ikke til indløsning, for gavekortet bruges først til sidst. Intet
+ * gavekort og ingen hilsen. Svar på mailen lander i Henvendelser i admin.
  */
 function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
-  const url = `${appUrl}/gift/${gift.code}`;
-  const fill = filler(gift, url);
+  const fill = filler(gift, appUrl);
   const t = (key: string) => escape(fill(key));
-  const questions = [1, 2, 3]
-    .map(
-      (n) => `<tr><td style="padding:6px 0;vertical-align:top;width:28px">
-        <div style="width:8px;height:8px;margin-top:8px;border-radius:4px;background:${KORAL}"></div>
-      </td><td style="padding:6px 0;font:16px/1.5 ${FONT};color:${PLUM}">${t(`test.feedback${n}`)}</td></tr>`,
-    )
-    .join('');
+  const guideUrl = `${apiUrl}/assets/${TEST_GUIDE_PDF}`;
+  const numbered = (keys: string[]) =>
+    keys
+      .map(
+        (key, i) => `<tr><td style="padding:6px 0;vertical-align:top;width:36px">
+        <div style="width:26px;height:26px;border-radius:13px;background:${ROSA};color:${PLUM};font:700 13px/26px ${FONT};text-align:center">${i + 1}</div>
+      </td><td style="padding:6px 0;font:15px/1.5 ${FONT};color:${PLUM}">${t(key)}</td></tr>`,
+      )
+      .join('');
+  const heading = (key: string) =>
+    `<h2 style="margin:0 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t(key)}</h2>`;
+  const paragraph = (key: string) =>
+    `<p style="margin:12px 0 0;font:15px/1.55 ${FONT};color:${PLUM}">${t(key)}</p>`;
 
   const html = `<!doctype html>
 <html lang="${gift.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t('test.subject')}</title>
@@ -237,26 +257,50 @@ function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
     <p style="margin:0 0 28px;line-height:0">${topLogo(apiUrl)}</p>
     <p style="margin:0 0 12px"><span style="display:inline-block;background:#ffffff;border-radius:999px;padding:6px 14px;font:700 12px ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${KORAL}">${t('test.kicker')}</span></p>
     <h1 class="sv-h1" style="margin:0 0 14px;font:800 32px/1.15 ${DISPLAY};letter-spacing:-.02em;color:${PLUM}">${t('test.title')}</h1>
-    <p class="sv-lead" style="margin:0 auto;max-width:420px;font:17px/1.55 ${FONT};color:${PLUM}">${t('test.lead')}</p>
+    <p class="sv-lead" style="margin:0 auto;max-width:480px;font:17px/1.55 ${FONT};color:${PLUM}">${t('test.lead')}</p>
   </td></tr>
   <tr><td class="sv-px" align="center" style="padding:32px 32px 8px">
-    <a class="sv-btn" href="${escape(url)}" style="display:inline-block;background:${KORAL};color:#ffffff;text-decoration:none;border-radius:999px;padding:16px 32px;font:700 17px ${FONT}">${t('test.button')}</a>
+    <a class="sv-btn" href="${escape(appUrl)}" style="display:inline-block;background:${KORAL};color:#ffffff;text-decoration:none;border-radius:999px;padding:16px 32px;font:700 17px ${FONT}">${t('test.button')}</a>
   </td></tr>
-  <tr><td class="sv-px" align="center" style="padding:16px 40px 28px">
+  <tr><td class="sv-px" style="padding:24px 40px 0">
+    ${heading('test.stepsTitle')}
+    <table role="presentation" cellpadding="0" cellspacing="0">${numbered(['test.step1', 'test.step2', 'test.step3'])}</table>
+    <p style="margin:12px 0 0;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.guideLead')} <a href="${escape(guideUrl)}" style="font-weight:700;color:${PLUM}">${t('test.guide')}</a></p>
+  </td></tr>
+  <tr><td class="sv-px" style="padding:28px 40px 0">
+    ${heading('test.tasksTitle')}
+    <p style="margin:0 0 8px;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.tasksLead')}</p>
+    <table role="presentation" cellpadding="0" cellspacing="0">${numbered(['test.task1', 'test.task2', 'test.task3', 'test.task4', 'test.task5', 'test.task6'])}</table>
+    ${paragraph('test.tasksNote')}
+  </td></tr>
+  <tr><td class="sv-px" style="padding:28px 40px 0">
+    ${heading('test.giftTitle')}
+    <p style="margin:0;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.gift')}</p>
+  </td></tr>
+  <tr><td class="sv-px" align="center" style="padding:16px 40px 0">
     <span style="display:inline-block;background:${CREME};border:2px dashed ${ROSA};border-radius:12px;padding:12px 20px;font:700 20px monospace;letter-spacing:.12em;color:${PLUM};white-space:nowrap">${escape(formatGiftCode(gift.code))}</span>
     <p style="margin:12px 0 0;font:14px/1.5 ${FONT};color:${PLUM}">${t('giftHtml.validUntil')}${gift.extraPages > 0 ? ` &middot; ${t('giftHtml.extraPages')}` : ''}</p>
   </td></tr>
-  <tr><td class="sv-px" style="padding:0 40px 28px">
-    <h2 style="margin:0 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.feedbackTitle')}</h2>
-    <table role="presentation" cellpadding="0" cellspacing="0">${questions}</table>
-    <p style="margin:16px 0 0;font:16px/1.55 ${FONT};color:${PLUM}">${t('test.reply')}</p>
+  <tr><td class="sv-px" style="padding:28px 40px 0">
+    ${heading('test.doneTitle')}
+    <p style="margin:0;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.done')}</p>
   </td></tr>
-  <tr><td class="sv-px" style="background:${ROSA};padding:20px 32px;font:13px/1.5 ${FONT};color:${PLUM}">${t('test.footer')}</td></tr>
+  <tr><td class="sv-px" align="center" style="padding:20px 32px 0">
+    <a class="sv-btn" href="${escape(TEST_UPLOAD_URL)}" style="display:inline-block;border:2px solid ${KORAL};color:${PLUM};text-decoration:none;border-radius:999px;padding:14px 28px;font:700 16px ${FONT}">${t('test.upload')}</a>
+  </td></tr>
+  <tr><td class="sv-px" style="padding:24px 40px 28px">
+    <table role="presentation" width="70%" align="center" cellpadding="0" cellspacing="0"><tr><td style="font:13px/1.55 ${FONT};color:${MUTED};text-align:center">${t('test.privacy')}</td></tr></table>
+  </td></tr>
+  <tr><td class="sv-px" align="center" style="background:${ROSA};padding:20px 32px;font:13px/1.5 ${FONT};color:${PLUM};text-align:center">
+    ${t('test.footer')}<br>${t('test.footerHelp')}
+    <p style="margin:14px 0 0;font:600 12px ${FONT};color:${MUTED}">&copy; ${new Date().getFullYear()} Storvify</p>
+  </td></tr>
 </table>
 </td></tr></table>
 </body></html>`;
 
-  return { subject: fill('test.subject'), text: fill('test.text'), html };
+  const text = fill('test.text').replace('{guide}', guideUrl).replace('{upload}', TEST_UPLOAD_URL);
+  return { subject: fill('test.subject'), text, html };
 }
 
 /** Samme mail som modtagerens, til køberen, der bad om en kopi. */

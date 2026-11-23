@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { GiftIssueReason } from './admin-customers';
 import { LocaleSchema } from './locale';
 import { GIFT_EXTRA_PAGES } from './pricing';
 import { BookPriceSchema } from './sample';
@@ -28,6 +29,9 @@ export const GIFT_MAX_DAYS_AHEAD = 365;
 
 // Et gavekort kan indløses i tre år fra købet.
 export const GIFT_VALID_YEARS = 3;
+
+// Et testgavekort (grunden "test") kan kun indløses i tre måneder.
+export const GIFT_TEST_VALID_MONTHS = 3;
 
 // Hilsenen står stort på kortet, så den holdes kort.
 export const GIFT_MESSAGE_MAX = 80;
@@ -163,9 +167,19 @@ export function giftLastDeliverOn(today: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Sidste dag gaven kan indløses (dansk dato): købsdagen plus tre år. */
-export function giftExpiresOn(paidAt: Date): string {
+/**
+ * Sidste dag gaven kan indløses (dansk dato): købsdagen plus tre år, eller
+ * plus tre måneder for et testgavekort.
+ */
+export function giftExpiresOn(paidAt: Date, issueReason: GiftIssueReason | null): string {
   const [year, month, day] = giftToday(paidAt).split('-').map(Number) as [number, number, number];
+  if (issueReason === 'test') {
+    // Findes dagen ikke i måneden (31. november), er det månedens sidste dag, som i Postgres.
+    const lastDay = new Date(Date.UTC(year, month - 1 + GIFT_TEST_VALID_MONTHS + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month - 1 + GIFT_TEST_VALID_MONTHS, Math.min(day, lastDay)))
+      .toISOString()
+      .slice(0, 10);
+  }
   // 29. februar bliver til 1. marts i et år uden skuddag.
   return new Date(Date.UTC(year + GIFT_VALID_YEARS, month - 1, day)).toISOString().slice(0, 10);
 }

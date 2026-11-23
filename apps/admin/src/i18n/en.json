@@ -466,7 +466,7 @@
   "giftCards.scheduledFor": "Scheduled {date}",
   "giftCards.fromName": "From {name}",
   "issue.printHint": "We pass the code on ourselves. It is on the gift card once issued.",
-  "issue.testHint": "For a test user. The gift card is from Storvify without a greeting.",
+  "issue.testHint": "For a test user. The email is the test guide with the tasks and the upload link, and the gift card is from Storvify without a greeting.",
   "issue.submitSend": "Issue and send",
   "issue.preview": "Preview email",
   "issue.backToForm": "Back to the form",

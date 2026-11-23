@@ -11,7 +11,13 @@ describe('gavekodens format og gyldighed', () => {
   });
 
   it('udløber tre år efter betalingen, regnet i dansk tid', () => {
-    expect(giftExpiresOn(new Date('2026-12-31T23:30:00Z'))).toBe('2030-01-01');
+    expect(giftExpiresOn(new Date('2026-12-31T23:30:00Z'), null)).toBe('2030-01-01');
+  });
+
+  it('udløber tre måneder efter udstedelsen, når det er et testgavekort', () => {
+    expect(giftExpiresOn(new Date('2026-11-23T10:00:00Z'), 'test')).toBe('2027-02-23');
+    // 30. november plus tre måneder er sidste dag i februar.
+    expect(giftExpiresOn(new Date('2026-11-30T10:00:00Z'), 'test')).toBe('2027-02-28');
   });
 
   it('sender en gave, når den valgte dato og det valgte klokkeslæt er nået i dansk tid', () => {
