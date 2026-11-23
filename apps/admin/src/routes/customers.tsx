@@ -6,7 +6,7 @@ import {
   type AdminCustomer,
   type AdminCustomerDetail,
 } from '@storvify/shared';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import {
@@ -45,14 +45,17 @@ export function SearchBox({
   label: string;
   onSearch: (q: string) => void;
 }) {
-  const { t } = useI18n();
   const [text, setText] = useState(value);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    onSearch(text.trim());
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // Søger, når man holder en kort pause i skrivningen. Ingen knap og ingen Enter.
+  function change(next: string) {
+    setText(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onSearch(next.trim()), 300);
   }
   return (
-    <form role="search" onSubmit={submit} className="flex gap-2">
+    <form role="search" onSubmit={(event) => event.preventDefault()}>
       <label className="input w-full sm:max-w-md">
         <SearchIcon className="size-4 opacity-60" />
         <span className="sr-only">{label}</span>
@@ -60,13 +63,35 @@ export function SearchBox({
           type="search"
           value={text}
           placeholder={label}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => change(event.target.value)}
         />
       </label>
-      <button type="submit" className="btn btn-outline">
-        {t('customers.search')}
-      </button>
     </form>
+  );
+}
+
+// Antal henvendelser; dem, der står som Ny i Henvendelser, får et mærke.
+function ThreadCount({ customer }: { customer: AdminCustomer }) {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {customer.threads}
+      {customer.newThreads > 0 && (
+        <span className={`${badgeClass} bg-secondary font-medium text-secondary-content`}>
+          {t('customers.newThreads', { count: customer.newThreads })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Har fået et gavekort med grunden "Test" og tæller ikke på overblikket.
+function TesterBadge() {
+  const { t } = useI18n();
+  return (
+    <span className={`${badgeClass} shrink-0 bg-accent/25 font-medium`}>
+      {t('customers.tester')}
+    </span>
   );
 }
 
@@ -121,24 +146,39 @@ export function Customers() {
         ) : (
           <>
             <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 md:block">
-              <table className="w-full text-[15px] tabular-nums">
+              <table className="table text-[15px] tabular-nums">
                 <thead>
                   <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
-                    <th scope="col" className="px-6 py-4 font-medium">{t('customers.user')}</th>
-                    <th scope="col" className="px-3 py-4 font-medium">{t('customers.createdAt')}</th>
-                    <th scope="col" className="px-3 py-4 font-medium">{t('customers.lastSignInAt')}</th>
-                    <th scope="col" className="px-3 py-4 text-right font-medium">{t('customers.booksTitle')}</th>
-                    <th scope="col" className="px-3 py-4 text-right font-medium">{t('customers.purchasesTitle')}</th>
-                    <th scope="col" className="px-6 py-4 text-right font-medium">{t('customers.total')}</th>
+                    <th scope="col" className="pl-6 font-medium">
+                      {t('customers.user')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('customers.createdAt')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('customers.lastSignInAt')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('customers.booksTitle')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('customers.purchasesTitle')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('customers.threadsColumn')}
+                    </th>
+                    <th scope="col" className="pr-6 font-medium text-center">
+                      {t('customers.total')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.data.items.map((customer) => (
                     <tr
                       key={customer.id}
-                      className="relative border-t border-base-300 transition-colors hover:bg-base-300/50"
+                      className="relative transition-colors hover:bg-base-300/50"
                     >
-                      <td className="max-w-80 px-6 py-3.5">
+                      <td className="max-w-80 pl-6">
                         {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
                         <Link
                           to={`/users/${customer.id}`}
@@ -153,22 +193,26 @@ export function Customers() {
                               {t('customers.kind.anonymous')}
                             </span>
                           )}
+                          {customer.tester && <TesterBadge />}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5">
+                      <td className="whitespace-nowrap text-center">
                         {formatDate(customer.createdAt, locale)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5">
+                      <td className="whitespace-nowrap text-center">
                         {customer.lastSignInAt ? (
                           formatDate(customer.lastSignInAt, locale)
                         ) : (
                           <span className="sv-muted">{t('customers.never')}</span>
                         )}
                       </td>
-                      <td className="px-3 py-3.5 text-right">{customer.books}</td>
-                      <td className="px-3 py-3.5 text-right">{customer.purchases}</td>
+                      <td className="text-center">{customer.books}</td>
+                      <td className="text-center">{customer.purchases}</td>
+                      <td className="text-center">
+                        <ThreadCount customer={customer} />
+                      </td>
                       <td
-                        className={`whitespace-nowrap px-6 py-3.5 text-right ${customer.spent.length ? 'font-bold' : 'sv-muted'}`}
+                        className={`whitespace-nowrap pr-6 text-center ${customer.spent.length ? 'font-bold' : 'sv-muted'}`}
                       >
                         {spentText(customer, locale)}
                       </td>
@@ -185,8 +229,11 @@ export function Customers() {
                     className="block space-y-1 px-4 py-4 hover:bg-base-300/50"
                   >
                     <span className="flex items-center justify-between gap-3">
-                      <span className="truncate text-[15px] font-bold">
-                        {customer.name ?? t('customers.noName')}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-bold">
+                          {customer.name ?? t('customers.noName')}
+                        </span>
+                        {customer.tester && <TesterBadge />}
                       </span>
                       <span className="shrink-0 text-[15px] font-medium tabular-nums">
                         {spentText(customer, locale)}
@@ -201,6 +248,11 @@ export function Customers() {
                       </span>
                       <span>{t('customers.books', { count: customer.books })}</span>
                       <span>{t('customers.purchases', { count: customer.purchases })}</span>
+                      {customer.threads > 0 && (
+                        <span className="flex items-center gap-1.5">
+                          {t('customers.threadsColumn')}: <ThreadCount customer={customer} />
+                        </span>
+                      )}
                     </span>
                   </Link>
                 </li>
@@ -255,7 +307,9 @@ export function CustomerDetail() {
       </Link>
       {data && (
         <>
-          <span aria-hidden className="sv-muted">/</span>
+          <span aria-hidden className="sv-muted">
+            /
+          </span>
           <span className="truncate">{data.customer.name ?? t('customers.noName')}</span>
         </>
       )}
@@ -304,6 +358,11 @@ export function CustomerDetail() {
                 ? t('customers.kind.anonymous')
                 : t('customers.loginWith', { providers: providers || '–' })}
             </span>
+            {customer.tester && (
+              <span className={`${badgeClass} h-8 bg-accent/25 px-3 font-medium`}>
+                {t('customers.tester')}
+              </span>
+            )}
             <span className={chip}>{t(`support.locale.${customer.locale}`)}</span>
             <span className={chip}>
               {t('customers.created', { date: formatDate(customer.createdAt, locale) })}
@@ -376,7 +435,9 @@ function Consents({ data }: { data: AdminCustomerDetail }) {
           <dd>{voice ? `${formatDateTime(voice.at, locale)} · ${voice.version}` : no}</dd>
           {voice && (
             <dd className="mt-1.5">
-              <span className={`${badgeClass} ${voice.hasSample ? 'bg-accent text-accent-content' : 'border border-base-300'}`}>
+              <span
+                className={`${badgeClass} ${voice.hasSample ? 'bg-accent text-accent-content' : 'border border-base-300'}`}
+              >
                 {t(voice.hasSample ? 'customers.consent.sample' : 'customers.consent.noSample')}
               </span>
             </dd>
@@ -438,7 +499,10 @@ function Books({ data }: { data: AdminCustomerDetail }) {
               <Stat label={t('customers.step')}>{t(`customers.bookStatus.${book.status}`)}</Stat>
               <Stat label={t('customers.pages')}>
                 {book.extraPages
-                  ? t('customers.pagesExtra', { pages: book.pages - book.extraPages, extra: book.extraPages })
+                  ? t('customers.pagesExtra', {
+                      pages: book.pages - book.extraPages,
+                      extra: book.extraPages,
+                    })
                   : book.pages}
               </Stat>
               <Stat label={t('customers.aiCost')}>${book.aiCost.toFixed(2)}</Stat>
@@ -472,47 +536,65 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
         <p className="sv-muted text-[15px]">{t('customers.noPurchases')}</p>
       ) : (
         <div className="-mx-5 overflow-x-auto sm:-mx-7">
-          <table className="w-full min-w-[34rem] text-[15px] tabular-nums">
+          <table className="table min-w-[34rem] text-[15px] tabular-nums">
             <thead>
               <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
-                <th scope="col" className="px-5 pb-3 font-medium sm:pl-7">{t('customers.order')}</th>
-                <th scope="col" className="px-3 pb-3 font-medium">{t('customers.what')}</th>
-                <th scope="col" className="px-3 pb-3 text-right font-medium">{t('customers.amount')}</th>
-                <th scope="col" className="px-5 pb-3 sm:pr-7">
+                <th scope="col" className="pl-5 sm:pl-7 font-medium">
+                  {t('customers.order')}
+                </th>
+                <th scope="col" className="font-medium text-center">
+                  {t('customers.what')}
+                </th>
+                <th scope="col" className="font-medium text-center">
+                  {t('customers.amount')}
+                </th>
+                <th scope="col" className="pr-5 sm:pr-7 text-right">
                   <span className="sr-only">{t('customers.actions')}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {data.purchases.map((purchase) => (
-                <tr key={purchase.id} className="border-t border-base-300">
-                  <td className="px-5 py-3 sm:pl-7">
+                <tr key={purchase.id}>
+                  <td className="pl-5 sm:pl-7">
                     <span className="font-medium">{formatOrderNumber(purchase.number)}</span>
                     <span className="sv-muted block text-[13px]">
                       {formatDate(purchase.paidAt, locale)}
                       {purchase.paymentMethod && ` · ${purchase.paymentMethod}`}
                     </span>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="text-center">
                     {t(
-                      purchase.kind === 'book' ? 'customers.purchase.book' : 'customers.purchase.gift',
+                      purchase.kind === 'book'
+                        ? 'customers.purchase.book'
+                        : 'customers.purchase.gift',
                       { title: purchase.title },
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                  <td className="whitespace-nowrap font-medium text-center">
                     {purchase.amount !== null && purchase.currency
                       ? formatMoney(purchase.amount, purchase.currency, locale)
                       : '–'}
                   </td>
-                  <td className="px-5 py-3 sm:pr-7">
+                  <td className="pr-5 sm:pr-7 text-right">
                     <span className="flex justify-end gap-2">
                       {purchase.receiptUrl && (
-                        <a href={purchase.receiptUrl} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline">
+                        <a
+                          href={purchase.receiptUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-sm btn-outline"
+                        >
                           {t('customers.receipt')}
                         </a>
                       )}
                       {purchase.stripeUrl && (
-                        <a href={purchase.stripeUrl} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline">
+                        <a
+                          href={purchase.stripeUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-sm btn-outline"
+                        >
                           Stripe
                         </a>
                       )}
@@ -554,7 +636,10 @@ function Gifts({ data }: { data: AdminCustomerDetail }) {
                 </Link>
                 <span className="sv-muted block text-[13px]">
                   {gift.source === 'issued'
-                    ? [t('giftCards.source.issued'), gift.issueReason && t(`issue.reason.${gift.issueReason}`)]
+                    ? [
+                        t('giftCards.source.issued'),
+                        gift.issueReason && t(`issue.reason.${gift.issueReason}`),
+                      ]
                         .filter(Boolean)
                         .join(' · ')
                     : `${t('giftCards.source.purchased')} · ${formatOrderNumber(gift.number)}`}
@@ -586,7 +671,9 @@ function Threads({ data }: { data: AdminCustomerDetail }) {
                 to={thread.origin === 'feedback' ? '/feedback' : `/contact-requests/${thread.id}`}
                 className="block rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-[15px] transition-colors hover:border-base-content/40"
               >
-                <span className="block font-medium">{thread.subject || t('contact.noSubject')}</span>
+                <span className="block font-medium">
+                  {thread.subject || t('contact.noSubject')}
+                </span>
                 <span className="sv-muted block text-[13px]">
                   #{thread.number} · {formatDateTime(thread.lastMessageAt, locale)} ·{' '}
                   {t(

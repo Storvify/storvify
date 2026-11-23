@@ -6,6 +6,7 @@ import {
   integer,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -48,6 +49,10 @@ export const interviewMessages = pgTable(
     // Det opfølgende spørgsmål, svaret er givet til. Null for svar på emnets
     // hovedspørgsmål og for minder.
     followUpId: uuid().references(() => topicFollowUps.id, { onDelete: 'set null' }),
+    // Det af emnets hovedspørgsmål, svaret er givet til (0 er det første).
+    // Null for svar på et opfølgende spørgsmål og for minder, og for svar fra
+    // før emnerne fik tre hovedspørgsmål; de hører til det første.
+    questionIndex: smallint(),
     content: text(),
     audioPath: text(),
     audioDurationMs: integer(),
@@ -71,8 +76,11 @@ export const interviewMessages = pgTable(
  * Den formulering af en ledetråd, bogen fik, når flere passer til brugerens
  * livsfase (docs/BOOK_PIPELINE.md). Valget står fast, så brugeren ser samme
  * spørgsmål hver gang, og sammen med svarenes længde viser det, hvilke
- * formuleringer der får folk til at fortælle mest. slot er ledetrådens plads
- * under emnet i skabelonen. Kun api'en læser og skriver.
+ * formuleringer der får folk til at fortælle mest. slot er pladsen under
+ * emnet i skabelonen: 0 er det første hovedspørgsmål og 1 og frem
+ * ledetrådene. Det andet og tredje hovedspørgsmål har -1 og -2
+ * (promptSlot i shared), så nøglen ikke skulle ændres, da emnerne fik tre
+ * hovedspørgsmål. Kun api'en læser og skriver.
  */
 export const bookPromptChoices = pgTable(
   'book_prompt_choices',

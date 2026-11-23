@@ -1,10 +1,11 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { feedback, profiles, type Db } from '@storvify/db';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
   ADMIN_PAGE_SIZE,
   FeedbackTopicSchema,
   type AdminFeedbackFilter,
   type AdminFeedbackList,
+  type CreateFeedbackFromMessage,
   type FeedbackStats,
   type SupportUnread,
 } from '@storvify/shared';
@@ -32,9 +33,13 @@ export class AdminSupportService {
           name: profiles.name,
           // auth.users ligger uden for vores skema; api'en forbinder som postgres og må læse den.
           email: sql<string | null>`(select email from auth.users where id = ${feedback.userId})`,
+          threadId: supportMessages.threadId,
+          threadNumber: supportThreads.number,
         })
         .from(feedback)
         .leftJoin(profiles, eq(profiles.id, feedback.userId))
+        .leftJoin(supportMessages, eq(supportMessages.id, feedback.sourceMessageId))
+        .leftJoin(supportThreads, eq(supportThreads.id, supportMessages.threadId))
         .where(where)
         .orderBy(desc(feedback.createdAt))
         .limit(ADMIN_PAGE_SIZE)
@@ -43,7 +48,7 @@ export class AdminSupportService {
       this.feedbackStats(),
     ]);
     return {
-      items: rows.map(({ row, name, email }) => ({
+      items: rows.map(({ row, name, email, threadId, threadNumber }) => ({
         id: row.id,
         topics: row.topics,
         message: row.message,
@@ -51,11 +56,43 @@ export class AdminSupportService {
         locale: row.locale,
         createdAt: row.createdAt.toISOString(),
         readAt: iso(row.readAt),
-        user: { id: row.userId, name, email },
+        user: row.userId ? { id: row.userId, name, email } : null,
+        source: threadId && threadNumber !== null ? { threadId, threadNumber } : null,
       })),
       total: total?.count ?? 0,
       stats,
     };
+  }
+
+  /**
+   * Feedback ud fra en kundes besked i en sag. Hører til sagens bruger, hvis
+   * der er en, og tæller som læst, fordi en af os lige har skrevet den. Vi
+   * svarer i sagen, så den må ikke kontaktes som feedback.
+   */
+  async createFromMessage(messageId: string, staffId: string, input: CreateFeedbackFromMessage): Promise<{ id: string }> {
+    const [source] = await this.db
+      .select({ direction: supportMessages.direction, userId: supportThreads.userId, locale: supportThreads.locale })
+      .from(supportMessages)
+      .innerJoin(supportThreads, eq(supportThreads.id, supportMessages.threadId))
+      .where(eq(supportMessages.id, messageId));
+    if (!source) throw new NotFoundException();
+    if (source.direction !== 'in') throw new BadRequestException('Kun kundens beskeder kan blive til feedback');
+    const [row] = await this.db
+      .insert(feedback)
+      .values({
+        userId: source.userId,
+        topics: input.topics,
+        message: input.message,
+        mayContact: false,
+        locale: source.locale ?? 'da',
+        readAt: sql`now()`,
+        sourceMessageId: messageId,
+        createdBy: staffId,
+      })
+      .onConflictDoNothing({ target: feedback.sourceMessageId })
+      .returning({ id: feedback.id });
+    if (!row) throw new ConflictException('Beskeden er allerede blevet til feedback');
+    return row;
   }
 
   async markFeedbackRead(id: string): Promise<void> {

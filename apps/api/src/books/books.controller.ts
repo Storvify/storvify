@@ -106,7 +106,7 @@ export class BooksController {
     @Param('topic') topic: string,
     @Body(new ZodValidationPipe(ChooseQuestionSchema)) input: ChooseQuestion,
   ): Promise<void> {
-    return this.books.swapQuestion(userId, id, topic, input.optionKey);
+    return this.books.swapQuestion(userId, id, topic, input.optionKey, input.question);
   }
 
   @Get(':id/memories')

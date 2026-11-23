@@ -263,7 +263,7 @@
   "story.editTopics": "Change topics",
   "interview.swap": "Another question",
   "interview.chooseTitle": "Choose a question",
-  "interview.mainQuestion": "The topic's question",
+  "interview.mainQuestionN": "Question {n}",
   "interview.chooseCurrent": "Now",
   "interview.report.open": "Doesn't fit?",
   "interview.report.title": "What doesn't fit about the question?",

@@ -15,6 +15,8 @@ import {
   LuChevronLeft,
   LuChevronRight,
   LuCircleAlert,
+  LuCopy,
+  LuEllipsis,
   LuEye,
   LuEyeOff,
   LuFlag,
@@ -88,3 +90,5 @@ export const UndoIcon = lucide(LuUndo2);
 export const PaperclipIcon = lucide(LuPaperclip);
 export const ChevronLeftIcon = lucide(LuChevronLeft);
 export const ChevronRightIcon = lucide(LuChevronRight);
+export const CopyIcon = lucide(LuCopy);
+export const MoreIcon = lucide(LuEllipsis);

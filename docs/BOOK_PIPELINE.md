@@ -182,13 +182,23 @@ Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
 længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
 
 Emnernes hovedspørgsmål og ledetråde kommer ikke fra banken. De står på
-emnet i skabelonen (`question` og `prompts`, dansk og engelsk). Fra version 2
+emnet i skabelonen (`questions` og `prompts`, dansk og engelsk). Fra version 2
 deler "Ét kapitel af livet" og "Livshistorie" ét emnekatalog
-(`packages/prompts/src/templates/topics.ts`), hvor hvert hovedspørgsmål selv
-siger, hvilken tid det handler om, så intet spørgsmål peger tilbage på et
-tidligere svar. Hovedspørgsmålet har plads 0 i `book_prompt_choices`, og
-ledetrådene pladserne efter. I kataloget har hver formulering af
-hovedspørgsmålet sine egne ledetråde (`prompts` på formuleringen), som
+(`packages/prompts/src/templates/topics.ts`). Hvert emne har tre
+hovedspørgsmål, der stilles i rækkefølge og fylder interviewets tre trin
+(`TOPIC_QUESTIONS`); de dækker hver sin side af emnet, så kapitlet får bredde.
+Hvert hovedspørgsmål siger selv, hvilken tid det handler om, så intet
+spørgsmål peger tilbage på et tidligere svar. Det første har flere
+formuleringer; det andet og tredje har indtil videre én hver. I
+`book_prompt_choices` har det første hovedspørgsmål plads 0 og ledetrådene
+pladserne efter; det andet og tredje har -1 og -2 (`promptSlot` i
+`packages/shared/src/prompt-choice.ts`), så tabellens nøgle ikke skulle
+ændres. Et svar gemmes med hovedspørgsmålets nummer
+(`interview_messages.question_index`, 0 er det første; null for et
+opfølgende spørgsmål og for svar fra før, der hører til det første). Når
+bogen skrives, står hvert svar med det spørgsmål, det svarer på
+(`loadAnswers` i `apps/worker/src/ai/book-context.ts`). I kataloget har hver
+formulering af et hovedspørgsmål sine egne ledetråde (`prompts` på formuleringen), som
 erstatter emnets, så hjælpen passer til det spørgsmål, der bliver stillet, og
 skifter med, når brugeren bytter spørgsmål.
 
@@ -214,11 +224,12 @@ de fleste hovedspørgsmål i kataloget:
 - Valget gemmes i `book_prompt_choices`, første gang emnerne hentes, så bogen
   beholder sin formulering.
 - En formulering, der er vist til færre end 5 bøger i livsfasen, vælges først.
-- Ellers vælges den, hvor der er fortalt længst under emnet pr. bog, og i 20 %
-  af tilfældene en af de andre, så de bliver ved med at blive prøvet.
-- Målet er lydens længde (`audio_duration_ms`) under emnet. Skrevne svar tæller
-  ikke, og et emne uden svar tæller som 0 efter 7 dage.
-- Tallene er pr. skabelon, emne og livsfase. Der er ingen oversigt i admin
+- Ellers vælges den, hvor der er fortalt længst til spørgsmålet pr. bog, og i
+  20 % af tilfældene en af de andre, så de bliver ved med at blive prøvet.
+- Målet er lydens længde (`audio_duration_ms`) i svarene på netop det
+  hovedspørgsmål. Skrevne svar og svar på opfølgende spørgsmål tæller ikke, og
+  et spørgsmål uden svar tæller som 0 efter 7 dage.
+- Tallene er pr. skabelon, emne, hovedspørgsmål og livsfase. Der er ingen oversigt i admin
   endnu.
 - Bytter brugeren spørgsmål ("Et andet spørgsmål"), overskrives valget, og
   svarene tæller for den nye formulering. At nogen byttede væk, tæller ikke
@@ -271,7 +282,8 @@ træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
 
 - Haiku (`follow-up-questions` v3, mellem indsats) får emnets svar for sig,
   resten af bogens svar, emnets titel, de andre emners titler og de
-  spørgsmål, der er stillet til emnet før. Den skriver op til tre uddybende
+  spørgsmål, der er stillet til emnet før, emnets tre hovedspørgsmål
+  medregnet, så de ikke gentages. Den skriver op til tre uddybende
   spørgsmål (`deeper`) og op til tre i hver sin nye retning (`new_angle`), så
   der er nogle at bladre i ("Andre spørgsmål" på emnesiden). v1 skrev to og
   ét. Opus bruges ikke.

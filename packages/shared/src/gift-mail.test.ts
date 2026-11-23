@@ -22,10 +22,20 @@ describe('giftMail', () => {
 
   it('siger ikke "via Storvify" om et gavekort, vi selv har udstedt', () => {
     const mail = giftMail(
-      { ...gift, fromName: 'Storvify', issueReason: 'test' },
+      { ...gift, fromName: 'Storvify', issueReason: 'compensation' },
       'https://my.storvify.com',
     );
     expect(mail.html).toContain('fordi Storvify har givet dig en gave');
     expect(mail.html).not.toContain('via Storvify');
+  });
+
+  it('sender testmailen, ikke gavekortet, til en testbruger', () => {
+    const mail = giftMail(
+      { ...gift, fromName: 'Storvify', issueReason: 'test' },
+      'https://my.storvify.com',
+    );
+    expect(mail.subject).toBe('Tak fordi du vil teste Storvify');
+    expect(mail.html).toContain('ABCD-EFGH-JKLM');
+    expect(mail.html).not.toContain('Gavebevis');
   });
 });

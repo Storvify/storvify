@@ -57,7 +57,9 @@ export class FollowUpsProcessor extends WorkerHost {
       topic: topic.title,
       otherTopics: book.topics.filter((item) => item.key !== topicKey).map((item) => item.title),
       answers,
-      asked: asked.map((question) => question.text),
+      // Emnets hovedspørgsmål tæller som stillet, så AI'en ikke spørger om
+      // det, interviewet alligevel spørger om.
+      asked: [...topic.questions, ...asked.map((question) => question.text)],
     });
     if (checked.length === 0) return;
     // Alle Haikus spørgsmål gemmes med Jevs tal (M9, #102). De, Jev sorterer

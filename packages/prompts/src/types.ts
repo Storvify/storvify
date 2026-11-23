@@ -34,16 +34,17 @@ export interface PromptOption {
 export type TemplatePrompt = Record<Locale, string> | PromptOption[];
 
 /**
- * Et emne i interviewet. `question` er emnets hovedspørgsmål; uden det viser
+ * Et emne i interviewet. `questions` er emnets hovedspørgsmål i den rækkefølge,
+ * de stilles; i kataloget er der tre (TOPIC_QUESTIONS). Uden dem viser
  * interviewet "Fortæl om <titel>" (version 1). `prompts` er 2-3 ledetråde, der
- * hjælper, hvis man går i stå. Har formuleringen af hovedspørgsmålet sine egne
+ * hjælper, hvis man går i stå. Har formuleringen af et hovedspørgsmål sine egne
  * ledetråde, bruges de i stedet. `stages` er de livsfaser, emnet passer til;
  * udeladt: alle.
  */
 export interface TemplateTopic {
   key: string;
   title: Record<Locale, string>;
-  question?: TemplatePrompt;
+  questions?: TemplatePrompt[];
   prompts: TemplatePrompt[];
   stages?: LifeStage[];
   // Kun i emnekataloget: den del af livet, appen viser emnet under.

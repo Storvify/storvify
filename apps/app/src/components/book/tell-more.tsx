@@ -1,14 +1,17 @@
 import { useSaveAudioAnswer } from '@storvify/api-client';
-import type { TopicFollowUp } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
+import { ASK_BADGE, askLabel, type Ask } from '../../lib/question';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 import { MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
 import { RecordingCard } from '../recording/recording-card';
 
-/** Det, man fortæller mere til: et opfølgende spørgsmål, eller emnet uden spørgsmål. */
-export type TellMoreAbout = { question?: TopicFollowUp };
+/**
+ * Det, man fortæller mere til: et af emnets hovedspørgsmål, et opfølgende
+ * spørgsmål, eller emnet uden spørgsmål (det første hovedspørgsmål).
+ */
+export type TellMoreAbout = { question?: Ask };
 
 // Så mange spørgsmål vises ad gangen i kortet.
 const SHOWN = 2;
@@ -16,8 +19,9 @@ const SHOWN = 2;
 // Kortet "Tilføj mere om emnet" på emnesiden i "Dine svar". Det står øverst,
 // under titlen og over teksten, som en opgave: man ser de nye spørgsmål, før
 // man læser sit svar, og de har hele bredden at stå på (to ved siden af
-// hinanden fra tablet). Der vises to spørgsmål ad gangen: et uddybende og et
-// i en ny retning, når emnet har begge slags. "Andre spørgsmål" bladrer til
+// hinanden fra tablet). Emnets hovedspørgsmål uden svar står først. Derefter
+// vises de opfølgende to ad gangen: et uddybende og et i en ny retning, når
+// emnet har begge slags. "Andre spørgsmål" bladrer til
 // de næste to og begynder forfra efter de sidste.
 // Et tryk på en række åbner optagelsen i sidens bund (TellMoreComposer).
 export function TellMoreCard({
@@ -26,7 +30,7 @@ export function TellMoreCard({
   disabled,
   onAsk,
 }: {
-  followUps: TopicFollowUp[];
+  followUps: Ask[];
   // Det, der fortælles til lige nu, så rækken kan stå som valgt.
   about: TellMoreAbout | null;
   // Midt i en optagelse kan man ikke skifte spørgsmål.
@@ -40,9 +44,12 @@ export function TellMoreCard({
   // Skiftevis uddybende og ny retning, så hvert par har lidt af hvert.
   const deeper = followUps.filter((question) => question.kind === 'deeper');
   const angles = followUps.filter((question) => question.kind === 'new_angle');
-  const mixed = Array.from({ length: Math.max(deeper.length, angles.length) }).flatMap((_, i) =>
-    [deeper[i], angles[i]].filter((question) => question !== undefined),
-  );
+  const mixed = [
+    ...followUps.filter((question) => question.kind === 'main'),
+    ...Array.from({ length: Math.max(deeper.length, angles.length) }).flatMap((_, i) =>
+      [deeper[i], angles[i]].filter((question) => question !== undefined),
+    ),
+  ];
   const pages = Math.ceil(mixed.length / SHOWN);
   const [page, setPage] = useState(0);
   // Listen bliver kortere, når et spørgsmål er besvaret: bliv inden for den.
@@ -87,10 +94,8 @@ export function TellMoreCard({
                 className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20 focus-visible:border-base-content/20 disabled:opacity-60 aria-pressed:border-primary"
               >
                 <span className="w-full min-w-0 flex-1">
-                  <span
-                    className={`badge badge-soft font-bold ${question.kind === 'deeper' ? 'badge-primary' : 'badge-accent'}`}
-                  >
-                    {t(`interview.followUp.${question.kind}`)}
+                  <span className={`badge badge-soft font-bold ${ASK_BADGE[question.kind]}`}>
+                    {askLabel(question, t)}
                   </span>
                   <span className="mt-2 block text-base font-bold leading-snug">{question.text}</span>
                   <span className="sr-only">{t('answers.tellAbout')}</span>
@@ -157,7 +162,8 @@ export function TellMoreComposer({
   const recording = recorder.state;
   const saving = saveAudio.isPending;
   const busy = recording !== 'idle' || saving;
-  const followUpId = about.question?.id;
+  const followUpId = about.question?.kind === 'main' ? undefined : about.question?.id;
+  const questionIndex = about.question?.kind === 'main' ? about.question.main : undefined;
 
   // Kun én gang, også når React kører effekten to gange i udvikling.
   // Mens mikrofonen gøres klar, vises knappen "Tryk og fortæl" ikke, så den
@@ -178,7 +184,7 @@ export function TellMoreComposer({
 
   function saveRecording({ blob, durationMs }: Recording) {
     saveAudio.mutate(
-      { input: { topicKey: draftKey.topicKey, durationMs, followUpId }, audio: blob },
+      { input: { topicKey: draftKey.topicKey, durationMs, followUpId, questionIndex }, audio: blob },
       {
         onSuccess: () => {
           recorder.reset();
@@ -200,7 +206,7 @@ export function TellMoreComposer({
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="sv-eyebrow">
-            {about.question ? t(`interview.followUp.${about.question.kind}`) : t('answers.tellMore')}
+            {about.question ? askLabel(about.question, t) : t('answers.tellMore')}
           </p>
           <p className="mt-1 text-[19px] font-bold leading-snug">{about.question?.text ?? title}</p>
         </div>

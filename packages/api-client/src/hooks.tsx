@@ -22,6 +22,7 @@ import type {
   CreateCase,
   ReplyCase,
   CreateFeedback,
+  CreateFeedbackFromMessage,
   CreateQuestion,
   Locale,
   RenameBook,
@@ -326,6 +327,8 @@ export function useUpdateTopics(id: string, locale: Locale) {
   });
 }
 
+type ChooseQuestionInput = { topicKey: string; optionKey: string; question: number };
+
 // Det valgte spørgsmål vises med det samme ud fra emnets formuleringer, og
 // valget gemmes bagefter. Valgene sendes ét ad gangen (scope), så api'en
 // gemmer i samme rækkefølge som skærmen. Fejler det, står det gamle igen.
@@ -335,23 +338,28 @@ export function useChooseQuestion(id: string, locale: Locale) {
   const key = queryKeys.books.story(id, locale);
   return useMutation({
     scope: { id: `choose-question-${id}` },
-    mutationFn: ({ topicKey, optionKey }: { topicKey: string; optionKey: string }) =>
-      api.books.chooseQuestion(id, topicKey, { optionKey }),
-    onMutate: async ({ topicKey, optionKey }: { topicKey: string; optionKey: string }) => {
+    // question er emnets hovedspørgsmål, der byttes (0 er det første).
+    mutationFn: ({ topicKey, optionKey, question }: ChooseQuestionInput) =>
+      api.books.chooseQuestion(id, topicKey, { optionKey, question }),
+    onMutate: async ({ topicKey, optionKey, question }: ChooseQuestionInput) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<BookStory>(key);
       if (previous) {
         queryClient.setQueryData<BookStory>(key, {
           ...previous,
-          topics: previous.topics.map((topic) =>
-            topic.key === topicKey
-              ? {
-                  ...topic,
-                  // Spørgsmålet og dets ledetråde skifter sammen.
-                  ...topic.questions.find((option) => option.key === optionKey),
-                }
-              : topic,
-          ),
+          topics: previous.topics.map((topic) => {
+            const option = topic.mainQuestions[question]?.options.find((o) => o.key === optionKey);
+            if (topic.key !== topicKey || !option) return topic;
+            // Spørgsmålet og dets ledetråde skifter sammen. Det første står
+            // også i emnets egne felter.
+            return {
+              ...topic,
+              ...(question === 0 ? { question: option.question, prompts: option.prompts } : {}),
+              mainQuestions: topic.mainQuestions.map((main, i) =>
+                i === question ? { ...main, text: option.question, prompts: option.prompts } : main,
+              ),
+            };
+          }),
         });
       }
       return { previous };
@@ -999,6 +1007,16 @@ export function useMarkFeedbackRead() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.admin.support.markFeedbackRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
+  });
+}
+
+/** Feedback ud fra en kundes besked i en sag. Beskeden får et mærke, og listen under Feedback hentes igen. */
+export function useFeedbackFromMessage(messageId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateFeedbackFromMessage) => api.admin.support.feedbackFromMessage(messageId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.support }),
   });
 }

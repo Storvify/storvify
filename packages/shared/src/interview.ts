@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TopicFollowUpSchema } from './follow-ups';
+import { TOPIC_QUESTIONS, TopicFollowUpSchema } from './follow-ups';
 
 /**
  * Interviewets svar (docs/BOOK_PIPELINE.md, fase 1). Lydsvar gemmes i den
@@ -28,6 +28,9 @@ export const SaveTextAnswerSchema = z.object({
   topicKey: TopicKeySchema,
   // Det opfølgende spørgsmål, svaret er givet til.
   followUpId: z.uuid().optional(),
+  // Det af emnets hovedspørgsmål, svaret er givet til (0 er det første).
+  // Udeladt: det første. Bruges ikke sammen med followUpId.
+  questionIndex: z.coerce.number().int().min(0).max(TOPIC_QUESTIONS - 1).optional(),
   text: z.string().trim().min(1).max(20_000),
 });
 export type SaveTextAnswer = z.infer<typeof SaveTextAnswerSchema>;
@@ -37,6 +40,9 @@ export const SaveAudioAnswerSchema = z.object({
   topicKey: TopicKeySchema,
   // Det opfølgende spørgsmål, svaret er givet til.
   followUpId: z.uuid().optional(),
+  // Det af emnets hovedspørgsmål, svaret er givet til (0 er det første).
+  // Udeladt: det første. Bruges ikke sammen med followUpId.
+  questionIndex: z.coerce.number().int().min(0).max(TOPIC_QUESTIONS - 1).optional(),
   durationMs: z.coerce
     .number()
     .int()
@@ -64,6 +70,10 @@ export const AnswerSchema = z.object({
   // Det opfølgende spørgsmål, så man kan fortælle mere til det i Dine svar.
   // Null for svar på emnets hovedspørgsmål. Default, så en ny app tåler en ældre api.
   followUp: TopicFollowUpSchema.nullable().default(null),
+  // Det af emnets hovedspørgsmål, svaret er givet til (0 er det første). Null
+  // for et svar på et opfølgende spørgsmål. Default, så en ny app tåler en
+  // ældre api; mainQuestionOf læser et svar uden.
+  questionIndex: z.number().int().min(0).nullable().default(null),
   // Lydsvaret kunne ikke skrives ned. Brugeren kan prøve igen.
   failed: z.boolean(),
   durationMs: z.number().int().min(0).nullable(),

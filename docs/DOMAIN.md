@@ -344,6 +344,11 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
     mailen går senest 5 minutter efter. En gave, der er indløst før datoen,
     sendes ikke. Har køberen bedt om det (`copy_to_buyer`), får køberen en
     kopi på sin login-mail.
+  - Mailen viser koden, sidste dag den kan indløses og eventuelle ekstra
+    sider. Skabelonen ligger i `@storvify/shared` (`giftMail`), så admin kan
+    vise den ("Se mailen"), før et gavekort udstedes; workeren sender den.
+    Logoet er tekst, og skrifterne hentes ikke udefra (ingen Google Fonts),
+    så mailklienten viser Arial.
   - Køberen kan flytte dato og klokkeslæt under Ordrer og gaver, så længe gaven er
     planlagt (hverken sendt eller indløst); ellers svarer api'en 409. Samme
     grænser som ved køb. Er tidspunktet passeret, sendes den ved næste runde.
@@ -385,7 +390,19 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   købt. Det sendes ved workerens næste runde, tæller ikke som omsætning eller
   betalende kunde og står ikke i nogens Ordrer og gaver. Begge staff-roller
   (`admin` og `developer`) må udstede; der er intet loft, men hver handling
-  står i loggen (`admin_actions`).
+  står i loggen (`admin_actions`). Mailen siger "fordi Storvify har givet dig
+  en gave" i stedet for "via Storvify".
+- **Testbrugere** (bygget 23. nov. 2026): et gavekort udstedt med grunden
+  `test` er fra Storvify uden hilsen og sender en testmail i stedet for
+  gavekortet: tak, bogen er gratis, hvad vi gerne vil høre om (spørgsmålene,
+  at fortælle med stemmen, om bogen lyder som dem), koden og "svar på
+  mailen", så svaret lander i Henvendelser. En testbruger er den, gavekortet
+  blev udstedt til fra brugerens side, eller den, der indløste det. Ingen
+  kolonne: reglen står ét sted (`apps/api/src/customers/testers.ts`).
+  Testbrugere har et mærke og et filter i Brugere og tæller ikke på
+  overblikket (signups) eller under Analytics (bøger, funnel, bogtyper,
+  gavekort og køb pr. uge). Deres data slettes ikke automatisk efter testen;
+  vil en testbruger ud, er det en almindelig sletning af kontoen.
 - **Gensend fra admin:** sætter `sent_at` til null og tidspunktet til nu,
   evt. med en rettet modtagermail; en print-gave bliver til en mail-gave.
 - **Annulleret** (`cancelled_at`), kun fra admin og kun før indløsning: sendes
@@ -448,6 +465,13 @@ når tråden hører til kundens konto; tråde om en feedback vises kun i admin.
   pr. fil. Vores billeder sendes med mailen og vises i kundens sag i appen.
   Det første svar på en feedback kan ikke have billeder, fordi tråden først
   oprettes med svaret.
+- **Feedback fra en besked:** ud for hver besked i en sag i admin står en
+  knap med handlinger (opret feedback, kopiér tekst). En kundes besked kan
+  blive til én feedback. Teksten er udfyldt med beskeden og rettes, så kun det
+  brugbare kommer med, og der vælges mindst ét emne. Feedbacken hører til
+  sagens bruger, eller ingen, hvis mailen kom fra en ukendt afsender. Den må
+  ikke kontaktes som feedback (vi svarer i sagen), tæller som læst og linker
+  tilbage til sagen. Beskeden får mærket "Feedback oprettet".
 
 ## Datamodel
 

@@ -15,21 +15,21 @@ import {
   type SupportThreadOrigin,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, type AnyPgColumn, index, integer, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { authUsers } from 'drizzle-orm/supabase';
 import { createdAt, oneOf } from './columns';
 
 /**
- * Feedback fra hjælpesiden. Kun api'en læser og skriver, så RLS er slået til
- * uden policies. Slettes brugeren, slettes feedbacken med.
+ * Feedback fra hjælpesiden, eller oprettet af os ud fra en kundes besked i en
+ * sag. Kun api'en læser og skriver, så RLS er slået til uden policies.
+ * Slettes brugeren eller beskeden, slettes feedbacken med.
  */
 export const feedback = pgTable(
   'feedback',
   {
     id: uuid().primaryKey().defaultRandom(),
-    userId: uuid()
-      .notNull()
-      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    // Null kun for feedback fra en mail-sag uden bruger.
+    userId: uuid().references(() => authUsers.id, { onDelete: 'cascade' }),
     // Udgået: de fem ansigter er fjernet fra formularen. Kolonnen er valgfri nu
     // og fjernes i en senere migration (udvid, så træk sammen).
     rating: smallint(),
@@ -42,9 +42,17 @@ export const feedback = pgTable(
     createdAt: createdAt(),
     // Sat, når en af os har åbnet den i admin. Null tæller som ulæst.
     readAt: timestamp({ withTimezone: true }),
+    // Kundens besked i en sag, som en af os har lavet feedbacken ud fra. Unik,
+    // så en besked kun bliver til én feedback.
+    sourceMessageId: uuid()
+      .unique()
+      .references((): AnyPgColumn => supportMessages.id, { onDelete: 'cascade' }),
+    // Den af os, der oprettede den. Null for feedback fra appen.
+    createdBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
   },
   (t) => [
     index('feedback_created_at_idx').on(t.createdAt),
+    check('feedback_owner_check', sql`${t.userId} is not null or ${t.sourceMessageId} is not null`),
     // Rate-limit tæller brugerens rækker den seneste time.
     index('feedback_user_id_created_at_idx').on(t.userId, t.createdAt),
     check('feedback_rating_check', sql`${t.rating} between 1 and 5`),

@@ -61,6 +61,15 @@ function followUpOf(row: {
   return { id: row.followUpId, kind: row.followUpKind, text: row.question };
 }
 
+// Det af emnets hovedspørgsmål, et svar er givet til (0 er det første). Null
+// for et svar på et opfølgende spørgsmål og for et minde uden emne.
+function questionIndexOf(
+  input: { topicKey?: string; questionIndex?: number },
+  followUpId: string | undefined,
+): number | null {
+  return followUpId || !input.topicKey ? null : (input.questionIndex ?? 0);
+}
+
 // Svarets id som job-id, så samme svar aldrig transskriberes to gange.
 const TRANSCRIBE_JOB = {
   attempts: 5,
@@ -96,6 +105,7 @@ export class InterviewService {
       topicKey: input.topicKey,
       content: input.text,
       followUpId,
+      questionIndex: questionIndexOf(input, followUpId),
     });
     // Emnet har fået ny tekst: workeren skriver nye opfølgende spørgsmål. Et
     // lydsvar gør det samme, når det er skrevet ned. Svaret er gemt nu, så
@@ -190,6 +200,7 @@ export class InterviewService {
         audioPath: path,
         audioDurationMs: input.durationMs,
         followUpId,
+        questionIndex: questionIndexOf(input, followUpId),
       });
     } catch (err) {
       await this.audio.remove([path]);
@@ -223,6 +234,7 @@ export class InterviewService {
         question: topicFollowUps.text,
         followUpId: topicFollowUps.id,
         followUpKind: topicFollowUps.kind,
+        questionIndex: interviewMessages.questionIndex,
         audioPath: interviewMessages.audioPath,
         audioDeletedAt: interviewMessages.audioDeletedAt,
         durationMs: interviewMessages.audioDurationMs,
@@ -250,6 +262,7 @@ export class InterviewService {
       text: row.content,
       question: row.question,
       followUp: followUpOf(row),
+      questionIndex: row.questionIndex,
       failed: failed.has(row.id),
       durationMs: row.durationMs,
       createdAt: row.createdAt.toISOString(),
@@ -284,6 +297,7 @@ export class InterviewService {
         question: topicFollowUps.text,
         followUpId: topicFollowUps.id,
         followUpKind: topicFollowUps.kind,
+        questionIndex: interviewMessages.questionIndex,
       })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
@@ -318,6 +332,7 @@ export class InterviewService {
       text: updated!.content,
       question: row.question,
       followUp: followUpOf(row),
+      questionIndex: row.questionIndex,
       failed: false,
       durationMs: updated!.durationMs,
       createdAt: updated!.createdAt.toISOString(),

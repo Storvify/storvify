@@ -1,4 +1,5 @@
 import {
+  bookPromptChoices,
   books,
   bookSetupSteps,
   interviewMessages,
@@ -10,7 +11,7 @@ import {
 } from '@storvify/db';
 import { bookTopics, getTemplate } from '@storvify/prompts';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
-import type { SetupAnswers } from '@storvify/shared';
+import { promptSlot, type SetupAnswers } from '@storvify/shared';
 import type { Answer, LabelledFact } from './steps';
 
 /** Det, AI-trinnene skal vide om en bog, hentet fra databasen. */
@@ -34,13 +35,28 @@ export async function loadBook(db: Db, bookId: string) {
     .from(bookSetupSteps)
     .where(and(eq(bookSetupSteps.bookId, bookId), eq(bookSetupSteps.step, 'topics')));
   const chosen = setup ? (setup.answers as SetupAnswers['topics']).topics : undefined;
+  // Formuleringerne, bogen fik af emnernes hovedspørgsmål.
+  const choices = await db
+    .select({
+      topicKey: bookPromptChoices.topicKey,
+      slot: bookPromptChoices.slot,
+      optionKey: bookPromptChoices.optionKey,
+    })
+    .from(bookPromptChoices)
+    .where(eq(bookPromptChoices.bookId, bookId));
   return {
     ...book,
     narrator: book.narrator ?? '',
-    // Bogens emner i rækkefølge, som titler på bogens sprog.
+    // Bogens emner i rækkefølge, som titler på bogens sprog, med
+    // hovedspørgsmålene, som de blev stillet.
     topics: bookTopics(template, chosen).map((c) => ({
       key: c.key,
       title: c.title[book.language],
+      questions: (c.questions ?? []).map((question, q) => {
+        if (!Array.isArray(question)) return question[book.language];
+        const stored = choices.find((x) => x.topicKey === c.key && x.slot === promptSlot(q));
+        return (question.find((o) => o.key === stored?.optionKey) ?? question[0]!).text[book.language];
+      }),
     })),
   };
 }
@@ -54,20 +70,25 @@ export async function loadAnswers(db: Db, book: LoadedBook, bookId: string): Pro
       topicKey: interviewMessages.topicKey,
       content: interviewMessages.content,
       question: topicFollowUps.text,
+      questionIndex: interviewMessages.questionIndex,
     })
     .from(interviewMessages)
     .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
     .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
     .where(and(eq(interviewSessions.bookId, bookId), isNotNull(interviewMessages.content)))
     .orderBy(asc(interviewMessages.createdAt));
-  const titles = new Map(book.topics.map((t) => [t.key, t.title]));
-  return rows.map((row, i) => ({
-    id: row.id,
-    label: `S${i + 1}`,
-    topic: row.topicKey ? (titles.get(row.topicKey) ?? null) : null,
-    question: row.question,
-    content: row.content ?? '',
-  }));
+  const topics = new Map(book.topics.map((t) => [t.key, t]));
+  return rows.map((row, i) => {
+    const topic = row.topicKey ? topics.get(row.topicKey) : undefined;
+    return {
+      id: row.id,
+      label: `S${i + 1}`,
+      topic: topic?.title ?? null,
+      // Det opfølgende spørgsmål, ellers det hovedspørgsmål, svaret er givet til.
+      question: row.question ?? topic?.questions[row.questionIndex ?? 0] ?? null,
+      content: row.content ?? '',
+    };
+  });
 }
 
 /** Bogens fakta i rækkefølge, mærket F1, F2 … */

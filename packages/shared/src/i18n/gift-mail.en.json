@@ -27,5 +27,17 @@
   "giftThanks.text": "Hi\n\n{recipient} has redeemed your gift card and can now start telling their story.\n\nSee the gift here:\n{url}\n\nBest wishes\nStorvify",
   "giftHtml.validUntil": "Valid until {expires}",
   "giftHtml.extraPages": "Includes {pages} extra pages",
-  "giftHtml.footerIssued": "You are receiving this email because Storvify has given you a gift. Questions? Write to support@storvify.com."
+  "giftHtml.footerIssued": "You are receiving this email because Storvify has given you a gift. Questions? Write to support@storvify.com.",
+  "test.subject": "Thank you for testing Storvify",
+  "test.kicker": "User test",
+  "test.title": "{recipient}, thank you for testing Storvify",
+  "test.lead": "You are among the first to try Storvify. You tell the story of your life in your own voice, and we turn it into a book. The book is free.",
+  "test.feedbackTitle": "What we would love to hear about",
+  "test.feedback1": "Did the questions feel natural?",
+  "test.feedback2": "Was it easy to tell your story out loud?",
+  "test.feedback3": "Does the book sound like you?",
+  "test.reply": "Just reply to this email whenever something comes to mind. Everything helps, including what did not work.",
+  "test.button": "Start your book",
+  "test.footer": "You are receiving this email because you are taking part in a user test of Storvify. Questions? Write to support@storvify.com.",
+  "test.text": "Hi {recipient}\n\nThank you for testing Storvify. You are among the first to try it. You tell the story of your life in your own voice, and we turn it into a book. The book is free.\n\nYour code is {code}, and it is valid until {expires}. Get started here:\n{url}\n\nWhat we would love to hear about:\n- Did the questions feel natural?\n- Was it easy to tell your story out loud?\n- Does the book sound like you?\n\nJust reply to this email whenever something comes to mind. Everything helps, including what did not work.\n\nBest wishes\nStorvify"
 }

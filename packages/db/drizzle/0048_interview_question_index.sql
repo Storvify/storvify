@@ -1,0 +1,1 @@
+ALTER TABLE "interview_messages" ADD COLUMN "question_index" smallint;

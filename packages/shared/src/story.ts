@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TopicFollowUpSchema } from './follow-ups';
+import { TOPIC_QUESTIONS, TopicFollowUpSchema } from './follow-ups';
 import { TopicKeysSchema, TopicModeSchema } from './setup';
 
 /** Hvor langt et emne i interviewet er (designet "Din historie"). */
@@ -44,6 +44,24 @@ export const BookStorySchema = z.object({
       // svar, og når bogen er forbi interviewet. Default, så en ny app tåler
       // en ældre api.
       followUps: z.array(TopicFollowUpSchema).default([]),
+      // Emnets hovedspørgsmål i den rækkefølge, de stilles: i kataloget tre,
+      // der fylder emnets trin (TOPIC_QUESTIONS). `text` er null i bøger fra
+      // før hovedspørgsmålene, så viser appen "Fortæl om <titel>". `options`
+      // er formuleringerne, der kan byttes imellem, så længe spørgsmålet ikke
+      // har svar; ellers tom. `question`, `prompts`, `questions` og
+      // `swappable` ovenfor er det første, til ældre apps. Default, så en ny
+      // app tåler en ældre api.
+      mainQuestions: z
+        .array(
+          z.object({
+            text: z.string().nullable(),
+            prompts: z.array(z.string()),
+            options: z.array(
+              z.object({ key: z.string(), question: z.string(), prompts: z.array(z.string()) }),
+            ),
+          }),
+        )
+        .default([]),
     }),
   ),
   answerCount: z.number().int().min(0),
@@ -94,10 +112,16 @@ export const UpdateTopicsSchema = z.object({ topics: TopicKeysSchema });
 export type UpdateTopics = z.infer<typeof UpdateTopicsSchema>;
 
 /**
- * Hovedspørgsmålet, fortælleren vælger på listen ("Et andet spørgsmål").
+ * Formuleringen af et hovedspørgsmål, fortælleren vælger på listen ("Et
+ * andet spørgsmål").
  * Uden optionKey (en ældre app) byttes til den næste i rækken.
  */
-export const ChooseQuestionSchema = z.object({ optionKey: z.string().min(1).optional() });
+export const ChooseQuestionSchema = z.object({
+  optionKey: z.string().min(1).optional(),
+  // Hvilket af emnets hovedspørgsmål der byttes (0 er det første). Udeladt
+  // (en ældre app): det første.
+  question: z.number().int().min(0).max(TOPIC_QUESTIONS - 1).optional(),
+});
 export type ChooseQuestion = z.infer<typeof ChooseQuestionSchema>;
 
 /**

@@ -20,6 +20,7 @@ import { TopicBar } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
 import { bookTotals } from '../../lib/book-progress';
+import { mainCount } from '../../lib/question';
 import { bookPath } from '../../lib/stages';
 
 // Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie" (vises som "Overblik").
@@ -55,7 +56,7 @@ function StoryOverview({ id }: { id: string }) {
   const done = topics.filter((topic) => topic.status === 'done').length;
   // Bogens tal (lib/book-progress.ts), de samme som i "Dine svar". De kommer
   // fra svarene, så kortet viser dem, når svarene er hentet.
-  const totals = answers.data ? bookTotals(book, answers.data.topics) : null;
+  const totals = answers.data ? bookTotals(book, answers.data.topics, topics) : null;
   const templateId = BookTemplateIdSchema.safeParse(book.templateId).data;
   // Bogtypen står over titlen, medmindre bogen stadig hedder det samme som typen.
   const typeName = templateId ? t(`bookType.${templateId}.title`) : null;
@@ -346,7 +347,7 @@ function Journey({
                   {topics.map((topic, i) => {
                     const status = topic.key === nextKey ? 'next' : topic.status;
                     const told = answerTopics.find((a) => a.key === topic.key)?.answers ?? [];
-                    const answered = answeredQuestions(told);
+                    const answered = answeredQuestions(told, mainCount(topic));
                     return (
                       // Hele rækken åbner interviewet på emnet, så man selv
                       // kan vælge, hvor man begynder. Bagefter fortsætter

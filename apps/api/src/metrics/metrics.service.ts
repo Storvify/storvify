@@ -8,8 +8,9 @@ import {
   type BookStage,
   type WeeklyCount,
 } from '@storvify/shared';
-import { and, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
+import { isTester } from '../customers/testers';
 import { DB } from '../db/db.module';
 import { VisitorsService } from './visitors.service';
 
@@ -33,6 +34,10 @@ type FunnelStage = Exclude<BookStage, 'memories'>;
 const FUNNEL_STAGES = BOOK_STAGES.filter((stage): stage is FunnelStage => stage !== 'memories');
 const funnelPosition = (stage: BookStage) => FUNNEL_STAGES.indexOf(stage === 'memories' ? 'interview' : stage);
 
+// Testbrugere og deres bøger og testgavekort tæller ikke (customers/testers.ts).
+const realBook = and(isNull(books.deletedAt), not(isTester(books.creatorId)));
+const realGift = sql`${giftCards.issueReason} is distinct from 'test'`;
+
 @Injectable()
 export class MetricsService {
   constructor(
@@ -43,8 +48,8 @@ export class MetricsService {
 
   async overview(): Promise<AdminMetrics> {
     const [[signups], weekly, [paying], visitors] = await Promise.all([
-      this.db.select(periodCount(profiles.createdAt)).from(profiles),
-      this.weekly(sql`select ${profiles.createdAt} from ${profiles}`),
+      this.db.select(periodCount(profiles.createdAt)).from(profiles).where(not(isTester(profiles.id))),
+      this.weekly(sql`select ${profiles.createdAt} from ${profiles} where not ${isTester(profiles.id)}`),
       this.payingCustomers(),
       this.visitors.count(),
     ]);
@@ -65,8 +70,8 @@ export class MetricsService {
   // parametre (som optællingerne her). Siden er kun for admin, så et halvt
   // sekund er fint.
   async analytics(): Promise<AdminAnalytics> {
-    const [started] = await this.db.select(periodCount(books.createdAt)).from(books).where(isNull(books.deletedAt));
-    const [paid] = await this.db.select(periodCount(books.paidAt)).from(books).where(isNull(books.deletedAt));
+    const [started] = await this.db.select(periodCount(books.createdAt)).from(books).where(realBook);
+    const [paid] = await this.db.select(periodCount(books.paidAt)).from(books).where(realBook);
     const [revenue] = await this.revenue();
     const [gifts] = await this.db
       .select({
@@ -77,12 +82,12 @@ export class MetricsService {
         paid: sql<number>`count(*)::int`,
       })
       .from(giftCards)
-      .where(isNotNull(giftCards.paidAt));
-    const weekly = await this.weekly(sql`select ${books.createdAt} from ${books} where ${books.deletedAt} is null`);
+      .where(and(isNotNull(giftCards.paidAt), realGift));
+    const weekly = await this.weekly(sql`select ${books.createdAt} from ${books} where ${realBook}`);
     const purchases = await this.weekly(sql`
         select ${orders.paidAt} from ${orders} where ${orders.paidAt} is not null
         union all
-        select ${giftCards.paidAt} from ${giftCards} where ${giftCards.paidAt} is not null
+        select ${giftCards.paidAt} from ${giftCards} where ${giftCards.paidAt} is not null and ${realGift}
       `);
     // En bog er lavet med en gave, når et gavekort peger på den. Tiden til
     // køb gælder kun egne køb; en gavebog er betalt fra starten.
@@ -94,8 +99,8 @@ export class MetricsService {
       })
       .from(books)
       .leftJoin(giftCards, eq(giftCards.bookId, books.id))
-      .where(and(isNotNull(books.paidAt), isNull(books.deletedAt)));
-    const all = await this.booksService.allStages();
+      .where(and(isNotNull(books.paidAt), realBook));
+    const all = await this.booksService.allStages(not(isTester(books.creatorId)));
 
     const positions = all.flatMap(({ stage }) => (stage === 'unknown' ? [] : [funnelPosition(stage)]));
     const templates = new Map<string, { started: number; paid: number }>();

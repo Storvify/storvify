@@ -4,6 +4,13 @@
  * hvilken der virker bedst for en livsfase.
  */
 
+/**
+ * Pladsen i book_prompt_choices for emnets hovedspørgsmål nummer q (0 er det
+ * første): det første har 0, og det andet og tredje -1 og -2, så ledetrådene
+ * beholder 1 og frem.
+ */
+export const promptSlot = (q: number) => (q === 0 ? 0 : -q);
+
 /** Så mange bøger skal have fået en formulering, før den bliver bedømt. */
 export const PROMPT_MIN_SHOWN = 5;
 

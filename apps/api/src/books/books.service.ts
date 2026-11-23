@@ -42,6 +42,7 @@ import {
   BookSetupSchema,
   bookProgress,
   choosePrompt,
+  promptSlot,
   nextSetupStep,
   QUEUES,
   resolveFlow,
@@ -93,6 +94,7 @@ import {
   or,
   sql,
   sum,
+  type SQL,
 } from 'drizzle-orm';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { DB } from '../db/db.module';
@@ -463,8 +465,10 @@ export class BooksService {
 
   // Trinnet for hver bog, der ikke er slettet, til admins analytics. Udregnes
   // som for brugeren, så tallene er de samme som i appen.
-  async allStages(): Promise<{ template: string; stage: SentBookStage; paid: boolean }[]> {
-    const rows = await this.db.select().from(books).where(isNull(books.deletedAt));
+  async allStages(
+    where?: SQL,
+  ): Promise<{ template: string; stage: SentBookStage; paid: boolean }[]> {
+    const rows = await this.db.select().from(books).where(and(isNull(books.deletedAt), where));
     const states = await this.states(rows.map((row) => row.id));
     return rows.map((row) => ({
       template: row.template,
@@ -561,9 +565,13 @@ export class BooksService {
         and(
           eq(interviewMessages.sessionId, interviewSessions.id),
           eq(interviewMessages.topicKey, bookPromptChoices.topicKey),
-          // Kun svar på hovedspørgsmålet: opfølgninger får folk til at
-          // fortælle mere, uanset formuleringen.
+          // Kun svar på det hovedspørgsmål, pladsen hører til: opfølgninger
+          // får folk til at fortælle mere, uanset formuleringen. Ledetrådene
+          // hører til det første.
           isNull(interviewMessages.followUpId),
+          slot < 0
+            ? eq(interviewMessages.questionIndex, -slot)
+            : or(isNull(interviewMessages.questionIndex), eq(interviewMessages.questionIndex, 0)),
         ),
       )
       .where(
@@ -642,55 +650,69 @@ export class BooksService {
           .where(and(eq(topicFollowUps.bookId, id), eq(topicFollowUps.status, 'open')))
           .orderBy(asc(topicFollowUps.kind), asc(topicFollowUps.createdAt))
       : [];
+    const mains = await this.answeredMains(id);
+    const lang = locale ?? book.locale;
+    // Formuleringen på en plads: bogens gemte valg, ellers vælges og gemmes en.
+    const pick = async (topicKey: string, slot: number, options: PromptOption[]) =>
+      options.length === 1
+        ? options[0]!
+        : (options.find(
+            (o) => o.key === chosen.find((c) => c.topicKey === topicKey && c.slot === slot)?.optionKey,
+          ) ?? (await this.choosePrompt(book, topicKey, slot, options, stage)));
     const topics: BookStory['topics'] = [];
     for (const topic of list) {
-      // Hovedspørgsmålet har plads 0 og ledetrådene pladserne efter. Uden
-      // hovedspørgsmål (version 1) starter ledetrådene på 0.
-      const slots: TemplatePrompt[] = topic.question
-        ? [topic.question, ...topic.prompts]
-        : topic.prompts;
-      const lang = locale ?? book.locale;
+      // Ledetrådene har pladserne efter det første hovedspørgsmål. Uden
+      // hovedspørgsmål (version 1) starter de på 0.
       const texts: string[] = [];
-      // Formuleringerne af hovedspørgsmålet og den valgte. Har den sine egne
-      // ledetråde, erstatter de emnets.
-      let questions: { key: string; question: string; prompts: string[] }[] = [];
-      let ownPrompts: string[] | undefined;
-      for (const [slot, prompt] of slots.entries()) {
-        if (!Array.isArray(prompt)) {
-          texts.push(prompt[lang]);
+      for (const [i, prompt] of topic.prompts.entries()) {
+        texts.push(
+          Array.isArray(prompt)
+            ? (await pick(topic.key, topic.questions ? i + 1 : i, fitting(prompt, stage))).text[lang]
+            : prompt[lang],
+        );
+      }
+      // Hovedspørgsmålene i rækkefølge med den valgte formulering. Har den
+      // sine egne ledetråde, erstatter de emnets. Et spørgsmål uden svar kan
+      // byttes til en anden formulering.
+      const told = mains.get(topic.key) ?? new Set<number>();
+      const mainQuestions: BookStory['topics'][number]['mainQuestions'] = [];
+      for (const [q, question] of (topic.questions ?? []).entries()) {
+        if (!Array.isArray(question)) {
+          mainQuestions.push({ text: question[lang], prompts: texts, options: [] });
           continue;
         }
-        const options = fitting(prompt, stage);
-        if (slot === 0 && topic.question) {
-          questions = options.map((o) => ({
-            key: o.key,
-            question: o.text[lang],
-            prompts: (o.prompts ?? topic.prompts).flatMap((p) => (Array.isArray(p) ? [] : p[lang])),
-          }));
-        }
-        const stored = chosen.find((c) => c.topicKey === topic.key && c.slot === slot);
-        const option =
-          options.length === 1
-            ? options[0]!
-            : (options.find((o) => o.key === stored?.optionKey) ??
-              (await this.choosePrompt(book, topic.key, slot, options, stage)));
-        texts.push(option.text[lang]);
-        if (slot === 0 && topic.question) ownPrompts = option.prompts?.map((p) => p[lang]);
+        const options = fitting(question, stage);
+        const option = await pick(topic.key, promptSlot(q), options);
+        mainQuestions.push({
+          text: option.text[lang],
+          prompts: option.prompts?.map((p) => p[lang]) ?? texts,
+          options:
+            editable && !told.has(q) && options.length > 1
+              ? options.map((o) => ({
+                  key: o.key,
+                  question: o.text[lang],
+                  prompts: (o.prompts ?? topic.prompts).flatMap((p) => (Array.isArray(p) ? [] : p[lang])),
+                }))
+              : [],
+        });
       }
+      // Uden hovedspørgsmål viser appen "Fortæl om <titel>".
+      if (mainQuestions.length === 0) mainQuestions.push({ text: null, prompts: texts, options: [] });
+      const first = mainQuestions[0]!;
       const open = editable && !answers.has(topic.key);
-      const question = topic.question ? texts.shift()! : null;
       topics.push({
         key: topic.key,
         title: topic.title[lang],
-        question,
-        prompts: ownPrompts ?? texts,
+        question: first.text,
+        prompts: first.prompts,
         status: answers.has(topic.key) ? 'done' : 'todo',
         skippable: open && list.length > template.choice!.min,
-        swappable: open && questions.length > 1,
-        questions: open && questions.length > 1 ? questions : [],
+        swappable: open && first.options.length > 0,
+        questions: open ? first.options : [],
         followUps: followUps
           .filter((question) => question.topicKey === topic.key)
           .map(({ id, kind, text }) => ({ id, kind, text })),
+        mainQuestions,
       });
     }
     return {
@@ -791,8 +813,8 @@ export class BooksService {
       .map((topic) => ({
         key: topic.key,
         title: topic.title[locale],
-        question: topic.question
-          ? questionText(topic.question, stage, optionKey(topic.key), locale)
+        question: topic.questions?.[0]
+          ? questionText(topic.questions[0], stage, optionKey(topic.key), locale)
           : topic.title[locale],
         group: topic.group ?? null,
         selected: selected.includes(topic.key),
@@ -848,6 +870,36 @@ export class BooksService {
     return [...keys];
   }
 
+  /**
+   * De hovedspørgsmål pr. emne, der har svar (0 er det første). Samme svar
+   * tæller som i answerRows. Et svar uden nummer hører til det første.
+   */
+  private async answeredMains(bookId: string): Promise<Map<string, Set<number>>> {
+    const rows = await this.db
+      .selectDistinct({
+        topicKey: interviewMessages.topicKey,
+        question: sql<number>`coalesce(${interviewMessages.questionIndex}, 0)`.mapWith(Number),
+      })
+      .from(interviewMessages)
+      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+      .where(
+        and(
+          eq(interviewSessions.bookId, bookId),
+          isNull(interviewMessages.followUpId),
+          or(
+            and(isNull(interviewMessages.content), isNull(interviewMessages.audioDeletedAt)),
+            ne(sql`btrim(${interviewMessages.content})`, ''),
+          ),
+        ),
+      );
+    const byTopic = new Map<string, Set<number>>();
+    for (const row of rows) {
+      if (row.topicKey === null) continue;
+      byTopic.set(row.topicKey, (byTopic.get(row.topicKey) ?? new Set()).add(row.question));
+    }
+    return byTopic;
+  }
+
   // De emner i bogen, der har svar.
   private async answeredTopics(id: string): Promise<Set<string>> {
     const answers = (await this.answerRows([id])).get(id)?.answers ?? new Map();
@@ -892,15 +944,16 @@ export class BooksService {
   }
 
   /**
-   * Bytter emnets hovedspørgsmål til den næste formulering, der passer til
-   * livsfasen. Kun før emnet har svar, så svarene hører til det spørgsmål,
-   * der blev stillet.
+   * Bytter et af emnets hovedspørgsmål (question, 0 er det første) til en
+   * anden formulering, der passer til livsfasen. Kun før spørgsmålet har
+   * svar, så svarene hører til det spørgsmål, der blev stillet.
    */
   async swapQuestion(
     userId: string,
     id: string,
     topicKey: string,
     optionKey?: string,
+    question = 0,
   ): Promise<void> {
     const book = await this.getAsCreator(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
@@ -908,14 +961,16 @@ export class BooksService {
       throw new ConflictException('Questions can only be changed during the interview');
     }
     const topic = bookTopics(template, await this.chosenTopics(id)).find((t) => t.key === topicKey);
-    if (!topic || !Array.isArray(topic.question)) {
-      throw new NotFoundException(`Topic ${topicKey} has no question to swap`);
+    const asked = topic?.questions?.[question];
+    if (!Array.isArray(asked)) {
+      throw new NotFoundException(`Topic ${topicKey} has no question ${question} to swap`);
     }
-    if ((await this.answeredTopics(id)).has(topicKey)) {
-      throw new ConflictException('The topic already has answers');
+    if ((await this.answeredMains(id)).get(topicKey)?.has(question)) {
+      throw new ConflictException('The question already has answers');
     }
     const stage = await this.lifeStage(userId);
-    const options = fitting(topic.question, stage);
+    const options = fitting(asked, stage);
+    const slot = promptSlot(question);
     if (options.length < 2) throw new ConflictException('The topic has only one question');
     const [current] = await this.db
       .select({ optionKey: bookPromptChoices.optionKey })
@@ -924,7 +979,7 @@ export class BooksService {
         and(
           eq(bookPromptChoices.bookId, id),
           eq(bookPromptChoices.topicKey, topicKey),
-          eq(bookPromptChoices.slot, 0),
+          eq(bookPromptChoices.slot, slot),
         ),
       );
     // Den, fortælleren har valgt på listen, eller (fra en ældre app) den næste.
@@ -934,7 +989,7 @@ export class BooksService {
     if (!next) throw new BadRequestException(`Unknown question ${optionKey}`);
     await this.db
       .insert(bookPromptChoices)
-      .values({ bookId: id, topicKey, slot: 0, optionKey: next.key, lifeStage: stage })
+      .values({ bookId: id, topicKey, slot, optionKey: next.key, lifeStage: stage })
       .onConflictDoUpdate({
         target: [bookPromptChoices.bookId, bookPromptChoices.topicKey, bookPromptChoices.slot],
         set: { optionKey: next.key, lifeStage: stage },

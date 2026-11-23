@@ -7,7 +7,7 @@ import {
   type FeedbackTopic,
 } from '@storvify/shared';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import { ReplyThread } from '../components/reply-thread';
 import { FeedbackSkeleton } from '../components/skeleton';
@@ -123,7 +123,7 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
   const [open, setOpen] = useState(false);
   const markRead = useMarkFeedbackRead();
   const unread = item.readAt === null && !markRead.isSuccess;
-  const who = item.user.name ?? item.user.email ?? t('feedback.unknownUser');
+  const who = item.user ? (item.user.name ?? item.user.email ?? t('feedback.unknownUser')) : t('feedback.fromMail');
 
   const toggle = () => {
     setOpen(!open);
@@ -147,6 +147,11 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
                 {t('feedback.mayContact')}
               </span>
             )}
+            {item.source && (
+              <span className={`${badgeClass} bg-primary/15`}>
+                {t('feedback.fromThread', { number: item.source.threadNumber })}
+              </span>
+            )}
           </span>
           <span className="flex flex-wrap gap-1.5">
             {item.topics.map((topic: FeedbackTopic) => (
@@ -165,7 +170,17 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
         </span>
         {unread && <UnreadDot />}
       </button>
-      {open && item.mayContact && item.user.email && <FeedbackThread item={item} email={item.user.email} />}
+      {open && item.mayContact && item.user?.email && <FeedbackThread item={item} email={item.user.email} />}
+      {open && item.source && (
+        <p className="-mt-1 px-4 pb-5 sm:px-6">
+          <Link
+            to={`/contact-requests/${item.source.threadId}`}
+            className="text-sm font-medium underline underline-offset-4 hover:opacity-80"
+          >
+            {t('feedback.openThread', { number: item.source.threadNumber })}
+          </Link>
+        </p>
+      )}
     </li>
   );
 }

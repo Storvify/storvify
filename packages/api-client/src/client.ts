@@ -128,6 +128,7 @@ import {
   type AttachmentUrl,
   AttachmentUrlSchema,
   type CreateFeedback,
+  type CreateFeedbackFromMessage,
   type DeviceSession,
   type CreateQuestion,
   type Health,
@@ -534,6 +535,11 @@ export function createApiClient(options: ApiClientOptions) {
         unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),
         feedback: (filter: Partial<AdminFeedbackFilter>): Promise<AdminFeedbackList> =>
           request(AdminFeedbackListSchema, `/admin/feedback${query(filter)}`),
+        feedbackFromMessage: (messageId: string, input: CreateFeedbackFromMessage): Promise<{ id: string }> =>
+          request(z.object({ id: z.uuid() }), `/admin/support/messages/${messageId}/feedback`, {
+            method: 'POST',
+            body: JSON.stringify(input),
+          }),
         markFeedbackRead: (id: string): Promise<void> =>
           request(z.undefined(), `/admin/feedback/${id}/read`, { method: 'POST' }),
         threads: (filter: Partial<AdminThreadFilter>): Promise<AdminThreadList> =>

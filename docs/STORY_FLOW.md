@@ -154,27 +154,31 @@ login / opret konto
   "Gem ændringer" (`PATCH /books/:id/interview/answers/:svarId`), som kun står
   i bunden, når noget er rettet. Fra tablet (`md`) står kortet "Tilføj mere om
   emnet" øverst som en opgave: under titlen og over teksten, i én kolonne i
-  læsebredde. Har emnet opfølgende spørgsmål, hedder det "Nye spørgsmål til
-  dig" og viser to ad gangen, et uddybende og et i en ny retning; "Andre
-  spørgsmål" bladrer til de næste to. Et tryk på et spørgsmål åbner
+  læsebredde. Har emnet hovedspørgsmål uden svar eller opfølgende spørgsmål,
+  hedder det "Nye spørgsmål til dig". Hovedspørgsmålene uden svar står først
+  med mærket "Spørgsmål 2" osv., derefter de opfølgende, to ad gangen, et
+  uddybende og et i en ny retning; "Andre spørgsmål" bladrer til de næste to. Et tryk på et spørgsmål åbner
   interviewet på netop det spørgsmål. Uden spørgsmål er det én knap, "Fortæl
   mere". Med mus står "Fortæl mere" og "Skriv" ved hvert spørgsmål i teksten,
   når musen er over det; uden mus står de altid fremme under svarene. På mobil
   står emnets fremskridt og det næste spørgsmål øverst i én boks, der er foldet
   sammen: stregerne for emnets tre spørgsmål, "Spørgsmål 1 af 3 besvaret" og
-  det næste spørgsmål på én linje. Foldet ud viser den det første ubesvarede
+  det næste spørgsmål på én linje. Foldet ud viser den emnets første
+  hovedspørgsmål uden svar, og når de er besvaret, det første ubesvarede
   opfølgende spørgsmål (skiftevis uddybende og ny retning) med sit mærke, "Svar
   med stemmen", "Skriv" og en knap, der bytter til det næste i køen. Har
   emnet sine tre svar, hedder det "Et spørgsmål mere, hvis du har lyst". Begge knapper
-  fører til interviewet på netop det spørgsmål (`?topic=…&question=<id>`, og
+  fører til interviewet på netop det spørgsmål (`?topic=…&question=<id>` for
+  et opfølgende, `?topic=…&main=<nummer>` for et hovedspørgsmål, og
   `&write=1` åbner skrive-arket), for nye spørgsmål besvares dér; siden her er
   til at rette og tilføje til det, der allerede er fortalt.
-  Spørgsmålet, der blev stillet til emnet, står øverst i
-  teksten. Et tryk åbner optagelsen i sidens bund, hvor
+  Teksten er samlet under spørgsmålene: hvert af emnets hovedspørgsmål, også
+  dem uden svar, og hvert opfølgende spørgsmål med sine afsnit. Et tryk åbner optagelsen i sidens bund, hvor
   "Gem ændringer" ellers står: spørgsmålet, mikrofonen og "Skriv
   i stedet" (`components/book/tell-more.tsx`). Man bliver på siden og sendes
-  ikke tilbage til interviewet. Svaret gemmes med spørgsmålet (`followUpId`)
-  og står derefter i teksten. Midt i en optagelse kan spørgsmålet ikke
+  ikke tilbage til interviewet. Svaret gemmes med spørgsmålet (`followUpId`
+  for et opfølgende, `questionIndex` for et hovedspørgsmål) og står derefter
+  i teksten. Midt i en optagelse kan spørgsmålet ikke
   skiftes. Ligger der en ikke-gemt optagelse til emnet på enheden, åbner
   trykket i stedet interviewet, hvor den hentes ind. Et
   afsnit, der er svar på en opfølgning, har spørgsmålet stående over sig. Svarene kan kun
@@ -243,35 +247,47 @@ login / opret konto
   Optagelsen stopper af sig selv efter 10 minutter. Skærmen holdes tændt, mens
   der optages (Wake Lock), så mikrofonen ikke stopper, når telefonen låser.
   "Start forfra" spørger først, når optagelsen er længere end 10 sekunder
-  (`RecordingCard`). Overskriften er emnets
-  hovedspørgsmål (`question` i skabelonen), og et emne er klaret, når det har
-  ét svar med indhold. En tavs optagelse (tom tekst) eller et afsnit, brugeren
+  (`RecordingCard`). Overskriften er emnets næste hovedspørgsmål uden svar
+  (`questions` i skabelonen; i kataloget tre, der stilles i rækkefølge), og et
+  emne er klaret, når det har ét svar med indhold. En tavs optagelse (tom tekst) eller et afsnit, brugeren
   har slettet, tæller ikke. Bøger fra før hovedspørgsmålene (skabelonversion 1) viser "Fortæl
   om <emne>". Under spørgsmålet står 2-3 ledetråde (`prompts` i
   `packages/prompts/src/templates`) i en sandfarvet boks under "Hvis du går i
   stå", som hjælp og ikke som en tjekliste, så man selv bestemmer retningen. De
   hører til den formulering af spørgsmålet, der står, og skifter med den.
-  "Et andet spørgsmål" åbner et ark med alle emnets formuleringer, hvor den
-  nuværende er markeret, og man vælger den, man har lyst til at svare på
-  (`POST /books/:id/topics/:emne/question` med `optionKey`). Før det
+  "Et andet spørgsmål" åbner et ark med emnets hovedspørgsmål ("Spørgsmål 1"
+  til "Spørgsmål 3"), hvor det nuværende er markeret, og man vælger det, man
+  har lyst til at svare på. Har det nuværende ingen svar og flere
+  formuleringer, står de i stedet for det, og et valg gemmes
+  (`POST /books/:id/topics/:emne/question` med `optionKey` og `question`, dets
+  nummer). Når hovedspørgsmålene er besvaret, står de opfølgende med. Før det
   bladrede knappen i blinde og endte ved den første igen. Har emnet allerede
   svar, står en bjælke over optageknappen med stregerne og hvor meget der er
   fortalt. Et tryk løfter det fortalte op i et ark fra bunden. Arket viser
-  emnet øverst, så tråden med de tidligere spørgsmål og deres svar, og nederst
-  det spørgsmål, man er på, med ledetrådene og feltet til svaret lige under,
-  så det ikke blandes med de tidligere spørgsmål. "Fortæl mere" ved et
+  emnet øverst og så tråden med de besvarede spørgsmål og deres svar. Nederst
+  står "Ikke fortalt endnu": emnets hovedspørgsmål uden svar, og når de er
+  besvaret, de opfølgende. Et tryk gør spørgsmålet til overskriften i
+  interviewet og lukker arket. Arket har intet tekstfelt; "Skriv" ved
+  mikrofonen åbner det samme ark med det spørgsmål, man er på, ledetrådene og
+  feltet til svaret nederst, så det ikke blandes med de tidligere spørgsmål. "Fortæl mere" ved et
   tidligere spørgsmål gør det til det, man svarer på, i arket og som
   overskrift, så både mikrofonen og teksten hører til det; det tæller ikke
   som et nyt spørgsmål. Med mus kan et svar kopieres
   og slettes, når musen er over det, som i "Dine svar"; rettelser sker i
   "Dine svar", som arket linker til. Et emne uden svar viser ingen bjælke.
 
-  **Tre spørgsmål pr. emne.** Et emne har tre spørgsmål: hovedspørgsmålet og
-  to opfølgende (`TOPIC_QUESTIONS` og `answeredQuestions` i
-  `packages/shared/src/follow-ups.ts`). Efter et gemt svar, med stemmen eller
-  skrevet i arket, bliver man på emnet og venter på næste spørgsmål ("Godt
-  fortalt. Vi finder dit næste spørgsmål …"), mens emnets spørgsmål hentes
-  igen hvert tredje sekund. Er der et åbent opfølgende spørgsmål i forvejen,
+  **Tre spørgsmål pr. emne.** Et emne har tre trin (`TOPIC_QUESTIONS`,
+  `answeredQuestions` og `mainQuestionOf` i
+  `packages/shared/src/follow-ups.ts`). I kataloget er de emnets tre
+  hovedspørgsmål, der stilles i rækkefølge, og opfølgende spørgsmål tæller
+  ikke med. Har emnet færre hovedspørgsmål (bogtyper uden katalog), fylder
+  opfølgende spørgsmål resten, som før. Et svar gemmes med hovedspørgsmålets
+  nummer (`interview_messages.question_index`, 0 er det første); et svar uden
+  nummer er fra før og hører til det første. Efter et gemt svar, med stemmen
+  eller skrevet i arket, står næste hovedspørgsmål uden svar med det samme.
+  Har emnet ikke flere, venter man på næste spørgsmål ("Godt fortalt. Vi
+  finder dit næste spørgsmål …"), mens emnets spørgsmål hentes igen hvert
+  tredje sekund. Er der et åbent opfølgende spørgsmål i forvejen,
   kommer det med det samme. Kommer der ikke noget inden for 90 sekunder,
   står emnets eget spørgsmål igen med en note, og man kan fortælle mere eller
   gå til næste emne. Først når de tre spørgsmål er besvaret, går et gemt svar
@@ -302,11 +318,12 @@ login / opret konto
   bogen.
 
   **Runde 2 ("Fortæl mere").** Når et emne har svar, laver AI'en op til tre
-  opfølgende spørgsmål til det: to, der uddyber noget, der er fortalt, og ét
-  i en ny retning (`docs/BOOK_PIPELINE.md`, "Svarene"). Åbnes et emne med
-  svar, står en opfølgning som overskrift i stedet for hovedspørgsmålet, med
+  opfølgende spørgsmål til det, og emnets hovedspørgsmål tæller som stillet,
+  så de ikke gentages: to, der uddyber noget, der er fortalt, og ét
+  i en ny retning (`docs/BOOK_PIPELINE.md`, "Svarene"). Åbnes et emne, hvor
+  hovedspørgsmålene er besvaret, står en opfølgning som overskrift, med
   "Uddyb dit svar" eller "Noget nyt om emnet" over og uden ledetråde. "Et
-  andet spørgsmål" åbner arket med hovedspørgsmålet og opfølgningerne med
+  andet spørgsmål" åbner arket med hovedspørgsmålene og opfølgningerne med
   deres badges, og man vælger selv; intet gemmes.
   Et opfølgende spørgsmål kan meldes med et diskret "Passer ikke?" ud for
   badget over spørgsmålet og i hjørnet af det i listen (M9). Et lille ark
@@ -407,12 +424,14 @@ ikke: de beholder skabelonens faste emner.
 - **Ret emner** på storyflowet (`/books/:id/topics`) vælger emner til og fra
   og lægger dem i en ny rækkefølge.
 - **Spring emnet over** i interviewet fjerner emnet fra bogen.
-- **Et andet spørgsmål** i interviewet lader fortælleren vælge hovedspørgsmålet
-  blandt de formuleringer, der passer til livsfasen. En ældre app uden valg
-  bytter til den næste (`nextInCycle`).
+- **Et andet spørgsmål** i interviewet lader fortælleren vælge et af emnets
+  hovedspørgsmål og bytte et hovedspørgsmål uden svar til en anden af de
+  formuleringer, der passer til livsfasen. En ældre app uden valg bytter det
+  første til den næste (`nextInCycle`).
 
-Et emne med svar kan hverken fravælges eller få et andet spørgsmål, så intet
-svar forsvinder, og svarene hører til det spørgsmål, der blev stillet. Et
+Et emne med svar kan ikke fravælges, og et hovedspørgsmål med svar kan ikke
+få en anden formulering, så intet svar forsvinder, og svarene hører til det
+spørgsmål, der blev stillet. Et
 fravalgt emne mister sit valg af formulering i `book_prompt_choices`, så det
 ikke tæller med i udvælgelsen.
 
@@ -464,10 +483,10 @@ samme: `UpdateProfileSchema`, `isProfileComplete`, `SETUP_STEPS`,
 | `POST /books` | Opretter bogen, når opsætningen er færdig, med bogtypen og emnerne klaret. Uden emner står bogen på emnetrinnet (ældre apps) |
 | `GET /books/templates/:type/topics` | Emnekataloget for en bogtype, før bogen findes. 404 når bogtypen ikke har et |
 | `GET /books/:id/setup` | Svarene fra de klarede trin |
-| `GET /books/:id/story` | Bogens emner med hovedspørgsmål, ledetråde, status, antal svar og åbne opfølgende spørgsmål |
+| `GET /books/:id/story` | Bogens emner med hovedspørgsmål (`mainQuestions`, i rækkefølge), ledetråde, status, antal svar og åbne opfølgende spørgsmål |
 | `GET /books/:id/topics` | Emnekataloget med valgte, foreslåede og besvarede emner |
 | `PUT /books/:id/topics` | Retter bogens emner, mens den er i interviewet |
-| `POST /books/:id/topics/:emne/question` | Bytter emnets hovedspørgsmål, før emnet har svar |
+| `POST /books/:id/topics/:emne/question` | Bytter formuleringen af et af emnets hovedspørgsmål (`question`), før det har svar |
 | `POST /books/:id/setup` | Gemmer et trins svar og markerer det klaret. Kan gemme et nået trin igen, ikke springe frem |
 | `GET`, `POST /books/:id/facts` | Bogens story bible, og start af udtrækket. Se `docs/BOOK_PIPELINE.md`, fase 2 |
 | `GET /books/:id/memories` | Minderne i Fortæl frit med taletid og minimum |

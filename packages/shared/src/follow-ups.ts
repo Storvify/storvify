@@ -192,21 +192,56 @@ export function passesFollowUpCheck(
 }
 
 /**
- * Et emne har tre spørgsmål i interviewet: hovedspørgsmålet og to opfølgende
- * (docs/STORY_FLOW.md, "Tre spørgsmål pr. emne"). Interviewet bliver på emnet,
- * til de tre er besvaret, og stregerne ved emnet viser, hvor mange der er.
+ * Et emne har tre trin i interviewet (docs/STORY_FLOW.md, "Tre spørgsmål pr.
+ * emne"). I kataloget er de emnets tre hovedspørgsmål, der stilles i
+ * rækkefølge. Har emnet færre hovedspørgsmål (bogtyper uden katalog), fylder
+ * opfølgende spørgsmål resten. Interviewet bliver på emnet, til de tre er
+ * besvaret, og stregerne ved emnet viser, hvor mange der er.
  */
 export const TOPIC_QUESTIONS = 3;
 
 /**
- * Hvor mange af emnets spørgsmål der er besvaret, højst TOPIC_QUESTIONS. Hvert
- * spørgsmål tæller én gang, uanset hvor mange svar det har: hovedspørgsmålet
- * (svar uden spørgsmål) og hvert opfølgende spørgsmål for sig. Et tømt svar
- * tæller ikke; et, der venter på at blive skrevet ned, gør.
+ * Det hovedspørgsmål, et svar er givet til (0 er det første), eller null for
+ * et svar på et opfølgende spørgsmål. Et svar uden nummer og uden spørgsmål
+ * er fra før emnerne fik tre hovedspørgsmål og hører til det første.
  */
-export function answeredQuestions(answers: { text: string | null; question: string | null }[]): number {
-  const asked = new Set(answers.filter((answer) => answer.text !== '').map((answer) => answer.question ?? ''));
-  return Math.min(TOPIC_QUESTIONS, asked.size);
+export function mainQuestionOf(answer: { question: string | null; questionIndex?: number | null }): number | null {
+  if (answer.questionIndex !== undefined && answer.questionIndex !== null) return answer.questionIndex;
+  return answer.question === null ? 0 : null;
+}
+
+type CountedAnswer = { text: string | null; question: string | null; questionIndex?: number | null };
+
+/** De hovedspørgsmål, der er svaret på. Et tømt svar tæller ikke; et, der venter på at blive skrevet ned, gør. */
+export function answeredMainQuestions(answers: readonly CountedAnswer[]): Set<number> {
+  return new Set(
+    answers.flatMap((answer) => {
+      const main = answer.text === '' ? null : mainQuestionOf(answer);
+      return main === null ? [] : [main];
+    }),
+  );
+}
+
+/**
+ * Hvor mange af emnets tre trin der er besvaret. `mains` er antallet af
+ * hovedspørgsmål i emnet. Hvert spørgsmål tæller én gang, uanset hvor mange
+ * svar det har. Opfølgende spørgsmål tæller kun på de trin, emnet ikke har
+ * hovedspørgsmål til, så i kataloget er det hovedspørgsmålene, der fylder dem.
+ */
+export function answeredQuestions(answers: readonly CountedAnswer[], mains: number): number {
+  const followUps = new Set(
+    answers
+      .filter((answer) => answer.text !== '' && mainQuestionOf(answer) === null)
+      .map((answer) => answer.question),
+  );
+  const spare = Math.max(0, TOPIC_QUESTIONS - mains);
+  return Math.min(TOPIC_QUESTIONS, answeredMainQuestions(answers).size + Math.min(followUps.size, spare));
+}
+
+/** Det første af emnets hovedspørgsmål, der ikke er svaret på, eller undefined, når alle er. */
+export function nextMainQuestion(answers: readonly CountedAnswer[], mains: number): number | undefined {
+  const answered = answeredMainQuestions(answers);
+  return Array.from({ length: mains }, (_, i) => i).find((i) => !answered.has(i));
 }
 
 /**

@@ -82,6 +82,7 @@ function filler(gift: GiftForMail, url: string) {
  * inline styles, og alle værdier escapes. Tekstudgaven sendes ved siden af.
  */
 export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
+  if (gift.issueReason === 'test') return testMail(gift, appUrl);
   const url = `${appUrl}/gift/${gift.code}`;
   const fill = filler(gift, url);
   const t = (key: string) => escape(fill(key));
@@ -186,6 +187,64 @@ export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
     text: fill('gift.text').replace('{message}', note),
     html,
   };
+}
+
+/**
+ * Mailen til en testbruger (gavekort udstedt med grunden "Test"): tak for
+ * hjælpen, hvad vi gerne vil høre om, og koden. Intet gavekort og ingen
+ * hilsen. Svar på mailen lander i Henvendelser i admin.
+ */
+function testMail(gift: GiftForMail, appUrl: string): GiftMail {
+  const url = `${appUrl}/gift/${gift.code}`;
+  const fill = filler(gift, url);
+  const t = (key: string) => escape(fill(key));
+  const questions = [1, 2, 3]
+    .map(
+      (n) => `<tr><td style="padding:6px 0;vertical-align:top;width:28px">
+        <div style="width:8px;height:8px;margin-top:8px;border-radius:4px;background:${KORAL}"></div>
+      </td><td style="padding:6px 0;font:16px/1.5 ${FONT};color:${PLUM}">${t(`test.feedback${n}`)}</td></tr>`,
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="${gift.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t('test.subject')}</title>
+<style>
+@media (max-width:600px){
+  .sv-outer{padding:0!important}
+  .sv-box{border-radius:0!important}
+  .sv-px{padding-left:20px!important;padding-right:20px!important}
+  .sv-h1{font-size:26px!important}
+  .sv-lead{font-size:16px!important}
+  .sv-btn{display:block!important;padding:14px 20px!important;font-size:16px!important}
+}
+</style></head>
+<body style="margin:0;padding:0;background:${CREME}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREME}"><tr><td class="sv-outer" align="center" style="padding:24px 12px">
+<table class="sv-box" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
+  <tr><td class="sv-px" align="center" style="background:${ROSA};padding:36px 40px 32px;text-align:center">
+    <p style="margin:0 0 28px;font:800 22px ${DISPLAY};letter-spacing:-.01em;color:${PLUM}">Storvify</p>
+    <p style="margin:0 0 12px"><span style="display:inline-block;background:#ffffff;border-radius:999px;padding:6px 14px;font:700 12px ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${KORAL}">${t('test.kicker')}</span></p>
+    <h1 class="sv-h1" style="margin:0 0 14px;font:800 32px/1.15 ${DISPLAY};letter-spacing:-.02em;color:${PLUM}">${t('test.title')}</h1>
+    <p class="sv-lead" style="margin:0 auto;max-width:420px;font:17px/1.55 ${FONT};color:${PLUM}">${t('test.lead')}</p>
+  </td></tr>
+  <tr><td class="sv-px" align="center" style="padding:32px 32px 8px">
+    <a class="sv-btn" href="${escape(url)}" style="display:inline-block;background:${KORAL};color:#ffffff;text-decoration:none;border-radius:999px;padding:16px 32px;font:700 17px ${FONT}">${t('test.button')}</a>
+  </td></tr>
+  <tr><td class="sv-px" align="center" style="padding:16px 40px 28px">
+    <span style="display:inline-block;background:${CREME};border:2px dashed ${ROSA};border-radius:12px;padding:12px 20px;font:700 20px monospace;letter-spacing:.12em;color:${PLUM};white-space:nowrap">${escape(formatGiftCode(gift.code))}</span>
+    <p style="margin:12px 0 0;font:14px/1.5 ${FONT};color:${PLUM}">${t('giftHtml.validUntil')}${gift.extraPages > 0 ? ` &middot; ${t('giftHtml.extraPages')}` : ''}</p>
+  </td></tr>
+  <tr><td class="sv-px" style="padding:0 40px 28px">
+    <h2 style="margin:0 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.feedbackTitle')}</h2>
+    <table role="presentation" cellpadding="0" cellspacing="0">${questions}</table>
+    <p style="margin:16px 0 0;font:16px/1.55 ${FONT};color:${PLUM}">${t('test.reply')}</p>
+  </td></tr>
+  <tr><td class="sv-px" style="background:${ROSA};padding:20px 32px;font:13px/1.5 ${FONT};color:${PLUM}">${t('test.footer')}</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
+
+  return { subject: fill('test.subject'), text: fill('test.text'), html };
 }
 
 /** Samme mail som modtagerens, til køberen, der bad om en kopi. */

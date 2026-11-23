@@ -7,7 +7,9 @@ import {
   topicMinutes,
   type Book,
   type BookAnswers,
+  type BookStory,
 } from '@storvify/shared';
+import { mainCount } from './question';
 
 type Topic = BookAnswers['topics'][number];
 
@@ -21,9 +23,10 @@ export function hasContent(answer: Topic['answers'][number]): boolean {
  * det samme: hvor fuld bogen er i procent (bookFill), om der er nok til en bog
  * (samme regel som api'en, enoughForBook), og hvor mange emner, spørgsmål, ord
  * og minutter der er fortalt. Et emne er fortalt, når der står noget i det, og
- * hvert emne har TOPIC_QUESTIONS spørgsmål.
+ * hvert emne har TOPIC_QUESTIONS spørgsmål. `story` er emnerne fra oversigten,
+ * så antallet af hovedspørgsmål kendes.
  */
-export function bookTotals(book: Book, topics: Topic[]) {
+export function bookTotals(book: Book, topics: Topic[], story: BookStory['topics']) {
   const filled = topics.map((topic) => topic.answers.some(hasContent));
   const perTopic = topics.map((topic) => topicMinutes(topic.answers));
   const all = topics.flatMap((topic) => topic.answers);
@@ -38,7 +41,8 @@ export function bookTotals(book: Book, topics: Topic[]) {
       book.extraPages,
     ),
     questions: topics.reduce(
-      (sum, topic) => sum + Math.min(answeredQuestions(topic.answers), TOPIC_QUESTIONS),
+      (sum, topic) =>
+        sum + answeredQuestions(topic.answers, mainCount(story.find((item) => item.key === topic.key))),
       0,
     ),
     questionsTotal: topics.length * TOPIC_QUESTIONS,

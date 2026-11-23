@@ -294,9 +294,11 @@ export class SupportThreadsService {
       .select({
         row: supportMessages,
         sentBy: sql<string | null>`coalesce(${profiles.name}, (select email from auth.users where id = ${supportMessages.sentBy}))`,
+        feedbackId: feedback.id,
       })
       .from(supportMessages)
       .leftJoin(profiles, eq(profiles.id, supportMessages.sentBy))
+      .leftJoin(feedback, eq(feedback.sourceMessageId, supportMessages.id))
       .where(eq(supportMessages.threadId, threadId))
       .orderBy(asc(supportMessages.createdAt));
     const attachments = rows.length
@@ -306,7 +308,7 @@ export class SupportThreadsService {
           .where(inArray(supportAttachments.messageId, rows.map(({ row }) => row.id)))
           .orderBy(asc(supportAttachments.createdAt))
       : [];
-    return rows.map(({ row, sentBy }) => {
+    return rows.map(({ row, sentBy, feedbackId }) => {
       // Kun mails har citater. Beskeder fra "Skriv til os" vises, som de er.
       const text = row.direction === 'in' && row.messageId ? this.parser.parseReply(row.body).trim() || row.body : row.body;
       return {
@@ -323,6 +325,7 @@ export class SupportThreadsService {
         attachments: attachments
           .filter((a) => a.messageId === row.id)
           .map(({ id, name, mimeType, size }) => ({ id, name, mimeType, size })),
+        feedbackId,
       };
     });
   }

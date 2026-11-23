@@ -7,6 +7,7 @@ import {
   giftCards,
   orders,
   profiles,
+  supportThreads,
   voices,
   type Db,
 } from '@storvify/db';
@@ -41,6 +42,7 @@ import { authUsersWithEmail as users } from '../db/auth-users';
 import { DB } from '../db/db.module';
 import { giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
 import { SupportThreadsService } from '../support/support-threads.service';
+import { isTester } from './testers';
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
@@ -64,10 +66,14 @@ const customerColumns = {
   name: profiles.name,
   email: users.email,
   anonymous: sql<boolean>`coalesce(${users.isAnonymous}, false)`,
+  tester: isTester(profiles.id),
   createdAt: profiles.createdAt,
   lastSignInAt: users.lastSignInAt,
   books: sql<number>`(select count(*) from ${books} b where b.creator_id = ${profiles.id} and b.deleted_at is null)::int`,
   purchases: sql<number>`(${paidOrders} + ${paidGifts})::int`,
+  // Samme regel for Ny som i Henvendelser: ikke læst og ikke lukket.
+  threads: sql<number>`(select count(*) from ${supportThreads} t where t.user_id = ${profiles.id})::int`,
+  newThreads: sql<number>`(select count(*) from ${supportThreads} t where t.user_id = ${profiles.id} and t.read_at is null and t.closed_at is null)::int`,
   spent: sql<{ amount: number; currency: string }[]>`coalesce((
     select json_agg(json_build_object('amount', s.amount, 'currency', s.currency) order by s.currency)
     from (
@@ -101,7 +107,9 @@ const kindWhere: Record<AdminCustomerKind, SQL> = {
   paid: sql`(${paidOrders} + ${paidGifts}) > 0`,
   gave: sql`${paidGifts} > 0`,
   redeemed: sql`exists (select 1 from ${giftCards} g where g.redeemed_by = ${profiles.id})`,
+  contacted: sql`exists (select 1 from ${supportThreads} t where t.user_id = ${profiles.id})`,
   anonymous: sql`coalesce(${users.isAnonymous}, false)`,
+  tester: isTester(profiles.id),
 };
 
 // Navn, mail, ordrenummer (købt af kunden) og gavekode (købt eller indløst af kunden).

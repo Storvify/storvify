@@ -9,11 +9,12 @@ import {
 import {
   answeredQuestions,
   followUpQueue,
+  mainQuestionOf,
   countWords,
   topicEnoughMinutes,
   TOPIC_QUESTIONS,
   topicMinutes,
-  type Book, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
+  type Book, type BookAnswers, type BookStory } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { motion } from 'motion/react';
@@ -48,7 +49,7 @@ import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource, answerWhen } from '../../lib/answer-source';
-import { topicQuestion } from '../../lib/question';
+import { ASK_BADGE, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { bookTotals, hasContent } from '../../lib/book-progress';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
@@ -83,7 +84,7 @@ export function Answers() {
   // Bogens tal (lib/book-progress.ts), de samme som i "Overblik". Tidslinjen
   // er kun bordeaux ved fortalte emner og på stregen mellem to af dem, og
   // bjælken viser, hvor fuld bogen er, med et mærke ved "nok til en bog".
-  const { filled, told, percent, enough, questions, questionsTotal, words, minutes } = bookTotals(book, topics);
+  const { filled, told, percent, enough, questions, questionsTotal, words, minutes } = bookTotals(book, topics, story.data.topics);
   const allTold = topics.length > 0 && told === topics.length;
   const gatherTip = t(enough ? 'answers.gatherNote' : allTold ? 'answers.gatherMore' : 'answers.gatherLocked');
   const next = topics.find((_, i) => !filled[i]);
@@ -155,6 +156,7 @@ export function Answers() {
                 followUps={
                   (story.data.topics.find((item) => item.key === topic.key)?.followUps.length ?? 0) > 0
                 }
+                mains={mainCount(story.data.topics.find((item) => item.key === topic.key))}
               />
             ))}
           </ol>
@@ -369,6 +371,7 @@ function TopicRow({
   lineBelow,
   editable,
   followUps,
+  mains,
 }: {
   book: Book;
   topic: Topic;
@@ -383,6 +386,8 @@ function TopicRow({
   editable: boolean;
   // Emnet har supplerende spørgsmål, som venter inde bag "Se og ret".
   followUps: boolean;
+  // Antallet af emnets hovedspørgsmål (answeredQuestions).
+  mains: number;
 }) {
   const { t } = useI18n();
   // Kortet til at se og rette står, når der er noget at se eller prøve igen.
@@ -450,7 +455,7 @@ function TopicRow({
                 <span
                   className={`flex items-center gap-2.5 text-sm ${failed ? 'text-error' : 'sv-muted max-sm:hidden'}`}
                 >
-                  <TopicBar n={n} answered={answeredQuestions(topic.answers)} />
+                  <TopicBar n={n} answered={answeredQuestions(topic.answers, mains)} />
                   {status}
                 </span>
               </div>
@@ -743,54 +748,63 @@ function TopicEditor({
   const failed = topic.answers.filter((answer) => answer.failed);
   const list = `${bookPath(book)}/answers`;
 
-  // Tråden samlet under spørgsmålene: emnets hovedspørgsmål og hvert
+  // Tråden samlet under spørgsmålene: hvert af emnets hovedspørgsmål og hvert
   // opfølgende spørgsmål med de afsnit, der er fortalt til det, nyeste først.
-  // Spørgsmålet med det nyeste står øverst. Hovedspørgsmålet står altid med,
-  // så man kan fortælle mere om emnet. Er man i gang med at fortælle til et nyt
-  // spørgsmål fra kortet, står det øverst, til svaret er gemt.
+  // Spørgsmålet med det nyeste står øverst. Hovedspørgsmålene står altid med,
+  // også dem uden svar, så man kan fortælle til dem. Er man i gang med at
+  // fortælle til et nyt spørgsmål fra kortet, står det øverst, til svaret er gemt.
+  const mains = asked ? mainQuestions(asked, t) : [];
   const shown = topic.answers.filter((answer) => answer.text === null || answer.text.trim() !== '');
   const order = new Map(written.map((answer, n) => [answer.id, n]));
   const groups: QuestionGroup[] = [];
   for (const answer of shown) {
-    const key = answer.followUp?.id ?? TOPIC_GROUP;
+    const main = mainQuestionOf(answer);
+    const ask: Ask | null =
+      answer.followUp ?? (main === null ? null : mainAsk(main, mains[main]?.text ?? ''));
+    const key = ask?.id ?? answer.question ?? '';
     let group = groups.find((item) => item.key === key);
     if (!group) {
-      group = { key, followUp: answer.followUp, question: answer.followUp?.text ?? null, answers: [] };
+      group = { key, ask, question: ask?.text || answer.question, answers: [] };
       groups.push(group);
     }
     group.answers.unshift(answer);
   }
   const latest = (group: QuestionGroup) => group.answers[0]?.createdAt ?? '';
   groups.sort((a, b) => latest(b).localeCompare(latest(a)));
-  const main = groups.find((group) => group.key === TOPIC_GROUP);
-  if (main) main.question = asked ? topicQuestion(asked, t) : null;
-  else groups.push({ key: TOPIC_GROUP, followUp: null, question: asked ? topicQuestion(asked, t) : null, answers: [] });
-  const tellingTo = about === null ? null : (about.question?.id ?? TOPIC_GROUP);
+  for (const [i, main] of mains.entries()) {
+    if (!groups.some((group) => group.key === `main-${i}`))
+      groups.push({ key: `main-${i}`, ask: mainAsk(i, main.text), question: main.text, answers: [] });
+  }
+  const tellingTo = about === null ? null : (about.question?.id ?? 'main-0');
 
-  // Emnet har tre spørgsmål (TOPIC_QUESTIONS). De nye spørgsmål, der ikke er
-  // svaret på, står i kø efter teksten: skiftevis uddybende og ny retning, så
-  // man får lidt af hvert. Det første er "Næste spørgsmål".
-  const answeredCount = answeredQuestions(topic.answers);
+  // Emnet har tre trin (TOPIC_QUESTIONS). Næste spørgsmål er emnets første
+  // hovedspørgsmål uden svar. Når de er besvaret, står de opfølgende i kø:
+  // skiftevis uddybende og ny retning, så man får lidt af hvert.
+  const answeredCount = answeredQuestions(topic.answers, mainCount(asked));
   const missing = Math.max(0, TOPIC_QUESTIONS - answeredCount);
+  const openMains = asked ? openMainAsks(asked, topic.answers, t) : [];
   const pool = (asked?.followUps ?? []).filter(
     (question) => !shown.some((answer) => answer.followUp?.id === question.id),
   );
-  const mixed = followUpQueue(
-    pool,
-    shown.flatMap((answer) => (answer.followUp ? [answer.followUp.kind] : [])),
-  );
+  const mixed: Ask[] =
+    openMains.length > 0
+      ? openMains
+      : followUpQueue(
+          pool,
+          shown.flatMap((answer) => (answer.followUp ? [answer.followUp.kind] : [])),
+        );
   const turn = mixed.length > 0 ? skip % mixed.length : 0;
   const queue = [...mixed.slice(turn), ...mixed.slice(0, turn)];
   const nextQuestion = queue[0];
 
   // Et nyt spørgsmål besvares i interviewet, åbnet på netop det spørgsmål.
   // Siden her er til at rette og tilføje til det, der allerede er fortalt.
-  const interviewAt = (question: TopicFollowUp) =>
-    `${bookPath(book)}/interview?topic=${topic.key}&question=${question.id}`;
-  function record(followUp: TopicFollowUp | null) {
+  const interviewAt = (question: Ask) =>
+    `${bookPath(book)}/interview?topic=${topic.key}&${question.kind === 'main' ? `main=${question.main}` : `question=${question.id}`}`;
+  function record(question: Ask | null) {
     setWritingTo(null);
     setAutoStart((count) => count + 1);
-    ask(followUp ? { question: followUp } : {});
+    ask(question ? { question } : {});
   }
 
   return (
@@ -827,7 +841,7 @@ function TopicEditor({
         <div className="flex flex-col gap-6">
         {editable && wide && (
           <TellMoreCard
-            followUps={asked?.followUps ?? []}
+            followUps={[...openMains, ...pool]}
             about={about}
             disabled={telling}
             // Et spørgsmål fra kortet åbner interviewet. Uden spørgsmål er
@@ -883,14 +897,14 @@ function TopicEditor({
                     // Med mus står valgene ved spørgsmålet, når musen er over det.
                     // Man vælger kun én ting ad gangen: ikke mens man skriver eller fortæller.
                     actions={editable && !touch && writingTo === null && tellingTo === null}
-                    onRecord={() => record(group.followUp)}
+                    onRecord={() => record(group.ask)}
                     onWrite={() => setWritingTo(group.key)}
                   />
                   {writing && (
                     <AddText
                       id={id}
                       draftKey={{ userId, bookId: book.id, topicKey: topic.key }}
-                      followUpId={group.followUp?.id}
+                      ask={group.ask}
                       line={telling || group.answers.length > 0}
                       onDone={() => setWritingTo(null)}
                     />
@@ -965,7 +979,7 @@ function TopicEditor({
                     <div className="pt-1 pb-2 pl-11">
                       <QuestionActions
                         quiet={!wide}
-                        onRecord={() => record(group.followUp)}
+                        onRecord={() => record(group.ask)}
                         onWrite={() => setWritingTo(group.key)}
                       />
                     </div>
@@ -1223,12 +1237,12 @@ function AnswerParagraph({
   );
 }
 
-// Spørgsmålet, emnets hovedspørgsmål ("topic") eller et opfølgende, og de
-// afsnit, der er fortalt til det.
-const TOPIC_GROUP = 'topic';
+// Spørgsmålet, et af emnets hovedspørgsmål eller et opfølgende, og de
+// afsnit, der er fortalt til det. ask er null for et opfølgende spørgsmål,
+// en ældre api ikke har sendt med.
 type QuestionGroup = {
   key: string;
-  followUp: TopicFollowUp | null;
+  ask: Ask | null;
   question: string | null;
   answers: Topic['answers'];
 };
@@ -1317,7 +1331,7 @@ function NextQuestion({
   onSwap,
   interview,
 }: {
-  question: TopicFollowUp;
+  question: Ask;
   answered: number;
   extra: boolean;
   canSwap: boolean;
@@ -1370,10 +1384,8 @@ function NextQuestion({
       </div>
       {/* Spørgsmålet toner ind, når man bytter, så man kan se, at det er et nyt. */}
       <div key={question.id} className="sv-step-in mt-3">
-        <span
-          className={`badge badge-soft font-bold ${question.kind === 'deeper' ? 'badge-primary' : 'badge-accent'}`}
-        >
-          {t(`interview.followUp.${question.kind}`)}
+        <span className={`badge badge-soft font-bold ${ASK_BADGE[question.kind]}`}>
+          {askLabel(question, t)}
         </span>
         <p className="mt-2 text-xl font-bold leading-snug">{question.text}</p>
       </div>
@@ -1400,13 +1412,14 @@ function NextQuestion({
 function AddText({
   id,
   draftKey,
-  followUpId,
+  ask,
   line,
   onDone,
 }: {
   id: string;
   draftKey: DraftKey;
-  followUpId: string | undefined;
+  // Spørgsmålet, afsnittet svarer på.
+  ask: Ask | null;
   // Stregen ned til afsnittene under feltet.
   line: boolean;
   onDone: () => void;
@@ -1420,7 +1433,12 @@ function AddText({
         onSubmit={(event) => {
           event.preventDefault();
           saveText.mutate(
-            { topicKey: draftKey.topicKey, text, followUpId },
+            {
+              topicKey: draftKey.topicKey,
+              text,
+              followUpId: ask && ask.kind !== 'main' ? ask.id : undefined,
+              questionIndex: ask?.kind === 'main' ? ask.main : undefined,
+            },
             {
               onSuccess: () => {
                 deleteTextDraft(draftKey);

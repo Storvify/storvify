@@ -1,6 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { adminActions, giftCards, orders, profiles, books, type Db } from '@storvify/db';
+import {
+  adminActions,
+  giftCards,
+  orders,
+  profiles,
+  books,
+  supportThreads,
+  type Db,
+} from '@storvify/db';
 import type { IssueGift } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
@@ -100,6 +108,20 @@ describe('gavekort fra admin', () => {
     expect((await new OrdersService(db).list(STAFF)).orders).toEqual([]);
   });
 
+  it('en testbruger står som test i Brugere, men tæller ikke som signup', async () => {
+    const gift = await issue({ customerId: null, reason: 'test' });
+    await gifts.redeem(RECIPIENT, gift.code);
+
+    const testers = (await customers.list({ kind: 'tester', offset: 0 })).items;
+    expect(testers.map((c) => [c.id, c.tester])).toEqual([[RECIPIENT, true]]);
+
+    vi.spyOn(MetricsService.prototype as never, 'weekly').mockResolvedValue([] as never);
+    const visitors = { count: async () => null };
+    const metrics = await new MetricsService(db, {} as never, visitors as never).overview();
+    // Staff og køberen er signups; testbrugeren er ikke.
+    expect(metrics.signups.total).toBe(2);
+  });
+
   it('et annulleret gavekort kan ikke indløses', async () => {
     const gift = await issue();
     await customers.cancel(STAFF, gift.id, { note: 'Fejl i modtagerens navn' });
@@ -167,5 +189,28 @@ describe('kunder i admin', () => {
       purchases: 2,
       spent: [{ amount: 49900, currency: 'dkk' }],
     });
+  });
+
+  it('en henvendelse står på brugeren, og en ulæst tæller som ny', async () => {
+    await db.insert(supportThreads).values([
+      {
+        origin: 'mail',
+        customerEmail: 'sofie@example.com',
+        userId: BUYER,
+        subject: 'Hjælp',
+        replyToken: 'aaaaaaaaaaa1',
+      },
+      {
+        origin: 'mail',
+        customerEmail: 'sofie@example.com',
+        userId: BUYER,
+        subject: 'Tak',
+        replyToken: 'aaaaaaaaaaa2',
+        readAt: new Date(),
+      },
+    ]);
+
+    const contacted = (await customers.list({ kind: 'contacted', offset: 0 })).items;
+    expect(contacted.map((c) => [c.id, c.threads, c.newThreads])).toEqual([[BUYER, 2, 1]]);
   });
 });

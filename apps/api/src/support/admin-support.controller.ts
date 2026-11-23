@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, 
 import {
   AdminFeedbackFilterSchema,
   AdminThreadFilterSchema,
+  CreateFeedbackFromMessageSchema,
   SendSupportMessageSchema,
   UpdateAdminThreadSchema,
   type AdminFeedbackFilter,
@@ -11,6 +12,7 @@ import {
   type AdminThreadFilter,
   type AdminThreadList,
   type AttachmentUrl,
+  type CreateFeedbackFromMessage,
   type SendSupportMessage,
   type SupportAttachment,
   type SupportUnread,
@@ -43,6 +45,16 @@ export class AdminSupportController {
     @Query(new ZodValidationPipe(AdminFeedbackFilterSchema)) filter: AdminFeedbackFilter,
   ): Promise<AdminFeedbackList> {
     return this.support.feedback(filter);
+  }
+
+  // Feedback ud fra en kundes besked i en sag.
+  @Post('support/messages/:id/feedback')
+  feedbackFromMessage(
+    @UserId() staffId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(CreateFeedbackFromMessageSchema)) input: CreateFeedbackFromMessage,
+  ): Promise<{ id: string }> {
+    return this.support.createFromMessage(id, staffId, input);
   }
 
   @Post('feedback/:id/read')

@@ -24,7 +24,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { CloseIcon, ImagePlusIcon, PaperclipIcon, ReplyIcon, SendIcon } from './icons';
+import { CloseIcon, FeedbackIcon, ImagePlusIcon, PaperclipIcon, ReplyIcon, SendIcon } from './icons';
+import { MessageActions } from './message-actions';
 import { alertClass, badgeClass } from './support-parts';
 
 // Status med flade og tekst; "Ikke sendt" får koral, fordi den kræver handling.
@@ -114,36 +115,48 @@ function MessageItem({ message }: { message: SupportMessage }) {
   const who = ours ? (message.sentBy ?? t('reply.unknownSender')) : (message.fromName ?? message.fromEmail);
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(new Date(message.createdAt));
 
+  // Knappen med beskedens handlinger står lige ud for boblen, på den side der vender ind mod midten.
   return (
-    <li
-      className={`max-w-[88%] space-y-2 p-4 sm:max-w-[75%] sm:p-5 ${
-        ours
-          ? 'self-end rounded-[20px_20px_6px_20px] bg-base-300'
-          : 'self-start rounded-[20px_20px_20px_6px] border border-base-300 bg-base-100'
-      }`}
-    >
-      <p className="sv-muted text-[13px]">{t('reply.sentBy', { name: who, date: time })}</p>
-      {message.subject && <p className="font-bold">{message.subject}</p>}
-      <p className="whitespace-pre-wrap break-words leading-relaxed">
-        {full && message.fullText ? message.fullText : message.text}
-      </p>
-      {message.fullText && (
-        <button
-          type="button"
-          onClick={() => setFull(!full)}
-          aria-expanded={full}
-          className="text-sm font-medium underline underline-offset-4 hover:opacity-80"
-        >
-          {t(full ? 'reply.hideQuoted' : 'reply.showQuoted')}
-        </button>
-      )}
-      {message.attachments.length > 0 && <Attachments attachments={message.attachments} />}
-      {/* Status står under vores beskeder, som i en chat. */}
-      {message.status !== 'received' && (
-        <p className="flex justify-end pt-1">
-          <span className={`${badgeClass} ${statusBadge[message.status]}`}>{t(`reply.status.${message.status}`)}</span>
+    <li className={`group flex max-w-[88%] items-start gap-1 sm:max-w-[75%] ${ours ? 'flex-row-reverse self-end' : 'self-start'}`}>
+      <div
+        className={`min-w-0 space-y-2 p-4 sm:p-5 ${
+          ours
+            ? 'rounded-[20px_20px_6px_20px] bg-base-300'
+            : 'rounded-[20px_20px_20px_6px] border border-base-300 bg-base-100'
+        }`}
+      >
+        <p className="sv-muted text-[13px]">{t('reply.sentBy', { name: who, date: time })}</p>
+        {message.subject && <p className="font-bold">{message.subject}</p>}
+        <p className="whitespace-pre-wrap break-words leading-relaxed">
+          {full && message.fullText ? message.fullText : message.text}
         </p>
-      )}
+        {message.fullText && (
+          <button
+            type="button"
+            onClick={() => setFull(!full)}
+            aria-expanded={full}
+            className="text-sm font-medium underline underline-offset-4 hover:opacity-80"
+          >
+            {t(full ? 'reply.hideQuoted' : 'reply.showQuoted')}
+          </button>
+        )}
+        {message.attachments.length > 0 && <Attachments attachments={message.attachments} />}
+        {/* Status står under vores beskeder, som i en chat. */}
+        {message.status !== 'received' && (
+          <p className="flex justify-end pt-1">
+            <span className={`${badgeClass} ${statusBadge[message.status]}`}>{t(`reply.status.${message.status}`)}</span>
+          </p>
+        )}
+        {message.feedbackId && (
+          <p className="flex pt-1">
+            <span className={`${badgeClass} gap-1.5 bg-primary/15`}>
+              <FeedbackIcon className="size-3.5" />
+              {t('message.feedbackCreated')}
+            </span>
+          </p>
+        )}
+      </div>
+      <MessageActions message={message} />
     </li>
   );
 }

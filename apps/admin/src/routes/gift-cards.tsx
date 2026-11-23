@@ -8,7 +8,6 @@ import {
   AdminGiftSourceSchema,
   formatGiftCode,
   formatOrderNumber,
-  GiftStatusSchema,
   type AdminGiftCard,
 } from '@storvify/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -24,7 +23,6 @@ import {
 } from '../components/customer-parts';
 import {
   badgeClass,
-  FilterChips,
   formatDateTime,
   LoadState,
   PageHeader,
@@ -42,10 +40,9 @@ export function GiftCards() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
-  const status = GiftStatusSchema.safeParse(params.get('status')).data;
   const source = AdminGiftSourceSchema.safeParse(params.get('source')).data;
   const offset = Number(params.get('offset')) || 0;
-  const list = useAdminGiftCards({ q: q || undefined, status, source, offset });
+  const list = useAdminGiftCards({ q: q || undefined, source, offset });
 
   const setFilter = (key: string, value: string | number | undefined) =>
     setParams((current) => {
@@ -88,18 +85,6 @@ export function GiftCards() {
             ))}
           </div>
         </div>
-        <FilterChips
-          label={t('giftCards.filterStatus')}
-          value={status}
-          onChange={(value) => setFilter('status', value)}
-          options={[
-            { value: undefined, label: t('giftCards.status.all') },
-            ...GiftStatusSchema.options.map((value) => ({
-              value,
-              label: t(`giftCards.status.${value}`),
-            })),
-          ]}
-        />
       </div>
       <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
       {list.data &&
@@ -110,24 +95,33 @@ export function GiftCards() {
         ) : (
           <>
             <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 md:block">
-              <table className="w-full text-[15px] tabular-nums">
+              <table className="table text-[15px] tabular-nums">
                 <thead>
                   <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
-                    <th scope="col" className="px-6 py-4 font-medium">{t('giftCards.code')}</th>
-                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.toColumn')}</th>
-                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.from')}</th>
-                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.origin')}</th>
-                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.statusColumn')}</th>
-                    <th scope="col" className="px-6 py-4 font-medium">{t('giftCards.validUntil')}</th>
+                    <th scope="col" className="pl-6 font-medium">
+                      {t('giftCards.code')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('giftCards.toColumn')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('giftCards.from')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('giftCards.origin')}
+                    </th>
+                    <th scope="col" className="font-medium text-center">
+                      {t('giftCards.statusColumn')}
+                    </th>
+                    <th scope="col" className="font-medium pr-6 text-center">
+                      {t('giftCards.validUntil')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.data.items.map((gift) => (
-                    <tr
-                      key={gift.id}
-                      className="relative border-t border-base-300 transition-colors hover:bg-base-300/50"
-                    >
-                      <td className="whitespace-nowrap px-6 py-3.5">
+                    <tr key={gift.id} className="relative transition-colors hover:bg-base-300/50">
+                      <td className="pl-6 whitespace-nowrap">
                         {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
                         <Link
                           to={`/users/gift-cards/${gift.id}`}
@@ -136,15 +130,15 @@ export function GiftCards() {
                           {formatGiftCode(gift.code)}
                         </Link>
                       </td>
-                      <td className="max-w-48 truncate px-3 py-3.5">{gift.recipientName}</td>
-                      <td className="max-w-56 truncate px-3 py-3.5">{giver(gift)}</td>
-                      <td className="px-3 py-3.5">
+                      <td className="max-w-48 truncate text-center">{gift.recipientName}</td>
+                      <td className="max-w-56 truncate text-center">{giver(gift)}</td>
+                      <td className="text-center">
                         <OriginBadge gift={gift} />
                       </td>
-                      <td className="px-3 py-3.5">
+                      <td className="text-center">
                         <StatusBadge gift={gift} />
                       </td>
-                      <td className="whitespace-nowrap px-6 py-3.5">
+                      <td className="whitespace-nowrap pr-6 text-center">
                         <ValidUntil gift={gift} />
                       </td>
                     </tr>
@@ -193,7 +187,9 @@ export function GiftCards() {
 
 /** Hvem gavekortet er fra: køberen, hvis der er en konto, ellers navnet på kortet. */
 function giver(gift: AdminGiftCard): string {
-  return gift.purchaser ? (gift.purchaser.name ?? gift.purchaser.email ?? gift.fromName) : gift.fromName;
+  return gift.purchaser
+    ? (gift.purchaser.name ?? gift.purchaser.email ?? gift.fromName)
+    : gift.fromName;
 }
 
 /** "Udstedt · Kompensation" med kant, "Købt · SV-1060" med fyld. */
@@ -248,7 +244,9 @@ export function GiftCardDetail() {
       </Link>
       {gift && (
         <>
-          <span aria-hidden className="sv-muted">/</span>
+          <span aria-hidden className="sv-muted">
+            /
+          </span>
           <span className="font-mono tracking-wider">{formatGiftCode(gift.code)}</span>
         </>
       )}

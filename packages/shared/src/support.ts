@@ -25,6 +25,13 @@ export const CreateFeedbackSchema = z.object({
 });
 export type CreateFeedback = z.infer<typeof CreateFeedbackSchema>;
 
+/**
+ * Admin: feedback ud fra en kundes besked i en sag. Teksten er udfyldt med
+ * beskeden og kan rettes, så kun det brugbare kommer med.
+ */
+export const CreateFeedbackFromMessageSchema = CreateFeedbackSchema.omit({ mayContact: true });
+export type CreateFeedbackFromMessage = z.infer<typeof CreateFeedbackFromMessageSchema>;
+
 export const ContactTopicSchema = z.enum([
   'book',
   'audiobook',
@@ -57,7 +64,10 @@ export const AdminFeedbackSchema = z.object({
   locale: LocaleSchema,
   createdAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),
-  user: z.object({ id: z.uuid(), name: z.string().nullable(), email: z.string().nullable() }),
+  // Null for feedback fra en mail-sag uden bruger.
+  user: z.object({ id: z.uuid(), name: z.string().nullable(), email: z.string().nullable() }).nullable(),
+  // Sagen, feedbacken er lavet ud fra i admin. Null for feedback fra appen.
+  source: z.object({ threadId: z.uuid(), threadNumber: z.number().int() }).nullable(),
 });
 export type AdminFeedback = z.infer<typeof AdminFeedbackSchema>;
 
@@ -210,6 +220,8 @@ export const SupportMessageSchema = z.object({
   sentBy: z.string().nullable(),
   createdAt: z.iso.datetime(),
   attachments: z.array(SupportAttachmentSchema),
+  // Feedbacken, en af os har lavet ud fra beskeden. Kun i admin.
+  feedbackId: z.uuid().nullable(),
 });
 export type SupportMessage = z.infer<typeof SupportMessageSchema>;
 

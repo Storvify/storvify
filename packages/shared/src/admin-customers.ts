@@ -33,7 +33,14 @@ export type AdminPerson = z.infer<typeof AdminPersonSchema>;
 // ---------------------------------------------------------------- Kunder
 
 /** Filtrene på kundelisten. */
-export const AdminCustomerKindSchema = z.enum(['paid', 'gave', 'redeemed', 'anonymous']);
+export const AdminCustomerKindSchema = z.enum([
+  'paid',
+  'gave',
+  'redeemed',
+  'contacted',
+  'anonymous',
+  'tester',
+]);
 export type AdminCustomerKind = z.infer<typeof AdminCustomerKindSchema>;
 
 export const AdminCustomerFilterSchema = z.object({
@@ -50,6 +57,8 @@ export const AdminCustomerSchema = z.object({
   email: z.string().nullable(),
   // Smagsprøve uden konto (anonym Supabase-bruger).
   anonymous: z.boolean(),
+  // Har fået et gavekort med grunden "Test". Tæller ikke på overblikket.
+  tester: z.boolean(),
   createdAt: z.iso.datetime(),
   lastSignInAt: z.iso.datetime().nullable(),
   // Bøger, kunden selv har skabt (ikke slettede).
@@ -58,6 +67,9 @@ export const AdminCustomerSchema = z.object({
   purchases: z.number().int(),
   // Samlet beløb pr. valuta, i mindste enhed.
   spent: z.array(MoneySchema),
+  // Henvendelser (sager) fra brugeren, og hvor mange der står som Ny.
+  threads: z.number().int(),
+  newThreads: z.number().int(),
 });
 export type AdminCustomer = z.infer<typeof AdminCustomerSchema>;
 

@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   NotFoundException,
   PayloadTooLargeException,
@@ -26,6 +27,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AdminSupportService } from './admin-support.service';
 import type { BrevoService, SupportMail } from './brevo.service';
 import { CasesService } from './cases.service';
 import { SupportThreadsService } from './support-threads.service';
@@ -421,5 +423,70 @@ describe('misbrug', () => {
   it('en bekræftelse til login-mailen hilser med navnet', async () => {
     await cases.create(ANNA, { ...request, email: 'ANNA@example.com' });
     expect(sent[0]!.body).toContain('Anna');
+  });
+});
+
+describe('feedback fra en besked i en sag', () => {
+  const input = { topics: ['book' as const], message: 'Kapitlerne er for korte' };
+
+  /** Id'et på kundens første besked i sagen. */
+  async function customerMessage(number: number): Promise<string> {
+    const detail = await threads.detail(await threadId(number));
+    return detail.messages.find((m) => m.direction === 'in')!.id;
+  }
+
+  it('en kundebesked bliver til feedback med link til sagen, og beskeden får et mærke', async () => {
+    const created = await cases.create(ANNA, request);
+    const admin = new AdminSupportService(db, threads);
+    const { id } = await admin.createFromMessage(await customerMessage(created.number), STAFF, input);
+
+    const [item] = (await admin.feedback({ offset: 0 })).items;
+    expect(item).toMatchObject({
+      id,
+      message: input.message,
+      topics: ['book'],
+      mayContact: false,
+      user: { id: ANNA },
+      source: { threadNumber: created.number },
+    });
+    expect(item!.readAt).not.toBeNull();
+    const detail = await threads.detail(await threadId(created.number));
+    expect(detail.messages.find((m) => m.direction === 'in')!.feedbackId).toBe(id);
+  });
+
+  it('samme besked kan kun blive til feedback én gang', async () => {
+    const created = await cases.create(ANNA, request);
+    const admin = new AdminSupportService(db, threads);
+    const messageId = await customerMessage(created.number);
+    await admin.createFromMessage(messageId, STAFF, input);
+    await expect(admin.createFromMessage(messageId, STAFF, input)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('vores eget svar kan ikke blive til feedback', async () => {
+    const created = await cases.create(ANNA, request);
+    const reply = await threads.reply(await threadId(created.number), STAFF, { subject: 'Re', body: 'Tak' });
+    const ours = reply.messages.find((m) => m.direction === 'out')!.id;
+    await expect(new AdminSupportService(db, threads).createFromMessage(ours, STAFF, input)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('en mail fra en ukendt afsender kan blive til feedback uden bruger', async () => {
+    const thread = await threads.create(db, { origin: 'mail', customerEmail: 'ukendt@example.com', subject: 'Idé' });
+    const [message] = await db
+      .insert(supportMessages)
+      .values({ threadId: thread.id, direction: 'in', status: 'received', fromEmail: 'ukendt@example.com', subject: 'Idé', body: 'Lav en app' })
+      .returning();
+    const admin = new AdminSupportService(db, threads);
+    await admin.createFromMessage(message!.id, STAFF, input);
+    expect((await admin.feedback({ offset: 0 })).items[0]).toMatchObject({ user: null, source: { threadNumber: thread.number } });
+  });
+
+  it('slettes sagen, slettes feedbacken med', async () => {
+    const created = await cases.create(ANNA, request);
+    const admin = new AdminSupportService(db, threads);
+    await admin.createFromMessage(await customerMessage(created.number), STAFF, input);
+    await db.delete(supportThreads).where(eq(supportThreads.id, await threadId(created.number)));
+    expect(await db.select().from(feedback)).toHaveLength(0);
   });
 });

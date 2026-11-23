@@ -263,7 +263,7 @@
   "story.editTopics": "Ret emner",
   "interview.swap": "Et andet spørgsmål",
   "interview.chooseTitle": "Vælg et spørgsmål",
-  "interview.mainQuestion": "Emnets spørgsmål",
+  "interview.mainQuestionN": "Spørgsmål {n}",
   "interview.chooseCurrent": "Nu",
   "interview.report.open": "Passer ikke?",
   "interview.report.title": "Hvad passer ikke ved spørgsmålet?",

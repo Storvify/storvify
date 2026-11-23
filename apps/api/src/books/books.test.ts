@@ -190,7 +190,7 @@ describe('bogens emner', () => {
     db.update(schema.profiles).set({ birthDate }).where(eq(schema.profiles.id, OWNER_ID));
   const keys = async (bookId: string) =>
     (await service.getStory(OWNER_ID, bookId)).topics.map((t) => t.key);
-  const answer = async (bookId: string, topicKey: string, content = 'Svar') => {
+  const answer = async (bookId: string, topicKey: string, content = 'Svar', questionIndex?: number) => {
     const [session] = await db
       .insert(schema.interviewSessions)
       .values({ bookId })
@@ -198,7 +198,7 @@ describe('bogens emner', () => {
       .returning();
     await db
       .insert(schema.interviewMessages)
-      .values({ sessionId: session!.id, topicKey, content });
+      .values({ sessionId: session!.id, topicKey, content, questionIndex });
   };
   const custom = (topics: string[]) => ({
     step: 'topics' as const,
@@ -316,6 +316,19 @@ describe('bogens emner', () => {
 
     await answer(id, 'love');
     await expect(service.swapQuestion(OWNER_ID, id, 'love')).rejects.toThrow();
+  });
+
+  it('et svar på emnets andet hovedspørgsmål låser ikke formuleringen af det første', async () => {
+    const { id } = await service.create(OWNER_ID, { templateId: 'one-chapter' });
+    await service.saveSetupStep(OWNER_ID, id, custom(['core', 'love', 'today', 'people', 'childhood']));
+    const love = async () => (await service.getStory(OWNER_ID, id)).topics.find((t) => t.key === 'love')!;
+
+    expect((await love()).mainQuestions).toHaveLength(3);
+    await answer(id, 'love', 'Vi mødtes til en fest.', 1);
+    const first = (await love()).mainQuestions[0]!;
+    await service.swapQuestion(OWNER_ID, id, 'love', first.options.at(-1)!.key, 0);
+    expect((await love()).mainQuestions[0]!.text).toBe(first.options.at(-1)!.question);
+    await expect(service.swapQuestion(OWNER_ID, id, 'love', undefined, 1)).rejects.toThrow();
   });
 
   it('fortælleren kan vælge et bestemt spørgsmål på listen', async () => {

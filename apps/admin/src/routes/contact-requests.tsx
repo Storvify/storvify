@@ -16,7 +16,6 @@ import { MessageList, ReplyComposer } from '../components/reply-thread';
 import { ConversationSkeleton, RowsSkeleton } from '../components/skeleton';
 import {
   badgeClass,
-  FilterChips,
   formatDateTime,
   LoadState,
   PageHeader,
@@ -117,24 +116,39 @@ export function ContactRequests() {
         className={`min-h-0 min-w-0 flex-col gap-4 xl:overflow-y-auto xl:pr-1 ${id ? 'hidden' : 'flex'} ${split ? 'xl:flex' : ''}`}
       >
         <PageHeader title={t('contact.title')} />
-        <FilterChips
-          label={t('contact.filterStatus')}
-          value={status}
-          onChange={(value) => setFilter('status', value)}
-          options={[
-            { value: undefined, label: t('contact.status.all') },
-            ...ContactStatusSchema.options.map((value) => ({ value, label: t(`contact.status.${value}`) })),
-          ]}
-        />
+        {/* Ét filter: status eller emne. Et valg i den ene gruppe nulstiller den anden. */}
         <label className="block">
-          <span className="sr-only">{t('contact.filterTopic')}</span>
-          <select className={selectClass} value={topic ?? ''} onChange={(event) => setFilter('topic', event.target.value)}>
-            <option value="">{t('contact.allTopics')}</option>
-            {ContactTopicSchema.options.map((value) => (
-              <option key={value} value={value}>
-                {t(`contact.topic.${value}`)}
-              </option>
-            ))}
+          <span className="sr-only">{t('contact.filter')}</span>
+          <select
+            className={selectClass}
+            value={status ? `status:${status}` : topic ? `topic:${topic}` : ''}
+            onChange={(event) => {
+              const [key, value] = event.target.value.split(':');
+              setParams((current) => {
+                const next = new URLSearchParams(current);
+                next.delete('status');
+                next.delete('topic');
+                next.delete('offset');
+                if (key && value) next.set(key, value);
+                return next;
+              });
+            }}
+          >
+            <option value="">{t('contact.status.all')}</option>
+            <optgroup label={t('contact.filterStatus')}>
+              {ContactStatusSchema.options.map((value) => (
+                <option key={value} value={`status:${value}`}>
+                  {t(`contact.status.${value}`)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={t('contact.filterTopic')}>
+              {ContactTopicSchema.options.map((value) => (
+                <option key={value} value={`topic:${value}`}>
+                  {t(`contact.topic.${value}`)}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
         <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
@@ -319,6 +333,14 @@ function Detail({
           <p className="break-all text-[15px]">
             {item.customerName && <span className="font-bold">{item.customerName} · </span>}
             <span className="sv-muted">{item.customerEmail}</span>
+            {item.userId && (
+              <>
+                {' · '}
+                <Link to={`/users/${item.userId}`} className="font-medium underline underline-offset-2">
+                  {t('contact.openUser')}
+                </Link>
+              </>
+            )}
           </p>
           <p className="sv-muted text-sm">
             {t('contact.received', { date: formatDateTime(item.createdAt, locale) })}
