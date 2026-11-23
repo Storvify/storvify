@@ -69,7 +69,7 @@ export function FilterChips<T extends string | number>({
  * en tydeligere kant i stedet for fuld primary, som i mørk tilstand er næsten
  * hvid og lyser for meget.
  */
-const chipClass =
+export const chipClass =
   'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector border border-base-300 bg-base-200 px-4 text-[15px] transition-colors hover:border-base-content/40 aria-pressed:border-primary/50 aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
 
 /** Lille mærkat til status, emne og type. */

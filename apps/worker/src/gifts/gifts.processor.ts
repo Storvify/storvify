@@ -1,14 +1,20 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
 import { giftCards, type Db } from '@storvify/db';
-import { giftTimeNow, giftToday, QUEUES } from '@storvify/shared';
+import {
+  giftCopyMail,
+  giftMail,
+  giftThanksMail,
+  giftTimeNow,
+  giftToday,
+  QUEUES,
+} from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
-import { giftCopyMail, giftMail, giftThanksMail } from './gift-mail';
 
 const SEND_DUE_GIFTS = 'send-due-gifts';
 // Lægges af api'en, når en gave indløses første gang.

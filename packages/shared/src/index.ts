@@ -35,3 +35,4 @@ export * from './sentry';
 export * from './access';
 export * from './mail';
 export * from './admin-customers';
+export * from './gift-mail';

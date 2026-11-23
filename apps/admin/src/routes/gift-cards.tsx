@@ -3,7 +3,6 @@ import {
   useAdminActions,
   useAdminGiftCard,
   useAdminGiftCards,
-  useChangeGiftCard,
 } from '@storvify/api-client';
 import {
   AdminGiftSourceSchema,
@@ -11,48 +10,42 @@ import {
   formatOrderNumber,
   GiftStatusSchema,
   type AdminGiftCard,
-  type AdminGiftCardDetail,
 } from '@storvify/shared';
-import { useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import {
   ActionLog,
   Facts,
-  Field,
   formatDate,
   formatMoney,
+  GiftActions,
   GiftStatusBadge,
-  IssueGiftPanel,
+  GiftTimeline,
 } from '../components/customer-parts';
-import { ChevronLeftIcon, PlusIcon } from '../components/icons';
 import {
-  alertClass,
   badgeClass,
   FilterChips,
   formatDateTime,
   LoadState,
   PageHeader,
   Pager,
-  selectClass,
 } from '../components/support-parts';
 import { RowsSkeleton } from '../components/skeleton';
+import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
 import { SearchBox } from './customers';
 
-// Alle gavekort, købte og udstedte (#86), nyeste først. Listen til venstre og
-// det valgte til højre fra lg og op, som Henvendelser.
+// Fanen Gavekort under Brugere: alle gavekort, købte og udstedte (#86),
+// nyeste først. Også dem, der endnu ikke hører til en bruger. En tabel fra md
+// og op, rækker på mobil; et gavekort åbnes på sin egen side.
 export function GiftCards() {
   const { t } = useI18n();
-  const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const status = GiftStatusSchema.safeParse(params.get('status')).data;
   const source = AdminGiftSourceSchema.safeParse(params.get('source')).data;
   const offset = Number(params.get('offset')) || 0;
   const list = useAdminGiftCards({ q: q || undefined, status, source, offset });
-  const search = params.toString() ? `?${params}` : '';
-  const [issuing, setIssuing] = useState(false);
 
   const setFilter = (key: string, value: string | number | undefined) =>
     setParams((current) => {
@@ -63,148 +56,208 @@ export function GiftCards() {
       return next;
     });
 
+  const sources = [undefined, ...AdminGiftSourceSchema.options];
+
   return (
     <div className="space-y-6">
-      <div className={id ? 'hidden lg:block' : undefined}>
-        <PageHeader
-          title={t('giftCards.title')}
-          lead={t('giftCards.lead')}
-          action={
-            <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
-              <PlusIcon className="size-4" />
-              {t('issue.title')}
-            </button>
-          }
+      <UsersHeader />
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1 basis-80">
+            <SearchBox
+              value={q}
+              label={t('giftCards.searchLabel')}
+              onSearch={(value) => setFilter('q', value)}
+            />
+          </div>
+          <div
+            role="group"
+            aria-label={t('giftCards.filterSource')}
+            className="inline-flex rounded-full border border-base-300 bg-base-200 p-1"
+          >
+            {sources.map((value) => (
+              <button
+                key={value ?? 'all'}
+                type="button"
+                aria-pressed={source === value}
+                onClick={() => setFilter('source', value)}
+                className="inline-flex h-10 items-center rounded-full px-4 text-[15px] text-base-content/72 transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content"
+              >
+                {t(value ? `giftCards.sourceTab.${value}` : 'giftCards.status.all')}
+              </button>
+            ))}
+          </div>
+        </div>
+        <FilterChips
+          label={t('giftCards.filterStatus')}
+          value={status}
+          onChange={(value) => setFilter('status', value)}
+          options={[
+            { value: undefined, label: t('giftCards.status.all') },
+            ...GiftStatusSchema.options.map((value) => ({
+              value,
+              label: t(`giftCards.status.${value}`),
+            })),
+          ]}
         />
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start">
-        <section className={`min-w-0 space-y-4 ${id ? 'hidden lg:block' : ''}`}>
-          <SearchBox
-            value={q}
-            label={t('giftCards.searchLabel')}
-            onSearch={(value) => setFilter('q', value)}
-          />
-          <FilterChips
-            label={t('giftCards.filterStatus')}
-            value={status}
-            onChange={(value) => setFilter('status', value)}
-            options={[
-              { value: undefined, label: t('giftCards.status.all') },
-              ...GiftStatusSchema.options.map((value) => ({
-                value,
-                label: t(`giftCards.status.${value}`),
-              })),
-            ]}
-          />
-          <label className="block">
-            <span className="sr-only">{t('giftCards.filterSource')}</span>
-            <select
-              className={selectClass}
-              value={source ?? ''}
-              onChange={(event) => setFilter('source', event.target.value)}
-            >
-              <option value="">{t('giftCards.source.all')}</option>
-              {AdminGiftSourceSchema.options.map((value) => (
-                <option key={value} value={value}>
-                  {t(`giftCards.source.${value}`)}
-                </option>
+      <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
+      {list.data &&
+        (list.data.items.length === 0 ? (
+          <Card>
+            <p className="sv-muted py-6 text-center">{t('giftCards.empty')}</p>
+          </Card>
+        ) : (
+          <>
+            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 md:block">
+              <table className="w-full text-[15px] tabular-nums">
+                <thead>
+                  <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
+                    <th scope="col" className="px-6 py-4 font-medium">{t('giftCards.code')}</th>
+                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.toColumn')}</th>
+                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.from')}</th>
+                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.origin')}</th>
+                    <th scope="col" className="px-3 py-4 font-medium">{t('giftCards.statusColumn')}</th>
+                    <th scope="col" className="px-6 py-4 font-medium">{t('giftCards.validUntil')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((gift) => (
+                    <tr
+                      key={gift.id}
+                      className="relative border-t border-base-300 transition-colors hover:bg-base-300/50"
+                    >
+                      <td className="whitespace-nowrap px-6 py-3.5">
+                        {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
+                        <Link
+                          to={`/users/gift-cards/${gift.id}`}
+                          className={`font-mono font-bold tracking-wider after:absolute after:inset-0 ${gift.status === 'cancelled' ? 'line-through' : ''}`}
+                        >
+                          {formatGiftCode(gift.code)}
+                        </Link>
+                      </td>
+                      <td className="max-w-48 truncate px-3 py-3.5">{gift.recipientName}</td>
+                      <td className="max-w-56 truncate px-3 py-3.5">{giver(gift)}</td>
+                      <td className="px-3 py-3.5">
+                        <OriginBadge gift={gift} />
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <StatusBadge gift={gift} />
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-3.5">
+                        <ValidUntil gift={gift} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 md:hidden">
+              {list.data.items.map((gift) => (
+                <li key={gift.id}>
+                  <Link
+                    to={`/users/gift-cards/${gift.id}`}
+                    className="block space-y-1.5 px-4 py-4 hover:bg-base-300/50"
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-[15px] font-bold">
+                        {t('giftCards.to', { name: gift.recipientName })}
+                      </span>
+                      <span className="sv-muted shrink-0 font-mono text-[13px] tracking-wider">
+                        {formatGiftCode(gift.code)}
+                      </span>
+                    </span>
+                    <span className="sv-muted block truncate text-[13px]">
+                      {t('giftCards.fromName', { name: giver(gift) })}
+                    </span>
+                    <span className="flex flex-wrap gap-1.5">
+                      <StatusBadge gift={gift} />
+                      <OriginBadge gift={gift} />
+                    </span>
+                  </Link>
+                </li>
               ))}
-            </select>
-          </label>
-          <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
-          {list.data &&
-            (list.data.items.length === 0 ? (
-              <Card>
-                <p className="sv-muted py-6 text-center">{t('giftCards.empty')}</p>
-              </Card>
-            ) : (
-              <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
-                {list.data.items.map((gift) => (
-                  <ListRow key={gift.id} gift={gift} selected={gift.id === id} search={search} />
-                ))}
-              </ul>
-            ))}
-          {list.data && (
-            <Pager
-              offset={offset}
-              total={list.data.total}
-              onChange={(value) => setFilter('offset', value)}
-            />
-          )}
-        </section>
-
-        <section className={`min-w-0 ${id ? '' : 'hidden lg:block'}`}>
-          {id ? (
-            <Detail key={id} id={id} search={search} />
-          ) : (
-            <Card>
-              <p className="sv-muted py-10 text-center">{t('giftCards.select')}</p>
-            </Card>
-          )}
-        </section>
-      </div>
-      {issuing && (
-        <IssueGiftPanel
-          prefill={{ customerId: null, name: '', email: '', locale: 'da' }}
-          onClose={() => setIssuing(false)}
+            </ul>
+          </>
+        ))}
+      {list.data && (
+        <Pager
+          offset={offset}
+          total={list.data.total}
+          onChange={(value) => setFilter('offset', value)}
         />
       )}
     </div>
   );
 }
 
-function ListRow({
-  gift,
-  selected,
-  search,
-}: {
-  gift: AdminGiftCard;
-  selected: boolean;
-  search: string;
-}) {
-  const { t, locale } = useI18n();
-  return (
-    <li>
-      <Link
-        to={`/gift-cards/${gift.id}${search}`}
-        aria-current={selected ? 'page' : undefined}
-        className="block space-y-1 px-4 py-4 hover:bg-base-300/50 aria-[current=page]:bg-base-300 aria-[current=page]:shadow-[inset_4px_0_0_var(--color-secondary)] sm:px-5"
-      >
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="truncate text-[15px] font-medium">
-            {t('giftCards.to', { name: gift.recipientName })}
-          </span>
-          <span className="sv-muted shrink-0 text-[13px]">{formatDate(gift.paidAt, locale)}</span>
-        </span>
-        <span className="sv-muted block font-mono text-[13px] tracking-wider">
-          {formatGiftCode(gift.code)}
-        </span>
-        <span className="flex flex-wrap gap-1.5">
-          <GiftStatusBadge status={gift.status} />
-          <span className={`${badgeClass} bg-base-100`}>
-            {t(`giftCards.source.${gift.source}`)}
-          </span>
-        </span>
-      </Link>
-    </li>
+/** Hvem gavekortet er fra: køberen, hvis der er en konto, ellers navnet på kortet. */
+function giver(gift: AdminGiftCard): string {
+  return gift.purchaser ? (gift.purchaser.name ?? gift.purchaser.email ?? gift.fromName) : gift.fromName;
+}
+
+/** "Udstedt · Kompensation" med kant, "Købt · SV-1060" med fyld. */
+function OriginBadge({ gift }: { gift: AdminGiftCard }) {
+  const { t } = useI18n();
+  return gift.source === 'issued' ? (
+    <span className={`${badgeClass} border border-base-content/60 font-medium`}>
+      {[t('giftCards.source.issued'), gift.issueReason && t(`issue.reason.${gift.issueReason}`)]
+        .filter(Boolean)
+        .join(' · ')}
+    </span>
+  ) : (
+    <span className={`${badgeClass} bg-base-300`}>
+      {t('giftCards.source.purchased')} · {formatOrderNumber(gift.number)}
+    </span>
   );
 }
 
-function Detail({ id, search }: { id: string; search: string }) {
+/** Status; et planlagt gavekort viser også datoen, det sendes. */
+function StatusBadge({ gift }: { gift: AdminGiftCard }) {
   const { t, locale } = useI18n();
+  if (gift.status !== 'scheduled') return <GiftStatusBadge status={gift.status} />;
+  return (
+    <span className={`${badgeClass} bg-base-300`}>
+      {t('giftCards.scheduledFor', { date: formatDate(gift.deliverOn, locale) })}
+    </span>
+  );
+}
+
+/** Udløbsdatoen, så længe gavekortet kan indløses. */
+function ValidUntil({ gift }: { gift: AdminGiftCard }) {
+  const { locale } = useI18n();
+  return gift.status === 'scheduled' || gift.status === 'sent' ? (
+    <>{formatDate(gift.expiresOn, locale)}</>
+  ) : (
+    <span className="sv-muted">–</span>
+  );
+}
+
+// Et gavekort på sin egen side: forløbet, detaljerne og handlingerne til
+// venstre, historikken til højre fra xl.
+export function GiftCardDetail() {
+  const { t, locale } = useI18n();
+  const { id = '' } = useParams();
   const query = useAdminGiftCard(id);
   const gift = query.data;
 
-  const back = (
-    <Link to={`/gift-cards${search}`} className="btn btn-ghost -ml-3 lg:hidden">
-      <ChevronLeftIcon className="size-4" />
-      {t('giftCards.back')}
-    </Link>
+  const crumbs = (
+    <nav aria-label={t('customers.breadcrumb')} className="flex items-center gap-2 text-[15px]">
+      <Link to="/users/gift-cards" className="link link-hover sv-muted">
+        {t('users.tab.giftCards')}
+      </Link>
+      {gift && (
+        <>
+          <span aria-hidden className="sv-muted">/</span>
+          <span className="font-mono tracking-wider">{formatGiftCode(gift.code)}</span>
+        </>
+      )}
+    </nav>
   );
   if (query.error instanceof ApiError && query.error.status === 404) {
     return (
       <div className="space-y-3">
-        {back}
+        {crumbs}
         <Card>
           <p>{t('giftCards.notFound')}</p>
         </Card>
@@ -214,7 +267,7 @@ function Detail({ id, search }: { id: string; search: string }) {
   if (!gift) {
     return (
       <div className="space-y-3">
-        {back}
+        {crumbs}
         <LoadState pending={query.isPending} error={query.error} skeleton={<RowsSkeleton />} />
       </div>
     );
@@ -222,7 +275,7 @@ function Detail({ id, search }: { id: string; search: string }) {
 
   const person = (p: AdminGiftCard['purchaser']) =>
     p ? (
-      <Link to={`/customers/${p.id}`} className="link">
+      <Link to={`/users/${p.id}`} className="link">
         {p.name ?? p.email}
       </Link>
     ) : null;
@@ -230,169 +283,68 @@ function Detail({ id, search }: { id: string; search: string }) {
   const open = gift.status === 'scheduled' || gift.status === 'sent';
 
   return (
-    <div className="space-y-3">
-      {back}
-      <article className="space-y-6 rounded-box border border-base-300 bg-base-200 p-5 sm:p-8">
-        <header className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <GiftStatusBadge status={gift.status} />
-            <span className={`${badgeClass} bg-base-100`}>
-              {t(`giftCards.source.${gift.source}`)}
+    <div className="space-y-6">
+      {crumbs}
+      <header className="space-y-3">
+        <h1 className="sv-display text-3xl sm:text-[34px]">
+          {t('giftCards.to', { name: gift.recipientName })}
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge gift={gift} />
+          <OriginBadge gift={gift} />
+          {open && (
+            <span className={`${badgeClass} bg-base-300`}>
+              {t('giftCards.validUntilDate', { date: formatDate(gift.expiresOn, locale) })}
             </span>
-          </div>
-          <h2 className="text-2xl font-bold leading-tight">
-            {t('giftCards.to', { name: gift.recipientName })}
-          </h2>
-          <p className="font-mono text-[15px] tracking-wider">{formatGiftCode(gift.code)}</p>
-        </header>
-        <Facts
-          rows={[
-            [t('giftCards.number'), formatOrderNumber(gift.number)],
-            [
-              gift.source === 'issued' ? t('giftCards.issuedFor') : t('giftCards.purchaser'),
-              gift.source === 'issued'
-                ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
-                : person(gift.purchaser),
-            ],
-            [
-              t('giftCards.amount'),
-              gift.amount !== null && gift.currency
-                ? formatMoney(gift.amount, gift.currency, locale)
-                : t('giftCards.free'),
-            ],
-            [t('giftCards.from'), gift.fromName],
-            [t('giftCards.message'), gift.message],
-            [
-              t('giftCards.delivery'),
-              gift.delivery === 'email' ? gift.recipientEmail : t('issue.delivery.print'),
-            ],
-            [t('giftCards.extraPages'), String(gift.extraPages)],
-            [t('customers.locale'), t(`support.locale.${gift.locale}`)],
-            [t('giftCards.paidAt'), moment(gift.paidAt)],
-            [t('giftCards.sentAt'), moment(gift.sentAt)],
-            [t('giftCards.openedAt'), moment(gift.openedAt)],
-            [
-              t('giftCards.redeemedAt'),
-              gift.redeemedAt && (
-                <>
-                  {moment(gift.redeemedAt)} · {person(gift.redeemedBy)}
-                </>
-              ),
-            ],
-            [t('giftCards.cancelledAt'), moment(gift.cancelledAt)],
-            [t('giftCards.expiresOn'), formatDate(gift.expiresOn, locale)],
-          ]}
-        />
-        {open && <GiftActions gift={gift} />}
-        <div className="space-y-3 border-t border-base-300 pt-6">
-          <h3 className="font-bold">{t('customers.history')}</h3>
-          <ActionLog actions={gift.actions} showCustomer />
+          )}
         </div>
-      </article>
-    </div>
-  );
-}
-
-// Gensend og annullér. Begge kræver en note, og annullér bekræftes en gang til.
-function GiftActions({ gift }: { gift: AdminGiftCardDetail }) {
-  const { t } = useI18n();
-  const { resend, cancel } = useChangeGiftCard();
-  const [mode, setMode] = useState<'resend' | 'cancel' | null>(null);
-  const [email, setEmail] = useState(gift.recipientEmail ?? '');
-  const [note, setNote] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
-  const pending = resend.isPending || cancel.isPending;
-  const failed = resend.isError || cancel.isError;
-
-  function choose(next: 'resend' | 'cancel') {
-    setMode(mode === next ? null : next);
-    setNote('');
-    setConfirmed(false);
-    resend.reset();
-    cancel.reset();
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const done = { onSuccess: () => setMode(null) };
-    if (mode === 'resend')
-      resend.mutate(
-        { id: gift.id, input: { recipientEmail: email.trim(), note: note.trim() } },
-        done,
-      );
-    if (mode === 'cancel') cancel.mutate({ id: gift.id, input: { note: note.trim() } }, done);
-  }
-
-  return (
-    <div className="space-y-4 border-t border-base-300 pt-6">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          aria-pressed={mode === 'resend'}
-          onClick={() => choose('resend')}
-          className="btn btn-outline flex-1 sm:flex-none"
-        >
-          {t('giftCards.resend')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'cancel'}
-          onClick={() => choose('cancel')}
-          className="btn flex-1 border-base-300 bg-transparent sm:flex-none"
-        >
-          {t('giftCards.cancel')}
-        </button>
+      </header>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
+        <article className="min-w-0 space-y-6 rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+          <GiftTimeline gift={gift} />
+          <Facts
+            rows={[
+              [
+                gift.source === 'issued' ? t('giftCards.issuedFor') : t('giftCards.purchaser'),
+                gift.source === 'issued'
+                  ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
+                  : person(gift.purchaser),
+              ],
+              [
+                t('giftCards.amount'),
+                gift.amount !== null && gift.currency
+                  ? formatMoney(gift.amount, gift.currency, locale)
+                  : t('giftCards.free'),
+              ],
+              [t('giftCards.from'), gift.fromName],
+              [t('giftCards.message'), gift.message],
+              [
+                t('giftCards.delivery'),
+                gift.delivery === 'email' ? gift.recipientEmail : t('issue.delivery.print'),
+              ],
+              [t('giftCards.extraPages'), String(gift.extraPages)],
+              [t('customers.locale'), t(`support.locale.${gift.locale}`)],
+              [t('giftCards.paidAt'), moment(gift.paidAt)],
+              [t('giftCards.sentAt'), moment(gift.sentAt)],
+              [t('giftCards.openedAt'), moment(gift.openedAt)],
+              [
+                t('giftCards.redeemedAt'),
+                gift.redeemedAt && (
+                  <>
+                    {moment(gift.redeemedAt)} · {person(gift.redeemedBy)}
+                  </>
+                ),
+              ],
+              [t('giftCards.cancelledAt'), moment(gift.cancelledAt)],
+              [t('giftCards.expiresOn'), formatDate(gift.expiresOn, locale)],
+            ]}
+          />
+          {open && <GiftActions gift={gift} />}
+        </article>
+        <Card title={t('customers.history')}>
+          <ActionLog actions={gift.actions} showCustomer />
+        </Card>
       </div>
-      {mode && (
-        <form
-          onSubmit={submit}
-          className="space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5"
-        >
-          <p className="text-[15px]">
-            {t(mode === 'resend' ? 'giftCards.resendLead' : 'giftCards.cancelLead')}
-          </p>
-          {mode === 'resend' && (
-            <Field label={t('issue.recipientEmail')}>
-              <input
-                className="input w-full"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </Field>
-          )}
-          <Field label={t('issue.noteRequired')}>
-            <textarea
-              className="textarea w-full"
-              rows={2}
-              required
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </Field>
-          {mode === 'cancel' && (
-            <label className="flex items-start gap-3 text-[15px]">
-              <input
-                type="checkbox"
-                className="checkbox mt-0.5"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              {t('giftCards.cancelConfirm')}
-            </label>
-          )}
-          {failed && <p className={alertClass}>{t('giftCards.changeError')}</p>}
-          <button
-            type="submit"
-            disabled={pending || (mode === 'cancel' && !confirmed)}
-            className={`btn ${mode === 'cancel' ? 'btn-secondary' : 'btn-primary'}`}
-          >
-            {t(mode === 'resend' ? 'giftCards.resendSubmit' : 'giftCards.cancelSubmit')}
-          </button>
-        </form>
-      )}
     </div>
   );
 }

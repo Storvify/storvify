@@ -828,6 +828,7 @@ function InterviewScreen({
           // Ledetrådene hører til hovedspørgsmålet, som på siden.
           prompts={followUp ? [] : topic.prompts}
           answers={told}
+          open={followUps}
           editable={editable}
           write={showTold === 'write'}
           // "Fortæl mere" ved et tidligere spørgsmål gør det til det, man
@@ -1004,7 +1005,9 @@ function ToldButton({
 
 // Det, man har fortalt under emnet, i et ark fra bunden: øverst emnet, så
 // tråden med de tidligere spørgsmål og deres svar, og nederst det spørgsmål,
-// man er på, med sine ledetråde og feltet til svaret lige under. Spørgsmålet
+// man er på, med sine ledetråde og feltet til svaret lige under. Åbnet fra
+// "Fortalt" er der intet felt; nederst står i stedet de spørgsmål, der ikke er
+// fortalt om endnu. Spørgsmålet
 // står ved feltet og ikke i toppen, så det ikke blandes med tidligere
 // spørgsmål i tråden. "Gem svar og
 // fortsæt" gemmer teksten og går videre, som efter et lydsvar. Rettelser sker ét sted, i
@@ -1018,6 +1021,7 @@ function ToldSheet({
   question,
   prompts,
   answers,
+  open: unanswered,
   editable,
   write,
   onPick,
@@ -1033,9 +1037,13 @@ function ToldSheet({
   question: string;
   prompts: string[];
   answers: Answer[];
+  // Emnets spørgsmål, der ikke er fortalt om endnu. Står nederst, når arket
+  // er åbnet fra "Fortalt".
+  open: TopicFollowUp[];
   // Svarene kan slettes. Kopier kan man altid.
   editable: boolean;
-  // Åbnet for at skrive: markøren står i tekstfeltet med det samme.
+  // Åbnet for at skrive: markøren står i tekstfeltet med det samme. Åbnet fra
+  // "Fortalt" er der intet felt, for at skrive sker fra "Skriv".
   write: boolean;
   // Vælger et tidligere spørgsmål som det, man svarer på. null er emnets eget.
   onPick: (followUp: TopicFollowUp | null) => void;
@@ -1182,7 +1190,10 @@ function ToldSheet({
                           type="button"
                           onClick={() => {
                             onPick(group.pick ?? null);
-                            field.current?.focus();
+                            // Uden felt går man tilbage til interviewet med
+                            // spørgsmålet som overskrift.
+                            if (write) field.current?.focus();
+                            else ref.current?.close();
                           }}
                           className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded px-1 text-[15px] font-medium whitespace-nowrap sv-muted hover:text-base-content"
                         >
@@ -1263,69 +1274,95 @@ function ToldSheet({
                 </div>
               ))}
             </div>
+            {/* Det, der ikke er fortalt om endnu. Et tryk gør spørgsmålet til
+                overskriften i interviewet og lukker arket. */}
+            {!write && unanswered.length > 0 && (
+              <div className="flex flex-col gap-2 border-t border-base-300 pt-5">
+                <h3 className="sv-eyebrow">{t('interview.toldOpen')}</h3>
+                <ul className="flex flex-col gap-2">
+                  {unanswered.map((question) => (
+                    <li key={question.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPick(question);
+                          ref.current?.close();
+                        }}
+                        className="flex w-full items-center gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20"
+                      >
+                        <span className="min-w-0 flex-1 font-bold leading-snug">{question.text}</span>
+                        <MicIcon className="size-4 shrink-0 sv-muted" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            saveAndNext();
-          }}
-          className="flex flex-col gap-2 border-t border-base-300 bg-base-200 px-6 py-4 lg:px-8"
-        >
-          {/* Det spørgsmål, feltet svarer på, med samme mærke som i tråden, så
-              det læses som trådens næste trin. Ledetrådene står småt under
-              det; på en kort telefon udgår de, så feltet har plads over
-              tastaturet. */}
-          <ThreadRow kind="question">
-            <p id="told-question" className="pt-1 text-[17px] font-bold leading-snug">
-              {question}
-            </p>
-            {prompts.length > 0 && (
-              <ul
-                aria-label={t('interview.promptsTitle')}
-                className="mt-1.5 flex list-disc flex-col gap-0.5 pl-5 text-[15px] leading-snug sv-muted marker:text-primary max-sm:[@media(max-height:700px)]:hidden"
-              >
-                {prompts.map((prompt) => (
-                  <li key={prompt}>{prompt}</li>
-                ))}
-              </ul>
-            )}
-          </ThreadRow>
-          {saveText.isError && (
-            <div role="alert" className="alert alert-error alert-soft text-[15px]">
-              {t('interview.saveError')}
-            </div>
-          )}
-          {/* Feltet går i fuld bredde og vokser med teksten op til en
-              grænse, hvorefter det ruller. På mobil 3 til 5 linjer og på en
-              kort telefon (fx iPhone SE) 2 til 4, så spørgsmålet stadig kan
-              ses, når tastaturet er oppe. Fra sm 4 til 10 linjer. Rammen og luften sidder
-              på label'en udenom, så scrollbaren holder sig fra de runde
-              hjørner, og et tryk i luften sætter markøren i feltet. */}
-          <label className="textarea block h-auto min-h-0 w-full rounded-xl bg-base-100 px-4 py-3">
-            <span className="sr-only">{t('interview.answerLabel')}</span>
-            <textarea
-              ref={field}
-              id="told-add"
-              aria-describedby="told-question"
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                saveTextDraft(draftKey, event.target.value);
-              }}
-              placeholder={t('interview.answerPlaceholder')}
-              className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={(!text.trim() && answers.length === 0) || saveText.isPending}
-            className="btn btn-primary mt-1 rounded-full px-8 text-base font-medium sm:self-end"
+        {write && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveAndNext();
+            }}
+            className="flex flex-col gap-2 border-t border-base-300 bg-base-200 px-6 py-4 lg:px-8"
           >
-            {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
-            {t('interview.save')}
-          </button>
-        </form>
+            {/* Det spørgsmål, feltet svarer på, med samme mærke som i tråden, så
+                det læses som trådens næste trin. Ledetrådene står småt under
+                det; på en kort telefon udgår de, så feltet har plads over
+                tastaturet. */}
+            <ThreadRow kind="question">
+              <p id="told-question" className="pt-1 text-[17px] font-bold leading-snug">
+                {question}
+              </p>
+              {prompts.length > 0 && (
+                <ul
+                  aria-label={t('interview.promptsTitle')}
+                  className="mt-1.5 flex list-disc flex-col gap-0.5 pl-5 text-[15px] leading-snug sv-muted marker:text-primary max-sm:[@media(max-height:700px)]:hidden"
+                >
+                  {prompts.map((prompt) => (
+                    <li key={prompt}>{prompt}</li>
+                  ))}
+                </ul>
+              )}
+            </ThreadRow>
+            {saveText.isError && (
+              <div role="alert" className="alert alert-error alert-soft text-[15px]">
+                {t('interview.saveError')}
+              </div>
+            )}
+            {/* Feltet går i fuld bredde og vokser med teksten op til en
+                grænse, hvorefter det ruller. På mobil 3 til 5 linjer og på en
+                kort telefon (fx iPhone SE) 2 til 4, så spørgsmålet stadig kan
+                ses, når tastaturet er oppe. Fra sm 4 til 10 linjer. Rammen og luften sidder
+                på label'en udenom, så scrollbaren holder sig fra de runde
+                hjørner, og et tryk i luften sætter markøren i feltet. */}
+            <label className="textarea block h-auto min-h-0 w-full rounded-xl bg-base-100 px-4 py-3">
+              <span className="sr-only">{t('interview.answerLabel')}</span>
+              <textarea
+                ref={field}
+                id="told-add"
+                aria-describedby="told-question"
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  saveTextDraft(draftKey, event.target.value);
+                }}
+                placeholder={t('interview.answerPlaceholder')}
+                className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={(!text.trim() && answers.length === 0) || saveText.isPending}
+              className="btn btn-primary mt-1 rounded-full px-8 text-base font-medium sm:self-end"
+            >
+              {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
+              {t('interview.save')}
+            </button>
+          </form>
+        )}
       </motion.div>
       <form method="dialog" className="modal-backdrop">
         <button type="submit">{t('interview.toldClose')}</button>

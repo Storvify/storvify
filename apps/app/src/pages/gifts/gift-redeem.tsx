@@ -22,7 +22,8 @@ interface ShownGift {
 // docs/DOMAIN.md, "Gavekort"). QR-koden, mailen og /gifts/redeem lander her.
 // Uden login vises gaven fra det offentlige opslag, og koden gemmes, så en ny
 // bruger kommer tilbage hertil efter konto og profil (RequireProfile). Med
-// login indløses den direkte, og modtagerens næste nye bog er betalt.
+// login indløses den direkte, modtagerens næste nye bog er betalt, og man
+// sendes videre til opsætningen af bogen.
 export function GiftRedeem() {
   const { t } = useI18n();
   const session = useSession();
@@ -39,15 +40,18 @@ export function Page({ signedIn, children }: { signedIn: boolean; children: Reac
   const { t } = useI18n();
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex h-16 items-center justify-between border-b border-base-300 px-4 sm:px-8">
-        <Link to="/" aria-label={t('giftRedeem.home')}>
-          <img src={LOGO} alt="Storvify" className="h-6 md:h-7" />
-        </Link>
-        {!signedIn && (
-          <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">
-            {t('giftRedeem.signIn')}
+      {/* Stregen går helt ud, men logoet står på linje med indholdet. */}
+      <header className="border-b border-base-300">
+        <div className="mx-auto flex h-16 w-full max-w-[600px] items-center justify-between px-4 sm:px-8">
+          <Link to="/" aria-label={t('giftRedeem.home')}>
+            <img src={LOGO} alt="Storvify" className="h-6 md:h-7" />
           </Link>
-        )}
+          {!signedIn && (
+            <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">
+              {t('giftRedeem.signIn')}
+            </Link>
+          )}
+        </div>
       </header>
       <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col gap-7 px-4 pt-7 pb-10 sm:px-8 sm:pt-12">
         {children}
@@ -186,6 +190,7 @@ function SignedOut({ code }: { code: string }) {
 
 function SignedIn({ code }: { code: string }) {
   const { locale, t } = useI18n();
+  const navigate = useNavigate();
   const preview = useGiftPreview(code);
   const redeem = useRedeemGift(code);
   // Siden er set, så RequireProfile skal ikke sende brugeren hertil igen.
@@ -215,8 +220,14 @@ function SignedIn({ code }: { code: string }) {
             {redeem.isError && <FormError>{t('giftRedeem.redeemError')}</FormError>}
             <button
               type="button"
-              disabled={redeem.isPending}
-              onClick={() => redeem.mutate()}
+              // Ikke disabled: daisyUI gør en disabled knap grå. Den bliver plum
+              // med en spinner, og et ekstra tryk gør ingenting.
+              aria-busy={redeem.isPending}
+              // Knappen lover "begynd", så man lander direkte i opsætningen af bogen.
+              onClick={() => {
+                if (redeem.isPending) return;
+                redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') });
+              }}
               className="btn btn-primary h-14 rounded-full text-17 font-bold"
             >
               {redeem.isPending && <span className="loading loading-spinner loading-sm" />}
@@ -229,7 +240,7 @@ function SignedIn({ code }: { code: string }) {
   );
 }
 
-/** "Gaven er din": efter indløsningen, og når modtageren åbner linket igen. */
+/** "Gaven er din": når modtageren åbner linket igen efter indløsningen. */
 function Yours({ code, gift }: { code: string; gift: ShownGift }) {
   const { t } = useI18n();
   return (

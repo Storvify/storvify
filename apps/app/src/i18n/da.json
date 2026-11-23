@@ -301,6 +301,7 @@
   "interview.toldAdd": "Tilføj",
   "interview.toldEdit": "Ret i Dine svar",
   "interview.toldClose": "Luk",
+  "interview.toldOpen": "Ikke fortalt endnu",
   "flow.error": "Vi kunne ikke gemme lige nu. Prøv igen om lidt.",
   "progress.label": "Hvor langt bogen er",
   "progress.percent": "{percent} %",

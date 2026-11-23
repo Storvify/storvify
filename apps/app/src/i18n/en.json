@@ -301,6 +301,7 @@
   "interview.toldAdd": "Add",
   "interview.toldEdit": "Edit in Your answers",
   "interview.toldClose": "Close",
+  "interview.toldOpen": "Not told yet",
   "flow.error": "We couldn't save right now. Try again in a moment.",
   "progress.label": "How far the book is",
   "progress.percent": "{percent}%",

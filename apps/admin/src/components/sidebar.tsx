@@ -8,7 +8,6 @@ import {
   CustomersIcon,
   FeedbackIcon,
   FlagIcon,
-  GiftIcon,
   HistoryIcon,
   InboxIcon,
   OverviewIcon,
@@ -25,7 +24,6 @@ type NavItem = {
     | 'nav.feedback'
     | 'nav.contact'
     | 'nav.customers'
-    | 'nav.giftCards'
     | 'nav.log';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
@@ -41,8 +39,8 @@ const navItems: NavItem[] = [
   { to: '/follow-ups', label: 'nav.followUps', icon: FlagIcon },
   { to: '/contact-requests', label: 'nav.contact', icon: InboxIcon, unread: 'contact' },
   { to: '/feedback', label: 'nav.feedback', icon: FeedbackIcon, unread: 'feedback' },
-  { to: '/customers', label: 'nav.customers', icon: CustomersIcon },
-  { to: '/gift-cards', label: 'nav.giftCards', icon: GiftIcon },
+  // Gavekort er en fane under Brugere (/users/gift-cards).
+  { to: '/users', label: 'nav.customers', icon: CustomersIcon },
   { to: '/log', label: 'nav.log', icon: HistoryIcon },
 ];
 

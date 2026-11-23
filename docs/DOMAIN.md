@@ -364,7 +364,9 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   hertil; `storvify.dk/g/{code}` viderestiller). Koden kan også skrives på
   `/gifts/redeem` (`storvify.com/indlos` og `/redeem` viderestiller).
   Siden viser gaven uden login (navne og hilsen); indløsningen kræver login,
-  og en ny bruger kommer tilbage til gaven efter konto og profil. Højst 10
+  og en ny bruger kommer tilbage til gaven efter konto og profil. Efter
+  indløsningen sendes modtageren direkte til `/books/create`; åbnes linket
+  igen, vises "Nu begynder din historie" med kortet som indløst. Højst 10
   forkerte koder i timen pr. bruger, og pr. IP uden login.
 - **Åbnet:** `gift_cards.opened_at` sættes første gang siden for koden
   (`/gift/{code}`) åbnes, af en uden login eller en anden end køberen. Målt

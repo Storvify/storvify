@@ -1,6 +1,7 @@
 import { ApiError, useAdminCustomer, useAdminCustomers } from '@storvify/api-client';
 import {
   AdminCustomerKindSchema,
+  formatGiftCode,
   formatOrderNumber,
   type AdminCustomer,
   type AdminCustomerDetail,
@@ -10,22 +11,24 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import {
   ActionLog,
-  Facts,
   formatDate,
   formatMoney,
+  GiftActions,
   GiftStatusBadge,
+  GiftTimeline,
   IssueGiftPanel,
 } from '../components/customer-parts';
-import { ChevronLeftIcon, PlusIcon, SearchIcon } from '../components/icons';
+import { GiftIcon, LockIcon, SearchIcon } from '../components/icons';
 import {
+  alertClass,
   badgeClass,
   FilterChips,
   formatDateTime,
   LoadState,
-  PageHeader,
   Pager,
 } from '../components/support-parts';
 import { RowsSkeleton } from '../components/skeleton';
+import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
 
 function spentText(customer: AdminCustomer, locale: string): string {
@@ -67,8 +70,9 @@ export function SearchBox({
   );
 }
 
-// Kunder (#86): alle med en profil, nyeste først. Søgning og filter står i
-// adressen, så de overlever genindlæsning og tilbage-knappen.
+// Brugere (#86): alle med en profil, nyeste først. Søgning og filter står i
+// adressen, så de overlever genindlæsning og tilbage-knappen. En tabel fra md
+// og op, rækker på mobil.
 export function Customers() {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -88,7 +92,7 @@ export function Customers() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('customers.title')} lead={t('customers.lead')} />
+      <UsersHeader />
       <div className="space-y-4">
         <SearchBox
           value={q}
@@ -115,49 +119,94 @@ export function Customers() {
             <p className="sv-muted py-6 text-center">{t('customers.empty')}</p>
           </Card>
         ) : (
-          <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
-            {list.data.items.map((customer) => (
-              <li key={customer.id}>
-                <Link
-                  to={`/customers/${customer.id}`}
-                  className="grid gap-1 px-4 py-4 hover:bg-base-300/50 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-6"
-                >
-                  <span className="min-w-0 space-y-0.5">
-                    <span className="flex flex-wrap items-center gap-2">
+          <>
+            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 md:block">
+              <table className="w-full text-[15px] tabular-nums">
+                <thead>
+                  <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
+                    <th scope="col" className="px-6 py-4 font-medium">{t('customers.user')}</th>
+                    <th scope="col" className="px-3 py-4 font-medium">{t('customers.createdAt')}</th>
+                    <th scope="col" className="px-3 py-4 font-medium">{t('customers.lastSignInAt')}</th>
+                    <th scope="col" className="px-3 py-4 text-right font-medium">{t('customers.booksTitle')}</th>
+                    <th scope="col" className="px-3 py-4 text-right font-medium">{t('customers.purchasesTitle')}</th>
+                    <th scope="col" className="px-6 py-4 text-right font-medium">{t('customers.total')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((customer) => (
+                    <tr
+                      key={customer.id}
+                      className="relative border-t border-base-300 transition-colors hover:bg-base-300/50"
+                    >
+                      <td className="max-w-80 px-6 py-3.5">
+                        {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
+                        <Link
+                          to={`/users/${customer.id}`}
+                          className="block truncate font-bold after:absolute after:inset-0"
+                        >
+                          {customer.name ?? t('customers.noName')}
+                        </Link>
+                        <span className="sv-muted flex min-w-0 items-center gap-2 text-sm">
+                          <span className="truncate">{customer.email ?? '–'}</span>
+                          {customer.anonymous && (
+                            <span className={`${badgeClass} bg-base-300`}>
+                              {t('customers.kind.anonymous')}
+                            </span>
+                          )}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5">
+                        {formatDate(customer.createdAt, locale)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5">
+                        {customer.lastSignInAt ? (
+                          formatDate(customer.lastSignInAt, locale)
+                        ) : (
+                          <span className="sv-muted">{t('customers.never')}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3.5 text-right">{customer.books}</td>
+                      <td className="px-3 py-3.5 text-right">{customer.purchases}</td>
+                      <td
+                        className={`whitespace-nowrap px-6 py-3.5 text-right ${customer.spent.length ? 'font-bold' : 'sv-muted'}`}
+                      >
+                        {spentText(customer, locale)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 md:hidden">
+              {list.data.items.map((customer) => (
+                <li key={customer.id}>
+                  <Link
+                    to={`/users/${customer.id}`}
+                    className="block space-y-1 px-4 py-4 hover:bg-base-300/50"
+                  >
+                    <span className="flex items-center justify-between gap-3">
                       <span className="truncate text-[15px] font-bold">
                         {customer.name ?? t('customers.noName')}
                       </span>
-                      {customer.anonymous && (
-                        <span className={`${badgeClass} bg-base-300`}>
-                          {t('customers.kind.anonymous')}
-                        </span>
-                      )}
+                      <span className="shrink-0 text-[15px] font-medium tabular-nums">
+                        {spentText(customer, locale)}
+                      </span>
                     </span>
                     <span className="sv-muted block truncate text-[15px]">
-                      {customer.email ?? '–'}
+                      {customer.email ?? t('customers.kind.anonymous')}
                     </span>
-                  </span>
-                  <span className="sv-muted flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] tabular-nums xl:justify-end">
-                    <span>
-                      {t('customers.created', { date: formatDate(customer.createdAt, locale) })}
+                    <span className="sv-muted flex flex-wrap gap-x-4 text-[13px] tabular-nums">
+                      <span>
+                        {t('customers.created', { date: formatDate(customer.createdAt, locale) })}
+                      </span>
+                      <span>{t('customers.books', { count: customer.books })}</span>
+                      <span>{t('customers.purchases', { count: customer.purchases })}</span>
                     </span>
-                    <span>
-                      {t('customers.lastSignIn', {
-                        date: customer.lastSignInAt
-                          ? formatDate(customer.lastSignInAt, locale)
-                          : '–',
-                      })}
-                    </span>
-                    <span>{t('customers.books', { count: customer.books })}</span>
-                    <span>{t('customers.purchases', { count: customer.purchases })}</span>
-                    <span className="font-medium text-base-content">
-                      {spentText(customer, locale)}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         ))}
       {list.data && (
         <Pager
@@ -190,65 +239,112 @@ function Section({
   );
 }
 
-// Kundens side: profil, samtykker, bøger, køb, gaver, sager og historik.
-// Aldrig interviewsvar, transskription eller bogtekst.
+// Brugerens side: bøger, køb og gaver til venstre, samtykker, sager og
+// historik til højre fra xl. Aldrig interviewsvar, transskription eller bogtekst.
 export function CustomerDetail() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { id = '' } = useParams();
   const query = useAdminCustomer(id);
   const [issuing, setIssuing] = useState(false);
+  const data = query.data;
 
-  const back = (
-    <Link to="/customers" className="btn btn-ghost -ml-3">
-      <ChevronLeftIcon className="size-4" />
-      {t('customers.back')}
-    </Link>
+  const crumbs = (
+    <nav aria-label={t('customers.breadcrumb')} className="flex items-center gap-2 text-[15px]">
+      <Link to="/users" className="link link-hover sv-muted">
+        {t('customers.title')}
+      </Link>
+      {data && (
+        <>
+          <span aria-hidden className="sv-muted">/</span>
+          <span className="truncate">{data.customer.name ?? t('customers.noName')}</span>
+        </>
+      )}
+    </nav>
   );
   if (query.error instanceof ApiError && query.error.status === 404) {
     return (
       <div className="space-y-3">
-        {back}
+        {crumbs}
         <Card>
           <p>{t('customers.notFound')}</p>
         </Card>
       </div>
     );
   }
-  const data = query.data;
   if (!data) {
     return (
       <div className="space-y-3">
-        {back}
+        {crumbs}
         <LoadState pending={query.isPending} error={query.error} skeleton={<RowsSkeleton />} />
       </div>
     );
   }
   const { customer } = data;
+  const chip = `${badgeClass} h-8 bg-base-300 px-3`;
+  const providers = customer.providers
+    .map((provider) =>
+      provider === 'email' ? t('customers.email') : provider[0]!.toUpperCase() + provider.slice(1),
+    )
+    .join(', ');
 
   return (
     <div className="space-y-6">
-      {back}
-      <PageHeader
-        title={customer.name ?? t('customers.noName')}
-        lead={customer.email ?? t('customers.noEmail')}
-        action={
-          <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
-            <PlusIcon className="size-4" />
-            {t('issue.title')}
-          </button>
-        }
-      />
-      <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
-        <Profile data={data} />
-        <Consents data={data} />
+      {crumbs}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-3">
+          <div className="space-y-1">
+            <h1 className="sv-display text-3xl sm:text-[34px]">
+              {customer.name ?? t('customers.noName')}
+            </h1>
+            <p className="sv-muted break-words">{customer.email ?? t('customers.noEmail')}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className={chip}>
+              {customer.anonymous
+                ? t('customers.kind.anonymous')
+                : t('customers.loginWith', { providers: providers || '–' })}
+            </span>
+            <span className={chip}>{t(`support.locale.${customer.locale}`)}</span>
+            <span className={chip}>
+              {t('customers.created', { date: formatDate(customer.createdAt, locale) })}
+            </span>
+            <span className={chip}>
+              {t('customers.lastSignIn', {
+                date: customer.lastSignInAt
+                  ? formatDateTime(customer.lastSignInAt, locale)
+                  : t('customers.never').toLowerCase(),
+              })}
+            </span>
+            {customer.spent.length > 0 && (
+              <span className={chip}>
+                {t('customers.spentChip', { amount: spentText(customer, locale) })}
+              </span>
+            )}
+          </div>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
+          <GiftIcon className="size-[18px]" />
+          {t('issue.title')}
+        </button>
       </div>
-      <Books data={data} />
-      <Purchases data={data} />
-      <Gifts data={data} />
-      <Threads data={data} />
-      <Section title={t('customers.history')}>
-        <ActionLog actions={data.actions} />
-      </Section>
+      <p className="flex items-start gap-2.5 rounded-xl bg-base-300 px-4 py-3 text-[15px]">
+        <LockIcon className="mt-0.5 size-[18px] shrink-0" />
+        {t('customers.privacy')}
+      </p>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
+        <div className="min-w-0 space-y-6">
+          <Books data={data} />
+          <Purchases data={data} />
+          <Gifts data={data} />
+        </div>
+        <div className="min-w-0 space-y-6">
+          <Consents data={data} />
+          <Threads data={data} />
+          <Section title={t('customers.history')}>
+            <ActionLog actions={data.actions} />
+          </Section>
+        </div>
+      </div>
       {issuing && (
         <IssueGiftPanel
           prefill={{
@@ -264,59 +360,53 @@ export function CustomerDetail() {
   );
 }
 
-function Profile({ data }: { data: AdminCustomerDetail }) {
-  const { t, locale } = useI18n();
-  const { customer } = data;
-  return (
-    <Section title={t('customers.profile')}>
-      <Facts
-        rows={[
-          [t('customers.email'), customer.email],
-          [t('customers.locale'), t(`support.locale.${customer.locale}`)],
-          [
-            t('customers.providers'),
-            customer.anonymous
-              ? t('customers.kind.anonymous')
-              : customer.providers.join(', ') || null,
-          ],
-          [t('customers.createdAt'), formatDateTime(customer.createdAt, locale)],
-          [
-            t('customers.lastSignInAt'),
-            customer.lastSignInAt && formatDateTime(customer.lastSignInAt, locale),
-          ],
-          [t('customers.spent'), spentText(customer, locale)],
-        ]}
-      />
-    </Section>
-  );
-}
-
 function Consents({ data }: { data: AdminCustomerDetail }) {
   const { t, locale } = useI18n();
   const { story, voice, analytics } = data.consents;
   const no = t('customers.consent.no');
   return (
     <Section title={t('customers.consents')}>
-      <Facts
-        rows={[
-          [t('customers.consent.story'), story ? formatDateTime(story, locale) : no],
-          [
-            t('customers.consent.voice'),
-            voice
-              ? `${formatDateTime(voice.at, locale)} · ${voice.version} · ${t(voice.hasSample ? 'customers.consent.sample' : 'customers.consent.noSample')}`
-              : no,
-          ],
-          [
-            t('customers.consent.analytics'),
-            analytics
+      <dl className="space-y-3 text-[15px]">
+        <div>
+          <dt className="sv-muted">{t('customers.consent.story')}</dt>
+          <dd>{story ? formatDateTime(story, locale) : no}</dd>
+        </div>
+        <div>
+          <dt className="sv-muted">{t('customers.consent.voice')}</dt>
+          <dd>{voice ? `${formatDateTime(voice.at, locale)} · ${voice.version}` : no}</dd>
+          {voice && (
+            <dd className="mt-1.5">
+              <span className={`${badgeClass} ${voice.hasSample ? 'bg-accent text-accent-content' : 'border border-base-300'}`}>
+                {t(voice.hasSample ? 'customers.consent.sample' : 'customers.consent.noSample')}
+              </span>
+            </dd>
+          )}
+        </div>
+        <div>
+          <dt className="sv-muted">{t('customers.consent.analytics')}</dt>
+          <dd>
+            {analytics
               ? `${formatDateTime(analytics.at, locale)}${analytics.version ? ` · ${analytics.version}` : ''}`
-              : no,
-          ],
-        ]}
-      />
+              : no}
+          </dd>
+        </div>
+      </dl>
     </Section>
   );
 }
+
+/** En lille etiket over en værdi i bogens og gavens kasser. */
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="sv-muted text-[13px]">{label}</p>
+      <p className="text-[15px] font-medium tabular-nums">{children}</p>
+    </div>
+  );
+}
+
+// Kasse inde i en sektion, som bøgerne og gaverne står i.
+const itemClass = 'space-y-4 rounded-2xl border border-base-300 bg-base-100 p-4 sm:p-5';
 
 function Books({ data }: { data: AdminCustomerDetail }) {
   const { t, locale } = useI18n();
@@ -325,17 +415,16 @@ function Books({ data }: { data: AdminCustomerDetail }) {
       {data.books.length === 0 ? (
         <p className="sv-muted text-[15px]">{t('customers.noBooks')}</p>
       ) : (
-        <ul className="divide-y divide-base-300">
-          {data.books.map((book) => (
-            <li key={book.id} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
-              <p className="flex flex-wrap items-center gap-2">
-                <span className={`text-[15px] font-bold ${book.deletedAt ? 'line-through' : ''}`}>
-                  {book.title}
-                </span>
-                <span className={`${badgeClass} bg-base-300`}>
-                  {t(`customers.bookStatus.${book.status}`)}
-                </span>
-                <span className={`${badgeClass} border border-base-300`}>
+        data.books.map((book) => (
+          <article key={book.id} className={itemClass}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className={`text-[17px] font-bold ${book.deletedAt ? 'line-through' : ''}`}>
+                {book.title}
+              </h3>
+              <span className="flex flex-wrap gap-2">
+                <span
+                  className={`${badgeClass} ${book.paidBy ? 'bg-base-content text-base-100' : 'border border-base-300'}`}
+                >
                   {book.paidBy ? t(`customers.paidBy.${book.paidBy}`) : t('customers.unpaid')}
                 </span>
                 {book.deletedAt && (
@@ -343,18 +432,21 @@ function Books({ data }: { data: AdminCustomerDetail }) {
                     {t('customers.deleted', { date: formatDate(book.deletedAt, locale) })}
                   </span>
                 )}
-              </p>
-              <p className="sv-muted text-[15px] tabular-nums">
-                {t('customers.bookFacts', {
-                  template: book.template,
-                  pages: book.pages,
-                  extra: book.extraPages,
-                  cost: book.aiCost.toFixed(2),
-                  date: formatDate(book.createdAt, locale),
-                })}
-              </p>
-              {book.failedJob && (
-                <p className="text-[15px]">
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <Stat label={t('customers.step')}>{t(`customers.bookStatus.${book.status}`)}</Stat>
+              <Stat label={t('customers.pages')}>
+                {book.extraPages
+                  ? t('customers.pagesExtra', { pages: book.pages - book.extraPages, extra: book.extraPages })
+                  : book.pages}
+              </Stat>
+              <Stat label={t('customers.aiCost')}>${book.aiCost.toFixed(2)}</Stat>
+              <Stat label={t('customers.createdAt')}>{formatDate(book.createdAt, locale)}</Stat>
+            </div>
+            {book.failedJob && (
+              <div className={alertClass}>
+                <p className="min-w-0">
                   {t('customers.failedJob', {
                     step: book.failedJob.step,
                     date: formatDateTime(book.failedJob.at, locale),
@@ -363,10 +455,10 @@ function Books({ data }: { data: AdminCustomerDetail }) {
                     <span className="sv-muted block break-words">{book.failedJob.error}</span>
                   )}
                 </p>
-              )}
-            </li>
-          ))}
-        </ul>
+              </div>
+            )}
+          </article>
+        ))
       )}
     </Section>
   );
@@ -379,54 +471,65 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
       {data.purchases.length === 0 ? (
         <p className="sv-muted text-[15px]">{t('customers.noPurchases')}</p>
       ) : (
-        <ul className="divide-y divide-base-300">
-          {data.purchases.map((purchase) => (
-            <li
-              key={purchase.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
-            >
-              <span className="min-w-0 text-[15px]">
-                <span className="sv-muted tabular-nums">{formatOrderNumber(purchase.number)}</span>{' '}
-                <span className="font-medium">
-                  {t(
-                    purchase.kind === 'book'
-                      ? 'customers.purchase.book'
-                      : 'customers.purchase.gift',
-                    { title: purchase.title },
-                  )}
-                </span>
-                <span className="sv-muted block text-[13px]">
-                  {formatDateTime(purchase.paidAt, locale)}
-                  {purchase.paymentMethod && ` · ${purchase.paymentMethod}`}
-                </span>
-              </span>
-              <span className="flex items-baseline gap-3 text-[15px]">
-                <span className="font-medium tabular-nums">
-                  {purchase.amount !== null && purchase.currency
-                    ? formatMoney(purchase.amount, purchase.currency, locale)
-                    : '–'}
-                </span>
-                {purchase.receiptUrl && (
-                  <a href={purchase.receiptUrl} target="_blank" rel="noreferrer" className="link">
-                    {t('customers.receipt')}
-                  </a>
-                )}
-                {purchase.stripeUrl && (
-                  <a href={purchase.stripeUrl} target="_blank" rel="noreferrer" className="link">
-                    Stripe
-                  </a>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="-mx-5 overflow-x-auto sm:-mx-7">
+          <table className="w-full min-w-[34rem] text-[15px] tabular-nums">
+            <thead>
+              <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
+                <th scope="col" className="px-5 pb-3 font-medium sm:pl-7">{t('customers.order')}</th>
+                <th scope="col" className="px-3 pb-3 font-medium">{t('customers.what')}</th>
+                <th scope="col" className="px-3 pb-3 text-right font-medium">{t('customers.amount')}</th>
+                <th scope="col" className="px-5 pb-3 sm:pr-7">
+                  <span className="sr-only">{t('customers.actions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.purchases.map((purchase) => (
+                <tr key={purchase.id} className="border-t border-base-300">
+                  <td className="px-5 py-3 sm:pl-7">
+                    <span className="font-medium">{formatOrderNumber(purchase.number)}</span>
+                    <span className="sv-muted block text-[13px]">
+                      {formatDate(purchase.paidAt, locale)}
+                      {purchase.paymentMethod && ` · ${purchase.paymentMethod}`}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3">
+                    {t(
+                      purchase.kind === 'book' ? 'customers.purchase.book' : 'customers.purchase.gift',
+                      { title: purchase.title },
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-right font-medium">
+                    {purchase.amount !== null && purchase.currency
+                      ? formatMoney(purchase.amount, purchase.currency, locale)
+                      : '–'}
+                  </td>
+                  <td className="px-5 py-3 sm:pr-7">
+                    <span className="flex justify-end gap-2">
+                      {purchase.receiptUrl && (
+                        <a href={purchase.receiptUrl} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline">
+                          {t('customers.receipt')}
+                        </a>
+                      )}
+                      {purchase.stripeUrl && (
+                        <a href={purchase.stripeUrl} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline">
+                          Stripe
+                        </a>
+                      )}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Section>
   );
 }
 
 function Gifts({ data }: { data: AdminCustomerDetail }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const rows = [
     ...data.gifts.given.map((gift) => ({
       gift,
@@ -442,24 +545,28 @@ function Gifts({ data }: { data: AdminCustomerDetail }) {
       {rows.length === 0 ? (
         <p className="sv-muted text-[15px]">{t('customers.noGifts')}</p>
       ) : (
-        <ul className="divide-y divide-base-300">
-          {rows.map(({ gift, label }) => (
-            <li key={`${gift.id}-${label}`} className="py-3 first:pt-0 last:pb-0">
-              <Link
-                to={`/gift-cards/${gift.id}`}
-                className="flex flex-wrap items-center justify-between gap-2"
-              >
-                <span className="text-[15px]">
-                  <span className="link font-medium">{label}</span>
-                  <span className="sv-muted block text-[13px]">
-                    {t('giftCards.paidOn', { date: formatDate(gift.paidAt, locale) })}
-                  </span>
+        rows.map(({ gift, label }) => (
+          <article key={`${gift.id}-${label}`} className={itemClass}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <p className="min-w-0 text-[15px]">
+                <Link to={`/users/gift-cards/${gift.id}`} className="link font-bold">
+                  {label}
+                </Link>
+                <span className="sv-muted block text-[13px]">
+                  {gift.source === 'issued'
+                    ? [t('giftCards.source.issued'), gift.issueReason && t(`issue.reason.${gift.issueReason}`)]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : `${t('giftCards.source.purchased')} · ${formatOrderNumber(gift.number)}`}
+                  {` · ${formatGiftCode(gift.code)}`}
                 </span>
-                <GiftStatusBadge status={gift.status} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+              </p>
+              <GiftStatusBadge status={gift.status} />
+            </div>
+            <GiftTimeline gift={gift} />
+            {(gift.status === 'scheduled' || gift.status === 'sent') && <GiftActions gift={gift} />}
+          </article>
+        ))
       )}
     </Section>
   );
@@ -472,17 +579,16 @@ function Threads({ data }: { data: AdminCustomerDetail }) {
       {data.threads.length === 0 ? (
         <p className="sv-muted text-[15px]">{t('customers.noThreads')}</p>
       ) : (
-        <ul className="divide-y divide-base-300">
+        <ul className="space-y-2">
           {data.threads.map((thread) => (
-            <li key={thread.id} className="py-3 first:pt-0 last:pb-0">
+            <li key={thread.id}>
               <Link
                 to={thread.origin === 'feedback' ? '/feedback' : `/contact-requests/${thread.id}`}
-                className="block text-[15px]"
+                className="block rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-[15px] transition-colors hover:border-base-content/40"
               >
-                <span className="sv-muted tabular-nums">#{thread.number}</span>{' '}
-                <span className="link font-medium">{thread.subject || t('contact.noSubject')}</span>
+                <span className="block font-medium">{thread.subject || t('contact.noSubject')}</span>
                 <span className="sv-muted block text-[13px]">
-                  {formatDateTime(thread.lastMessageAt, locale)} ·{' '}
+                  #{thread.number} · {formatDateTime(thread.lastMessageAt, locale)} ·{' '}
                   {t(
                     `contact.status.${thread.closedAt ? 'closed' : thread.handledAt ? 'handled' : thread.readAt ? 'read' : 'new'}`,
                   )}
