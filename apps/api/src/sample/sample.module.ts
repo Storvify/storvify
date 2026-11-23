@@ -7,7 +7,7 @@ import { SampleController, StripeController } from './sample.controller';
 import { SampleService } from './sample.service';
 
 @Module({
-  imports: [BooksModule, BookAudioModule, BullModule.registerQueue({ name: QUEUES.audio })],
+  imports: [BooksModule, BookAudioModule, BullModule.registerQueue({ name: QUEUES.audio }, { name: QUEUES.gifts })],
   controllers: [SampleController, StripeController],
   providers: [SampleService],
   exports: [SampleService],

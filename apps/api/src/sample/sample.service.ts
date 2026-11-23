@@ -1,11 +1,14 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
-import { audioTracks, bookChapters, books, giftCards, orders, voices, type Db } from '@storvify/db';
+import { audioTracks, bookChapters, books, creditEntries, giftCards, orders, voices, type Db } from '@storvify/db';
 import {
   BOOK_AUDIO_BUCKET,
-  bookExtraPrice,
   bookPages,
   BASE_PAGES,
+  extraPagesPrice,
+  isPageChoice,
+  pagesPrice,
+  recommendedPages,
   QUEUES,
   STOCK_VOICES,
   teaserText,
@@ -17,17 +20,21 @@ import {
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, isNull } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { ENV } from 'varlock/env';
 import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
+import { creditBalance, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
 import { DB } from '../db/db.module';
 
 /**
  * Smagsprøven og købet (docs/DOMAIN.md, "Smagsprøve og betaling"): brugeren
  * hører begyndelsen af kapitel 1 med egen stemme eller en af Storvifys,
- * vælger stemmen (VoiceService) og køber bogen med Stripe Checkout. Kun webhooken markerer bogen betalt.
+ * vælger stemmen (VoiceService) og køber bogen. Kredit trækkes fra prisen
+ * (docs/DOMAIN.md, "Kredit"); dækker den det hele, er bogen betalt med det
+ * samme, ellers betales resten med Stripe Checkout, og kun webhooken markerer
+ * bogen betalt.
  */
 @Injectable()
 export class SampleService {
@@ -44,6 +51,7 @@ export class SampleService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.audio) private readonly queue: Queue<TeaserAudioJob>,
+    @InjectQueue(QUEUES.gifts) private readonly gifts: Queue,
     private readonly bookAudio: BookAudioService,
   ) {}
 
@@ -99,6 +107,8 @@ export class SampleService {
         }),
     );
 
+    const price = await this.bookPrice(book.templateId);
+    if (price) await this.grantCredit(userId, await this.basePrice());
     return {
       chapterTitle: chapter.title,
       text: teaserText(chapter.content),
@@ -106,9 +116,11 @@ export class SampleService {
       readAloud,
       voices: choices,
       tracks,
-      price: await this.bookPrice(book.templateId),
+      price,
+      credit: price ? await creditBalance(this.db, userId, price.currency) : 0,
       // Før købet er kun kapitel 1 skrevet, så sidetallet følger bogtypen.
       pages: bookPages(book.templateId, book.extraPages),
+      recommendedPages: recommendedPages(book.templateId, await this.books.allToldMinutes(bookId)),
       paid,
     };
   }
@@ -144,49 +156,166 @@ export class SampleService {
     return this.get(userId, bookId);
   }
 
-  // Stripe Checkout for bogen. Ordren gemmes med sessionens id, så webhooken
-  // kan finde den.
-  async checkout(userId: string, bookId: string, appUrl: string): Promise<Checkout> {
+  // Køb af bogen. Kreditten reserveres til ordren; dækker den hele prisen,
+  // er bogen betalt nu. Ellers betales resten med Stripe Checkout, og ordren
+  // gemmes med sessionens id, så webhooken kan finde den.
+  // Uden pages købes bogtypens længde (ældre apps).
+  async checkout(userId: string, bookId: string, appUrl: string, pages?: number): Promise<Checkout> {
     const { book, paid } = await this.sampleBook(userId, bookId);
     if (paid) throw new ConflictException('The book is already paid');
     const back = `${appUrl}/books/${bookId}/sample`;
+    // Længden vælges mellem bogtypens og den, materialet kan bære
+    // (docs/DOMAIN.md, "Sider og pris").
+    const chosen = pages ?? bookPages(book.templateId);
+    if (!isPageChoice(book.templateId, await this.books.allToldMinutes(bookId), chosen)) {
+      throw new BadRequestException('The length is not available');
+    }
     // Grundprisen er Stripe-prisen. En længere bog får en linje mere med det,
-    // siderne ud over grundprisens koster (docs/DOMAIN.md, "Sider og pris").
-    const extra = bookExtraPrice(book.templateId);
-    const extraPages = bookPages(book.templateId) - BASE_PAGES;
+    // siderne ud over grundprisens koster.
+    const extra = extraPagesPrice(chosen - BASE_PAGES);
+    const extraPages = chosen - BASE_PAGES;
+    const bookExtraPages = chosen - bookPages(book.templateId);
     const base = await this.basePrice();
-    if (extra > 0 && !base) throw new Error('Could not fetch the book price');
-    const session = await this.stripe.checkout.sessions.create({
-      mode: 'payment',
-      line_items: [
-        { price: ENV.STRIPE_PRICE_ID, quantity: 1 },
-        ...(extra > 0 && base
+    if (!base) throw new Error('Could not fetch the book price');
+    const total = pagesPrice(base.amount, chosen);
+
+    await this.grantCredit(userId, base);
+    // Et tidligere køb af bogen, der ikke blev betalt, kan holde på kreditten.
+    await this.cancelOpenCheckouts(bookId);
+
+    const { orderId, credit } = await this.db.transaction(async (tx) => {
+      const [order] = await tx.insert(orders).values({ bookId, userId }).returning({ id: orders.id });
+      const credit = await reserveCredit(tx, userId, order!.id, base.currency, total);
+      if (credit === total) {
+        await tx
+          .update(orders)
+          .set({ paidAt: new Date(), amount: 0, currency: base.currency })
+          .where(eq(orders.id, order!.id));
+        await this.markBookPaid(tx, order!.id, bookId, userId, bookExtraPages);
+      }
+      return { orderId: order!.id, credit };
+    });
+    if (credit === total) {
+      this.logger.log(`Book ${bookId} is paid with credit`);
+      await this.afterPaid(bookId);
+      return { url: `${back}?paid=1` };
+    }
+
+    let session: Stripe.Checkout.Session;
+    try {
+      const discounts =
+        credit > 0
           ? [
               {
-                price_data: {
-                  currency: base.currency,
-                  unit_amount: extra * 100,
-                  product_data: {
-                    name:
-                      book.locale === 'da'
-                        ? `${extraPages} sider mere`
-                        : `${extraPages} more pages`,
-                  },
-                },
-                quantity: 1,
+                coupon: (
+                  await this.stripe.coupons.create({
+                    amount_off: credit,
+                    currency: base.currency,
+                    duration: 'once',
+                    max_redemptions: 1,
+                    name: book.locale === 'da' ? 'Din kredit' : 'Your credit',
+                  })
+                ).id,
               },
             ]
-          : []),
-      ],
-      success_url: `${back}?paid=1`,
-      cancel_url: back,
-      locale: book.locale,
-      client_reference_id: bookId,
-      metadata: { bookId, userId },
-    });
-    if (!session.url) throw new Error('Stripe returned no checkout URL');
-    await this.db.insert(orders).values({ bookId, userId, stripeSessionId: session.id });
+          : undefined;
+      session = await this.stripe.checkout.sessions.create({
+        mode: 'payment',
+        line_items: [
+          { price: ENV.STRIPE_PRICE_ID, quantity: 1 },
+          ...(extra > 0
+            ? [
+                {
+                  price_data: {
+                    currency: base.currency,
+                    unit_amount: extra * 100,
+                    product_data: {
+                      name:
+                        book.locale === 'da'
+                          ? `${extraPages} sider mere`
+                          : `${extraPages} more pages`,
+                    },
+                  },
+                  quantity: 1,
+                },
+              ]
+            : []),
+        ],
+        discounts,
+        // Reserveret kredit holdes kun en halv time (Stripes korteste), så en
+        // opgivet betaling ikke låser den længe. Webhooken frigiver den.
+        expires_at: credit > 0 ? Math.floor(Date.now() / 1000) + 31 * 60 : undefined,
+        success_url: `${back}?paid=1`,
+        cancel_url: back,
+        locale: book.locale,
+        client_reference_id: bookId,
+        // extraPages: siderne oven i bogtypens, som bogen får, når den er betalt.
+        metadata: { bookId, userId, orderId, extraPages: String(bookExtraPages) },
+      });
+      if (!session.url) throw new Error('Stripe returned no checkout URL');
+    } catch (err) {
+      await releaseCredit(this.db, orderId);
+      await this.db.delete(orders).where(eq(orders.id, orderId));
+      throw err;
+    }
+    await this.db.update(orders).set({ stripeSessionId: session.id }).where(eq(orders.id, orderId));
     return { url: session.url };
+  }
+
+  // Kredit for brugerens gaver. Gaver, der lige er indløst via mailen, får
+  // workeren til at takke køberen, som ved en indløst kode.
+  private async grantCredit(userId: string, base: BookSample['price']): Promise<void> {
+    for (const giftId of await grantGiftCredit(this.db, userId, base)) {
+      this.gifts
+        .add('gift-redeemed', { giftId })
+        .catch((error: unknown) => this.logger.error(`Takkemail for gave ${giftId} kom ikke i kø`, error));
+    }
+  }
+
+  // Stopper ubetalte køb af bogen, der har reserveret kredit, så kreditten kan
+  // bruges i det nye. Er et af dem betalt imens, er bogen betalt.
+  private async cancelOpenCheckouts(bookId: string): Promise<void> {
+    const open = await this.db
+      .select({ id: orders.id, sessionId: orders.stripeSessionId })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.bookId, bookId),
+          isNull(orders.paidAt),
+          isNotNull(orders.stripeSessionId),
+          exists(this.db.select({ id: creditEntries.id }).from(creditEntries).where(eq(creditEntries.orderId, orders.id))),
+        ),
+      );
+    for (const order of open) {
+      const session = await this.stripe.checkout.sessions.retrieve(order.sessionId!);
+      if (session.status === 'complete') throw new ConflictException('The book is already paid');
+      if (session.status === 'open') await this.stripe.checkout.sessions.expire(session.id);
+      await releaseCredit(this.db, order.id);
+    }
+  }
+
+  // Bogen er betalt: gaver, hvis kredit betalte den, peger på bogen.
+  private async markBookPaid(
+    tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+    orderId: string,
+    bookId: string,
+    userId: string,
+    extraPages: number,
+  ): Promise<void> {
+    // Den valgte længde: resten af bogen skrives til den.
+    await tx
+      .update(books)
+      .set({ paidAt: new Date(), status: 'ready', extraPages })
+      .where(and(eq(books.id, bookId), isNull(books.paidAt)));
+    await linkGiftsToBook(tx, orderId, bookId, userId);
+  }
+
+  // Før købet blev kun kapitel 1 skrevet (betalingsmuren). Nu skrives resten.
+  // Oplæsningen starter kun, hvis teksten allerede er godkendt; ellers
+  // starter den ved godkendelsen (ChaptersService.approve).
+  private async afterPaid(bookId: string): Promise<void> {
+    await this.books.continueWriting(bookId);
+    await this.bookAudio.start(bookId);
   }
 
   // Webhooken er eneste sandhed for betaling (docs/DOMAIN.md). Idempotent:
@@ -197,6 +326,15 @@ export class SampleService {
       event = this.stripe.webhooks.constructEvent(payload, signature, ENV.STRIPE_WEBHOOK_SECRET);
     } catch {
       throw new BadRequestException('Invalid signature');
+    }
+    // Et køb, der ikke blev betalt, giver den reserverede kredit tilbage.
+    if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
+      const [order] = await this.db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(and(eq(orders.stripeSessionId, event.data.object.id), isNull(orders.paidAt)));
+      if (order) await releaseCredit(this.db, order.id);
+      return;
     }
     if (
       event.type !== 'checkout.session.completed' &&
@@ -214,7 +352,7 @@ export class SampleService {
         .update(orders)
         .set(paid)
         .where(and(eq(orders.stripeSessionId, session.id), isNull(orders.paidAt)))
-        .returning({ bookId: orders.bookId });
+        .returning({ id: orders.id, bookId: orders.bookId, userId: orders.userId });
       if (!order) {
         // Ellers et gavebevis (GiftsService.checkout). Workeren sender det på datoen.
         const [gift] = await tx
@@ -225,25 +363,17 @@ export class SampleService {
         if (gift) this.logger.log(`Gift card ${gift.id} is paid`);
         return;
       }
-      await tx
-        .update(books)
-        .set({ paidAt, status: 'ready' })
-        .where(and(eq(books.id, order.bookId), isNull(books.paidAt)));
+      // Køb fra før valget af længde har ingen extraPages: bogtypens længde.
+      await this.markBookPaid(tx, order.id, order.bookId, order.userId, Number(session.metadata?.extraPages ?? 0) || 0);
       this.logger.log(`Book ${order.bookId} is paid`);
     });
-    // Før købet blev kun kapitel 1 skrevet (betalingsmuren). Nu skrives resten.
-    // Oplæsningen starter kun, hvis teksten allerede er godkendt; ellers
-    // starter den ved godkendelsen (ChaptersService.approve).
     // Uden for transaktionen og også ved en gentaget hændelse: fejler køen,
     // svarer webhooken med en fejl, og Stripe sender hændelsen igen.
     const [book] = await this.db
       .select({ bookId: orders.bookId })
       .from(orders)
       .where(and(eq(orders.stripeSessionId, session.id), isNotNull(orders.paidAt)));
-    if (book) {
-      await this.books.continueWriting(book.bookId);
-      await this.bookAudio.start(book.bookId);
-    }
+    if (book) await this.afterPaid(book.bookId);
   }
 
   // Betalingsmetoden og kvitteringen til "Ordrer og gaver". Fejler opslaget,
@@ -264,7 +394,7 @@ export class SampleService {
   // Hele prisen for en bog af den type: grundprisen plus det, længden koster.
   async bookPrice(templateId: string): Promise<BookSample['price']> {
     const base = await this.basePrice();
-    return base && { ...base, amount: base.amount + bookExtraPrice(templateId) * 100 };
+    return base && { ...base, amount: pagesPrice(base.amount, bookPages(templateId)) };
   }
 
   // Grundprisen fra Stripe (10 sider). Gavebeviset koster det samme.

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bookPages } from './pricing';
+import { bookPages, MAX_EXTRA_PAGES } from './pricing';
 
 /**
  * Fortæl frit (docs/STORY_FLOW.md): brugeren indtaler minder, når det
@@ -31,6 +31,29 @@ export const FREE_TALK_MINIMUM_MINUTES = bookMinutes('free');
  */
 export function topicEnoughMinutes(templateId: string, topicCount: number, extraPages = 0): number {
   return bookMinutes(templateId, extraPages) / Math.max(1, topicCount);
+}
+
+/**
+ * Den længde, materialet kan bære, og som købsboksen anbefaler: de fortalte
+ * minutter delt med MINUTES_PER_PAGE, rundet ned til et helt trin på 5 sider.
+ * Mindst bogtypens sidetal og højst MAX_EXTRA_PAGES mere.
+ */
+export function recommendedPages(templateId: string, toldMinutes: number): number {
+  const min = bookPages(templateId);
+  const told = Math.floor(toldMinutes / MINUTES_PER_PAGE / PAGE_STEP) * PAGE_STEP;
+  return Math.min(min + MAX_EXTRA_PAGES, Math.max(min, told));
+}
+
+/** Længden vælges i trin på 5 sider, det mindste trin i PAGE_STEPS. */
+export const PAGE_STEP = 5;
+
+/**
+ * En længde, brugeren kan vælge ved købet: fra bogtypens sidetal op til det
+ * anbefalede i trin på PAGE_STEP.
+ */
+export function isPageChoice(templateId: string, toldMinutes: number, pages: number): boolean {
+  const min = bookPages(templateId);
+  return pages >= min && pages <= recommendedPages(templateId, toldMinutes) && (pages - min) % PAGE_STEP === 0;
 }
 
 /** Tale er ca. 130 ord i minuttet. */

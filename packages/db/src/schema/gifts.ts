@@ -19,8 +19,8 @@ import { profiles } from './profiles';
  * Et gavebevis på én bog (docs/DOMAIN.md, "Gavekort"). Rækken oprettes, når
  * køberen sendes til Stripe, og webhooken sætter paid_at. Workeren mailer
  * koden til modtageren på deliver_on kl. deliver_time (dansk tid) og sætter sent_at. Ved
- * indløsning sættes redeemed_by, og modtagerens næste nye bog får book_id og
- * er betalt. En gave med delivery = 'print' printer køberen selv, så den
+ * indløsning sættes redeemed_by, og modtageren får kredit (credit_entries).
+ * Betaler kreditten en bog, får gaven dens book_id. En gave med delivery = 'print' printer køberen selv, så den
  * sendes aldrig og har ingen modtagermail. Uden policies: kun api'en og workeren læser tabellen.
  *
  * Et gavekort udstedt fra admin (#86) har ingen Stripe-session, men en grund
@@ -53,8 +53,8 @@ export const giftCards = pgTable(
     delivery: text().$type<GiftDelivery>().notNull().default('email'),
     // Køberen får en kopi af mailen til modtageren.
     copyToBuyer: boolean().notNull().default(false),
-    // Sider, køberen har givet med oven i bogen (GIFT_EXTRA_PAGES). Kopieres
-    // til books.extra_pages ved indløsning.
+    // Sider, køberen har givet med oven i bogen (GIFT_EXTRA_PAGES). Indgår i
+    // kreditten for et gavekort udstedt fra admin.
     extraPages: integer().notNull().default(0),
     sentAt: timestamp({ withTimezone: true }),
     // Første gang en anden end køberen åbnede gaven på /gift/{code}.

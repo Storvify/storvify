@@ -116,6 +116,7 @@ import {
   type Orders,
   type UpdateGiftDelivery,
   type Checkout,
+  type CheckoutInput,
   type SampleVoice,
   type CreateBook,
   type CreateContactRequest,
@@ -389,8 +390,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(ChapterTrackSchema, `/books/${id}/audio/${chapterId}`),
       requestSampleVoice: (id: string, voice: SampleVoice): Promise<BookSample> =>
         request(BookSampleSchema, `/books/${id}/sample/voices/${voice}`, { method: 'POST' }),
-      checkout: (id: string): Promise<Checkout> =>
-        request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST' }),
+      checkout: (id: string, input: CheckoutInput = {}): Promise<Checkout> =>
+        request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST', body: JSON.stringify(input) }),
       chooseTextOnly: (id: string, voice: StockVoice): Promise<BookVoice> =>
         request(BookVoiceSchema, `/books/${id}/voice/text`, {
           method: 'POST',

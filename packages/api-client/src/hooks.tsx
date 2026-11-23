@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  CheckoutInput,
   AdminActionFilter,
   AdminCustomerFilter,
   AdminGiftCardFilter,
@@ -535,7 +536,7 @@ export function useRequestSampleVoice(id: string) {
 // Brugeren sendes videre til Stripe Checkout med den returnerede URL.
 export function useCheckout(id: string) {
   const api = useApiClient();
-  return useMutation({ mutationFn: () => api.books.checkout(id) });
+  return useMutation({ mutationFn: (input?: CheckoutInput) => api.books.checkout(id, input) });
 }
 
 // Hvor mange gange listen hentes, mens vi venter på Stripes webhook.

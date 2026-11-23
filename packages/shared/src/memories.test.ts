@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enoughForBook, memoryMinutes, topicEnoughMinutes } from './memories';
+import { enoughForBook, isPageChoice, memoryMinutes, recommendedPages, topicEnoughMinutes } from './memories';
 
 describe('taletid i Fortæl frit', () => {
   it('tæller ord, så pauser ikke tæller med', () => {
@@ -35,5 +35,22 @@ describe('nok til en guidet bog', () => {
 
   it('kræver et svar under hvert emne', () => {
     expect(enoughForBook('one-chapter', topics(15, 15, 0))).toBe(false);
+  });
+});
+
+describe('anbefalet længde ved købet', () => {
+  it('følger det fortalte i trin på 5 sider, mindst bogtypens og højst 15 sider mere', () => {
+    // 4,5 minut pr. side: 70 minutter er 15,5 sider, rundet ned til 15.
+    expect(recommendedPages('one-chapter', 70)).toBe(15);
+    expect(recommendedPages('one-chapter', 10)).toBe(10);
+    expect(recommendedPages('one-chapter', 600)).toBe(25);
+  });
+
+  it('kan vælges fra bogtypens længde op til det anbefalede, i hele trin', () => {
+    expect(isPageChoice('one-chapter', 70, 10)).toBe(true);
+    expect(isPageChoice('one-chapter', 70, 15)).toBe(true);
+    expect(isPageChoice('one-chapter', 70, 20)).toBe(false);
+    expect(isPageChoice('one-chapter', 70, 12)).toBe(false);
+    expect(isPageChoice('one-chapter', 70, 5)).toBe(false);
   });
 });

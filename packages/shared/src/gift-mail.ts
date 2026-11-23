@@ -3,6 +3,7 @@ import { formatGiftCode, giftExpiresOn } from './gift';
 import da from './i18n/gift-mail.da.json';
 import en from './i18n/gift-mail.en.json';
 import type { Locale } from './locale';
+import { SOCIALS, type SocialId } from './socials';
 
 // Gavekortets mails. Ligger her og ikke i workeren, så admin kan vise mailen,
 // før et gavekort udstedes. Workeren sender dem.
@@ -40,6 +41,24 @@ export const MAIL_LOGOS = { color: 'logo-1.png', cream: 'logo-cream-1.png' } as 
  * så rettes guiden, SKAL tallet i filnavnet tælle op.
  */
 export const TEST_GUIDE_PDF = 'brugertest-1.pdf';
+
+/**
+ * Ikonerne for de sociale medier i bunden af mailen, PNG i plum (mails viser
+ * ikke SVG). Samme cache-regel: skifter et ikon, SKAL tallet tælle op.
+ */
+export const MAIL_SOCIAL_ICON_VERSION = 1;
+export function mailSocialIcon(id: SocialId): string {
+  return `social-${id}-${MAIL_SOCIAL_ICON_VERSION}.png`;
+}
+
+// Ikonerne på en række, hvert med link. Alt-teksten er tom som ved logoet;
+// title giver navnet, når man holder musen over.
+function socialIcons(apiUrl: string): string {
+  return SOCIALS.map(
+    ({ id, name, href }) =>
+      `<a href="${escape(href)}" title="${escape(name)}" style="display:inline-block;margin:0 7px;text-decoration:none"><img src="${escape(`${apiUrl}/assets/${mailSocialIcon(id)}`)}" width="22" height="22" alt="" style="display:block;border:0;outline:none;width:22px;height:22px"></a>`,
+  ).join('');
+}
 
 // Google-formularen, hvor testbrugeren uploader optagelsen og svarer på seks spørgsmål.
 const TEST_UPLOAD_URL = 'https://forms.gle/px2pNCVyTy5QTtUQ8';
@@ -291,7 +310,8 @@ function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
   <tr><td class="sv-px" style="padding:24px 40px 28px">
     <table role="presentation" width="70%" align="center" cellpadding="0" cellspacing="0"><tr><td style="font:13px/1.55 ${FONT};color:${MUTED};text-align:center">${t('test.privacy')}</td></tr></table>
   </td></tr>
-  <tr><td class="sv-px" align="center" style="background:${ROSA};padding:20px 32px;font:13px/1.5 ${FONT};color:${PLUM};text-align:center">
+  <tr><td class="sv-px" align="center" style="background:${ROSA};padding:24px 32px 20px;font:13px/1.5 ${FONT};color:${PLUM};text-align:center">
+    <p style="margin:0 0 16px;line-height:0">${socialIcons(apiUrl)}</p>
     ${t('test.footer')}<br>${t('test.footerHelp')}
     <p style="margin:14px 0 0;font:600 12px ${FONT};color:${MUTED}">&copy; ${new Date().getFullYear()} Storvify</p>
   </td></tr>

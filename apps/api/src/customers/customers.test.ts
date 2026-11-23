@@ -37,7 +37,7 @@ beforeEach(async () => {
   await client.exec(`
     create schema auth;
     create table auth.users (
-      id uuid primary key, email text, last_sign_in_at timestamptz,
+      id uuid primary key, email text, email_confirmed_at timestamptz, last_sign_in_at timestamptz,
       is_anonymous boolean not null default false, raw_app_meta_data jsonb
     );
     create role authenticated;

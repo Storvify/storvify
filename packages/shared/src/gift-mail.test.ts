@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { giftMail, MAIL_LOGOS, TEST_GUIDE_PDF, type GiftForMail } from './gift-mail';
+import { giftMail, MAIL_LOGOS, mailSocialIcon, TEST_GUIDE_PDF, type GiftForMail } from './gift-mail';
+import { SOCIALS } from './socials';
 
 const APP = 'https://my.storvify.com';
 const API = 'https://api.storvify.com';
@@ -58,6 +59,14 @@ describe('giftMail', () => {
     expect(mail.html).toContain(`${API}/assets/${MAIL_LOGOS.color}`);
     expect(mail.html).toContain(`${API}/assets/${MAIL_LOGOS.cream}`);
     expect(mail.html).not.toContain(`${APP}/assets`);
+  });
+
+  it('linker til de sociale medier i bunden af testmailen, med ikoner fra api\'en', () => {
+    const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'test' }, APP, API);
+    for (const { id, href } of SOCIALS) {
+      expect(mail.html).toContain(href);
+      expect(mail.html).toContain(`${API}/assets/${mailSocialIcon(id)}`);
+    }
   });
 
   it('skriver ikke "Storvify" i stedet for logoet, hvis billedet ikke kan hentes', () => {

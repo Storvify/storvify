@@ -16,3 +16,4 @@ export * from './orders';
 export * from './gifts';
 export * from './invites';
 export * from './admin';
+export * from './credits';

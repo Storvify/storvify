@@ -112,10 +112,12 @@ interviewblok er ikke bygget.
   (`books.read_aloud`: `voice` for egen stemme, `text` for Ida eller Mads;
   hvilken af dem står i `books.stock_voice`, og uden den bruges Ida).
   Egen stemme kræver samtykke 2 og en stemmeprøve, som gøres klar i boksen.
-- **Betaling med Stripe Checkout.** Prisen er én Stripe-pris
-  (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Webhooken
-  (`checkout.session.completed`) sætter `orders.paid_at` og `books.paid_at`.
-  Kun den markerer en bog betalt.
+- **Betaling med kredit og Stripe Checkout.** Prisen er én Stripe-pris
+  (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Brugerens
+  kredit trækkes fra (se "Kredit"). Dækker den hele prisen, er bogen betalt
+  med det samme uden Stripe. Ellers betales resten med Stripe Checkout, og
+  webhooken (`checkout.session.completed`) sætter `orders.paid_at` og
+  `books.paid_at`. Kun den markerer en kortbetaling betalt.
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
   gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
   `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.
@@ -126,9 +128,9 @@ interviewblok er ikke bygget.
   Hele bogen klones først nu; teaseren før købet er uændret. Oplæsningen
   starter kun, når bogen er betalt, har en stemme, og teksten er låst. En bog
   købt før lydbøgerne (ingen rækker i `chapter_audio`) er klar uden lydbog.
-- **Gavemodtagere springer muren over:** en indløst gave gør modtagerens
-  næste nye bog betalt (se "Gavekort"). Den skrives færdig uden pause, men
-  stemmen vælges stadig på smagsprøven, så snart kapitel 1 er skrevet.
+- **Gavemodtagere betaler med kredit:** en indløst gave giver kredit (se
+  "Kredit"), og modtageren køber bogen på smagsprøven som alle andre. Kapitel
+  1 skrives før købet, også for dem, fordi længden vælges ved købet.
 - **Ikke bygget:** PDF, download og deling.
 
 ## Sider og pris
@@ -159,14 +161,61 @@ Besluttet 14. nov. 2026. Bygget samme dag, undtagen det under "Åbent".
   det en linje mere ("10 sider mere") med beløbet fra koden; der er ingen
   Stripe-pris pr. trin. Prissiden på landingen bruger samme trin.
 
+- **Længden vælges ved købet** (besluttet og bygget i api'en 23. nov. 2026,
+  afløser beslutningen 15. nov.). Smagsprøven anbefaler den længde,
+  materialet kan bære (`recommendedPages`, `BookSample.recommendedPages`): alt
+  fortalt i minutter delt med 4,5, rundet ned til et trin på 5 sider, mindst
+  bogtypens og højst 15 sider mere (`MAX_EXTRA_PAGES`). Brugeren kan vælge
+  mellem bogtypens længde og den anbefalede i trin på 5 (`isPageChoice`), fx
+  skrive den ned til det, gavekortet dækker. Prisen er grundprisen plus
+  trinene over 10 sider (`pagesPrice`). Købet sender længden (`pages`); uden
+  den købes bogtypens (ældre apps). Den valgte længde gemmes som
+  `books.extra_pages`, når bogen er betalt (via Stripe-sessionens metadata
+  eller med det samme ved kredit), og resten af bogen skrives til den.
+  Kapitel 1 er skrevet før købet og bliver, som det er. Appen viser endnu
+  ikke valget.
+
 Åbent:
 
-- En bruger, der køber sin egen bog, kan ikke vælge længden; det skal være
-  en anden model (besluttet 15. nov. 2026). Prissiden på landingen lover
-  stadig "Du vælger selv, hvor lang bogen skal være". Ekstra sider kan kun
-  gives med et gavekort (se "Gavekort").
-- Et gavekort koster grundprisen og gør modtagerens næste bog betalt, også en
-  Livshistorie. Skal modtageren betale forskellen?
+- AI'en vurderer ikke selv længden endnu; anbefalingen er regnestykket
+  ovenfor.
+
+## Kredit
+
+Besluttet 23. nov. 2026, bygget samme dag i api'en. Appen viser den ikke
+endnu; købsboksen med valg af længde og kredit er næste skridt.
+
+- **Kredit er kroner**, i øre i `credit_entries`, en hovedbog: en tildeling
+  (positiv) og forbrug (negativt), der trækker fra én tildeling til en ordre.
+  Saldoen er tildelinger, der ikke er udløbet, plus deres forbrug
+  (`apps/api/src/credits/credits.ts`).
+- **Et indløst gavekort giver kredit** for det, køberen betalte, inklusive de
+  ekstra sider. Et udstedt fra admin har intet beløb og giver grundprisen fra
+  Stripe plus prisen for de ekstra sider, regnet ud, når kreditten gives.
+  Gaver indløst før kreditten fandtes, og som ikke har betalt en bog, får
+  kredit, første gang kreditten læses.
+- **En gave sendt til en mail ligger på kontoen** med samme mail uden kode,
+  når mailen er bekræftet (store og små bogstaver er ligegyldige). Det gælder
+  købte og udstedte gaver, når mailen er gået af sted (`sent_at`), men ikke
+  annullerede eller udløbne. Gaven regnes som indløst af kontoen, første
+  gang kreditten læses (smagsprøven og købet), og køberen får takkemailen som
+  ved en indløst kode. Koden i mailen virker stadig som reserve. For kunden
+  er gavekortet "en bog"; bag det er det kroner: mindst grundprisen (249 kr.)
+  plus de tilvalgte sider.
+- **Kreditten gælder som gaven:** 3 år fra købet (en testgave 3 måneder).
+  Det, der er tilbage efter et køb, bliver stående til samme dag.
+- **Kun til bøger.** Den, der udløber først, bruges først.
+- **Ved købet** reserveres kreditten til ordren i en transaktion, der låser
+  tildelingerne, så to køb ikke bruger den samme. Dækker den hele prisen, er
+  ordren betalt med det samme (beløb 0, ingen Stripe-session). Ellers bliver
+  den en rabat ("Din kredit") på Stripe-siden, og sessionen udløber efter en
+  halv time. Udløber den, eller fejler en forsinket betaling, giver webhooken
+  kreditten tilbage. Et nyt køb af samme bog stopper et ubetalt køb, der holder
+  på kredit, først.
+- **Gaven peger på bogen,** kreditten betalte (`gift_cards.book_id`, én gave
+  pr. bog), og køberen af gaven får `recipient` (se "Adgang til en bog").
+- **Webhooken i Stripe** skal sende `checkout.session.expired` og
+  `checkout.session.async_payment_failed` ud over de to betalt-hændelser.
 
 ## Samtykke
 
@@ -331,12 +380,9 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
 - **Ekstra sider** (bygget 15. nov. 2026): køberen kan give +5 og +10
   sider med i trin 4, hver for sig eller begge, så op til +15
   (`GIFT_EXTRA_PAGES`). De koster som "Sider og pris" (29 kr., 49 kr., begge
-  78 kr.) og er en linje mere i Stripe Checkout.
-  `gift_cards.extra_pages` kopieres til `books.extra_pages`, når gaven gør
-  modtagerens bog betalt. Bogen skrives så meget længere (`bookPages` og
-  `writingWords` med ekstra sider), og der skal fortælles tilsvarende mere
-  (`bookMinutes`, `topicEnoughMinutes` og minimummet i Fortæl frit). Siderne
-  lægges oven i bogtypens, så en Livshistorie med +15 bliver 35 sider.
+  78 kr.) og er en linje mere i Stripe Checkout. Siden 23. nov. 2026 bliver
+  de til kredit sammen med resten af gaven (se "Kredit"); modtageren vælger
+  selv længden ved købet.
 - **Levering** (`gift_cards.delivery`): `email` eller `print`.
   - `email`: workeren mailer gavekortet (HTML og tekst) til modtageren, når
     datoen (højst et år frem) og klokkeslættet (`deliver_time`, standard
@@ -389,9 +435,8 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   Ordrer og gaver.
 - **Tak:** første gang en gave indløses, mailer workeren køberen, at gaven er
   indløst.
-- **Modtageren laver sin egen bog:** den indløste gave gør modtagerens næste
-  nye bog betalt (`gift_cards.book_id`), og modtageren er dens skaber. Bogen
-  er klar, så snart stemmen er valgt på smagsprøven, uden betaling.
+- **Modtageren laver sin egen bog** og er dens skaber. Gaven er kredit, som
+  betaler bogen helt eller delvis ved købet (se "Kredit").
 - **Udstedt fra admin** (bygget 19. nov. 2026, #86): vi kan give et gavekort
   væk uden betaling (kompensation, konkurrence, presse eller test, med en
   frivillig note). Det har ingen Stripe-session og intet beløb, men en grund
@@ -516,7 +561,8 @@ oprettes med den feature, der bruger dem.
 | `generation_jobs` | book_id, step, status, attempts, error |
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |
 | `book_assets` | fotos, omslag, PDF i Storage |
-| `orders` | stripe_session_id, number, beløb, payment_method, receipt_url |
+| `orders` | stripe_session_id (null, når kreditten betalte det hele), number, beløb, payment_method, receipt_url |
+| `credit_entries` | user_id, amount (øre, + tildeling / - forbrug), currency, expires_on, gift_card_id, grant_id, order_id |
 | `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, number, payment_method, receipt_url, from_name, message, deliver_on, deliver_time, sent_at, opened_at, redeemed_by, redeemed_at, book_id |
 | `book_access` | book_id, user_id, role (creator / recipient), archived_at |
 | `subscriptions` | user_id, stripe_id, plan (monthly / yearly), status, period_end |

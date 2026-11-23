@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Controller, Get, Header, Module, StreamableFile } from '@nestjs/common';
-import { MAIL_LOGOS, TEST_GUIDE_PDF } from '@storvify/shared';
+import { Controller, Get, Header, Module, NotFoundException, Param, StreamableFile } from '@nestjs/common';
+import { MAIL_LOGOS, mailSocialIcon, SOCIALS, TEST_GUIDE_PDF } from '@storvify/shared';
 
 // Logoerne i mails. De ligger her, fordi storvify.com og my.storvify.com står
 // bag Cloudflare Access, så en mailklient får et login i stedet for billedet.
@@ -17,6 +17,8 @@ const read = (file: string) => readFileSync(join(process.cwd(), 'assets', file))
 const color = read('logo.png');
 const cream = read('logo-cream.png');
 const testGuide = read(TEST_GUIDE_PDF);
+// De sociale mediers ikoner, under navnet mailen bruger (fx social-x-1.png).
+const socialIcons = new Map(SOCIALS.map(({ id }) => [mailSocialIcon(id), read(`social/${id}.png`)]));
 
 @Controller('assets')
 class AssetsController {
@@ -43,6 +45,17 @@ class AssetsController {
   @Header('Cache-Control', 'public, max-age=31536000, immutable')
   testGuide(): StreamableFile {
     return new StreamableFile(testGuide);
+  }
+
+  // Ikonerne for de sociale medier i bunden af mails. Står sidst, så de faste
+  // stier ovenfor vinder.
+  @Get(':file')
+  @Header('Content-Type', 'image/png')
+  @Header('Cache-Control', 'public, max-age=31536000, immutable')
+  socialIcon(@Param('file') file: string): StreamableFile {
+    const icon = socialIcons.get(file);
+    if (!icon) throw new NotFoundException();
+    return new StreamableFile(icon);
   }
 }
 

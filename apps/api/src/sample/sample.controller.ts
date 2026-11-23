@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   Headers,
@@ -10,7 +11,14 @@ import {
   UseGuards,
   type RawBodyRequest,
 } from '@nestjs/common';
-import { SampleVoiceSchema, type BookSample, type Checkout, type SampleVoice } from '@storvify/shared';
+import {
+  CheckoutInputSchema,
+  SampleVoiceSchema,
+  type BookSample,
+  type Checkout,
+  type CheckoutInput,
+  type SampleVoice,
+} from '@storvify/shared';
 import type { Request } from 'express';
 import { appUrlFor } from '../common/app-url';
 import { AuthGuard, UserId } from '../common/auth.guard';
@@ -41,9 +49,10 @@ export class SampleController {
   checkout(
     @UserId() userId: string,
     @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(CheckoutInputSchema)) input: CheckoutInput,
     @Headers('origin') origin?: string,
   ): Promise<Checkout> {
-    return this.sample.checkout(userId, id, appUrlFor(origin));
+    return this.sample.checkout(userId, id, appUrlFor(origin), input.pages);
   }
 }
 

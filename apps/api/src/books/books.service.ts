@@ -10,7 +10,6 @@ import {
 } from '@nestjs/common';
 import {
   bookAccess,
-  giftCards,
   bookChapters,
   bookOutlines,
   chapterAudio,
@@ -344,6 +343,15 @@ export class BooksService {
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
       .where(and(inArray(interviewSessions.bookId, bookIds), isNull(interviewMessages.topicKey)))
       .orderBy(desc(interviewMessages.createdAt));
+  }
+
+  /**
+   * Alt, der er fortalt til bogen, i minutter: emnerne i en guidet bog og
+   * minderne i Fortæl frit. Købsboksen anbefaler længden ud fra det.
+   */
+  async allToldMinutes(bookId: string): Promise<number> {
+    const topics = [...(await this.topicMinutes(bookId)).values()].reduce((sum, m) => sum + m, 0);
+    return topics + ((await this.toldMinutes([bookId])).get(bookId) ?? 0);
   }
 
   /** Fortalte minutter pr. bog. Bøger uden minder er ikke med. */
@@ -1040,30 +1048,6 @@ export class BooksService {
         })
         .returning({ id: books.id });
       await tx.insert(bookAccess).values({ bookId: book!.id, userId, role: 'creator' });
-      // Har brugeren indløst en gave, der ikke er brugt, er bogen betalt og
-      // springer betalingsmuren over (docs/DOMAIN.md, "Gavekort").
-      const [gift] = await tx
-        .select({ id: giftCards.id, extraPages: giftCards.extraPages, purchaserId: giftCards.purchaserId })
-        .from(giftCards)
-        .where(and(eq(giftCards.redeemedBy, userId), isNull(giftCards.bookId)))
-        .limit(1)
-        .for('update');
-      if (gift) {
-        await tx.update(giftCards).set({ bookId: book!.id }).where(eq(giftCards.id, gift.id));
-        // Køberens ekstra sider gør bogen længere.
-        await tx
-          .update(books)
-          .set({ paidAt: new Date(), extraPages: gift.extraPages })
-          .where(eq(books.id, book!.id));
-        // Køberen kan læse og lytte, når bogen er færdig. Modtageren kan
-        // fjerne adgangen igen.
-        if (gift.purchaserId && gift.purchaserId !== userId) {
-          await tx
-            .insert(bookAccess)
-            .values({ bookId: book!.id, userId: gift.purchaserId, role: 'recipient' })
-            .onConflictDoNothing();
-        }
-      }
       const completedAt = new Date();
       await tx
         .insert(bookSetupSteps)

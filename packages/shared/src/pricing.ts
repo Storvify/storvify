@@ -34,6 +34,18 @@ export function extraPagesPrice(extraPages: number): number {
 export const GIFT_EXTRA_PAGES = [0, 5, 10, 15] as const;
 
 /**
+ * Så mange sider kan en bog højst gøres længere end bogtypens ved købet
+ * (docs/DOMAIN.md, "Sider og pris"). Samme loft som gavens ekstra sider, som
+ * skrivningen allerede kan.
+ */
+export const MAX_EXTRA_PAGES = 15;
+
+/** Prisen for en bog på så mange sider i øre: grundprisen plus trinene over BASE_PAGES. */
+export function pagesPrice(baseAmount: number, pages: number): number {
+  return baseAmount + extraPagesPrice(pages - BASE_PAGES) * 100;
+}
+
+/**
  * Sidetallet, en bog af den type skrives til, og som prisen følger, plus de
  * ekstra sider fra en gave (books.extra_pages). books.template er tekst, så
  * en ukendt type regnes som grundproduktet.

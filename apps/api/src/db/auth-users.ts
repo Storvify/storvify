@@ -5,6 +5,8 @@ import { boolean, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-
 export const authUsersWithEmail = pgSchema('auth').table('users', {
   id: uuid('id').primaryKey(),
   email: text('email'),
+  // Gaver sendt til mailen ligger på kontoen, når mailen er bekræftet.
+  emailConfirmedAt: timestamp('email_confirmed_at', { withTimezone: true }),
   // Til kunder i admin (#86).
   lastSignInAt: timestamp('last_sign_in_at', { withTimezone: true }),
   isAnonymous: boolean('is_anonymous'),

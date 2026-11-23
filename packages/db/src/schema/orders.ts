@@ -35,7 +35,8 @@ export const orders = pgTable('orders', {
   userId: uuid()
     .notNull()
     .references(() => profiles.id, { onDelete: 'cascade' }),
-  stripeSessionId: text().notNull().unique(),
+  // Null, når kreditten betalte det hele (docs/DOMAIN.md, "Kredit").
+  stripeSessionId: text().unique(),
   // Beløbet i mindste enhed (øre) og valutaen, som Stripe opkrævede.
   amount: integer(),
   currency: text(),

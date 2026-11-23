@@ -96,12 +96,25 @@ export const BookSampleSchema = z.object({
   rest: z.string().default(''),
   // Bogens sidetal efter bogtypen: det, kunden køber. Default som ovenfor.
   pages: z.number().int().min(0).default(0),
+  // Den længde, materialet kan bære (recommendedPages). Brugeren vælger ved
+  // købet mellem pages og den i trin på 5 sider. Default som ovenfor.
+  recommendedPages: z.number().int().min(0).default(0),
+  // Brugerens kredit i øre i prisens valuta, som trækkes fra ved købet
+  // (docs/DOMAIN.md, "Kredit"). Default som ovenfor.
+  credit: z.number().int().min(0).default(0),
   paid: z.boolean(),
 });
 export type BookSample = z.infer<typeof BookSampleSchema>;
 
-/** Svaret på et køb: Stripe Checkouts side, som brugeren sendes til. */
+/**
+ * Svaret på et køb: Stripe Checkouts side, som brugeren sendes til, eller
+ * smagsprøven, når kreditten betalte det hele.
+ */
 export const CheckoutSchema = z.object({ url: z.string() });
+
+/** Købet: den valgte længde. Uden den købes bogtypens (ældre apps). */
+export const CheckoutInputSchema = z.object({ pages: z.number().int().positive().optional() });
+export type CheckoutInput = z.infer<typeof CheckoutInputSchema>;
 export type Checkout = z.infer<typeof CheckoutSchema>;
 
 /** Privat bucket til bøgernes lyd: `{bogId}/{spor-id}.mp3`. */

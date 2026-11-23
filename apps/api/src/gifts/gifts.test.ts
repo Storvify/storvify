@@ -1,13 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { bookAccess, books, giftCards, orders, profiles, type Db } from '@storvify/db';
+import { bookAccess, books, creditEntries, giftCards, orders, profiles, type Db } from '@storvify/db';
 import { giftToday } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { ConflictException, GoneException, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
+import { creditBalance, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
 import { AnalyticsService } from '../analytics/analytics.service';
 import type { SampleService } from '../sample/sample.service';
 import { OrdersService } from '../orders/orders.service';
@@ -22,6 +23,8 @@ const BUYER = '00000000-0000-4000-8000-000000000001';
 const RECIPIENT = '00000000-0000-4000-8000-000000000002';
 const OTHER = '00000000-0000-4000-8000-000000000003';
 
+const BASE = { amount: 49900, currency: 'dkk' };
+
 let db: Db;
 let gifts: GiftsService;
 let booksService: BooksService;
@@ -31,7 +34,7 @@ beforeEach(async () => {
   const client = new PGlite();
   await client.exec(`
     create schema auth;
-    create table auth.users (id uuid primary key, email text);
+    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, last_sign_in_at timestamptz, is_anonymous boolean, raw_app_meta_data jsonb);
     create role authenticated;
     create role anon;
     create role service_role;
@@ -71,26 +74,95 @@ async function gift(
   return code;
 }
 
-async function newBookPaid(userId: string) {
+// En ordre på en ny bog, som kreditten kan reserveres til.
+async function newOrder(userId: string) {
   const book = await booksService.create(userId, { templateId: 'one-chapter' });
-  const [row] = await db.select({ paidAt: books.paidAt }).from(books).where(eq(books.id, book.id));
-  return row!.paidAt !== null;
+  const [order] = await db.insert(orders).values({ bookId: book.id, userId }).returning({ id: orders.id });
+  return { bookId: book.id, orderId: order!.id };
 }
 
-describe('gavebeviser', () => {
-  it('en indløst gave betaler modtagerens næste nye bog, og kun den ene', async () => {
+function reserve(orderId: string, max: number) {
+  return db.transaction((tx) => reserveCredit(tx, RECIPIENT, orderId, 'dkk', max));
+}
+
+describe('kredit', () => {
+  it('en indløst gave giver kredit for det, køberen betalte, og en udstedt gave grundprisen plus siderne', async () => {
     const code = await gift();
+    await db.update(giftCards).set({ amount: 29800, currency: 'dkk' }).where(eq(giftCards.code, code));
     await gifts.redeem(RECIPIENT, code);
-    expect(await newBookPaid(RECIPIENT)).toBe(true);
-    expect(await newBookPaid(RECIPIENT)).toBe(false);
+    expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(29800);
+
+    await db.insert(giftCards).values({
+      code: 'ISSUEDCODE23',
+      issueReason: 'compensation',
+      paidAt: new Date(),
+      extraPages: 10,
+      recipientName: 'Mor',
+      fromName: 'Storvify',
+      locale: 'da',
+      deliverOn: '2026-12-24',
+    });
+    await gifts.redeem(RECIPIENT, 'ISSUEDCODE23');
+    // Grundprisen i testen er 499 kr., og 10 sider mere koster 49 kr.
+    expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(29800 + 49900 + 4900);
   });
 
-  it('køberen får adgang til bogen, modtageren laver med gaven, men ser den først, når den er færdig', async () => {
+  it('en sendt gave ligger på kontoen med samme bekræftede mail uden kode, uanset store og små bogstaver', async () => {
+    const code = await gift({ recipientEmail: ' R@Example.com' });
+    await db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.code, code));
+    // Ubekræftet mail: ingen gave.
+    expect(await grantGiftCredit(db, RECIPIENT, BASE)).toEqual([]);
+    expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(0);
+
+    await db.execute(sql`update auth.users set email_confirmed_at = now() where id = ${RECIPIENT}`);
+    expect(await grantGiftCredit(db, RECIPIENT, BASE)).toHaveLength(1);
+    expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(49900);
+    expect((await gifts.preview(RECIPIENT, code)).redeemed).toBe('byYou');
+  });
+
+  it('en ny bog er ikke betalt, fordi brugeren har kredit', async () => {
+    await gifts.redeem(RECIPIENT, await gift());
+    const book = await booksService.create(RECIPIENT, { templateId: 'one-chapter' });
+    const [row] = await db.select({ paidAt: books.paidAt }).from(books).where(eq(books.id, book.id));
+    expect(row!.paidAt).toBeNull();
+  });
+
+  it('et køb bruger aldrig mere kredit end saldoen, og to køb kan ikke bruge den samme', async () => {
+    await gifts.redeem(RECIPIENT, await gift());
+    const first = await newOrder(RECIPIENT);
+    const second = await newOrder(RECIPIENT);
+    expect(await reserve(first.orderId, 30000)).toBe(30000);
+    expect(await reserve(second.orderId, 30000)).toBe(19900);
+    expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(0);
+  });
+
+  it('et køb, der ikke blev betalt, giver kreditten tilbage', async () => {
+    await gifts.redeem(RECIPIENT, await gift());
+    const { orderId } = await newOrder(RECIPIENT);
+    await reserve(orderId, 20000);
+    await releaseCredit(db, orderId);
+    expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(49900);
+  });
+
+  it('kredit fra en gave betalt for mere end tre år siden kan ikke bruges', async () => {
     const code = await gift();
     await gifts.redeem(RECIPIENT, code);
-    const book = await booksService.create(RECIPIENT, { templateId: 'one-chapter' });
+    await db
+      .update(creditEntries)
+      .set({ expiresOn: '2020-01-01' })
+      .where(isNotNull(creditEntries.giftCardId));
+    expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(0);
+  });
 
-    const access = await db.select().from(bookAccess).where(eq(bookAccess.bookId, book.id));
+  it('køberen af gaven får adgang til bogen, kreditten betalte, men ser den først, når den er færdig', async () => {
+    await gifts.redeem(RECIPIENT, await gift());
+    const { bookId, orderId } = await newOrder(RECIPIENT);
+    await db.transaction(async (tx) => {
+      await reserveCredit(tx, RECIPIENT, orderId, 'dkk', 49900);
+      await linkGiftsToBook(tx, orderId, bookId, RECIPIENT);
+    });
+
+    const access = await db.select().from(bookAccess).where(eq(bookAccess.bookId, bookId));
     expect(access.map((a) => [a.userId, a.role]).sort()).toEqual(
       [
         [BUYER, 'recipient'],
@@ -99,15 +171,9 @@ describe('gavebeviser', () => {
     );
     expect(await booksService.list(BUYER)).toEqual([]);
   });
+});
 
-  it('gavens ekstra sider gør modtagerens bog længere', async () => {
-    const code = await gift();
-    await db.update(giftCards).set({ extraPages: 10 }).where(eq(giftCards.code, code));
-    await gifts.redeem(RECIPIENT, code);
-    const book = await booksService.create(RECIPIENT, { templateId: 'one-chapter' });
-    expect(book.extraPages).toBe(10);
-  });
-
+describe('gavebeviser', () => {
   it('en gave kan kun indløses af én konto', async () => {
     const code = await gift();
     await gifts.redeem(RECIPIENT, code);

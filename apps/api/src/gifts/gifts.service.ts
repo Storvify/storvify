@@ -33,6 +33,7 @@ import type { Queue } from 'bullmq';
 import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import { randomInt, randomUUID } from 'node:crypto';
 import Stripe from 'stripe';
+import { grantGiftCredit } from '../credits/credits';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { SampleService } from '../sample/sample.service';
@@ -98,7 +99,7 @@ export function toGift(row: PaidGift): Gift {
  * Gavebeviser (docs/DOMAIN.md, "Gavekort"): køberen betaler med Stripe
  * Checkout, workeren mailer koden til modtageren på den valgte dato (eller
  * køberen printer den selv), og modtageren indløser den inden for tre år.
- * Modtagerens næste nye bog er så betalt (BooksService.create). Kun webhooken
+ * Indløsningen giver modtageren kredit (docs/DOMAIN.md, "Kredit"). Kun webhooken
  * markerer et gavebevis betalt.
  */
 @Injectable()
@@ -288,14 +289,20 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     if (!redeemed || redeemed.redeemedBy !== userId) {
       throw new ConflictException('The gift is already redeemed');
     }
+    const claimed = await grantGiftCredit(this.db, userId, await this.sample.basePrice());
+    for (const giftId of claimed) this.thank(giftId);
     // Workeren takker køberen, men kun første gang. Gaven er indløst nu, så
     // svaret venter ikke på køen; uden Redis ville det ellers hænge.
-    if (!gift.redeemedBy) {
-      this.queue
-        .add('gift-redeemed', { giftId: gift.id })
-        .catch((error: unknown) => this.logger.error(`Takkemail for gave ${gift.id} kom ikke i kø`, error));
-    }
+    if (!gift.redeemedBy) this.thank(gift.id);
     return this.toPreview(userId, redeemed as PaidGift, email);
+  }
+
+  // Workeren takker køberen. Svaret venter ikke på køen; uden Redis ville
+  // det ellers hænge.
+  private thank(giftId: string): void {
+    this.queue
+      .add('gift-redeemed', { giftId })
+      .catch((error: unknown) => this.logger.error(`Takkemail for gave ${giftId} kom ikke i kø`, error));
   }
 
   // En ukendt eller ubetalt kode tæller som en forkert kode. Nøglen er
