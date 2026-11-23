@@ -27,12 +27,10 @@ export function StickyBar({ className, children }: { className?: string; childre
 
   return (
     <div
-      className={`sticky top-0 z-30 border-b transition-[translate,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] focus-within:translate-y-0 motion-reduce:transition-none ${
+      className={`sticky top-0 z-30 transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] focus-within:translate-y-0 motion-reduce:transition-none ${
         hidden ? '-translate-y-full' : 'translate-y-0'
       } ${
-        scrolled && !hidden
-          ? 'border-base-300 shadow-[0_10px_30px_-18px_rgba(69,6,42,0.35)]'
-          : 'border-transparent'
+        scrolled && !hidden ? 'shadow-[0_10px_30px_-18px_rgba(69,6,42,0.35)]' : ''
       } ${className ?? ''}`}
     >
       {children}

@@ -5,7 +5,17 @@ import {
   type StoryBibleStatus,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
 
@@ -32,10 +42,19 @@ export const storyBibles = pgTable(
   () => [check('story_bibles_status_check', oneOf('status', StoryBibleStatusSchema.options))],
 ).enableRLS();
 
+/** Et andet svar om det samme som faktum, med sit eget citat og sine svar. */
+export interface StoredFactAlternative {
+  value: string;
+  quote: string;
+  sourceMessageIds: string[];
+}
+
 /**
  * Ét faktum. source_message_ids er de svar, det kom fra, og quote er ordret
  * derfra. supported er false, når citatet ikke står i svaret; så skal
  * brugeren tjekke det. edited_at er sat, når brugeren har rettet det.
+ * alternatives er andre svar om det samme, som brugeren skal vælge imellem,
+ * med question som spørgsmålet og suggested som Jevs bud (0 er value).
  */
 export const storyFacts = pgTable(
   'story_facts',
@@ -50,6 +69,9 @@ export const storyFacts = pgTable(
     quote: text().notNull(),
     sourceMessageIds: uuid().array().notNull(),
     supported: boolean().notNull(),
+    alternatives: jsonb().$type<StoredFactAlternative[]>().notNull().default([]),
+    question: text(),
+    suggested: smallint(),
     editedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

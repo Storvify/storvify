@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -37,6 +38,15 @@ export class FactsController {
     @Body(new ZodValidationPipe(UpdateFactSchema)) input: UpdateFact,
   ): Promise<BookFacts> {
     return this.facts.update(userId, id, factId, input);
+  }
+
+  @Delete(':factId')
+  remove(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Param('factId', ParseUUIDPipe) factId: string,
+  ): Promise<BookFacts> {
+    return this.facts.remove(userId, id, factId);
   }
 
   @Post('approve')

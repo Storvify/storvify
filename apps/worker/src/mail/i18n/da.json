@@ -1,4 +1,6 @@
 {
   "written.subject": "\"{title}\" er klar til at blive læst",
-  "written.text": "Hej {name}\n\nBogen er skrevet. Læs den igennem, og godkend den, når du er tilfreds.\n\n{url}\n\nVenlig hilsen\nStorvify"
+  "written.text": "Hej {name}\n\nBogen er skrevet. Læs den igennem, og godkend den, når du er tilfreds.\n\n{url}\n\nVenlig hilsen\nStorvify",
+  "ready.subject": "\"{title}\" er klar",
+  "ready.text": "Hej {name}\n\nDin bog er færdig og læst op. Nu kan du læse den og høre den.\n\n{url}\n\nVenlig hilsen\nStorvify"
 }

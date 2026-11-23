@@ -75,7 +75,10 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
   3, `docs/DOMAIN.md`): tekst maskeret, ingen optagelse af interview,
   transskription, bogtekst, stemmeprøve eller afspiller, og brugeren kendes kun
   på profil-id. Ellers kører der ingen scripts ved siden af brugerens session
-  på `my.storvify.com`. Trinene i bogens flow måles server-side fra api'en.
-  Besluttet 19. nov. 2026; landingen tilføjet 21. nov. 2026.
+  på `my.storvify.com`, undtagen Stripe.js på betalingssiden
+  (`/books/:id/buy`), hentet med `@stripe/stripe-js/pure`, så det først
+  indlæses dér (besluttet 23. nov. 2026). Trinene i bogens flow måles
+  server-side fra api'en. Besluttet 19. nov. 2026; landingen tilføjet 21. nov.
+  2026.
 - **Tekst er dansk.** Kommentarer, commit-beskeder og docs skrives på dansk.
   UI-tekst ligger i oversættelsesfiler (da/en), aldrig hardcoded.

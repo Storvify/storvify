@@ -231,9 +231,11 @@ export function useBook(id: string) {
     // Mens kapitlerne skrives, følger siden med uden en genindlæsning.
     refetchInterval: (query) => {
       const book = query.state.data;
-      // Kapitel 1 til smagsprøven skrives også (betalingsmuren).
+      // Kapitel 1 til smagsprøven skrives også (betalingsmuren), og før det
+      // lægges kapitlerne. Overblikket viser begge dele.
       const writingSample = book?.progress.stage === 'sample' && book.progress.actor === 'storvify';
-      return writingSample ||
+      return book?.progress.stage === 'outline' ||
+        writingSample ||
         (book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total)
         ? 5000
         : false;
@@ -401,6 +403,15 @@ export function useUpdateFact(id: string) {
   });
 }
 
+export function useRemoveFact(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (factId: string) => api.books.removeFact(id, factId),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.books.facts(id), data),
+  });
+}
+
 export function useApproveFacts(id: string) {
   const api = useApiClient();
   const queryClient = useQueryClient();
@@ -537,6 +548,12 @@ export function useRequestSampleVoice(id: string) {
 export function useCheckout(id: string) {
   const api = useApiClient();
   return useMutation({ mutationFn: (input?: CheckoutInput) => api.books.checkout(id, input) });
+}
+
+// Fluebenet om fortrydelsesret gemmes på ordren, lige før kortet betales.
+export function useWaiveWithdrawal(id: string) {
+  const api = useApiClient();
+  return useMutation({ mutationFn: () => api.books.waiveWithdrawal(id) });
 }
 
 // Hvor mange gange listen hentes, mens vi venter på Stripes webhook.

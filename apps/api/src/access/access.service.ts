@@ -1,6 +1,6 @@
 import { BadGatewayException, GoneException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { bookAccess, bookInvites, books, giftCards, profiles, type Db } from '@storvify/db';
-import { SUPPORT_EMAIL, type BookAccess, type InviteByEmail, type InvitePreview } from '@storvify/shared';
+import { type BookAccess, type InviteByEmail, type InvitePreview } from '@storvify/shared';
 import { randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
@@ -80,7 +80,7 @@ export class AccessService {
     const sent = await this.brevo.send({
       to: input.email,
       ...inviteMail(book.locale, { from: inviter?.name ?? null, title: book.title, url: inviteUrl(token) }),
-      replyTo: SUPPORT_EMAIL,
+      from: 'noreply',
     });
     // En invitation, der aldrig kom frem, skal ikke stå og vente i oversigten.
     if (!sent) {

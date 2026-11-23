@@ -19,7 +19,19 @@ export const FLOW_WIDTH = 'max-w-5xl';
  */
 export const STORY_WIDTH = 'max-w-[1440px] xl:px-24';
 
-export function FlowPage({ book, children }: { book: Book; children: ReactNode }) {
+// Med title står sidens navn i midten af headeren (som "Dine svar"), og
+// bogens titel står ikke over indholdet. action er fx en hjælpeknap til højre.
+export function FlowPage({
+  book,
+  title,
+  action,
+  children,
+}: {
+  book: Book;
+  title?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const { t } = useI18n();
   // En færdig bog har intet overblik over konstruktionen; vejen tilbage er bogen.
   const ready = book.progress.stage === 'ready';
@@ -29,11 +41,13 @@ export function FlowPage({ book, children }: { book: Book; children: ReactNode }
         to={ready ? `${bookPath(book)}/read` : bookOverviewPath(book)}
         label={t(ready ? 'book.toBook' : 'book.toOverview')}
         width={STORY_WIDTH}
+        title={title}
+        action={action}
       />
       <main
         className={`mx-auto flex w-full flex-1 ${STORY_WIDTH} flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10`}
       >
-        <p className="sv-eyebrow [overflow-wrap:anywhere]">{book.title}</p>
+        {!title && <p className="sv-eyebrow [overflow-wrap:anywhere]">{book.title}</p>}
         {children}
       </main>
     </div>
@@ -118,7 +132,9 @@ export function FlowFooter({
   children: ReactNode;
 }) {
   return (
-    <div className={`sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 bg-base-100 ${FADE_ABOVE} px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:gap-6 lg:px-12 lg:pb-6 xl:-mx-24 xl:px-24`}>
+    <div
+      className={`sticky bottom-0 -mx-4 mt-10 flex flex-col gap-3 bg-base-100 ${FADE_ABOVE} px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:-mx-12 lg:flex-row lg:items-center lg:gap-6 lg:px-12 lg:pb-6 xl:-mx-24 xl:px-24`}
+    >
       {error}
       <div className="flex flex-col lg:order-last lg:ml-auto lg:shrink-0">{children}</div>
       {note && <p className="text-center text-[15px] sv-muted lg:flex-1">{note}</p>}

@@ -21,7 +21,7 @@ import {
 } from '@storvify/shared';
 import type { Request } from 'express';
 import { appUrlFor } from '../common/app-url';
-import { AuthGuard, UserId } from '../common/auth.guard';
+import { AuthGuard, UserEmail, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { SampleService } from './sample.service';
 import { BookIdPipe } from '../books/book-id.pipe';
@@ -48,11 +48,19 @@ export class SampleController {
   @Post('checkout')
   checkout(
     @UserId() userId: string,
+    @UserEmail() email: string | undefined,
     @Param('id', BookIdPipe) id: string,
     @Body(new ZodValidationPipe(CheckoutInputSchema)) input: CheckoutInput,
     @Headers('origin') origin?: string,
   ): Promise<Checkout> {
-    return this.sample.checkout(userId, id, appUrlFor(origin), input.pages);
+    return this.sample.checkout(userId, id, appUrlFor(origin), input, email);
+  }
+
+  // Fluebenet over "Betal": sendes lige før Stripe bekræfter betalingen.
+  @Post('checkout/waive-withdrawal')
+  @HttpCode(204)
+  waiveWithdrawal(@UserId() userId: string, @Param('id', BookIdPipe) id: string): Promise<void> {
+    return this.sample.waiveWithdrawal(userId, id);
   }
 }
 

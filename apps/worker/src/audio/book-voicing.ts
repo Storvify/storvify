@@ -20,6 +20,7 @@ import { and, asc, eq, ne, sum } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { isFinalFailure } from '../ai/budget';
 import { DB } from '../db/db.module';
+import { sendBookMail } from '../mail/book-mail';
 import { sendMail, SUPPORT_EMAIL } from '../mail/mail';
 import { MODEL, speak, STOCK_VOICE_IDS, toWords, withOwnClone } from './elevenlabs';
 import { concatMp3, durationMs } from './mp3';
@@ -83,6 +84,9 @@ export class BookVoicing {
     }
     await this.db.update(books).set({ status: 'ready' }).where(eq(books.id, bookId));
     this.logger.log(`Voiced book ${bookId}: ${rows.length} chapters`);
+    // Kun den kørsel, der læste noget op, sender, så et job, der kører igen
+    // på en færdig bog, ikke giver to mails.
+    if (pending.length > 0) await sendBookMail(this.db, bookId, 'ready');
   }
 
   private async voiceChapter(bookId: string, chapter: PendingChapter, voiceId: string, budget: number) {

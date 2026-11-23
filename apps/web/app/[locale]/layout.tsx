@@ -41,11 +41,17 @@ export default async function LocaleLayout({
 
   return (
     // Scriptet sætter data-signed-in på <html> før React hydrerer.
-    <html lang={parsed.data} suppressHydrationWarning>
+    // Roden er bordeaux, så det man ser, når siden trækkes forbi toppen eller
+    // bunden, passer til toplinjen og footeren. Selve siden (body) er creme.
+    <html
+      lang={parsed.data}
+      suppressHydrationWarning
+      style={{ background: 'var(--color-primary)' }}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: signedInScript }} />
       </head>
-      <body className="bg-[#fcf6ea] text-stone-900 antialiased">
+      <body className="min-h-screen bg-[#fcf6ea] text-stone-900 antialiased">
         {children}
         <Analytics apiKey={ENV.POSTHOG_KEY} host={ENV.POSTHOG_HOST} />
       </body>

@@ -41,6 +41,10 @@ export const orders = pgTable('orders', {
   amount: integer(),
   currency: text(),
   paidAt: timestamp({ withTimezone: true }),
+  // Hvornår brugeren satte fluebenet og bad os gå i gang med det samme, så
+  // fortrydelsesretten bortfalder, når skrivningen starter (forbrugeraftale-
+  // loven § 18, stk. 2, nr. 13). Null for køb fra før fluebenet.
+  withdrawalWaivedAt: timestamp({ withTimezone: true }),
   ...orderColumns(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

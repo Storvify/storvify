@@ -1,4 +1,11 @@
-import { useBook, useBookAnswers, useBookOutline, useBookStory } from '@storvify/api-client';
+import {
+  queryKeys,
+  useBook,
+  useBookAnswers,
+  useBookAudio,
+  useBookOutline,
+  useBookStory,
+} from '@storvify/api-client';
 import {
   answersEditable,
   answeredQuestions,
@@ -9,10 +16,19 @@ import {
   type BookStory,
   type TopicStatus,
 } from '@storvify/shared';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { BookScene, FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
-import { CheckIcon, ChevronRightIcon, HelpIcon, MicIcon, PencilIcon } from '../../components/icons';
+import {
+  BookOpenIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  HelpIcon,
+  LockIcon,
+  MicIcon,
+  PencilIcon,
+} from '../../components/icons';
 import { BookProgress } from '../../components/book/book-progress';
 import { StoryGuide } from '../../components/book/story-guide';
 import { StartFactsButton } from '../../components/book/start-facts-button';
@@ -65,6 +81,9 @@ function StoryOverview({ id }: { id: string }) {
   const telling = book.progress.stage === 'interview';
   // Kapitel 1 til smagsprøven skrives (betalingsmuren, docs/DOMAIN.md).
   const writingSample = book.progress.stage === 'sample' && book.progress.actor === 'storvify';
+  // Vi lægger kapitlerne og skriver kapitel 1. Ventetiden står her i
+  // overblikket, ikke på en side for sig.
+  const drafting = book.progress.stage === 'outline' || writingSample;
   // Der er fortalt nok til en bog (enoughForBook): næste skridt er at gøre
   // klar til bogen (fakta).
   const ready = telling && story.data.enough;
@@ -72,6 +91,7 @@ function StoryOverview({ id }: { id: string }) {
   const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
   // Alle emner har et svar, men der mangler lidt: runde 2 i interviewet.
   const needMore = telling && !ready && topics.length > 0 && done === topics.length;
+  const next = telling ? null : nextStep(book);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -144,7 +164,8 @@ function StoryOverview({ id }: { id: string }) {
           )}
           {ready && <MoreFirstButton id={id} className="mt-2.5 w-full lg:hidden" />}
 
-          {(book.progress.stage === 'writing' || writingSample) && (
+          {drafting && <DraftingStatus book={book} />}
+          {book.progress.stage === 'writing' && (
             <WritingScene id={id} fallback={topics.map((topic) => topic.title)} />
           )}
 
@@ -161,6 +182,7 @@ function StoryOverview({ id }: { id: string }) {
               <ActionNote answerCount={answerCount} />
             </div>
           )}
+          {next && <NextStepButton step={next} className="mt-6 hidden w-full lg:flex" />}
         </div>
 
         <section aria-labelledby="rejsen" className="flex flex-col">
@@ -176,11 +198,20 @@ function StoryOverview({ id }: { id: string }) {
           />
         </section>
 
-        {/* På mobil står knappen fast nederst, så den kan nås fra hele tidslinjen. */}
-        {telling && (
-          <div className={`sticky bottom-0 -mx-4 flex flex-col gap-2.5 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden ${FADE_ABOVE}`}>
-            <StartButton id={id} answerCount={answerCount} ready={ready} more={needMore} />
-            <ActionNote answerCount={answerCount} />
+        {/* På mobil og tablet står knappen videre fast nederst, så den kan nås
+            fra hele tidslinjen: interviewet, eller det næste skridt bagefter. */}
+        {(telling || next) && (
+          <div
+            className={`sticky bottom-0 -mx-4 flex flex-col gap-2.5 bg-base-100 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:hidden ${FADE_ABOVE}`}
+          >
+            {next ? (
+              <NextStepButton step={next} className="w-full" />
+            ) : (
+              <>
+                <StartButton id={id} answerCount={answerCount} ready={ready} more={needMore} />
+                <ActionNote answerCount={answerCount} />
+              </>
+            )}
           </div>
         )}
       </main>
@@ -249,8 +280,64 @@ function MoreFirstButton({ id, className }: { id: string; className: string }) {
   );
 }
 
+// Knappen ved det aktuelle trin i rejsen er rolig og kort. Den tydelige knap
+// videre står i bunden på mobil og tablet og i venstre kolonne på desktop
+// (NextStepButton), så næste skridt altid er det samme sted.
+const JOURNEY_BUTTON =
+  'btn border-0 bg-base-200 hover:bg-base-300 mt-3 gap-1.5 rounded-full px-5 text-[15px] font-medium';
+
+// Det næste skridt efter interviewet, når brugeren selv skal gøre noget. Null,
+// mens Storvify arbejder (fx skriver smagsprøven).
+function nextStep(
+  book: Book,
+): { to: string; label: 'journey.checkFacts' | 'journey.readBook' | 'journey.hearSample' } | null {
+  const { stage, actor } = book.progress;
+  if (stage === 'facts') return { to: `${bookPath(book)}/facts`, label: 'journey.checkFacts' };
+  if (stage === 'review') return { to: `${bookPath(book)}/review`, label: 'journey.readBook' };
+  if (stage === 'sample' && actor !== 'storvify')
+    return { to: `${bookPath(book)}/sample`, label: 'journey.hearSample' };
+  return null;
+}
+
+function NextStepButton({
+  step,
+  className,
+}: {
+  step: { to: string; label: 'journey.checkFacts' | 'journey.readBook' | 'journey.hearSample' };
+  className: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <Link to={step.to} className={`btn btn-primary btn-lg text-lg font-medium ${className}`}>
+      {t('story.next')}: {t(step.label)}
+      <ChevronRightIcon className="size-5" />
+    </Link>
+  );
+}
+
 // Når teksten er låst: videre til oplæsningen (routes/voice.tsx).
 type StageState = 'done' | 'current' | 'upcoming';
+
+// Rejsen, som brugeren ser den. Backendens trin samles: dispositionen og
+// kapitel 1 er ét trin, fordi de sker af sig selv efter hinanden, og alt efter
+// købet (resten skrives, gennemlæsning, oplæsning) er ét trin.
+type JourneyStep = 'setup' | 'interview' | 'memories' | 'facts' | 'drafting' | 'sample' | 'finishing';
+
+function journeySteps(book: Book): JourneyStep[] {
+  const told = book.flow.filter(
+    (stage): stage is 'setup' | 'interview' | 'memories' | 'facts' =>
+      stage === 'setup' || stage === 'interview' || stage === 'memories' || stage === 'facts',
+  );
+  return [...told, 'drafting', 'sample', 'finishing'];
+}
+
+function currentJourneyStep(book: Book): JourneyStep | null {
+  const { stage, actor } = book.progress;
+  if (stage === 'outline' || (stage === 'sample' && actor === 'storvify')) return 'drafting';
+  if (stage === 'writing' || stage === 'review' || stage === 'voicing') return 'finishing';
+  if (stage === 'ready' || stage === 'unknown') return null;
+  return stage;
+}
 
 // Hele bogens rejse som en lodret daisyUI-tidslinje. Stregen er udfyldt op til
 // det aktuelle trin, og hvert trins tilstand står også som tekst, så den ikke
@@ -271,35 +358,36 @@ function Journey({
   answerTopics: BookAnswers['topics'];
 }) {
   const { t } = useI18n();
-  // Dispositionen er ikke et trin for brugeren længere: Opus lægger kapitlerne
-  // på et minut, og kapitel 1 skrives af sig selv bagefter. Rejsen viser den
-  // derfor som en del af smagsprøven.
-  const flow = book.flow.filter((stage) => stage !== 'outline');
-  const current = book.progress.stage === 'outline' ? 'sample' : book.progress.stage;
-  const writingSample =
-    current === 'sample' && (book.progress.stage === 'outline' || book.progress.actor === 'storvify');
-  const currentIndex = flow.indexOf(current);
+  const steps = journeySteps(book);
+  const current = currentJourneyStep(book);
+  // En færdig bog har klaret hele rejsen.
+  const currentIndex = book.progress.stage === 'ready' ? steps.length : current ? steps.indexOf(current) : -1;
+  const stage = book.progress.stage;
 
   return (
     <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon mt-5">
-      {flow.map((stage, index) => {
+      {steps.map((step, index) => {
         const state: StageState =
           index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'upcoming';
         return (
           // timeline-snap-icon giver en tom venstrekolonne, der skubber
           // tidslinjen væk fra overskriften. Den fjernes, så tidslinjen står
           // lige under "Bogens rejse".
-          <li key={stage} className="[--timeline-col-start:0]">
+          <li key={step} className="[--timeline-col-start:0]">
             {index > 0 && <hr className={index <= currentIndex ? 'bg-primary' : 'bg-base-300'} />}
             <div className="timeline-middle">
               <StageMark
                 state={state}
-                working={state === 'current' && (stage === 'writing' || (stage === 'sample' && writingSample))}
+                locked={step === 'finishing' && state === 'upcoming'}
+                working={
+                  state === 'current' &&
+                  (step === 'drafting' || (step === 'finishing' && stage !== 'review'))
+                }
               />
             </div>
             <div
               className={
-                index < flow.length - 1
+                index < steps.length - 1
                   ? 'timeline-end mb-4 w-full pl-1 lg:mb-7'
                   : 'timeline-end w-full pl-1'
               }
@@ -312,7 +400,7 @@ function Journey({
                     : 'text-[17px] font-bold leading-snug'
                 }
               >
-                {t(`progress.stage.${stage}`)}
+                {t(`journey.step.${step}`)}
               </h3>
               <p
                 className={
@@ -321,28 +409,31 @@ function Journey({
                     : 'mt-0.5 text-[15px] leading-snug sv-muted'
                 }
               >
-                {t(stage === 'sample' && state === 'current' && writingSample ? 'journey.sampleWriting' : `journey.${stage}`)}
+                {t(step === 'drafting' && state === 'done' ? 'journey.draftingDone' : `journey.${step}`)}
               </p>
-              {stage === 'writing' && state === 'current' && book.chapters.total > 0 && (
+              {step === 'finishing' && stage === 'writing' && book.chapters.total > 0 && (
                 <WritingProgress done={book.chapters.done} total={book.chapters.total} />
               )}
-              {stage === 'review' && state === 'current' && (
-                <Link
-                  to={`${bookPath(book)}/review`}
-                  className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
-                >
+              {step === 'finishing' && stage === 'voicing' && <VoicingProgress book={book} />}
+              {step === 'finishing' && stage === 'review' && (
+                <Link to={`${bookPath(book)}/review`} className={JOURNEY_BUTTON}>
                   {t('journey.readBook')}
+                  <ChevronRightIcon className="size-4" />
                 </Link>
               )}
-              {stage === 'sample' && state === 'current' && !writingSample && (
-                <Link
-                  to={`${bookPath(book)}/sample`}
-                  className="btn btn-primary btn-lg mt-3 w-full text-lg font-medium lg:w-auto lg:px-8"
-                >
+              {step === 'facts' && state === 'current' && (
+                <Link to={`${bookPath(book)}/facts`} className={JOURNEY_BUTTON}>
+                  {t('journey.checkFacts')}
+                  <ChevronRightIcon className="size-4" />
+                </Link>
+              )}
+              {step === 'sample' && state === 'current' && (
+                <Link to={`${bookPath(book)}/sample`} className={JOURNEY_BUTTON}>
                   {t('journey.hearSample')}
+                  <ChevronRightIcon className="size-4" />
                 </Link>
               )}
-              {stage === 'interview' && state === 'current' && topics.length > 0 && (
+              {step === 'interview' && state === 'current' && topics.length > 0 && (
                 <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">
                   {topics.map((topic, i) => {
                     const status = topic.key === nextKey ? 'next' : topic.status;
@@ -387,7 +478,7 @@ function Journey({
                   })}
                 </ul>
               )}
-              {stage === 'interview' && state === 'current' && editable && (
+              {step === 'interview' && state === 'current' && editable && (
                 <Link
                   to={`${bookPath(book)}/topics`}
                   className="btn btn-ghost mt-2 -ml-3 gap-2 text-[15px] font-medium"
@@ -397,13 +488,68 @@ function Journey({
                 </Link>
               )}
             </div>
-            {index < flow.length - 1 && (
+            {index < steps.length - 1 && (
               <hr className={index < currentIndex ? 'bg-primary' : 'bg-base-300'} />
             )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+// Mens vi lægger kapitlerne og skriver kapitel 1: hvad der sker lige nu, og
+// at siden opdaterer sig selv (useBook spørger igen hvert 5. sekund). Fejler
+// dispositionen, kan den startes igen på /outline.
+function DraftingStatus({ book }: { book: Book }) {
+  const { t } = useI18n();
+  const outline = useBookOutline(book.id);
+  const failed = outline.data?.status === 'failed';
+  const writing = book.progress.stage === 'sample';
+  const steps = [t('drafting.step.outline'), t('drafting.step.chapter'), t('drafting.step.ready')];
+  const now = writing ? 1 : 0;
+  return (
+    <section
+      aria-labelledby="drafting"
+      aria-live="polite"
+      className="mt-6 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
+    >
+      <h2 id="drafting" className="text-xl font-bold leading-snug">
+        {t(failed ? 'drafting.failed' : 'drafting.title')}
+      </h2>
+      <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">
+        {t(failed ? 'drafting.failedLead' : 'drafting.lead')}
+      </p>
+      {failed ? (
+        <Link to={`${bookPath(book)}/outline`} className={JOURNEY_BUTTON}>
+          {t('outline.retry')}
+          <ChevronRightIcon className="size-4" />
+        </Link>
+      ) : (
+        <ol className="mt-4 flex flex-col gap-2.5">
+          {steps.map((label, i) => (
+            <li
+              key={label}
+              aria-current={i === now ? 'step' : undefined}
+              className={`flex items-center gap-3 text-base ${i === now ? 'font-bold' : i > now ? 'sv-muted' : ''}`}
+            >
+              {i < now ? (
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
+                  <CheckIcon className="size-3.5" />
+                </span>
+              ) : i === now ? (
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
+                  <span className="sv-now size-2 rounded-full bg-primary" />
+                </span>
+              ) : (
+                <span className="size-6 shrink-0 rounded-full border-2 border-base-300" />
+              )}
+              {label}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
@@ -429,6 +575,50 @@ function WritingProgress({ done, total }: { done: number; total: number }) {
   );
 }
 
+// Mens bogen læses op (trinnet voicing, docs/STORY_FLOW.md): vores tur efter
+// godkendelsen. Boksen viser stemmen og hvor mange kapitler, der er læst op,
+// og teksten kan læses imens. Når alle har lyd, hentes bogen igen, så trinnet
+// skifter til ready, og siden sender videre til den færdige bog.
+function VoicingProgress({ book }: { book: Book }) {
+  const { id = '' } = useParams();
+  const { t } = useI18n();
+  const audio = useBookAudio(id);
+  const queryClient = useQueryClient();
+  const chapters = audio.data?.chapters ?? [];
+  const done = chapters.filter((chapter) => chapter.status === 'ready').length;
+  const total = chapters.length;
+  const allReady = total > 0 && done === total;
+  useEffect(() => {
+    if (allReady) void queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+  }, [allReady, id, queryClient]);
+
+  if (!audio.data) return null;
+  const delayed = chapters.some((chapter) => chapter.status === 'failed');
+  const label = t('voicing.progress', { done, total });
+  return (
+    <>
+      <div className="mt-3 rounded-box border border-base-300 bg-base-200 p-4">
+        <p role="status" className="text-base font-bold">
+          {t(`voicing.title.${audio.data.voice}`)}
+        </p>
+        <progress
+          className="progress progress-primary mt-3 w-full"
+          value={done}
+          max={total}
+          aria-label={label}
+        />
+        <p className="mt-2 text-sm sv-muted">
+          {label} · {t(delayed ? 'voicing.delayed' : 'voicing.lead')}
+        </p>
+      </div>
+      <Link to={`${bookPath(book)}/review`} className={JOURNEY_BUTTON}>
+        <BookOpenIcon className="size-4" />
+        {t('voicing.read')}
+      </Link>
+    </>
+  );
+}
+
 // Mens bogen skrives: kapitlerne fra den valgte disposition glider ind i bogen
 // (samme scene som ventesiden), så man kan se, at der arbejdes. Indtil
 // dispositionen er hentet, er det emnerne.
@@ -439,7 +629,16 @@ function WritingScene({ id, fallback }: { id: string; fallback: string[] }) {
   return <BookScene chips={chips} className="mt-8 lg:mt-10" />;
 }
 
-function StageMark({ state, working }: { state: StageState; working: boolean }) {
+// Resten af bogen er låst, indtil den er købt, så det sidste trin har en lås.
+function StageMark({
+  state,
+  working,
+  locked,
+}: {
+  state: StageState;
+  working: boolean;
+  locked: boolean;
+}) {
   if (state === 'done') {
     return (
       <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
@@ -451,6 +650,13 @@ function StageMark({ state, working }: { state: StageState; working: boolean }) 
     return (
       <span className="flex size-7 items-center justify-center rounded-full border-2 border-primary bg-base-100">
         <span className={`size-2.5 rounded-full bg-primary ${working ? 'sv-now' : ''}`} />
+      </span>
+    );
+  }
+  if (locked) {
+    return (
+      <span className="flex size-7 items-center justify-center rounded-full border-2 border-base-300 bg-base-100 sv-muted">
+        <LockIcon className="size-3.5" />
       </span>
     );
   }

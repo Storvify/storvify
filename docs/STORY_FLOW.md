@@ -62,10 +62,13 @@ login / opret konto
   (alle emner har et svar, og bogen er 70 % fuld, `enoughForBook`), og
   står på minder-siden, når minimum er nået.
 - **`/books/:id/outline`** er trinnet `outline`. Det starter af sig selv, når
-  fakta er godkendt, og er kun en venteside: "Vi lægger bogens kapitler", med
-  bogens emner i brugerens rækkefølge som kort, der glider ind i bogen. Opus
-  vælger formen, og kapitel 1 skrives af sig selv bagefter (trinnet `sample`,
-  vores tur, på storyflowet: "Vi skriver kapitel 1 til din smagsprøve"). Brugeren
+  fakta er godkendt. Opus vælger formen, og kapitel 1 skrives af sig selv
+  bagefter (trinnet `sample`, vores tur). Ventetiden for begge står i
+  overblikket (storyflowet), ikke på en side for sig (besluttet 23. nov.
+  2026): trinnet "Første kapitel" og et kort med "Lægger bogens kapitler",
+  "Skriver kapitel 1" og "Klar til smagsprøven". Siden opdaterer sig selv
+  hvert 5. sekund. `/outline` viser kun en fejl, der kan prøves igen, og de
+  gamle forslagskort; mens der arbejdes, sender den videre til overblikket. Brugeren
   vælger ikke mellem forslag længere; deres indflydelse er emnernes
   rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
   (`choosing`), får de gamle forslagskort.
@@ -73,9 +76,14 @@ login / opret konto
   "Læs din bog". Bogen kommer dertil, så snart alle kapitler er skrevet og
   har været gennem kodetjekket (`book_writings.status = written`). Kapitlerne
   står som kort med nummer, titel og sidetal (ca. 250 ord pr. side), og
-  "Læs" åbner kapitlet på `/books/:id/review/:nr` med forrige og næste
-  kapitel. Hvilke kapitler der er læst, gemmes i browseren på enheden.
-  "Godkend bogen" låser teksten (`POST /books/:id/chapters/approve` sætter
+  "Læs" åbner kapitlet på `/books/:id/review/:nr`. "Læs din bog" står i
+  headerens midte med ?-guiden til højre, og øverst står, hvor mange kapitler
+  der er godkendt. Kapitlet har en fast bund med en tilbage-pil (kun ikon) og
+  "Godkend og næste" på samme linje; kapitlet er godkendt, når der trykkes på
+  knappen, ikke når det åbnes. Er teksten låst, eller er et ønske åbent, går
+  knappen bare videre. Hvilke kapitler der er godkendt, gemmes i browseren på
+  enheden. "Godkend bogen" er slået fra, til alle kapitler er godkendt, og
+  låser teksten (`POST /books/:id/chapters/approve` sætter
   `locked_at` på alle kapitler), og bogen er klar (`ready`). Gennemlæsningen
   kommer efter købet; før det giver api'en kun kapitel 1 og afviser ønsker
   og godkendelse. Rejsen på
@@ -86,8 +94,9 @@ login / opret konto
   vises i teksten med de ændrede afsnit markeret, og "Behold ændringen" eller
   "Fortryd" afgør det. "Godkend bogen" er slået fra, mens et ønske er åbent.
 - **`/books/:id/sample`** er trinnet `sample` (designet "Smagsprøve og
-  betaling" i Kundedashboard), så snart kapitel 1 er skrevet. Hele kapitel 1
-  står på siden (`teaserText` plus `rest`), og under det omslaget og en afspiller, der læser
+  betaling" i Kundedashboard), så snart kapitel 1 er skrevet. Kun
+  begyndelsen af kapitel 1 står på siden (`teaserText`, ca. 480 tegn), og
+  teksten toner ud mod købet. Under det omslaget og en afspiller, der læser
   begyndelsen af kapitel 1 op (ca. 35 sekunder, `teaserText`, samme tekst som vises), med teksten
   ved siden af, hvor det ord, der siges, fremhæves. Lyden laves først, når en
   stemme vælges (`POST /books/:id/sample/voices/:voice`), og siden viser "Vi
@@ -117,13 +126,16 @@ login / opret konto
     bogen", når bogen er betalt, og at resten skrives nu. Webhooken starter
     skrivningen af resten, og bogen går til `writing` og så `review`. Regler i `docs/DOMAIN.md` ("Smagsprøve og
     betaling"). Samtykketeksten er et udkast, som en jurist skal læse.
-- **`/books/:id/voicing`** er trinnet `voicing`: efter godkendelsen læses
-  hele bogen op (vores tur, `docs/BOOK_PIPELINE.md`, "Oplæsning"). Titlen
-  følger stemmen ("Vi læser din bog op med din stemme / Idas / Mads'
-  stemme"), og hvert kapitel står med flueben, når det er læst op (`GET
-  /books/:id/audio`, spurgt igen hvert 5. sekund, mens kapitler venter).
-  "Læs bogen imens" går til gennemlæsningen. Er et kapitel fejlet, står der,
-  at det tager længere end ventet. Når alle kapitler har lyd, er bogen klar.
+- **Trinnet `voicing`** følges på storyflowet (`/books/:id/story`), ligesom
+  skrivningen: efter godkendelsen læses hele bogen op (vores tur,
+  `docs/BOOK_PIPELINE.md`, "Oplæsning"). Under "Bogen gøres færdig" i rejsen
+  står en boks, hvor titlen følger stemmen ("Vi læser din bog op med din
+  stemme / Idas / Mads' stemme"), med en linje for, hvor mange kapitler der
+  er læst op (`GET /books/:id/audio`, spurgt igen hvert 5. sekund, mens
+  kapitler venter). "Læs bogen imens" går til gennemlæsningen. Er et kapitel
+  fejlet, står der, at det tager længere end ventet. Når alle kapitler har
+  lyd, er bogen klar. `/books/:id/voicing` findes kun for gamle links og
+  sender videre til bogens trin.
 - **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
   omslaget, "Din bog er klar", titlen og "Læs bogen". Siden nås, når bogen er
   betalt og godkendt, og oplæsningen er færdig (en bog købt før lydbøgerne
@@ -220,9 +232,15 @@ login / opret konto
   svar. Har alle emner et svar, men er bogen under mærket, hedder knappen
   "Fortæl mere" og åbner runde 2 (`?more=1`), og kortet viser "Fortæl lidt
   mere, så er der nok til bogen". Over mærket står "Fortæl mere først" ved
-  "Se dine svar". Bogens rejse tegnes fra `book.flow`, uden
-  `outline`: dispositionen er ikke et trin for brugeren, så rejsen viser den
-  som en del af "Bogen bliver til" (besluttet 12. nov. 2026). Indtil
+  "Se dine svar". Bogens rejse tegnes fra `book.flow`, men samlet til de
+  trin, brugeren oplever (besluttet 23. nov. 2026): Opsætning, Interview
+  (eller Dine minder), Fakta, Første kapitel (`outline` og `sample`, mens
+  vi skriver), Smagsprøve (`sample`, brugerens tur: læs begyndelsen, hør
+  stemmen, køb) og Bogen gøres færdig (`writing`, `review` og `voicing`
+  efter købet). Gennemlæsningen findes stadig; "Læs bogen" står i det
+  sidste trin, når det er brugerens tur. Knappen ved det aktuelle trin er
+  rolig, og "Næste: …" står fast nederst på mobil og tablet og i venstre
+  kolonne på desktop. Indtil
   interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
   sted: opsætningen, hvis den ikke er færdig, ellers storyflowet.
 

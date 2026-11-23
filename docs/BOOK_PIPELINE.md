@@ -132,7 +132,10 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
    ingen mail (besluttet 12. nov. 2026).
    Bygget: `sendBookMail` i `apps/worker/src/mail/book-mail.ts`, teksterne i
    `apps/worker/src/mail/i18n`. Kun skiftet til `written` sender, så et job,
-   der kører igen, ikke giver to mails. En fejl
+   der kører igen, ikke giver to mails. Brugeren får også en mail, når
+   bogen er læst op og helt færdig (`ready`, besluttet 23. nov. 2026):
+   oplæsningen tager 10-30 minutter, og de fleste lukker appen imens. Den
+   sendes fra `BookVoicing` af den kørsel, der læste kapitler op. En fejl
    logges og stopper ikke bogen. Api'en (svar fra admin, invitationer) og
    workeren sender med den samme `sendBrevoMail` i `@storvify/shared`;
    `sendMail` i workeren og `BrevoService` i api'en logger kun fejlen.
@@ -466,7 +469,7 @@ bud.
   og minder får korte mærker ([S1], [S2] …), og Opus (`claude-opus-5-5`,
   effort `high`) returnerer fakta som personer, steder, tidspunkter,
   begivenheder og citater. Hvert faktum har de svar, det kom fra, og et
-  ordret citat. Prompten er `story-bible` v3 i `@storvify/prompts`. v3
+  ordret citat. Prompten er `story-bible` v4 i `@storvify/prompts`. v3
   siger, at et opfølgende spørgsmål kun er kontekst og aldrig kilde, og
   Jev får ikke spørgsmålet, så fakta, der bygger på det, markeres. v2 gør
   `detail` kort (højst 8 ord) og uden "fortælleren" eller pronomen ("Else ·
@@ -482,18 +485,40 @@ bud.
   under "Skal tjekkes". Et faktum uden et svar, der findes, kommer ikke med.
   Fejler TypeSafe, fejler jobbet og prøves igen, så fakta aldrig gemmes
   utjekket.
+- **Modstrid (v4, 23. nov. 2026):** siger svarene forskellige ting om det
+  samme (to årstal, to stavemåder, to aldre), vælger Opus ikke selv. Det
+  andet svar står i `alternatives` med eget citat og egne svar, og
+  `question` er spørgsmålet til fortælleren ("Hvornår mødte du Lene?").
+  Jev tjekker hvert alternativ som et faktum (i samme `fact_check`-kald), og
+  koden tjekker citatet. Derefter ét Jev-kald pr. faktum med alternativer
+  (`checkDoubts`, trin `fact_doubt`): et ja/nej, om svarene virkelig
+  modsiger hinanden (under 0,3 droppes alternativerne, så brugeren ikke
+  spørges om noget, der begge dele kan være rigtigt), og et valg af det
+  rigtige svar med bogens andre fakta i state, så Jev kan regne "Jeg var 25"
+  mod et fødselsår. Over 0,7 er det `suggested` og valgt på forhånd; ellers
+  vælger brugeren selv.
+- **Kun navne, steder og tidspunkter tjekkes** (`CHECKED_FACT_KINDS`).
+  Begivenheder og citater bruges i bogen, men vises ikke; en begivenhed
+  eller et citat, vi ikke fandt i svarene, gemmes ikke.
 - **Data:** `story_bibles` (én pr. bog: `extracting`, `review`, `approved`,
-  `failed`, prompt-version, fejl) og `story_facts` (migration 0014). RLS uden
+  `failed`, prompt-version, fejl) og `story_facts` (migration 0014;
+  `alternatives`, `question` og `suggested` fra migration 0054). RLS uden
   policies, som interviewet. Kører jobbet igen, erstattes fakta.
 - **Fejl:** 3 forsøg. Fejler det sidste, bliver status `failed`, og brugeren
   kan starte igen.
-- **Godkendelse:** `/books/:id/facts` viser fakta grupperet, med de
-  markerede i et kort for sig ("Tjek venligst"), hvor brugeren bekræfter
-  ("Det er rigtigt", gemmes uændret) eller retter hvert. Citater står ikke
-  på siden, medmindre de er markeret; de bruges stadig, når bogen skrives. Brugeren retter (`PATCH /books/:id/facts/:factId`) og
-  godkender (`POST /books/:id/facts/approve`). Derefter er trinnet `outline`.
+- **Godkendelse** (designet "D11 Tjek fakta"): `/books/:id/facts` viser en
+  tidslinje over tidspunkterne med årstal, det, vi er i tvivl om, ét ad
+  gangen, og resten grupperet med søgning. Ved modstrid vælger brugeren et
+  af svarene, skriver et andet eller siger "Jeg ved det ikke" (begge svar
+  gemmes med "eller", så bogen skriver det åbent). Fandt vi det ikke i
+  svarene: "Ja, det passer" (gemmes uændret), ret det, eller "Det har jeg
+  ikke sagt" (`DELETE /books/:id/facts/:factId`). Brugeren retter
+  (`PATCH /books/:id/facts/:factId`) og godkender
+  (`POST /books/:id/facts/approve`), som afvises, så længe der er tvivl
+  (`inDoubt`). Derefter er trinnet `outline`. Svarenes lyd afspilles ikke:
+  den rå lyd er slettet, når den er transskriberet (`docs/RETENTION.md`).
 - **Pris:** logges i `ai_usage` som trin `story_bible` (Opus) og
-  `fact_check` (Jev, ét pr. kald).
+  `fact_check` og `fact_doubt` (Jev, ét pr. kald).
 
 Betalingsmuren står efter kapitel 1, ikke før story bible (`docs/DOMAIN.md`,
 "Smagsprøve og betaling"). Databehandleraftalen
@@ -789,8 +814,9 @@ afsnit over 9000 tegn deles ved en sætning), med `previous_text` og
 `next_text`, så tonefaldet hænger sammen. Segmenterne sættes sammen med
 ffmpeg til én mp3 pr. kapitel (`book-audio/{bogId}/chapters/{kapitelId}.mp3`),
 og ordenes tider samles til kapitlet (`joinTimings`, `chapter_audio.words`).
-Kapitler med lyd springes over, så et nyt forsøg fortsætter. Efter sidste
-forsøg bliver resten `failed`, og support får en mail.
+Kapitler med lyd springes over, så et nyt forsøg fortsætter. Når alle
+kapitler har lyd, får brugeren mailen "bogen er klar" (`sendBookMail`,
+`ready`). Efter sidste forsøg bliver resten `failed`, og support får en mail.
 Lyden har sit eget loft: den forventede pris for bogens tegn × 1,2
 (`audioBudget`, $0,30 pr. 1000 tegn). Prisen logges som `book_audio`, og
 loftet på $15 pr. bog gælder kun teksten.

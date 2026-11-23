@@ -94,3 +94,42 @@ export const storyBibleEnV3: PromptDefinition<Vars> = {
     'given to. Use it to understand the answer, but never as a source: a fact must be in ' +
     'the answer itself, and the quote is copied from the answer, never from the question.',
 };
+
+// v4: siger svarene forskellige ting om det samme (to årstal for samme
+// begivenhed, to stavemåder af et navn, to aldre), vælger Opus ikke selv. Det
+// andet svar står i alternatives med sit eget citat og sine svar, og question
+// er det spørgsmål, fortælleren skal svare på. Jev tjekker bagefter, at
+// alternativerne står i svarene og virkelig modsiger hinanden. Tidspunkter får
+// tiden i value og det, der skete, i detail, så de kan stå på en tidslinje.
+export const storyBibleDaV4: PromptDefinition<Vars> = {
+  ...storyBibleDaV3,
+  version: 4,
+  system:
+    storyBibleDaV3.system +
+    '\n- Et tidspunkt har tiden i value (fx "1992", "Foråret 1994", "14. aug. 1995") og det, ' +
+    'der skete, i detail (fx "mødte Lene ved Silkeborg").\n' +
+    '- Siger svarene forskellige ting om det samme (fx to årstal for den samme begivenhed, to ' +
+    'stavemåder af et navn eller to aldre), så vælg ikke selv. Skriv det ene i value og de ' +
+    'andre i alternatives, hver med sit eget ordrette citat og de svar, det kom fra. Skriv i ' +
+    'question ét kort spørgsmål til fortælleren i du-form, som afgør det (fx "Hvornår mødte ' +
+    'du Lene?" eller "Hvordan staves byen?"). Ellers er alternatives tom og question tom.\n' +
+    '- Kun når svarene modsiger hinanden. To ting, der begge kan være rigtige (fx at flytte ' +
+    'to gange), er to fakta, ikke alternativer.',
+};
+
+export const storyBibleEnV4: PromptDefinition<Vars> = {
+  ...storyBibleEnV3,
+  version: 4,
+  system:
+    storyBibleEnV3.system +
+    '\n- A time has the time in value (e.g. "1992", "Spring 1994", "14 Aug 1995") and what ' +
+    'happened in detail (e.g. "met Lene near Silkeborg").\n' +
+    '- If the answers say different things about the same thing (e.g. two years for the same ' +
+    'event, two spellings of a name or two ages), do not choose yourself. Put one in value ' +
+    'and the others in alternatives, each with its own verbatim quote and the answers it came ' +
+    'from. In question, write one short question to the narrator, addressed as "you", that ' +
+    'settles it (e.g. "When did you meet Lene?" or "How is the town spelled?"). Otherwise ' +
+    'alternatives is empty and question is empty.\n' +
+    '- Only when the answers contradict each other. Two things that can both be true (e.g. ' +
+    'moving twice) are two facts, not alternatives.',
+};

@@ -41,18 +41,6 @@ export function teaserText(
   return space > 0 ? `${head.slice(0, space)} …` : head;
 }
 
-/** Kapitlets tekst efter teaseren (teaserText), uden mellemrum i starten. */
-export function textAfterTeaser(paragraphs: readonly { text: string }[]): string {
-  const full = paragraphs
-    .map((paragraph) => paragraph.text.trim())
-    .filter(Boolean)
-    .join('\n\n');
-  const teaser = teaserText(paragraphs);
-  // En teaser skåret midt i et ord ender på " …", så resten tager hele ordet med.
-  const from = teaser.endsWith(' …') ? teaser.length - 2 : teaser.length;
-  return full.slice(from).replace(/^\s+/, '');
-}
-
 /** Et ord i teaseren: tegnene from-to i teksten og hvornår det siges (sekunder). */
 export const SampleWordSchema = z.object({
   from: z.number().int().min(0),
@@ -91,9 +79,9 @@ export const BookSampleSchema = z.object({
   tracks: z.array(SampleTrackSchema),
   // Hele prisen for bogen: grundprisen plus det, bogens længde koster ekstra.
   price: BookPriceSchema,
-  // Resten af kapitel 1 efter teaseren, så hele kapitlet kan læses før købet.
-  // Default, så en ny app tåler en ældre api.
-  rest: z.string().default(''),
+  // Grundprisen (10 sider), som betalingssiden regner hver længde ud fra
+  // (pagesPrice). Default, så en ny app tåler en ældre api.
+  basePrice: BookPriceSchema.default(null),
   // Bogens sidetal efter bogtypen: det, kunden køber. Default som ovenfor.
   pages: z.number().int().min(0).default(0),
   // Den længde, materialet kan bære (recommendedPages). Brugeren vælger ved
@@ -110,10 +98,27 @@ export type BookSample = z.infer<typeof BookSampleSchema>;
  * Svaret på et køb: Stripe Checkouts side, som brugeren sendes til, eller
  * smagsprøven, når kreditten betalte det hele.
  */
-export const CheckoutSchema = z.object({ url: z.string() });
+export const CheckoutSchema = z.object({
+  url: z.string(),
+  // Til betalingen i appen (Payment Element): Checkout-sessionens hemmelighed.
+  // Null, når kreditten betalte det hele, eller betalingen sker på Stripes side.
+  clientSecret: z.string().nullable().default(null),
+});
 
-/** Købet: den valgte længde. Uden den købes bogtypens (ældre apps). */
-export const CheckoutInputSchema = z.object({ pages: z.number().int().positive().optional() });
+/**
+ * Købet: den valgte længde. Uden den købes bogtypens (ældre apps). Med
+ * embedded betales i appen (Payment Element) i stedet for på Stripes side.
+ */
+export const CheckoutInputSchema = z.object({
+  pages: z.number().int().positive().optional(),
+  embedded: z.boolean().optional(),
+  // Fjerner brugeren fluebenet ved gavekortet, betales hele prisen, og
+  // kreditten gemmes (docs/DOMAIN.md, "Kredit").
+  useCredit: z.boolean().optional(),
+  // Fluebenet over betalingsknappen: brugeren beder os gå i gang med det
+  // samme og ved, at fortrydelsesretten så bortfalder. Gemmes på ordren.
+  waiveWithdrawal: z.boolean().optional(),
+});
 export type CheckoutInput = z.infer<typeof CheckoutInputSchema>;
 export type Checkout = z.infer<typeof CheckoutSchema>;
 

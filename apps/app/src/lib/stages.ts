@@ -16,13 +16,15 @@ const stagePaths = {
   interview: (book) => `${bookPath(book)}/story`,
   memories: (book) => `${bookPath(book)}/memories`,
   facts: (book) => `${bookPath(book)}/facts`,
-  outline: (book) => `${bookPath(book)}/outline`,
+  // Kapitlerne lægges af sig selv, og ventetiden står i overblikket.
+  outline: (book) => `${bookPath(book)}/story`,
   writing: (book) => `${bookPath(book)}/story`,
   review: (book) => `${bookPath(book)}/review`,
   // Mens kapitel 1 skrives, følger brugeren det på storyflowet.
   sample: (book) =>
     book.progress.actor === 'storvify' ? `${bookPath(book)}/story` : `${bookPath(book)}/sample`,
-  voicing: (book) => `${bookPath(book)}/voicing`,
+  // Oplæsningen følges på storyflowet, ligesom skrivningen.
+  voicing: (book) => `${bookPath(book)}/story`,
   ready: (book) => `${bookPath(book)}/read`,
 } satisfies Record<BookStage, (book: Book) => string>;
 

@@ -73,14 +73,19 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
       );
     for (const gift of due) {
       if (!gift.recipientEmail) continue;
-      const sent = await sendMail({ to: gift.recipientEmail, ...giftMail(gift, ENV.APP_URL, ENV.API_URL) });
+      // Testmailen er fra support, så svar lander i Henvendelser i admin.
+      const sent = await sendMail({
+        to: gift.recipientEmail,
+        from: gift.issueReason === 'test' ? 'support' : 'noreply',
+        ...giftMail(gift, ENV.APP_URL, ENV.API_URL),
+      });
       if (!sent) continue;
       await this.db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.id, gift.id));
       this.logger.log(`Sent gift card ${gift.id}`);
       if (gift.copyToBuyer && gift.purchaserId) {
         const email = await this.buyerEmail(gift.purchaserId);
         // Kopien er en ekstra; går den galt, er gaven stadig sendt.
-        if (email) await sendMail({ to: email, ...giftCopyMail(gift, ENV.APP_URL, ENV.API_URL) });
+        if (email) await sendMail({ to: email, from: 'noreply', ...giftCopyMail(gift, ENV.APP_URL, ENV.API_URL) });
       }
     }
   }
@@ -89,7 +94,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
     const [gift] = await this.db.select().from(giftCards).where(eq(giftCards.id, giftId));
     if (!gift?.purchaserId) return;
     const email = await this.buyerEmail(gift.purchaserId);
-    if (email) await sendMail({ to: email, ...giftThanksMail(gift, ENV.APP_URL) });
+    if (email) await sendMail({ to: email, from: 'noreply', ...giftThanksMail(gift, ENV.APP_URL) });
   }
 
   private async buyerEmail(userId: string): Promise<string | null> {

@@ -1,7 +1,6 @@
 import {
   useBook,
   useBookOutline,
-  useBookStory,
   useChooseOutline,
   useRetryOutline,
 } from '@storvify/api-client';
@@ -9,12 +8,13 @@ import type { OutlineProposal } from '@storvify/shared';
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
-import { FLOW_BUTTON, FlowFooter, FlowPage, Waiting } from '../../components/book/flow';
+import { FLOW_BUTTON, FlowFooter, FlowPage } from '../../components/book/flow';
 import { useI18n } from '../../i18n/i18n';
 
 // Disposition (docs/BOOK_PIPELINE.md, fase 3): Opus lægger kapitlerne i den
-// rækkefølge, brugeren gav emnerne, og bogen skrives med det samme. Siden viser
-// kun ventetiden. Bøger fra før, hvor brugeren valgte mellem 2-3 forslag, kan
+// rækkefølge, brugeren gav emnerne, og bogen skrives med det samme. Ventetiden
+// står i overblikket (story.tsx), så siden viser kun en fejl, der kan prøves
+// igen. Bøger fra før, hvor brugeren valgte mellem 2-3 forslag, kan
 // stadig stå og vente på et valg; de får forslagene som kort (Choose).
 export function Outline() {
   const { id = '' } = useParams();
@@ -24,36 +24,15 @@ export function Outline() {
   if (isPending || outline.isPending) return null;
   if (error || outline.error) return <Navigate to="/" replace />;
   const { status } = outline.data;
-  if (status === null || status === 'chosen') return <Navigate to={`/books/${id}`} replace />;
+  if (status === null || status === 'chosen' || status === 'drafting') {
+    return <Navigate to={`/books/${id}`} replace />;
+  }
 
   return (
     <FlowPage book={book}>
-      {status === 'drafting' && <Drafting id={id} startedAt={outline.data.startedAt} />}
       {status === 'failed' && <Failed id={id} />}
       {status === 'choosing' && <Choose id={id} proposals={outline.data.proposals} />}
     </FlowPage>
-  );
-}
-
-// Mens AI'en lægger kapitlerne: bogens emner glider ind i bogen i brugerens
-// rækkefølge. Typisk et minuts tid. Siden spørger igen hvert 3. sekund og
-// skifter selv til skrivningen.
-function Drafting({ id, startedAt }: { id: string; startedAt: string | null }) {
-  const { t, locale } = useI18n();
-  const story = useBookStory(id, locale);
-  return (
-    <Waiting
-      title={t('outline.drafting')}
-      lead={t('outline.draftingLead')}
-      chips={story.data?.topics.map((topic) => topic.title) ?? []}
-      steps={[
-        { label: t('outline.step.read'), from: 0 },
-        { label: t('outline.step.draft'), from: 35 },
-        { label: t('outline.step.ready'), from: 90 },
-      ]}
-      startedAt={startedAt}
-      expectedSeconds={60}
-    />
   );
 }
 

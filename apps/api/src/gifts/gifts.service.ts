@@ -190,7 +190,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       deliverTime: input.deliverTime,
       extraPages: input.extraPages,
     });
-    return { url: session.url };
+    return { url: session.url, clientSecret: null };
   }
 
   // Køberen flytter en planlagt gave på mail. Kun en gave, der hverken er

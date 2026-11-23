@@ -3,23 +3,28 @@ import { formatGiftCode, giftExpiresOn } from './gift';
 import da from './i18n/gift-mail.da.json';
 import en from './i18n/gift-mail.en.json';
 import type { Locale } from './locale';
-import { SOCIALS, type SocialId } from './socials';
+import {
+  CREME,
+  DISPLAY,
+  escape,
+  FONT,
+  KORAL,
+  MAIL_LOGOS,
+  mailButton,
+  mailDocument,
+  mailFooter,
+  mailHeader,
+  MINT,
+  MUTED,
+  PLUM,
+  ROSA,
+} from './mail-layout';
 
 // Gavekortets mails. Ligger her og ikke i workeren, så admin kan vise mailen,
 // før et gavekort udstedes. Workeren sender dem.
 
 const MESSAGES: Record<Locale, Record<string, string>> = { da, en };
 
-// Designets farver ("Gavekort - email"). Mailklienter kender ikke appens tema.
-const PLUM = '#45062A';
-const CREME = '#FFF3F0';
-const ROSA = '#FCE7E2';
-const KORAL = '#FF665E';
-const MINT = '#18D8B6';
-// Dæmpet plum til småtekst. Ikke opacity, som Outlook ignorerer.
-const MUTED = '#8A6B79';
-const FONT = "'DM Sans', Arial, sans-serif";
-const DISPLAY = "'Nunito', Arial, sans-serif";
 // Gavekortets forside, samme farver som kortet i appen (gift-card.tsx, "Aftenrød").
 // Outlook kender ikke gradienter og viser den plum baggrund.
 const CARD_PLUM = '#45062A';
@@ -29,46 +34,14 @@ const CARD_CORAL = '#FF8A80';
 const CARD_FRONT = `linear-gradient(160deg, ${CARD_PLUM} 0%, ${CARD_PLUM} 40%, #A01C47 85%, #C4234F 110%)`;
 
 /**
- * Logoerne i mailen. Api'en serverer dem under /assets, fordi storvify.com og
- * my.storvify.com står bag Cloudflare Access. De caches i et år, så skifter et
- * logo, SKAL tallet i filnavnet tælle op.
- */
-export const MAIL_LOGOS = { color: 'logo-1.png', cream: 'logo-cream-1.png' } as const;
-
-/**
  * Testguiden som PDF, eksporteret fra dokumentet "Brugertest af Storvify:
  * vejledning og opgaver". Api'en serverer den som logoerne og med samme cache,
  * så rettes guiden, SKAL tallet i filnavnet tælle op.
  */
 export const TEST_GUIDE_PDF = 'brugertest-1.pdf';
 
-/**
- * Ikonerne for de sociale medier i bunden af mailen, PNG i plum (mails viser
- * ikke SVG). Samme cache-regel: skifter et ikon, SKAL tallet tælle op.
- */
-export const MAIL_SOCIAL_ICON_VERSION = 1;
-export function mailSocialIcon(id: SocialId): string {
-  return `social-${id}-${MAIL_SOCIAL_ICON_VERSION}.png`;
-}
-
-// Ikonerne på en række, hvert med link. Alt-teksten er tom som ved logoet;
-// title giver navnet, når man holder musen over.
-function socialIcons(apiUrl: string): string {
-  return SOCIALS.map(
-    ({ id, name, href }) =>
-      `<a href="${escape(href)}" title="${escape(name)}" style="display:inline-block;margin:0 7px;text-decoration:none"><img src="${escape(`${apiUrl}/assets/${mailSocialIcon(id)}`)}" width="22" height="22" alt="" style="display:block;border:0;outline:none;width:22px;height:22px"></a>`,
-  ).join('');
-}
-
 // Google-formularen, hvor testbrugeren uploader optagelsen og svarer på seks spørgsmål.
 const TEST_UPLOAD_URL = 'https://forms.gle/px2pNCVyTy5QTtUQ8';
-
-// Logoet i farver på den lyse top. Bredde og højde står i tagget, så mailen
-// ikke hopper, mens billedet hentes. Alt-teksten er tom, så der ikke står
-// "Storvify" hen over toppen, hvis billedet ikke kan hentes.
-function topLogo(apiUrl: string): string {
-  return `<img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.color}`)}" width="132" height="35" alt="" style="display:inline-block;border:0;outline:none;width:132px;height:35px">`;
-}
 
 export interface GiftForMail {
   id: string;
@@ -88,15 +61,6 @@ export interface GiftMail {
   subject: string;
   text: string;
   html: string;
-}
-
-function escape(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
 
 function expires(gift: GiftForMail): string {
@@ -153,39 +117,21 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
   </td></tr>`
     : '';
 
-  const html = `<!doctype html>
-<html lang="${gift.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t('gift.subject')}</title>
-<style>
-/* Mobil: mindre skrift og mere plads til indholdet. Klienter uden media queries får desktop-udgaven. */
-@media (max-width:600px){
-  .sv-outer{padding:0!important}
-  .sv-box{border-radius:0!important}
-  .sv-px{padding-left:20px!important;padding-right:20px!important}
-  .sv-quote{padding-left:18px!important;padding-right:18px!important}
+  const html = mailDocument({
+    locale: gift.locale,
+    title: t('gift.subject'),
+    // Kortets tekster er mindre på mobil, så kortet ikke fylder hele skærmen.
+    css: `.sv-quote{padding-left:18px!important;padding-right:18px!important}
   .sv-card{padding-left:18px!important;padding-right:18px!important}
   .sv-card-top{padding-top:18px!important}
   .sv-card-bottom{padding-bottom:18px!important}
-  .sv-h1{font-size:26px!important}
-  .sv-lead{font-size:16px!important}
   .sv-msg{font-size:17px!important}
-  /* Kortets tekster er mindre på mobil, så kortet ikke fylder hele skærmen. */
   .sv-slogan{font-size:20px!important}
   .sv-badge{font-size:9px!important}
   .sv-small{font-size:12px!important}
   .sv-code{font-size:11px!important}
-  .sv-gap{height:20px!important}
-  .sv-btn{display:block!important;padding:14px 20px!important;font-size:16px!important}
-}
-</style></head>
-<body style="margin:0;padding:0;background:${CREME}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREME}"><tr><td class="sv-outer" align="center" style="padding:24px 12px">
-<table class="sv-box" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
-  <tr><td class="sv-px" align="center" style="background:${ROSA};padding:36px 40px 32px;text-align:center">
-    <p style="margin:0 0 28px;line-height:0">${topLogo(apiUrl)}</p>
-    <p style="margin:0 0 12px"><span style="display:inline-block;background:#ffffff;border-radius:999px;padding:6px 14px;font:700 12px ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${KORAL}">${t('giftHtml.kicker')}</span></p>
-    <h1 class="sv-h1" style="margin:0 0 14px;font:800 32px/1.15 ${DISPLAY};letter-spacing:-.02em;color:${PLUM}">${t('giftHtml.title')}</h1>
-    <p class="sv-lead" style="margin:0 auto;max-width:420px;font:17px/1.55 ${FONT};color:${PLUM}">${t('giftHtml.lead')}</p>
-  </td></tr>
+  .sv-gap{height:20px!important}`,
+    rows: `${mailHeader(apiUrl, { kicker: t('giftHtml.kicker'), title: t('giftHtml.title'), lead: t('giftHtml.lead') })}
   ${greeting}
   <tr><td class="sv-px" style="padding:28px 40px">
     <!--[if mso]><table role="presentation" width="480" cellpadding="0" cellspacing="0"><tr><td bgcolor="${CARD_PLUM}"><![endif]-->
@@ -210,7 +156,7 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
     <!--[if mso]></td></tr></table><![endif]-->
   </td></tr>
   <tr><td class="sv-px" align="center" style="padding:0 32px 8px">
-    <a class="sv-btn" href="${escape(url)}" style="display:inline-block;background:${KORAL};color:#ffffff;text-decoration:none;border-radius:999px;padding:16px 32px;font:700 17px ${FONT}">${t('giftHtml.button')}</a>
+    ${mailButton(url, t('giftHtml.button'))}
   </td></tr>
   <tr><td class="sv-px" style="padding:16px 40px 4px;font:15px/1.5 ${FONT};color:${PLUM};text-align:center">${t('giftHtml.fallback').replace('{site}', `<a href="https://${t('giftHtml.fallbackSite')}" style="font-weight:700;color:${PLUM}">${t('giftHtml.fallbackSite')}</a>`)}</td></tr>
   <tr><td class="sv-px" align="center" style="padding:8px 40px 28px">
@@ -221,10 +167,8 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
     <h2 style="margin:0 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('giftHtml.howTitle')}</h2>
     <table role="presentation" cellpadding="0" cellspacing="0">${steps}</table>
   </td></tr>
-  <tr><td class="sv-px" style="background:${ROSA};padding:20px 32px;font:13px/1.5 ${FONT};color:${PLUM}">${t(gift.issueReason ? 'giftHtml.footerIssued' : 'giftHtml.footer')}</td></tr>
-</table>
-</td></tr></table>
-</body></html>`;
+  ${mailFooter(apiUrl, gift.locale, t(gift.issueReason ? 'giftHtml.footerIssued' : 'giftHtml.footer'))}`,
+  });
 
   return {
     subject: fill('gift.subject'),
@@ -257,29 +201,12 @@ function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
   const paragraph = (key: string) =>
     `<p style="margin:12px 0 0;font:15px/1.55 ${FONT};color:${PLUM}">${t(key)}</p>`;
 
-  const html = `<!doctype html>
-<html lang="${gift.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t('test.subject')}</title>
-<style>
-@media (max-width:600px){
-  .sv-outer{padding:0!important}
-  .sv-box{border-radius:0!important}
-  .sv-px{padding-left:20px!important;padding-right:20px!important}
-  .sv-h1{font-size:26px!important}
-  .sv-lead{font-size:16px!important}
-  .sv-btn{display:block!important;padding:14px 20px!important;font-size:16px!important}
-}
-</style></head>
-<body style="margin:0;padding:0;background:${CREME}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREME}"><tr><td class="sv-outer" align="center" style="padding:24px 12px">
-<table class="sv-box" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
-  <tr><td class="sv-px" align="center" style="background:${ROSA};padding:36px 40px 32px;text-align:center">
-    <p style="margin:0 0 28px;line-height:0">${topLogo(apiUrl)}</p>
-    <p style="margin:0 0 12px"><span style="display:inline-block;background:#ffffff;border-radius:999px;padding:6px 14px;font:700 12px ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${KORAL}">${t('test.kicker')}</span></p>
-    <h1 class="sv-h1" style="margin:0 0 14px;font:800 32px/1.15 ${DISPLAY};letter-spacing:-.02em;color:${PLUM}">${t('test.title')}</h1>
-    <p class="sv-lead" style="margin:0 auto;max-width:480px;font:17px/1.55 ${FONT};color:${PLUM}">${t('test.lead')}</p>
-  </td></tr>
+  const html = mailDocument({
+    locale: gift.locale,
+    title: t('test.subject'),
+    rows: `${mailHeader(apiUrl, { kicker: t('test.kicker'), title: t('test.title'), lead: t('test.lead') })}
   <tr><td class="sv-px" align="center" style="padding:32px 32px 8px">
-    <a class="sv-btn" href="${escape(appUrl)}" style="display:inline-block;background:${KORAL};color:#ffffff;text-decoration:none;border-radius:999px;padding:16px 32px;font:700 17px ${FONT}">${t('test.button')}</a>
+    ${mailButton(appUrl, t('test.button'))}
   </td></tr>
   <tr><td class="sv-px" style="padding:24px 40px 0">
     ${heading('test.stepsTitle')}
@@ -310,14 +237,8 @@ function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
   <tr><td class="sv-px" style="padding:24px 40px 28px">
     <table role="presentation" width="70%" align="center" cellpadding="0" cellspacing="0"><tr><td style="font:13px/1.55 ${FONT};color:${MUTED};text-align:center">${t('test.privacy')}</td></tr></table>
   </td></tr>
-  <tr><td class="sv-px" align="center" style="background:${ROSA};padding:24px 32px 20px;font:13px/1.5 ${FONT};color:${PLUM};text-align:center">
-    <p style="margin:0 0 16px;line-height:0">${socialIcons(apiUrl)}</p>
-    ${t('test.footer')}<br>${t('test.footerHelp')}
-    <p style="margin:14px 0 0;font:600 12px ${FONT};color:${MUTED}">&copy; ${new Date().getFullYear()} Storvify</p>
-  </td></tr>
-</table>
-</td></tr></table>
-</body></html>`;
+  ${mailFooter(apiUrl, gift.locale, t('test.footer'))}`,
+  });
 
   const text = fill('test.text').replace('{guide}', guideUrl).replace('{upload}', TEST_UPLOAD_URL);
   return { subject: fill('test.subject'), text, html };

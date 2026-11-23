@@ -22,12 +22,12 @@
   "giftHtml.step2Text": "Vi skriver dine svar sammen til en bog.",
   "giftHtml.step3Title": "Del videre",
   "giftHtml.step3Text": "Familien får bogen og lydbogen.",
-  "giftHtml.footer": "Du får denne mail, fordi {from} har sendt dig en gave via Storvify. Spørgsmål? Skriv til support@storvify.com.",
+  "giftHtml.footer": "Du får denne mail, fordi {from} har sendt dig en gave via Storvify.",
   "giftThanks.subject": "{recipient} har indløst din gave",
   "giftThanks.text": "Hej\n\n{recipient} har indløst gavekortet fra dig og kan nu begynde at fortælle.\n\nSe gaven her:\n{url}\n\nVenlig hilsen\nStorvify",
   "giftHtml.validUntil": "Gyldig til og med {expires}",
   "giftHtml.extraPages": "Med {pages} ekstra sider",
-  "giftHtml.footerIssued": "Du får denne mail, fordi Storvify har givet dig en gave. Spørgsmål? Skriv til support@storvify.com.",
+  "giftHtml.footerIssued": "Du får denne mail, fordi Storvify har givet dig en gave.",
   "test.subject": "Tak fordi du vil teste Storvify",
   "test.kicker": "Brugertest",
   "test.title": "{recipient}, tak fordi du vil teste Storvify",
@@ -55,6 +55,5 @@
   "test.upload": "Upload din optagelse",
   "test.privacy": "Kun os bag Storvify ser optagelsen. Vi bruger den kun til at gøre appen bedre, og du kan altid bede os slette den.",
   "test.footer": "Du får denne mail, fordi du er med i en brugertest af Storvify.",
-  "test.footerHelp": "Spørgsmål? Skriv til support@storvify.com.",
   "test.text": "Hej {recipient}\n\nTak fordi du vil teste Storvify. Du prøver appen på din computer i cirka 60-90 minutter, mens du optager din skærm og din stemme. Vi tester appen og ikke dig, så der er ingen forkerte svar.\n\nSådan foregår det:\n1. Start en skærmoptagelse med mikrofonen slået til.\n2. Opret en konto i Storvify med denne mailadresse, og løs opgaverne nedenfor. Sig højt, hvad du tænker undervejs.\n3. Stop optagelsen, upload filen, og svar på seks korte spørgsmål.\n\nStorvify: {url}\n\nI guiden står, hvordan du optager på Mac og Windows, og hvad du gør, hvis du sidder fast:\n{guide}\n\nOpgaverne\nForestil dig, at du vil lave en bog om dit liv, og at du har fået et gavekort, som betaler den.\n1. Opret en konto.\n2. Opret din bog, og vælg det, du gerne vil fortælle om.\n3. Fortæl din historie med stemmen, til appen lader dig gå videre til bogen. Det kræver cirka 30 minutters fortælling i alt.\n4. Tjek det, appen har forstået om dig, og ret det, der er forkert.\n5. Læs første kapitel, når det er skrevet, og vælg, hvem der skal læse bogen op.\n6. Få resten af bogen ved at bruge dit gavekort.\n\nDu skal ikke betale med dit eget kort. Kan du ikke finde ud af at bruge gavekortet, så sig det højt, og stop dér.\n\nGavekortet ligger klar på din konto, når du opretter den med denne mailadresse. Skulle appen spørge efter en kode, er den {code}. Den kan bruges til og med {expires}.\n\nNår du er færdig, uploader du optagelsen og svarer på de seks spørgsmål her:\n{upload}\nFilen kan fylde over 1 GB, så send den ikke på mail.\n\nKun os bag Storvify ser optagelsen. Vi bruger den kun til at gøre appen bedre, og du kan altid bede os slette den.\n\nVenlig hilsen\nStorvify"
 }

@@ -9,6 +9,7 @@ import {
 } from '@storvify/db';
 import {
   FactKindSchema,
+  inDoubt,
   QUEUES,
   storyMethod,
   type BookFacts,
@@ -16,7 +17,7 @@ import {
   type UpdateFact,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
 import { OutlineService } from '../outline/outline.service';
@@ -93,6 +94,27 @@ export class FactsService {
       .from(storyFacts)
       .where(eq(storyFacts.bookId, bookId))
       .orderBy(asc(storyFacts.createdAt));
+    // Emnet, hvert citat kom fra, så siden kan skrive "Fra «emnet»".
+    const messageIds = [
+      ...new Set(
+        rows.flatMap((row) => [
+          row.sourceMessageIds[0]!,
+          ...row.alternatives.flatMap((alt) => alt.sourceMessageIds.slice(0, 1)),
+        ]),
+      ),
+    ];
+    const topics =
+      messageIds.length === 0
+        ? new Map<string, string | null>()
+        : new Map(
+            (
+              await this.db
+                .select({ id: interviewMessages.id, topicKey: interviewMessages.topicKey })
+                .from(interviewMessages)
+                .where(inArray(interviewMessages.id, messageIds))
+            ).map((m) => [m.id, m.topicKey]),
+          );
+    const topicOf = (ids: string[]) => (ids[0] && topics.get(ids[0])) ?? null;
     const kinds = FactKindSchema.options;
     const facts = rows
       .map((row) => ({
@@ -103,11 +125,18 @@ export class FactsService {
         quote: row.quote,
         supported: row.supported,
         edited: row.editedAt !== null,
+        topicKey: topicOf(row.sourceMessageIds),
+        alternatives: row.alternatives.map((alt) => ({
+          value: alt.value,
+          quote: alt.quote,
+          topicKey: topicOf(alt.sourceMessageIds),
+        })),
+        question: row.question,
+        suggested: row.suggested,
       }))
       .sort(
         (a, b) =>
-          Number(a.supported || a.edited) - Number(b.supported || b.edited) ||
-          kinds.indexOf(a.kind) - kinds.indexOf(b.kind),
+          Number(!inDoubt(a)) - Number(!inDoubt(b)) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind),
       );
     // Rækken ændres, når udtrækket starter, så updated_at er starttidspunktet.
     const startedAt = bible.status === 'extracting' ? bible.updatedAt.toISOString() : null;
@@ -130,10 +159,25 @@ export class FactsService {
     return this.get(userId, bookId);
   }
 
-  // Efter godkendelsen er story bible den eneste sandhed (docs/DOMAIN.md), og
-  // forslagene til dispositionen startes (fase 3).
-  async approve(userId: string, bookId: string): Promise<BookFacts> {
+  // Brugeren siger "Det har jeg ikke sagt" om et faktum, vi ikke kunne finde
+  // i svarene. Så kommer det ikke med i bogen.
+  async remove(userId: string, bookId: string, factId: string): Promise<BookFacts> {
     await this.inReview(userId, bookId);
+    const removed = await this.db
+      .delete(storyFacts)
+      .where(and(eq(storyFacts.id, factId), eq(storyFacts.bookId, bookId)))
+      .returning({ id: storyFacts.id });
+    if (removed.length === 0) throw new NotFoundException(`Fact ${factId} not found`);
+    return this.get(userId, bookId);
+  }
+
+  // Efter godkendelsen er story bible den eneste sandhed (docs/DOMAIN.md), og
+  // forslagene til dispositionen startes (fase 3). Det, vi er i tvivl om, skal
+  // brugeren have taget stilling til først.
+  async approve(userId: string, bookId: string): Promise<BookFacts> {
+    const { status, facts } = await this.get(userId, bookId);
+    if (status !== 'review') throw new ConflictException('Facts are not ready for review');
+    if (facts.some(inDoubt)) throw new ConflictException('Some facts are still in doubt');
     await this.db
       .update(storyBibles)
       .set({ status: 'approved', approvedAt: new Date() })

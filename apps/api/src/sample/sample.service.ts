@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { BadRequestException, ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { audioTracks, bookChapters, books, creditEntries, giftCards, orders, voices, type Db } from '@storvify/db';
 import {
   BOOK_AUDIO_BUCKET,
@@ -12,15 +12,15 @@ import {
   QUEUES,
   STOCK_VOICES,
   teaserText,
-  textAfterTeaser,
   type BookSample,
   type Checkout,
+  type CheckoutInput,
   type SampleVoice,
   type TeaserAudioJob,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
-import { and, eq, exists, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, exists, isNotNull, isNull } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { ENV } from 'varlock/env';
 import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.service';
@@ -52,6 +52,7 @@ export class SampleService {
     private readonly books: BooksService,
     @InjectQueue(QUEUES.audio) private readonly queue: Queue<TeaserAudioJob>,
     @InjectQueue(QUEUES.gifts) private readonly gifts: Queue,
+    @InjectQueue(QUEUES.orders) private readonly orderMails: Queue,
     private readonly bookAudio: BookAudioService,
   ) {}
 
@@ -112,11 +113,11 @@ export class SampleService {
     return {
       chapterTitle: chapter.title,
       text: teaserText(chapter.content),
-      rest: textAfterTeaser(chapter.content),
       readAloud,
       voices: choices,
       tracks,
       price,
+      basePrice: await this.basePrice(),
       credit: price ? await creditBalance(this.db, userId, price.currency) : 0,
       // Før købet er kun kapitel 1 skrevet, så sidetallet følger bogtypen.
       pages: bookPages(book.templateId, book.extraPages),
@@ -159,8 +160,16 @@ export class SampleService {
   // Køb af bogen. Kreditten reserveres til ordren; dækker den hele prisen,
   // er bogen betalt nu. Ellers betales resten med Stripe Checkout, og ordren
   // gemmes med sessionens id, så webhooken kan finde den.
-  // Uden pages købes bogtypens længde (ældre apps).
-  async checkout(userId: string, bookId: string, appUrl: string, pages?: number): Promise<Checkout> {
+  // Uden pages købes bogtypens længde (ældre apps). Med embedded betales i
+  // appen med Payment Element (Checkout Sessions, ui_mode elements); ellers
+  // på Stripes egen side.
+  async checkout(
+    userId: string,
+    bookId: string,
+    appUrl: string,
+    { pages, embedded = false, useCredit = true, waiveWithdrawal = false }: CheckoutInput = {},
+    email?: string,
+  ): Promise<Checkout> {
     const { book, paid } = await this.sampleBook(userId, bookId);
     if (paid) throw new ConflictException('The book is already paid');
     const back = `${appUrl}/books/${bookId}/sample`;
@@ -184,8 +193,11 @@ export class SampleService {
     await this.cancelOpenCheckouts(bookId);
 
     const { orderId, credit } = await this.db.transaction(async (tx) => {
-      const [order] = await tx.insert(orders).values({ bookId, userId }).returning({ id: orders.id });
-      const credit = await reserveCredit(tx, userId, order!.id, base.currency, total);
+      const [order] = await tx
+        .insert(orders)
+        .values({ bookId, userId, withdrawalWaivedAt: waiveWithdrawal ? new Date() : null })
+        .returning({ id: orders.id });
+      const credit = useCredit ? await reserveCredit(tx, userId, order!.id, base.currency, total) : 0;
       if (credit === total) {
         await tx
           .update(orders)
@@ -197,8 +209,8 @@ export class SampleService {
     });
     if (credit === total) {
       this.logger.log(`Book ${bookId} is paid with credit`);
-      await this.afterPaid(bookId);
-      return { url: `${back}?paid=1` };
+      await this.afterPaid(bookId, orderId);
+      return { url: `${back}?paid=1`, clientSecret: null };
     }
 
     let session: Stripe.Checkout.Session;
@@ -245,21 +257,24 @@ export class SampleService {
         // Reserveret kredit holdes kun en halv time (Stripes korteste), så en
         // opgivet betaling ikke låser den længe. Webhooken frigiver den.
         expires_at: credit > 0 ? Math.floor(Date.now() / 1000) + 31 * 60 : undefined,
-        success_url: `${back}?paid=1`,
-        cancel_url: back,
+        ...(embedded
+          ? { ui_mode: 'elements' as const, return_url: `${back}?paid=1`, customer_email: email }
+          : { success_url: `${back}?paid=1`, cancel_url: back }),
         locale: book.locale,
         client_reference_id: bookId,
         // extraPages: siderne oven i bogtypens, som bogen får, når den er betalt.
         metadata: { bookId, userId, orderId, extraPages: String(bookExtraPages) },
       });
-      if (!session.url) throw new Error('Stripe returned no checkout URL');
+      if (embedded ? !session.client_secret : !session.url) throw new Error('Stripe returned no checkout session');
     } catch (err) {
       await releaseCredit(this.db, orderId);
       await this.db.delete(orders).where(eq(orders.id, orderId));
       throw err;
     }
     await this.db.update(orders).set({ stripeSessionId: session.id }).where(eq(orders.id, orderId));
-    return { url: session.url };
+    return embedded
+      ? { url: `${back}?paid=1`, clientSecret: session.client_secret }
+      : { url: session.url!, clientSecret: null };
   }
 
   // Kredit for brugerens gaver. Gaver, der lige er indløst via mailen, får
@@ -295,6 +310,20 @@ export class SampleService {
   }
 
   // Bogen er betalt: gaver, hvis kredit betalte den, peger på bogen.
+  // Kortbetalingens ordre oprettes, når betalingssiden åbner, før fluebenet
+  // er sat. Fluebenet gemmes derfor lige før Stripe bekræfter betalingen, på
+  // den nyeste ubetalte ordre for bogen: den, siden viser. Ældre er stoppet.
+  async waiveWithdrawal(userId: string, bookId: string): Promise<void> {
+    const [order] = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(eq(orders.bookId, bookId), eq(orders.userId, userId), isNull(orders.paidAt)))
+      .orderBy(desc(orders.createdAt))
+      .limit(1);
+    if (!order) throw new NotFoundException('No open purchase');
+    await this.db.update(orders).set({ withdrawalWaivedAt: new Date() }).where(eq(orders.id, order.id));
+  }
+
   private async markBookPaid(
     tx: Parameters<Parameters<Db['transaction']>[0]>[0],
     orderId: string,
@@ -313,9 +342,22 @@ export class SampleService {
   // Før købet blev kun kapitel 1 skrevet (betalingsmuren). Nu skrives resten.
   // Oplæsningen starter kun, hvis teksten allerede er godkendt; ellers
   // starter den ved godkendelsen (ChaptersService.approve).
-  private async afterPaid(bookId: string): Promise<void> {
+  private async afterPaid(bookId: string, orderId: string): Promise<void> {
     await this.books.continueWriting(bookId);
     await this.bookAudio.start(bookId);
+    // Ordrebekræftelsen (workeren). Samme job-id pr. ordre, og jobbet bliver
+    // liggende en uge, så en gentaget hændelse fra Stripe ikke sender den igen.
+    await this.orderMails.add(
+      'order-paid',
+      { orderId },
+      {
+        jobId: `order-paid_${orderId}`,
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 30_000 },
+        removeOnComplete: { age: 7 * 24 * 3600 },
+        removeOnFail: { age: 7 * 24 * 3600 },
+      },
+    );
   }
 
   // Webhooken er eneste sandhed for betaling (docs/DOMAIN.md). Idempotent:
@@ -370,10 +412,10 @@ export class SampleService {
     // Uden for transaktionen og også ved en gentaget hændelse: fejler køen,
     // svarer webhooken med en fejl, og Stripe sender hændelsen igen.
     const [book] = await this.db
-      .select({ bookId: orders.bookId })
+      .select({ bookId: orders.bookId, orderId: orders.id })
       .from(orders)
       .where(and(eq(orders.stripeSessionId, session.id), isNotNull(orders.paidAt)));
-    if (book) await this.afterPaid(book.bookId);
+    if (book) await this.afterPaid(book.bookId, book.orderId);
   }
 
   // Betalingsmetoden og kvitteringen til "Ordrer og gaver". Fejler opslaget,

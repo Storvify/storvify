@@ -10,16 +10,32 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { ChapterRequestPanel } from '../../components/book/chapter-request';
-import { FLOW_BUTTON, FLOW_WIDTH, FlowBackBar, FlowFooter, FlowPage } from '../../components/book/flow';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, LockIcon } from '../../components/icons';
+import {
+  FADE_ABOVE,
+  FLOW_BUTTON,
+  FLOW_WIDTH,
+  FlowBackBar,
+  FlowFooter,
+  FlowPage,
+} from '../../components/book/flow';
+import { ReviewGuide, reviewGuideSeen } from '../../components/book/review-guide';
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  HelpIcon,
+  LockIcon,
+} from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 import { bookPath } from '../../lib/stages';
 
 // Gennemlæsningen (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"), designet
 // "Læs og godkend": kapitlerne som kort med nummer, titel og sidetal, og
-// "Godkend bogen" i bunden. Godkendelsen låser teksten, så den er klar til
-// oplæsning. Hvilke kapitler der er læst, gemmes i browseren på enheden,
-// ligesom mini-guiden, så det kræver ingen kolonne.
+// "Godkend bogen" i bunden. Hvert kapitel godkendes med "Godkend og næste" på
+// kapitlets side, og bogen kan først godkendes, når alle kapitler er det.
+// Godkendelsen låser teksten, så den er klar til oplæsning. Hvilke kapitler
+// der er godkendt, gemmes i browseren på enheden, ligesom mini-guiden, så det
+// kræver ingen kolonne.
 
 const readKey = (bookId: string) => `storvify.read.${bookId}`;
 
@@ -44,8 +60,12 @@ function markRead(bookId: string, index: number) {
 
 export function Review() {
   const { id = '' } = useParams();
+  const { t } = useI18n();
   const { data: book, isPending, error } = useBook(id);
   const chapters = useBookChapters(id);
+  // Indtil brugeren selv åbner eller lukker den (guide er null), åbner den af
+  // sig selv, hvis den ikke er set på denne enhed.
+  const [guide, setGuide] = useState<boolean | null>(null);
 
   if (isPending || chapters.isPending) return null;
   if (error || chapters.error) return <Navigate to="/" replace />;
@@ -53,8 +73,29 @@ export function Review() {
   if (chapters.data.status !== 'written') return <Navigate to={`/books/${id}`} replace />;
 
   return (
-    <FlowPage book={book}>
+    <FlowPage
+      book={book}
+      title={t('review.title')}
+      action={
+        <button
+          type="button"
+          onClick={() => setGuide(true)}
+          aria-label={t('reviewGuide.open')}
+          title={t('reviewGuide.open')}
+          className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -mr-1 sv-muted max-sm:size-10 sm:btn-sm"
+        >
+          <HelpIcon className="size-5" />
+        </button>
+      }
+    >
       <ReviewList id={id} book={book} text={chapters.data} />
+      {/* Første gang åbner guiden af sig selv, så man ved, at man skal læse
+          og godkende hvert kapitel, før bogen kan godkendes. En låst bog har
+          intet at godkende, så dér åbner den kun med ?-knappen. */}
+      <ReviewGuide
+        open={guide ?? (!chapters.data.locked && !reviewGuideSeen())}
+        onClose={() => setGuide(false)}
+      />
     </FlowPage>
   );
 }
@@ -69,21 +110,20 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
   const pages = chapters.reduce((sum, chapter) => sum + pageCount(chapter.wordCount), 0);
   const readLabel = t('review.readCount', { read: readCount, total: chapters.length });
   // Et ønske, der er i gang eller venter på Behold/Fortryd, skal afgøres før låsen.
-  const openRequest = chapters.some(
-    (chapter) =>
-      chapter.request &&
-      (OPEN_REQUEST_STATUSES as readonly string[]).includes(chapter.request.status),
-  );
+  const openRequest = chapters.some(isOpenRequest);
+  const allRead = readCount === chapters.length;
 
   return (
     <>
       <section className="sv-step-in mt-2 flex flex-1 flex-col">
-        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('review.title')}</h1>
-        <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">
+        {/* Sidens navn står i headeren, og ?-knappen forklarer siden. Øverst
+            står, hvor langt man er nået. */}
+        <h1 className="sr-only">{t('review.title')}</h1>
+        <p className="text-[17px] leading-relaxed sv-muted">
           {t('review.meta', { chapters: chapters.length, pages })} · {readLabel}
         </p>
         <progress
-          className="progress mt-4 w-full max-w-md"
+          className="progress progress-primary mt-3 h-2.5 w-full"
           value={readCount}
           max={chapters.length}
           aria-label={readLabel}
@@ -137,7 +177,13 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
 
       {!locked && (
         <FlowFooter
-          note={t(openRequest ? 'review.requestOpen' : 'review.lockNote')}
+          note={
+            openRequest
+              ? t('review.requestOpen')
+              : allRead
+                ? t('review.lockNote')
+                : t('review.readFirst', { left: chapters.length - readCount })
+          }
           error={approve.isError && <FormError>{t('review.approveError')}</FormError>}
         >
           <button
@@ -145,7 +191,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
             onClick={() =>
               approve.mutate(undefined, { onSuccess: () => navigate(bookPath(book)) })
             }
-            disabled={approve.isPending || openRequest}
+            disabled={approve.isPending || openRequest || !allRead}
             className={FLOW_BUTTON}
           >
             {approve.isPending && <span className="loading loading-spinner loading-sm" />}
@@ -157,19 +203,21 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
   );
 }
 
-// Ét kapitel i ro: titlen, afsnittene og vejen til forrige og næste kapitel.
-// Kapitlet er læst, når siden åbnes.
+// Ét kapitel i ro: titlen, afsnittene og en fast bund med en tilbage-pil og
+// "Godkend og næste" på samme linje. Kapitlet er godkendt, når brugeren
+// trykker på knappen, ikke når siden åbnes. Er teksten låst, eller venter et
+// ønske om en ændring, går knappen bare videre.
 export function ReviewChapter() {
   const { id = '', number = '' } = useParams();
   const { t } = useI18n();
   const session = useOutletContext<Session>();
+  const navigate = useNavigate();
   const { data: book, isPending, error } = useBook(id);
   const chapters = useBookChapters(id);
   const index = Number(number) - 1;
   const chapter = chapters.data?.chapters[index];
 
   useEffect(() => {
-    if (chapter) markRead(id, chapter.index);
     window.scrollTo(0, 0);
   }, [id, chapter]);
 
@@ -180,6 +228,10 @@ export function ReviewChapter() {
   // En færdig bog læses fra bogsiden, så vejen tilbage går dertil.
   const back =
     book.progress.stage === 'ready' ? `${bookPath(book)}/read` : `${bookPath(book)}/review`;
+  const approving = !chapters.data.locked && !isOpenRequest(chapter);
+  const last = index + 1 === total;
+  const next = last ? back : `/books/${id}/review/${index + 2}`;
+  const previous = index > 0 ? `/books/${id}/review/${index}` : back;
   const proposal = new Map(
     chapter.request?.status === 'proposed'
       ? chapter.request.paragraphs.map((p) => [p.id, p.text])
@@ -193,7 +245,7 @@ export function ReviewChapter() {
         label={t('review.toChapters')}
         width={FLOW_WIDTH}
       />
-      <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-10 ${FLOW_WIDTH}`}>
+      <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10 ${FLOW_WIDTH}`}>
         <p className="sv-eyebrow">{t('review.chapter', { current: index + 1, total })}</p>
         <h1 className="sv-display mt-1.5 text-[32px] leading-tight lg:text-5xl">{chapter.title}</h1>
         {/* Teksten holder en læsevenlig linjelængde inde i den fælles bredde. */}
@@ -226,36 +278,50 @@ export function ReviewChapter() {
             }}
           />
         )}
+        {/* Fast i bunden, så man altid kan komme videre: tilbage som et ikon
+            til venstre og næste til højre, på samme linje. */}
         <nav
           aria-label={t('review.chapterNav')}
-          className="mt-12 flex flex-col gap-3 border-t border-base-300 pt-6 sm:flex-row sm:justify-between"
+          className={`sticky bottom-0 -mx-4 mt-12 flex items-center gap-3 bg-base-100 ${FADE_ABOVE} px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:justify-between sm:px-8 lg:-mx-12 lg:px-12`}
         >
-          {index > 0 ? (
-            <Link
-              to={`/books/${id}/review/${index}`}
-              className="btn btn-lg btn-ghost text-lg font-medium"
+          <Link
+            to={previous}
+            aria-label={index > 0 ? t('review.previous') : t('review.toChapters')}
+            title={index > 0 ? t('review.previous') : t('review.toChapters')}
+            className="btn btn-circle btn-lg shrink-0 border-0 bg-base-200 hover:bg-base-300"
+          >
+            <ChevronLeftIcon className="size-6" />
+          </Link>
+          {approving ? (
+            <button
+              type="button"
+              onClick={() => {
+                markRead(id, chapter.index);
+                navigate(next);
+              }}
+              className="btn btn-primary btn-lg flex-1 text-lg font-medium sm:flex-none sm:px-10"
             >
-              <ChevronLeftIcon className="size-5" />
-              {t('review.previous')}
-            </Link>
-          ) : (
-            <span />
-          )}
-          {index + 1 < total ? (
-            <Link
-              to={`/books/${id}/review/${index + 2}`}
-              className="btn btn-primary btn-lg text-lg font-medium"
-            >
-              {t('review.next')}
+              {t(last ? 'review.approveBack' : 'review.approveNext')}
               <ChevronRightIcon className="size-5" />
-            </Link>
+            </button>
           ) : (
-            <Link to={back} className="btn btn-primary btn-lg text-lg font-medium">
-              {t('review.toChapters')}
+            <Link
+              to={next}
+              className="btn btn-primary btn-lg flex-1 text-lg font-medium sm:flex-none sm:px-10"
+            >
+              {t(last ? 'review.toChapters' : 'review.next')}
+              <ChevronRightIcon className="size-5" />
             </Link>
           )}
         </nav>
       </main>
     </div>
+  );
+}
+
+function isOpenRequest(chapter: BookChapters['chapters'][number]): boolean {
+  return (
+    !!chapter.request &&
+    (OPEN_REQUEST_STATUSES as readonly string[]).includes(chapter.request.status)
   );
 }

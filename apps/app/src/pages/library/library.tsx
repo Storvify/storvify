@@ -90,6 +90,21 @@ function cardSubtitle(book: Book, t: T, locale: string): string {
   return t(`status.${book.status}`);
 }
 
+// På mobil står hver del af teksten ("Bog og lydbog", "6 kapitler") på sin egen
+// linje, så tallet ikke deles fra sit ord. Fra md står de på én linje med prikken.
+function CardSubtitle({ text }: { text: string }) {
+  return (
+    <span className="sv-muted flex flex-col text-sm md:block md:text-15">
+      {text.split(' · ').map((part, i) => (
+        <span key={part}>
+          {i > 0 && <span className="max-md:hidden"> · </span>}
+          {part}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 // Indtil skrivningen starter, tælles fortalte emner, derefter skrevne
 // kapitler. Et ukendt trin (ældre app) tæller kapitler. Bruges af både
 // hjørnets ring og "Fortsæt hvor du slap", så de altid siger det samme.
@@ -201,7 +216,8 @@ function GiftBanner() {
 }
 
 // Skelettet følger overblikkets layout (hilsen, fortsæt-kort, bogkort), så siden ikke hopper, når bøgerne kommer.
-function LibrarySkeleton() {
+// Bøgerne står som kort eller som rækker, alt efter den visning, brugeren har valgt.
+function LibrarySkeleton({ view }: { view: View }) {
   const { t } = useI18n();
   return (
     <div aria-busy className="flex flex-1 flex-col gap-7 md:gap-10">
@@ -219,6 +235,22 @@ function LibrarySkeleton() {
           <div className="skeleton h-7 w-28 md:h-8" />
           <div className="skeleton h-4 w-16" />
         </div>
+        {view === 'list' ? (
+          <div className="flex flex-col">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-2 border-t border-base-300 py-3 last:border-b md:gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3 p-1 md:gap-4">
+                  <div className="skeleton h-[64px] w-12 shrink-0 rounded-[2px_5px_5px_2px] md:h-[72px] md:w-14" />
+                  <div className="flex flex-1 flex-col gap-1.5">
+                    <div className="skeleton h-5 w-1/2 max-w-64" />
+                    <div className="skeleton h-4 w-1/3 max-w-40" />
+                  </div>
+                </div>
+                <div className="skeleton size-9 shrink-0 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className={`flex flex-col gap-2.5 md:gap-4 ${i === 3 ? 'max-lg:hidden' : ''} ${i === 2 ? 'max-md:hidden' : ''}`}>
@@ -230,6 +262,7 @@ function LibrarySkeleton() {
             </div>
           ))}
         </div>
+        )}
       </section>
       <GiftBanner />
     </div>
@@ -243,7 +276,7 @@ export function Library() {
   const name = useDisplayName(session.user);
   const [view, setView] = useView();
 
-  if (isPending) return <LibrarySkeleton />;
+  if (isPending) return <LibrarySkeleton view={view} />;
   if (error) return <p>{t('library.error')}</p>;
   // Uden bøger er overblikket tomt (0 bøger, 0 kapitler), så man går direkte i gang med den første.
   if (books.length === 0) return <Navigate to="/books/create" replace />;
@@ -415,11 +448,14 @@ export function Library() {
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="line-clamp-2 text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
-                      <span className="sv-muted text-sm md:text-15">{cardSubtitle(book, t, locale)}</span>
+                      <CardSubtitle text={cardSubtitle(book, t, locale)} />
                     </span>
                   </Link>
-                  <CornerBadge book={book} inline />
-                  <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
+                  {/* En fast kolonne, så mærkerne står på linje til venstre, selvom de er forskelligt brede. */}
+                  <div className="flex min-w-[84px] shrink-0 md:min-w-32">
+                    <CornerBadge book={book} inline />
+                  </div>
+                  <BookMenu id={book.id} title={book.title} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
                 </div>
               );
             })}
@@ -452,11 +488,11 @@ export function Library() {
                 </div>
                 <div className="flex flex-col gap-0.5 md:gap-1">
                   <span className="text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
-                  <span className="sv-muted text-sm md:text-15">{cardSubtitle(book, t, locale)}</span>
+                  <CardSubtitle text={cardSubtitle(book, t, locale)} />
                 </div>
               </Link>
               <CornerBadge book={book} />
-              <BookMenu id={book.id} title={book.title} subtitle={t('books.chapters', book.chapters)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
+              <BookMenu id={book.id} title={book.title} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
               </div>
             );
           })}

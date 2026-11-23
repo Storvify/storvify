@@ -86,12 +86,16 @@ er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
 logget ind på GHCR med et classic token med kun `read:packages`.
 
 Stripe (smagsprøvens betaling): `STRIPE_SECRET_KEY` (begrænset `rk_`-nøgle
-med Checkout Sessions: Write og Prices: Read), `STRIPE_PRICE_ID` (bogens pris)
-og `STRIPE_WEBHOOK_SECRET` ligger i Infisical under både Development og
-Production. Webhooken i Stripe peger på `https://api.storvify.com/stripe/webhook`
-med hændelserne `checkout.session.completed` og
-`checkout.session.async_payment_succeeded`. Lokalt sender `stripe listen
---events checkout.session.completed,checkout.session.async_payment_succeeded
+med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Read og Prices:
+Read), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
+`STRIPE_PUBLISHABLE_KEY` (`pk_test_` i Development, `pk_live_` i Production;
+appen bundler den til betalingssiden) ligger i Infisical under både
+Development og Production. Webhooken i Stripe peger på
+`https://api.storvify.com/stripe/webhook` med hændelserne
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed` og `checkout.session.expired` (de to
+sidste giver reserveret kredit tilbage). Lokalt sender `stripe listen
+--events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired
 --forward-to localhost:4000/stripe/webhook` hændelserne videre og viser sin
 egen `whsec_`, som skal stå i Development. CLI'en skal være logget ind på
 Storvify sandbox (`stripe login`).

@@ -3,37 +3,82 @@ import {
   useBook,
   useBookFacts,
   useBookStory,
+  useRemoveFact,
   useStartFacts,
   useUpdateFact,
 } from '@storvify/api-client';
-import { FactKindSchema, type Fact } from '@storvify/shared';
+import {
+  CHECKED_FACT_KINDS,
+  factYear,
+  inDoubt,
+  isCheckedKind,
+  type CheckedFactKind,
+  type Fact,
+} from '@storvify/shared';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
+import { FactsGuide, factsGuideSeen } from '../../components/book/facts-guide';
 import { FormError } from '../../components/ui/form-error';
 import { FLOW_BUTTON, FlowFooter, FlowPage, Waiting } from '../../components/book/flow';
-import { PencilIcon } from '../../components/icons';
+import {
+  CalendarIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  HelpIcon,
+  MapPinIcon,
+  PencilIcon,
+  SearchIcon,
+  TrashIcon,
+  UserIcon,
+} from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 
-// Story bible (docs/BOOK_PIPELINE.md, fase 2), designet "Tjek fakta": AI'en
-// har læst svarene, og brugeren tjekker navne, steder og årstal, før bogen
-// skrives. Fakta, som koden eller Jev ikke kunne finde i svaret, står i et kort
-// for sig under "Tjek venligst". Efter godkendelsen er fakta den eneste
-// sandhed, bogen må skrives ud fra.
+// Story bible (docs/BOOK_PIPELINE.md, fase 2), designet "D11 Tjek fakta":
+// AI'en har læst svarene, og brugeren tjekker navne, steder og tidspunkter,
+// før bogen skrives. Øverst en tidslinje over livet. Det, vi er i tvivl om
+// (svarene siger forskellige ting, eller vi fandt det ikke i svarene), tages
+// ét ad gangen; resten står samlet ved siden af og kan rettes. Efter
+// godkendelsen er fakta den eneste sandhed, bogen må skrives ud fra.
 export function Facts() {
   const { id = '' } = useParams();
   const { data: book, isPending, error } = useBook(id);
   const facts = useBookFacts(id);
+  const { t } = useI18n();
+  // Indtil brugeren selv åbner eller lukker den (guide er null), åbner den af
+  // sig selv, hvis den ikke er set på denne enhed.
+  const [guide, setGuide] = useState<boolean | null>(null);
+  const guideOpen = guide ?? !factsGuideSeen();
 
   if (isPending || facts.isPending) return null;
   if (error || facts.error) return <Navigate to="/" replace />;
   const { status } = facts.data;
   if (status === null || status === 'approved') return <Navigate to={`/books/${id}`} replace />;
 
+  const review = status === 'review';
   return (
-    <FlowPage book={book}>
+    <FlowPage
+      book={book}
+      title={t('facts.pageTitle')}
+      action={
+        review && (
+          <button
+            type="button"
+            onClick={() => setGuide(true)}
+            aria-label={t('factsGuide.open')}
+            title={t('factsGuide.open')}
+            className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -mr-1 sv-muted max-sm:size-10 sm:btn-sm"
+          >
+            <HelpIcon className="size-5" />
+          </button>
+        )
+      }
+    >
       {status === 'extracting' && <Reading id={id} startedAt={facts.data.startedAt} />}
       {status === 'failed' && <Failed id={id} />}
-      {status === 'review' && <Review id={id} facts={facts.data.facts} />}
+      {review && <Review id={id} facts={facts.data.facts} />}
+      {/* Første gang åbner guiden af sig selv, så man ved, hvad man skal
+          igennem, før man trykker "Det passer". */}
+      {review && <FactsGuide open={guideOpen} onClose={() => setGuide(false)} />}
     </FlowPage>
   );
 }
@@ -81,60 +126,94 @@ function Failed({ id }: { id: string }) {
 }
 
 function Review({ id, facts }: { id: string; facts: Fact[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const approve = useApproveFacts(id);
-  const toCheck = facts.filter((fact) => !fact.supported && !fact.edited);
-  // Citater har intet at rette: koden har tjekket, at de står ordret i
-  // svarene. De bruges i bogen, men vises kun her, hvis de er markeret.
-  const groups = FactKindSchema.options
-    .filter((kind) => kind !== 'quote')
-    .map((kind) => ({
-      kind,
-      facts: facts.filter((fact) => fact.kind === kind && !toCheck.includes(fact)),
-    }))
-    .filter((group) => group.facts.length > 0);
+  const story = useBookStory(id, locale);
+  const titles = new Map(story.data?.topics.map((topic) => [topic.key, topic.title]) ?? []);
+
+  // Begivenheder og citater bruges i bogen, men tjekkes ikke her.
+  const shown = facts.filter((fact) => isCheckedKind(fact.kind));
+  const open = shown.filter(inDoubt);
+  const settled = shown.filter((fact) => !inDoubt(fact));
+  // Alt, der var i tvivl, også det brugeren har afgjort, så tælleren går
+  // frem og står rigtigt efter en genindlæsning. Det, brugeren har fjernet
+  // ("Det har jeg ikke sagt"), er væk og tæller ikke.
+  const total = shown.filter((fact) => !fact.supported || fact.alternatives.length > 0).length;
+  const current = open[0];
 
   return (
     <>
       <section className="sv-step-in mt-2 flex flex-1 flex-col">
-        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('facts.title')}</h1>
-        <p className="mt-3 max-w-2xl text-[17px] leading-relaxed sv-muted lg:text-xl">
-          {t('facts.lead')}
-        </p>
+        {/* Sidens navn står i headeren, og ?-knappen forklarer siden. */}
+        <h1 className="sr-only">{t('facts.pageTitle')}</h1>
+        <Timeline facts={shown} />
 
-        <div
-          className={`mt-8 grid gap-8 lg:mt-10 lg:gap-12 ${toCheck.length > 0 ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start' : ''}`}
-        >
-          {toCheck.length > 0 && <CheckCard id={id} facts={toCheck} />}
-          {/* Grupperne står i spalter, der fyldes op efter hinanden, så en lang
-              gruppe ikke efterlader et hul ved siden af en kort. */}
-          <div
-            className={`gap-x-12 md:columns-2 ${toCheck.length > 0 ? '' : 'xl:columns-3'} [&>section]:mb-10 [&>section]:break-inside-avoid`}
-          >
-            {groups.map((group) => (
-              <FactGroup
-                key={group.kind}
-                id={id}
-                title={t(`facts.kind.${group.kind}`)}
-                facts={group.facts}
-              />
-            ))}
+        <div className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10">
+          {/* Samme layout altid: alt, vi har forstået, til venstre og tvivlen
+              til højre. Uden tvivl står et kort, der siger det, så intet
+              flytter sig. På mobil står tvivlen først, fordi den skal afgøres. */}
+          <div className="flex flex-col lg:sticky lg:top-24">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-base font-bold">
+                {t('facts.doubtTitle')}{' '}
+                {current && (
+                  <span className="font-normal sv-muted">
+                    ·{' '}
+                    {t('facts.doubtCount', {
+                      n: String(total - open.length + 1),
+                      total: String(total),
+                    })}
+                  </span>
+                )}
+              </h2>
+              {total > 0 && (
+                <span className="flex gap-1.5" aria-hidden="true">
+                  {Array.from({ length: total }, (_, i) => (
+                    <span
+                      key={i}
+                      className={`h-1.5 w-7 rounded-full ${i < total - open.length + (current ? 1 : 0) ? 'bg-primary' : 'bg-base-300'}`}
+                    />
+                  ))}
+                </span>
+              )}
+            </div>
+            {current ? (
+              <DoubtCard key={current.id} id={id} fact={current} titles={titles} />
+            ) : (
+              <DoneCard none={total === 0} />
+            )}
+            {open.length > 1 && (
+              <ol className="mt-4 flex flex-col gap-2 max-sm:hidden">
+                {open.slice(1).map((fact, i) => (
+                  <li
+                    key={fact.id}
+                    className="flex min-h-14 items-center gap-3.5 rounded-2xl border border-dashed border-base-300 px-4 text-base"
+                  >
+                    <span className="flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-300 text-[13px] sv-muted">
+                      {total - open.length + i + 2}
+                    </span>
+                    <span className="flex-1">{fact.question ?? fact.value}</span>
+                    <span className="text-sm sv-muted">
+                      {t(`facts.kind.${fact.kind as CheckedFactKind}`)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
+          <Understood id={id} facts={settled} />
         </div>
-        {toCheck.length === 0 && groups.length === 0 && (
-          <p className="mt-8 text-[17px]">{t('facts.empty')}</p>
-        )}
       </section>
 
       <FlowFooter
-        note={t('facts.approveNote')}
+        note={open.length > 0 ? t('facts.approveNoteDoubts') : t('facts.approveNote')}
         error={approve.isError && <FormError>{t('facts.approveError')}</FormError>}
       >
         <button
           type="button"
           onClick={() => approve.mutate(undefined, { onSuccess: () => navigate(`/books/${id}`) })}
-          disabled={approve.isPending}
+          disabled={approve.isPending || open.length > 0}
           className={FLOW_BUTTON}
         >
           {approve.isPending && <span className="loading loading-spinner loading-sm" />}
@@ -145,45 +224,359 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
   );
 }
 
-// Fakta, som vi ikke kunne finde i svarene. Brugeren bekræfter eller retter
-// hvert; et bekræftet faktum gemmes uændret og er derefter tjekket.
-function CheckCard({ id, facts }: { id: string; facts: Fact[] }) {
+// Livet i årstal: tidspunkterne med et årstal, sorteret. Det, vi er i tvivl
+// om, har en koral prik og et spørgsmålstegn. Ruller vandret på små skærme.
+function Timeline({ facts }: { facts: Fact[] }) {
   const { t } = useI18n();
+  const points = facts
+    .filter((fact) => fact.kind === 'time')
+    .map((fact) => ({ fact, year: factYear(fact.value) }))
+    .filter((point): point is { fact: Fact; year: number } => point.year !== null)
+    .sort((a, b) => a.year - b.year);
+  if (points.length < 2) return null;
   return (
     <section
-      aria-labelledby="facts-check"
-      className="rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7 lg:sticky lg:top-24"
+      aria-labelledby="facts-timeline"
+      className="rounded-3xl border border-base-300 px-5 pt-4 pb-3"
     >
-      <h2
-        id="facts-check"
-        className="inline-flex h-7 items-center rounded-full bg-secondary px-3 text-sm font-bold text-secondary-content"
-      >
-        {t('facts.toCheck')}
+      <h2 id="facts-timeline" className="sv-eyebrow mb-3">
+        {t('facts.timeline')}
       </h2>
-      <p className="mt-3 text-[17px] leading-relaxed">{t('facts.toCheckLead')}</p>
-      <ul className="mt-2 flex flex-col">
-        {facts.map((fact) => (
-          <FactItem key={fact.id} id={id} fact={fact} flagged />
-        ))}
-      </ul>
+      <ol className="flex overflow-x-auto pb-1">
+        {points.map(({ fact }) => {
+          const doubt = inDoubt(fact);
+          return (
+            <li key={fact.id} className="flex min-w-32 flex-1 shrink-0 flex-col gap-2">
+              <span className="flex items-center" aria-hidden="true">
+                <span
+                  className={
+                    doubt
+                      ? 'size-3.5 shrink-0 rounded-full bg-secondary ring-4 ring-secondary/20'
+                      : 'size-3 shrink-0 rounded-full bg-primary'
+                  }
+                />
+                <span className="h-0.5 flex-1 bg-base-300" />
+              </span>
+              <span className="pr-3 text-base font-bold">
+                {fact.value}
+                {doubt && '?'}
+              </span>
+              {fact.detail && (
+                <span className="pr-3 text-sm leading-snug sv-muted">{fact.detail}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
 
-function FactGroup({ id, title, facts }: { id: string; title: string; facts: Fact[] }) {
+const KIND_ICON = { person: UserIcon, place: MapPinIcon, time: CalendarIcon } as const;
+
+// Ét faktum, vi er i tvivl om. Siger svarene forskellige ting, vælger
+// brugeren mellem dem (Jevs bud er valgt på forhånd, når Jev er sikker). Fandt
+// vi det ikke i svarene, siger brugeren, om det passer, retter det eller
+// fjerner det.
+function DoubtCard({ id, fact, titles }: { id: string; fact: Fact; titles: Map<string, string> }) {
+  const { t } = useI18n();
+  const update = useUpdateFact(id);
+  const remove = useRemoveFact(id);
+  const conflict = fact.alternatives.length > 0;
+  const options = [fact.value, ...fact.alternatives.map((alt) => alt.value)];
+  const [choice, setChoice] = useState<string | null>(
+    conflict ? (fact.suggested === null ? null : `o${fact.suggested}`) : null,
+  );
+  const [value, setValue] = useState(conflict ? '' : fact.value);
+  const [detail, setDetail] = useState(fact.detail ?? '');
+  const quotes = [
+    { quote: fact.quote, topicKey: fact.topicKey },
+    ...(conflict ? fact.alternatives : []),
+  ];
+  const Icon = KIND_ICON[fact.kind as CheckedFactKind];
+  const pending = update.isPending || remove.isPending;
+  const typing = choice === 'other' || choice === 'edit';
+
+  function save(input: { value: string; detail: string | null }) {
+    update.mutate({ factId: fact.id, input });
+  }
+
+  function next() {
+    if (choice === 'remove') return remove.mutate(fact.id);
+    if (choice === 'yes') return save({ value: fact.value, detail: fact.detail });
+    if (typing) return save({ value: value.trim(), detail: detail.trim() || null });
+    if (choice) save({ value: options[Number(choice.slice(1))]!, detail: fact.detail });
+  }
+
+  // De egentlige svar står som store knapper. Det sidste valg ("Et andet
+  // tidspunkt", "Det har jeg ikke sagt") står for sig under dem, roligere,
+  // fordi det er undtagelsen.
+  const choices = conflict
+    ? [...options.map((option, i) => ({ key: `o${i}`, label: option }))]
+    : [
+        { key: 'yes', label: t('facts.doubt.yes') },
+        { key: 'edit', label: t('facts.doubt.edit') },
+      ];
+  const aside = conflict
+    ? {
+        key: 'other',
+        label: t(`facts.doubt.other.${fact.kind as CheckedFactKind}`),
+        icon: PencilIcon,
+      }
+    : { key: 'remove', label: t('facts.doubt.remove'), icon: TrashIcon };
+  const radio = (key: string) => (
+    <input
+      type="radio"
+      name={`doubt-${fact.id}`}
+      value={key}
+      checked={choice === key}
+      onChange={() => setChoice(key)}
+      className="sr-only"
+    />
+  );
+  const focus =
+    'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary';
+
   return (
-    <section>
-      <h2 className="sv-eyebrow">{title}</h2>
-      <ul className="mt-2 flex flex-col">
-        {facts.map((fact) => (
+    <article className="sv-step-in rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-8">
+      <span className="inline-flex h-7.5 items-center gap-1.5 rounded-full bg-secondary/20 px-3 text-sm font-bold">
+        <Icon className="size-3.5 text-secondary" />
+        {conflict
+          ? t(`facts.doubt.conflict.${fact.kind as CheckedFactKind}`)
+          : t('facts.doubt.notFound')}
+      </span>
+      <h3 className="mt-3.5 text-[26px] leading-tight font-bold sm:text-[30px]">
+        {conflict ? (fact.question ?? fact.value) : fact.value}
+        {!conflict && fact.detail && <span className="font-normal sv-muted"> · {fact.detail}</span>}
+      </h3>
+      <p className="mt-2 text-[17px] leading-relaxed sv-muted">
+        {conflict ? t('facts.doubt.conflictLead') : t('facts.doubt.notFoundLead')}
+      </p>
+
+      <div className={`mt-5 grid gap-3 ${quotes.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+        {quotes.map((q, i) => (
+          <figure
+            key={i}
+            className="m-0 flex flex-col gap-2.5 rounded-2xl border border-base-300 bg-base-100 px-4.5 py-4"
+          >
+            <blockquote className="text-[17px] leading-relaxed">“{q.quote}”</blockquote>
+            <figcaption className="text-sm sv-muted">
+              {q.topicKey && titles.has(q.topicKey)
+                ? t('facts.from', { topic: titles.get(q.topicKey)! })
+                : t('facts.fromMemories')}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+
+      <fieldset className="mt-6">
+        <legend className="mb-2.5 text-[15px] font-medium">
+          {conflict ? t('facts.doubt.pick') : t('facts.doubt.right')}
+        </legend>
+        <div className="flex flex-wrap gap-2.5">
+          {choices.map((option) => (
+            <label
+              key={option.key}
+              className={`flex min-h-14 flex-[1_1_8rem] cursor-pointer items-center justify-center gap-2 rounded-full bg-base-100 px-6 text-lg font-medium whitespace-nowrap transition-colors hover:bg-base-300/60 has-checked:bg-primary has-checked:text-primary-content ${focus}`}
+            >
+              {radio(option.key)}
+              {option.label}
+              {choice === option.key && <CheckIcon className="size-4.5" />}
+            </label>
+          ))}
+        </div>
+        {conflict && fact.suggested !== null && (
+          <p className="mt-2.5 text-[15px] sv-muted">{t('facts.doubt.suggested')}</p>
+        )}
+        <label
+          className={`mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-colors hover:bg-base-100 has-checked:bg-base-100 ${focus}`}
+        >
+          {radio(aside.key)}
+          <aside.icon className="size-4" />
+          {aside.label}
+          {choice === aside.key && <CheckIcon className="size-4" />}
+        </label>
+      </fieldset>
+
+      {typing && (
+        <div className="mt-4 flex flex-col gap-2">
+          <label className="text-[15px] font-medium" htmlFor={`value-${fact.id}`}>
+            {t(`facts.doubt.write.${fact.kind as CheckedFactKind}`)}
+          </label>
+          <input
+            id={`value-${fact.id}`}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            autoFocus
+            className="input w-full text-[17px]"
+          />
+          {!conflict && (
+            <>
+              <label className="sr-only" htmlFor={`detail-${fact.id}`}>
+                {t('facts.detail')}
+              </label>
+              <input
+                id={`detail-${fact.id}`}
+                value={detail}
+                onChange={(event) => setDetail(event.target.value)}
+                placeholder={t('facts.detail')}
+                className="input w-full text-[15px]"
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {(update.isError || remove.isError) && (
+        <div className="mt-3">
+          <FormError>{t('facts.saveError')}</FormError>
+        </div>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-base-300 pt-4">
+        {conflict ? (
+          // Ved brugeren det ikke, står begge svar i bogen, så den skriver
+          // det åbent i stedet for at gætte.
+          <button
+            type="button"
+            onClick={() => save({ value: options.join(` ${t('facts.or')} `), detail: fact.detail })}
+            disabled={pending}
+            className="btn btn-ghost h-11 px-2 text-[15px] font-medium sv-muted"
+          >
+            {t('facts.doubt.unknown')}
+          </button>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          onClick={next}
+          disabled={pending || !choice || (typing && !value.trim())}
+          className="btn btn-primary h-12 rounded-full px-6 text-base font-medium"
+        >
+          {pending && <span className="loading loading-spinner loading-sm" />}
+          {t('facts.doubt.next')}
+          <ChevronRightIcon className="size-4" />
+        </button>
+      </div>
+    </article>
+  );
+}
+
+// none: der var intet at være i tvivl om fra starten.
+function DoneCard({ none }: { none: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div className="sv-step-in flex flex-col items-start gap-3 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-8">
+      <span className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-content">
+        <CheckIcon className="size-5" />
+      </span>
+      <h3 className="text-[26px] leading-tight font-bold">
+        {t(none ? 'facts.noneTitle' : 'facts.doneTitle')}
+      </h3>
+      <p className="text-[17px] leading-relaxed sv-muted">
+        {t(none ? 'facts.noneLead' : 'facts.doneLead')}
+      </p>
+    </div>
+  );
+}
+
+// Alt det, der ser rigtigt ud, grupperet som navne, steder og tidspunkter,
+// med søgning, så man hurtigt kan finde et navn og rette det.
+function Understood({ id, facts }: { id: string; facts: Fact[] }) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const groups = CHECKED_FACT_KINDS.map((kind) => ({
+    kind,
+    facts: facts.filter(
+      (fact) =>
+        fact.kind === kind &&
+        (!needle || `${fact.value} ${fact.detail ?? ''}`.toLowerCase().includes(needle)),
+    ),
+  })).filter((group) => group.facts.length > 0);
+
+  return (
+    <aside
+      aria-labelledby="facts-understood"
+      className="rounded-3xl border border-base-300 p-5 lg:order-first"
+    >
+      <h2 id="facts-understood" className="text-lg font-bold">
+        {t('facts.understood')}
+      </h2>
+      <p className="mt-1 text-[15px] sv-muted">
+        {t('facts.understoodLead', { count: String(facts.length) })}
+      </p>
+      <label className="input mt-3.5 flex h-12 w-full items-center gap-2.5">
+        <SearchIcon className="size-4.5 shrink-0" />
+        <span className="sr-only">{t('facts.search')}</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('facts.searchPlaceholder')}
+          className="grow text-base"
+        />
+      </label>
+      {groups.length === 0 && (
+        <p className="mt-4 text-[15px] sv-muted">
+          {facts.length === 0 ? t('facts.empty') : t('facts.noMatch')}
+        </p>
+      )}
+      {groups.map((group, i) => (
+        <FactGroup
+          key={group.kind}
+          id={id}
+          kind={group.kind}
+          facts={group.facts}
+          open={i === 0 || needle.length > 0}
+        />
+      ))}
+    </aside>
+  );
+}
+
+const PREVIEW = 5;
+
+function FactGroup({
+  id,
+  kind,
+  facts,
+  open,
+}: {
+  id: string;
+  kind: CheckedFactKind;
+  facts: Fact[];
+  open: boolean;
+}) {
+  const { t } = useI18n();
+  const [all, setAll] = useState(false);
+  const visible = all ? facts : facts.slice(0, PREVIEW);
+  return (
+    <details open={open} className="group mt-3.5 border-t border-base-300 first-of-type:mt-3.5">
+      <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between text-base font-bold [&::-webkit-details-marker]:hidden">
+        {t(`facts.kind.${kind}`)}
+        <span className="text-sm font-medium sv-muted">{facts.length}</span>
+      </summary>
+      <ul className="mb-2 flex flex-col">
+        {visible.map((fact) => (
           <FactItem key={fact.id} id={id} fact={fact} />
         ))}
       </ul>
-    </section>
+      {facts.length > PREVIEW && !all && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="link mb-2 min-h-10 text-[15px] font-medium underline-offset-4"
+        >
+          {t('facts.showAll', { count: String(facts.length) })}
+        </button>
+      )}
+    </details>
   );
 }
 
-function FactItem({ id, fact, flagged = false }: { id: string; fact: Fact; flagged?: boolean }) {
+function FactItem({ id, fact }: { id: string; fact: Fact }) {
   const { t } = useI18n();
   const update = useUpdateFact(id);
   const [editing, setEditing] = useState(false);
@@ -196,7 +589,7 @@ function FactItem({ id, fact, flagged = false }: { id: string; fact: Fact; flagg
 
   if (editing) {
     return (
-      <li className="flex flex-col gap-2 border-b border-base-300 py-3 last:border-b-0">
+      <li className="flex flex-col gap-2 py-3">
         <label className="sr-only" htmlFor={`value-${fact.id}`}>
           {t('facts.value')}
         </label>
@@ -240,37 +633,19 @@ function FactItem({ id, fact, flagged = false }: { id: string; fact: Fact; flagg
   }
 
   return (
-    <li className="flex min-h-14 items-center gap-2 border-b border-base-300 py-2 last:border-b-0">
-      <div className="flex flex-1 flex-col gap-1">
-        <p className="text-[17px] leading-snug">
-          <strong className="font-bold">{fact.value}</strong>
-          {fact.detail && <span className="sv-muted"> · {fact.detail}</span>}
-        </p>
-        {flagged && (
-          <>
-            <p className="text-[15px] leading-snug sv-muted">
-              {t('facts.notFound', { quote: fact.quote })}
-            </p>
-            {update.isError && <FormError>{t('facts.saveError')}</FormError>}
-            <button
-              type="button"
-              onClick={() => save({ value: fact.value, detail: fact.detail })}
-              disabled={update.isPending}
-              className="btn border-0 bg-base-200 hover:bg-base-300 btn-sm mt-1 h-11 self-start rounded-field px-5 text-[15px] font-medium"
-            >
-              {update.isPending && <span className="loading loading-spinner loading-xs" />}
-              {t('facts.confirm')}
-            </button>
-          </>
-        )}
-      </div>
+    <li className="flex min-h-12 items-center gap-2.5 text-[15px] leading-snug">
+      <CheckIcon className="size-4 shrink-0 opacity-60" />
+      <p className="flex-1">
+        <strong className="font-bold">{fact.value}</strong>
+        {fact.detail && <span className="sv-muted"> · {fact.detail}</span>}
+      </p>
       <button
         type="button"
         onClick={() => setEditing(true)}
         aria-label={t('facts.editLabel', { value: fact.value })}
-        className="btn btn-ghost btn-circle size-11 shrink-0 self-start"
+        className="btn btn-ghost btn-circle size-10 shrink-0"
       >
-        <PencilIcon className="size-[18px]" />
+        <PencilIcon className="size-4" />
       </button>
     </li>
   );

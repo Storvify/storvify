@@ -22,12 +22,12 @@
   "giftHtml.step2Text": "We write your answers into a book.",
   "giftHtml.step3Title": "Pass it on",
   "giftHtml.step3Text": "The family gets the book and the audiobook.",
-  "giftHtml.footer": "You're receiving this email because {from} sent you a gift through Storvify. Questions? Write to support@storvify.com.",
+  "giftHtml.footer": "You're receiving this email because {from} sent you a gift through Storvify.",
   "giftThanks.subject": "{recipient} has redeemed your gift",
   "giftThanks.text": "Hi\n\n{recipient} has redeemed your gift card and can now start telling their story.\n\nSee the gift here:\n{url}\n\nBest wishes\nStorvify",
   "giftHtml.validUntil": "Valid until {expires}",
   "giftHtml.extraPages": "Includes {pages} extra pages",
-  "giftHtml.footerIssued": "You are receiving this email because Storvify has given you a gift. Questions? Write to support@storvify.com.",
+  "giftHtml.footerIssued": "You are receiving this email because Storvify has given you a gift.",
   "test.subject": "Thank you for testing Storvify",
   "test.kicker": "User test",
   "test.title": "{recipient}, thank you for testing Storvify",
@@ -55,6 +55,5 @@
   "test.upload": "Upload your recording",
   "test.privacy": "Only the people behind Storvify see the recording. We only use it to make the app better, and you can always ask us to delete it.",
   "test.footer": "You are receiving this email because you are taking part in a user test of Storvify.",
-  "test.footerHelp": "Questions? Write to support@storvify.com.",
   "test.text": "Hi {recipient}\n\nThank you for testing Storvify. You will try the app on your computer for about 60-90 minutes while you record your screen and your voice. We are testing the app, not you, so there are no wrong answers.\n\nHow it works:\n1. Start a screen recording with the microphone turned on.\n2. Create a Storvify account with this email address, and do the tasks below. Say out loud what you are thinking as you go.\n3. Stop the recording, upload the file, and answer six short questions.\n\nStorvify: {url}\n\nThe guide explains how to record on Mac and Windows, and what to do if you get stuck:\n{guide}\n\nThe tasks\nImagine that you want to make a book about your life, and that you have been given a gift card that pays for it.\n1. Create an account.\n2. Create your book, and choose what you would like to tell about.\n3. Tell your story out loud until the app lets you move on to the book. That takes about 30 minutes of talking in total.\n4. Check what the app has understood about you, and correct anything that is wrong.\n5. Read the first chapter when it is written, and choose who should read the book aloud.\n6. Get the rest of the book by using your gift card.\n\nDo not pay with your own card. If you cannot work out how to use the gift card, say so out loud and stop there.\n\nThe gift card is waiting on your account when you create it with this email address. If the app asks for a code, it is {code}. It is valid until {expires}.\n\nWhen you are done, upload the recording and answer the six questions here:\n{upload}\nThe file can be over 1 GB, so do not send it by email.\n\nOnly the people behind Storvify see the recording. We only use it to make the app better, and you can always ask us to delete it.\n\nBest wishes\nStorvify"
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { giftMail, MAIL_LOGOS, mailSocialIcon, TEST_GUIDE_PDF, type GiftForMail } from './gift-mail';
+import { giftMail, TEST_GUIDE_PDF, type GiftForMail } from './gift-mail';
+import { MAIL_LOGOS, mailSocialIcon } from './mail-layout';
 import { SOCIALS } from './socials';
 
 const APP = 'https://my.storvify.com';

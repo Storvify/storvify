@@ -23,6 +23,8 @@ export const QUEUES = {
   voiceSample: 'voice-sample',
   // Opfølgende spørgsmål til et emne i interviewet (docs/BOOK_PIPELINE.md, "Svarene").
   followUps: 'follow-ups',
+  // Ordrebekræftelsen, når en bog er betalt (docs/DOMAIN.md, "Smagsprøve og betaling").
+  orders: 'orders',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

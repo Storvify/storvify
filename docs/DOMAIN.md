@@ -99,9 +99,11 @@ interviewblok er ikke bygget.
   rettelser til kapitel 1 væk. Kun brugerens egne ønsker i gennemlæsningen
   efter købet kan ændre det. Oplæsningen af hele bogen (#19) skal bruge samme
   stemmeprøve og indstillinger som teaseren.
-- **Hele kapitel 1 kan læses** på smagsprøven (`BookSample.rest`), og
-  sidetallet i købsboksen følger bogtypen (`bookPages`), fordi resten ikke
-  er skrevet endnu.
+- **Smagsprøven er kun begyndelsen af kapitel 1** (`teaserText`, ca. 480
+  tegn, den samme tekst, der læses op), og teksten toner ud mod købet
+  (besluttet 23. nov. 2026; før kunne hele kapitel 1 læses). Sidetallet i
+  købsboksen følger bogtypen (`bookPages`), fordi resten ikke er skrevet
+  endnu.
 
 - **Brugeren hører begyndelsen af kapitel 1**, ca. 35 sekunder
   (`teaserText`, `TEASER_MAX_CHARS`), med egen stemme, hvis de har indtalt en
@@ -114,10 +116,34 @@ interviewblok er ikke bygget.
   Egen stemme kræver samtykke 2 og en stemmeprøve, som gøres klar i boksen.
 - **Betaling med kredit og Stripe Checkout.** Prisen er én Stripe-pris
   (`STRIPE_PRICE_ID`), og beløbet vises, som Stripe har det. Brugerens
-  kredit trækkes fra (se "Kredit"). Dækker den hele prisen, er bogen betalt
-  med det samme uden Stripe. Ellers betales resten med Stripe Checkout, og
-  webhooken (`checkout.session.completed`) sætter `orders.paid_at` og
-  `books.paid_at`. Kun den markerer en kortbetaling betalt.
+  kredit trækkes fra (se "Kredit"). "Køb bogen" på smagsprøven gemmer
+  stemmen og går til betalingssiden (`/books/:id/buy`, designet "Smagsprøve
+  og køb", Betaling), hvor længden vælges (kun hvis der er mere end én). Har
+  brugeren kredit, står den i en boks med kontakten "Brug gavekortet", som
+  brugeren selv slår til; ellers betales hele prisen, og kreditten bliver
+  stående (`useCredit: false`, standard i api'en er `true` for ældre apps).
+  Apple Pay og Google Pay står over kortfelterne, når browseren har dem. Dækker kreditten hele prisen, er knappen "Køb bogen
+  med gavekortet", og bogen er betalt med det samme uden Stripe.
+- **Fortrydelsesret.** Bogen er digitalt indhold, så fortrydelsesretten
+  bortfalder, når skrivningen går i gang, men kun med brugerens udtrykkelige
+  samtykke (forbrugeraftaleloven § 18, stk. 2, nr. 13). Over knappen står et
+  flueben, der ikke er sat fra start, og knappen (og Apple Pay og Google Pay)
+  kan først trykkes, når det er sat. Tidspunktet gemmes i
+  `orders.withdrawal_waived_at`: ved kortbetaling lige før Stripe bekræfter
+  (`POST /books/:id/sample/checkout/waive-withdrawal`, fordi ordren oprettes,
+  når siden åbner), ved gavekort i selve købet (`waiveWithdrawal`). Ikke
+  juridisk tjekket endnu.
+- **Ordrebekræftelse.** Når bogen er betalt (webhooken eller kreditten),
+  lægger api'en jobbet `order-paid` i køen `orders` (job-id pr. ordre), og
+  workeren sender en mail på brugerens sprog med ordrenummer, bog, sider,
+  beløb og moms, afkaldet på fortrydelsesretten med tidspunkt og sælgeren
+  (`orderMail` i `@storvify/shared`). Det er bekræftelsen på et varigt
+  medium, loven kræver.
+  Ellers betales resten på siden med Stripes Payment Element (Checkout
+  Sessions med `ui_mode: 'elements'`); en ny længde giver en ny session. En
+  ældre app uden `embedded` sendes stadig til Stripes egen side. I begge
+  tilfælde sætter webhooken (`checkout.session.completed`) `orders.paid_at`
+  og `books.paid_at`. Kun den markerer en kortbetaling betalt.
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
   gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
   `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.
@@ -172,8 +198,8 @@ Besluttet 14. nov. 2026. Bygget samme dag, undtagen det under "Åbent".
   den købes bogtypens (ældre apps). Den valgte længde gemmes som
   `books.extra_pages`, når bogen er betalt (via Stripe-sessionens metadata
   eller med det samme ved kredit), og resten af bogen skrives til den.
-  Kapitel 1 er skrevet før købet og bliver, som det er. Appen viser endnu
-  ikke valget.
+  Kapitel 1 er skrevet før købet og bliver, som det er. Valget står på
+  betalingssiden.
 
 Åbent:
 
@@ -182,8 +208,8 @@ Besluttet 14. nov. 2026. Bygget samme dag, undtagen det under "Åbent".
 
 ## Kredit
 
-Besluttet 23. nov. 2026, bygget samme dag i api'en. Appen viser den ikke
-endnu; købsboksen med valg af længde og kredit er næste skridt.
+Besluttet og bygget 23. nov. 2026. Appen viser kreditten på betalingssiden
+(se "Smagsprøve og betaling").
 
 - **Kredit er kroner**, i øre i `credit_entries`, en hovedbog: en tildeling
   (positiv) og forbrug (negativt), der trækker fra én tildeling til en ordre.

@@ -4,6 +4,8 @@ import {
   LuArrowLeft,
   LuBookOpen,
   LuCalendar,
+  LuSearch,
+  LuMapPin,
   LuCheck,
   LuChevronLeft,
   LuChevronRight,
@@ -128,6 +130,8 @@ export const PhoneIcon = lucide(LuSmartphone);
 export const TabletIcon = lucide(LuTablet);
 export const PrinterIcon = lucide(LuPrinter);
 export const CalendarIcon = lucide(LuCalendar);
+export const SearchIcon = lucide(LuSearch);
+export const MapPinIcon = lucide(LuMapPin);
 export const ChevronDownIcon = lucide(LuChevronDown);
 export const SkipBackIcon = lucide(LuSkipBack);
 export const SkipForwardIcon = lucide(LuSkipForward);

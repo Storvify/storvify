@@ -26,7 +26,15 @@ export function StartFactsButton({
       {start.isError && <FormError>{t('facts.startError')}</FormError>}
       <button
         type="button"
-        onClick={() => start.mutate(undefined, { onSuccess: () => navigate(`/books/${id}/facts`) })}
+        // mutateAsync, ikke mutate med onSuccess: når fakta er startet, hentes
+        // bogen igen og skifter trin, så knappen forsvinder, før svaret når
+        // frem, og TanStack kalder ikke mutate-kaldets onSuccess efter det.
+        onClick={() =>
+          start
+            .mutateAsync()
+            .then(() => navigate(`/books/${id}/facts`))
+            .catch(() => undefined)
+        }
         disabled={disabled || start.isPending}
         className={className}
       >

@@ -66,6 +66,68 @@ export async function checkClaims(
   return result;
 }
 
+/** Under denne sandsynlighed er svarene tydeligt ikke i modstrid. */
+export const NO_CONFLICT = 0.3;
+
+/**
+ * To tal pr. faktum med alternativer (docs/BOOK_PIPELINE.md, fase 2): om
+ * svarene virkelig modsiger hinanden (conflict), og hvilket svar der passer
+ * bedst med resten af det, fortælleren har sagt (best, med sandsynlighed).
+ * known er bogens andre fakta, så Jev kan regne fx "Jeg var 25" mod et
+ * fødselsår. Ét kald pr. faktum.
+ */
+export async function checkDoubts(
+  hooks: AiHooks,
+  input: {
+    narrator: string;
+    known: string[];
+    doubts: { question: string; options: string[]; sources: { label: string; text: string }[] }[];
+  },
+): Promise<{ conflict: number; best: number; probability: number }[]> {
+  const result: { conflict: number; best: number; probability: number }[] = [];
+  for (const doubt of input.doubts) {
+    await hooks.before();
+    const options = Object.fromEntries(doubt.options.map((option, i) => [`o${i}`, option]));
+    const response = await client.systemOne({
+      state: {
+        narrator: input.narrator,
+        question: doubt.question,
+        options,
+        answers: doubt.sources,
+        known: input.known,
+      },
+      questions: {
+        conflict: noul(
+          'Giver `answers` forskellige svar på `question`, så kun ét af `options` kan være rigtigt? Svarene er fortalt af `narrator` i første person.',
+          {
+            true: 'Svarene siger forskellige ting om det samme, og de kan ikke alle være rigtige.',
+            false:
+              'Svarene kan godt alle være rigtige på samme tid, fordi de handler om forskellige ting eller siger det samme med andre ord.',
+          },
+        ),
+        best: choice(
+          'Hvilket af `options` er det rigtige svar på `question`, når man læser `answers` og `known`? `known` er andre fakta, som fortælleren har fortalt, fx et fødselsår, man kan regne en alder ud fra.',
+          options,
+        ),
+      },
+    });
+    const inputTokens = response.usage.input_tokens ?? 0;
+    await hooks.after('fact_doubt', {
+      model: response.model,
+      inputTokens,
+      outputTokens: response.usage.output_tokens ?? 0,
+      cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+    });
+    const { conflict, best } = response.answers;
+    result.push({
+      conflict: conflict.noul,
+      best: Number(best.choice.slice(1)),
+      probability: best.probabilities[best.choice] ?? 0,
+    });
+  }
+  return result;
+}
+
 /**
  * Sandsynligheden for, at minderne fortæller mindst én konkret episode om
  * hvert punkt (docs/BOOK_PIPELINE.md, fase 1b). Ét kald pr. punkt med de

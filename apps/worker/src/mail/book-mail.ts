@@ -16,8 +16,11 @@ const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-/** Den eneste bog-mail: bogen er skrevet og klar til at blive læst. */
-export type BookMail = 'written';
+/**
+ * Bogens to mails: `written`, når bogen er skrevet og klar til at blive læst
+ * igennem, og `ready`, når den er læst op og helt færdig.
+ */
+export type BookMail = 'written' | 'ready';
 
 /**
  * Mail til bogens skaber på brugerens sprog (docs/BOOK_PIPELINE.md, "Næste
@@ -49,5 +52,5 @@ export async function sendBookMail(db: Db, bookId: string, mail: BookMail): Prom
       .replaceAll('{title}', row.title)
       .replaceAll('{name}', row.name ?? '')
       .replaceAll('{url}', `${ENV.APP_URL}/books/${bookId}`);
-  await sendMail({ to: email, subject: fill(`${mail}.subject`), text: fill(`${mail}.text`) });
+  await sendMail({ to: email, from: 'noreply', subject: fill(`${mail}.subject`), text: fill(`${mail}.text`) });
 }

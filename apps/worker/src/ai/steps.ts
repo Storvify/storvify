@@ -6,6 +6,7 @@ import {
   countWords,
   enoughToDeepen,
   FactKindSchema,
+  isCheckedKind,
   largestGaps,
   OutlineStyleSchema,
   quoteInSource,
@@ -20,7 +21,14 @@ import {
 } from '@storvify/shared';
 import { z } from 'zod';
 import { claude, CLAUDE_MODEL, claudeCost, HAIKU_MODEL } from './claude';
-import { checkClaims, checkFollowUps, hasEpisode, SUPPORTED } from './jev';
+import {
+  checkClaims,
+  checkDoubts,
+  checkFollowUps,
+  hasEpisode,
+  NO_CONFLICT,
+  SUPPORTED,
+} from './jev';
 
 /**
  * Bogpipelinens AI-trin uden database og kø (docs/BOOK_PIPELINE.md). Workeren
@@ -168,6 +176,10 @@ const FactsSchema = z.object({
       detail: z.string(),
       quote: z.string(),
       sources: z.array(z.string()),
+      alternatives: z.array(
+        z.object({ value: z.string(), quote: z.string(), sources: z.array(z.string()) }),
+      ),
+      question: z.string(),
     }),
   ),
 });
@@ -196,32 +208,124 @@ export async function extractFacts(
     ],
   });
   const byLabel = new Map(input.answers.map((a) => [a.label, a]));
+  const toSources = (labels: string[]) => labels.flatMap((label) => byLabel.get(label) ?? []);
   const found = output.facts.flatMap((fact) => {
-    const sources = fact.sources.flatMap((label) => byLabel.get(label) ?? []);
+    const sources = toSources(fact.sources);
     if (sources.length === 0) return [];
     const detail = fact.detail.trim() || null;
-    return { fact, detail, sources };
+    const alternatives = fact.alternatives
+      .map((alt) => ({ ...alt, sources: toSources(alt.sources) }))
+      .filter((alt) => alt.sources.length > 0 && alt.value.trim() !== fact.value.trim());
+    return { fact, detail, sources, alternatives };
   });
   // Jev tjekker, at faktum står i de svar, det peger på. Det fanger det, som
   // citattjekket ikke kan: to svar blandet sammen eller et opdigtet årstal.
-  const checked = await checkClaims(hooks, {
-    narrator: input.narrator,
-    claims: found.map(({ fact, detail, sources }) => ({
-      text: `${fact.value}${detail ? `: ${detail}` : ''}`,
-      // Kun selve svaret, ikke spørgsmålet det blev givet til: et faktum, der
-      // læner sig på vores spørgsmål, skal fortælleren selv se og godkende.
-      sources: sources.map((s) => ({ label: s.label, text: s.content })),
-    })),
+  // Alternativerne tjekkes på samme måde, i samme kald, så en modstrid, Opus
+  // har digtet, aldrig når brugeren.
+  const claim = (value: string, detail: string | null, sources: Answer[]) => ({
+    text: `${value}${detail ? `: ${detail}` : ''}`,
+    // Kun selve svaret, ikke spørgsmålet det blev givet til: et faktum, der
+    // læner sig på vores spørgsmål, skal fortælleren selv se og godkende.
+    sources: sources.map((s) => ({ label: s.label, text: s.content })),
   });
-  const facts = found.map(({ fact, detail, sources }, i) => ({
+  const altClaims = found.flatMap(({ detail, alternatives }, i) =>
+    alternatives.map((alt, j) => ({ i, j, claim: claim(alt.value, detail, alt.sources) })),
+  );
+  const scores = await checkClaims(hooks, {
+    narrator: input.narrator,
+    claims: [
+      ...found.map(({ fact, detail, sources }) => claim(fact.value, detail, sources)),
+      ...altClaims.map((a) => a.claim),
+    ],
+  });
+  const checked = scores.slice(0, found.length);
+  const altOk = new Set(
+    altClaims
+      .filter((a, k) => scores[found.length + k]! > SUPPORTED)
+      .filter((a) => {
+        const alt = found[a.i]!.alternatives[a.j]!;
+        return alt.sources.some((s) => quoteInSource(alt.quote, s.content));
+      })
+      .map((a) => `${a.i}:${a.j}`),
+  );
+  const facts = found.map(({ fact, detail, sources, alternatives }, i) => ({
     kind: fact.kind,
     value: fact.value,
     detail,
     quote: fact.quote,
     sourceMessageIds: sources.map((s) => s.id),
     supported: sources.some((s) => quoteInSource(fact.quote, s.content)) && checked[i]! > SUPPORTED,
+    alternatives: alternatives.filter((_, j) => altOk.has(`${i}:${j}`)),
+    question: fact.question.trim() || null,
+    suggested: null as number | null,
   }));
-  return { facts, checked, promptVersion: `${prompt.id}@${prompt.version}` };
+
+  // Jev afgør, om alternativerne virkelig modsiger faktum, og giver sit bud
+  // på det rigtige svar ud fra resten af bogens fakta. Er svarene tydeligt
+  // ikke i modstrid, får brugeren ikke spørgsmålet. Er Jev i tvivl, spørges
+  // brugeren (aldrig gæt), og et bud gives kun, når Jev er sikker.
+  const withDoubt = facts.flatMap((fact, i) =>
+    fact.alternatives.length > 0 && fact.supported && isCheckedKind(fact.kind)
+      ? [{ fact, i }]
+      : [],
+  );
+  for (const fact of facts) {
+    if (!isCheckedKind(fact.kind)) {
+      fact.alternatives = [];
+      fact.question = null;
+    }
+  }
+  const known = facts
+    .filter(
+      (fact) =>
+        fact.supported &&
+        fact.kind !== 'quote' &&
+        !withDoubt.some((doubt) => doubt.fact === fact),
+    )
+    .map((fact) => `${fact.value}${fact.detail ? `: ${fact.detail}` : ''}`);
+  const doubts = await checkDoubts(hooks, {
+    narrator: input.narrator,
+    known,
+    doubts: withDoubt.map(({ fact, i }) => ({
+      question: fact.question ?? fact.value,
+      options: [fact.value, ...fact.alternatives.map((alt) => alt.value)],
+      sources: [found[i]!.sources, ...fact.alternatives.map((alt) => alt.sources)]
+        .flat()
+        .filter((s, k, all) => all.findIndex((o) => o.id === s.id) === k)
+        .map((s) => ({ label: s.label, text: s.content })),
+    })),
+  });
+  withDoubt.forEach(({ fact }, k) => {
+    const doubt = doubts[k]!;
+    if (doubt.conflict < NO_CONFLICT) {
+      fact.alternatives = [];
+      fact.question = null;
+    } else if (doubt.probability > SUPPORTED) {
+      fact.suggested = doubt.best;
+    }
+  });
+  // Et faktum, vi ikke fandt i svarene, får ingen alternativer: brugeren skal
+  // først sige, om det passer.
+  for (const fact of facts) {
+    if (!fact.supported) {
+      fact.alternatives = [];
+      fact.question = null;
+    }
+  }
+
+  // Brugeren tjekker kun navne, steder og tidspunkter. En begivenhed eller et
+  // citat, vi ikke fandt i svarene, kan ikke tjekkes og kommer ikke med.
+  const kept = facts.filter((fact) => fact.supported || isCheckedKind(fact.kind));
+  const stored = kept.map((fact) => ({
+    ...fact,
+    question: fact.alternatives.length > 0 ? fact.question : null,
+    alternatives: fact.alternatives.map((alt) => ({
+      value: alt.value,
+      quote: alt.quote,
+      sourceMessageIds: alt.sources.map((s) => s.id),
+    })),
+  }));
+  return { facts: stored, checked, promptVersion: `${prompt.id}@${prompt.version}` };
 }
 
 // --- Fase 1b: luk hullerne i Fortæl frit -----------------------------------

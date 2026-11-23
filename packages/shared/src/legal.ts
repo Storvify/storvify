@@ -17,7 +17,7 @@ export const legalSlugs: Record<Locale, Record<LegalDoc, string>> = {
 type Section = { heading: string; body: string[] };
 type Document = { title: string; updated: string; sections: Section[] };
 
-const CONTROLLER = 'Arzonic ApS, CVR 45630102';
+export const CONTROLLER = 'Arzonic ApS, CVR 45630102';
 export const CONTACT_EMAIL = 'mail@storvify.com';
 
 export const legal: Record<Locale, Record<LegalDoc, Document>> = {

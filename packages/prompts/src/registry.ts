@@ -34,9 +34,11 @@ import {
   storyBibleDaV1,
   storyBibleDaV2,
   storyBibleDaV3,
+  storyBibleDaV4,
   storyBibleEnV1,
   storyBibleEnV2,
   storyBibleEnV3,
+  storyBibleEnV4,
 } from './story-bible';
 import { freeV1 } from './templates/free';
 import { legacyV1 } from './templates/legacy';
@@ -54,6 +56,8 @@ const prompts: PromptDefinition<any>[] = [
   storyBibleEnV2,
   storyBibleDaV3,
   storyBibleEnV3,
+  storyBibleDaV4,
+  storyBibleEnV4,
   outlineDaV1,
   outlineEnV1,
   outlineDaV2,

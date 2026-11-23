@@ -6,7 +6,10 @@ export interface SupportMail {
   to: string;
   subject: string;
   body: string;
-  replyTo: string;
+  // Uden reply-to svarer modtageren til afsenderen.
+  replyTo?: string;
+  // Se OutgoingMail i @storvify/shared. Standard er support.
+  from?: 'support' | 'noreply';
   // Billeder, vi sender med fra admin. Navnet skal have filtypen, som Brevo kræver.
   attachments?: { name: string; content: Buffer }[];
 }
@@ -21,11 +24,12 @@ export class BrevoService {
   private readonly logger = new Logger(BrevoService.name);
 
   /** Brevos Message-ID (normaliseret), eller null hvis mailen ikke blev sendt. */
-  async send({ to, subject, body, replyTo, attachments = [] }: SupportMail): Promise<string | null> {
+  async send({ to, subject, body, replyTo, from, attachments = [] }: SupportMail): Promise<string | null> {
     const result = await sendBrevoMail(ENV.BREVO_API_KEY, {
       to,
       subject,
       text: body,
+      from,
       replyTo,
       attachments: attachments.map((file) => ({ name: file.name, content: file.content.toString('base64') })),
     });

@@ -10,7 +10,11 @@ export interface OutgoingMail {
   // Tekstudgaven sendes altid med.
   text: string;
   html?: string;
-  // Uden reply-to svarer kunden til afsenderen, support@storvify.com.
+  // Afsenderen: support@ for det, kunden kan svare på (svar fra admin,
+  // testmailen), noreply@ for resten (ordrer, bøger, gavekort, invitationer).
+  // Standard er support.
+  from?: 'support' | 'noreply';
+  // Uden reply-to svarer kunden til afsenderen.
   replyTo?: string;
   // Filer med (base64). Navnet skal have filtypen, som Brevo kræver.
   attachments?: { name: string; content: string }[];
@@ -18,8 +22,11 @@ export interface OutgoingMail {
 
 export type MailResult = { ok: true; messageId: string } | { ok: false; error: string };
 
+/** Afsender for mails, man ikke skal svare på. Hjælpen står i footeren. */
+export const NOREPLY_EMAIL = 'noreply@storvify.com';
+
 /**
- * Sender én mail fra Storvify <support@storvify.com> med Brevos HTTP-API.
+ * Sender én mail fra Storvify <support@storvify.com> eller <noreply@storvify.com> med Brevos HTTP-API.
  * Kaster aldrig; kalderen logger fejlen, så en mail aldrig stopper en bog
  * eller et svar. Fejlen har kun status og Brevos fejlkode, aldrig indhold.
  */
@@ -29,7 +36,7 @@ export async function sendBrevoMail(apiKey: string, mail: OutgoingMail): Promise
       method: 'POST',
       headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
-        sender: { name: 'Storvify', email: SUPPORT_EMAIL },
+        sender: { name: 'Storvify', email: mail.from === 'noreply' ? NOREPLY_EMAIL : SUPPORT_EMAIL },
         to: [{ email: mail.to }],
         ...(mail.replyTo && { replyTo: { email: mail.replyTo } }),
         subject: mail.subject,

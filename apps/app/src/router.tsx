@@ -31,7 +31,7 @@ import { Answers, AnswerTopic } from './pages/book/answers';
 import { Outline } from './pages/book/outline';
 import { Review, ReviewChapter } from './pages/book/review';
 import { Sample } from './pages/book/sample';
-import { Voicing } from './pages/book/voicing';
+import { Buy } from './pages/book/buy';
 import { Story } from './pages/book/story';
 import { Topics } from './pages/book/topics';
 import { Welcome } from './pages/auth/welcome';
@@ -62,7 +62,9 @@ const routes: RouteObject[] = [
       { path: '/books/:id/answers', element: <Answers /> },
       { path: '/books/:id/answers/:topic', element: <AnswerTopic /> },
       { path: '/books/:id/sample', element: <Sample /> },
-      { path: '/books/:id/voicing', element: <Voicing /> },
+      { path: '/books/:id/buy', element: <Buy /> },
+      // Oplæsningen havde sin egen side; gamle links sendes til bogens trin.
+      { path: '/books/:id/voicing', element: <BookEntry /> },
       {
         element: <AppLayout />,
         children: [

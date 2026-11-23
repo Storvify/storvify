@@ -203,6 +203,21 @@ html {
   box-shadow: inset 0 0 0 1px var(--input-color);
 }
 
+/* Siden bag et åbent ark eller en modal kan ikke rulles, ligesom bag
+   daisyUI-modalerne. Bog- og profilmenuen er kun et ark på mobil (deres
+   .sv-overlay ligger i en md:hidden); fra md er de en dropdown, og siden
+   ruller som før. */
+@media (max-width: 767px) {
+  html:has(.sv-overlay) {
+    overflow: hidden;
+  }
+}
+@media (min-width: 768px) {
+  html:has(:not(.md\:hidden) > .sv-overlay) {
+    overflow: hidden;
+  }
+}
+
 /* Bag modaler og ark sløres siden, og fladen toner blødt frem. Bruges af
    daisyUI-modalerne og af .sv-overlay på menuerne og vilkårsmodalen. */
 @keyframes sv-overlay-in {

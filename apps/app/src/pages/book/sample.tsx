@@ -2,7 +2,6 @@ import {
   queryKeys,
   useBook,
   useBookSample,
-  useCheckout,
   useChooseOwnVoice,
   useChooseTextOnly,
   useRequestSampleVoice,
@@ -20,16 +19,20 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { FormError } from '../../components/ui/form-error';
 import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { OwnVoice } from '../../components/book/own-voice';
+import { SampleGuide } from '../../components/book/sample-guide';
 import {
   BookOpenIcon,
   CheckIcon,
   CircleCheckIcon,
   DownloadIcon,
   HeadphonesIcon,
+  HelpIcon,
   InfinityIcon,
   LockIcon,
+  MailIcon,
   MicIcon,
   PauseIcon,
+  PencilIcon,
   PlayIcon,
   UsersIcon,
 } from '../../components/icons';
@@ -55,6 +58,7 @@ export function Sample() {
   const sample = useBookSample(id, { awaitingPayment: returned });
   const queryClient = useQueryClient();
   const paid = sample.data?.paid ?? false;
+  const [guide, setGuide] = useState(false);
 
   // Når webhooken har markeret bogen betalt, skifter bogens trin til klar.
   useEffect(() => {
@@ -66,7 +70,24 @@ export function Sample() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} />
+      {/* Som de andre trin: sidens navn i midten og ?-knappen til højre. */}
+      <FlowBackBar
+        to="/"
+        label={t('nav.toLibrary')}
+        width={STORY_WIDTH}
+        title={t('sample.pageTitle')}
+        action={
+          <button
+            type="button"
+            onClick={() => setGuide(true)}
+            aria-label={t('sampleGuide.open')}
+            title={t('sampleGuide.open')}
+            className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -mr-1 sv-muted max-sm:size-10 sm:btn-sm"
+          >
+            <HelpIcon className="size-5" />
+          </button>
+        }
+      />
       <main
         className={`mx-auto flex w-full flex-1 flex-col gap-10 px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${STORY_WIDTH}`}
       >
@@ -82,6 +103,7 @@ export function Sample() {
           />
         )}
       </main>
+      <SampleGuide open={guide} onClose={() => setGuide(false)} />
     </div>
   );
 }
@@ -172,8 +194,8 @@ function Listen({
   return (
     <>
       <header className="sv-step-in flex flex-col gap-2.5">
-        <p className="sv-eyebrow">{t('sample.eyebrow')}</p>
-        {/* Bogens titel står på omslaget, så overskriften siger, hvad man gør her. */}
+        {/* Sidens navn står i headeren, og bogens titel på omslaget, så
+            overskriften siger, hvad man ser her. */}
         <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('sample.title')}</h1>
         <p className="mt-1 text-[17px] leading-relaxed sv-muted lg:text-xl">{t('sample.lead')}</p>
       </header>
@@ -241,12 +263,7 @@ function Listen({
             <h2 id="sample-chapter" className="sv-display text-[26px] leading-tight lg:text-[30px]">
               {sample.chapterTitle}
             </h2>
-            <ReadAlong
-              text={sample.text}
-              rest={sample.rest}
-              words={started ? (track?.words ?? []) : []}
-              time={time}
-            />
+            <ReadAlong text={sample.text} words={started ? (track?.words ?? []) : []} time={time} />
           </article>
           {!ready && <Unlock gift={gift} price={price} pages={sample.pages} />}
         </div>
@@ -308,27 +325,20 @@ function Listen({
 }
 
 // Stemmen vælges ved afspilleren og gemmes først her ved købet, så brugeren
-// kan skifte frit. En gavebog er betalt og åbnes i stedet for at gå til Stripe.
+// kan skifte frit. Så går det til betalingssiden, hvor længden vælges (buy.tsx).
+// En gavebog fra før kreditten er betalt og åbnes i stedet.
 function useBuy(id: string, voice: SampleVoice, gift: boolean) {
   const navigate = useNavigate();
-  const checkout = useCheckout(id);
   const chooseOwn = useChooseOwnVoice(id);
   const chooseStock = useChooseTextOnly(id);
   const choice = voice === 'own' ? chooseOwn : chooseStock;
-  const error: Key | null = checkout.isError
-    ? 'sample.checkoutError'
-    : choice.isError
-      ? 'voice.error'
-      : null;
+  const error: Key | null = choice.isError ? 'voice.error' : null;
   return {
-    busy: chooseOwn.isPending || chooseStock.isPending || checkout.isPending,
+    busy: chooseOwn.isPending || chooseStock.isPending,
     error,
     submit: () => {
       const done = {
-        onSuccess: () =>
-          gift
-            ? navigate(`/books/${id}`)
-            : checkout.mutate(undefined, { onSuccess: ({ url }) => window.location.assign(url) }),
+        onSuccess: () => navigate(gift ? `/books/${id}` : `/books/${id}/buy`),
       };
       // Ida eller Mads sendes med, så oplæsningen bruger den valgte stemme.
       if (voice === 'own') chooseOwn.mutate(undefined, done);
@@ -591,19 +601,9 @@ function Player({
 // Teksten deles i afsnit med ordenes placering bevaret, så tiderne fra
 // lydjobbet kan pege på hvert ord. Læste ord står fuldt, det aktuelle
 // fremhæves, og de kommende er dæmpede. Før afspilning står alt fuldt.
-// rest er resten af kapitel 1 efter teaseren. Den læses ikke op, men står
-// der, så hele kapitlet kan læses før købet.
-function ReadAlong({
-  text,
-  rest,
-  words,
-  time,
-}: {
-  text: string;
-  rest: string;
-  words: SampleWord[];
-  time: number;
-}) {
+// Smagsprøven er kun begyndelsen af kapitel 1 (teaserText, samme tekst som
+// læses op), og teksten toner ud mod købet.
+function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; time: number }) {
   const current = words.findIndex((word) => time < word.end);
   const paragraphs: { from: number; to: number }[] = [];
   let from = 0;
@@ -649,66 +649,96 @@ function ReadAlong({
           </p>
         );
       })}
-      {rest
-        .split('\n\n')
-        .filter(Boolean)
-        .map((part, index) => (
-          <p key={`rest-${index}`}>{part}</p>
-        ))}
-      {/* Kun teaseren (fra en ældre api): teksten toner ud mod muren. */}
-      {!rest && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-base-100/0 to-base-100"
-        />
-      )}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-base-100/0 to-base-100"
+      />
     </div>
   );
 }
 
 // Tilbage fra Stripe: betalingen er gået igennem, og vi venter på webhooken,
 // som er eneste sandhed. Siden spørger igen, til bogen er betalt.
+// På desktop står tak-scenen midt på siden med de næste skridt under, så
+// siden ikke er tom under knappen. På mobil er de næste skridt i teksten.
+const NEXT_STEPS = [
+  { key: 'write', icon: PencilIcon },
+  { key: 'read', icon: BookOpenIcon },
+  { key: 'voice', icon: HeadphonesIcon },
+] as const;
+
 function Thanks({ id, title, paid }: { id: string; title: string; paid: boolean }) {
   const { t } = useI18n();
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
-      <Cover title={title} />
-      <section className="sv-step-in flex flex-col gap-3">
-        <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
-        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
-          {t('sample.thanksTitle')}
-        </h1>
-        <ul className="mt-4 flex flex-col gap-3 text-[17px]">
-          <li className="flex items-center gap-3">
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
-              <CheckIcon className="size-4" />
-            </span>
-            {t('sample.received')}
-          </li>
-          <li className="flex items-center gap-3" role="status">
-            {paid ? (
+    <div className="flex flex-col gap-16 lg:flex-1 lg:justify-center">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
+        <Cover title={title} />
+        <section className="sv-step-in flex flex-col gap-3">
+          <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
+          <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
+            {t('sample.thanksTitle')}
+          </h1>
+          <ul className="mt-4 flex flex-col gap-3 text-[17px]">
+            <li className="flex items-center gap-3">
               <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
                 <CheckIcon className="size-4" />
               </span>
-            ) : (
-              <span className="flex size-7 items-center justify-center">
-                <span className="loading loading-spinner loading-sm" />
-              </span>
-            )}
-            {t(paid ? 'sample.unlocked' : 'sample.unlocking')}
-          </li>
-        </ul>
-        {paid && <p className="text-[17px] sv-muted">{t('sample.writingRest')}</p>}
-        {paid && (
-          <Link
-            to={`/books/${id}`}
-            className="btn btn-primary btn-lg mt-6 w-full text-lg font-medium sm:w-auto sm:self-start sm:px-10"
-          >
-            <BookOpenIcon className="size-5" />
-            {t('sample.open')}
-          </Link>
-        )}
-      </section>
+              {t('sample.received')}
+            </li>
+            <li className="flex items-center gap-3" role="status">
+              {paid ? (
+                <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
+                  <CheckIcon className="size-4" />
+                </span>
+              ) : (
+                <span className="flex size-7 items-center justify-center">
+                  <span className="loading loading-spinner loading-sm" />
+                </span>
+              )}
+              {t(paid ? 'sample.unlocked' : 'sample.unlocking')}
+            </li>
+          </ul>
+          {paid && <p className="text-[17px] sv-muted lg:hidden">{t('sample.writingRest')}</p>}
+          {paid && (
+            <p className="flex items-center gap-2 text-[15px] sv-muted">
+              <MailIcon className="size-4 shrink-0" />
+              {t('sample.receiptSent')}
+            </p>
+          )}
+          {paid && (
+            <Link
+              to={`/books/${id}`}
+              className="btn btn-primary btn-lg mt-6 w-full text-lg font-medium sm:w-auto sm:self-start sm:px-10"
+            >
+              <BookOpenIcon className="size-5" />
+              {t('sample.open')}
+            </Link>
+          )}
+        </section>
+      </div>
+      {paid && (
+        <section aria-labelledby="thanks-next" className="sv-step-in max-lg:hidden">
+          <h2 id="thanks-next" className="sv-eyebrow">
+            {t('sample.next.title')}
+          </h2>
+          <ol className="mt-4 grid grid-cols-3 gap-4">
+            {NEXT_STEPS.map(({ key, icon: Icon }, index) => (
+              <li key={key} className="flex flex-col gap-3 rounded-3xl bg-base-200 p-6">
+                <span className="flex items-center gap-3">
+                  <span className="flex size-11 items-center justify-center rounded-full bg-base-100">
+                    <Icon className="size-5" />
+                  </span>
+                  <span className="text-sm font-medium sv-muted">{index + 1}</span>
+                </span>
+                <span className="text-lg font-bold">{t(`sample.next.${key}.title`)}</span>
+                <span className="text-[15px] text-pretty sv-muted">
+                  {t(`sample.next.${key}.text`)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

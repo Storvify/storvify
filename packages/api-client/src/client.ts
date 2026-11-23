@@ -326,6 +326,8 @@ export function createApiClient(options: ApiClientOptions) {
           method: 'PATCH',
           body: JSON.stringify(input),
         }),
+      removeFact: (id: string, factId: string): Promise<BookFacts> =>
+        request(BookFactsSchema, `/books/${id}/facts/${factId}`, { method: 'DELETE' }),
       approveFacts: (id: string): Promise<BookFacts> =>
         request(BookFactsSchema, `/books/${id}/facts/approve`, { method: 'POST' }),
       gaps: (id: string): Promise<BookGaps> => request(BookGapsSchema, `/books/${id}/gaps`),
@@ -392,6 +394,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookSampleSchema, `/books/${id}/sample/voices/${voice}`, { method: 'POST' }),
       checkout: (id: string, input: CheckoutInput = {}): Promise<Checkout> =>
         request(CheckoutSchema, `/books/${id}/sample/checkout`, { method: 'POST', body: JSON.stringify(input) }),
+      waiveWithdrawal: (id: string): Promise<void> =>
+        request(z.undefined(), `/books/${id}/sample/checkout/waive-withdrawal`, { method: 'POST' }),
       chooseTextOnly: (id: string, voice: StockVoice): Promise<BookVoice> =>
         request(BookVoiceSchema, `/books/${id}/voice/text`, {
           method: 'POST',
