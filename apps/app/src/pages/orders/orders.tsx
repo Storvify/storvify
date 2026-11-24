@@ -3,7 +3,12 @@ import { formatOrderNumber, type Order } from '@storvify/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { GIFT_FRONT } from '../../components/gifts/gift-card';
 import { GIFT_BADGE } from '../../components/gifts/gift-row';
-import { BookOpenIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
+import {
+  BookOpenIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  GiftIcon,
+} from '../../components/icons';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { formatMoment } from '../../lib/format-day';
 import { formatPrice } from '../../lib/price';
@@ -67,6 +72,87 @@ export function OrderThumb({ order, className }: { order: Order; className: stri
   );
 }
 
+const EXAMPLE_STEPS = [
+  ['orders.empty.paid', 'orders.empty.paidText'],
+  ['orders.empty.sent', 'orders.empty.sentText'],
+  ['orders.empty.opened', 'orders.empty.openedText'],
+  ['orders.empty.redeemed', 'orders.empty.redeemedText'],
+] as const satisfies [Key, Key][];
+
+// Siden uden køb (designet "Tom side 3 - Forsmag"): et stiplet eksempel på en
+// ordre med forløb, så man forstår siden før første køb.
+function OrdersEmpty() {
+  const { t } = useI18n();
+  return (
+    <section
+      aria-labelledby="orders-empty"
+      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-16 lg:pt-4 xl:grid-cols-[minmax(0,1fr)_560px]"
+    >
+      <div className="flex max-w-[440px] flex-col gap-5">
+        <h2 id="orders-empty" className="sv-display text-28 leading-tight md:text-4xl">
+          {t('orders.none')}
+        </h2>
+        <p className="sv-muted text-17 md:text-lg">{t('orders.empty.text')}</p>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <Link to="/gifts/new" className="btn btn-primary h-14 gap-2.5 rounded-full px-8 text-17 font-bold">
+            <GiftIcon className="size-5" />
+            {t('orders.empty.give')}
+          </Link>
+          <Link
+            to="/"
+            className="btn h-11 gap-2 rounded-full border-0 bg-base-200 px-[18px] text-15 font-bold hover:bg-base-300"
+          >
+            <BookOpenIcon className="size-[18px]" />
+            {t('orders.empty.library')}
+          </Link>
+        </div>
+        <Link
+          to="/gifts/redeem"
+          className="flex min-h-11 items-center gap-2 self-start text-base font-bold underline underline-offset-[3px]"
+        >
+          <GiftIcon className="size-[18px]" />
+          {t('orders.empty.redeem')}
+        </Link>
+      </div>
+
+      <div
+        role="img"
+        aria-label={t('orders.empty.exampleLabel')}
+        className="flex flex-col gap-[22px] rounded-3xl border border-dashed border-base-300 p-5 md:p-7"
+      >
+        <div className="flex items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="h-[60px] w-24 shrink-0 rounded-lg opacity-35"
+            style={{ background: GIFT_FRONT }}
+          />
+          <span aria-hidden="true" className="flex flex-1 flex-col gap-2.5">
+            <span className="block h-3 w-3/5 rounded-full bg-base-300" />
+            <span className="block h-3 w-2/5 rounded-full bg-base-300" />
+          </span>
+          <span className="sv-muted rounded-full border border-dashed border-base-300 px-3 py-0.5 text-13">
+            {t('orders.empty.example')}
+          </span>
+        </div>
+        <ol className="flex flex-col">
+          {EXAMPLE_STEPS.map(([title, text], index) => (
+            <li key={title} className="relative grid grid-cols-[28px_minmax(0,1fr)] gap-3.5 pb-5 last:pb-0">
+              {index < EXAMPLE_STEPS.length - 1 && (
+                <span aria-hidden="true" className="absolute top-8 bottom-1 left-[13px] w-0.5 bg-base-300" />
+              )}
+              <span aria-hidden="true" className="size-7 rounded-full border-2 border-dashed border-base-300" />
+              <span className="sv-muted flex flex-col pt-0.5">
+                <span className="text-17 leading-snug font-bold">{t(title)}</span>
+                <span className="text-15 leading-normal">{t(text)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
 // Ordrer og gaver (designet "Ordrer og gaver - historik"): alle betalte køb
 // med faner. Fra lg og op står den valgte ordre i et panel ved siden af
 // listen; ellers er /orders/:id sin egen side.
@@ -106,7 +192,10 @@ export function Orders() {
         </Link>
       )}
       {/* Panelet står øverst, ved siden af overskriften, og følger med ned. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] xl:grid-cols-[minmax(0,1fr)_560px]">
+      {/* Uden ordrer er der intet panel, og den tomme side får hele bredden. */}
+      <div
+        className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-7 ${selected ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] xl:grid-cols-[minmax(0,1fr)_560px]' : ''}`}
+      >
         <div className="flex min-w-0 flex-col gap-7">
           <div className={`flex-col gap-2.5 ${id ? 'hidden lg:flex' : 'flex'}`}>
             <nav
@@ -120,11 +209,13 @@ export function Orders() {
               </span>
             </nav>
             <h1 className="sv-display text-34 leading-tight md:text-5xl">{t('account.orders')}</h1>
-            <p className="sv-muted text-lg md:text-xl">{t('orders.lead')}</p>
+            {data.orders.length > 0 && (
+              <p className="sv-muted text-lg md:text-xl">{t('orders.lead')}</p>
+            )}
           </div>
 
           {data.orders.length === 0 ? (
-            <p className="sv-muted border-t border-base-300 py-3.5 text-17">{t('orders.none')}</p>
+            <OrdersEmpty />
           ) : (
             <>
               <div
