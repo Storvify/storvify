@@ -8,6 +8,7 @@ import {
   giftTimeNow,
   giftToday,
   QUEUES,
+  SEND_DUE_GIFTS,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
@@ -16,7 +17,6 @@ import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
 
-const SEND_DUE_GIFTS = 'send-due-gifts';
 // Lægges af api'en, når en gave indløses første gang.
 const GIFT_REDEEMED = 'gift-redeemed';
 
@@ -25,8 +25,8 @@ const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
 });
 
 /**
- * Gavekortenes mails (docs/DOMAIN.md, "Gavekort"). Hvert 5. minut sendes
- * betalte gaver, der skal på mail, når den valgte dato og det valgte klokkeslæt
+ * Gavekortenes mails (docs/DOMAIN.md, "Gavekort"). Hvert 5. minut, og med det
+ * samme, når api'en lægger jobbet i køen, sendes betalte gaver, der skal på mail, når den valgte dato og det valgte klokkeslæt
  * (dansk tid) er nået. En mail, der fejler, prøves igen næste gang. En gave, der er
  * indløst før datoen, sendes ikke, og en print-gave sendes aldrig. Køberen
  * får en kopi, hvis køberen bad om det, og en tak-mail, når gaven indløses.
@@ -77,7 +77,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
       const sent = await sendMail({
         to: gift.recipientEmail,
         from: gift.issueReason === 'test' ? 'support' : 'noreply',
-        ...giftMail(gift, ENV.APP_URL, ENV.API_URL),
+        ...giftMail(gift, ENV.APP_URL),
       });
       if (!sent) continue;
       await this.db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.id, gift.id));
@@ -85,7 +85,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
       if (gift.copyToBuyer && gift.purchaserId) {
         const email = await this.buyerEmail(gift.purchaserId);
         // Kopien er en ekstra; går den galt, er gaven stadig sendt.
-        if (email) await sendMail({ to: email, from: 'noreply', ...giftCopyMail(gift, ENV.APP_URL, ENV.API_URL) });
+        if (email) await sendMail({ to: email, from: 'noreply', ...giftCopyMail(gift, ENV.APP_URL) });
       }
     }
   }

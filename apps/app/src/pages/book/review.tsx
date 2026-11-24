@@ -30,6 +30,7 @@ import {
 } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 import { bookPath } from '../../lib/stages';
+import { wordDiff } from '../../lib/word-diff';
 
 // Gennemlæsningen (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"), designet
 // "Læs og godkend": kapitlerne som kort med nummer, titel og sidetal, og
@@ -117,7 +118,9 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
 
   return (
     <>
-      <section className="sv-step-in mt-2 flex flex-1 flex-col">
+      {/* Som en indholdsfortegnelse i en bog: én spalte i midten, et kapitel
+          pr. linje med tynde streger imellem. */}
+      <section className="sv-step-in mx-auto mt-2 flex w-full max-w-3xl flex-1 flex-col">
         {/* Sidens navn står i headeren, og ?-knappen forklarer siden. Øverst
             står, hvor langt man er nået. */}
         <h1 className="sr-only">{t('review.title')}</h1>
@@ -125,7 +128,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
           {t('review.meta', { chapters: chapters.length, pages })} · {readLabel}
         </p>
         <progress
-          className="progress progress-primary mt-3 h-2.5 w-full"
+          className="progress progress-primary mt-3 h-2 w-full"
           value={readCount}
           max={chapters.length}
           aria-label={readLabel}
@@ -137,24 +140,28 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
           </p>
         )}
 
-        <ul className="mt-8 grid gap-3 md:grid-cols-2 lg:mt-10 xl:grid-cols-3">
+        <ul className="mt-6 divide-y divide-base-300 lg:mt-10">
           {chapters.map((chapter) => {
             const isRead = read.has(chapter.index);
             return (
               <li key={chapter.index}>
                 <Link
                   to={`/books/${id}/review/${chapter.index + 1}`}
-                  className={`flex min-h-20 items-center gap-3.5 rounded-3xl border border-base-300 px-5 py-4 hover:bg-base-200 focus-visible:bg-base-200 ${
-                    isRead ? 'bg-base-200' : 'bg-base-100'
-                  }`}
+                  className="group -mx-3 my-1 flex items-center gap-4 rounded-2xl px-3 py-4 transition-colors hover:bg-base-200 focus-visible:bg-base-200 lg:gap-6 lg:py-5"
                 >
-                  <span className="sv-display w-7 shrink-0 text-[22px] leading-none">
+                  <span
+                    className={`sv-display w-8 shrink-0 text-[28px] leading-none lg:w-12 lg:text-[40px] ${
+                      isRead ? 'sv-muted' : ''
+                    }`}
+                  >
                     {chapter.index + 1}
                   </span>
-                  <span className="flex flex-1 flex-col gap-0.5">
-                    <span className="text-[17px] font-bold leading-snug">{chapter.title}</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="sv-display text-[20px] leading-snug lg:text-[26px]">
+                      {chapter.title}
+                    </span>
                     {/* Et ønske, der skrives om eller venter på Behold/Fortryd, står
-                        på kortet, så man ved, hvor man skal tage stilling. */}
+                        på linjen, så man ved, hvor man skal tage stilling. */}
                     {chapter.request?.status === 'pending' ? (
                       <span className="flex items-center gap-2 text-sm text-primary">
                         <SoundWave playing className="h-3" />
@@ -176,12 +183,17 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
                     )}
                   </span>
                   {isRead ? (
-                    <span className="flex shrink-0 items-center gap-1 text-sm">
-                      <CheckIcon className="size-4" />
-                      {t('review.read')}
+                    <span className="flex shrink-0 items-center gap-2 text-sm sv-muted">
+                      <span className="max-sm:sr-only">{t('review.read')}</span>
+                      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
+                        <CheckIcon className="size-4" />
+                      </span>
                     </span>
                   ) : (
-                    <span className="shrink-0 text-[15px] font-medium">{t('review.open')}</span>
+                    <span className="flex shrink-0 items-center gap-1 text-[15px] font-medium">
+                      {t('review.open')}
+                      <ChevronRightIcon className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                    </span>
                   )}
                 </Link>
               </li>
@@ -296,9 +308,8 @@ function useReadingScroll(key: string, ready: boolean) {
     function onScroll() {
       const y = window.scrollY;
       const room = document.documentElement.scrollHeight - window.innerHeight;
-      if (progress.current) {
-        progress.current.style.transform = `scaleX(${room > 0 ? Math.min(1, y / room) : 1})`;
-      }
+      const read = room > 0 ? Math.min(1, y / room) : 1;
+      if (progress.current) progress.current.style.transform = `scaleX(${read})`;
       if (y >= room - END_SLACK) setEndKey(key);
       if (Math.abs(y - last) < MIN_MOVE) return;
       setHeaderHidden(y > last && y > HIDE_AFTER);
@@ -385,7 +396,7 @@ export function ReviewChapter() {
       draftKey={draftKey}
       onPick={startPicking}
       inline={inline}
-      // Under afsnittet står forslaget lige over, så citatet er teksten før.
+      // Under afsnittet står forslaget lige over, så kun de ord, der er væk, vises.
       quote={chapter.paragraphs.find((p) => p.id === request?.paragraphId)?.text ?? null}
     />
   );
@@ -432,7 +443,7 @@ export function ReviewChapter() {
       <ReviewGuide open={guide} onClose={() => setGuide(false)} />
       {/* Hvor langt man er læst i kapitlet: en tynd linje helt øverst, også
           når headeren er gledet væk. */}
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[3px]">
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[3px] lg:h-1.5">
         <div ref={progress} className="h-full origin-left bg-primary" style={{ transform: 'scaleX(0)' }} />
       </div>
       {tip.shown && (
@@ -499,7 +510,16 @@ export function ReviewChapter() {
                   <div key={paragraph.id} className="flex flex-col gap-2">
                     <p className="-mx-3 rounded-2xl border-l-4 border-primary bg-base-200 px-3 py-2">
                       <span className="sr-only">{t('request.changed')} </span>
-                      {proposed}
+                      {/* Det ændrede er markeret, så man kan se, hvad der er nyt. */}
+                      {wordDiff(paragraph.text, proposed).pieces.map((piece, i) =>
+                        piece.changed ? (
+                          <mark key={i} className="rounded bg-primary/20 px-0.5 font-semibold text-inherit">
+                            {piece.text}
+                          </mark>
+                        ) : (
+                          piece.text
+                        ),
+                      )}
                     </p>
                     {here && <div id="open-request">{requestPanel(true)}</div>}
                   </div>
@@ -620,20 +640,16 @@ export function ReviewChapter() {
             <button
               type="button"
               disabled={!readToEnd}
+              title={readToEnd ? undefined : t('review.readToEnd')}
               onClick={() => {
                 markRead(id, chapter.index);
                 navigate(next);
               }}
               className="btn btn-primary btn-lg flex-1 text-lg font-medium active:scale-[0.97] sm:flex-none sm:px-10"
             >
-              {readToEnd ? (
-                <>
-                  {t(last ? 'review.approveBack' : 'review.approveNext')}
-                  <ChevronRightIcon className="size-5" />
-                </>
-              ) : (
-                t('review.readToEnd')
-              )}
+              {t(last ? 'review.approveBack' : 'review.approveNext')}
+              <ChevronRightIcon className="size-5" />
+              {!readToEnd && <span className="sr-only">. {t('review.readToEnd')}</span>}
             </button>
           ) : (
             <Link

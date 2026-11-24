@@ -413,7 +413,9 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   - `email`: workeren mailer gavekortet (HTML og tekst) til modtageren, når
     datoen (højst et år frem) og klokkeslættet (`deliver_time`, standard
     8.00) er nået i dansk tid, på køberens sprog. Job hvert 5. minut, så
-    mailen går senest 5 minutter efter. En gave, der er indløst før datoen,
+    mailen går senest 5 minutter efter. Skal den sendes nu, lægger api'en
+    jobbet i køen med det samme (`SEND_DUE_GIFTS`), når gaven er betalt,
+    udstedt, gensendt eller flyttet, så den ikke venter på næste runde. En gave, der er indløst før datoen,
     sendes ikke. Har køberen bedt om det (`copy_to_buyer`), får køberen en
     kopi på sin login-mail.
   - Mailen viser koden, sidste dag den kan indløses og eventuelle ekstra
@@ -468,7 +470,8 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   frivillig note). Det har ingen Stripe-session og intet beløb, men en grund
   (`gift_cards.issue_reason`) og hvem af os der udstedte det (`issued_by`).
   `paid_at` er udstedelsen, så kode, gyldighed, mail og indløsning er som et
-  købt. Det sendes ved workerens næste runde, tæller ikke som omsætning eller
+  købt. Det sendes med det samme (Nu) eller på en dato og et klokkeslæt i
+  dansk tid (Planlæg), med samme grænser som ved køb. Det tæller ikke som omsætning eller
   betalende kunde og står ikke i nogens Ordrer og gaver. Begge staff-roller
   (`admin` og `developer`) må udstede; der er intet loft, men hver handling
   står i loggen (`admin_actions`). Mailen siger "fordi Storvify har givet dig
@@ -486,7 +489,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   overblikket (signups) eller under Analytics (bøger, funnel, bogtyper,
   gavekort og køb pr. uge). Deres data slettes ikke automatisk efter testen;
   vil en testbruger ud, er det en almindelig sletning af kontoen.
-- **Gensend fra admin:** sætter `sent_at` til null og tidspunktet til nu,
+- **Gensend fra admin:** sender med det samme: sætter `sent_at` til null og tidspunktet til nu,
   evt. med en rettet modtagermail; en print-gave bliver til en mail-gave.
 - **Annulleret** (`cancelled_at`), kun fra admin og kun før indløsning: sendes
   ikke, kan ikke indløses (410), og køberen kan ikke ændre den mere (409).

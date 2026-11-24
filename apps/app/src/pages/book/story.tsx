@@ -3,6 +3,7 @@ import {
   useBook,
   useBookAnswers,
   useBookAudio,
+  useBookLiveUpdates,
   useBookOutline,
   useBookStory,
 } from '@storvify/api-client';
@@ -57,6 +58,8 @@ function StoryOverview({ id }: { id: string }) {
   const story = useBookStory(id, locale);
   // Svarene giver, hvor meget der er fortalt under hvert emne (stregerne i rejsen).
   const answers = useBookAnswers(id, locale);
+  // Procenten og stregerne følger med, når der kommer indhold ind et andet sted fra.
+  useBookLiveUpdates(id);
   // Hjælpearket, som ?-knappen i toppen åbner.
   const [guide, setGuide] = useState(false);
 

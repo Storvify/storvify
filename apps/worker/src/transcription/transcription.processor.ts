@@ -22,6 +22,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
+import { BookEventsPublisher } from '../book-events/book-events.publisher';
 import { DB } from '../db/db.module';
 import { SCRIBE_MODEL, scribeCost, transcribe } from './scribe';
 
@@ -43,6 +44,7 @@ export class TranscriptionProcessor extends WorkerHost {
     @Inject(DB) private readonly db: Db,
     @InjectQueue(QUEUES.voiceSample) private readonly voiceSample: Queue<VoiceSampleJob>,
     @InjectQueue(QUEUES.followUps) private readonly followUps: Queue<FollowUpJob>,
+    private readonly bookEvents: BookEventsPublisher,
   ) {
     super();
   }
@@ -85,6 +87,8 @@ export class TranscriptionProcessor extends WorkerHost {
       .where(and(eq(interviewMessages.id, messageId), isNull(interviewMessages.content)))
       .returning({ id: interviewMessages.id });
     if (updated.length === 0) return;
+    // Teksten tæller nu med i bogens procent, så overblikket må gerne vide det.
+    await this.bookEvents.publish(message.bookId);
 
     await this.db.insert(aiUsage).values({
       bookId: message.bookId,

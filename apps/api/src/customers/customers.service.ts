@@ -1,4 +1,5 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   adminActions,
   aiUsage,
@@ -20,6 +21,7 @@ import {
   giftToday,
   GIFT_TEST_VALID_MONTHS,
   GIFT_VALID_YEARS,
+  QUEUES,
   stripeDashboardUrl,
   type AdminActionEntry,
   type AdminActionList,
@@ -38,10 +40,12 @@ import {
   type IssueGift,
   type ResendGift,
 } from '@storvify/shared';
+import type { Queue } from 'bullmq';
 import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { authUsersWithEmail as users } from '../db/auth-users';
 import { DB } from '../db/db.module';
-import { giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
+import { assertDeliverOn, giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
+import { sendDueGiftsNow } from '../gifts/send-now';
 import { SupportThreadsService } from '../support/support-threads.service';
 import { isTester } from './testers';
 
@@ -267,9 +271,12 @@ function toAction(row: {
  */
 @Injectable()
 export class CustomersService {
+  private readonly logger = new Logger(CustomersService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly threads: SupportThreadsService,
+    @InjectQueue(QUEUES.gifts) private readonly giftsQueue: Queue,
   ) {}
 
   async list(filter: AdminCustomerFilter): Promise<AdminCustomerList> {
@@ -485,9 +492,10 @@ export class CustomersService {
     return { ...toAdminGift(row), actions: await this.actionRows(eq(adminActions.targetId, id)) };
   }
 
-  // Et gavekort uden betaling. Det sendes ved workerens næste runde (inden
-  // for 5 minutter) og gælder i tre år som et købt.
+  // Et gavekort uden betaling. Det sendes med det samme eller på det planlagte
+  // tidspunkt og gælder i tre år som et købt.
   async issue(staffId: string, input: IssueGift): Promise<AdminGiftCardDetail> {
+    if (input.schedule) assertDeliverOn(input.schedule.deliverOn);
     if (input.customerId) {
       const [customer] = await this.db
         .select({ id: profiles.id })
@@ -507,8 +515,8 @@ export class CustomersService {
           fromName: input.fromName,
           message: input.message || null,
           locale: input.locale,
-          deliverOn: giftToday(now),
-          deliverTime: giftTimeNow(now),
+          deliverOn: input.schedule?.deliverOn ?? giftToday(now),
+          deliverTime: input.schedule?.deliverTime ?? giftTimeNow(now),
           delivery: input.delivery,
           extraPages: input.extraPages,
           issuedBy: staffId,
@@ -526,10 +534,11 @@ export class CustomersService {
       });
       return gift!.id;
     });
+    sendDueGiftsNow(this.giftsQueue, this.logger);
     return this.giftCard(id);
   }
 
-  // Sender mailen igen ved næste runde, evt. til en rettet mail. En print-gave
+  // Sender mailen igen med det samme, evt. til en rettet mail. En print-gave
   // bliver til en mail-gave.
   async resend(staffId: string, id: string, input: ResendGift): Promise<AdminGiftCardDetail> {
     await this.change(staffId, id, 'gift_resent', input.note, () => {
@@ -542,6 +551,7 @@ export class CustomersService {
         deliverTime: giftTimeNow(now),
       };
     });
+    sendDueGiftsNow(this.giftsQueue, this.logger);
     return this.giftCard(id);
   }
 

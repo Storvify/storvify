@@ -9,7 +9,7 @@ import {
   supportThreads,
   type Db,
 } from '@storvify/db';
-import type { IssueGift } from '@storvify/shared';
+import { giftToday, SEND_DUE_GIFTS, type IssueGift } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { ConflictException, GoneException } from '@nestjs/common';
@@ -31,6 +31,7 @@ const RECIPIENT = '00000000-0000-4000-8000-000000000003';
 let db: Db;
 let customers: CustomersService;
 let gifts: GiftsService;
+let giftsQueue: { add: ReturnType<typeof vi.fn> };
 
 beforeEach(async () => {
   const client = new PGlite();
@@ -58,7 +59,8 @@ beforeEach(async () => {
     { id: BUYER, name: 'Sofie Hansen' },
     { id: RECIPIENT, name: 'Mor' },
   ]);
-  customers = new CustomersService(db, new SupportThreadsService(db, {} as never, {} as never));
+  giftsQueue = { add: vi.fn().mockResolvedValue(undefined) };
+  customers = new CustomersService(db, new SupportThreadsService(db, {} as never, {} as never), giftsQueue as never);
   gifts = new GiftsService(
     db,
     { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService,
@@ -78,6 +80,7 @@ const issue = (input: Partial<IssueGift> = {}) =>
     extraPages: 0,
     reason: 'compensation',
     note: 'Bogen sad fast i to dage',
+    schedule: null,
     ...input,
   });
 
@@ -120,6 +123,19 @@ describe('gavekort fra admin', () => {
     const metrics = await new MetricsService(db, {} as never, visitors as never).overview();
     // Staff og køberen er signups; testbrugeren er ikke.
     expect(metrics.signups.total).toBe(2);
+  });
+
+  it('et gavekort til nu sendes med det samme, ikke ved workerens næste runde', async () => {
+    await issue();
+    expect(giftsQueue.add).toHaveBeenCalledWith(SEND_DUE_GIFTS, {});
+  });
+
+  it('et planlagt gavekort sendes på det valgte tidspunkt', async () => {
+    const tomorrow = new Date(`${giftToday()}T12:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const deliverOn = tomorrow.toISOString().slice(0, 10);
+    const gift = await issue({ schedule: { deliverOn, deliverTime: '09:30' } });
+    expect(gift).toMatchObject({ status: 'scheduled', deliverOn, deliverTime: '09:30' });
   });
 
   it('et annulleret gavekort kan ikke indløses', async () => {

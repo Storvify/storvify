@@ -27,6 +27,7 @@
     "deepl-node": "^1.29.0",
     "drizzle-orm": "^0.45.4",
     "email-reply-parser": "^2.3.9",
+    "ioredis": "5.11.1",
     "jose": "^6.2.18",
     "posthog-node": "6.0.4",
     "reflect-metadata": "^0.2.2",

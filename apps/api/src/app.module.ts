@@ -7,6 +7,7 @@ import { AccessModule } from './access/access.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AssetsModule } from './assets/assets.module';
 import { BookAudioModule } from './book-audio/book-audio.module';
+import { BookEventsModule } from './book-events/book-events.module';
 import { BooksModule } from './books/books.module';
 import { ChaptersModule } from './chapters/chapters.module';
 import { CustomersModule } from './customers/customers.module';
@@ -40,6 +41,7 @@ import { VoiceModule } from './voice/voice.module';
     HealthModule,
     BooksModule,
     BookAudioModule,
+    BookEventsModule,
     ChaptersModule,
     GiftsModule,
     InterviewModule,

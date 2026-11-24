@@ -63,7 +63,7 @@ export class OrdersProcessor extends WorkerHost {
       currency: row.currency ?? 'dkk',
       withdrawalWaivedAt: row.withdrawalWaivedAt,
       url: `${ENV.APP_URL}/books/${row.bookId}`,
-    }, ENV.API_URL);
+    });
     if (!(await sendMail({ to: email, from: 'noreply', ...mail }))) throw new Error(`Order mail ${job.data.orderId} was not sent`);
     this.logger.log(`Sent the order confirmation for order ${job.data.orderId}`);
   }

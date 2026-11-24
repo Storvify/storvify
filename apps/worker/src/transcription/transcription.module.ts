@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { QUEUES } from '@storvify/shared';
+import { BookEventsPublisher } from '../book-events/book-events.publisher';
 import { TranscriptionProcessor } from './transcription.processor';
 
 @Module({
@@ -11,6 +12,6 @@ import { TranscriptionProcessor } from './transcription.processor';
       { name: QUEUES.followUps },
     ),
   ],
-  providers: [TranscriptionProcessor],
+  providers: [TranscriptionProcessor, BookEventsPublisher],
 })
 export class TranscriptionModule {}

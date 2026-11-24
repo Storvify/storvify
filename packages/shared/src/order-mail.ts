@@ -97,7 +97,6 @@ const TEXT = {
  */
 export function orderMail(
   order: OrderForMail,
-  apiUrl: string,
 ): { subject: string; text: string; html: string } {
   const t = TEXT[order.locale];
   const tag = order.locale === 'da' ? 'da-DK' : 'en-GB';
@@ -153,7 +152,7 @@ export function orderMail(
   const html = mailDocument({
     locale: order.locale,
     title: escape(t.subject(order)),
-    rows: `${mailHeader(apiUrl, { kicker: escape(t.kicker), title: escape(t.title), lead: escape(t.thanks(order)) })}
+    rows: `${mailHeader({ kicker: escape(t.kicker), title: escape(t.title), lead: escape(t.thanks(order)) })}
   <tr><td class="sv-px" style="padding:28px 40px 0">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid ${ROSA};border-radius:16px"><tr><td style="padding:4px 20px">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}</table>
@@ -173,7 +172,7 @@ export function orderMail(
       : ''
   }
   <tr><td style="height:28px;line-height:0;font-size:0">&nbsp;</td></tr>
-  ${mailFooter(apiUrl, order.locale, escape(t.footer))}`,
+  ${mailFooter(order.locale, escape(t.footer))}`,
   });
 
   return { subject: t.subject(order), text, html };

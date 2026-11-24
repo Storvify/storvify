@@ -207,6 +207,37 @@ export function createApiClient(options: ApiClientOptions) {
     return schema.parse(body);
   }
 
+  /**
+   * Lytter på en Server-Sent Events-strøm og kalder onEvent med hver hændelses
+   * type. Afsluttes, når serveren lukker, og kaster, hvis forbindelsen fejler.
+   * fetch frem for EventSource, fordi EventSource ikke kan sende tokenet.
+   */
+  async function listen(
+    path: string,
+    { signal, onOpen, onEvent }: { signal: AbortSignal; onOpen: () => void; onEvent: (type: string) => void },
+  ): Promise<void> {
+    const token = await options.getToken?.();
+    const headers = new Headers({ Accept: 'text/event-stream' });
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const res = await doFetch(`${options.baseUrl}${path}`, { headers, signal });
+    if (!res.ok || !res.body) throw new ApiError(res.status, undefined);
+    onOpen();
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    // En hændelse kan komme over flere stykker; den slutter med en tom linje.
+    let buffer = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      buffer += value;
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop()!;
+      for (const event of events) {
+        const line = event.split(/\r?\n/).find((l) => l.startsWith('event:'));
+        onEvent(line ? line.slice('event:'.length).trim() : 'message');
+      }
+    }
+  }
+
   return {
     health: (): Promise<Health> => request(HealthSchema, '/health'),
     orders: {
@@ -418,6 +449,18 @@ export function createApiClient(options: ApiClientOptions) {
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
         ),
+      // "changed", hver gang bogen er ændret, uanset hvorfra (BOOK_CHANGED_CHANNEL).
+      events: (
+        id: string,
+        handlers: { signal: AbortSignal; onOpen: () => void; onChange: () => void },
+      ): Promise<void> =>
+        listen(`/books/${id}/events`, {
+          signal: handlers.signal,
+          onOpen: handlers.onOpen,
+          onEvent: (type) => {
+            if (type === 'changed') handlers.onChange();
+          },
+        }),
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       answers: (id: string, locale: Locale): Promise<BookAnswers> =>
         request(BookAnswersSchema, `/books/${id}/interview/answers?locale=${locale}`),

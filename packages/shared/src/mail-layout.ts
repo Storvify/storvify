@@ -26,6 +26,16 @@ export const DISPLAY = "'Nunito', Arial, sans-serif";
 export const MAIL_LOGOS = { color: 'logo-1.png', cream: 'logo-cream-1.png' } as const;
 
 /**
+ * Billederne og filerne i mailen (logoer, ikoner, testguiden) hentes altid fra
+ * den rigtige api, også når mailen sendes fra en lokal worker. Ellers peger de
+ * på localhost, som modtageren ikke kan nå.
+ */
+const MAIL_ASSETS_URL = 'https://api.storvify.com/assets';
+export function mailAsset(file: string): string {
+  return `${MAIL_ASSETS_URL}/${file}`;
+}
+
+/**
  * Ikonerne for de sociale medier i bunden af mailen, PNG i plum (mails viser
  * ikke SVG). Samme cache-regel: skifter et ikon, SKAL tallet tælle op.
  */
@@ -46,16 +56,16 @@ export function escape(value: string): string {
 // Logoet i farver på den lyse top. Bredde og højde står i tagget, så mailen
 // ikke hopper, mens billedet hentes. Alt-teksten er tom, så der ikke står
 // "Storvify" hen over toppen, hvis billedet ikke kan hentes.
-function topLogo(apiUrl: string): string {
-  return `<img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.color}`)}" width="132" height="35" alt="" style="display:inline-block;border:0;outline:none;width:132px;height:35px">`;
+function topLogo(): string {
+  return `<img src="${escape(mailAsset(MAIL_LOGOS.color))}" width="132" height="35" alt="" style="display:inline-block;border:0;outline:none;width:132px;height:35px">`;
 }
 
 // Ikonerne på en række, hvert med link. Alt-teksten er tom som ved logoet;
 // title giver navnet, når man holder musen over.
-function socialIcons(apiUrl: string): string {
+function socialIcons(): string {
   return SOCIALS.map(
     ({ id, name, href }) =>
-      `<a href="${escape(href)}" title="${escape(name)}" style="display:inline-block;margin:0 7px;text-decoration:none"><img src="${escape(`${apiUrl}/assets/${mailSocialIcon(id)}`)}" width="22" height="22" alt="" style="display:block;border:0;outline:none;width:22px;height:22px"></a>`,
+      `<a href="${escape(href)}" title="${escape(name)}" style="display:inline-block;margin:0 7px;text-decoration:none"><img src="${escape(mailAsset(mailSocialIcon(id)))}" width="22" height="22" alt="" style="display:block;border:0;outline:none;width:22px;height:22px"></a>`,
   ).join('');
 }
 
@@ -66,11 +76,10 @@ const HELP: Record<Locale, string> = {
 
 /** Toppen: logo, en lille etiket, overskrift og indledning. Teksten er escapet. */
 export function mailHeader(
-  apiUrl: string,
   { kicker, title, lead }: { kicker: string; title: string; lead: string },
 ): string {
   return `<tr><td class="sv-px" align="center" style="background:${ROSA};padding:36px 40px 32px;text-align:center">
-    <p style="margin:0 0 28px;line-height:0">${topLogo(apiUrl)}</p>
+    <p style="margin:0 0 28px;line-height:0">${topLogo()}</p>
     <p style="margin:0 0 12px"><span style="display:inline-block;background:#ffffff;border-radius:999px;padding:6px 14px;font:700 12px ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${KORAL}">${kicker}</span></p>
     <h1 class="sv-h1" style="margin:0 0 14px;font:800 32px/1.15 ${DISPLAY};letter-spacing:-.02em;color:${PLUM}">${title}</h1>
     <p class="sv-lead" style="margin:0 auto;max-width:480px;font:17px/1.55 ${FONT};color:${PLUM}">${lead}</p>
@@ -78,9 +87,9 @@ export function mailHeader(
 }
 
 /** Footeren i alle mails: sociale medier, hvorfor man får mailen, hjælp og sælgeren. */
-export function mailFooter(apiUrl: string, locale: Locale, reason: string): string {
+export function mailFooter(locale: Locale, reason: string): string {
   return `<tr><td class="sv-px" align="center" style="background:${ROSA};padding:24px 32px 20px;font:13px/1.5 ${FONT};color:${PLUM};text-align:center">
-    <p style="margin:0 0 16px;line-height:0">${socialIcons(apiUrl)}</p>
+    <p style="margin:0 0 16px;line-height:0">${socialIcons()}</p>
     ${reason}<br>${escape(HELP[locale])}
     <p style="margin:14px 0 0;font:600 12px ${FONT};color:${MUTED}">&copy; ${new Date().getFullYear()} Storvify &middot; ${escape(CONTROLLER)}</p>
   </td></tr>`;
