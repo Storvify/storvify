@@ -2,6 +2,7 @@ import { ApiError, useFeedbackFromMessage } from '@storvify/api-client';
 import { FeedbackTopicSchema, type FeedbackTopic, type SupportMessage } from '@storvify/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
+import { useScrollLock } from '../lib/use-scroll-lock';
 import { CloseIcon, CopyIcon, FeedbackIcon } from './icons';
 import { alertClass, chipClass } from './support-parts';
 
@@ -74,6 +75,7 @@ function CreateFeedbackPanel({ message, onClose }: { message: SupportMessage; on
   const create = useFeedbackFromMessage(message.id);
   const [text, setText] = useState(message.text);
   const [topics, setTopics] = useState<FeedbackTopic[]>([]);
+  useScrollLock();
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

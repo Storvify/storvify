@@ -19,6 +19,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ENV } from 'varlock/env';
 import { Link, useNavigate } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { useScrollLock } from '../lib/use-scroll-lock';
 import { CloseIcon, EyeIcon, GiftIcon, MinusIcon, PlusIcon } from './icons';
 import { alertClass, badgeClass, chipClass, formatDateTime, softButton } from './support-parts';
 
@@ -185,6 +186,7 @@ export function IssueGiftPanel({
     reason !== 'compensation' ||
     note !== '';
   const requestClose = () => (dirty ? setConfirmingLeave(true) : onClose());
+  useScrollLock();
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

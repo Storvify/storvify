@@ -21,6 +21,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { questionHints } from '../lib/question-hints';
+import { useScrollLock } from '../lib/use-scroll-lock';
 import { stateClass, translationState } from '../lib/translation-state';
 import { CloseIcon, InfoIcon, SpeakerIcon, WarningIcon } from './icons';
 import { alertClass, badgeClass, softButton } from './support-parts';
@@ -64,6 +65,7 @@ export function QuestionEditor({
   const update = useUpdateQuestion();
   const pending = create.isPending || update.isPending;
   const failed = create.isError || update.isError;
+  useScrollLock();
 
   useEffect(() => {
     textRef.current?.focus();
