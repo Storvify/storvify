@@ -3,10 +3,12 @@ import {
   BASE_PAGES,
   ISSUED_GIFT_EXTRA_PAGES_MAX,
   PAGE_STEPS,
+  GIFT_DEFAULT_SEND_TIME,
   GIFT_MESSAGE_MAX,
   GiftIssueReasonSchema,
+  giftLastDeliverOn,
+  giftToday,
   giftMail,
-  onPageHost,
   type AdminActionEntry,
   type AdminTarget,
   type AdminGiftCard,
@@ -16,9 +18,10 @@ import {
   type Locale,
 } from '@storvify/shared';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ENV } from 'varlock/env';
 import { Link, useNavigate } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { DatePicker } from './date-picker';
+import { TimePicker } from './time-picker';
 import { CloseIcon, EyeIcon, GiftIcon, MinusIcon, PlusIcon } from './icons';
 import { alertClass, badgeClass, chipClass, formatDateTime, softButton } from './support-parts';
 
@@ -153,6 +156,15 @@ export function IssueGiftPanel({
   const [fromName, setFromName] = useState('Storvify');
   const [message, setMessage] = useState('');
   const [delivery, setDelivery] = useState<GiftDelivery>('email');
+  // Mailen sendes med det samme, medmindre der trykkes Planlæg.
+  const today = giftToday();
+  const [scheduled, setScheduled] = useState(false);
+  const [deliverOn, setDeliverOn] = useState(() => {
+    const tomorrow = new Date(`${today}T12:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    return tomorrow.toISOString().slice(0, 10);
+  });
+  const [deliverTime, setDeliverTime] = useState(GIFT_DEFAULT_SEND_TIME);
   const [locale, setLocale] = useState<Locale>(prefill.locale);
   // Grundprisen fra Stripe. Mangler den, vises kun det ekstra.
   const basePrice = useAdminGiftPrice().data ?? null;
@@ -180,6 +192,7 @@ export function IssueGiftPanel({
     fromName !== 'Storvify' ||
     message !== '' ||
     delivery !== 'email' ||
+    scheduled ||
     locale !== prefill.locale ||
     extraPages !== 0 ||
     reason !== 'compensation' ||
@@ -214,6 +227,7 @@ export function IssueGiftPanel({
         extraPages,
         reason,
         note: note.trim() || null,
+        schedule: delivery === 'email' && scheduled ? { deliverOn, deliverTime } : null,
       },
       // Det nye gavekort åbnes, så koden kan gives videre.
       {
@@ -288,8 +302,6 @@ export function IssueGiftPanel({
                     issueReason: reason,
                   },
                   PREVIEW_APP_URL,
-                  // Logoerne hentes fra api'en, som i den rigtige mail.
-                  onPageHost(ENV.API_URL),
                 ).html
               }
             />
@@ -378,6 +390,39 @@ export function IssueGiftPanel({
             </Field>
           ) : (
             <p className="sv-muted text-[15px]">{t('issue.printHint')}</p>
+          )}
+          {delivery === 'email' && (
+            <fieldset className="space-y-3">
+              <legend className="pb-1.5 text-[15px] font-medium">{t('issue.when')}</legend>
+              <div className="flex rounded-full border border-base-300 bg-base-100 p-1 sm:max-w-[calc(50%-0.5rem)]">
+                {([false, true] as const).map((value) => (
+                  <button
+                    key={String(value)}
+                    type="button"
+                    aria-pressed={scheduled === value}
+                    onClick={() => setScheduled(value)}
+                    className={segment}
+                  >
+                    {t(value ? 'issue.when.schedule' : 'issue.when.now')}
+                  </button>
+                ))}
+              </div>
+              {scheduled && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t('issue.deliverOn')}>
+                    <DatePicker
+                      value={deliverOn}
+                      min={today}
+                      max={giftLastDeliverOn(today)}
+                      onChange={setDeliverOn}
+                    />
+                  </Field>
+                  <Field label={t('issue.deliverTime')}>
+                    <TimePicker value={deliverTime} onChange={setDeliverTime} />
+                  </Field>
+                </div>
+              )}
+            </fieldset>
           )}
 
           {!test && (
@@ -495,7 +540,7 @@ export function IssueGiftPanel({
               </button>
               <button type="submit" disabled={issue.isPending} className="btn btn-primary">
                 <GiftIcon className="size-[18px]" />
-                {t(delivery === 'email' ? 'issue.submitSend' : 'issue.submit')}
+                {t(delivery === 'print' ? 'issue.submit' : scheduled ? 'issue.submitSchedule' : 'issue.submitSend')}
               </button>
             </>
           )}

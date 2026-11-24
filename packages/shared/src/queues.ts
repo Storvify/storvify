@@ -28,6 +28,22 @@ export const QUEUES = {
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
+/**
+ * Jobbet i gifts-køen, der sender de gaver, hvis tidspunkt er nået. Workeren
+ * kører det hvert 5. minut, og api'en lægger det i køen, så snart en gave kan
+ * sendes nu (betalt, udstedt, gensendt eller flyttet), så den ikke venter.
+ */
+export const SEND_DUE_GIFTS = 'send-due-gifts';
+
+/**
+ * Redis-kanalen for "bogen er ændret". Beskeden er bogens id eller korte kode.
+ * Api'en melder efter hver ændring gennem en bog-rute, workeren når den selv
+ * ændrer noget, brugeren kan se (et lydsvar er skrevet ned). Api'en sender det
+ * videre til de åbne sider over `GET /books/:id/events`, så fx procenten på
+ * overblikket følger med, uanset hvor indholdet kom fra.
+ */
+export const BOOK_CHANGED_CHANNEL = 'book-changed';
+
 // Hele bogen i ét job: kapitlerne skrives efter hinanden (docs/BOOK_PIPELINE.md).
 export const WriteBookJobSchema = z.object({
   bookId: z.uuid(),

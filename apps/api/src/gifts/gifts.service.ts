@@ -37,6 +37,7 @@ import { grantGiftCredit } from '../credits/credits';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { SampleService } from '../sample/sample.service';
+import { sendDueGiftsNow } from './send-now';
 
 // Rate-limit på opslag af koder (docs/DOMAIN.md, "Gavekort"): højst så mange
 // forkerte koder pr. bruger (eller pr. IP uden login) i vinduet. I
@@ -49,7 +50,7 @@ export function newCode(): string {
 }
 
 // Leveringsdagen er tidligst i dag og højst et år frem (dansk dato).
-function assertDeliverOn(deliverOn: string): void {
+export function assertDeliverOn(deliverOn: string): void {
   const today = giftToday();
   if (deliverOn < today || deliverOn > giftLastDeliverOn(today)) {
     throw new BadRequestException('The delivery date is out of range');
@@ -211,7 +212,11 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
         ),
       )
       .returning({ id: giftCards.id });
-    if (updated) return;
+    if (updated) {
+      // Flyttet til nu eller tidligere: sendes med det samme.
+      sendDueGiftsNow(this.queue, this.logger);
+      return;
+    }
     const [exists] = await this.db.select({ id: giftCards.id }).from(giftCards).where(mine);
     if (!exists) throw new NotFoundException();
     throw new ConflictException('The gift is already sent or redeemed');

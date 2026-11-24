@@ -28,6 +28,7 @@
     "@typesafe-ai/sdk": "^0.7.0",
     "bullmq": "^5.56.0",
     "drizzle-orm": "^0.45.4",
+    "ioredis": "5.11.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "varlock": "^1.24.0",

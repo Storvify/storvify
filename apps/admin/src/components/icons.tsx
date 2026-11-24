@@ -4,6 +4,7 @@ import {
   LuArchiveRestore,
   LuArrowDown,
   LuArrowUp,
+  LuCalendar,
   LuChartNoAxesColumn,
   LuChartPie,
   LuGift,
@@ -78,6 +79,7 @@ export const MinusIcon = lucide(LuMinus);
 export const SearchIcon = lucide(LuSearch);
 export const CloseIcon = lucide(LuX);
 export const MailIcon = lucide(LuMail);
+export const CalendarIcon = lucide(LuCalendar);
 export const LockIcon = lucide(LuLock);
 export const EyeIcon = lucide(LuEye);
 export const EyeOffIcon = lucide(LuEyeOff);

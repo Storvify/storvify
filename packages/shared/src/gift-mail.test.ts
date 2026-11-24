@@ -20,7 +20,7 @@ const gift: GiftForMail = {
 
 describe('giftMail', () => {
   it('viser, hvor længe gavekortet kan indløses: tre år fra betalingen', () => {
-    const mail = giftMail(gift, APP, API);
+    const mail = giftMail(gift, APP);
     expect(mail.html).toContain('22. november 2029');
     expect(mail.text).toContain('22. november 2029');
   });
@@ -29,7 +29,6 @@ describe('giftMail', () => {
     const mail = giftMail(
       { ...gift, fromName: 'Storvify', issueReason: 'compensation' },
       APP,
-      API,
     );
     expect(mail.html).toContain('fordi Storvify har givet dig en gave');
     expect(mail.html).not.toContain('via Storvify');
@@ -39,7 +38,6 @@ describe('giftMail', () => {
     const mail = giftMail(
       { ...gift, fromName: 'Storvify', issueReason: 'test' },
       APP,
-      API,
     );
     expect(mail.subject).toBe('Tak fordi du vil teste Storvify');
     expect(mail.html).toContain('ABCD-EFGH-JKLM');
@@ -47,7 +45,7 @@ describe('giftMail', () => {
   });
 
   it('giver testbrugeren guiden og uploadformularen, og indløser ikke gavekortet fra start', () => {
-    const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'test' }, APP, API);
+    const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'test' }, APP);
     for (const body of [mail.html, mail.text]) {
       expect(body).toContain(`${API}/assets/${TEST_GUIDE_PDF}`);
       expect(body).toContain('https://forms.gle/px2pNCVyTy5QTtUQ8');
@@ -56,23 +54,31 @@ describe('giftMail', () => {
   });
 
   it("henter logoerne fra api'en, som ikke står bag Cloudflare Access", () => {
-    const mail = giftMail(gift, APP, API);
+    const mail = giftMail(gift, APP);
     expect(mail.html).toContain(`${API}/assets/${MAIL_LOGOS.color}`);
     expect(mail.html).toContain(`${API}/assets/${MAIL_LOGOS.cream}`);
     expect(mail.html).not.toContain(`${APP}/assets`);
   });
 
   it('linker til de sociale medier i bunden af testmailen, med ikoner fra api\'en', () => {
-    const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'test' }, APP, API);
+    const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'test' }, APP);
     for (const { id, href } of SOCIALS) {
       expect(mail.html).toContain(href);
       expect(mail.html).toContain(`${API}/assets/${mailSocialIcon(id)}`);
     }
   });
 
+  it('henter altid billederne fra den rigtige api, også når mailen sendes lokalt', () => {
+    for (const reason of [null, 'test'] as const) {
+      const mail = giftMail({ ...gift, issueReason: reason }, 'http://localhost:5173');
+      expect(mail.html).toContain(`${API}/assets/${MAIL_LOGOS.color}`);
+      expect(mail.html).not.toMatch(/<img[^>]+src="http:\/\/localhost/);
+    }
+  });
+
   it('skriver ikke "Storvify" i stedet for logoet, hvis billedet ikke kan hentes', () => {
     for (const reason of [null, 'test'] as const) {
-      const mail = giftMail({ ...gift, issueReason: reason }, APP, API);
+      const mail = giftMail({ ...gift, issueReason: reason }, APP);
       expect(mail.html).not.toContain('alt="Storvify"');
     }
   });

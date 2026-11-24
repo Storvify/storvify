@@ -49,8 +49,8 @@ import type {
   ReportFollowUp,
   BookTemplateId,
 } from '@storvify/shared';
-import { createContext, useContext, type ReactNode } from 'react';
-import type { ApiClient } from './client';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { ApiError, type ApiClient } from './client';
 import { queryKeys } from './query-keys';
 
 const ApiClientContext = createContext<ApiClient | null>(null);
@@ -419,6 +419,56 @@ export function useApproveFacts(id: string) {
     mutationFn: () => api.books.approveFacts(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
   });
+}
+
+const LIVE_RETRY_MIN_MS = 1000;
+const LIVE_RETRY_MAX_MS = 30_000;
+
+/**
+ * Holder bogens data friske, mens siden er åben: ved hver ændring af bogen
+ * (GET /books/:id/events) hentes det af bogen, siden viser, igen. Så følger
+ * fx procenten med, når et svar kommer ind fra workeren, en anden enhed eller
+ * en MCP-server. Mistes forbindelsen, prøves igen med stigende pause, og alt
+ * hentes igen, fordi en ændring kan være gået tabt imens. Ingen adgang
+ * (403/404): der gives op.
+ */
+export function useBookLiveUpdates(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true });
+      });
+
+    void (async () => {
+      let delay = LIVE_RETRY_MIN_MS;
+      let reconnecting = false;
+      while (!signal.aborted) {
+        try {
+          await api.books.events(id, {
+            signal,
+            onOpen: () => {
+              delay = LIVE_RETRY_MIN_MS;
+              if (reconnecting) refresh();
+            },
+            onChange: refresh,
+          });
+        } catch (error) {
+          if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return;
+        }
+        if (signal.aborted) return;
+        reconnecting = true;
+        await wait(delay);
+        delay = Math.min(delay * 2, LIVE_RETRY_MAX_MS);
+      }
+    })();
+    return () => controller.abort();
+  }, [api, queryClient, id]);
 }
 
 // Svarene pr. emne. Mens et lydsvar skrives ned, spørges der igen, til teksten

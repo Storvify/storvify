@@ -72,6 +72,9 @@ importers:
       react:
         specifier: ^19.1.0
         version: 19.3.1
+      react-day-picker:
+        specifier: ^9.14.0
+        version: 9.14.0(react@19.3.1)
       react-dom:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
@@ -160,6 +163,9 @@ importers:
       email-reply-parser:
         specifier: ^2.3.9
         version: 2.3.9
+      ioredis:
+        specifier: 5.11.1
+        version: 5.11.1
       jose:
         specifier: ^6.2.18
         version: 6.2.18
@@ -422,6 +428,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.16)(@opentelemetry/api@1.10.0)(postgres@3.4.9)
+      ioredis:
+        specifier: 5.11.1
+        version: 5.11.1
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

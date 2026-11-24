@@ -75,14 +75,16 @@ login / opret konto
 - **`/books/:id/review`** er trinnet `review` (designet "Læs og godkend"):
   "Gennemlæs din bog". Bogen kommer dertil, så snart alle kapitler er skrevet og
   har været gennem kodetjekket (`book_writings.status = written`). Kapitlerne
-  står som kort med nummer, titel og sidetal (ca. 250 ord pr. side), og
+  står som en indholdsfortegnelse i én spalte i midten: nummer, titel og
+  sidetal (ca. 250 ord pr. side), et godkendt kapitel med et flueben, og
   "Gennemlæs" åbner kapitlet på `/books/:id/review/:nr`. "Gennemlæs din bog" står i
   headerens midte med ?-guiden til højre, og øverst står, hvor mange kapitler
   der er godkendt. På kapitlet står "Kapitel 2 af 5" i headerens midte og
   samme ?-guide til højre. Headeren glider væk, når man ruller ned, og
-  kommer igen, når man ruller op; en tynd linje helt øverst viser, hvor langt
-  man er læst. "Godkend og næste" er slået fra ("Læs kapitlet til ende for at
-  godkende"), til man har rullet til bunden af kapitlet; et kapitel, der er
+  kommer igen, når man ruller op; en tynd linje helt øverst (tykkere på en
+  computer) viser, hvor langt man er læst. "Godkend og næste" er slået fra (skærmlæser og tooltip: "Læs
+  kapitlet til ende for at godkende"), til man har rullet til bunden af
+  kapitlet; et kapitel, der er
   godkendt før på enheden, kan godkendes med det samme. Kapitlet har en fast bund med en tilbage-pil (kun ikon) og
   "Godkend og næste" på samme linje; kapitlet er godkendt, når der trykkes på
   knappen, ikke når det åbnes. Er teksten låst, eller er et ønske åbent, går
@@ -107,8 +109,10 @@ login / opret konto
   afsnit får et lysskær hen over teksten (daisyUI's `skeleton-text`, teksten
   kan stadig læses) og "Vi skriver afsnittet om …" under sig; et ønske til
   hele kapitlet står øverst under titlen og nederst. Forslaget vises i teksten
-  med de ændrede afsnit markeret. Ved et markeret afsnit står "Behold
-  ændringen" og "Fortryd" lige under det med teksten "Før:"; ellers nederst.
+  med de ændrede afsnit markeret og de nye ord fremhævet (ord-for-ord-forskel
+  i klienten, `lib/word-diff.ts`). Ved et markeret afsnit står "Behold
+  ændringen" og "Fortryd" lige under det med kun de ord, der er skiftet ud
+  ("Før: eg … 57"), ikke hele afsnittet; ellers nederst.
   Et kapitel har højst ét åbent ønske: indtil det er afgjort, ruller et klik
   på et andet afsnit til forslaget, og vinket ved musen siger "Behold eller
   fortryd ændringen først". Kapitellisten viser "Vi skriver om …" eller "Et

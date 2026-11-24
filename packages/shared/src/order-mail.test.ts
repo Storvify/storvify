@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orderMail, type OrderForMail } from './order-mail';
 
-const API = 'https://api.storvify.com';
-
 const ORDER: OrderForMail = {
   locale: 'da',
   name: 'Inge',
@@ -18,7 +16,7 @@ const ORDER: OrderForMail = {
 describe('orderMail', () => {
   // Forbrugeraftaleloven kræver, at afkaldet bekræftes på et varigt medium.
   it('bekræfter afkaldet på fortrydelsesretten med tidspunktet, kun når det er givet', () => {
-    expect(orderMail(ORDER, API).text).toContain('Den 23. november 2026 kl. 15.05 bad du os gå i gang');
-    expect(orderMail({ ...ORDER, withdrawalWaivedAt: null }, API).text).not.toContain('Fortrydelsesret');
+    expect(orderMail(ORDER).text).toContain('Den 23. november 2026 kl. 15.05 bad du os gå i gang');
+    expect(orderMail({ ...ORDER, withdrawalWaivedAt: null }).text).not.toContain('Fortrydelsesret');
   });
 });

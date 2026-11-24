@@ -185,3 +185,19 @@ html {
     animation: none;
   }
 }
+
+/* Timer og minutter i TimePicker: listen er lige så bred som feltet (som i appen). */
+.sv-time-select::picker(select) {
+  width: anchor-size(width);
+  min-width: 0;
+  margin-inline: 0;
+  translate: 0;
+  padding: 0.25rem;
+}
+.sv-time-select option {
+  justify-content: center;
+  padding-inline: 0;
+}
+.sv-time-select option::checkmark {
+  display: none;
+}

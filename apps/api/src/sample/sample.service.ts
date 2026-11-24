@@ -27,6 +27,7 @@ import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.s
 import { BooksService } from '../books/books.service';
 import { creditBalance, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
 import { DB } from '../db/db.module';
+import { sendDueGiftsNow } from '../gifts/send-now';
 
 /**
  * Smagsprøven og købet (docs/DOMAIN.md, "Smagsprøve og betaling"): brugeren
@@ -389,6 +390,7 @@ export class SampleService {
 
     const paidAt = new Date();
     const paid = { paidAt, amount: session.amount_total, currency: session.currency, ...(await this.payment(session)) };
+    let giftPaid = false;
     await this.db.transaction(async (tx) => {
       const [order] = await tx
         .update(orders)
@@ -402,13 +404,18 @@ export class SampleService {
           .set(paid)
           .where(and(eq(giftCards.stripeSessionId, session.id), isNull(giftCards.paidAt)))
           .returning({ id: giftCards.id });
-        if (gift) this.logger.log(`Gift card ${gift.id} is paid`);
+        if (gift) {
+          this.logger.log(`Gift card ${gift.id} is paid`);
+          giftPaid = true;
+        }
         return;
       }
       // Køb fra før valget af længde har ingen extraPages: bogtypens længde.
       await this.markBookPaid(tx, order.id, order.bookId, order.userId, Number(session.metadata?.extraPages ?? 0) || 0);
       this.logger.log(`Book ${order.bookId} is paid`);
     });
+    // Efter transaktionen, så workeren ser gaven som betalt. Skal den sendes nu, går den med det samme.
+    if (giftPaid) sendDueGiftsNow(this.gifts, this.logger);
     // Uden for transaktionen og også ved en gentaget hændelse: fejler køen,
     // svarer webhooken med en fejl, og Stripe sender hændelsen igen.
     const [book] = await this.db

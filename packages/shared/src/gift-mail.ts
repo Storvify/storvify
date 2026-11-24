@@ -12,6 +12,7 @@ import {
   MAIL_LOGOS,
   mailButton,
   mailDocument,
+  mailAsset,
   mailFooter,
   mailHeader,
   MINT,
@@ -90,8 +91,8 @@ function filler(gift: GiftForMail, url: string) {
  * som i appen (sloganet, til, fra og koden), knap til indløsning og "Sådan virker det". Kun tabeller og
  * inline styles, og alle værdier escapes. Tekstudgaven sendes ved siden af.
  */
-export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
-  if (gift.issueReason === 'test') return testMail(gift, appUrl, apiUrl);
+export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
+  if (gift.issueReason === 'test') return testMail(gift, appUrl);
   const url = `${appUrl}/gift/${gift.code}`;
   const fill = filler(gift, url);
   const t = (key: string) => escape(fill(key));
@@ -131,14 +132,14 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
   .sv-small{font-size:12px!important}
   .sv-code{font-size:11px!important}
   .sv-gap{height:20px!important}`,
-    rows: `${mailHeader(apiUrl, { kicker: t('giftHtml.kicker'), title: t('giftHtml.title'), lead: t('giftHtml.lead') })}
+    rows: `${mailHeader({ kicker: t('giftHtml.kicker'), title: t('giftHtml.title'), lead: t('giftHtml.lead') })}
   ${greeting}
   <tr><td class="sv-px" style="padding:28px 40px">
     <!--[if mso]><table role="presentation" width="480" cellpadding="0" cellspacing="0"><tr><td bgcolor="${CARD_PLUM}"><![endif]-->
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${CARD_PLUM}" style="background:${CARD_PLUM};background-image:${CARD_FRONT};border-radius:18px;color:${CARD_CREME}">
       <tr><td class="sv-card sv-card-top" style="padding:26px 28px 0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-          <td class="sv-logo"><img src="${escape(`${apiUrl}/assets/${MAIL_LOGOS.cream}`)}" width="94" height="28" alt="" style="display:block;border:0;outline:none;width:94px;height:28px"></td>
+          <td class="sv-logo"><img src="${escape(mailAsset(MAIL_LOGOS.cream))}" width="94" height="28" alt="" style="display:block;border:0;outline:none;width:94px;height:28px"></td>
           <td class="sv-badge" align="right" style="font:500 11px ${FONT};letter-spacing:.14em;text-transform:uppercase;color:${CARD_PINK}">${t('giftHtml.badge')}</td>
         </tr></table>
       </td></tr>
@@ -167,7 +168,7 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
     <h2 style="margin:0 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('giftHtml.howTitle')}</h2>
     <table role="presentation" cellpadding="0" cellspacing="0">${steps}</table>
   </td></tr>
-  ${mailFooter(apiUrl, gift.locale, t(gift.issueReason ? 'giftHtml.footerIssued' : 'giftHtml.footer'))}`,
+  ${mailFooter(gift.locale, t(gift.issueReason ? 'giftHtml.footerIssued' : 'giftHtml.footer'))}`,
   });
 
   return {
@@ -184,10 +185,10 @@ export function giftMail(gift: GiftForMail, appUrl: string, apiUrl: string): Gif
  * appen, ikke til indløsning, for gavekortet bruges først til sidst. Intet
  * gavekort og ingen hilsen. Svar på mailen lander i Henvendelser i admin.
  */
-function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
+function testMail(gift: GiftForMail, appUrl: string): GiftMail {
   const fill = filler(gift, appUrl);
   const t = (key: string) => escape(fill(key));
-  const guideUrl = `${apiUrl}/assets/${TEST_GUIDE_PDF}`;
+  const guideUrl = mailAsset(TEST_GUIDE_PDF);
   const numbered = (keys: string[]) =>
     keys
       .map(
@@ -204,7 +205,7 @@ function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
   const html = mailDocument({
     locale: gift.locale,
     title: t('test.subject'),
-    rows: `${mailHeader(apiUrl, { kicker: t('test.kicker'), title: t('test.title'), lead: t('test.lead') })}
+    rows: `${mailHeader({ kicker: t('test.kicker'), title: t('test.title'), lead: t('test.lead') })}
   <tr><td class="sv-px" align="center" style="padding:32px 32px 8px">
     ${mailButton(appUrl, t('test.button'))}
   </td></tr>
@@ -237,7 +238,7 @@ function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
   <tr><td class="sv-px" style="padding:24px 40px 28px">
     <table role="presentation" width="70%" align="center" cellpadding="0" cellspacing="0"><tr><td style="font:13px/1.55 ${FONT};color:${MUTED};text-align:center">${t('test.privacy')}</td></tr></table>
   </td></tr>
-  ${mailFooter(apiUrl, gift.locale, t('test.footer'))}`,
+  ${mailFooter(gift.locale, t('test.footer'))}`,
   });
 
   const text = fill('test.text').replace('{guide}', guideUrl).replace('{upload}', TEST_UPLOAD_URL);
@@ -245,8 +246,8 @@ function testMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
 }
 
 /** Samme mail som modtagerens, til køberen, der bad om en kopi. */
-export function giftCopyMail(gift: GiftForMail, appUrl: string, apiUrl: string): GiftMail {
-  const mail = giftMail(gift, appUrl, apiUrl);
+export function giftCopyMail(gift: GiftForMail, appUrl: string): GiftMail {
+  const mail = giftMail(gift, appUrl);
   return { ...mail, subject: `${MESSAGES[gift.locale]['gift.copyPrefix']}${mail.subject}` };
 }
 

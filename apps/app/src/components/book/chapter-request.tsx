@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder } from '../../lib/use-recorder';
+import { wordDiff } from '../../lib/word-diff';
 import { FormError } from '../ui/form-error';
 import { KeyboardIcon, LightbulbIcon, MicIcon, PencilIcon, SendIcon, XIcon } from '../icons';
 
@@ -61,12 +62,15 @@ export function ChapterRequestPanel({
   }
 
   if (request?.status === 'proposed') {
+    // Under et afsnit: kun de gamle ord, der er skiftet ud, ikke hele afsnittet.
+    const proposed = request.paragraphs.find((p) => p.id === request.paragraphId);
+    const removed = inline && quote && proposed ? wordDiff(quote, proposed.text).removed : [];
     return (
       <Box inline={inline}>
         <p className="text-[17px] font-bold">
           {t(inline ? 'request.proposedParagraph' : 'request.proposed')}
         </p>
-        {quote && <Quote text={quote} label={inline ? t('request.before') : undefined} />}
+        {removed.length > 0 && <Quote label={t('request.before')} text={removed.join(' … ')} />}
         {request.wish && <Wish text={request.wish} />}
         {decide.isError && <FormError>{t('request.decideError')}</FormError>}
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -471,7 +475,7 @@ function Box({
   );
 }
 
-// Afsnittet, ønsket gælder, kort citeret. Under et forslag er det teksten før.
+// Afsnittet, ønsket gælder, kort citeret, eller de ord et forslag skifter ud.
 function Quote({ text, label }: { text: string; label?: string }) {
   return (
     <blockquote className="line-clamp-3 border-l-4 border-primary/40 pl-3 text-[15px] leading-relaxed sv-muted">

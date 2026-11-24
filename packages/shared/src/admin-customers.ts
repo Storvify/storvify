@@ -281,6 +281,9 @@ export const IssueGiftSchema = z
     extraPages: z.number().int().min(0).max(ISSUED_GIFT_EXTRA_PAGES_MAX).multipleOf(5).default(0),
     reason: GiftIssueReasonSchema,
     note: NoteSchema.nullable(),
+    // Hvornår mailen sendes (dansk tid). null er med det samme. Default, så
+    // admin fra før planlægningen stadig kan udstede.
+    schedule: z.object({ deliverOn: z.iso.date(), deliverTime: GiftTimeSchema }).nullable().default(null),
   })
   .superRefine((gift, ctx) => {
     if (gift.delivery === 'email' && !gift.recipientEmail) {
