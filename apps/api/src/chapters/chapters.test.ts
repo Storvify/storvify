@@ -1,4 +1,9 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import {
@@ -120,6 +125,17 @@ describe('ønsker om ændringer', () => {
     await expect(
       service.createRequest(OWNER_ID, bookId, 0, { wish: 'Og mere om bageren' }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('et ønske kan kun markere et afsnit, der står i kapitlet', async () => {
+    await expect(
+      service.createRequest(OWNER_ID, bookId, 0, { wish: 'Gør det kortere', paragraphId: 'p9' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    const request = await service.createRequest(OWNER_ID, bookId, 0, {
+      wish: 'Gør det kortere',
+      paragraphId: 'p2',
+    });
+    expect(request.paragraphId).toBe('p2');
   });
 
   it('et låst kapitel kan ikke ændres', async () => {

@@ -70,16 +70,34 @@ function sinceDays(iso: string, locale: string): string {
 type T = ReturnType<typeof useI18n>['t'];
 
 // Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
+// Den følger trinnet, ikke status: status er allerede 'ready' fra købet, mens
+// resten af bogen skrives, gennemlæses og læses op.
 function cardSubtitle(book: Book, t: T, locale: string): string {
-  if (inProgress.includes(book.status)) {
-    // Efter interviewet siger kortet, hvilket trin bogen er på.
-    const { stage } = book.progress;
-    if (stage !== 'setup' && stage !== 'interview' && stage !== 'memories') {
-      return t(`progress.stage.${stage}`);
+  const { stage, actor } = book.progress;
+  const turn = actor === 'user' ? 'user' : 'storvify';
+  switch (stage) {
+    case 'setup':
+    case 'interview':
+    case 'memories':
+      return book.lastAnswerAt
+        ? t('books.lastConversation', { when: sinceDays(book.lastAnswerAt, locale) })
+        : t('books.firstConversation');
+    case 'facts':
+      return t(`books.stage.facts.${turn}`);
+    case 'outline':
+      return t(`books.stage.outline.${turn}`);
+    case 'sample':
+      return t(`books.stage.sample.${turn}`);
+    case 'writing': {
+      const { done, total } = book.chapters;
+      return total > 0
+        ? t('books.stage.writing', { current: Math.min(done + 1, total), total })
+        : t('progress.stage.writing');
     }
-    return book.lastAnswerAt
-      ? t('books.lastConversation', { when: sinceDays(book.lastAnswerAt, locale) })
-      : t('books.firstConversation');
+    case 'review':
+      return t('books.stage.review');
+    case 'voicing':
+      return t('books.stage.voicing');
   }
   // Uden lyd er bogen kun en bog, indtil oplæsningen er bygget.
   if (book.status === 'ready') {
@@ -140,7 +158,19 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
       </span>
     );
   }
-  if (book.status === 'ready' && book.audioSeconds === 0) {
+  // Bogen er til gennemlæsning: hjørnet går dertil. Status er allerede
+  // 'ready' fra købet, så det er trinnet, der siger, om bogen er færdig.
+  if (book.progress.stage === 'review') {
+    return (
+      <Link to={`${bookPath(book)}/review`} aria-label={t('books.review', { title: book.title })} className={base}>
+        <span aria-hidden className={dot}>
+          <BookOpenIcon className="size-3 md:size-4" />
+        </span>
+        {t('books.reviewBadge')}
+      </Link>
+    );
+  }
+  if (book.progress.stage === 'ready' && book.audioSeconds === 0) {
     return (
       <Link to={`${bookPath(book)}/read`} aria-label={t('books.read', { title: book.title })} className={base}>
         <span aria-hidden className={dot}>
@@ -150,7 +180,7 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
       </Link>
     );
   }
-  if (book.status === 'ready') {
+  if (book.progress.stage === 'ready') {
     const duration = formatDuration(book.audioSeconds, t);
     return (
       <Link to={`${bookPath(book)}/read?play=1`} aria-label={t('books.listen', { title: book.title, duration })} className={base}>

@@ -373,6 +373,7 @@ export function createApiClient(options: ApiClientOptions) {
           ChapterRequestSchema,
           `/books/${id}/chapters/${index}/requests/audio?${new URLSearchParams({
             durationMs: String(input.durationMs),
+            ...(input.paragraphId ? { paragraphId: input.paragraphId } : {}),
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
         ),

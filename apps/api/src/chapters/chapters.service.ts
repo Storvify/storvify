@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { bookChapters, bookWritings, chapterRequests, type Db } from '@storvify/db';
 import {
   AUDIO_BUCKET,
@@ -35,6 +41,7 @@ const toRequest = (row: RequestRow): ChapterRequest => ({
   status: row.status,
   action: row.action,
   wish: row.wish,
+  paragraphId: row.paragraphId,
   paragraphs: (row.paragraphs ?? []).map(({ id, text }) => ({ id, text })),
 });
 
@@ -137,12 +144,13 @@ export class ChaptersService {
     index: number,
     input: CreateChapterRequest,
   ): Promise<ChapterRequest> {
-    const chapter = await this.openChapter(userId, bookId, index);
+    const chapter = await this.openChapter(userId, bookId, index, input.paragraphId);
     return this.insertRequest({
       id: randomUUID(),
       chapterId: chapter.id,
       input: 'text',
       wish: input.wish,
+      paragraphId: input.paragraphId ?? null,
       baseVersion: chapter.version,
     });
   }
@@ -155,7 +163,7 @@ export class ChaptersService {
     mimeType: AudioMimeType,
     audio: Buffer,
   ): Promise<ChapterRequest> {
-    const chapter = await this.openChapter(userId, bookId, index);
+    const chapter = await this.openChapter(userId, bookId, index, input.paragraphId);
     const id = randomUUID();
     const path = `${bookId}/requests/${id}.${EXTENSIONS[mimeType]}`;
     const { error } = await this.audio.upload(path, audio, { contentType: mimeType });
@@ -165,6 +173,7 @@ export class ChaptersService {
         id,
         chapterId: chapter.id,
         input: 'audio',
+        paragraphId: input.paragraphId ?? null,
         audioPath: path,
         audioDurationMs: input.durationMs,
         baseVersion: chapter.version,
@@ -237,7 +246,12 @@ export class ChaptersService {
     }
   }
 
-  private async openChapter(userId: string, bookId: string, index: number) {
+  private async openChapter(
+    userId: string,
+    bookId: string,
+    index: number,
+    paragraphId?: string,
+  ) {
     await this.bought(userId, bookId);
     const text = await this.get(userId, bookId);
     if (text.status !== 'written') throw new ConflictException('The book is not written yet');
@@ -246,11 +260,15 @@ export class ChaptersService {
         id: bookChapters.id,
         version: bookChapters.version,
         lockedAt: bookChapters.lockedAt,
+        content: bookChapters.content,
       })
       .from(bookChapters)
       .where(and(eq(bookChapters.bookId, bookId), eq(bookChapters.index, index)));
     if (!chapter) throw new NotFoundException(`Chapter ${index} not found`);
     if (chapter.lockedAt) throw new ConflictException('The chapter is locked');
+    if (paragraphId !== undefined && !chapter.content.some((p) => p.id === paragraphId)) {
+      throw new BadRequestException(`Paragraph ${paragraphId} is not in chapter ${index}`);
+    }
     const request = text.chapters.find((c) => c.index === index)?.request;
     if (request && isOpen(request.status)) {
       throw new ConflictException('The chapter already has an open request');

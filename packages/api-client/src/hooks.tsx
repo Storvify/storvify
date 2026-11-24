@@ -666,10 +666,18 @@ export function useCreateChapterRequest(id: string, index: number) {
   const api = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { text: string } | { audio: Blob; durationMs: number }) =>
+    // paragraphId er det markerede afsnit, hvis ønsket gælder ét afsnit.
+    mutationFn: (
+      input: ({ text: string } | { audio: Blob; durationMs: number }) & { paragraphId?: string },
+    ) =>
       'text' in input
-        ? api.books.createRequest(id, index, { wish: input.text })
-        : api.books.createAudioRequest(id, index, { durationMs: input.durationMs }, input.audio),
+        ? api.books.createRequest(id, index, { wish: input.text, paragraphId: input.paragraphId })
+        : api.books.createAudioRequest(
+            id,
+            index,
+            { durationMs: input.durationMs, paragraphId: input.paragraphId },
+            input.audio,
+          ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.chapters(id) }),
   });
 }

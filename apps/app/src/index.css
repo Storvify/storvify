@@ -286,6 +286,40 @@ html {
   }
 }
 
+/* Et afsnit, der skrives om: daisyUI's skeleton-text, men med teksten mere
+   dækkende, så den stadig kan læses, mens lysskæret glider hen over den. */
+.sv-rewriting {
+  background-image: linear-gradient(
+    105deg,
+    color-mix(in oklab, var(--color-base-content) 55%, transparent) 0% 40%,
+    var(--color-base-content) 50%,
+    color-mix(in oklab, var(--color-base-content) 55%, transparent) 60% 100%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-rewriting {
+    animation: none;
+  }
+}
+
+/* Vinket ved musen over et afsnit i gennemlæsningen: toner hurtigt frem fra
+   musens hjørne. */
+@keyframes sv-tip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.sv-tip {
+  transform-origin: top left;
+  animation: sv-tip-in 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-tip {
+    animation: none;
+  }
+}
+
 /* Fakta-siden, mens AI'en læser: emnerne glider som kort ned i en bog, og
    linjerne på højre side skrives (designet "Vi skriver din bog"). */
 @keyframes sv-chip-drift {

@@ -81,10 +81,13 @@ export class ChapterRequestProcessor extends WorkerHost {
     let wish = request.wish;
     if (wish === null) wish = await this.transcribeWish(requestId, bookId, request, book.language);
 
+    // Har brugeren markeret et afsnit, får Jev kun det, så kun det kan ændres.
+    // Er afsnittet væk (kapitlet er skrevet om siden), vælger Jev i hele kapitlet.
+    const marked = chapter.content.filter((p) => p.id === request.paragraphId);
     const route = await routeRequest(hooks, {
       narrator: book.narrator,
       wish,
-      paragraphs: chapter.content.map(({ id, text }) => ({ id, text })),
+      paragraphs: (marked.length > 0 ? marked : chapter.content).map(({ id, text }) => ({ id, text })),
     });
     if (!route) {
       await this.db

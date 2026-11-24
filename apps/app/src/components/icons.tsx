@@ -30,6 +30,7 @@ import {
   LuHeart,
   LuInfo,
   LuKeyboard,
+  LuLightbulb,
   LuListChecks,
   LuLayoutGrid,
   LuList,
@@ -119,6 +120,7 @@ export const SendIcon = lucide(LuSend);
 export const PaperclipIcon = lucide(LuPaperclip);
 export const InfoIcon = lucide(LuInfo);
 export const KeyboardIcon = lucide(LuKeyboard);
+export const LightbulbIcon = lucide(LuLightbulb);
 export const HeadphonesIcon = lucide(LuHeadphones);
 export const InfinityIcon = lucide(LuInfinity);
 export const RetryIcon = lucide(LuRotateCcw);

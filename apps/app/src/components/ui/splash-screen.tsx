@@ -153,7 +153,9 @@ export function SplashScreen() {
 
   return (
     <main role="status" aria-label={t('splash.loading')} className="grid min-h-dvh place-items-center bg-base-100">
-      <svg ref={svgRef} viewBox="10 10.5 67.5 79.5" width={88} style={{ overflow: 'visible' }} aria-hidden="true">
+      {/* viewBox er centreret om S'et (midte x = 50,75), ikke om hele logoet, så
+          S'et står midt på skærmen, og de to prikker hænger ud til venstre. */}
+      <svg ref={svgRef} viewBox="17 10.5 67.5 79.5" width={88} style={{ overflow: 'visible' }} aria-hidden="true">
         <defs>
           <linearGradient id="sv-splash-g" gradientUnits="userSpaceOnUse" x1="72" y1="20" x2="26" y2="80">
             <stop offset="0" stopColor={TOP} />

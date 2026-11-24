@@ -32,8 +32,13 @@ export type ChapterRequestAction = z.infer<typeof ChapterRequestActionSchema>;
 
 export const MAX_WISH_CHARS = 1000;
 
+// Det afsnit, brugeren har markeret, hvis ønsket gælder ét afsnit. Uden det
+// vælger Jev selv afsnittene.
+const ParagraphIdSchema = z.string().min(1).max(64).optional();
+
 export const CreateChapterRequestSchema = z.object({
   wish: z.string().trim().min(1).max(MAX_WISH_CHARS),
+  paragraphId: ParagraphIdSchema,
 });
 export type CreateChapterRequest = z.infer<typeof CreateChapterRequestSchema>;
 
@@ -43,6 +48,7 @@ export const SaveAudioRequestSchema = z.object({
     .int()
     .min(1)
     .max(MAX_ANSWER_SECONDS * 1000),
+  paragraphId: ParagraphIdSchema,
 });
 export type SaveAudioRequest = z.infer<typeof SaveAudioRequestSchema>;
 
@@ -52,6 +58,8 @@ export const ChapterRequestSchema = z.object({
   action: ChapterRequestActionSchema.nullable(),
   // Null, til et indtalt ønske er transskriberet.
   wish: z.string().nullable(),
+  // Det markerede afsnit, eller null, når ønsket gælder hele kapitlet.
+  paragraphId: z.string().nullable(),
   // Kun de ændrede afsnit, med samme id'er som i kapitlet.
   paragraphs: z.array(z.object({ id: z.string(), text: z.string() })),
 });

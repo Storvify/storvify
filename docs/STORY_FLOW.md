@@ -73,12 +73,17 @@ login / opret konto
   rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
   (`choosing`), får de gamle forslagskort.
 - **`/books/:id/review`** er trinnet `review` (designet "Læs og godkend"):
-  "Læs din bog". Bogen kommer dertil, så snart alle kapitler er skrevet og
+  "Gennemlæs din bog". Bogen kommer dertil, så snart alle kapitler er skrevet og
   har været gennem kodetjekket (`book_writings.status = written`). Kapitlerne
   står som kort med nummer, titel og sidetal (ca. 250 ord pr. side), og
-  "Læs" åbner kapitlet på `/books/:id/review/:nr`. "Læs din bog" står i
+  "Gennemlæs" åbner kapitlet på `/books/:id/review/:nr`. "Gennemlæs din bog" står i
   headerens midte med ?-guiden til højre, og øverst står, hvor mange kapitler
-  der er godkendt. Kapitlet har en fast bund med en tilbage-pil (kun ikon) og
+  der er godkendt. På kapitlet står "Kapitel 2 af 5" i headerens midte og
+  samme ?-guide til højre. Headeren glider væk, når man ruller ned, og
+  kommer igen, når man ruller op; en tynd linje helt øverst viser, hvor langt
+  man er læst. "Godkend og næste" er slået fra ("Læs kapitlet til ende for at
+  godkende"), til man har rullet til bunden af kapitlet; et kapitel, der er
+  godkendt før på enheden, kan godkendes med det samme. Kapitlet har en fast bund med en tilbage-pil (kun ikon) og
   "Godkend og næste" på samme linje; kapitlet er godkendt, når der trykkes på
   knappen, ikke når det åbnes. Er teksten låst, eller er et ønske åbent, går
   knappen bare videre. Hvilke kapitler der er godkendt, gemmes i browseren på
@@ -87,12 +92,28 @@ login / opret konto
   `locked_at` på alle kapitler), og bogen er klar (`ready`). Gennemlæsningen
   kommer efter købet; før det giver api'en kun kapitel 1 og afviser ønsker
   og godkendelse. Rejsen på
-  storyflowet viser knappen "Læs bogen" ved gennemlæsningen. "Bed om en
+  storyflowet viser knappen "Gennemlæs bogen" ved gennemlæsningen. "Bed om en
   ændring" nederst på kapitlet åbner et felt, hvor brugeren fortæller eller
-  skriver sit ønske (#17, `docs/BOOK_PIPELINE.md`). Mens AI'en arbejder, står
-  "Vi skriver kapitlet om", og siden spørger igen hvert 3. sekund. Forslaget
-  vises i teksten med de ændrede afsnit markeret, og "Behold ændringen" eller
-  "Fortryd" afgør det. "Godkend bogen" er slået fra, mens et ønske er åbent.
+  skriver sit ønske til hele kapitlet (#17, `docs/BOOK_PIPELINE.md`). Gælder
+  ønsket ét afsnit, markerer brugeren det: på en computer med blyanten i
+  margenen ud for afsnittet (den kommer frem, når musen er over afsnittet), på
+  mobil ved at trykke på afsnittet. Afsnittet fremhæves, og feltet åbner lige
+  under det. Teksten står i midten af siden for at give plads til blyanten.
+  På mobil står vinket "Tryk på et afsnit …" under titlen, til man har
+  markeret et afsnit én gang på enheden. "Bed om en ændring" nederst spørger
+  "Et bestemt afsnit" eller "Hele kapitlet"; et afsnit ruller op til teksten,
+  hvor afsnittene lyser svagt op, til man trykker på ét.
+  Mens AI'en arbejder, spørger siden igen hvert 3. sekund. Et markeret
+  afsnit får et lysskær hen over teksten (daisyUI's `skeleton-text`, teksten
+  kan stadig læses) og "Vi skriver afsnittet om …" under sig; et ønske til
+  hele kapitlet står øverst under titlen og nederst. Forslaget vises i teksten
+  med de ændrede afsnit markeret. Ved et markeret afsnit står "Behold
+  ændringen" og "Fortryd" lige under det med teksten "Før:"; ellers nederst.
+  Et kapitel har højst ét åbent ønske: indtil det er afgjort, ruller et klik
+  på et andet afsnit til forslaget, og vinket ved musen siger "Behold eller
+  fortryd ændringen først". Kapitellisten viser "Vi skriver om …" eller "Et
+  forslag venter på dig" på kortet. "Godkend bogen" er slået fra, mens et
+  ønske er åbent.
 - **`/books/:id/sample`** er trinnet `sample` (designet "Smagsprøve og
   betaling" i Kundedashboard), så snart kapitel 1 er skrevet. Kun
   begyndelsen af kapitel 1 står på siden (`teaserText`, ca. 480 tegn), og
@@ -237,7 +258,7 @@ login / opret konto
   (eller Dine minder), Fakta, Første kapitel (`outline` og `sample`, mens
   vi skriver), Smagsprøve (`sample`, brugerens tur: læs begyndelsen, hør
   stemmen, køb) og Bogen gøres færdig (`writing`, `review` og `voicing`
-  efter købet). Gennemlæsningen findes stadig; "Læs bogen" står i det
+  efter købet). Gennemlæsningen findes stadig; "Gennemlæs bogen" står i det
   sidste trin, når det er brugerens tur. Knappen ved det aktuelle trin er
   rolig, og "Næste: …" står fast nederst på mobil og tablet og i venstre
   kolonne på desktop. Indtil

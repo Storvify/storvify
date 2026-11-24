@@ -1,0 +1,1 @@
+ALTER TABLE "chapter_requests" ADD COLUMN "paragraph_id" text;

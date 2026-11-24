@@ -704,12 +704,16 @@ og `POST /books/:id/chapters/approve`, siden i `docs/STORY_FLOW.md`).
 
 **Ønsker om ændringer (bygget, #17).** På kapitelsiden fortæller eller skriver
 brugeren et ønske til det kapitel (`POST /books/:id/chapters/:index/requests`,
-`/requests/audio` for lyd). Ønsket gemmes i `chapter_requests`, og jobbet på
+`/requests/audio` for lyd). Har brugeren markeret et afsnit, følger dets id
+med (`paragraph_id`), og api'en afviser et id, der ikke står i kapitlet.
+Ønsket gemmes i `chapter_requests`, og jobbet på
 køen `chapter-requests` (`apps/worker/src/requests`):
 
 1. Transskriberer et indtalt ønske med Scribe og sletter lyden.
 2. Jev vælger handling (forkort, uddyb, ret tone, ret fakta) og svarer ja/nej
-   pr. afsnit (`routeRequest` i `ai/jev.ts`). Under 0,7 gætter vi ikke: ønsket
+   pr. afsnit (`routeRequest` i `ai/jev.ts`). Er et afsnit markeret, får Jev
+   kun det, så kun det kan ændres; er det væk, vælger Jev i hele kapitlet.
+   Under 0,7 gætter vi ikke: ønsket
    bliver `unclear`, og brugeren bedes sige det mere præcist.
 3. Opus omskriver kun de valgte afsnit (`chapter-request` v1). Ingen nye eller
    slettede afsnit, så id'erne holder til lyd og PDF.

@@ -71,6 +71,7 @@ export function FlowBackBar({
   short,
   title,
   action,
+  hidden = false,
 }: {
   to: string;
   label: string;
@@ -78,9 +79,16 @@ export function FlowBackBar({
   short?: string;
   title?: ReactNode;
   action?: ReactNode;
+  // Glider op og væk, fx mens man ruller ned i et kapitel. Har noget i den
+  // fokus (tastatur), står den fremme.
+  hidden?: boolean;
 }) {
   return (
-    <div className="sticky top-0 z-20 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
+    <div
+      className={`sticky top-0 z-20 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)] transition-[translate] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] focus-within:translate-y-0 motion-reduce:transition-none ${
+        hidden ? '-translate-y-full' : 'translate-y-0'
+      }`}
+    >
       <div
         className={`mx-auto grid h-16 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 sm:h-14 sm:px-8 lg:px-12 ${width}`}
       >

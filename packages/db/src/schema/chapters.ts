@@ -88,6 +88,8 @@ export const chapterRequests = pgTable(
       .references(() => bookChapters.id, { onDelete: 'cascade' }),
     input: text().$type<'text' | 'audio'>().notNull(),
     wish: text(),
+    // Det afsnit, brugeren markerede; null, når ønsket gælder hele kapitlet.
+    paragraphId: text(),
     audioPath: text(),
     audioDurationMs: integer(),
     status: text().$type<ChapterRequestStatus>().notNull().default('pending'),
