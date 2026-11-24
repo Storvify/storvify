@@ -89,13 +89,11 @@ export class MetricsService {
         union all
         select ${giftCards.paidAt} from ${giftCards} where ${giftCards.paidAt} is not null and ${realGift}
       `);
-    // En bog er lavet med en gave, når et gavekort peger på den. Tiden til
-    // køb gælder kun egne køb; en gavebog er betalt fra starten.
+    // En bog er lavet med en gave, når et gavekort peger på den.
     const [purchase] = await this.db
       .select({
         own: sql<number>`count(*) filter (where ${giftCards.id} is null)::int`,
         gift: sql<number>`count(${giftCards.id})::int`,
-        days: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from ${books.paidAt} - ${books.createdAt}) / 86400) filter (where ${giftCards.id} is null)`,
       })
       .from(books)
       .leftJoin(giftCards, eq(giftCards.bookId, books.id))
@@ -132,7 +130,6 @@ export class MetricsService {
         redeemed: gifts?.redeemed ?? 0,
         used: gifts?.used ?? 0,
       },
-      daysToPurchase: purchase?.days ?? null,
     };
   }
 

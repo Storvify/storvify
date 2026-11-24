@@ -3,7 +3,6 @@ import { BookTemplateIdSchema, type WeeklyCount } from '@storvify/shared';
 import { BarChart } from '../components/bar-chart';
 import { BarList } from '../components/bar-list';
 import { Card } from '../components/card';
-import { DataTable } from '../components/data-table';
 import { Donut } from '../components/donut';
 import { Funnel } from '../components/funnel';
 import { OverviewSkeleton } from '../components/skeleton';
@@ -32,8 +31,7 @@ export function Analytics() {
     );
   }
 
-  const { books, paidBooks, revenue, giftCards, purchases, stages, templates, purchase, gifts, daysToPurchase } =
-    analytics.data;
+  const { books, paidBooks, revenue, giftCards, purchases, stages, templates, purchase, gifts } = analytics.data;
   const weekBars = (weekly: WeeklyCount[]) =>
     weekly.map((w) => ({ label: String(w.week), tooltipLabel: t('analytics.week', { week: w.week }), value: w.count }));
   const bookBars = weekBars(books.weekly);
@@ -96,24 +94,20 @@ export function Analytics() {
             ]}
           />
         </Card>
-        <Card title={t('analytics.purchase')}>
-          <Donut
-            format={format}
-            total={format(purchase.own + purchase.gift)}
-            caption={t('analytics.purchaseTotal')}
-            ariaLabel={t('analytics.purchase')}
-            slices={[
-              { label: t('analytics.purchaseOwn'), value: purchase.own, color: 'var(--chart-series)' },
-              { label: t('analytics.purchaseGift'), value: purchase.gift, color: 'var(--color-secondary)' },
-            ]}
-          />
-          <p className="sv-muted mt-6 text-sm">
-            {daysToPurchase === null
-              ? t('analytics.noPurchases')
-              : t('analytics.daysToPurchase', {
-                  days: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(daysToPurchase),
-                })}
-          </p>
+        {/* Kortet strækkes til tragt-kortets højde, så indholdet centreres lodret. */}
+        <Card title={t('analytics.purchase')} className="flex flex-col">
+          <div className="flex flex-1 flex-col justify-center">
+            <Donut
+              format={format}
+              total={format(purchase.own + purchase.gift)}
+              caption={t('analytics.purchaseTotal')}
+              ariaLabel={t('analytics.purchase')}
+              slices={[
+                { label: t('analytics.purchaseOwn'), value: purchase.own, color: 'var(--chart-series)' },
+                { label: t('analytics.purchaseGift'), value: purchase.gift, color: 'var(--color-secondary)' },
+              ]}
+            />
+          </div>
         </Card>
       </div>
 
@@ -131,10 +125,6 @@ export function Analytics() {
       <Card title={t('analytics.stages')}>
         <p className="sv-muted mb-5 text-sm">{t('analytics.stagesHint')}</p>
         <Funnel format={format} steps={stages.map((s) => ({ label: t(`stage.${s.stage}`), value: s.reached }))} />
-        <DataTable
-          columns={[t('analytics.stage'), t('analytics.stageNow')]}
-          rows={stages.map((s) => [t(`stage.${s.stage}`), format(s.current)])}
-        />
       </Card>
     </div>
   );

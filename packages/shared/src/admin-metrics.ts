@@ -43,7 +43,6 @@ export const ADMIN_METRICS_WEEKS = 12;
  * - `templates`: startede og betalte bøger pr. bogtype.
  * - `purchase`: betalte bøger købt selv eller lavet med en gave.
  * - `gifts`: betalte gavekort, og hvor mange der er åbnet, indløst og brugt til en bog.
- * - `daysToPurchase`: median dage fra start til eget køb, eller null uden køb.
  */
 export const AdminAnalyticsSchema = z.object({
   books: PeriodCountSchema.extend({ weekly: z.array(WeeklyCountSchema) }),
@@ -66,6 +65,5 @@ export const AdminAnalyticsSchema = z.object({
     redeemed: z.number().int(),
     used: z.number().int(),
   }),
-  daysToPurchase: z.number().nullable(),
 });
 export type AdminAnalytics = z.infer<typeof AdminAnalyticsSchema>;
