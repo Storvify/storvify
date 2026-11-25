@@ -6,6 +6,7 @@ import {
   followUpThresholds,
   interviewMessages,
   interviewSessions,
+  questions,
   topicFollowUps,
   type Db,
 } from '@storvify/db';
@@ -153,6 +154,40 @@ it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises 
   const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
   expect(topic.answers.map((answer) => answer.followUp)).toEqual([
     { id: question!.id, kind: 'deeper', text: 'Hvem var med den dag i bageriet?' },
+  ]);
+});
+
+// Et reservespørgsmål står i stedet for hovedspørgsmålet, det er reserve til,
+// så emnet kommer videre, og bogen skal vide, hvad der blev spurgt om.
+it('et svar på et reservespørgsmål tæller som svar på hovedspørgsmålet og vises med reservespørgsmålet', async () => {
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    {} as Queue,
+    followUpQueue,
+  );
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const [reserve] = await db
+    .insert(questions)
+    .values({
+      text: 'Havde du et kæledyr?',
+      category: 'childhood',
+      type: 'person',
+      narrator: 'self',
+      topicKey,
+      topicQuestion: 1,
+    })
+    .returning({ id: questions.id });
+
+  await service.saveText(OWNER_ID, bookId, {
+    topicKey,
+    text: 'Vi havde en hund, der hed Bolle.',
+    reserveQuestionId: reserve!.id,
+  });
+
+  const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
+  expect(topic.answers.map((answer) => [answer.questionIndex, answer.reserve])).toEqual([
+    [1, { id: reserve!.id, text: 'Havde du et kæledyr?' }],
   ]);
 });
 

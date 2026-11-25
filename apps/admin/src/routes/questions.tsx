@@ -14,6 +14,7 @@ import {
   type FollowUp,
   type Narrator,
   type Question,
+  type QuestionBank,
   type QuestionCategory,
   type QuestionType,
 } from '@storvify/shared';
@@ -66,7 +67,7 @@ export function Questions() {
     );
   }
 
-  const { questions, followUps } = bank.data;
+  const { questions, followUps, topics } = bank.data;
   const active = questions.filter((question) => !question.archivedAt);
   // Panelet viser altid den nyeste udgave, fx efter en ny oversættelse.
   const target =
@@ -106,6 +107,7 @@ export function Questions() {
 
       <QuestionList
         questions={questions}
+        topics={topics}
         filters={filters}
         onChange={setFilters}
         onEdit={(question) => setEditor({ mode: 'edit', question })}
@@ -113,7 +115,9 @@ export function Questions() {
 
       <FollowUpLadder followUps={followUps} />
 
-      {target && <QuestionEditor target={target} bank={questions} onClose={closeEditor} />}
+      {target && (
+        <QuestionEditor target={target} bank={questions} topics={topics} onClose={closeEditor} />
+      )}
     </div>
   );
 }
@@ -285,11 +289,13 @@ function CoverageMatrix({
 
 function QuestionList({
   questions,
+  topics,
   filters,
   onChange,
   onEdit,
 }: {
   questions: Question[];
+  topics: QuestionBank['topics'];
   filters: Filters;
   onChange: (filters: Filters) => void;
   onEdit: (question: Question) => void;
@@ -455,6 +461,15 @@ function QuestionList({
                 <span className={`${badgeClass} bg-base-300`}>
                   {t(`narrator.${question.narrator}`)}
                 </span>
+                {/* Reserve til et hovedspørgsmål i interviewet. */}
+                {question.topicKey && question.topicQuestion !== null && (
+                  <span className={`${badgeClass} bg-base-300`}>
+                    {t('questions.reserve', {
+                      topic: topics.find((topic) => topic.key === question.topicKey)?.title ?? question.topicKey,
+                      n: question.topicQuestion + 1,
+                    })}
+                  </span>
+                )}
                 {question.archivedAt && (
                   <span className={`${badgeClass} border border-dashed border-base-content`}>
                     {t('questions.archived')}

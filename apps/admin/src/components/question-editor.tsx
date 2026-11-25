@@ -15,6 +15,7 @@ import {
   type Locale,
   type Narrator,
   type Question,
+  type QuestionBank,
   type QuestionCategory,
   type QuestionType,
 } from '@storvify/shared';
@@ -44,10 +45,13 @@ function blocking(kind: string) {
 export function QuestionEditor({
   target,
   bank,
+  topics,
   onClose,
 }: {
   target: EditorTarget;
   bank: Question[];
+  // Emnekatalogets hovedspørgsmål, som spørgsmålet kan være reserve til.
+  topics: QuestionBank['topics'];
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -60,6 +64,10 @@ export function QuestionEditor({
     editing?.type ?? (target.mode === 'new' ? target.type : undefined) ?? 'episode',
   );
   const [narrator, setNarrator] = useState<Narrator>(editing?.narrator ?? 'self');
+  // "<emne>:<nummer>" for et reservespørgsmål, ellers tom.
+  const [reserveFor, setReserveFor] = useState(
+    editing?.topicKey && editing.topicQuestion !== null ? `${editing.topicKey}:${editing.topicQuestion}` : '',
+  );
   const textRef = useRef<HTMLTextAreaElement>(null);
   const create = useCreateQuestion();
   const update = useUpdateQuestion();
@@ -93,7 +101,15 @@ export function QuestionEditor({
   }
 
   function save() {
-    const input = { text: text.trim(), category, type, narrator };
+    const [topicKey, topicQuestion] = reserveFor ? reserveFor.split(':') : [];
+    const input = {
+      text: text.trim(),
+      category,
+      type,
+      narrator,
+      topicKey: topicKey ?? null,
+      topicQuestion: topicQuestion === undefined ? null : Number(topicQuestion),
+    };
     const options = { onSuccess: onClose };
     if (editing) update.mutate({ id: editing.id, input }, options);
     else create.mutate(input, options);
@@ -218,6 +234,30 @@ export function QuestionEditor({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label htmlFor="question-reserve" className="text-[15px] font-medium">
+              {t('editor.reserve')}
+            </label>
+            <select
+              id="question-reserve"
+              value={reserveFor}
+              onChange={(event) => setReserveFor(event.target.value)}
+              className="select select-lg mt-2 w-full"
+            >
+              <option value="">{t('editor.reserveNone')}</option>
+              {topics.map((topic) => (
+                <optgroup key={topic.key} label={topic.title}>
+                  {topic.questions.map((question, i) => (
+                    <option key={i} value={`${topic.key}:${i}`}>
+                      {t('editor.reserveQuestion', { n: i + 1, text: question })}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <p className="sv-muted mt-2 text-sm">{t('editor.reserveHelp')}</p>
           </div>
 
           <fieldset>

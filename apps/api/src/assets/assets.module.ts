@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Controller, Get, Header, Module, NotFoundException, Param, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Header, Module, NotFoundException, Param, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
 import { MAIL_LOGOS, mailSocialIcon, SOCIALS, TEST_GUIDE_PDF } from '@storvify/shared';
 
 // Logoerne i mails. De ligger her, fordi storvify.com og my.storvify.com står
@@ -48,13 +49,13 @@ class AssetsController {
   }
 
   // Ikonerne for de sociale medier i bunden af mails. Står sidst, så de faste
-  // stier ovenfor vinder.
+  // stier ovenfor vinder. Headerne sættes kun, når ikonet findes: alle ukendte
+  // filer lander her, og en 404 med årets cache bliver hængende i Cloudflare.
   @Get(':file')
-  @Header('Content-Type', 'image/png')
-  @Header('Cache-Control', 'public, max-age=31536000, immutable')
-  socialIcon(@Param('file') file: string): StreamableFile {
+  socialIcon(@Param('file') file: string, @Res({ passthrough: true }) res: Response): StreamableFile {
     const icon = socialIcons.get(file);
     if (!icon) throw new NotFoundException();
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' });
     return new StreamableFile(icon);
   }
 }

@@ -48,6 +48,7 @@ import { ThreadRow } from '../../components/book/thread-row';
 import {
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   CopyIcon,
   HelpIcon,
@@ -65,7 +66,7 @@ import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource } from '../../lib/answer-source';
-import { ASK_BADGE, mainAsk, mainQuestions, type Ask } from '../../lib/question';
+import { answerMainAsk, ASK_BADGE, mainAsk, mainQuestions, reserveAsk, type Ask } from '../../lib/question';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
@@ -150,9 +151,8 @@ function InterviewScreen({
   // Fra "Dine svar" åbnes et bestemt emne (?topic=), ellers det første uden svar.
   const fromParam = topics.findIndex((topic) => topic.key === params.get('topic'));
   const firstOpen = topics.findIndex((topic) => topic.status !== 'done');
-  // Runde 2 ("Fortæl mere", ?more=1): emnerne efter hvor lidt der er fortalt.
-  // Rækkefølgen lægges, når runden begynder, og ligger så fast, så et emne
-  // ikke springes over, fordi det forrige lige har fået mere.
+  // Runde 2 ("Fortæl mere", ?more=1) begynder ved emnet med mindst fortalt og
+  // går derfra videre i bogens rækkefølge.
   const [more, setMore] = useState(params.get('more') === '1');
   const moreOrder = () =>
     followUpOrder(
@@ -161,7 +161,6 @@ function InterviewScreen({
         minutes: topicMinutes(answerTopics.find((a) => a.key === item.key)?.answers ?? []),
       })),
     );
-  const [order, setOrder] = useState(moreOrder);
   // Runden begynder ved det første emne i rækkefølgen, der har et spørgsmål
   // klar: spørgsmålene til et svar, der lige er gemt, er først klar lidt efter.
   const moreStart = (keys: string[]) => {
@@ -174,7 +173,7 @@ function InterviewScreen({
     fromParam !== -1
       ? fromParam
       : more
-        ? moreStart(order)
+        ? moreStart(moreOrder())
         : firstOpen === -1
           ? topics.length
           : firstOpen;
@@ -293,6 +292,10 @@ function InterviewScreen({
   const followUp = current?.kind === 'main' ? undefined : current;
   const main = current?.kind === 'main' ? current.main : current ? undefined : 0;
   const mainQuestion = main === undefined ? undefined : mains[main];
+  // Et reservespørgsmål står i stedet for hovedspørgsmålet, uden dets ledetråde.
+  const reserveId = current?.kind === 'main' ? current.reserveId : undefined;
+  const asking = followUp?.text ?? (reserveId ? current!.text : mainQuestion?.text);
+  const prompts = reserveId ? [] : (mainQuestion?.prompts ?? []);
   const answered = answeredQuestions(told, mains.length);
   // Er spørgsmålet i overskriften ikke besvaret endnu, er det emnets næste,
   // og dets streg er halvt tonet. Efter de tre er det et ekstra spørgsmål.
@@ -308,18 +311,29 @@ function InterviewScreen({
       : null;
   // Det, "Et andet spørgsmål" vælger imellem: emnets hovedspørgsmål, og ved
   // det, man er på, dets andre formuleringer, så længe det ikke har svar (et
-  // valg gemmes). Når hovedspørgsmålene er besvaret, også de opfølgende.
-  const choices = [
-    ...mains.flatMap((question, i) =>
-      i === main && question.options.length > 1
+  // valg gemmes). Under hvert hovedspørgsmål uden svar står bankens
+  // reservespørgsmål til det. Når hovedspørgsmålene er besvaret, også de
+  // opfølgende.
+  const choices: ChoiceOption[] = [
+    ...mains.flatMap((question, i) => [
+      ...(i === main && question.options.length > 1
         ? question.options.map((option) => ({
             id: `swap:${i}:${option.key}`,
             text: option.question,
             main: i,
-            current: option.question === question.text,
+            current: !reserveId && option.question === question.text,
           }))
-        : [{ id: `main-${i}`, text: question.text, main: i, current: i === main }],
-    ),
+        : [{ id: `main-${i}`, text: question.text, main: i, current: !reserveId && i === main }]),
+      ...(answeredMains.has(i)
+        ? []
+        : question.reserves.map((reserve) => ({
+            id: `reserve:${i}:${reserve.id}`,
+            text: reserve.text,
+            main: i,
+            reserve: true,
+            current: reserveId === reserve.id,
+          }))),
+    ]),
     ...(nextMain === -1
       ? followUps.map((question) => ({
           id: question.id,
@@ -389,18 +403,25 @@ function InterviewScreen({
   // uden svar og forfra, når de sidste er besvaret, så interviewet først er
   // færdigt, når alle emner har et svar. Emnet, der lige er svaret på, tæller
   // som besvaret, selvom listen ikke er hentet igen endnu. I runde 2 går man i
-  // stedet til næste emne i rækkefølgen og forfra efter det sidste.
+  // stedet til næste emne i bogens rækkefølge og forfra efter det sidste.
+  const nextIndex = (() => {
+    if (more) return (index + 1) % topics.length;
+    const after = topics.map((_, j) => (index + 1 + j) % topics.length).slice(0, -1);
+    return after.find((j) => topics[j]?.status !== 'done') ?? topics.length;
+  })();
+  // Emnet, "Næste emne" går til, og om det ligger før det, man er på (efter
+  // det sidste emne går man tilbage til et tidligere uden svar), så knappen
+  // kan sige, hvor den går hen. Undefined, når der ikke er et andet emne.
+  const nextTopic = nextIndex !== index ? topics[nextIndex] : undefined;
+  const nextLabel = nextTopic
+    ? nextIndex < index
+      ? t('interview.backToTopic', { n: nextIndex + 1, topic: nextTopic.title })
+      : t('interview.nextTopicTo', { topic: nextTopic.title })
+    : undefined;
   function next() {
     reset();
     resetQuestion();
-    setIndex((i) => {
-      if (more) {
-        const key = order[(order.indexOf(topics[i]?.key ?? '') + 1) % order.length];
-        return topics.findIndex((item) => item.key === key);
-      }
-      const after = topics.map((_, j) => (i + 1 + j) % topics.length).slice(0, -1);
-      return after.find((j) => topics[j]?.status !== 'done') ?? topics.length;
-    });
+    setIndex(nextIndex);
   }
   // "Fortæl mere" på slutskærmen: runde 2 fra emnet med mindst fortalt.
   function startMore() {
@@ -408,9 +429,7 @@ function InterviewScreen({
     setEnoughAtStart(enough);
     setMore(true);
     resetQuestion();
-    const fresh = moreOrder();
-    setOrder(fresh);
-    setIndex(moreStart(fresh));
+    setIndex(moreStart(moreOrder()));
   }
   function resetQuestion() {
     setChosen(null);
@@ -434,7 +453,7 @@ function InterviewScreen({
     }
     reset();
     resetQuestion();
-    setJustAnswered((ids) => [...ids, asked.kind === 'main' ? `${topicKey}/${asked.id}` : asked.id]);
+    setJustAnswered((ids) => [...ids, asked.kind === 'main' ? `${topicKey}/main-${asked.main}` : asked.id]);
     const left = mains.some((_, i) => i !== (asked.kind === 'main' ? asked.main : -1) && !answeredMains.has(i));
     if (!left) setWaiting(true);
   }
@@ -452,6 +471,7 @@ function InterviewScreen({
           durationMs,
           followUpId: restored ? undefined : followUp?.id,
           questionIndex: restored ? undefined : main,
+          reserveQuestionId: restored ? undefined : reserveId,
         },
         audio: blob,
       },
@@ -605,7 +625,7 @@ function InterviewScreen({
                 {/* På en kort telefon (fx iPhone SE) er spørgsmålet mindre, så
                     der er plads til ledetrådene og mikrofonen. */}
                 <h1 className="sv-display text-[32px] leading-tight max-sm:[@media(max-height:700px)]:text-[26px] lg:text-5xl">
-                  {followUp ? followUp.text : mainQuestion?.text}
+                  {asking}
                 </h1>
               </>
             )}
@@ -614,7 +634,7 @@ function InterviewScreen({
                 kigger herned, hvis man går i stå. Boksen holder dem adskilt fra
                 spørgsmålet. De skifter med spørgsmålet og hører til
                 hovedspørgsmålet, så en opfølgning står uden. */}
-            {!waitingNow && mainQuestion && mainQuestion.prompts.length > 0 && (
+            {!waitingNow && prompts.length > 0 && (
               <section
                 aria-labelledby="ledetraade"
                 className="mt-8 rounded-box border border-base-300 bg-base-200 px-5 py-5 lg:mt-10 lg:px-7 lg:py-6"
@@ -623,7 +643,7 @@ function InterviewScreen({
                   {t('interview.promptsTitle')}
                 </h2>
                 <ul className="flex list-disc flex-col gap-3 pl-5 text-[19px] leading-snug marker:text-primary">
-                  {mainQuestion.prompts.map((prompt) => (
+                  {prompts.map((prompt) => (
                     <li key={prompt}>{prompt}</li>
                   ))}
                 </ul>
@@ -661,14 +681,21 @@ function InterviewScreen({
                     {t('interview.skip')}
                   </button>
                 )}
-                {(more || told.length > 0) && !topic.skippable && (
+                {/* Knappen siger, hvilket emne den går til, også når den efter
+                    det sidste emne går tilbage til et tidligere uden svar. Er
+                    der ikke et andet emne, er den væk. */}
+                {(more || told.length > 0) && !topic.skippable && nextLabel && (
                   <button
                     type="button"
                     onClick={next}
-                    className="btn btn-ghost gap-2 text-[15px] font-medium"
+                    className="btn btn-ghost max-w-full gap-2 text-[15px] font-medium"
                   >
-                    <ChevronRightIcon className="size-4" />
-                    {t('interview.nextTopic')}
+                    {nextIndex < index ? (
+                      <ChevronLeftIcon className="size-4 shrink-0" />
+                    ) : (
+                      <ChevronRightIcon className="size-4 shrink-0" />
+                    )}
+                    <span className="truncate">{nextLabel}</span>
                   </button>
                 )}
               </div>
@@ -828,9 +855,16 @@ function InterviewScreen({
         <QuestionSheet
           topic={topic.title}
           options={choices}
+          // Har man ikke noget at fortælle her, kan man komme tilbage til
+          // emnet senere. Kun når der er et andet emne at gå til.
+          otherTopic={nextLabel}
+          onOtherTopic={next}
           onChoose={(choice) => {
             const [kind, i, key] = choice.split(':');
-            if (kind === 'swap') {
+            if (kind === 'reserve') {
+              const text = choices.find((option) => option.id === choice)?.text ?? '';
+              setChosen(reserveAsk(Number(i), key!, text));
+            } else if (kind === 'swap') {
               setChosen(mainAsk(Number(i), ''));
               choose.mutate({ topicKey: topic.key, optionKey: key!, question: Number(i) });
             } else if (choice.startsWith('main-')) {
@@ -859,9 +893,9 @@ function InterviewScreen({
           draftKey={{ userId, bookId, topicKey: topic.key }}
           topic={topic}
           current={current ?? mainAsk(0, mains[0]?.text ?? '')}
-          question={followUp ? followUp.text : (mainQuestion?.text ?? '')}
+          question={asking ?? ''}
           // Ledetrådene hører til hovedspørgsmålet, som på siden.
-          prompts={mainQuestion?.prompts ?? []}
+          prompts={prompts}
           mains={mains.map((question) => question.text)}
           answers={told}
           open={
@@ -1109,7 +1143,7 @@ function ToldSheet({
   const groups: { question: string; pick: Ask | undefined; answers: Answer[] }[] = [];
   for (const answer of answers) {
     const main = mainQuestionOf(answer);
-    const pick = answer.followUp ?? (main === null ? undefined : mainAsk(main, mains[main] ?? ''));
+    const pick = answer.followUp ?? (main === null ? undefined : answerMainAsk(answer, main, mains[main] ?? ''));
     const asked = pick?.text || answer.question || '';
     const group = groups.find((item) => item.question === asked);
     if (group) group.answers.push(answer);
@@ -1168,6 +1202,7 @@ function ToldSheet({
         text,
         followUpId: current.kind === 'main' ? undefined : current.id,
         questionIndex: current.kind === 'main' ? current.main : undefined,
+        reserveQuestionId: current.kind === 'main' ? current.reserveId : undefined,
       },
       {
         onSuccess: () => {
@@ -1433,30 +1468,40 @@ function ToldSheet({
 const HOVER_ACTION =
   'btn btn-ghost btn-xs btn-circle opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100';
 
+type ChoiceOption = {
+  id: string;
+  text: string;
+  // Hovedspørgsmålets nummer (0 er det første), eller slagsen for et
+  // opfølgende spørgsmål. Hver får sit badge.
+  main?: number;
+  kind?: 'deeper' | 'new_angle';
+  // Et reservespørgsmål i stedet for hovedspørgsmålet `main`.
+  reserve?: boolean;
+  current: boolean;
+};
+
 // Emnets spørgsmål i et ark fra bunden ("Et andet spørgsmål"): man ser dem
 // alle og vælger det, man har lyst til at svare på, i stedet for at bladre i
 // blinde og ende ved det første igen. Det nuværende er markeret. Et valg
-// lukker arket.
+// lukker arket. Nederst kan man gå til et andet emne, når man har været
+// spørgsmålene igennem uden at finde noget at fortælle.
 function QuestionSheet({
   topic,
   options,
   onChoose,
   onReport,
+  otherTopic,
+  onOtherTopic,
   onClose,
 }: {
   topic: string;
-  options: {
-    id: string;
-    text: string;
-    // Hovedspørgsmålets nummer (0 er det første), eller slagsen for et
-    // opfølgende spørgsmål. Hver får sit badge.
-    main?: number;
-    kind?: 'deeper' | 'new_angle';
-    current: boolean;
-  }[];
+  options: ChoiceOption[];
   onChoose: (id: string) => void;
   // "Passer ikke?" på et opfølgende spørgsmål.
   onReport: (id: string) => void;
+  // Knappen til et andet emne ("Næste emne: …"). Udeladt, når der ikke er et.
+  otherTopic?: string;
+  onOtherTopic: () => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -1505,7 +1550,9 @@ function QuestionSheet({
                   <span className={`badge badge-soft mb-2 font-bold ${ASK_BADGE[option.kind ?? 'main']}`}>
                     {option.kind
                       ? t(`interview.followUp.${option.kind}`)
-                      : t('interview.mainQuestionN', { n: (option.main ?? 0) + 1 })}
+                      : option.reserve
+                        ? t('interview.reserveFor', { n: (option.main ?? 0) + 1 })
+                        : t('interview.mainQuestionN', { n: (option.main ?? 0) + 1 })}
                   </span>
                   <span className="block text-[17px] font-bold leading-snug">{option.text}</span>
                   {/* Plads til "Passer ikke?" i hjørnet. */}
@@ -1534,6 +1581,24 @@ function QuestionSheet({
               )}
             </li>
           ))}
+          {otherTopic && (
+            <li className="mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  ref.current?.close();
+                  onOtherTopic();
+                }}
+                className="flex w-full items-center gap-3 rounded-2xl bg-base-200 px-4 py-3 text-left hover:bg-base-300"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[17px] font-bold leading-snug">{otherTopic}</span>
+                  <span className="mt-1 block text-[15px] sv-muted">{t('interview.otherTopicHint')}</span>
+                </span>
+                <ChevronRightIcon className="size-5 shrink-0" />
+              </button>
+            </li>
+          )}
         </ul>
       </motion.div>
     </dialog>

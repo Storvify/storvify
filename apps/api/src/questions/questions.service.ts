@@ -7,6 +7,7 @@ import {
   questionTranslations,
   type Db,
 } from '@storvify/db';
+import { topicCatalog } from '@storvify/prompts';
 import {
   type AdminAction,
   sameVariables,
@@ -48,11 +49,25 @@ function toQuestion(row: QuestionRow, translations: TranslationRow[]): Question 
     category: row.category,
     type: row.type,
     narrator: row.narrator,
+    topicKey: row.topicKey,
+    topicQuestion: row.topicQuestion,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     translations: translations.map((t) => toTranslation(t, row.text)),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+// En kobling til et hovedspørgsmål skal pege på et emne og et spørgsmål, der
+// findes i kataloget, og have begge dele eller ingen.
+function checkTopic(input: { topicKey?: string | null; topicQuestion?: number | null }) {
+  if (input.topicKey === undefined && input.topicQuestion === undefined) return;
+  if ((input.topicKey ?? null) === null && (input.topicQuestion ?? null) === null) return;
+  const topic = topicCatalog.find((t) => t.key === input.topicKey);
+  const question = input.topicQuestion ?? -1;
+  if (!topic || question < 0 || question >= (topic.questions?.length ?? 0)) {
+    throw new BadRequestException({ message: 'unknown_topic_question' });
+  }
 }
 
 // Upsert af en oversættelse. Et gennemlæst udkast overskrives kun, når nogen
@@ -97,6 +112,14 @@ export class QuestionsService {
           .filter((t) => t.followUpId === row.id)
           .map((t) => toTranslation(t, row.text)),
       })),
+      topics: topicCatalog.map((topic) => ({
+        key: topic.key,
+        title: topic.title.da,
+        // Den formulering, der passer til alle aldre, hvis der er en.
+        questions: (topic.questions ?? []).map((q) =>
+          Array.isArray(q) ? (q.find((o) => !o.stages) ?? q[0]!).text.da : q.da,
+        ),
+      })),
     };
   }
 
@@ -136,6 +159,7 @@ export class QuestionsService {
   }
 
   async create(staffId: string, input: CreateQuestion): Promise<Question> {
+    checkTopic(input);
     const [row] = await this.db.insert(questions).values(input).returning();
     await this.log(staffId, 'question_created', row!.id);
     await this.translateQuestion(row!, true);
@@ -145,6 +169,7 @@ export class QuestionsService {
   async update(id: string, staffId: string, { archived, ...input }: UpdateQuestion): Promise<Question> {
     const [before] = await this.db.select().from(questions).where(eq(questions.id, id));
     if (!before) throw new NotFoundException();
+    checkTopic(input);
     const archivedAt = archived === undefined ? {} : { archivedAt: archived ? new Date() : null };
     const [row] = await this.db
       .update(questions)
