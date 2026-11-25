@@ -3,6 +3,7 @@ import {
   useSessions,
   useSignOutSession,
   useUpdateAnalyticsConsent,
+  useUpdateAvatar,
   useUpdateDisplay,
   useUpdateLocale,
 } from '@storvify/api-client';
@@ -23,14 +24,17 @@ import {
   TypeIcon,
   UserIcon,
 } from '../../components/icons';
+import { ChangeNameDialog } from '../../components/account/change-name-dialog';
 import { ChangeEmailDialog } from '../../components/auth/change-email-dialog';
 import { ChangePasswordDialog } from '../../components/auth/change-password-dialog';
+import { Avatar } from '../../components/ui/avatar';
+import { squareJpeg } from '../../lib/avatar-image';
 import { hasPassword } from '../../lib/current-password';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
-import { initials, useDisplayName } from '../../lib/user';
+import { useAvatarUrl, useDisplayName } from '../../lib/user';
 
-// Sprog, mail, adgangskode og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
+// Profilbillede, navn, sprog, mail, adgangskode og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
 // taler" er stadig kun design.
 
 type SectionKey = 'account' | 'display' | 'privacy' | 'devices';
@@ -75,10 +79,18 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
   );
 }
 
-function RowButton({ label, onClick }: { label: 'settings.edit' | 'settings.add' | 'settings.change'; onClick?: () => void }) {
+function RowButton({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: 'settings.edit' | 'settings.add' | 'settings.change';
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
   const { t } = useI18n();
   return (
-    <button type="button" onClick={onClick} className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold">
+    <button type="button" onClick={onClick} disabled={disabled} className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold">
       {t(label)}
     </button>
   );
@@ -109,12 +121,10 @@ function Switch({ label, on, onClick }: { label: string; on: boolean; onClick?: 
 
 function AccountRows({ session }: { session: Session }) {
   const { t } = useI18n();
-  const name = useDisplayName(session.user);
   return (
     <>
-      <Row label={t('settings.name')} hint={name ?? t('settings.notSet')}>
-        <RowButton label="settings.edit" />
-      </Row>
+      <AvatarRow user={session.user} />
+      <NameRow user={session.user} />
       <EmailRow user={session.user} />
       <Row label={t('settings.phone')} hint={t('settings.phoneHint')}>
         <RowButton label="settings.add" />
@@ -122,6 +132,84 @@ function AccountRows({ session }: { session: Session }) {
       <PasswordRow user={session.user} />
       <LanguageRow userId={session.user.id} />
     </>
+  );
+}
+
+// Profilbilledet er valgfrit. Appen skærer det til fra midten og sender en lille
+// JPEG; api'en gemmer det i den private bucket avatars.
+function AvatarRow({ user }: { user: User }) {
+  const { t } = useI18n();
+  const name = useDisplayName(user);
+  const url = useAvatarUrl(user);
+  const update = useUpdateAvatar(user.id);
+  const input = useRef<HTMLInputElement>(null);
+  const [unreadable, setUnreadable] = useState(false);
+
+  async function choose(file: File | undefined) {
+    if (!file) return;
+    setUnreadable(false);
+    let image: Blob;
+    try {
+      image = await squareJpeg(file);
+    } catch {
+      setUnreadable(true);
+      return;
+    }
+    update.mutate(image);
+  }
+
+  const hint = unreadable
+    ? t('settings.avatarUnreadable')
+    : update.isError
+      ? t('settings.saveError')
+      : update.isPending
+        ? t('settings.avatarSaving')
+        : t('settings.avatarHint');
+
+  return (
+    <div className="flex items-center gap-3 border-t border-base-300 py-[18px] md:gap-6 md:py-5">
+      <Avatar name={name} url={url} className="size-12 text-17" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-17 font-bold leading-snug">{t('settings.avatar')}</span>
+        <span className="sv-muted text-15 leading-snug">{hint}</span>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(event) => {
+          void choose(event.target.files?.[0]);
+          event.target.value = '';
+        }}
+      />
+      <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+        {url && (
+          <button
+            type="button"
+            onClick={() => update.mutate(null)}
+            disabled={update.isPending}
+            className="btn btn-ghost h-auto min-h-11 px-5 text-15 font-bold"
+          >
+            {t('settings.avatarRemove')}
+          </button>
+        )}
+        <RowButton label={url ? 'settings.change' : 'settings.add'} onClick={() => input.current?.click()} disabled={update.isPending} />
+      </div>
+    </div>
+  );
+}
+
+// Navnet gemmes i profilen og vises med det samme overalt, hvor det står.
+function NameRow({ user }: { user: User }) {
+  const { t } = useI18n();
+  const name = useDisplayName(user);
+  const [open, setOpen] = useState(false);
+  return (
+    <Row label={t('settings.name')} hint={name ?? t('settings.notSet')}>
+      <RowButton label="settings.edit" onClick={() => setOpen(true)} />
+      {open && <ChangeNameDialog userId={user.id} name={name ?? ''} onClose={() => setOpen(false)} />}
+    </Row>
   );
 }
 
@@ -399,6 +487,7 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
   const { t } = useI18n();
   const session = useOutletContext<Session>();
   const name = useDisplayName(session.user);
+  const avatarUrl = useAvatarUrl(session.user);
   const profile = useProfile(session.user.id).data;
   const textSize = profile?.textSize ?? 'normal';
   const analyticsConsent = profile?.analyticsConsent ?? false;
@@ -438,9 +527,7 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
       <div className="flex flex-col gap-6 md:hidden">
         <h1 className="sv-display text-34 leading-tight">{t('settings.title')}</h1>
         <Link to="/settings/account" className="flex items-center gap-3.5 rounded-[20px] bg-base-200 p-4">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-19 font-bold text-secondary-content">
-            {name ? initials(name) : <UserIcon className="size-7" />}
-          </span>
+          <Avatar name={name} url={avatarUrl} className="size-14 text-19" iconClassName="size-7" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-lg font-bold leading-snug">{name ?? session.user.email ?? t('account.guest')}</span>
             <span className="sv-muted truncate text-15">{t('settings.account.summary')}</span>

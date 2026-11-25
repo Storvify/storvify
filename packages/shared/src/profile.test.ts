@@ -10,6 +10,7 @@ const profile: Profile = {
   analyticsConsent: false,
   textSize: 'normal',
   highContrast: false,
+  avatarUrl: null,
 };
 
 describe('vilkår på velkomsten', () => {

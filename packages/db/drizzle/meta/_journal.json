@@ -435,6 +435,20 @@
       "when": 1795607868485,
       "tag": "0061_question_prompts_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795614586225,
+      "tag": "0062_profile_avatar",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795614590015,
+      "tag": "0063_avatars_bucket",
+      "breakpoints": true
     }
   ]
 }

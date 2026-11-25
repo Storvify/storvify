@@ -9,7 +9,7 @@ import { ProfileMenu } from './profile-menu';
 import { useI18n } from '../i18n/i18n';
 import { orderOrigin } from '../lib/order-origin';
 import { useSession } from '../lib/use-session';
-import { useDisplayName } from '../lib/user';
+import { useAvatarUrl, useDisplayName } from '../lib/user';
 import { LOGO } from '../lib/brand';
 import { useImmersive } from '../lib/immersive';
 import { ActivePlayer, DockPlayer, PlayerSpacer } from '../components/player/active-player';
@@ -127,5 +127,5 @@ export function AppLayout() {
 }
 
 function AccountMenu({ user }: { user: User }) {
-  return <ProfileMenu name={useDisplayName(user)} email={user.email ?? null} />;
+  return <ProfileMenu name={useDisplayName(user)} email={user.email ?? null} avatarUrl={useAvatarUrl(user)} />;
 }

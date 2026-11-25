@@ -15,8 +15,20 @@ export const ProfileSchema = z.object({
   analyticsConsent: z.boolean().default(false),
   textSize: TextSizeSchema,
   highContrast: z.boolean(),
+  // Signeret URL til profilbilledet, der udløber (AVATAR_URL_SECONDS). Default,
+  // så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
+  avatarUrl: z.string().nullable().default(null),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
+
+/**
+ * Profilbilledet. Appen skærer det til en firkant fra midten og sender en JPEG
+ * på AVATAR_SIZE × AVATAR_SIZE. Bucket'en er privat; appen får en signeret URL.
+ */
+export const AVATAR_BUCKET = 'avatars';
+export const AVATAR_SIZE = 512;
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+export const AVATAR_URL_SECONDS = 24 * 60 * 60;
 
 /** Yngste alder for at bruge Storvify. */
 export const MIN_AGE = 13;
@@ -48,12 +60,19 @@ export function lifeStage(birthDate: string, today = new Date()): LifeStage {
   return age < 65 ? 'middle' : 'senior';
 }
 
+/** Navnet, der vises overalt i appen. Det samme på velkomsten og i indstillinger. */
+const NameSchema = z.string().trim().min(1).max(100);
+
+/** Nyt navn fra indstillinger. */
+export const UpdateNameSchema = z.object({ name: NameSchema });
+export type UpdateName = z.infer<typeof UpdateNameSchema>;
+
 // Brugeren skal være mindst MIN_AGE år, og fødselsdagen kan ikke ligge
 // urealistisk langt tilbage. Vilkår og privatliv skal accepteres med et flueben;
 // tidspunktet sættes af api. Analyse-samtykket er valgfrit og står som nej,
 // hvis det mangler.
 export const UpdateProfileSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: NameSchema,
   birthDate: z.iso.date().refine((d) => d >= '1900-01-01' && d <= latestBirthDate()),
   acceptTerms: z.literal(true),
   analyticsConsent: z.boolean().optional(),
