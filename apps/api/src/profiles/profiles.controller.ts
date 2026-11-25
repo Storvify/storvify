@@ -1,13 +1,15 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Patch, Put, UseGuards } from '@nestjs/common';
 import {
   UpdateAnalyticsConsentSchema,
   UpdateDisplaySchema,
   UpdateLocaleSchema,
+  UpdateNameSchema,
   UpdateProfileSchema,
   type Profile,
   type UpdateAnalyticsConsent,
   type UpdateDisplay,
   type UpdateLocale,
+  type UpdateName,
   type UpdateProfile,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
@@ -32,12 +34,37 @@ export class ProfilesController {
     return this.profiles.complete(userId, input);
   }
 
+  @Patch('name')
+  updateName(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(UpdateNameSchema)) input: UpdateName,
+  ): Promise<Profile> {
+    return this.profiles.update(userId, input);
+  }
+
+  // Billedet er selve body'en som JPEG (express.raw i main.ts), skåret og
+  // skaleret i appen.
+  @Put('avatar')
+  setAvatar(
+    @UserId() userId: string,
+    @Headers('content-type') contentType: string | undefined,
+    @Body() file: unknown,
+  ): Promise<Profile> {
+    const mimeType = contentType?.split(';')[0]?.trim() ?? '';
+    return this.profiles.setAvatar(userId, mimeType, Buffer.isBuffer(file) ? file : Buffer.alloc(0));
+  }
+
+  @Delete('avatar')
+  removeAvatar(@UserId() userId: string): Promise<Profile> {
+    return this.profiles.removeAvatar(userId);
+  }
+
   @Patch('locale')
   updateLocale(
     @UserId() userId: string,
     @Body(new ZodValidationPipe(UpdateLocaleSchema)) input: UpdateLocale,
   ): Promise<Profile> {
-    return this.profiles.update(userId, input);
+    return this.profiles.updateLocale(userId, input);
   }
 
   @Patch('display')

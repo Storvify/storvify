@@ -35,6 +35,9 @@ export const profiles = pgTable(
     textSize: text().$type<TextSize>().notNull().default('normal'),
     highContrast: boolean().notNull().default(false),
     theme: text().$type<Theme>().notNull().default('system'),
+    // Stien til profilbilledet i bucket'en avatars ({id}/{uuid}.jpg). Null er
+    // intet billede; så vises initialerne. Valgfrit, kun fra indstillinger.
+    avatarPath: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

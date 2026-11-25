@@ -3,7 +3,8 @@ import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { FormError } from '../ui/form-error';
 
-// Mailen til nulstilling har både en kode og et link. Linket lander på
+// Mailen til nulstilling viser kun koden (supabase/templates/reset-password.html).
+// Et link fra en ældre mail lander på
 // /reset-password på den adresse, mailen blev bestilt fra, så en mail bestilt
 // fra localhost også fører tilbage til localhost. Adressen skal stå under
 // Redirect URLs i Supabase, ellers bruger Supabase Site URL.

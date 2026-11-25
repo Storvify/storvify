@@ -42,6 +42,7 @@ import type {
   UpdateFact,
   UpdateGapQuestion,
   UpdateLocale,
+  UpdateName,
   UpdateProfile,
   Profile,
   UpdateQuestion,
@@ -174,6 +175,25 @@ export function useUpdateProfile(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateProfile) => api.me.update(input),
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
+export function useUpdateName(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateName) => api.me.updateName(input),
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
+/** Nyt profilbillede (en JPEG-blob) eller null for at fjerne det. */
+export function useUpdateAvatar(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (image: Blob | null) => (image ? api.me.setAvatar(image) : api.me.removeAvatar()),
     onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
   });
 }

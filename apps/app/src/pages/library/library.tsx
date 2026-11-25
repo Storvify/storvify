@@ -6,7 +6,8 @@ import { Link, Navigate, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
 import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
-import { initials, useDisplayName } from '../../lib/user';
+import { useAvatarUrl, useDisplayName } from '../../lib/user';
+import { Avatar } from '../../components/ui/avatar';
 import { bookPath } from '../../lib/stages';
 import { formatDuration } from '../../lib/duration';
 import { FitTitle } from '../../components/book/fit-title';
@@ -290,6 +291,7 @@ export function Library() {
   const session = useOutletContext<Session>();
   const { data: books, isPending, error } = useBooks();
   const name = useDisplayName(session.user);
+  const avatarUrl = useAvatarUrl(session.user);
   const [view, setView] = useView();
 
   if (isPending) return <LibrarySkeleton view={view} />;
@@ -317,11 +319,7 @@ export function Library() {
   return (
     <div className="flex flex-1 flex-col gap-7 text-17 leading-relaxed md:gap-10 md:text-lg">
       <section className="flex items-center gap-4">
-        {name && (
-          <div className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-xl font-bold text-secondary-content md:flex">
-            {initials(name)}
-          </div>
-        )}
+        {name && <Avatar name={name} url={avatarUrl} className="hidden size-14 text-xl md:flex" />}
         <div className="flex flex-col">
           <h1 className="sv-display text-28 leading-tight md:text-4xl">
             {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}

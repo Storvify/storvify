@@ -4,8 +4,8 @@ import { SheetHandle, useDragToClose } from '../components/ui/drag-to-close';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
-import { initials } from '../lib/user';
-import { ChevronRightIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserIcon, UserPlusIcon } from '../components/icons';
+import { Avatar } from '../components/ui/avatar';
+import { ChevronRightIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserPlusIcon } from '../components/icons';
 
 type MenuLink = {
   to: string;
@@ -24,16 +24,8 @@ const sections: { title: 'account.section' | 'account.familySection'; links: Men
   { title: 'account.familySection', links: [{ to: '/family', label: 'account.family', icon: UserPlusIcon }] },
 ];
 
-function Avatar({ name, className }: { name: string | null; className: string }) {
-  return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-secondary font-bold text-secondary-content ${className}`}>
-      {name ? initials(name) : <UserIcon className="size-1/2" />}
-    </span>
-  );
-}
-
 // Dropdown fra md og op, bottom sheet på mobil. Lukker ved klik udenfor, Escape og sideskift.
-export function ProfileMenu({ name, email }: { name: string | null; email: string | null }) {
+export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; email: string | null; avatarUrl: string | null }) {
   const { t } = useI18n();
   const { key } = useLocation();
   // Menuen hører til den navigation, den blev åbnet i. Ved enhver navigation
@@ -89,7 +81,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
         // Samme højde som "Ny bog" (48px) fra md. Ingen hover- eller aktiv-effekt, heller ikke når menuen er åben.
         className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-13 font-bold text-secondary-content focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-12 md:text-base"
       >
-        {name ? initials(name) : <UserIcon className="size-4" />}
+        <Avatar name={name} url={avatarUrl} className="size-full" iconClassName="size-4" />
       </button>
       {!open && (
         <span
@@ -108,7 +100,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
             className="absolute right-0 top-full z-50 mt-3 hidden w-[360px] flex-col rounded-box border border-base-300 bg-base-100 p-2 text-base shadow-(--sv-shadow-menu) md:flex"
           >
             <div className="flex items-center gap-3.5 px-3.5 pb-[18px] pt-4">
-              <Avatar name={name} className="size-14 text-19" />
+              <Avatar name={name} url={avatarUrl} className="size-14 text-19" />
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="sv-display text-19 leading-tight tracking-normal">{heading}</span>
                 {subline && <span className="sv-muted truncate text-sm">{subline}</span>}
@@ -155,7 +147,7 @@ export function ProfileMenu({ name, email }: { name: string | null; email: strin
                 <SheetHandle />
               </div>
               <div className="flex items-center gap-3.5 px-1 pb-[18px] pt-1">
-                <Avatar name={name} className="size-14 text-19" />
+                <Avatar name={name} url={avatarUrl} className="size-14 text-19" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span id="sheet-navn" className="sv-display text-xl leading-tight tracking-normal">
                     {heading}

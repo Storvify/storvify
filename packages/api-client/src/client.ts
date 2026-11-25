@@ -154,6 +154,7 @@ import {
   type UpdateAnswer,
   type UpdateDisplay,
   type UpdateLocale,
+  type UpdateName,
   type UpdateProfile,
   type UpdateQuestion,
   type UpdateTranslation,
@@ -308,6 +309,12 @@ export function createApiClient(options: ApiClientOptions) {
       get: (): Promise<Profile> => request(ProfileSchema, '/me'),
       update: (input: UpdateProfile): Promise<Profile> =>
         request(ProfileSchema, '/me', { method: 'PATCH', body: JSON.stringify(input) }),
+      updateName: (input: UpdateName): Promise<Profile> =>
+        request(ProfileSchema, '/me/name', { method: 'PATCH', body: JSON.stringify(input) }),
+      // Billedet er selve body'en som JPEG, skåret og skaleret i appen.
+      setAvatar: (image: Blob): Promise<Profile> =>
+        request(ProfileSchema, '/me/avatar', { method: 'PUT', body: image, headers: { 'Content-Type': 'image/jpeg' } }),
+      removeAvatar: (): Promise<Profile> => request(ProfileSchema, '/me/avatar', { method: 'DELETE' }),
       updateLocale: (input: UpdateLocale): Promise<Profile> =>
         request(ProfileSchema, '/me/locale', { method: 'PATCH', body: JSON.stringify(input) }),
       updateDisplay: (input: UpdateDisplay): Promise<Profile> =>

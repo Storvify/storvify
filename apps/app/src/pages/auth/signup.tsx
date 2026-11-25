@@ -82,7 +82,7 @@ export function Signup() {
             <span className="sv-muted font-mono text-15 tracking-[0.14em]">{formatGiftCode(giftCode)}</span>
           </div>
           {gift.data.state === 'open' && (
-            <span className="rounded-full bg-accent px-3 py-0.5 text-13 font-medium text-accent-content">{t('giftRedeem.valid')}</span>
+            <span className="rounded-full bg-confirm px-3 py-0.5 text-13 font-medium text-confirm-content">{t('giftRedeem.valid')}</span>
           )}
         </div>
       )}

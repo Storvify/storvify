@@ -20,6 +20,7 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { useScrollLock } from '../lib/use-scroll-lock';
 import { DatePicker } from './date-picker';
 import { TimePicker } from './time-picker';
 import { CloseIcon, EyeIcon, GiftIcon, MinusIcon, PlusIcon } from './icons';
@@ -198,6 +199,7 @@ export function IssueGiftPanel({
     reason !== 'compensation' ||
     note !== '';
   const requestClose = () => (dirty ? setConfirmingLeave(true) : onClose());
+  useScrollLock();
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

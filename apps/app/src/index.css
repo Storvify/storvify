@@ -139,6 +139,10 @@
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
 
+  /* Grøn til felter, der bekræfter, at man kan gå videre (fx nok emner valgt). */
+  --color-confirm: #7a9c87;
+  --color-confirm-content: #45062a;
+
   /* Kanten på det valgte kort, fx bogtype, emne og gave (border-selected).
      Bordeaux i lys; i mørk en dæmpet creme, så den ikke lyser hvidt. */
   --color-selected: var(--sv-selected);

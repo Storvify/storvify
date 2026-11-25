@@ -449,6 +449,20 @@
       "when": 1795612159379,
       "tag": "0063_book_cover_color",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1795614586225,
+      "tag": "0064_profile_avatar",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795614590015,
+      "tag": "0065_avatars_bucket",
+      "breakpoints": true
     }
   ]
 }
