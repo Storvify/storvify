@@ -1,4 +1,5 @@
 import type { Locale } from './locale';
+import { SUPPORT_EMAIL } from './support';
 
 // Minimumsteksten til privatliv og vilkår. Vises i modalen på login og opret
 // konto i appen og på landingens egne sider (legalSlugs). Den fulde version
@@ -14,7 +15,10 @@ export const legalSlugs: Record<Locale, Record<LegalDoc, string>> = {
   en: { privacy: 'privacy', terms: 'terms' },
 };
 
-type Section = { heading: string; body: string[] };
+// id gør, at et afsnit kan åbnes direkte, fx fortrydelsesretten fra fluebenet
+// ved købet.
+type Section = { id?: LegalSection; heading: string; body: string[] };
+export type LegalSection = 'withdrawal';
 type Document = { title: string; updated: string; sections: Section[] };
 
 export const CONTROLLER = 'Arzonic ApS, CVR 45630102';
@@ -76,7 +80,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Vilkår',
-      updated: 'Senest opdateret 9. november 2026',
+      updated: 'Senest opdateret 25. november 2026',
       sections: [
         {
           heading: 'Om Storvify',
@@ -106,7 +110,16 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Betaling',
           body: [
-            'Priser og betingelser står tydeligt, før du betaler. Din fortrydelsesret følger dansk lov og står ved købet.',
+            'Priser og betingelser står tydeligt, før du betaler. Din fortrydelsesret står i afsnittet nedenfor.',
+          ],
+        },
+        {
+          id: 'withdrawal',
+          heading: 'Fortrydelsesret',
+          body: [
+            'Du har 14 dages fortrydelsesret fra den dag, du køber en bog. Fortryder du, betaler vi hele beløbet tilbage senest 14 dage efter, at vi har fået din besked, på samme måde, som du betalte.',
+            'Bogen er digitalt indhold, som vi laver til dig. Beder du os gå i gang med det samme, og bekræfter du ved købet, at du så ikke kan fortryde, bortfalder fortrydelsesretten, når vi går i gang med bogen. Du får en bekræftelse på mail.',
+            `Vil du fortryde, så skriv til ${SUPPORT_EMAIL} inden fristen med dit navn og ordrenummer. Du kan også bruge standardfortrydelsesformularen fra Forbrugerombudsmanden, men det er ikke et krav.`,
           ],
         },
         {
@@ -179,7 +192,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Terms',
-      updated: 'Last updated 9 November 2026',
+      updated: 'Last updated 25 November 2026',
       sections: [
         {
           heading: 'About Storvify',
@@ -209,7 +222,16 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Payment',
           body: [
-            'Prices and conditions are shown clearly before you pay. Your right of withdrawal follows Danish law and is stated at checkout.',
+            'Prices and conditions are shown clearly before you pay. Your right of withdrawal is described in the section below.',
+          ],
+        },
+        {
+          id: 'withdrawal',
+          heading: 'Right of withdrawal',
+          body: [
+            'You have a 14-day right of withdrawal from the day you buy a book. If you withdraw, we refund the full amount no later than 14 days after we receive your message, using the same payment method you used.',
+            'The book is digital content that we make for you. If you ask us to start right away and confirm at checkout that you then cannot withdraw, the right of withdrawal ends when we start on the book. You get a confirmation by email.',
+            `To withdraw, write to ${SUPPORT_EMAIL} before the deadline with your name and order number. You can also use the standard withdrawal form from the Danish Consumer Ombudsman, but you do not have to.`,
           ],
         },
         {

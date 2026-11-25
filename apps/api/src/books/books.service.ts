@@ -45,6 +45,7 @@ import {
   choosePrompt,
   promptSlot,
   questionVariables,
+  nextCoverColor,
   nextSetupStep,
   QUEUES,
   resolveFlow,
@@ -69,6 +70,7 @@ import {
   type RenameBook,
   type SaveSetupStep,
   type SentBookStage,
+  type UpdateBookCover,
   type SetupAnswers,
   type SetupStep,
   type UpdateTopics,
@@ -150,6 +152,7 @@ function toBook(row: BookRow, role: BookRole, state: BookState): Book {
     role,
     code: row.code,
     title: row.title,
+    coverColor: row.coverColor,
     locale: row.language,
     status: row.status,
     templateId: row.template,
@@ -1092,12 +1095,18 @@ export class BooksService {
         .from(profiles)
         .where(eq(profiles.id, userId));
       if (!profile) throw new NotFoundException();
+      // Omslaget får den næste farve efter skaberens andre bøger, som ikke er slettet.
+      const [created] = await tx
+        .select({ count: count() })
+        .from(books)
+        .where(and(eq(books.creatorId, userId), isNull(books.deletedAt)));
       const [book] = await tx
         .insert(books)
         .values({
           creatorId: userId,
           code: newBookCode(),
           title: template.name[profile.locale],
+          coverColor: nextCoverColor(created?.count ?? 0),
           template: template.id,
           templateVersion: template.version,
           language: profile.locale,
@@ -1172,6 +1181,13 @@ export class BooksService {
     if (!row) throw new NotFoundException(`Book ${id} not found`);
     if (row.role !== 'creator') throw new ForbiddenException('Only the creator can rename a book');
     await this.db.update(books).set({ title: input.title }).where(eq(books.id, id));
+    return this.get(userId, id);
+  }
+
+  // Kun skaberen kan skifte omslagets farve.
+  async updateCover(userId: string, id: string, input: UpdateBookCover): Promise<Book> {
+    await this.getAsCreator(userId, id);
+    await this.db.update(books).set({ coverColor: input.coverColor }).where(eq(books.id, id));
     return this.get(userId, id);
   }
 

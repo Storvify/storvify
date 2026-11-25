@@ -1,5 +1,5 @@
 {
-  "id": "11cb6501-16e7-4227-a2ca-1cc6effba795",
+  "id": "dd5ab7d1-b10b-457f-994b-6866a0710534",
   "prevId": "9f86602c-c0fa-4d28-a72d-48d4a62c4246",
   "version": "7",
   "dialect": "postgresql",
@@ -65,11 +65,12 @@
           "notNull": true,
           "default": false
         },
-        "avatar_path": {
-          "name": "avatar_path",
+        "theme": {
+          "name": "theme",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'system'"
         },
         "created_at": {
           "name": "created_at",
@@ -124,6 +125,10 @@
         "profiles_text_size_check": {
           "name": "profiles_text_size_check",
           "value": "text_size in ('normal', 'large', 'xlarge')"
+        },
+        "profiles_theme_check": {
+          "name": "profiles_theme_check",
+          "value": "theme in ('system', 'light', 'dark')"
         }
       },
       "isRLSEnabled": true

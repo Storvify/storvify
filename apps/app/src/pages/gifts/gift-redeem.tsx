@@ -11,7 +11,7 @@ import { formatDay } from '../../lib/format-day';
 import { setPendingGift } from '../../lib/pending-gift';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
-import { LOGO } from '../../lib/brand';
+import { Logo } from '../../components/ui/logo';
 
 interface ShownGift {
   recipientName: string;
@@ -46,7 +46,7 @@ export function Page({ signedIn, children }: { signedIn: boolean; children: Reac
       <header className="border-b border-base-300">
         <div className="mx-auto flex h-16 w-full max-w-[600px] items-center justify-between px-4 sm:px-8">
           <Link to="/" aria-label={t('giftRedeem.home')}>
-            <img src={LOGO} alt="Storvify" className="h-6 md:h-7" />
+            <Logo className="h-6 md:h-7" />
           </Link>
           {!signedIn && (
             <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">

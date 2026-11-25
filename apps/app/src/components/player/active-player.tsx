@@ -88,7 +88,7 @@ function DockButton({ bookId }: { bookId: string }) {
       type="button"
       onClick={() => player.setOpen(true)}
       aria-label={t('player.open', { title })}
-      className="fixed bottom-4 right-3 z-30 flex h-[52px] items-center justify-center overflow-hidden rounded-box bg-primary px-5 text-primary-content shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
+      className="fixed bottom-4 right-3 z-30 flex h-[52px] items-center justify-center sv-book overflow-hidden rounded-box bg-primary px-5 text-primary-content shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
     >
       <SoundWave playing={player.playing} className="h-[22px]" />
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-primary-content/20">
@@ -497,7 +497,7 @@ function MiniPlayer({ controls, info, onOpen }: { controls: Controls; info: Info
   const percent = controls.duration ? Math.min(100, (controls.time / controls.duration) * 100) : 0;
   const title = `${info.chapterLabel} · ${info.chapterTitle}`;
   return (
-    <div className={`fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 h-[68px] md:flex ${immersive ? 'flex' : 'hidden'} items-center gap-2 overflow-hidden rounded-[20px] bg-primary pl-2.5 pr-2 text-primary-content md:inset-x-0 md:bottom-0 md:h-24 md:gap-6 md:rounded-none md:px-6`}>
+    <div className={`fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 h-[68px] md:flex ${immersive ? 'flex' : 'hidden'} items-center gap-2 sv-book overflow-hidden rounded-[20px] bg-primary pl-2.5 pr-2 text-primary-content md:inset-x-0 md:bottom-0 md:h-24 md:gap-6 md:rounded-none md:px-6`}>
       <button
         type="button"
         onClick={onOpen}
@@ -604,7 +604,7 @@ function Sheet({
       aria-modal="true"
       aria-label={t('player.title')}
       inert={!open}
-      className={`fixed inset-0 z-50 flex flex-col bg-primary pt-[env(safe-area-inset-top)] text-primary-content ease-[cubic-bezier(0.32,0.72,0,1)] motion-safe:transition-[translate] motion-safe:duration-[420ms] motion-reduce:transition-opacity motion-reduce:duration-200 ${
+      className={`sv-book fixed inset-0 z-50 flex flex-col bg-primary pt-[env(safe-area-inset-top)] text-primary-content ease-[cubic-bezier(0.32,0.72,0,1)] motion-safe:transition-[translate] motion-safe:duration-[420ms] motion-reduce:transition-opacity motion-reduce:duration-200 ${
         open ? 'translate-y-0 motion-reduce:opacity-100' : 'translate-y-full motion-reduce:translate-y-0 motion-reduce:opacity-0'
       }`}
     >

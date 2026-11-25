@@ -78,7 +78,7 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
         {/* Omslaget er en tegning som på bogreolen, så titlen følger ikke tekststørrelsen. */}
         <div
           aria-hidden
-          className="flex h-[244px] w-[180px] shrink-0 flex-col rounded-[6px_16px_16px_6px] border-l-[7px] border-black/35 bg-primary px-5 py-6 text-primary-content md:h-[400px] md:w-[300px] md:rounded-[6px_24px_24px_6px] md:px-8 md:py-9"
+          className={`flex h-[244px] w-[180px] shrink-0 flex-col rounded-[6px_16px_16px_6px] border-l-[7px] sv-cover-${book.coverColor} px-5 py-6 md:h-[400px] md:w-[300px] md:rounded-[6px_24px_24px_6px] md:px-8 md:py-9`}
         >
           {name && (
             <span className="sv-eyebrow text-[12px] md:text-[13px]">
@@ -90,8 +90,8 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
             className="sv-display mt-3 text-[24px] leading-[1.15] tracking-normal md:mt-3.5 md:text-[36px]"
           />
           <span className="mt-auto flex gap-1.5">
-            <span className="size-2 rounded-full bg-secondary md:size-2.5" />
-            <span className="size-2 rounded-full bg-primary-content md:size-2.5" />
+            <span className="size-2 rounded-full bg-(--sv-dot-1) md:size-2.5" />
+            <span className="size-2 rounded-full bg-(--sv-dot-2) md:size-2.5" />
           </span>
         </div>
 

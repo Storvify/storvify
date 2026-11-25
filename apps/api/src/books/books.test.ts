@@ -51,6 +51,24 @@ describe('adgang til bøger', () => {
   });
 });
 
+describe('omslagets farve', () => {
+  it('nye bøger får skiftevis bordeaux, koral og creme', async () => {
+    const colors = [];
+    for (let i = 0; i < 4; i++) {
+      colors.push((await service.create(OWNER_ID, { templateId: 'life-story' })).coverColor);
+    }
+    expect(colors).toEqual(['bordeaux', 'coral', 'cream', 'bordeaux']);
+  });
+
+  it('kun skaberen kan skifte farven', async () => {
+    const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+    await db.insert(schema.bookAccess).values({ bookId: book.id, userId: OTHER_ID, role: 'recipient' });
+
+    await expect(service.updateCover(OTHER_ID, book.id, { coverColor: 'cream' })).rejects.toThrow();
+    expect((await service.updateCover(OWNER_ID, book.id, { coverColor: 'cream' })).coverColor).toBe('cream');
+  });
+});
+
 describe('måling af bogens trin', () => {
   it('et nyt trin måles én gang og kun med analyse-samtykke', async () => {
     const capture = vi.fn();

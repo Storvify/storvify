@@ -27,6 +27,7 @@ import type {
   CreateQuestion,
   Locale,
   RenameBook,
+  UpdateBookCover,
   SaveAudioAnswer,
   SaveSetupStep,
   SaveTextAnswer,
@@ -43,6 +44,7 @@ import type {
   UpdateLocale,
   UpdateName,
   UpdateProfile,
+  Profile,
   UpdateQuestion,
   UpdateTranslation,
   UpdateTopics,
@@ -210,6 +212,17 @@ export function useUpdateDisplay(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateDisplay) => api.me.updateDisplay(input),
+    // Valget ses med det samme i hele appen og rulles tilbage, hvis det ikke
+    // kan gemmes.
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.me(userId) });
+      const previous = queryClient.getQueryData<Profile>(queryKeys.me(userId));
+      if (previous) queryClient.setQueryData(queryKeys.me(userId), { ...previous, ...input });
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.me(userId), context.previous);
+    },
     onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
   });
 }
@@ -277,6 +290,18 @@ export function useRenameBook() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...input }: RenameBook & { id: string }) => api.books.rename(id, input),
+    onSuccess: (book) => {
+      queryClient.setQueryData(queryKeys.books.detail(book.id), book);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });
+    },
+  });
+}
+
+export function useUpdateBookCover() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: UpdateBookCover & { id: string }) => api.books.updateCover(id, input),
     onSuccess: (book) => {
       queryClient.setQueryData(queryKeys.books.detail(book.id), book);
       return queryClient.invalidateQueries({ queryKey: queryKeys.books.all });

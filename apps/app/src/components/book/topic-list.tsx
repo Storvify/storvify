@@ -38,7 +38,7 @@ export function TopicList({
               return (
                 <label
                   key={topic.key}
-                  className={`flex items-start gap-3.5 rounded-box border-2 bg-base-200 p-4 transition-colors lg:p-5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-primary' : 'border-base-300'} ${locked ? '' : 'cursor-pointer'}`}
+                  className={`flex items-start gap-3.5 rounded-box border-2 bg-base-200 p-4 transition-colors lg:p-5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-selected' : 'border-base-300'} ${locked ? '' : 'cursor-pointer'}`}
                 >
                   <input
                     type="checkbox"

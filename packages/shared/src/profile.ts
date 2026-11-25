@@ -5,6 +5,10 @@ import { LocaleSchema } from './locale';
 export const TextSizeSchema = z.enum(['normal', 'large', 'xlarge']);
 export type TextSize = z.infer<typeof TextSizeSchema>;
 
+/** Lys eller mørk visning. `system` følger enhedens indstilling. */
+export const ThemeSchema = z.enum(['system', 'light', 'dark']);
+export type Theme = z.infer<typeof ThemeSchema>;
+
 export const ProfileSchema = z.object({
   id: z.uuid(),
   locale: LocaleSchema,
@@ -15,6 +19,8 @@ export const ProfileSchema = z.object({
   analyticsConsent: z.boolean().default(false),
   textSize: TextSizeSchema,
   highContrast: z.boolean(),
+  // Default, så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
+  theme: ThemeSchema.default('system'),
   // Signeret URL til profilbilledet, der udløber (AVATAR_URL_SECONDS). Default,
   // så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
   avatarUrl: z.string().nullable().default(null),
@@ -95,7 +101,7 @@ export type UpdateAnalyticsConsent = z.infer<typeof UpdateAnalyticsConsentSchema
 
 /** Visning fra indstillinger. Hvert felt kan gemmes for sig. */
 export const UpdateDisplaySchema = z
-  .object({ textSize: TextSizeSchema, highContrast: z.boolean() })
+  .object({ textSize: TextSizeSchema, highContrast: z.boolean(), theme: ThemeSchema })
   .partial()
   .refine((input) => Object.keys(input).length > 0);
 export type UpdateDisplay = z.infer<typeof UpdateDisplaySchema>;

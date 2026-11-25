@@ -12,21 +12,6 @@ import { bookPath } from '../../lib/stages';
 import { formatDuration } from '../../lib/duration';
 import { FitTitle } from '../../components/book/fit-title';
 
-// De tre omslag fra canvasset, skiftevis efter placering.
-const covers = [
-  { book: 'bg-primary text-primary-content border-black/35', dots: ['bg-secondary', 'bg-primary-content'] },
-  { book: 'bg-secondary text-secondary-content border-black/15', dots: ['bg-primary', 'bg-base-100'] },
-  { book: 'bg-base-100 text-base-content border-base-300 outline outline-base-300', dots: ['bg-secondary', 'bg-primary'] },
-];
-
-// Omslaget følger, hvornår bogen blev oprettet, ikke dens plads i listen, så
-// en bog beholder sin farve, når en anden bog bliver arbejdet på eller kommer
-// til. Bøgerne skiftes til at få hver sin farve i den rækkefølge, de er lavet.
-function coverOf(book: Book, books: Book[]) {
-  const older = books.filter((other) => other.createdAt < book.createdAt).length;
-  return covers[older % covers.length]!;
-}
-
 // Visningen huskes pr. enhed, så kunden får den, de bedst kan lide, næste gang.
 type View = 'grid' | 'list';
 const VIEW_KEY = 'storvify.library.view';
@@ -205,7 +190,8 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
         </span>
       ) : (
         <svg viewBox="0 0 18 18" aria-hidden className="size-5 -rotate-90 md:size-7">
-          <circle cx="9" cy="9" r="7" fill="none" strokeWidth="2.5" className="stroke-base-300" />
+          {/* Sporet er lyst i mørk visning, så det, der mangler, kan ses. */}
+          <circle cx="9" cy="9" r="7" fill="none" strokeWidth="2.5" className="stroke-base-300 dark:stroke-base-content/40" />
           <circle
             cx="9"
             cy="9"
@@ -349,7 +335,7 @@ export function Library() {
       {current && (
         <section
           aria-labelledby="fortsaet"
-          className={`grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 lg:items-center lg:gap-10 lg:py-7 ${
+          className={`sv-panel grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 lg:items-center lg:gap-10 lg:py-7 ${
             locked ? 'lg:grid-cols-[minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)_auto]'
           }`}
         >
@@ -460,18 +446,16 @@ export function Library() {
         {view === 'list' ? (
           <div className="flex flex-col">
             {books.map((book) => {
-              const cover = coverOf(book, books);
               return (
                 <div key={book.id} className="flex items-center gap-2 border-t border-base-300 py-3 last:border-b md:gap-3">
                   <Link to={bookLink(book)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 hover:bg-base-200 md:gap-4">
                     <span
                       aria-hidden
-                      className={`flex h-[64px] w-12 shrink-0 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 ${cover.book}`}
+                      className={`flex h-[64px] w-12 shrink-0 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 sv-cover-${book.coverColor}`}
                     >
                       <span className="flex gap-0.5">
-                        {cover.dots.map((dot) => (
-                          <span key={dot} className={`size-1 rounded-full ${dot}`} />
-                        ))}
+                        <span className="size-1 rounded-full bg-(--sv-dot-1)" />
+                        <span className="size-1 rounded-full bg-(--sv-dot-2)" />
                       </span>
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
@@ -483,7 +467,7 @@ export function Library() {
                   <div className="flex min-w-[84px] shrink-0 md:min-w-32">
                     <CornerBadge book={book} inline />
                   </div>
-                  <BookMenu id={book.id} title={book.title} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
+                  <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
                 </div>
               );
             })}
@@ -497,20 +481,18 @@ export function Library() {
         ) : (
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
           {books.map((book) => {
-            const cover = coverOf(book, books);
             return (
               <div key={book.id} className="relative">
               <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
                 <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-2.5 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:rounded-box md:pb-4">
                   <div
-                    className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] ${cover.book}`}
+                    className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] sv-cover-${book.coverColor}`}
                   >
                     {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen og klippes efter fem linjer. Et for langt ord gør skriften mindre (FitTitle). */}
                     <FitTitle title={book.title} className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal md:text-[19px]" />
                     <span className="flex gap-[3px]" aria-hidden>
-                      {cover.dots.map((dot) => (
-                        <span key={dot} className={`size-[5px] rounded-full md:size-1.5 ${dot}`} />
-                      ))}
+                      <span className="size-[5px] rounded-full bg-(--sv-dot-1) md:size-1.5" />
+                      <span className="size-[5px] rounded-full bg-(--sv-dot-2) md:size-1.5" />
                     </span>
                   </div>
                 </div>
@@ -520,7 +502,7 @@ export function Library() {
                 </div>
               </Link>
               <CornerBadge book={book} />
-              <BookMenu id={book.id} title={book.title} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
+              <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
               </div>
             );
           })}

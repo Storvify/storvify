@@ -1,26 +1,11 @@
 import { useI18n } from '../../i18n/i18n';
 import { BookOpenIcon, CheckIcon, MessageIcon } from '../icons';
+import { guideSeen } from './guide-seen';
 import { HelpSheet } from './help-sheet';
 
 const SEEN_KEY = 'storvify.reviewGuideSeen';
 
-// Er guiden lukket én gang på denne enhed, åbner den ikke af sig selv igen.
-// Lageret kan være spærret (privat vindue); så vises den som før.
-export function reviewGuideSeen() {
-  try {
-    return localStorage.getItem(SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function markSeen() {
-  try {
-    localStorage.setItem(SEEN_KEY, '1');
-  } catch {
-    // Intet gemt; guiden kan åbne igen næste gang.
-  }
-}
+export const reviewGuideSeen = () => guideSeen(SEEN_KEY);
 
 // Forklaringen af gennemlæsningen: læs hvert kapitel, bed om en ændring, og
 // godkend bogen til sidst. Den åbner af sig selv første gang, og ?-knappen i
@@ -31,10 +16,8 @@ export function ReviewGuide({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <HelpSheet
       open={open}
-      onClose={() => {
-        markSeen();
-        onClose();
-      }}
+      onClose={onClose}
+      seenKey={SEEN_KEY}
       title={t('reviewGuide.title')}
       items={[
         {

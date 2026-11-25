@@ -131,8 +131,10 @@ interviewblok er ikke bygget.
   kan først trykkes, når det er sat. Tidspunktet gemmes i
   `orders.withdrawal_waived_at`: ved kortbetaling lige før Stripe bekræfter
   (`POST /books/:id/sample/checkout/waive-withdrawal`, fordi ordren oprettes,
-  når siden åbner), ved gavekort i selve købet (`waiveWithdrawal`). Ikke
-  juridisk tjekket endnu.
+  når siden åbner), ved gavekort i selve købet (`waiveWithdrawal`). Linket
+  "Læs om fortrydelsesretten" ved fluebenet åbner vilkårene ved afsnittet
+  Fortrydelsesret (14 dage, hvornår den bortfalder, hvordan man fortryder;
+  `legal.ts`). Ikke juridisk tjekket endnu.
 - **Ordrebekræftelse.** Når bogen er betalt (webhooken eller kreditten),
   lægger api'en jobbet `order-paid` i køen `orders` (job-id pr. ordre), og
   workeren sender en mail på brugerens sprog med ordrenummer, bog, sider,

@@ -21,6 +21,9 @@
       html {
         background: #fcf6ea;
       }
+      html[data-theme='storvify-dark'] {
+        background: #1c0a12;
+      }
       #root:empty {
         display: grid;
         min-height: 100dvh;
@@ -41,6 +44,23 @@
         }
       }
     </style>
+    <!--
+      Mørk visning fra første byte: brugerens valg fra Indstillinger, spejlet på
+      enheden (samme nøgle som src/lib/theme.ts), ellers systemet. Høj kontrast
+      sættes først, når profilen er hentet (DisplaySync).
+    -->
+    <script>
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem('storvify.theme');
+        } catch (e) {}
+        var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (!dark) return;
+        document.documentElement.dataset.theme = 'storvify-dark';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1c0a12');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

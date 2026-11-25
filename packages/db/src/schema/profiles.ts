@@ -1,4 +1,12 @@
-import { DEFAULT_LOCALE, LocaleSchema, TextSizeSchema, type Locale, type TextSize } from '@storvify/shared';
+import {
+  DEFAULT_LOCALE,
+  LocaleSchema,
+  TextSizeSchema,
+  ThemeSchema,
+  type Locale,
+  type TextSize,
+  type Theme,
+} from '@storvify/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, date, pgPolicy, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { authenticatedRole, authUid, authUsers } from 'drizzle-orm/supabase';
@@ -26,6 +34,7 @@ export const profiles = pgTable(
     // Visning fra indstillinger. Følger brugeren på alle enheder.
     textSize: text().$type<TextSize>().notNull().default('normal'),
     highContrast: boolean().notNull().default(false),
+    theme: text().$type<Theme>().notNull().default('system'),
     // Stien til profilbilledet i bucket'en avatars ({id}/{uuid}.jpg). Null er
     // intet billede; så vises initialerne. Valgfrit, kun fra indstillinger.
     avatarPath: text(),
@@ -35,6 +44,7 @@ export const profiles = pgTable(
   (t) => [
     check('profiles_locale_check', oneOf('locale', LocaleSchema.options)),
     check('profiles_text_size_check', oneOf('text_size', TextSizeSchema.options)),
+    check('profiles_theme_check', oneOf('theme', ThemeSchema.options)),
     pgPolicy('profiles_select_own', {
       for: 'select',
       to: authenticatedRole,

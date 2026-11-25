@@ -256,7 +256,7 @@ export function GiftBuy() {
                   {(['email', 'print'] as const).map((delivery) => (
                     <label
                       key={delivery}
-                      className="group relative flex cursor-pointer flex-col gap-3 rounded-[20px] border border-base-content/50 p-5 has-checked:border-2 has-checked:border-primary has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+                      className="group relative flex cursor-pointer flex-col gap-3 rounded-[20px] border border-base-content/50 p-5 has-checked:border-2 has-checked:border-selected has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
                     >
                       <input
                         type="radio"
@@ -356,7 +356,7 @@ export function GiftBuy() {
                     return (
                       <label
                         key={pageStep.pages}
-                        className="group flex cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-base-content/50 p-4 has-checked:border-2 has-checked:border-primary has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+                        className="group flex cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-base-content/50 p-4 has-checked:border-2 has-checked:border-selected has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
                       >
                         <input
                           type="checkbox"

@@ -164,7 +164,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
                 {openQuestions.map((question) => (
                   <li
                     key={question.id}
-                    className={`rounded-box border bg-base-100 p-4 ${asked?.id === question.id ? 'border-primary' : 'border-base-300'}`}
+                    className={`rounded-box border bg-base-100 p-4 ${asked?.id === question.id ? 'border-selected' : 'border-base-300'}`}
                   >
                     <p className="text-[17px] leading-snug">{question.text}</p>
                     <div className="mt-3 flex flex-wrap gap-2">

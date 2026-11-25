@@ -5,11 +5,11 @@ import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { Avatar } from '../components/ui/avatar';
-import { CardIcon, ChevronRightIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserPlusIcon } from '../components/icons';
+import { ChevronRightIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserPlusIcon } from '../components/icons';
 
 type MenuLink = {
   to: string;
-  label: 'account.orders' | 'account.payment' | 'account.settings' | 'account.family';
+  label: 'account.orders' | 'account.settings' | 'account.family';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
@@ -18,7 +18,6 @@ const sections: { title: 'account.section' | 'account.familySection'; links: Men
     title: 'account.section',
     links: [
       { to: '/orders', label: 'account.orders', icon: ReceiptIcon },
-      { to: '/payment', label: 'account.payment', icon: CardIcon },
       { to: '/settings', label: 'account.settings', icon: SettingsIcon },
     ],
   },
@@ -98,7 +97,7 @@ export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; e
           <div
             id="profilmenu"
             aria-label={t('account.menuLabel')}
-            className="absolute right-0 top-full z-50 mt-3 hidden w-[360px] flex-col rounded-box border border-base-300 bg-base-100 p-2 text-base shadow-[0_16px_40px_rgba(69,6,42,0.14),0_2px_6px_rgba(69,6,42,0.06)] md:flex"
+            className="absolute right-0 top-full z-50 mt-3 hidden w-[360px] flex-col rounded-box border border-base-300 bg-base-100 p-2 text-base shadow-(--sv-shadow-menu) md:flex"
           >
             <div className="flex items-center gap-3.5 px-3.5 pb-[18px] pt-4">
               <Avatar name={name} url={avatarUrl} className="size-14 text-19" />
@@ -142,7 +141,7 @@ export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; e
               role="dialog"
               aria-modal="true"
               aria-labelledby="sheet-navn"
-              className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[28px] bg-base-100 px-4 pb-6 pt-2.5 text-17 shadow-[0_-8px_32px_rgba(43,2,25,0.18)]"
+              className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[28px] bg-base-100 px-4 pb-6 pt-2.5 text-17 shadow-(--sv-shadow-sheet)"
             >
               <div {...drag.handle} className="-mx-4 -mt-2.5 mb-1 flex justify-center pb-4 pt-3">
                 <SheetHandle />

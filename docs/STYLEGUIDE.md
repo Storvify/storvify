@@ -61,6 +61,11 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
 - Åbning og lukning, der styres af CSS, må kun animere `translate` (fx
   `transition-[translate]`), ikke `transform`, som `motion` bruger til
   trækket.
+- **Hjælpeark (?-knappen) er korte:** `HelpSheet` fra
+  `components/book/help-sheet.tsx`, højst 3-4 punkter, en titel på højst 4
+  ord og én sætning på ca. 15 ord pr. punkt. Forklar ikke det, siden selv
+  viser (en knap, hvis navn siger, hvad den gør). Åbner arket af sig selv
+  første gang, gives det en `seenKey`, så det huskes på enheden.
 
 ## Afspilleren
 
@@ -100,3 +105,29 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
   topmenu. Den bliver stående, når man ruller gennem kapitlerne.
 - Tidslinjen er `.sv-seek` i `index.css`, ikke daisyUI's `range`, som tegner
   fyldet forbi knappen.
+
+## Lys og mørk visning
+
+Appen har fire daisyUI-temaer i `index.css`: `storvify` (lys),
+`storvify-dark`, `storvify-contrast` og `storvify-contrast-dark`. Brugeren
+vælger System, Lys eller Mørk under Udseende i Indstillinger; valget gemmes i profilen
+(`profiles.theme`) og spejles i localStorage (`storvify.theme`), så
+`index.html` kan sætte temaet før appen er hentet. Logikken står i
+`lib/theme.ts`. Besluttet 25. nov. 2026.
+
+- Brug temaets farver (`bg-base-*`, `text-base-content`, `primary` osv.),
+  aldrig faste hex- eller rgba-værdier. De ser forkerte ud i mørk.
+- Skygger under menuer og bundark er `shadow-(--sv-shadow-menu)` og
+  `shadow-(--sv-shadow-sheet)`, som har en mørk udgave.
+- `primary` er bordeaux i lys og dæmpet creme i mørk. Afspilleren skal være
+  bordeaux i begge; den får klassen `sv-book`.
+- Bogomslag har bogens egen farve (`books.cover_color`), som er den samme i
+  begge temaer: `sv-cover-${book.coverColor}` giver flade, tekst og ryg, og
+  prikkerne er `bg-(--sv-dot-1)` og `bg-(--sv-dot-2)`.
+- Kanten på et valgt kort (bogtype, emne, gave osv.) er `border-selected`,
+  ikke `border-primary`. Den er bordeaux i lys og en dæmpet creme i mørk.
+- En fremhævet boks på `bg-primary` (fx "Fortsæt hvor du slap" og "Sådan
+  bliver bogen") får klassen `sv-panel`. I mørk bliver den appens egen flade
+  med en tynd kant i stedet for creme.
+- `dark:` gælder begge mørke temaer. Logoet er `<Logo>` fra
+  `components/ui/logo.tsx`, der skifter til den mørke udgave.

@@ -272,7 +272,7 @@ export function BookScene({ chips, className }: { chips: string[]; className: st
         );
       })}
 
-      <div className="absolute bottom-0 left-1/2 flex h-[50%] w-[78%] -translate-x-1/2 overflow-hidden rounded-[1.6cqw] border border-base-300 bg-white">
+      <div className="absolute bottom-0 left-1/2 flex h-[50%] w-[78%] -translate-x-1/2 overflow-hidden rounded-[1.6cqw] border border-base-300 bg-white dark:bg-base-200">
         <div className="flex flex-1 flex-col gap-[2.2cqw] border-r border-base-300 px-[4.5cqw] py-[5cqw]">
           {[100, 84, 100, 60, 100, 72].map((width, i) => (
             <span

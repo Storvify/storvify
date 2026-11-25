@@ -78,7 +78,7 @@ export function AnswerMenu({
         role="dialog"
         aria-modal="true"
         aria-label={source}
-        className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-base-100 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 text-17 shadow-[0_-8px_32px_rgba(43,2,25,0.18)]"
+        className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-base-100 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 text-17 shadow-(--sv-shadow-sheet)"
       >
         <div {...drag.handle} className="-mx-4 -mt-2.5 mb-1 flex justify-center pb-4 pt-3">
           <SheetHandle />

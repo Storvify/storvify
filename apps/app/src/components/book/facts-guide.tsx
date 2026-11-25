@@ -1,39 +1,22 @@
 import { useI18n } from '../../i18n/i18n';
-import { CheckIcon, PencilIcon } from '../icons';
+import { CheckIcon } from '../icons';
+import { guideSeen } from './guide-seen';
 import { HelpSheet } from './help-sheet';
 
 const SEEN_KEY = 'storvify.factsGuideSeen';
 
-// Er guiden lukket én gang på denne enhed, åbner den ikke af sig selv igen.
-// Lageret kan være spærret (privat vindue); så vises den som før.
-export function factsGuideSeen() {
-  try {
-    return localStorage.getItem(SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export const factsGuideSeen = () => guideSeen(SEEN_KEY);
 
-function markSeen() {
-  try {
-    localStorage.setItem(SEEN_KEY, '1');
-  } catch {
-    // Intet gemt; guiden kan åbne igen næste gang.
-  }
-}
-
-// Forklaringen af faktatjekket: tidslinjen, det vi er i tvivl om, listen og
-// "Det passer". Den åbner af sig selv første gang, og ?-knappen i toppen
+// Forklaringen af faktatjekket: tidslinjen, det vi er i tvivl om, og at man
+// retter listen og trykker "Det passer". Den åbner af sig selv første gang, og ?-knappen i toppen
 // åbner den igen. Lukkes den, er den set.
 export function FactsGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   return (
     <HelpSheet
       open={open}
-      onClose={() => {
-        markSeen();
-        onClose();
-      }}
+      onClose={onClose}
+      seenKey={SEEN_KEY}
       title={t('factsGuide.title')}
       items={[
         {
@@ -59,24 +42,14 @@ export function FactsGuide({ open, onClose }: { open: boolean; onClose: () => vo
           text: t('factsGuide.doubt.text'),
         },
         {
-          key: 'list',
-          icon: (
-            <span className="flex size-8 items-center justify-center rounded-full bg-base-200">
-              <PencilIcon className="size-4" />
-            </span>
-          ),
-          title: t('factsGuide.list.title'),
-          text: t('factsGuide.list.text'),
-        },
-        {
-          key: 'approve',
+          key: 'check',
           icon: (
             <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-content">
               <CheckIcon className="size-4" />
             </span>
           ),
-          title: t('factsGuide.approve.title'),
-          text: t('factsGuide.approve.text'),
+          title: t('factsGuide.check.title'),
+          text: t('factsGuide.check.text'),
         },
       ]}
     />

@@ -91,7 +91,7 @@ export function TellMoreCard({
                 onClick={() => onAsk({ question })}
                 disabled={disabled}
                 aria-pressed={about?.question?.id === question.id}
-                className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20 focus-visible:border-base-content/20 disabled:opacity-60 aria-pressed:border-primary"
+                className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20 focus-visible:border-base-content/20 disabled:opacity-60 aria-pressed:border-selected"
               >
                 <span className="w-full min-w-0 flex-1">
                   <span className={`badge badge-soft font-bold ${ASK_BADGE[question.kind]}`}>

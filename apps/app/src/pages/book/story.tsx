@@ -180,6 +180,7 @@ function StoryOverview({ id }: { id: string }) {
           {telling && (
             // Side om side kun, når kolonnen har plads til begge knapper på én linje.
             <div className="@container mt-6 hidden flex-col gap-2.5 lg:flex">
+              <ActionNote answerCount={answerCount} />
               <div className="flex flex-col gap-3 @lg:flex-row @lg:flex-wrap @lg:items-start">
                 <div className="flex flex-col gap-2.5 @lg:[&>.btn]:w-auto @lg:[&>.btn]:px-8">
                   <StartButton id={id} answerCount={answerCount} ready={ready} more={needMore} />
@@ -187,7 +188,6 @@ function StoryOverview({ id }: { id: string }) {
                 {answerCount > 0 && <AnswersButton book={book} className="w-full @lg:w-auto" />}
                 {ready && <MoreFirstButton id={id} className="w-full @lg:w-auto" />}
               </div>
-              <ActionNote answerCount={answerCount} />
             </div>
           )}
           {next && <NextStepButton step={next} className="mt-6 hidden w-full lg:flex" />}
@@ -216,14 +216,14 @@ function StoryOverview({ id }: { id: string }) {
               <NextStepButton step={next} className="w-full" />
             ) : (
               <>
-                <StartButton id={id} answerCount={answerCount} ready={ready} more={needMore} />
                 <ActionNote answerCount={answerCount} />
+                <StartButton id={id} answerCount={answerCount} ready={ready} more={needMore} />
               </>
             )}
           </div>
         )}
       </main>
-      <StoryGuide open={guide} onClose={() => setGuide(false)} telling={telling} />
+      <StoryGuide open={guide} onClose={() => setGuide(false)} />
     </div>
   );
 }
@@ -252,7 +252,7 @@ function StartButton({
   );
 }
 
-// Noten under knappen videre. Den står kun, før det første svar: derefter har
+// Noten over knappen videre, så knappen står nederst. Den står kun, før det første svar: derefter har
 // man selv set, at svarene bliver gemt.
 function ActionNote({ answerCount }: { answerCount: number }) {
   const { t } = useI18n();
@@ -591,7 +591,7 @@ function WritingPage() {
   return (
     <div
       aria-hidden
-      className="mx-auto mt-8 w-full max-w-sm rounded-lg border border-base-300 bg-white px-7 pt-7 pb-9 lg:mt-10"
+      className="mx-auto mt-8 w-full max-w-sm rounded-lg border border-base-300 bg-white px-7 dark:bg-base-200 pt-7 pb-9 lg:mt-10"
     >
       <p className="sv-display text-xl">{t('drafting.page')}</p>
       {/* Alle linjer står der hele tiden, så siden ikke vokser; de kommende er

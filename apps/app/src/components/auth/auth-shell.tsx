@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/i18n';
 import type { LegalDoc } from '@storvify/shared';
 import { LegalModal } from '../ui/legal-modal';
 import { ChevronLeftIcon } from '../icons';
-import { LOGO } from '../../lib/brand';
+import { Logo } from '../ui/logo';
 
 // Rammen om login, opret konto, kodetrinnet og velkomsten. På mobil står
 // formularen direkte på siden uden kort, så det hele kan ses uden at scrolle;
@@ -38,7 +38,7 @@ export function AuthShell({
       <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 xl:px-20">
         <header className="flex items-center justify-between gap-4">
           <a href={landing} aria-label={t('auth.toLanding')}>
-            <img src={LOGO} alt="Storvify" className="block h-7 sm:h-9 2xl:h-11" />
+            <Logo className="block h-7 sm:h-9 2xl:h-11" />
           </a>
           <a
             href={landing}

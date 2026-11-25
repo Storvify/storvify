@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { legal, legalSlugs, onPageHost, type LegalDoc, type Locale } from '@storvify/shared';
+import { legal, legalSlugs, onPageHost, type LegalDoc, type LegalSection, type Locale } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 import { XIcon } from '../icons';
 import { SheetHandle, useDragToClose } from './drag-to-close';
@@ -16,16 +16,27 @@ export function legalPageUrl(locale: Locale, doc: LegalDoc) {
 // fylder den hele skærmen; ellers dækker et lag i base-300 hele siden, også billedet. Lukkes med krydset, Escape eller et klik
 // udenfor, og fokus går tilbage til knappen, der åbnede den. "Se hele siden"
 // åbner landingens side i en ny fane, så man ikke mister det, man var i gang med.
-export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => void }) {
+// Med section åbner den rullet ned til det afsnit, fx fortrydelsesretten.
+export function LegalModal({
+  doc,
+  section,
+  onClose,
+}: {
+  doc: LegalDoc;
+  section?: LegalSection;
+  onClose: () => void;
+}) {
   const { locale, t } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
   // På mobil fylder modalen skærmen; træk toppen langt ned for at lukke.
   const drag = useDragToClose(onClose);
   const content = legal[locale][doc];
+  const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
+    sectionRef.current?.scrollIntoView({ block: 'start' });
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -75,10 +86,14 @@ export function LegalModal({ doc, onClose }: { doc: LegalDoc; onClose: () => voi
         </header>
 
         <div className="sv-scroll overflow-y-auto px-6 py-6 sm:px-8">
-          {content.sections.map((section) => (
-            <section key={section.heading} className="mb-6 last:mb-0">
-              <h3 className="text-lg font-bold">{section.heading}</h3>
-              {section.body.map((paragraph) => (
+          {content.sections.map((part) => (
+            <section
+              key={part.heading}
+              ref={part.id && part.id === section ? sectionRef : undefined}
+              className="mb-6 last:mb-0"
+            >
+              <h3 className="text-lg font-bold">{part.heading}</h3>
+              {part.body.map((paragraph) => (
                 <p key={paragraph} className="mt-2 leading-relaxed sv-muted">
                   {paragraph}
                 </p>

@@ -8,6 +8,7 @@ import {
 } from '@storvify/api-client';
 import {
   STOCK_VOICES,
+  type BookCoverColor,
   type BookSample,
   type SampleTrack,
   type SampleVoice,
@@ -92,11 +93,12 @@ export function Sample() {
         className={`mx-auto flex w-full flex-1 flex-col gap-10 px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${STORY_WIDTH}`}
       >
         {returned ? (
-          <Thanks id={id} title={book.title} paid={paid} />
+          <Thanks id={id} title={book.title} cover={book.coverColor} paid={paid} />
         ) : (
           <Listen
             id={id}
             title={book.title}
+            cover={book.coverColor}
             locale={book.locale}
             sample={sample.data}
             ready={book.progress.stage !== 'sample'}
@@ -111,18 +113,18 @@ export function Sample() {
 // Omslaget er en tegning som på "Bogen er klar", så titlen følger ikke
 // tekststørrelsen. Storvifys S står i hjørnet i stedet for fortælleren, så
 // titlen ikke gentages.
-function Cover({ title }: { title: string }) {
+function Cover({ title, cover }: { title: string; cover: BookCoverColor }) {
   return (
     <div className="flex h-72 items-center justify-center rounded-3xl bg-base-200 lg:h-auto lg:min-h-[340px] lg:flex-1">
       <div
         aria-hidden
-        className="flex h-[230px] w-[170px] flex-col rounded-[6px_16px_16px_6px] border-l-8 border-black/35 bg-primary px-5 py-6 text-primary-content shadow-[0_18px_40px_-18px_rgba(69,6,42,0.55)] lg:h-[270px] lg:w-[200px]"
+        className={`flex h-[230px] w-[170px] flex-col rounded-[6px_16px_16px_6px] border-l-8 sv-cover-${cover} px-5 py-6 shadow-[0_18px_40px_-18px_rgba(69,6,42,0.55)] lg:h-[270px] lg:w-[200px]`}
       >
         <FitTitle title={title} className="sv-display text-[24px] leading-[1.1] lg:text-[28px]" />
         <span className="mt-auto flex items-end justify-between">
           <span className="flex gap-1.5">
-            <span className="size-[7px] rounded-full bg-secondary" />
-            <span className="size-[7px] rounded-full bg-primary-content" />
+            <span className="size-[7px] rounded-full bg-(--sv-dot-1)" />
+            <span className="size-[7px] rounded-full bg-(--sv-dot-2)" />
           </span>
           <img src="/favicon.png" alt="" className="size-6 lg:size-7" />
         </span>
@@ -138,12 +140,14 @@ function Cover({ title }: { title: string }) {
 function Listen({
   id,
   title,
+  cover,
   locale,
   sample,
   ready,
 }: {
   id: string;
   title: string;
+  cover: BookCoverColor;
   locale: string;
   sample: BookSample;
   ready: boolean;
@@ -204,7 +208,7 @@ function Listen({
           højre. Mobil: alt under hinanden. */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-14">
         <div className="flex flex-col gap-5">
-          <Cover title={title} />
+          <Cover title={title} cover={cover} />
           <div className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6">
             <fieldset className="flex flex-col gap-2.5">
               <legend className="sv-eyebrow mb-2.5">{t('sample.voiceTitle')}</legend>
@@ -361,7 +365,7 @@ function Dock({
   return (
     <section
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-30 bg-primary pb-[env(safe-area-inset-bottom)] text-primary-content"
+      className="sv-bar fixed inset-x-0 bottom-0 z-30 bg-primary pb-[env(safe-area-inset-bottom)] text-primary-content"
     >
       <div
         className={`relative mx-auto flex items-center gap-3 px-4 py-3 sm:gap-8 sm:px-8 sm:py-5 lg:px-12 ${STORY_WIDTH}`}
@@ -667,12 +671,12 @@ const NEXT_STEPS = [
   { key: 'voice', icon: HeadphonesIcon },
 ] as const;
 
-function Thanks({ id, title, paid }: { id: string; title: string; paid: boolean }) {
+function Thanks({ id, title, cover, paid }: { id: string; title: string; cover: BookCoverColor; paid: boolean }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-16 lg:flex-1 lg:justify-center">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
-        <Cover title={title} />
+        <Cover title={title} cover={cover} />
         <section className="sv-step-in flex flex-col gap-3">
           <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
           <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">

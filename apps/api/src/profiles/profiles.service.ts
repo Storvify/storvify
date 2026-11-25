@@ -33,6 +33,7 @@ const columns = {
   analyticsConsent: sql<boolean>`${profiles.analyticsConsentAt} is not null`,
   textSize: profiles.textSize,
   highContrast: profiles.highContrast,
+  theme: profiles.theme,
   avatarPath: profiles.avatarPath,
 };
 

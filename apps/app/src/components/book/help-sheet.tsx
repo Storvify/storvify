@@ -3,22 +3,26 @@ import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
 import { XIcon } from '../icons';
+import { markGuideSeen } from './guide-seen';
 
 export type HelpItem = { key: string; icon: ReactNode; title: string; text: string };
 
 // Et hjælpeark til en side: en titel og en liste med et lille billede og en
 // forklaring pr. punkt. Et bundark på mobil og en dialog midt på skærmen fra sm.
 // Escape, klik udenfor, krydset og "Forstået" lukker det, og onClose kaldes.
+// Med seenKey huskes det på enheden, at arket er lukket (se guide-seen.ts).
 export function HelpSheet({
   open,
   onClose,
   title,
   items,
+  seenKey,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   items: HelpItem[];
+  seenKey?: string;
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
@@ -37,7 +41,10 @@ export function HelpSheet({
       ref={ref}
       className="modal modal-bottom sm:modal-middle"
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        if (seenKey) markGuideSeen(seenKey);
+        onClose();
+      }}
     >
       <motion.div
         {...drag.sheet}
@@ -68,7 +75,7 @@ export function HelpSheet({
               </span>
               <span>
                 <span className="block text-[17px] font-bold">{item.title}</span>
-                <span className="mt-0.5 block text-[15px] leading-relaxed sv-muted">{item.text}</span>
+                <span className="mt-0.5 block text-[16px] leading-relaxed sv-muted">{item.text}</span>
               </span>
             </li>
           ))}
