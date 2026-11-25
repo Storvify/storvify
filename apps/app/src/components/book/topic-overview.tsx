@@ -286,10 +286,11 @@ export function BookSummaryBar({ topics, selected, min, max }: SummaryProps) {
 
   return (
     <div className="flex flex-col gap-0.5 lg:hidden">
-      <p role="status" className="text-[15px] font-bold">
-        {t('flow.topics.book')} · {t('topics.count', { count: selected.length, min, max })}
+      <p role="status" className="flex flex-wrap gap-x-2 text-[15px] font-bold">
+        {t('flow.topics.book')}
+        <span className="font-normal sv-muted">{t('topics.count', { count: selected.length, min, max })}</span>
       </p>
-      {titles.length > 0 && <p className="truncate text-[15px] sv-muted">{titles.join(' · ')}</p>}
+      {titles.length > 0 && <p className="truncate text-[15px] sv-muted">{titles.join(', ')}</p>}
     </div>
   );
 }
