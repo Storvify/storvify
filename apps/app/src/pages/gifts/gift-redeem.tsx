@@ -95,14 +95,8 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
   ] as const;
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <span className="text-13 font-bold tracking-[0.08em] text-secondary uppercase">
-          {t('giftRedeem.kicker')}
-        </span>
-        <h1 className="sv-display text-34 leading-tight sm:text-5xl">
-          {t('giftRedeem.title', { recipient: gift.recipientName })}
-        </h1>
-      </div>
+      {/* Navnet står på kortet, så titlen er kort. */}
+      <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.title')}</h1>
       <GiftCard
         recipientName={gift.recipientName}
         fromName={gift.fromName}
@@ -110,6 +104,8 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
         state="active"
         size="lg"
       />
+      {/* Knappen står lige under kortet, så den ses uden at scrolle. */}
+      {action}
       <p className="text-19">{t('giftRedeem.lead', { from: gift.fromName })}</p>
       <ol className="flex flex-col gap-4">
         {steps.map(({ icon: Icon, key }, index) => (
@@ -126,7 +122,6 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
           </li>
         ))}
       </ol>
-      {action}
     </>
   );
 }

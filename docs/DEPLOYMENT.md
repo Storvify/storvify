@@ -251,17 +251,21 @@ Lokalt har requests ingen Access-header, så Bull Board svarer 401 i dev.
 ### Testpersoner gennem Access
 
 Mens appen er låst bag Access-appen "Storvify", kommer testpersoner ind via
-Zero Trust-listen "Testpersoner" (type Emails). Appen har politikken
-"Testpersoner" (Allow, Include → Email list) ved siden af "Arzonic only", og de
-logger ind med One-time PIN. Admin har sin egen Access-app med kun "Arzonic
+politikken "Testpersoner" (Allow, Include → Emails) ved siden af "Arzonic
+only", og de logger ind med One-time PIN. Admin har sin egen Access-app med kun "Arzonic
 only", så testpersonerne ikke kommer ind dér.
 
-Api'en sætter modtageren af et testgavekort på listen, når det udstedes eller
-gensendes til en ny mail, og tager mailen af, når det annulleres
+Brug ikke en Zero Trust-liste (Email list): Cloudflare godtog den ikke ved
+login (ingen kode, eller afvist efter koden). Politikken skal have mindst én
+mail; en pladsholder fra os står altid i den.
+
+Api'en sætter modtageren af et testgavekort i politikken, når det udstedes eller
+gensendes til en ny mail, og tager mailen ud, når det annulleres
 (`apps/api/src/customers/tester-access.service.ts`). Fejler Cloudflare, gælder
-gavekortet stadig, og api'en logger fejlen; så sættes mailen på listen i hånden.
-Nøglerne i Infisical: `CF_ACCOUNT_ID`, `CF_TESTERS_LIST_ID` og
-`CF_API_TOKEN` (kun Account → Zero Trust → Edit).
+gavekortet stadig, og api'en logger fejlen; så sættes mailen i politikken i hånden.
+Nøglerne i Infisical: `CF_ACCOUNT_ID`, `CF_TESTERS_POLICY_ID` og
+`CF_API_TOKEN` (kun Account → Zero Trust → Edit). Lokalt læser varlock
+nøglerne, når `pnpm dev` starter: genstart den efter en ny nøgle.
 
 ### Opsætning af web og app (gøres af Marc, kræver login)
 
