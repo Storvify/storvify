@@ -164,6 +164,7 @@ export function TellMoreComposer({
   const busy = recording !== 'idle' || saving;
   const followUpId = about.question?.kind === 'main' ? undefined : about.question?.id;
   const questionIndex = about.question?.kind === 'main' ? about.question.main : undefined;
+  const reserveQuestionId = about.question?.kind === 'main' ? about.question.reserveId : undefined;
 
   // Kun én gang, også når React kører effekten to gange i udvikling.
   // Mens mikrofonen gøres klar, vises knappen "Tryk og fortæl" ikke, så den
@@ -184,7 +185,10 @@ export function TellMoreComposer({
 
   function saveRecording({ blob, durationMs }: Recording) {
     saveAudio.mutate(
-      { input: { topicKey: draftKey.topicKey, durationMs, followUpId, questionIndex }, audio: blob },
+      {
+        input: { topicKey: draftKey.topicKey, durationMs, followUpId, questionIndex, reserveQuestionId },
+        audio: blob,
+      },
       {
         onSuccess: () => {
           recorder.reset();

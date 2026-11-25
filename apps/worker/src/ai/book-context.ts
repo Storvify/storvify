@@ -5,12 +5,14 @@ import {
   interviewMessages,
   interviewSessions,
   profiles,
+  questions,
+  questionTranslations,
   storyFacts,
   topicFollowUps,
   type Db,
 } from '@storvify/db';
 import { bookTopics, getTemplate } from '@storvify/prompts';
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { promptSlot, type SetupAnswers } from '@storvify/shared';
 import type { Answer, LabelledFact } from './steps';
 
@@ -71,10 +73,19 @@ export async function loadAnswers(db: Db, book: LoadedBook, bookId: string): Pro
       content: interviewMessages.content,
       question: topicFollowUps.text,
       questionIndex: interviewMessages.questionIndex,
+      reserve: sql<string | null>`coalesce(${questionTranslations.text}, ${questions.text})`,
     })
     .from(interviewMessages)
     .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
     .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
+    .leftJoin(questions, eq(questions.id, interviewMessages.reserveQuestionId))
+    .leftJoin(
+      questionTranslations,
+      and(
+        eq(questionTranslations.questionId, questions.id),
+        eq(questionTranslations.locale, book.language),
+      ),
+    )
     .where(and(eq(interviewSessions.bookId, bookId), isNotNull(interviewMessages.content)))
     .orderBy(asc(interviewMessages.createdAt));
   const topics = new Map(book.topics.map((t) => [t.key, t]));
@@ -84,8 +95,9 @@ export async function loadAnswers(db: Db, book: LoadedBook, bookId: string): Pro
       id: row.id,
       label: `S${i + 1}`,
       topic: topic?.title ?? null,
-      // Det opfølgende spørgsmål, ellers det hovedspørgsmål, svaret er givet til.
-      question: row.question ?? topic?.questions[row.questionIndex ?? 0] ?? null,
+      // Det opfølgende spørgsmål eller reservespørgsmålet, ellers det
+      // hovedspørgsmål, svaret er givet til.
+      question: row.question ?? row.reserve ?? topic?.questions[row.questionIndex ?? 0] ?? null,
       content: row.content ?? '',
     };
   });

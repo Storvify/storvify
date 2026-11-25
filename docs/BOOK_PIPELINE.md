@@ -181,8 +181,9 @@ og Notion er ikke længere kilden.
   det, der sendes, så brugernes indhold må aldrig sendes dertil. Det kræver en
   betalt plan med databehandleraftale.
 
-Hvordan interviewet vælger fra banken (skabelonens fordeling af typer,
-længdeprofil, valgfri "svære tider"), er ikke bygget endnu.
+Hvordan interviewet vælger fra banken ud over reservespørgsmålene
+(skabelonens fordeling af typer, længdeprofil, valgfri "svære tider"), er
+ikke bygget endnu.
 
 Emnernes hovedspørgsmål og ledetråde kommer ikke fra banken. De står på
 emnet i skabelonen (`questions` og `prompts`, dansk og engelsk). Fra version 2
@@ -237,8 +238,34 @@ de fleste hovedspørgsmål i kataloget:
 - Bytter brugeren spørgsmål ("Et andet spørgsmål"), overskrives valget, og
   svarene tæller for den nye formulering. At nogen byttede væk, tæller ikke
   som et signal endnu.
-Banken bruges til AI-interviewets opfølgende spørgsmål (#14), og indtil emner
-kan kobles direkte, kobles hvert emne til den nærmeste kategori.
+### Reservespørgsmål
+
+Hvert af emnets hovedspørgsmål har 2-3 reservespørgsmål fra banken, så
+fortælleren har noget andet at svare på, hvis hovedspørgsmålet ikke giver
+noget. Det er den eneste del af banken, interviewet bruger; de opfølgende
+spørgsmål skriver Haiku selv.
+
+- Et spørgsmål i banken er reserve, når det har `topic_key` og
+  `topic_question` (emnets nøgle og hovedspørgsmålets nummer, 0 er det
+  første). Koblingen sættes i admin i spørgsmålets panel ("Reserve til"), så
+  reserverne kan rettes, tilføjes og arkiveres uden et deploy. Api'en afviser
+  et emne eller nummer, der ikke findes i kataloget.
+- Første version (migration `0058_reserve_questions_seed`, 25. nov. 2026)
+  koblede de Notion-spørgsmål, der passede, og lagde nye ind med
+  `source = 'reserve-v1'` og en engelsk tekst som maskinudkast. Hvert
+  reservespørgsmål dækker sin egen side af emnet (fx søskende, kæledyr,
+  ferier), så det ikke bare er hovedspørgsmålet med andre ord.
+- Reserverne har ingen livsfaser og ingen ledetråde, så de skal passe til
+  alle aldre. Et spørgsmål med variabler eller uden tekst på bogens sprog
+  vises ikke.
+- `getStory` sender reserverne med under hvert hovedspørgsmål
+  (`mainQuestions[].reserves`), kun mens der fortælles og kun til
+  hovedspørgsmål uden svar.
+- Et svar gemmes med `interview_messages.reserve_question_id` og
+  hovedspørgsmålets nummer i `question_index`, så det tæller som et af emnets
+  tre trin. Når bogen skrives, står svaret med reservespørgsmålet
+  (`loadAnswers`). Svar på reserver tæller ikke, når api'en lærer, hvilken
+  formulering af hovedspørgsmålet der virker (`choosePrompt`).
 
 ### Svarene
 

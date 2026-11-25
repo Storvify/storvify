@@ -17,6 +17,7 @@ import {
   integer,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -24,7 +25,8 @@ import {
 import { createdAt, oneOf, updatedAt } from './columns';
 
 /**
- * Spørgsmålsbanken, som interviewet vælger fra (docs/BOOK_PIPELINE.md). Rettes
+ * Spørgsmålsbanken (docs/BOOK_PIPELINE.md). Interviewet bruger de spørgsmål,
+ * der er koblet til et emne, som reservespørgsmål. Rettes
  * kun i admin via api'en, så RLS er slået til uden policies: hverken anon eller
  * authenticated kan læse tabellen direkte.
  */
@@ -39,12 +41,23 @@ export const questions = pgTable(
     narrator: text().$type<Narrator>().notNull(),
     // Hvor spørgsmålet kom fra, fx 'notion-v1'. Null for spørgsmål oprettet i admin.
     source: text(),
+    // Et reservespørgsmål til et af emnets hovedspørgsmål i kataloget: emnets
+    // nøgle og hovedspørgsmålets nummer (0 er det første). Interviewet viser
+    // det i "Et andet spørgsmål", og et svar på det tæller som svar på
+    // hovedspørgsmålet. Begge null for spørgsmål, der ikke er koblet.
+    topicKey: text(),
+    topicQuestion: smallint(),
     archivedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     check('questions_locale_check', oneOf('locale', LocaleSchema.options)),
+    check(
+      'questions_topic_check',
+      sql`(${t.topicKey} is null) = (${t.topicQuestion} is null) and ${t.topicQuestion} between 0 and 2`,
+    ),
+    index('questions_topic_key_idx').on(t.topicKey),
     check('questions_category_check', oneOf('category', QuestionCategorySchema.options)),
     check('questions_type_check', oneOf('type', QuestionTypeSchema.options)),
     check('questions_narrator_check', oneOf('narrator', NarratorSchema.options)),
