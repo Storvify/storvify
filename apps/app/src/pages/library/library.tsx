@@ -335,7 +335,7 @@ export function Library() {
       {current && (
         <section
           aria-labelledby="fortsaet"
-          className={`sv-panel grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 lg:items-center lg:gap-10 lg:py-7 ${
+          className={`sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 lg:items-center lg:gap-10 lg:py-7 ${
             locked ? 'lg:grid-cols-[minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)_auto]'
           }`}
         >
