@@ -240,7 +240,7 @@ function LibrarySkeleton({ view }: { view: View }) {
     <div aria-busy className="flex flex-1 flex-col gap-7 md:gap-10">
       <span className="sr-only" role="status">{t('library.loading')}</span>
       <section aria-hidden className="flex items-center gap-4">
-        <div className="skeleton hidden size-14 shrink-0 rounded-full md:block" />
+        <div className="skeleton hidden size-16 shrink-0 rounded-full md:block" />
         <div className="flex flex-col gap-2.5">
           <div className="skeleton h-8 w-56 md:h-10 md:w-80" />
           <div className="skeleton h-4 w-48 md:w-64" />
@@ -319,7 +319,7 @@ export function Library() {
   return (
     <div className="flex flex-1 flex-col gap-7 text-17 leading-relaxed md:gap-10 md:text-lg">
       <section className="flex items-center gap-4">
-        {name && <Avatar name={name} url={avatarUrl} className="hidden size-14 text-xl md:flex" />}
+        {name && <Avatar name={name} url={avatarUrl} className="hidden size-16 text-2xl md:flex relative after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:ring-[2.5px] after:ring-inset after:ring-base-300" />}
         <div className="flex flex-col">
           <h1 className="sv-display text-28 leading-tight md:text-4xl">
             {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}
