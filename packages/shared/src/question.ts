@@ -74,6 +74,22 @@ const QuestionTextSchema = z
   );
 
 /**
+ * Ledetrådene til et reservespørgsmål ("Hvis du går i stå" i interviewet): højst
+ * tre korte, uden variabler, så de kan stå, som de er.
+ */
+export const QUESTION_PROMPTS_MAX = 3;
+export const QuestionPromptsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(3)
+      .max(150)
+      .refine((text) => questionVariables(text).length === 0, { message: 'prompt_variable' }),
+  )
+  .max(QUESTION_PROMPTS_MAX);
+
+/**
  * En oversættelse af et spørgsmål. Den danske tekst på spørgsmålet er kilden;
  * DeepL laver et udkast (`machine`), og et menneske kan læse det igennem
  * (`reviewed`). `stale` betyder, at kilden er rettet efter oversættelsen.
@@ -84,7 +100,11 @@ export type TranslationStatus = z.infer<typeof TranslationStatusSchema>;
 export const TranslationSchema = z.object({
   locale: LocaleSchema,
   text: z.string(),
+  // Ledetrådene på sproget. Kun spørgsmål har dem. Default, så en ny admin
+  // tåler en ældre api.
+  prompts: z.array(z.string()).default([]),
   status: TranslationStatusSchema,
+  // Kilden (teksten eller ledetrådene) er rettet efter oversættelsen.
   stale: z.boolean(),
 });
 export type Translation = z.infer<typeof TranslationSchema>;
@@ -112,6 +132,9 @@ export const QuestionSchema = z.object({
   // Null, når det ikke er koblet.
   topicKey: z.string().nullable(),
   topicQuestion: z.number().int().nullable(),
+  // Ledetråde til "Hvis du går i stå", når spørgsmålet er reserve. Default, så
+  // en ny admin tåler en ældre api.
+  prompts: z.array(z.string()).default([]),
   // Arkiverede spørgsmål stilles ikke, men bevares, fordi interviews peger på dem.
   archivedAt: z.iso.datetime().nullable(),
   translations: z.array(TranslationSchema),
@@ -130,6 +153,7 @@ export const CreateQuestionSchema = z.object({
   // Reserve til et hovedspørgsmål i kataloget. Begge eller ingen; null fjerner koblingen.
   topicKey: z.string().min(1).max(50).nullable().optional(),
   topicQuestion: z.number().int().min(0).max(TOPIC_QUESTIONS - 1).nullable().optional(),
+  prompts: QuestionPromptsSchema.optional(),
 });
 export type CreateQuestion = z.infer<typeof CreateQuestionSchema>;
 
@@ -139,7 +163,11 @@ export const UpdateQuestionSchema = CreateQuestionSchema.partial().extend({
 export type UpdateQuestion = z.infer<typeof UpdateQuestionSchema>;
 
 /** En rettet oversættelse; den gemmes som gennemlæst. */
-export const UpdateTranslationSchema = z.object({ text: QuestionTextSchema });
+export const UpdateTranslationSchema = z.object({
+  text: QuestionTextSchema,
+  // Udeladt: ledetrådene bliver, som de er.
+  prompts: QuestionPromptsSchema.optional(),
+});
 export type UpdateTranslation = z.infer<typeof UpdateTranslationSchema>;
 
 /** DeepL-forbruget, så admin kan se, hvor meget der er tilbage. */

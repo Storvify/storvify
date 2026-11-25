@@ -658,6 +658,7 @@ export class BooksService {
             topicKey: topicFollowUps.topicKey,
             kind: topicFollowUps.kind,
             text: topicFollowUps.text,
+            prompts: topicFollowUps.prompts,
           })
           .from(topicFollowUps)
           .where(and(eq(topicFollowUps.bookId, id), eq(topicFollowUps.status, 'open')))
@@ -708,7 +709,7 @@ export class BooksService {
             ? []
             : reserves
                 .filter((r) => r.topicKey === topic.key && r.topicQuestion === q)
-                .map(({ id, text }) => ({ id, text })),
+                .map(({ id, text, prompts }) => ({ id, text, prompts })),
           text: option.text[lang],
           prompts: option.prompts?.map((p) => p[lang]) ?? texts,
           options:
@@ -738,7 +739,7 @@ export class BooksService {
         questions: open ? first.options : [],
         followUps: followUps
           .filter((question) => question.topicKey === topic.key)
-          .map(({ id, kind, text }) => ({ id, kind, text })),
+          .map(({ id, kind, text, prompts }) => ({ id, kind, text, prompts })),
         mainQuestions,
       });
     }
@@ -911,7 +912,9 @@ export class BooksService {
         topicQuestion: questions.topicQuestion,
         locale: questions.locale,
         text: questions.text,
+        prompts: questions.prompts,
         translation: questionTranslations.text,
+        translationPrompts: questionTranslations.prompts,
       })
       .from(questions)
       .leftJoin(
@@ -921,9 +924,12 @@ export class BooksService {
       .where(and(inArray(questions.topicKey, topicKeys), isNull(questions.archivedAt)))
       .orderBy(asc(questions.createdAt), asc(questions.text));
     return rows.flatMap((row) => {
-      const text = row.locale === locale ? row.text : row.translation;
+      const source = row.locale === locale;
+      const text = source ? row.text : row.translation;
+      // Ledetrådene på sproget. Mangler de, viser appen faste.
+      const prompts = (source ? row.prompts : row.translationPrompts) ?? [];
       return text && questionVariables(text).length === 0
-        ? [{ id: row.id, topicKey: row.topicKey, topicQuestion: row.topicQuestion, text }]
+        ? [{ id: row.id, topicKey: row.topicKey, topicQuestion: row.topicQuestion, text, prompts }]
         : [];
     });
   }

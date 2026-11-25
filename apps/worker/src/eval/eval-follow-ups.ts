@@ -70,7 +70,9 @@ async function main() {
         .map((q) => {
           const line = `**${q.kind}:** ${q.text}`;
           const jev = `(fortalt ${q.told.toFixed(2)}, går ud fra ${q.assumes.toFixed(2)}, svær at huske ${q.hard.toFixed(2)})`;
-          return passesFollowUpCheck(q) ? `- ${line} ${jev}` : `- ~~${line}~~ ${jev}`;
+          // Ledetrådene står under spørgsmålet, som i interviewet.
+          const prompts = q.prompts.map((p) => `\n  - ${p}`).join('');
+          return (passesFollowUpCheck(q) ? `- ${line} ${jev}` : `- ~~${line}~~ ${jev}`) + prompts;
         })
         .join('\n') + '\n';
   }

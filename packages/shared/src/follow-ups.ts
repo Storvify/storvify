@@ -128,6 +128,10 @@ export const TopicFollowUpSchema = z.object({
   id: z.uuid(),
   kind: FollowUpKindSchema,
   text: z.string(),
+  // Ledetråde til "Hvis du går i stå", skrevet sammen med spørgsmålet. Tom for
+  // spørgsmål fra før v4; så viser appen faste. Default, så en ny app tåler en
+  // ældre api.
+  prompts: z.array(z.string()).default([]),
 });
 export type TopicFollowUp = z.infer<typeof TopicFollowUpSchema>;
 

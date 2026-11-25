@@ -6,6 +6,7 @@ import {
 } from '@storvify/api-client';
 import {
   NarratorSchema,
+  QUESTION_PROMPTS_MAX,
   QUESTION_VARIABLES,
   LATER_QUESTION_CATEGORIES,
   QuestionCategorySchema,
@@ -32,6 +33,18 @@ export type EditorTarget =
   | { mode: 'edit'; question: Question };
 
 const field = 'textarea w-full text-base';
+
+// Ledetrådene skrives én pr. linje. Tomme linjer tæller ikke.
+const toLines = (prompts: readonly string[]) => prompts.join('\n');
+const fromLines = (value: string) =>
+  value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+// Højst tre, hver 3-150 tegn og uden variabler (QuestionPromptsSchema i shared).
+const promptsValid = (prompts: readonly string[]) =>
+  prompts.length <= QUESTION_PROMPTS_MAX &&
+  prompts.every((p) => p.length >= 3 && p.length <= 150 && !/\{[^{}]+\}/.test(p));
 
 // Hints, der stopper gem eller peger på en dublet, vises som advarsler.
 function blocking(kind: string) {
@@ -67,6 +80,8 @@ export function QuestionEditor({
   const [reserveFor, setReserveFor] = useState(
     editing?.topicKey && editing.topicQuestion !== null ? `${editing.topicKey}:${editing.topicQuestion}` : '',
   );
+  const [promptLines, setPromptLines] = useState(toLines(editing?.prompts ?? []));
+  const prompts = fromLines(promptLines);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const create = useCreateQuestion();
   const update = useUpdateQuestion();
@@ -83,7 +98,10 @@ export function QuestionEditor({
   }, [onClose]);
 
   const hints = questionHints(text, bank, editing?.id);
-  const blocked = text.trim().length < 3 || hints.some((hint) => hint.kind === 'unknownVariable');
+  const blocked =
+    text.trim().length < 3 ||
+    hints.some((hint) => hint.kind === 'unknownVariable') ||
+    !promptsValid(prompts);
 
   // Variablen sættes ind, hvor markøren står.
   function insert(name: string) {
@@ -107,6 +125,7 @@ export function QuestionEditor({
       narrator,
       topicKey: topicKey ?? null,
       topicQuestion: topicQuestion === undefined ? null : Number(topicQuestion),
+      prompts,
     };
     const options = { onSuccess: onClose };
     if (editing) update.mutate({ id: editing.id, input }, options);
@@ -258,6 +277,27 @@ export function QuestionEditor({
             <p className="sv-muted mt-2 text-sm">{t('editor.reserveHelp')}</p>
           </div>
 
+          {reserveFor && (
+            <div>
+              <label htmlFor="question-prompts" className="text-[15px] font-medium">
+                {t('editor.prompts')}
+              </label>
+              <textarea
+                id="question-prompts"
+                value={promptLines}
+                onChange={(event) => setPromptLines(event.target.value)}
+                rows={QUESTION_PROMPTS_MAX}
+                className={`${field} mt-2 leading-relaxed`}
+              />
+              <p
+                className={`mt-2 text-sm ${promptsValid(prompts) ? 'sv-muted' : 'text-secondary'}`}
+                role={promptsValid(prompts) ? undefined : 'alert'}
+              >
+                {t('editor.promptsHelp', { max: QUESTION_PROMPTS_MAX })}
+              </p>
+            </div>
+          )}
+
           <fieldset>
             <legend className="text-[15px] font-medium">{t('editor.type')}</legend>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -310,7 +350,7 @@ export function QuestionEditor({
                   // Nøglen skifter med teksten, så en ny oversættelse fra serveren
                   // erstatter feltet.
                   <TranslationField
-                    key={`${locale}:${editing.translations.find((tr) => tr.locale === locale)?.text}`}
+                    key={`${locale}:${JSON.stringify(editing.translations.find((tr) => tr.locale === locale) ?? null)}`}
                     question={editing}
                     locale={locale}
                   />
@@ -350,11 +390,14 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
   const { t } = useI18n();
   const current = question.translations.find((translation) => translation.locale === locale);
   const [text, setText] = useState(current?.text ?? '');
+  const [promptLines, setPromptLines] = useState(toLines(current?.prompts ?? []));
+  const prompts = fromLines(promptLines);
   const save = useUpdateTranslation();
   const retranslate = useRetranslateQuestion();
   const state = translationState(question, locale);
   const pending = save.isPending || retranslate.isPending;
-  const changed = text.trim() !== (current?.text ?? '');
+  const changed =
+    text.trim() !== (current?.text ?? '') || toLines(prompts) !== toLines(current?.prompts ?? []);
   const id = `translation-${locale}`;
 
   return (
@@ -381,6 +424,22 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
         onChange={(event) => setText(event.target.value)}
         className={`${field} mt-2 leading-relaxed`}
       />
+      {/* Ledetrådene på sproget, én pr. linje. Kun når kilden har nogen. */}
+      {question.prompts.length > 0 && (
+        <>
+          <label htmlFor={`${id}-prompts`} className="sv-muted mt-3 block text-sm">
+            {t('editor.prompts')}
+          </label>
+          <textarea
+            id={`${id}-prompts`}
+            lang={locale}
+            value={promptLines}
+            rows={question.prompts.length}
+            onChange={(event) => setPromptLines(event.target.value)}
+            className={`${field} mt-1.5 leading-relaxed`}
+          />
+        </>
+      )}
       {(save.isError || retranslate.isError) && (
         <p role="alert" className={`${alertClass} mt-2`}>
           {t('translation.error')}
@@ -397,10 +456,17 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
         </button>
         <button
           type="button"
-          onClick={() => save.mutate({ id: question.id, locale, input: { text: text.trim() } })}
+          onClick={() =>
+            save.mutate({
+              id: question.id,
+              locale,
+              input: { text: text.trim(), ...(question.prompts.length > 0 ? { prompts } : {}) },
+            })
+          }
           disabled={
             pending ||
             text.trim().length < 3 ||
+            !promptsValid(prompts) ||
             !sameVariables(question.text, text) ||
             (!changed && state === 'reviewed')
           }

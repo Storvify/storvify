@@ -415,10 +415,15 @@ export async function findGaps(
 
 // Uden grænse på antallet: structured output tager ikke imod den. Koden
 // tager de første af hver slags (FOLLOW_UPS_PER_KIND).
+// Fra v4 har hvert spørgsmål sine ledetråde (prompts) til "Hvis du går i stå".
+const FollowUpQuestionSchema = z.object({ question: z.string(), prompts: z.array(z.string()) });
 const FollowUpQuestionsSchema = z.object({
-  deeper: z.array(z.string()),
-  newAngles: z.array(z.string()),
+  deeper: z.array(FollowUpQuestionSchema),
+  newAngles: z.array(FollowUpQuestionSchema),
 });
+
+// Højst så mange ledetråde pr. spørgsmål, som under hovedspørgsmålene.
+const FOLLOW_UP_PROMPTS = 3;
 
 // Højst så mange af hver slags pr. emne: nok til at bladre til "Andre
 // spørgsmål" et par gange, uden at det bliver en lang liste.
@@ -427,7 +432,17 @@ const FOLLOW_UPS_PER_KIND = 3;
 export interface FollowUpDraft {
   kind: FollowUpKind;
   text: string;
+  prompts: string[];
 }
+
+const draft = (kind: FollowUpKind, q: z.infer<typeof FollowUpQuestionSchema>): FollowUpDraft => ({
+  kind,
+  text: q.question.trim(),
+  prompts: q.prompts
+    .map((p) => p.trim())
+    .filter((p) => p !== '')
+    .slice(0, FOLLOW_UP_PROMPTS),
+});
 
 /**
  * Opfølgende spørgsmål til ét emne i en guidet bog (docs/BOOK_PIPELINE.md,
@@ -487,10 +502,8 @@ export async function followUpQuestions(
   const drafts: FollowUpDraft[] = [
     ...(deepen ? output.deeper : [])
       .slice(0, FOLLOW_UPS_PER_KIND)
-      .map((text) => ({ kind: 'deeper' as const, text: text.trim() })),
-    ...output.newAngles
-      .slice(0, FOLLOW_UPS_PER_KIND)
-      .map((text) => ({ kind: 'new_angle' as const, text: text.trim() })),
+      .map((q) => draft('deeper', q)),
+    ...output.newAngles.slice(0, FOLLOW_UPS_PER_KIND).map((q) => draft('new_angle', q)),
   ].filter((question) => question.text !== '');
   // Jev vurderer, om de spørger om noget, der allerede er fortalt, går ud fra
   // noget, der ikke er, eller er svære at huske. Hele bogen er kilden.
