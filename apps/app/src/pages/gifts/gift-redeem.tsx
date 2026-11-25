@@ -1,7 +1,8 @@
 import { ApiError, useGiftPreview, usePublicGift, useRedeemGift } from '@storvify/api-client';
-import { GiftCodeSchema } from '@storvify/shared';
+import { GiftCodeSchema, onPageHost } from '@storvify/shared';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { ENV } from 'varlock/env';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
@@ -37,9 +38,21 @@ export function GiftRedeem() {
   return <SignedIn code={parsed.data} email={session.user.email} />;
 }
 
-/** Siderne for modtageren, der kan åbnes uden login: logo og evt. "Log ind". */
-export function Page({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
-  const { t } = useI18n();
+/**
+ * Siderne for modtageren, der kan åbnes uden login: logo og evt. "Log ind".
+ * Med `about` står "Hvad er Storvify?" i stedet, for gavesiden har allerede
+ * "Log ind" under knappen, og modtageren har ikke selv valgt Storvify.
+ */
+export function Page({
+  signedIn,
+  about,
+  children,
+}: {
+  signedIn: boolean;
+  about?: boolean;
+  children: ReactNode;
+}) {
+  const { locale, t } = useI18n();
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Stregen går helt ud, men logoet står på linje med indholdet. */}
@@ -48,7 +61,18 @@ export function Page({ signedIn, children }: { signedIn: boolean; children: Reac
           <Link to="/" aria-label={t('giftRedeem.home')}>
             <Logo className="h-6 md:h-7" />
           </Link>
-          {!signedIn && (
+          {!signedIn && about && (
+            // Ny fane, så gaven stadig er åben, når man har læst.
+            <a
+              href={onPageHost(locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA)}
+              target="_blank"
+              rel="noopener"
+              className="btn btn-ghost h-11 px-3 text-base font-bold"
+            >
+              {t('giftRedeem.about')}
+            </a>
+          )}
+          {!signedIn && !about && (
             <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">
               {t('giftRedeem.signIn')}
             </Link>
@@ -159,7 +183,7 @@ function SignedOut({ code }: { code: string }) {
   }
 
   return (
-    <Page signedIn={false}>
+    <Page signedIn={false} about>
       <Landing
         code={code}
         gift={gift}
