@@ -373,6 +373,32 @@ html {
   }
 }
 
+/* Siden i overblikket, mens kapitel 1 skrives: hver linje skrives frem fra
+   venstre, og markøren blinker for enden af den sidste. Bredden animeres, så
+   markøren følger med. */
+@keyframes sv-type {
+  from {
+    width: 0;
+  }
+}
+.sv-type {
+  animation: sv-type 600ms ease-out;
+}
+@keyframes sv-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+.sv-cursor {
+  animation: sv-cursor 1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-type,
+  .sv-cursor {
+    animation: none;
+  }
+}
+
 /* Det aktuelle trin på ventesiden pulserer blidt. */
 @keyframes sv-now-pulse {
   from {

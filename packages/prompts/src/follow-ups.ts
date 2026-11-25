@@ -235,3 +235,39 @@ function replaceOnce(text: string, from: string, to: string): string {
   if (!text.includes(from)) throw new Error(`follow-up-questions: rule not found: ${from}`);
   return text.replace(from, to);
 }
+
+// v4: hvert spørgsmål får to-tre ledetråde til "Hvis du går i stå" i
+// interviewet, så hjælpen passer til netop det spørgsmål. Svaret er nu et
+// objekt pr. spørgsmål ({ question, prompts }); reglerne for selve
+// spørgsmålene er de samme som i v3.
+const PROMPTS_DA_V4 =
+  '\n\nLedetråde (prompts):\n' +
+  '- Skriv to eller tre ledetråde til hvert spørgsmål. De står under spørgsmålet, så ' +
+  'fortælleren har noget at tage fat i, hvis det går i stå.\n' +
+  '- Hver ledetråd er ét kort spørgsmål på højst 8 ord, der peger på en lille, konkret ' +
+  'side af det, spørgsmålet handler om (fx hvem, hvor, en vane eller en ting).\n' +
+  '- De følger de samme regler som spørgsmålene: ingen følelser, intet tungt, intet ' +
+  'opfundet og ikke noget, der allerede er fortalt.\n' +
+  '- De må ikke gentage spørgsmålet med andre ord eller hinanden.';
+
+export const followUpQuestionsDaV4: PromptDefinition<Vars> = {
+  ...followUpQuestionsDaV3,
+  version: 4,
+  system: followUpQuestionsDaV3.system + PROMPTS_DA_V4,
+};
+
+const PROMPTS_EN_V4 =
+  '\n\nPrompts (prompts):\n' +
+  '- Write two or three prompts for each question. They are shown under the question, so ' +
+  'the narrator has something to hold on to if they get stuck.\n' +
+  '- Each prompt is one short question of at most 8 words that points to a small, ' +
+  'concrete side of what the question is about (e.g. who, where, a habit or a thing).\n' +
+  '- They follow the same rules as the questions: no feelings, nothing heavy, nothing ' +
+  'invented and nothing already told.\n' +
+  '- They must not repeat the question in other words or each other.';
+
+export const followUpQuestionsEnV4: PromptDefinition<Vars> = {
+  ...followUpQuestionsEnV3,
+  version: 4,
+  system: followUpQuestionsEnV3.system + PROMPTS_EN_V4,
+};

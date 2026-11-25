@@ -4,9 +4,11 @@ import {
   followUpQuestionsDaV1,
   followUpQuestionsDaV2,
   followUpQuestionsDaV3,
+  followUpQuestionsDaV4,
   followUpQuestionsEnV1,
   followUpQuestionsEnV2,
   followUpQuestionsEnV3,
+  followUpQuestionsEnV4,
 } from './follow-ups';
 import {
   bookReadDaV1,
@@ -88,6 +90,8 @@ const prompts: PromptDefinition<any>[] = [
   followUpQuestionsEnV2,
   followUpQuestionsDaV3,
   followUpQuestionsEnV3,
+  followUpQuestionsDaV4,
+  followUpQuestionsEnV4,
 ];
 const templates: BookTemplate[] = [
   oneChapterV1,

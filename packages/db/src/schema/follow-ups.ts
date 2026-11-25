@@ -8,6 +8,7 @@ import {
   type FollowUpReportVerdict,
   type FollowUpStatus,
 } from '@storvify/shared';
+import { sql } from 'drizzle-orm';
 import { check, index, pgTable, real, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { profiles } from './profiles';
@@ -33,6 +34,9 @@ export const topicFollowUps = pgTable(
     kind: text().$type<FollowUpKind>().notNull(),
     // Spørgsmålet på bogens sprog.
     text: text().notNull(),
+    // Ledetråde til "Hvis du går i stå" på bogens sprog, skrevet sammen med
+    // spørgsmålet (follow-up-questions v4). Tom for ældre spørgsmål.
+    prompts: text().array().notNull().default(sql`'{}'`),
     status: text().$type<FollowUpStatus>().notNull().default('open'),
     // Prompten, spørgsmålet blev lavet med (docs/DOMAIN.md: prompts versioneres).
     promptVersion: text(),

@@ -181,7 +181,7 @@ og Notion er ikke længere kilden.
   det, der sendes, så brugernes indhold må aldrig sendes dertil. Det kræver en
   betalt plan med databehandleraftale.
 
-Hvordan interviewet vælger fra banken ud over reservespørgsmålene
+Hvordan interviewet vælger fra banken ud over de sekundære spørgsmål
 (skabelonens fordeling af typer, længdeprofil, valgfri "svære tider"), er
 ikke bygget endnu.
 
@@ -238,34 +238,52 @@ de fleste hovedspørgsmål i kataloget:
 - Bytter brugeren spørgsmål ("Et andet spørgsmål"), overskrives valget, og
   svarene tæller for den nye formulering. At nogen byttede væk, tæller ikke
   som et signal endnu.
-### Reservespørgsmål
+### Primære og sekundære spørgsmål
 
-Hvert af emnets hovedspørgsmål har 2-3 reservespørgsmål fra banken, så
-fortælleren har noget andet at svare på, hvis hovedspørgsmålet ikke giver
-noget. Det er den eneste del af banken, interviewet bruger; de opfølgende
-spørgsmål skriver Haiku selv.
+Hvert af emnets tre hovedspørgsmål har ét **primært spørgsmål** og tre
+**sekundære spørgsmål**. Det primære er det bedste spørgsmål til den side af
+emnet og stilles hver gang: den formulering af hovedspørgsmålet, api'en har
+valgt (se ovenfor). Kan fortælleren ikke svare på det, kan de vælge et af de
+sekundære i stedet med "Et andet spørgsmål". Et sekundært spørgsmål er et
+andet spørgsmål om samme side af emnet, ikke det primære med andre ord. Det
+er den eneste del af banken, interviewet bruger; de opfølgende spørgsmål
+skriver Haiku selv.
 
-- Et spørgsmål i banken er reserve, når det har `topic_key` og
+I koden og databasen hedder de sekundære spørgsmål stadig reserver
+(`reserve`, `reserves`, `reserve_question_id`), og i admin hedder koblingen
+"Reserve til".
+
+- Et spørgsmål i banken er sekundært, når det har `topic_key` og
   `topic_question` (emnets nøgle og hovedspørgsmålets nummer, 0 er det
   første). Koblingen sættes i admin i spørgsmålets panel ("Reserve til"), så
-  reserverne kan rettes, tilføjes og arkiveres uden et deploy. Api'en afviser
-  et emne eller nummer, der ikke findes i kataloget.
+  de sekundære spørgsmål kan rettes, tilføjes og arkiveres uden et deploy.
+  Api'en afviser et emne eller nummer, der ikke findes i kataloget.
 - Første version (migration `0058_reserve_questions_seed`, 25. nov. 2026)
   koblede de Notion-spørgsmål, der passede, og lagde nye ind med
   `source = 'reserve-v1'` og en engelsk tekst som maskinudkast. Hvert
-  reservespørgsmål dækker sin egen side af emnet (fx søskende, kæledyr,
-  ferier), så det ikke bare er hovedspørgsmålet med andre ord.
-- Reserverne har ingen livsfaser og ingen ledetråde, så de skal passe til
-  alle aldre. Et spørgsmål med variabler eller uden tekst på bogens sprog
-  vises ikke.
-- `getStory` sender reserverne med under hvert hovedspørgsmål
+  sekundært spørgsmål dækker sin egen side af emnet (fx søskende, kæledyr,
+  ferier), så det ikke bare er det primære med andre ord. Den gav kun 10 af
+  de 42 hovedspørgsmål tre sekundære spørgsmål og resten to. Migration
+  `0059_reserve_questions_third` giver de 32 andre det tredje (to koblede
+  Notion-spørgsmål og 30 nye med `source = 'reserve-v2'`).
+- Hvert sekundært spørgsmål har sine egne ledetråde til "Hvis du går i stå"
+  (`questions.prompts`, højst tre, uden variabler). De rettes i admin i samme
+  panel, én pr. linje, og oversættes sammen med spørgsmålet i samme DeepL-kald
+  (`question_translations.prompts`; `source_prompts` er kildens ledetråde ved
+  oversættelsen, så en rettelse gør oversættelsen forældet som en rettet
+  tekst). Migration `0061_question_prompts_seed` (25. nov. 2026) gav alle 126
+  tre ledetråde på dansk og engelsk, skrevet til netop det spørgsmål.
+- De sekundære spørgsmål har ingen livsfaser, så de skal
+  passe til alle aldre. Et spørgsmål med variabler eller uden tekst på bogens
+  sprog vises ikke.
+- `getStory` sender dem med under hvert hovedspørgsmål
   (`mainQuestions[].reserves`), kun mens der fortælles og kun til
   hovedspørgsmål uden svar.
 - Et svar gemmes med `interview_messages.reserve_question_id` og
   hovedspørgsmålets nummer i `question_index`, så det tæller som et af emnets
-  tre trin. Når bogen skrives, står svaret med reservespørgsmålet
-  (`loadAnswers`). Svar på reserver tæller ikke, når api'en lærer, hvilken
-  formulering af hovedspørgsmålet der virker (`choosePrompt`).
+  tre trin. Når bogen skrives, står svaret med det sekundære spørgsmål
+  (`loadAnswers`). Svar på sekundære spørgsmål tæller ikke, når api'en lærer,
+  hvilken formulering af det primære der virker (`choosePrompt`).
 
 ### Svarene
 
@@ -310,13 +328,18 @@ træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
 (`replaced`), og interviewet viser emnets eget spørgsmål igen. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
-- Haiku (`follow-up-questions` v3, mellem indsats) får emnets svar for sig,
+- Haiku (`follow-up-questions` v4, mellem indsats) får emnets svar for sig,
   resten af bogens svar, emnets titel, de andre emners titler og de
   spørgsmål, der er stillet til emnet før, emnets tre hovedspørgsmål
   medregnet, så de ikke gentages. Den skriver op til tre uddybende
   spørgsmål (`deeper`) og op til tre i hver sin nye retning (`new_angle`), så
   der er nogle at bladre i ("Andre spørgsmål" på emnesiden). v1 skrev to og
   ét. Opus bruges ikke.
+- Fra v4 (25. nov. 2026) skriver den to-tre ledetråde til hvert spørgsmål
+  (`topic_follow_ups.prompts`), som interviewet viser under "Hvis du går i
+  stå". Ledetrådene følger spørgsmålenes regler, men Jev tjekker dem ikke.
+  Spørgsmål fra før v4 har ingen; så viser appen faste ledetråde for slagsen
+  (`interview.stuck.*` i oversættelsesfilerne).
 - Spørgsmålene holder sig til stigens trin 1-3 (konkret, hvem, sanser). De
   spørger ikke til følelser eller betydning, og ikke ind til sygdom, død,
   skilsmisse, konflikter, tro, seksualitet, politik eller økonomi, heller

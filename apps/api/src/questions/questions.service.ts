@@ -32,13 +32,24 @@ type TranslationRow = {
   text: string;
   status: Translation['status'];
   sourceText: string;
+  // Kun spørgsmål har ledetråde.
+  prompts?: string[];
+  sourcePrompts?: string[];
 };
 
-const toTranslation = (row: TranslationRow, source: string): Translation => ({
+const samePrompts = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((prompt, i) => prompt === b[i]);
+
+const toTranslation = (
+  row: TranslationRow,
+  source: string,
+  sourcePrompts: readonly string[] = [],
+): Translation => ({
   locale: row.locale,
   text: row.text,
+  prompts: row.prompts ?? [],
   status: row.status,
-  stale: row.sourceText !== source,
+  stale: row.sourceText !== source || !samePrompts(row.sourcePrompts ?? [], sourcePrompts),
 });
 
 function toQuestion(row: QuestionRow, translations: TranslationRow[]): Question {
@@ -51,8 +62,9 @@ function toQuestion(row: QuestionRow, translations: TranslationRow[]): Question 
     narrator: row.narrator,
     topicKey: row.topicKey,
     topicQuestion: row.topicQuestion,
+    prompts: row.prompts,
     archivedAt: row.archivedAt?.toISOString() ?? null,
-    translations: translations.map((t) => toTranslation(t, row.text)),
+    translations: translations.map((t) => toTranslation(t, row.text, row.prompts)),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -78,8 +90,26 @@ const upsertQuestionTranslation = (db: Db, values: typeof questionTranslations.$
     .values(values)
     .onConflictDoUpdate({
       target: [questionTranslations.questionId, questionTranslations.locale],
-      set: { text: values.text, status: values.status, sourceText: values.sourceText },
+      set: {
+        text: values.text,
+        prompts: values.prompts,
+        status: values.status,
+        sourceText: values.sourceText,
+        sourcePrompts: values.sourcePrompts,
+      },
     });
+
+// Spørgsmålet og dets ledetråde oversættes i ét kald. Mangler en af dem, er
+// oversættelsen ikke brugbar.
+async function translateWithPrompts(
+  translation: TranslationService,
+  row: { text: string; prompts: string[]; locale: Locale },
+  to: Locale,
+): Promise<{ text: string; prompts: string[] } | null> {
+  const [text, ...prompts] = await translation.translate([row.text, ...row.prompts], row.locale, to);
+  if (!text || prompts.length !== row.prompts.length || prompts.some((p) => !p)) return null;
+  return { text, prompts: prompts as string[] };
+}
 
 @Injectable()
 export class QuestionsService {
@@ -145,14 +175,15 @@ export class QuestionsService {
       if (keepReviewed && existing.some((t) => t.locale === locale && t.status === 'reviewed')) {
         continue;
       }
-      const [text] = await this.translation.translate([row.text], row.locale, locale);
-      if (text) {
+      const done = await translateWithPrompts(this.translation, row, locale);
+      if (done) {
         await upsertQuestionTranslation(this.db, {
           questionId: row.id,
           locale,
-          text,
+          ...done,
           status: 'machine',
           sourceText: row.text,
+          sourcePrompts: row.prompts,
         });
       }
     }
@@ -180,26 +211,29 @@ export class QuestionsService {
     if (archived !== undefined) await this.log(staffId, archived ? 'question_archived' : 'question_restored', id);
     // Gennemlæste oversættelser bliver stående som forældede, så et menneske
     // kan tage stilling; maskinoversættelser laves bare om.
-    if (row!.text !== before.text) await this.translateQuestion(row!, true);
+    if (row!.text !== before.text || !samePrompts(row!.prompts, before.prompts)) {
+      await this.translateQuestion(row!, true);
+    }
     return this.get(id);
   }
 
   async retranslate(id: string, locale: Locale): Promise<Question> {
     const question = await this.get(id);
     if (locale === question.locale) throw new BadRequestException();
-    const [text] = await this.translation.translate([question.text], question.locale, locale);
-    if (!text) throw new BadRequestException({ message: 'translation_failed' });
+    const done = await translateWithPrompts(this.translation, question, locale);
+    if (!done) throw new BadRequestException({ message: 'translation_failed' });
     await upsertQuestionTranslation(this.db, {
       questionId: id,
       locale,
-      text,
+      ...done,
       status: 'machine',
       sourceText: question.text,
+      sourcePrompts: question.prompts,
     });
     return this.get(id);
   }
 
-  async updateTranslation(id: string, staffId: string, locale: Locale, { text }: UpdateTranslation) {
+  async updateTranslation(id: string, staffId: string, locale: Locale, { text, prompts }: UpdateTranslation) {
     const question = await this.get(id);
     if (locale === question.locale || !sameVariables(question.text, text)) {
       throw new BadRequestException({ message: 'variables_mismatch' });
@@ -208,8 +242,10 @@ export class QuestionsService {
       questionId: id,
       locale,
       text,
+      prompts: prompts ?? question.translations.find((t) => t.locale === locale)?.prompts ?? [],
       status: 'reviewed',
       sourceText: question.text,
+      sourcePrompts: question.prompts,
     });
     await this.log(staffId, 'translation_edited', id);
     return this.get(id);
@@ -233,9 +269,13 @@ export class QuestionsService {
     const followUpTexts = await this.db.select().from(followUpTranslations);
 
     const needs = (
-      existing: { locale: Locale; status: string; sourceText: string } | undefined,
+      existing: TranslationRow | undefined,
       source: string,
-    ) => !existing || (existing.status === 'machine' && existing.sourceText !== source);
+      prompts: readonly string[] = [],
+    ) =>
+      !existing ||
+      (existing.status === 'machine' &&
+        (existing.sourceText !== source || !samePrompts(existing.sourcePrompts ?? [], prompts)));
 
     const locales = new Set(
       [...questionRows, ...followUpRows].flatMap((r) => translationLocales(r.locale)),
@@ -247,6 +287,7 @@ export class QuestionsService {
           needs(
             questionTexts.find((t) => t.questionId === row.id && t.locale === locale),
             row.text,
+            row.prompts,
           ),
       );
       const todoFollowUps = followUpRows.filter(
@@ -261,14 +302,18 @@ export class QuestionsService {
       for (const from of new Set([...todoQuestions, ...todoFollowUps].map((r) => r.locale))) {
         const qs = todoQuestions.filter((r) => r.locale === from);
         const fs = todoFollowUps.filter((r) => r.locale === from);
+        // Hvert spørgsmål fylder sin tekst og sine ledetråde i rækken.
+        const sources = qs.flatMap((r) => [r.text, ...r.prompts]);
         const texts = await this.translation.translate(
-          [...qs.map((r) => r.text), ...fs.map((r) => r.text)],
+          [...sources, ...fs.map((r) => r.text)],
           from,
           locale,
         );
-        for (const [i, row] of qs.entries()) {
-          const text = texts[i];
-          if (!text) {
+        let at = 0;
+        for (const row of qs) {
+          const [text, ...prompts] = texts.slice(at, at + 1 + row.prompts.length);
+          at += 1 + row.prompts.length;
+          if (!text || prompts.some((p) => !p)) {
             failed++;
             continue;
           }
@@ -276,13 +321,15 @@ export class QuestionsService {
             questionId: row.id,
             locale,
             text,
+            prompts: prompts as string[],
             status: 'machine',
             sourceText: row.text,
+            sourcePrompts: row.prompts,
           });
           translated++;
         }
         for (const [i, row] of fs.entries()) {
-          const text = texts[qs.length + i];
+          const text = texts[sources.length + i];
           if (!text) {
             failed++;
             continue;

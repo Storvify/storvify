@@ -153,7 +153,7 @@ it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises 
   expect(row!.status).toBe('answered');
   const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
   expect(topic.answers.map((answer) => answer.followUp)).toEqual([
-    { id: question!.id, kind: 'deeper', text: 'Hvem var med den dag i bageriet?' },
+    { id: question!.id, kind: 'deeper', text: 'Hvem var med den dag i bageriet?', prompts: [] },
   ]);
 });
 
@@ -188,6 +188,47 @@ it('et svar på et reservespørgsmål tæller som svar på hovedspørgsmålet og
   const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
   expect(topic.answers.map((answer) => [answer.questionIndex, answer.reserve])).toEqual([
     [1, { id: reserve!.id, text: 'Havde du et kæledyr?' }],
+  ]);
+});
+
+// Et reservespørgsmål har sine egne ledetråde under "Hvis du går i stå", på
+// det sprog, interviewet vises på.
+it('et reservespørgsmål kommer med sine ledetråde på interviewets sprog', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const topicKey = (await books.getStory(OWNER_ID, bookId)).topics[0]!.key;
+  const [reserve] = await db
+    .insert(questions)
+    .values({
+      text: 'Havde du et kæledyr?',
+      category: 'childhood',
+      type: 'person',
+      narrator: 'self',
+      topicKey,
+      topicQuestion: 1,
+      prompts: ['Hvad hed dyret?', 'Hvem gav det mad?'],
+    })
+    .returning({ id: questions.id });
+  await db.insert(schema.questionTranslations).values({
+    questionId: reserve!.id,
+    locale: 'en',
+    text: 'Did you have a pet?',
+    prompts: ['What was it called?', 'Who fed it?'],
+    status: 'machine',
+    sourceText: 'Havde du et kæledyr?',
+  });
+
+  const reserves = async (locale: 'da' | 'en') =>
+    (await books.getStory(OWNER_ID, bookId, locale)).topics[0]!.mainQuestions[1]!.reserves;
+  expect(await reserves('da')).toEqual([
+    { id: reserve!.id, text: 'Havde du et kæledyr?', prompts: ['Hvad hed dyret?', 'Hvem gav det mad?'] },
+  ]);
+  expect(await reserves('en')).toEqual([
+    { id: reserve!.id, text: 'Did you have a pet?', prompts: ['What was it called?', 'Who fed it?'] },
   ]);
 });
 

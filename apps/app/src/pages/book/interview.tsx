@@ -292,10 +292,21 @@ function InterviewScreen({
   const followUp = current?.kind === 'main' ? undefined : current;
   const main = current?.kind === 'main' ? current.main : current ? undefined : 0;
   const mainQuestion = main === undefined ? undefined : mains[main];
-  // Et reservespørgsmål står i stedet for hovedspørgsmålet, uden dets ledetråde.
+  // Et reservespørgsmål står i stedet for hovedspørgsmålet, med sine egne ledetråde.
   const reserveId = current?.kind === 'main' ? current.reserveId : undefined;
   const asking = followUp?.text ?? (reserveId ? current!.text : mainQuestion?.text);
-  const prompts = reserveId ? [] : (mainQuestion?.prompts ?? []);
+  // "Hvis du går i stå": spørgsmålets egne ledetråde. Har et reservespørgsmål
+  // eller et opfølgende spørgsmål ingen (fra før de fik dem), står der faste
+  // for den slags spørgsmål.
+  const ownPrompts = followUp
+    ? followUp.prompts
+    : reserveId
+      ? (mainQuestion?.reserves.find((reserve) => reserve.id === reserveId)?.prompts ?? [])
+      : (mainQuestion?.prompts ?? []);
+  const prompts =
+    ownPrompts.length > 0 || (!followUp && !reserveId)
+      ? ownPrompts
+      : STUCK_PROMPTS[followUp?.kind ?? 'reserve'].map((key) => t(key));
   const answered = answeredQuestions(told, mains.length);
   // Er spørgsmålet i overskriften ikke besvaret endnu, er det emnets næste,
   // og dets streg er halvt tonet. Efter de tre er det et ekstra spørgsmål.
@@ -507,11 +518,13 @@ function InterviewScreen({
     });
   }
   // Emnet fjernes fra bogen. Listen bliver kortere, så samme plads viser
-  // næste emne.
+  // næste emne. Et valgt spørgsmål hørte til det sprungne emne, så det
+  // nulstilles som ved "Skift emne".
   function skipTopic() {
     if (!topic) return;
     deleteTextDraft({ userId, bookId, topicKey: topic.key });
     reset();
+    resetQuestion();
     skip.mutate({ topics: topics.filter((item) => item !== topic).map((item) => item.key) });
   }
 
@@ -546,11 +559,11 @@ function InterviewScreen({
             {topic && (
               // Emnet og hvor langt man er i bogen. Stregerne for spørgsmålet i
               // emnet står over spørgsmålet, så de ikke blandes med emnetælleren.
-              <span className="flex min-w-0 items-center rounded-full border border-base-300 bg-base-200 px-4 py-1.5 text-[15px] font-medium">
-                <span className="flex min-w-0">
+              <span className="flex min-w-0 items-center rounded-full border border-base-300 bg-base-200 py-1 pr-1 pl-4 text-[15px] font-medium">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <span className="truncate">{topic.title}</span>
-                  <span className="shrink-0 whitespace-pre">
-                    {' · '}
+                  {/* Tælleren i sin egen lille pille, så den ikke læses som en del af titlen. */}
+                  <span className="shrink-0 whitespace-pre rounded-full bg-base-300/40 px-2.5 py-0.5 text-13 tabular-nums">
                     <span className="sm:hidden">
                       {t('interview.topicShort', { current: index + 1, total: topics.length })}
                     </span>
@@ -609,17 +622,17 @@ function InterviewScreen({
                     </span>
                     {/* Kort, så det står på én linje: "2 af 3 · Uddyb" på en
                         smal telefon og den længere slags fra sm. */}
-                    <span aria-hidden={!questionLabel}>
+                    <span aria-hidden={!questionLabel} className="flex items-center gap-2">
                       {/* Trinnet, man er på ("2 af 3"), ellers hvor mange der er besvaret. */}
                       <span aria-hidden>
                         {t('interview.answeredShort', { done: step ?? answered, total: TOPIC_QUESTIONS })}
                       </span>
+                      {/* Slags spørgsmål som et lille mærke ved siden af trinnet. */}
                       {questionLabel && (
-                        <>
-                          {' · '}
+                        <span className="badge badge-soft badge-sm font-bold normal-case tracking-normal">
                           <span className="sm:hidden">{questionLabel.short}</span>
                           <span className="max-sm:hidden">{questionLabel.long}</span>
-                        </>
+                        </span>
                       )}
                     </span>
                   </p>
@@ -1128,17 +1141,16 @@ function ToldSheet({
   // Det svar, der er foldet ud.
   const [open, setOpen] = useState<string | null>(null);
   // Svarene samlet under det spørgsmål, de svarer på, i den rækkefølge
-  // spørgsmålene først blev besvaret. pick er det, "Fortæl mere" vælger:
-  // hovedspørgsmålet eller det opfølgende, og undefined, når en ældre api
-  // ikke har sendt det opfølgende med.
-  const groups: { question: string; pick: Ask | undefined; answers: Answer[] }[] = [];
+  // spørgsmålene først blev besvaret. pick er hovedspørgsmålet eller det
+  // opfølgende, og undefined, når en ældre api ikke har sendt det opfølgende med.
+  const groups: { question: string; answers: Answer[] }[] = [];
   for (const answer of answers) {
     const main = mainQuestionOf(answer);
     const pick = answer.followUp ?? (main === null ? undefined : answerMainAsk(answer, main, mains[main] ?? ''));
     const asked = pick?.text || answer.question || '';
     const group = groups.find((item) => item.question === asked);
     if (group) group.answers.push(answer);
-    else groups.push({ question: asked, pick, answers: [answer] });
+    else groups.push({ question: asked, answers: [answer] });
   }
   const drag = useDragToClose(() => ref.current?.close());
   const saveText = useSaveTextAnswer(id);
@@ -1233,12 +1245,13 @@ function ToldSheet({
             className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 text-[17px] leading-relaxed lg:px-8"
           >
             <div className="flex items-center justify-between gap-3">
-              <h3 className="sv-eyebrow">
-                {t('interview.toldTitle')} · {answers.length}
+              <h3 className="sv-eyebrow flex items-center gap-2">
+                {t('interview.toldTitle')}
+                <span className="badge badge-soft badge-sm font-bold tracking-normal">{answers.length}</span>
               </h3>
               <Link
                 to={`/books/${id}/answers/${topic.key}`}
-                className="-mr-1 inline-flex items-center gap-1.5 rounded px-1 text-[15px] font-medium sv-muted hover:text-base-content"
+                className="btn btn-ghost btn-sm -mr-2 gap-1.5 text-[15px] font-medium"
               >
                 <PencilIcon className="size-4" />
                 {t('interview.toldEdit')}
@@ -1253,26 +1266,7 @@ function ToldSheet({
               {groups.map((group, g) => (
                 <div key={group.question} className={g > 0 ? 'mt-2 border-t border-base-300 pt-5' : ''}>
                   <ThreadRow kind="question" line>
-                    <div className="flex items-start justify-between gap-3 pb-3">
-                      <h4 className="pt-1 font-bold leading-snug">{group.question}</h4>
-                      {/* Ikke ved det spørgsmål, der allerede står ved feltet. */}
-                      {group.pick && group.pick.id !== current.id && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onPick(group.pick!);
-                            // Uden felt går man tilbage til interviewet med
-                            // spørgsmålet som overskrift.
-                            if (write) field.current?.focus();
-                            else ref.current?.close();
-                          }}
-                          className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded px-1 text-[15px] font-medium whitespace-nowrap sv-muted hover:text-base-content"
-                        >
-                          <MicIcon className="size-4" />
-                          {t('interview.tellMore')}
-                        </button>
-                      )}
-                    </div>
+                    <h4 className="pt-1 pb-3 font-bold leading-snug">{group.question}</h4>
                   </ThreadRow>
                   {group.answers.map((answer, a) => (
                     <ThreadRow
@@ -1359,7 +1353,7 @@ function ToldSheet({
                           onPick(question);
                           ref.current?.close();
                         }}
-                        className="flex w-full items-center gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20"
+                        className="flex w-full items-center gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left transition-colors hover:border-base-content/20 hover:bg-base-200"
                       >
                         <span className="min-w-0 flex-1 font-bold leading-snug">{question.text}</span>
                         <MicIcon className="size-4 shrink-0 sv-muted" />
@@ -1415,13 +1409,15 @@ function ToldSheet({
                 ref={field}
                 id="told-add"
                 aria-describedby="told-question"
+                // Låst mens svaret gemmes, så det gemte er det, der står i feltet.
+                readOnly={saveText.isPending}
                 value={text}
                 onChange={(event) => {
                   setText(event.target.value);
                   saveTextDraft(draftKey, event.target.value);
                 }}
                 placeholder={t('interview.answerPlaceholder')}
-                className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
+                className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] read-only:opacity-60 max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
               />
             </label>
             <button
@@ -1462,6 +1458,14 @@ const HOVER_ACTION =
 // Bogens emner i et ark fra bunden ("Skift emne"), som på "Din historie":
 // mærket og stregerne viser, hvor langt man er med hvert emne, og det, man er
 // på, er markeret. Et tryk går til emnet; emnet, man forlader, bliver i bogen.
+// Faste ledetråde til spørgsmål uden egne. Generelle nok til at passe til
+// ethvert spørgsmål af den slags.
+const STUCK_PROMPTS = {
+  deeper: ['interview.stuck.deeper.1', 'interview.stuck.deeper.2', 'interview.stuck.deeper.3'],
+  new_angle: ['interview.stuck.newAngle.1', 'interview.stuck.newAngle.2', 'interview.stuck.newAngle.3'],
+  reserve: ['interview.stuck.reserve.1', 'interview.stuck.reserve.2', 'interview.stuck.reserve.3'],
+} as const;
+
 function TopicSheet({
   topics,
   answerTopics,
@@ -1478,8 +1482,11 @@ function TopicSheet({
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useDragToClose(() => ref.current?.close());
+  const currentRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     ref.current?.showModal();
+    // Med mange emner kan det, man er på, ligge under kanten.
+    currentRef.current?.scrollIntoView({ block: 'nearest' });
   }, []);
 
   return (
@@ -1509,13 +1516,15 @@ function TopicSheet({
             <XIcon className="size-5" />
           </button>
         </div>
-        <ul className="mx-6 mt-3 mb-6 flex min-h-0 flex-col overflow-y-auto rounded-box border border-base-300 bg-base-200 px-4 py-1 lg:mx-8">
+        <ul className="mt-3 mb-6 flex min-h-0 flex-col gap-2 overflow-y-auto px-6 py-1 lg:px-8">
           {topics.map((topic, i) => {
             const told = answerTopics.find((a) => a.key === topic.key)?.answers ?? [];
             const answered = answeredQuestions(told, mainCount(topic));
             const here = i === current;
             return (
-              <li key={topic.key} className="border-b border-base-300 last:border-b-0">
+              <li key={topic.key} ref={here ? currentRef : undefined}>
+                {/* Hvert emne er sit eget kort, så de ikke flyder sammen. Det,
+                    man er på, har en ramme og baggrund i bogens farve. */}
                 <button
                   type="button"
                   aria-current={here ? 'step' : undefined}
@@ -1523,7 +1532,7 @@ function TopicSheet({
                     ref.current?.close();
                     if (!here) onChoose(i);
                   }}
-                  className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-field px-2 py-2.5 text-left transition-colors hover:bg-base-300/60"
+                  className={`flex min-h-14 w-full items-center gap-3 rounded-box border-2 px-4 py-3 text-left transition-colors ${here ? 'border-primary bg-primary/10' : 'border-transparent bg-base-200 hover:bg-base-300/70'}`}
                 >
                   {/* Fluebenet kommer først, når emnets tre spørgsmål er
                       besvaret, som på "Din historie". */}
@@ -1541,11 +1550,7 @@ function TopicSheet({
                   <span className={here ? 'flex-1 text-base font-bold' : 'flex-1 text-base'}>
                     {topic.title}
                   </span>
-                  {here ? (
-                    <span className="text-sm sv-muted">{t('interview.changeTopicHere')}</span>
-                  ) : (
-                    topic.status === 'done' && <TopicBar n={i + 1} answered={answered} />
-                  )}
+                  {topic.status === 'done' && <TopicBar n={i + 1} answered={answered} />}
                   {!here && <ChevronRightIcon className="size-4 shrink-0 sv-muted" />}
                 </button>
               </li>

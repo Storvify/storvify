@@ -58,9 +58,15 @@ function followUpOf(row: {
   question: string | null;
   followUpId: string | null;
   followUpKind: FollowUpKind | null;
+  followUpPrompts: string[] | null;
 }): TopicFollowUp | null {
   if (row.followUpId === null || row.followUpKind === null || row.question === null) return null;
-  return { id: row.followUpId, kind: row.followUpKind, text: row.question };
+  return {
+    id: row.followUpId,
+    kind: row.followUpKind,
+    text: row.question,
+    prompts: row.followUpPrompts ?? [],
+  };
 }
 
 // Det af emnets hovedspørgsmål, et svar er givet til (0 er det første). Null
@@ -249,6 +255,7 @@ export class InterviewService {
         question: topicFollowUps.text,
         followUpId: topicFollowUps.id,
         followUpKind: topicFollowUps.kind,
+        followUpPrompts: topicFollowUps.prompts,
         questionIndex: interviewMessages.questionIndex,
         reserveId: questions.id,
         reserveText: sql<string | null>`coalesce(${questionTranslations.text}, ${questions.text})`,
@@ -323,6 +330,7 @@ export class InterviewService {
         question: topicFollowUps.text,
         followUpId: topicFollowUps.id,
         followUpKind: topicFollowUps.kind,
+        followUpPrompts: topicFollowUps.prompts,
         questionIndex: interviewMessages.questionIndex,
         reserveId: questions.id,
         reserveText: sql<string | null>`coalesce(${questionTranslations.text}, ${questions.text})`,
