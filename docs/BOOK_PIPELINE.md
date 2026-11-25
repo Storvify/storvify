@@ -266,7 +266,14 @@ I koden og databasen hedder de sekundære spørgsmål stadig reserver
   de 42 hovedspørgsmål tre sekundære spørgsmål og resten to. Migration
   `0059_reserve_questions_third` giver de 32 andre det tredje (to koblede
   Notion-spørgsmål og 30 nye med `source = 'reserve-v2'`).
-- De sekundære spørgsmål har ingen livsfaser og ingen ledetråde, så de skal
+- Hvert sekundært spørgsmål har sine egne ledetråde til "Hvis du går i stå"
+  (`questions.prompts`, højst tre, uden variabler). De rettes i admin i samme
+  panel, én pr. linje, og oversættes sammen med spørgsmålet i samme DeepL-kald
+  (`question_translations.prompts`; `source_prompts` er kildens ledetråde ved
+  oversættelsen, så en rettelse gør oversættelsen forældet som en rettet
+  tekst). Migration `0061_question_prompts_seed` (25. nov. 2026) gav alle 126
+  tre ledetråde på dansk og engelsk, skrevet til netop det spørgsmål.
+- De sekundære spørgsmål har ingen livsfaser, så de skal
   passe til alle aldre. Et spørgsmål med variabler eller uden tekst på bogens
   sprog vises ikke.
 - `getStory` sender dem med under hvert hovedspørgsmål
@@ -321,13 +328,18 @@ træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
 (`replaced`), og interviewet viser emnets eget spørgsmål igen. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
-- Haiku (`follow-up-questions` v3, mellem indsats) får emnets svar for sig,
+- Haiku (`follow-up-questions` v4, mellem indsats) får emnets svar for sig,
   resten af bogens svar, emnets titel, de andre emners titler og de
   spørgsmål, der er stillet til emnet før, emnets tre hovedspørgsmål
   medregnet, så de ikke gentages. Den skriver op til tre uddybende
   spørgsmål (`deeper`) og op til tre i hver sin nye retning (`new_angle`), så
   der er nogle at bladre i ("Andre spørgsmål" på emnesiden). v1 skrev to og
   ét. Opus bruges ikke.
+- Fra v4 (25. nov. 2026) skriver den to-tre ledetråde til hvert spørgsmål
+  (`topic_follow_ups.prompts`), som interviewet viser under "Hvis du går i
+  stå". Ledetrådene følger spørgsmålenes regler, men Jev tjekker dem ikke.
+  Spørgsmål fra før v4 har ingen; så viser appen faste ledetråde for slagsen
+  (`interview.stuck.*` i oversættelsesfilerne).
 - Spørgsmålene holder sig til stigens trin 1-3 (konkret, hvem, sanser). De
   spørger ikke til følelser eller betydning, og ikke ind til sygdom, død,
   skilsmisse, konflikter, tro, seksualitet, politik eller økonomi, heller

@@ -295,7 +295,6 @@
   "interview.answeredShort": "{done} af {total}",
   "interview.changeTopic": "Skift emne",
   "interview.changeTopicLead": "Du har fortalt om {done} af {total} emner. Vælg det, du vil fortælle om nu.",
-  "interview.changeTopicHere": "Du er her",
   "interview.tellMore": "Fortæl mere",
   "interview.skip": "Spring emnet over",
   "interview.toldTitle": "Det, du har fortalt",

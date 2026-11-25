@@ -309,8 +309,8 @@ login / opret konto
   uden svar går knappen gennem dets formuleringer (et valg gemmes med
   `POST /books/:id/topics/:emne/question` med `optionKey` og `question`, dets
   nummer) og så de tre sekundære spørgsmål fra spørgsmålsbanken, og forfra
-  efter det sidste. Et sekundært spørgsmål står uden ledetråde, og et svar på
-  det tæller som svar på hovedspørgsmålet (docs/BOOK_PIPELINE.md, "Primære og
+  efter det sidste. Et sekundært spørgsmål har sine egne ledetråde fra banken
+  (faste, når det ingen har), og et svar på det tæller som svar på hovedspørgsmålet (docs/BOOK_PIPELINE.md, "Primære og
   sekundære spørgsmål"). Ved et opfølgende spørgsmål går knappen gennem de
   andre åbne. Stregerne over spørgsmålet følger hovedspørgsmålene: en streg
   er fyldt, når dens hovedspørgsmål har svar, det trin, man er på, er halvt
@@ -375,7 +375,8 @@ login / opret konto
   så de ikke gentages: to, der uddyber noget, der er fortalt, og ét
   i en ny retning (`docs/BOOK_PIPELINE.md`, "Svarene"). Åbnes et emne, hvor
   hovedspørgsmålene er besvaret, står en opfølgning som overskrift, med
-  "Uddyb dit svar" eller "Noget nyt om emnet" over og uden ledetråde. "Et
+  "Uddyb dit svar" eller "Noget nyt om emnet" over og de ledetråde, AI'en
+  skrev med spørgsmålet (faste for slagsen, når det er fra før de fik dem). "Et
   andet spørgsmål" skifter til den næste åbne opfølgning; intet gemmes.
   Et opfølgende spørgsmål kan meldes med et diskret "Passer ikke?" ud for
   badget over spørgsmålet (M9). Et lille ark

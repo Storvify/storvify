@@ -1539,7 +1539,7 @@ function TopicSheet({
             return (
               <li key={topic.key} ref={here ? currentRef : undefined}>
                 {/* Hvert emne er sit eget kort, så de ikke flyder sammen. Det,
-                    man er på, har bogens farve og et mærke. */}
+                    man er på, har en ramme og baggrund i bogens farve. */}
                 <button
                   type="button"
                   aria-current={here ? 'step' : undefined}
@@ -1566,11 +1566,6 @@ function TopicSheet({
                     {topic.title}
                   </span>
                   {topic.status === 'done' && <TopicBar n={i + 1} answered={answered} />}
-                  {here && (
-                    <span className="badge badge-primary shrink-0 font-semibold">
-                      {t('interview.changeTopicHere')}
-                    </span>
-                  )}
                   {!here && <ChevronRightIcon className="size-4 shrink-0 sv-muted" />}
                 </button>
               </li>

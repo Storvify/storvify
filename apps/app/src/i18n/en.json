@@ -295,7 +295,6 @@
   "interview.answeredShort": "{done} of {total}",
   "interview.changeTopic": "Change topic",
   "interview.changeTopicLead": "You have told about {done} of {total} topics. Choose the one you want to talk about now.",
-  "interview.changeTopicHere": "You are here",
   "interview.tellMore": "Tell more",
   "interview.skip": "Skip this topic",
   "interview.toldTitle": "What you have told",
