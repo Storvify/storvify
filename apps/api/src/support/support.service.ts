@@ -10,7 +10,6 @@ import {
   type Locale,
 } from '@storvify/shared';
 import { and, count, eq, gt, sql } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
 import { authUsersWithEmail } from '../db/auth-users';
 import { DB } from '../db/db.module';
 import { BrevoService } from './brevo.service';
@@ -83,7 +82,7 @@ export class SupportService {
     const mail = confirmationMail(locale, {
       name: toLogin ? input.name : null,
       number: thread.number,
-      url: caseUrl(ENV.APP_URL, thread.number),
+      url: caseUrl(thread.number),
     });
     await this.brevo.send({ to: input.email, ...mail, replyTo: SUPPORT_EMAIL });
     return { threadId: thread.id, number: thread.number };
