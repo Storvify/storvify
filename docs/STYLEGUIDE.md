@@ -128,6 +128,7 @@ vælger System, Lys eller Mørk under Udseende i Indstillinger; valget gemmes i 
   ikke `border-primary`. Den er bordeaux i lys og en dæmpet creme i mørk.
 - En fremhævet boks på `bg-primary` (fx "Fortsæt hvor du slap" og "Sådan
   bliver bogen") får klassen `sv-panel`. I mørk bliver den appens egen flade
-  med en tynd kant i stedet for creme.
+  med en tynd kant og en koral knap i stedet for creme. Med `sv-panel-light`
+  gælder det også i lys (biblioteksboksen).
 - `dark:` gælder begge mørke temaer. Logoet er `<Logo>` fra
   `components/ui/logo.tsx`, der skifter til den mørke udgave.

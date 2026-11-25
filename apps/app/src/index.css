@@ -252,13 +252,16 @@
 /* Fremhævede bokse på primary, fx "Fortsæt hvor du slap" og "Sådan bliver
    bogen" ved valg af bogtype: i mørk visning får de appens egen flade med en
    tynd kant i stedet for creme, og knappen er koral, så den er det, man ser
-   først. */
-[data-theme$='-dark'] .sv-panel {
+   først. Med sv-panel-light gælder det også i lys visning (biblioteksboksen),
+   så den ikke står som en tung bordeaux flade. */
+[data-theme$='-dark'] .sv-panel,
+.sv-panel.sv-panel-light {
   --color-primary: var(--color-base-200);
   --color-primary-content: var(--color-base-content);
   border: var(--border) solid var(--color-base-300);
 }
-[data-theme$='-dark'] .sv-panel .btn {
+[data-theme$='-dark'] .sv-panel .btn,
+.sv-panel.sv-panel-light .btn {
   background-color: var(--color-secondary);
   color: var(--color-secondary-content);
 }
