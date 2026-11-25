@@ -47,6 +47,9 @@ export const questions = pgTable(
     // hovedspørgsmålet. Begge null for spørgsmål, der ikke er koblet.
     topicKey: text(),
     topicQuestion: smallint(),
+    // Ledetråde til "Hvis du går i stå", når spørgsmålet er reserve (højst
+    // tre, QUESTION_PROMPTS_MAX i shared). Tom for de andre.
+    prompts: text().array().notNull().default(sql`'{}'`),
     archivedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -102,6 +105,10 @@ export const questionTranslations = pgTable(
       .notNull()
       .references(() => questions.id, { onDelete: 'cascade' }),
     ...translationColumns(),
+    // Ledetrådene på sproget, og kildens ledetråde, som de så ud ved
+    // oversættelsen (som source_text).
+    prompts: text().array().notNull().default(sql`'{}'`),
+    sourcePrompts: text().array().notNull().default(sql`'{}'`),
   },
   (t) => [
     primaryKey({ columns: [t.questionId, t.locale] }),

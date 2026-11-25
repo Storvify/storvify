@@ -292,10 +292,21 @@ function InterviewScreen({
   const followUp = current?.kind === 'main' ? undefined : current;
   const main = current?.kind === 'main' ? current.main : current ? undefined : 0;
   const mainQuestion = main === undefined ? undefined : mains[main];
-  // Et reservespørgsmål står i stedet for hovedspørgsmålet, uden dets ledetråde.
+  // Et reservespørgsmål står i stedet for hovedspørgsmålet, med sine egne ledetråde.
   const reserveId = current?.kind === 'main' ? current.reserveId : undefined;
   const asking = followUp?.text ?? (reserveId ? current!.text : mainQuestion?.text);
-  const prompts = reserveId ? [] : (mainQuestion?.prompts ?? []);
+  // "Hvis du går i stå": spørgsmålets egne ledetråde. Har et reservespørgsmål
+  // eller et opfølgende spørgsmål ingen (fra før de fik dem), står der faste
+  // for den slags spørgsmål.
+  const ownPrompts = followUp
+    ? followUp.prompts
+    : reserveId
+      ? (mainQuestion?.reserves.find((reserve) => reserve.id === reserveId)?.prompts ?? [])
+      : (mainQuestion?.prompts ?? []);
+  const prompts =
+    ownPrompts.length > 0 || (!followUp && !reserveId)
+      ? ownPrompts
+      : STUCK_PROMPTS[followUp?.kind ?? 'reserve'].map((key) => t(key));
   const answered = answeredQuestions(told, mains.length);
   // Er spørgsmålet i overskriften ikke besvaret endnu, er det emnets næste,
   // og dets streg er halvt tonet. Efter de tre er det et ekstra spørgsmål.
@@ -1447,6 +1458,14 @@ const HOVER_ACTION =
 // Bogens emner i et ark fra bunden ("Skift emne"), som på "Din historie":
 // mærket og stregerne viser, hvor langt man er med hvert emne, og det, man er
 // på, er markeret. Et tryk går til emnet; emnet, man forlader, bliver i bogen.
+// Faste ledetråde til spørgsmål uden egne. Generelle nok til at passe til
+// ethvert spørgsmål af den slags.
+const STUCK_PROMPTS = {
+  deeper: ['interview.stuck.deeper.1', 'interview.stuck.deeper.2', 'interview.stuck.deeper.3'],
+  new_angle: ['interview.stuck.newAngle.1', 'interview.stuck.newAngle.2', 'interview.stuck.newAngle.3'],
+  reserve: ['interview.stuck.reserve.1', 'interview.stuck.reserve.2', 'interview.stuck.reserve.3'],
+} as const;
+
 function TopicSheet({
   topics,
   answerTopics,
@@ -1463,8 +1482,11 @@ function TopicSheet({
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useDragToClose(() => ref.current?.close());
+  const currentRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     ref.current?.showModal();
+    // Med mange emner kan det, man er på, ligge under kanten.
+    currentRef.current?.scrollIntoView({ block: 'nearest' });
   }, []);
 
   return (
@@ -1494,13 +1516,15 @@ function TopicSheet({
             <XIcon className="size-5" />
           </button>
         </div>
-        <ul className="mx-6 mt-3 mb-6 flex min-h-0 flex-col overflow-y-auto rounded-box border border-base-300 bg-base-200 px-4 py-1 lg:mx-8">
+        <ul className="mt-3 mb-6 flex min-h-0 flex-col gap-2 overflow-y-auto px-6 py-1 lg:px-8">
           {topics.map((topic, i) => {
             const told = answerTopics.find((a) => a.key === topic.key)?.answers ?? [];
             const answered = answeredQuestions(told, mainCount(topic));
             const here = i === current;
             return (
-              <li key={topic.key} className="border-b border-base-300 last:border-b-0">
+              <li key={topic.key} ref={here ? currentRef : undefined}>
+                {/* Hvert emne er sit eget kort, så de ikke flyder sammen. Det,
+                    man er på, har en ramme og baggrund i bogens farve. */}
                 <button
                   type="button"
                   aria-current={here ? 'step' : undefined}
@@ -1508,7 +1532,7 @@ function TopicSheet({
                     ref.current?.close();
                     if (!here) onChoose(i);
                   }}
-                  className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-field px-2 py-2.5 text-left transition-colors hover:bg-base-300/60"
+                  className={`flex min-h-14 w-full items-center gap-3 rounded-box border-2 px-4 py-3 text-left transition-colors ${here ? 'border-primary bg-primary/10' : 'border-transparent bg-base-200 hover:bg-base-300/70'}`}
                 >
                   {/* Fluebenet kommer først, når emnets tre spørgsmål er
                       besvaret, som på "Din historie". */}
@@ -1526,11 +1550,7 @@ function TopicSheet({
                   <span className={here ? 'flex-1 text-base font-bold' : 'flex-1 text-base'}>
                     {topic.title}
                   </span>
-                  {here ? (
-                    <span className="text-sm sv-muted">{t('interview.changeTopicHere')}</span>
-                  ) : (
-                    topic.status === 'done' && <TopicBar n={i + 1} answered={answered} />
-                  )}
+                  {topic.status === 'done' && <TopicBar n={i + 1} answered={answered} />}
                   {!here && <ChevronRightIcon className="size-4 shrink-0 sv-muted" />}
                 </button>
               </li>

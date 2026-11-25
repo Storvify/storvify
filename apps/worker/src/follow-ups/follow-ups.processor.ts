@@ -84,6 +84,7 @@ export class FollowUpsProcessor extends WorkerHost {
           topicKey,
           kind: question.kind,
           text: question.text,
+          prompts: question.prompts,
           status: passes(question) ? ('open' as const) : ('filtered' as const),
           promptVersion,
           told: question.told,
