@@ -150,6 +150,7 @@
   "settings.autosave": "Ændringer gemmes automatisk",
   "settings.notSet": "Ikke angivet",
   "settings.edit": "Rediger",
+  "settings.add": "Tilføj",
   "settings.change": "Skift",
   "settings.account.title": "Konto",
   "settings.account.description": "Dine oplysninger og dit login.",

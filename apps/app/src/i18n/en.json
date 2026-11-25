@@ -150,6 +150,7 @@
   "settings.autosave": "Changes are saved automatically",
   "settings.notSet": "Not set",
   "settings.edit": "Edit",
+  "settings.add": "Add",
   "settings.change": "Change",
   "settings.account.title": "Account",
   "settings.account.description": "Your details and how you log in.",
