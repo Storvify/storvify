@@ -7,7 +7,7 @@ import {
   useUpdateLocale,
 } from '@storvify/api-client';
 import { LocaleSchema, type DeviceSession, type Locale, type UpdateDisplay } from '@storvify/shared';
-import type { Session } from '@supabase/supabase-js';
+import type { Session, User } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import {
@@ -23,11 +23,14 @@ import {
   TypeIcon,
   UserIcon,
 } from '../../components/icons';
+import { ChangeEmailDialog } from '../../components/auth/change-email-dialog';
+import { ChangePasswordDialog } from '../../components/auth/change-password-dialog';
+import { hasPassword } from '../../lib/current-password';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { initials, useDisplayName } from '../../lib/user';
 
-// Sprog og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
+// Sprog, mail, adgangskode og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
 // taler" er stadig kun design.
 
 type SectionKey = 'account' | 'display' | 'privacy' | 'devices';
@@ -72,10 +75,10 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
   );
 }
 
-function RowButton({ label }: { label: 'settings.edit' | 'settings.add' | 'settings.change' }) {
+function RowButton({ label, onClick }: { label: 'settings.edit' | 'settings.add' | 'settings.change'; onClick?: () => void }) {
   const { t } = useI18n();
   return (
-    <button type="button" className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold">
+    <button type="button" onClick={onClick} className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold">
       {t(label)}
     </button>
   );
@@ -112,17 +115,39 @@ function AccountRows({ session }: { session: Session }) {
       <Row label={t('settings.name')} hint={name ?? t('settings.notSet')}>
         <RowButton label="settings.edit" />
       </Row>
-      <Row label={t('settings.email')} hint={session.user.email ?? t('settings.notSet')}>
-        <RowButton label="settings.edit" />
-      </Row>
+      <EmailRow user={session.user} />
       <Row label={t('settings.phone')} hint={t('settings.phoneHint')}>
         <RowButton label="settings.add" />
       </Row>
-      <Row label={t('settings.password')} hint={t('settings.passwordHint')}>
-        <RowButton label="settings.change" />
-      </Row>
+      <PasswordRow user={session.user} />
       <LanguageRow userId={session.user.id} />
     </>
+  );
+}
+
+// Skift mail med en kode til den nye. Rækken viser den nye mail, når koden passer.
+function EmailRow({ user }: { user: User }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  return (
+    <Row label={t('settings.email')} hint={saved ? t('changeEmail.saved', { email: user.email ?? '' }) : (user.email ?? t('settings.notSet'))}>
+      <RowButton label="settings.edit" onClick={() => setOpen(true)} />
+      {open && <ChangeEmailDialog user={user} onClose={() => setOpen(false)} onSaved={() => setSaved(true)} />}
+    </Row>
+  );
+}
+
+// Skift adgangskode, eller opret en, hvis kontoen kun logger ind med Google eller Apple.
+function PasswordRow({ user }: { user: User }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  return (
+    <Row label={t('settings.password')} hint={t(saved ? 'changePassword.saved' : 'settings.passwordHint')}>
+      <RowButton label={hasPassword(user) ? 'settings.change' : 'settings.add'} onClick={() => setOpen(true)} />
+      {open && <ChangePasswordDialog user={user} onClose={() => setOpen(false)} onSaved={() => setSaved(true)} />}
+    </Row>
   );
 }
 

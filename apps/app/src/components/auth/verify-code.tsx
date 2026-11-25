@@ -38,8 +38,9 @@ export function usePendingEmail(key: string) {
 }
 
 // Kodetrinnet efter opret konto, efter login med en mail, der ikke er bekræftet
-// endnu (signup), og når adgangskoden er glemt (recovery). Koden er lige sendt,
-// når trinnet vises. Begge typer giver en session, når koden passer.
+// endnu (signup), når adgangskoden er glemt (recovery), og når mailen skiftes i
+// indstillinger (email_change, koden går til den nye mail). Koden er lige sendt,
+// når trinnet vises. Alle typer giver en session, når koden passer.
 export function VerifyCode({
   email,
   type,
@@ -47,7 +48,7 @@ export function VerifyCode({
   onVerified,
 }: {
   email: string;
-  type: 'signup' | 'recovery';
+  type: 'signup' | 'recovery' | 'email_change';
   onBack: () => void;
   onVerified?: () => void;
 }) {
@@ -97,9 +98,9 @@ export function VerifyCode({
     setPending('resend');
     // resend kender ikke recovery; en ny nulstilling sender en ny kode.
     const { error } =
-      type === 'signup'
-        ? await supabase.auth.resend({ type, email })
-        : await sendResetEmail(email);
+      type === 'recovery'
+        ? await sendResetEmail(email)
+        : await supabase.auth.resend({ type, email });
     setPending(null);
     if (error) {
       setError(t('verify.errorGeneric'));

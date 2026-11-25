@@ -37,7 +37,7 @@ export class ProfilesController {
     @UserId() userId: string,
     @Body(new ZodValidationPipe(UpdateLocaleSchema)) input: UpdateLocale,
   ): Promise<Profile> {
-    return this.profiles.update(userId, input);
+    return this.profiles.updateLocale(userId, input);
   }
 
   @Patch('display')
