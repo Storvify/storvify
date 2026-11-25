@@ -12,6 +12,8 @@ import {
   followUpReports,
   interviewMessages,
   interviewSessions,
+  questions,
+  questionTranslations,
   topicFollowUps,
   type Db,
 } from '@storvify/db';
@@ -39,7 +41,7 @@ import {
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
@@ -62,12 +64,21 @@ function followUpOf(row: {
 }
 
 // Det af emnets hovedspørgsmål, et svar er givet til (0 er det første). Null
-// for et svar på et opfølgende spørgsmål og for et minde uden emne.
+// for et svar på et opfølgende spørgsmål og for et minde uden emne. Et svar
+// på et reservespørgsmål hører til det hovedspørgsmål, det er reserve til.
 function questionIndexOf(
   input: { topicKey?: string; questionIndex?: number },
   followUpId: string | undefined,
+  reserve: { topicQuestion: number } | undefined,
 ): number | null {
-  return followUpId || !input.topicKey ? null : (input.questionIndex ?? 0);
+  return followUpId || !input.topicKey
+    ? null
+    : (reserve?.topicQuestion ?? input.questionIndex ?? 0);
+}
+
+// Reservespørgsmålet, et svar er givet til, fra et left join. Null for andre svar.
+function reserveOf(row: { reserveId: string | null; reserveText: string | null }): Answer['reserve'] {
+  return row.reserveId && row.reserveText ? { id: row.reserveId, text: row.reserveText } : null;
 }
 
 // Svarets id som job-id, så samme svar aldrig transskriberes to gange.
@@ -100,12 +111,14 @@ export class InterviewService {
   async saveText(userId: string, bookId: string, input: SaveTextAnswer): Promise<InterviewAnswer> {
     const sessionId = await this.session(userId, bookId, input.topicKey);
     const followUpId = await this.followUp(bookId, input.topicKey, input.followUpId);
+    const reserve = await this.reserve(input.topicKey, input.reserveQuestionId);
     const id = await this.insertAnswer({
       sessionId,
       topicKey: input.topicKey,
       content: input.text,
       followUpId,
-      questionIndex: questionIndexOf(input, followUpId),
+      questionIndex: questionIndexOf(input, followUpId, reserve),
+      reserveQuestionId: reserve?.id,
     });
     // Emnet har fået ny tekst: workeren skriver nye opfølgende spørgsmål. Et
     // lydsvar gør det samme, når det er skrevet ned. Svaret er gemt nu, så
@@ -188,6 +201,7 @@ export class InterviewService {
     const sessionId = await this.session(userId, bookId, input.topicKey);
     // Før uploadet, så et forkert spørgsmål ikke efterlader en fil.
     const followUpId = await this.followUp(bookId, input.topicKey, input.followUpId);
+    const reserve = await this.reserve(input.topicKey, input.reserveQuestionId);
     const id = randomUUID();
     const path = `${bookId}/${id}.${EXTENSIONS[mimeType]}`;
     const { error } = await this.audio.upload(path, audio, { contentType: mimeType });
@@ -200,7 +214,8 @@ export class InterviewService {
         audioPath: path,
         audioDurationMs: input.durationMs,
         followUpId,
-        questionIndex: questionIndexOf(input, followUpId),
+        questionIndex: questionIndexOf(input, followUpId, reserve),
+        reserveQuestionId: reserve?.id,
       });
     } catch (err) {
       await this.audio.remove([path]);
@@ -235,6 +250,8 @@ export class InterviewService {
         followUpId: topicFollowUps.id,
         followUpKind: topicFollowUps.kind,
         questionIndex: interviewMessages.questionIndex,
+        reserveId: questions.id,
+        reserveText: sql<string | null>`coalesce(${questionTranslations.text}, ${questions.text})`,
         audioPath: interviewMessages.audioPath,
         audioDeletedAt: interviewMessages.audioDeletedAt,
         durationMs: interviewMessages.audioDurationMs,
@@ -244,6 +261,14 @@ export class InterviewService {
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
       .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
+      .leftJoin(questions, eq(questions.id, interviewMessages.reserveQuestionId))
+      .leftJoin(
+        questionTranslations,
+        and(
+          eq(questionTranslations.questionId, questions.id),
+          eq(questionTranslations.locale, locale ?? book.locale),
+        ),
+      )
       .where(eq(interviewSessions.bookId, bookId))
       .orderBy(asc(interviewMessages.createdAt));
     const waiting = rows.filter((row) => row.content === null && row.audioPath);
@@ -263,6 +288,7 @@ export class InterviewService {
       question: row.question,
       followUp: followUpOf(row),
       questionIndex: row.questionIndex,
+      reserve: reserveOf(row),
       failed: failed.has(row.id),
       durationMs: row.durationMs,
       createdAt: row.createdAt.toISOString(),
@@ -298,10 +324,17 @@ export class InterviewService {
         followUpId: topicFollowUps.id,
         followUpKind: topicFollowUps.kind,
         questionIndex: interviewMessages.questionIndex,
+        reserveId: questions.id,
+        reserveText: sql<string | null>`coalesce(${questionTranslations.text}, ${questions.text})`,
       })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
       .leftJoin(topicFollowUps, eq(topicFollowUps.id, interviewMessages.followUpId))
+      .leftJoin(questions, eq(questions.id, interviewMessages.reserveQuestionId))
+      .leftJoin(
+        questionTranslations,
+        and(eq(questionTranslations.questionId, questions.id), eq(questionTranslations.locale, book.locale)),
+      )
       .where(and(eq(interviewSessions.bookId, bookId), eq(interviewMessages.id, answerId)));
     if (!row) throw new NotFoundException(`Answer ${answerId} not found`);
     if (row.content === null) throw new ConflictException('The answer is still being transcribed');
@@ -333,6 +366,7 @@ export class InterviewService {
       question: row.question,
       followUp: followUpOf(row),
       questionIndex: row.questionIndex,
+      reserve: reserveOf(row),
       failed: false,
       durationMs: updated!.durationMs,
       createdAt: updated!.createdAt.toISOString(),
@@ -404,6 +438,29 @@ export class InterviewService {
       );
     if (!row) throw new BadRequestException(`Unknown follow-up ${followUpId}`);
     return row.id;
+  }
+
+  // Reservespørgsmålet, et svar er givet til. Det skal høre til svarets emne
+  // og ikke være arkiveret.
+  private async reserve(
+    topicKey: string | undefined,
+    reserveQuestionId: string | undefined,
+  ): Promise<{ id: string; topicQuestion: number } | undefined> {
+    if (!reserveQuestionId) return undefined;
+    const [row] = await this.db
+      .select({ id: questions.id, topicQuestion: questions.topicQuestion })
+      .from(questions)
+      .where(
+        and(
+          eq(questions.id, reserveQuestionId),
+          eq(questions.topicKey, topicKey ?? ''),
+          isNull(questions.archivedAt),
+        ),
+      );
+    if (!row || row.topicQuestion === null) {
+      throw new BadRequestException(`Unknown reserve question ${reserveQuestionId}`);
+    }
+    return { id: row.id, topicQuestion: row.topicQuestion };
   }
 
   // Svaret gemmes, og spørgsmålet, det er givet til, er dermed besvaret, også

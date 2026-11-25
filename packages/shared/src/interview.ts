@@ -31,6 +31,9 @@ export const SaveTextAnswerSchema = z.object({
   // Det af emnets hovedspørgsmål, svaret er givet til (0 er det første).
   // Udeladt: det første. Bruges ikke sammen med followUpId.
   questionIndex: z.coerce.number().int().min(0).max(TOPIC_QUESTIONS - 1).optional(),
+  // Reservespørgsmålet, svaret er givet til i stedet for hovedspørgsmålet.
+  // Api'en sætter questionIndex ud fra det.
+  reserveQuestionId: z.uuid().optional(),
   text: z.string().trim().min(1).max(20_000),
 });
 export type SaveTextAnswer = z.infer<typeof SaveTextAnswerSchema>;
@@ -43,6 +46,9 @@ export const SaveAudioAnswerSchema = z.object({
   // Det af emnets hovedspørgsmål, svaret er givet til (0 er det første).
   // Udeladt: det første. Bruges ikke sammen med followUpId.
   questionIndex: z.coerce.number().int().min(0).max(TOPIC_QUESTIONS - 1).optional(),
+  // Reservespørgsmålet, svaret er givet til i stedet for hovedspørgsmålet.
+  // Api'en sætter questionIndex ud fra det.
+  reserveQuestionId: z.uuid().optional(),
   durationMs: z.coerce
     .number()
     .int()
@@ -74,6 +80,9 @@ export const AnswerSchema = z.object({
   // for et svar på et opfølgende spørgsmål. Default, så en ny app tåler en
   // ældre api; mainQuestionOf læser et svar uden.
   questionIndex: z.number().int().min(0).nullable().default(null),
+  // Reservespørgsmålet, svaret er givet til i stedet for hovedspørgsmålet
+  // questionIndex. Null for andre svar. Default, så en ny app tåler en ældre api.
+  reserve: z.object({ id: z.uuid(), text: z.string() }).nullable().default(null),
   // Lydsvaret kunne ikke skrives ned. Brugeren kan prøve igen.
   failed: z.boolean(),
   durationMs: z.number().int().min(0).nullable(),

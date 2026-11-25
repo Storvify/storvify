@@ -44,12 +44,12 @@ describe('giftMail', () => {
     expect(mail.html).not.toContain('Gavebevis');
   });
 
-  it('giver testbrugeren guiden og uploadformularen, og indløser ikke gavekortet fra start', () => {
+  it('giver testbrugeren guiden og uploadformularen, og knappen åbner gavekortet', () => {
     const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'test' }, APP);
     for (const body of [mail.html, mail.text]) {
       expect(body).toContain(`${API}/assets/${TEST_GUIDE_PDF}`);
       expect(body).toContain('https://forms.gle/px2pNCVyTy5QTtUQ8');
-      expect(body).not.toContain(`${APP}/gift/`);
+      expect(body).toContain(`${APP}/gift/ABCDEFGHJKLM`);
     }
   });
 

@@ -7,8 +7,10 @@ import {
   giftThanksMail,
   giftTimeNow,
   giftToday,
+  mailAsset,
   QUEUES,
   SEND_DUE_GIFTS,
+  TEST_GUIDE_PDF,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
@@ -73,11 +75,13 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
       );
     for (const gift of due) {
       if (!gift.recipientEmail) continue;
+      const test = gift.issueReason === 'test';
       // Testmailen er fra support, så svar lander i Henvendelser i admin.
       const sent = await sendMail({
         to: gift.recipientEmail,
-        from: gift.issueReason === 'test' ? 'support' : 'noreply',
+        from: test ? 'support' : 'noreply',
         ...giftMail(gift, ENV.APP_URL),
+        ...(test && { attachments: await this.testGuide() }),
       });
       if (!sent) continue;
       await this.db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.id, gift.id));
@@ -87,6 +91,23 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
         // Kopien er en ekstra; går den galt, er gaven stadig sendt.
         if (email) await sendMail({ to: email, from: 'noreply', ...giftCopyMail(gift, ENV.APP_URL) });
       }
+    }
+  }
+
+  /**
+   * Testguiden som vedhæftet fil ved siden af linket i testmailen. Hentes fra
+   * api'en, så PDF'en kun ligger ét sted. Kan den ikke hentes, sendes mailen
+   * uden, for linket står stadig i den.
+   */
+  private async testGuide(): Promise<{ name: string; content: string }[]> {
+    try {
+      const response = await fetch(mailAsset(TEST_GUIDE_PDF));
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      const content = Buffer.from(await response.arrayBuffer()).toString('base64');
+      return [{ name: 'Brugertest af Storvify.pdf', content }];
+    } catch (error) {
+      this.logger.warn(`Testguiden kom ikke med som fil: ${(error as Error).message}`);
+      return [];
     }
   }
 

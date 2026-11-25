@@ -14,6 +14,7 @@ import {
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
 import { topicFollowUps } from './follow-ups';
+import { questions } from './questions';
 
 /**
  * Ét interview pr. bog (docs/BOOK_PIPELINE.md, fase 1). Dækningskort og
@@ -53,6 +54,9 @@ export const interviewMessages = pgTable(
     // Null for svar på et opfølgende spørgsmål og for minder, og for svar fra
     // før emnerne fik tre hovedspørgsmål; de hører til det første.
     questionIndex: smallint(),
+    // Reservespørgsmålet fra banken, svaret er givet til i stedet for
+    // hovedspørgsmålet questionIndex. Null for alle andre svar.
+    reserveQuestionId: uuid().references(() => questions.id, { onDelete: 'set null' }),
     content: text(),
     audioPath: text(),
     audioDurationMs: integer(),

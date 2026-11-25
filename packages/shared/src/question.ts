@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TOPIC_QUESTIONS } from './follow-ups';
 import { LocaleSchema, type Locale } from './locale';
 
 // Spørgsmålsbanken (docs/BOOK_PIPELINE.md). Første version kom fra Notion-siden
@@ -27,7 +28,6 @@ export type QuestionCategory = z.infer<typeof QuestionCategorySchema>;
  * banken har ingen spørgsmål i dem nu, og admin viser dem som "kommer senere".
  */
 export const LATER_QUESTION_CATEGORIES: readonly QuestionCategory[] = [
-  'love',
   'memorial',
   'bedtime',
 ];
@@ -108,6 +108,10 @@ export const QuestionSchema = z.object({
   category: QuestionCategorySchema,
   type: QuestionTypeSchema,
   narrator: NarratorSchema,
+  // Emnet og hovedspørgsmålet (0 er det første), spørgsmålet er reserve til.
+  // Null, når det ikke er koblet.
+  topicKey: z.string().nullable(),
+  topicQuestion: z.number().int().nullable(),
   // Arkiverede spørgsmål stilles ikke, men bevares, fordi interviews peger på dem.
   archivedAt: z.iso.datetime().nullable(),
   translations: z.array(TranslationSchema),
@@ -123,6 +127,9 @@ export const CreateQuestionSchema = z.object({
   category: QuestionCategorySchema,
   type: QuestionTypeSchema,
   narrator: NarratorSchema,
+  // Reserve til et hovedspørgsmål i kataloget. Begge eller ingen; null fjerner koblingen.
+  topicKey: z.string().min(1).max(50).nullable().optional(),
+  topicQuestion: z.number().int().min(0).max(TOPIC_QUESTIONS - 1).nullable().optional(),
 });
 export type CreateQuestion = z.infer<typeof CreateQuestionSchema>;
 
@@ -162,5 +169,11 @@ export type FollowUp = z.infer<typeof FollowUpSchema>;
 export const QuestionBankSchema = z.object({
   questions: z.array(QuestionSchema),
   followUps: z.array(FollowUpSchema),
+  // Emnekatalogets emner med hovedspørgsmålene (den første formulering, på
+  // dansk), så admin kan koble et spørgsmål som reserve. Default, så en ny
+  // admin tåler en ældre api.
+  topics: z
+    .array(z.object({ key: z.string(), title: z.string(), questions: z.array(z.string()) }))
+    .default([]),
 });
 export type QuestionBank = z.infer<typeof QuestionBankSchema>;

@@ -285,6 +285,14 @@ login / opret konto
   stående; "Gem svar og fortsæt" gemmer teksten og går videre til næste emne,
   som efter et lydsvar. Har emnet et svar, står "Næste emne" også i bunden
   under mikrofonen.
+  "Næste emne" siger, hvilket emne den går til: "Næste emne: <titel>" til
+  det næste emne uden svar efter det, man er på. Er der ikke flere efter,
+  går den tilbage til det første uden svar og hedder "Tilbage til emne
+  <nummer>: <titel>", så man ikke uden varsel lander på emne 1. Er der
+  intet andet emne uden svar, er knappen væk. I runde 2 (`?more=1`) går den
+  til næste emne i bogens rækkefølge, med eller uden svar, og fra det sidste
+  tilbage til emne 1. Den samme tekst står nederst i "Et
+  andet spørgsmål".
   Under optagelsen viser bunden, på samme cremefarvede baggrund, tid,
   stopknap og en bølge i bordeaux og koral, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
   Optagelsen stopper af sig selv efter 10 minutter. Skærmen holdes tændt, mens
@@ -303,7 +311,14 @@ login / opret konto
   har lyst til at svare på. Har det nuværende ingen svar og flere
   formuleringer, står de i stedet for det, og et valg gemmes
   (`POST /books/:id/topics/:emne/question` med `optionKey` og `question`, dets
-  nummer). Når hovedspørgsmålene er besvaret, står de opfølgende med. Før det
+  nummer). Under hvert hovedspørgsmål uden svar står 2-3 reservespørgsmål
+  fra spørgsmålsbanken ("I stedet for spørgsmål 2"), så man har noget andet
+  at fortælle om, hvis man går i stå. Et reservespørgsmål står uden
+  ledetråde, og et svar på det tæller som svar på hovedspørgsmålet
+  (docs/BOOK_PIPELINE.md, "Reservespørgsmål"). Når hovedspørgsmålene er
+  besvaret, står de opfølgende med. Nederst i arket kan man gå til et andet
+  emne, når der er et emne uden svar at gå til (i runde 2 det næste i
+  rækkefølgen). Emnet bliver i bogen, og man kommer tilbage til det. Før det
   bladrede knappen i blinde og endte ved den første igen. Har emnet allerede
   svar, står en bjælke over optageknappen med stregerne og hvor meget der er
   fortalt. Et tryk løfter det fortalte op i et ark fra bunden. Arket viser
@@ -376,9 +391,9 @@ login / opret konto
   /books/:id/interview/follow-ups/:followUpId/report`, status `dismissed`).
   Er der ikke flere åbne spørgsmål til emnet, skriver workeren nye, og det
   meldte står blandt de stillede, så det ikke kommer igen. Et svar på en opfølgning gemmes med
-  spørgsmålet (`followUpId`). `?more=1` tager emnerne efter, hvor lidt der er
-  fortalt (`followUpOrder`), lagt når runden begynder, og starter på det
-  første emne, der har et spørgsmål klar. "Næste emne" går videre uden at
+  spørgsmålet (`followUpId`). `?more=1` starter på det emne med mindst fortalt,
+  der har et spørgsmål klar (`followUpOrder`), og går derfra videre i bogens
+  rækkefølge. "Næste emne" går videre uden at
   gemme. Slutskærmen har "Fortæl mere" som hovedknap, når bogen er under
   mærket, og som tredje valg over det. Når bogen når mærket midt i runden,
   vises slutskærmen én gang. Er spørgsmålene ikke klar, vises
@@ -468,8 +483,9 @@ ikke: de beholder skabelonens faste emner.
   og lægger dem i en ny rækkefølge.
 - **Spring emnet over** i interviewet fjerner emnet fra bogen.
 - **Et andet spørgsmål** i interviewet lader fortælleren vælge et af emnets
-  hovedspørgsmål og bytte et hovedspørgsmål uden svar til en anden af de
-  formuleringer, der passer til livsfasen. En ældre app uden valg bytter det
+  hovedspørgsmål, bytte et hovedspørgsmål uden svar til en anden af de
+  formuleringer, der passer til livsfasen, svare på et reservespørgsmål i
+  stedet eller gå til et andet emne. En ældre app uden valg bytter det
   første til den næste (`nextInCycle`).
 
 Et emne med svar kan ikke fravælges, og et hovedspørgsmål med svar kan ikke

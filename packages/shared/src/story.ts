@@ -59,6 +59,11 @@ export const BookStorySchema = z.object({
             options: z.array(
               z.object({ key: z.string(), question: z.string(), prompts: z.array(z.string()) }),
             ),
+            // Reservespørgsmål fra banken, man kan svare på i stedet, hvis man
+            // går i stå. Et svar på et af dem tæller som svar på
+            // hovedspørgsmålet. Tom, når spørgsmålet har svar, og når bogen er
+            // forbi interviewet. Default, så en ny app tåler en ældre api.
+            reserves: z.array(z.object({ id: z.uuid(), text: z.string() })).default([]),
           }),
         )
         .default([]),

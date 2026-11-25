@@ -49,7 +49,7 @@ import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { loadDraft, type DraftKey } from '../../lib/answer-draft';
 import { answerSource, answerWhen } from '../../lib/answer-source';
-import { ASK_BADGE, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
+import { answerMainAsk, ASK_BADGE, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { bookTotals, hasContent } from '../../lib/book-progress';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
@@ -760,7 +760,7 @@ function TopicEditor({
   for (const answer of shown) {
     const main = mainQuestionOf(answer);
     const ask: Ask | null =
-      answer.followUp ?? (main === null ? null : mainAsk(main, mains[main]?.text ?? ''));
+      answer.followUp ?? (main === null ? null : answerMainAsk(answer, main, mains[main]?.text ?? ''));
     const key = ask?.id ?? answer.question ?? '';
     let group = groups.find((item) => item.key === key);
     if (!group) {
@@ -1438,6 +1438,7 @@ function AddText({
               text,
               followUpId: ask && ask.kind !== 'main' ? ask.id : undefined,
               questionIndex: ask?.kind === 'main' ? ask.main : undefined,
+              reserveQuestionId: ask?.kind === 'main' ? ask.reserveId : undefined,
             },
             {
               onSuccess: () => {

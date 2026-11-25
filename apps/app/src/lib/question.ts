@@ -20,7 +20,7 @@ export function mainQuestions(topic: StoryTopic, t: T) {
   const list: StoryTopic['mainQuestions'] =
     topic.mainQuestions.length > 0
       ? topic.mainQuestions
-      : [{ text: topic.question, prompts: topic.prompts, options: [] }];
+      : [{ text: topic.question, prompts: topic.prompts, options: [], reserves: [] }];
   return list.map((main) => ({ ...main, text: main.text ?? topicQuestion(topic, t) }));
 }
 
@@ -32,12 +32,31 @@ export function mainCount(topic: StoryTopic | undefined): number {
 /**
  * Et spørgsmål, man kan svare på: et af emnets hovedspørgsmål (`main` er
  * nummeret, 0 er det første) eller et opfølgende spørgsmål. Et hovedspørgsmål
- * har id'et main-<nummer>, så de to slags kan stå i samme liste.
+ * har id'et main-<nummer>, så de to slags kan stå i samme liste. Et
+ * reservespørgsmål fra banken står i stedet for hovedspørgsmålet `main` og
+ * tæller som svar på det; `reserveId` er dets id i banken.
  */
-export type MainAsk = { id: string; kind: 'main'; main: number; text: string };
+export type MainAsk = { id: string; kind: 'main'; main: number; text: string; reserveId?: string };
 export type Ask = TopicFollowUp | MainAsk;
 
 export const mainAsk = (main: number, text: string): MainAsk => ({ id: `main-${main}`, kind: 'main', main, text });
+
+export const reserveAsk = (main: number, reserveId: string, text: string): MainAsk => ({
+  id: `reserve-${reserveId}`,
+  kind: 'main',
+  main,
+  text,
+  reserveId,
+});
+
+/** Spørgsmålet, et svar er givet til, når det er et hovedspørgsmål eller en reserve til det. */
+export function answerMainAsk(
+  answer: { reserve: { id: string; text: string } | null },
+  main: number,
+  mainText: string,
+): MainAsk {
+  return answer.reserve ? reserveAsk(main, answer.reserve.id, answer.reserve.text) : mainAsk(main, mainText);
+}
 
 /** Emnets hovedspørgsmål uden svar, i rækkefølge. */
 export function openMainAsks(topic: StoryTopic, answers: BookAnswers['topics'][number]['answers'], t: T): MainAsk[] {

@@ -39,7 +39,7 @@ const CARD_FRONT = `linear-gradient(160deg, ${CARD_PLUM} 0%, ${CARD_PLUM} 40%, #
  * vejledning og opgaver". Api'en serverer den som logoerne og med samme cache,
  * så rettes guiden, SKAL tallet i filnavnet tælle op.
  */
-export const TEST_GUIDE_PDF = 'brugertest-1.pdf';
+export const TEST_GUIDE_PDF = 'brugertest-2.pdf';
 
 // Google-formularen, hvor testbrugeren uploader optagelsen og svarer på seks spørgsmål.
 const TEST_UPLOAD_URL = 'https://forms.gle/px2pNCVyTy5QTtUQ8';
@@ -180,63 +180,45 @@ export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
 
 /**
  * Mailen til en testbruger (gavekort udstedt med grunden "Test"). Den er
- * testens vejledning: sådan foregår det, opgaverne, gavekortet og hvor
- * optagelsen uploades, med et link til hele guiden som PDF. Knappen går til
- * appen, ikke til indløsning, for gavekortet bruges først til sidst. Intet
- * gavekort og ingen hilsen. Svar på mailen lander i Henvendelser i admin.
+ * testens vejledning: opgaverne, koden og hvor optagelsen uploades, med
+ * hele guiden som PDF (vedhæftet af workeren og som link). Knappen går til
+ * gavekortet som i den rigtige gavemail, så testen starter, som en
+ * gavemodtagers rejse gør. Intet gavekort og ingen hilsen. Svar på mailen
+ * lander i Henvendelser i admin.
  */
 function testMail(gift: GiftForMail, appUrl: string): GiftMail {
-  const fill = filler(gift, appUrl);
+  const url = `${appUrl}/gift/${gift.code}`;
+  const fill = filler(gift, url);
   const t = (key: string) => escape(fill(key));
   const guideUrl = mailAsset(TEST_GUIDE_PDF);
-  const numbered = (keys: string[]) =>
-    keys
-      .map(
-        (key, i) => `<tr><td style="padding:6px 0;vertical-align:top;width:36px">
-        <div style="width:26px;height:26px;border-radius:13px;background:${ROSA};color:${PLUM};font:700 13px/26px ${FONT};text-align:center">${i + 1}</div>
-      </td><td style="padding:6px 0;font:15px/1.5 ${FONT};color:${PLUM}">${t(key)}</td></tr>`,
-      )
-      .join('');
-  const heading = (key: string) =>
-    `<h2 style="margin:0 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t(key)}</h2>`;
-  const paragraph = (key: string) =>
-    `<p style="margin:12px 0 0;font:15px/1.55 ${FONT};color:${PLUM}">${t(key)}</p>`;
+  const p = (html: string, top = 16) =>
+    `<p style="margin:${top}px 0 0;font:15px/1.6 ${FONT};color:${PLUM}">${html}</p>`;
+  const link = (href: string, key: string) =>
+    `<a href="${escape(href)}" style="font-weight:700;color:${PLUM}">${t(key)}</a>`;
+  const tasks = [1, 2, 3, 4, 5, 6]
+    .map(
+      (n) => `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;font:700 15px/1.6 ${FONT};color:${KORAL}">${n}.</td>
+      <td style="padding:4px 0;font:15px/1.6 ${FONT};color:${PLUM}">${t(`test.task${n}`)}</td></tr>`,
+    )
+    .join('');
 
   const html = mailDocument({
     locale: gift.locale,
     title: t('test.subject'),
     rows: `${mailHeader({ kicker: t('test.kicker'), title: t('test.title'), lead: t('test.lead') })}
-  <tr><td class="sv-px" align="center" style="padding:32px 32px 8px">
-    ${mailButton(appUrl, t('test.button'))}
+  <tr><td class="sv-px" align="center" style="padding:32px 32px 4px">
+    ${mailButton(url, t('test.button'))}
   </td></tr>
-  <tr><td class="sv-px" style="padding:24px 40px 0">
-    ${heading('test.stepsTitle')}
-    <table role="presentation" cellpadding="0" cellspacing="0">${numbered(['test.step1', 'test.step2', 'test.step3'])}</table>
-    <p style="margin:12px 0 0;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.guideLead')} <a href="${escape(guideUrl)}" style="font-weight:700;color:${PLUM}">${t('test.guide')}</a></p>
-  </td></tr>
-  <tr><td class="sv-px" style="padding:28px 40px 0">
-    ${heading('test.tasksTitle')}
-    <p style="margin:0 0 8px;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.tasksLead')}</p>
-    <table role="presentation" cellpadding="0" cellspacing="0">${numbered(['test.task1', 'test.task2', 'test.task3', 'test.task4', 'test.task5', 'test.task6'])}</table>
-    ${paragraph('test.tasksNote')}
-  </td></tr>
-  <tr><td class="sv-px" style="padding:28px 40px 0">
-    ${heading('test.giftTitle')}
-    <p style="margin:0;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.gift')}</p>
-  </td></tr>
-  <tr><td class="sv-px" align="center" style="padding:16px 40px 0">
-    <span style="display:inline-block;background:${CREME};border:2px dashed ${ROSA};border-radius:12px;padding:12px 20px;font:700 20px monospace;letter-spacing:.12em;color:${PLUM};white-space:nowrap">${escape(formatGiftCode(gift.code))}</span>
-    <p style="margin:12px 0 0;font:14px/1.5 ${FONT};color:${PLUM}">${t('giftHtml.validUntil')}${gift.extraPages > 0 ? ` &middot; ${t('giftHtml.extraPages')}` : ''}</p>
-  </td></tr>
-  <tr><td class="sv-px" style="padding:28px 40px 0">
-    ${heading('test.doneTitle')}
-    <p style="margin:0;font:15px/1.55 ${FONT};color:${PLUM}">${t('test.done')}</p>
-  </td></tr>
-  <tr><td class="sv-px" align="center" style="padding:20px 32px 0">
-    <a class="sv-btn" href="${escape(TEST_UPLOAD_URL)}" style="display:inline-block;border:2px solid ${KORAL};color:${PLUM};text-decoration:none;border-radius:999px;padding:14px 28px;font:700 16px ${FONT}">${t('test.upload')}</a>
-  </td></tr>
-  <tr><td class="sv-px" style="padding:24px 40px 28px">
-    <table role="presentation" width="70%" align="center" cellpadding="0" cellspacing="0"><tr><td style="font:13px/1.55 ${FONT};color:${MUTED};text-align:center">${t('test.privacy')}</td></tr></table>
+  <tr><td class="sv-px" style="padding:20px 40px 0">
+    ${p(`${t('test.guideLead')} ${link(guideUrl, 'test.guide')}`, 0)}
+    <h2 style="margin:28px 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.tasksTitle')}</h2>
+    ${p(t('test.tasksLead'), 0)}
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:8px">${tasks}</table>
+    ${p(t('test.tasksNote'))}
+    ${p(`${t('test.gift')} <strong style="font-family:monospace;letter-spacing:.06em;white-space:nowrap">${escape(formatGiftCode(gift.code))}</strong>. ${t('test.giftValid')}`)}
+    <h2 style="margin:28px 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.doneTitle')}</h2>
+    ${p(`${t('test.done')} ${link(TEST_UPLOAD_URL, 'test.upload')}`, 0)}
+    <p style="margin:24px 0 28px;font:13px/1.55 ${FONT};color:${MUTED}">${t('test.privacy')}</p>
   </td></tr>
   ${mailFooter(gift.locale, t('test.footer'))}`,
   });

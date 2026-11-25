@@ -20,6 +20,8 @@ import {
   interviewMessages,
   interviewSessions,
   profiles,
+  questions,
+  questionTranslations,
   storyBibles,
   topicFollowUps,
   type Db,
@@ -42,6 +44,7 @@ import {
   bookProgress,
   choosePrompt,
   promptSlot,
+  questionVariables,
   nextSetupStep,
   QUEUES,
   resolveFlow,
@@ -575,8 +578,10 @@ export class BooksService {
           eq(interviewMessages.topicKey, bookPromptChoices.topicKey),
           // Kun svar på det hovedspørgsmål, pladsen hører til: opfølgninger
           // får folk til at fortælle mere, uanset formuleringen. Ledetrådene
-          // hører til det første.
+          // hører til det første. Et svar på et reservespørgsmål er ikke
+          // et svar på formuleringen.
           isNull(interviewMessages.followUpId),
+          isNull(interviewMessages.reserveQuestionId),
           slot < 0
             ? eq(interviewMessages.questionIndex, -slot)
             : or(isNull(interviewMessages.questionIndex), eq(interviewMessages.questionIndex, 0)),
@@ -660,6 +665,13 @@ export class BooksService {
       : [];
     const mains = await this.answeredMains(id);
     const lang = locale ?? book.locale;
+    // Reservespørgsmålene fra banken, kun mens der fortælles.
+    const reserves = answersEditable(book)
+      ? await this.reserveQuestions(
+          list.map((topic) => topic.key),
+          lang,
+        )
+      : [];
     // Formuleringen på en plads: bogens gemte valg, ellers vælges og gemmes en.
     const pick = async (topicKey: string, slot: number, options: PromptOption[]) =>
       options.length === 1
@@ -686,12 +698,17 @@ export class BooksService {
       const mainQuestions: BookStory['topics'][number]['mainQuestions'] = [];
       for (const [q, question] of (topic.questions ?? []).entries()) {
         if (!Array.isArray(question)) {
-          mainQuestions.push({ text: question[lang], prompts: texts, options: [] });
+          mainQuestions.push({ text: question[lang], prompts: texts, options: [], reserves: [] });
           continue;
         }
         const options = fitting(question, stage);
         const option = await pick(topic.key, promptSlot(q), options);
         mainQuestions.push({
+          reserves: told.has(q)
+            ? []
+            : reserves
+                .filter((r) => r.topicKey === topic.key && r.topicQuestion === q)
+                .map(({ id, text }) => ({ id, text })),
           text: option.text[lang],
           prompts: option.prompts?.map((p) => p[lang]) ?? texts,
           options:
@@ -705,7 +722,9 @@ export class BooksService {
         });
       }
       // Uden hovedspørgsmål viser appen "Fortæl om <titel>".
-      if (mainQuestions.length === 0) mainQuestions.push({ text: null, prompts: texts, options: [] });
+      if (mainQuestions.length === 0) {
+        mainQuestions.push({ text: null, prompts: texts, options: [], reserves: [] });
+      }
       const first = mainQuestions[0]!;
       const open = editable && !answers.has(topic.key);
       topics.push({
@@ -876,6 +895,37 @@ export class BooksService {
       throw new BadRequestException(`Choose between ${min} and ${max} topics`);
     }
     return [...keys];
+  }
+
+  /**
+   * Bankens reservespørgsmål til emnerne på sproget, i den rækkefølge de blev
+   * lagt ind. Et spørgsmål uden tekst på sproget eller med variabler (som
+   * interviewet ikke udfylder her) springes over.
+   */
+  private async reserveQuestions(topicKeys: string[], locale: Locale) {
+    if (topicKeys.length === 0) return [];
+    const rows = await this.db
+      .select({
+        id: questions.id,
+        topicKey: questions.topicKey,
+        topicQuestion: questions.topicQuestion,
+        locale: questions.locale,
+        text: questions.text,
+        translation: questionTranslations.text,
+      })
+      .from(questions)
+      .leftJoin(
+        questionTranslations,
+        and(eq(questionTranslations.questionId, questions.id), eq(questionTranslations.locale, locale)),
+      )
+      .where(and(inArray(questions.topicKey, topicKeys), isNull(questions.archivedAt)))
+      .orderBy(asc(questions.createdAt), asc(questions.text));
+    return rows.flatMap((row) => {
+      const text = row.locale === locale ? row.text : row.translation;
+      return text && questionVariables(text).length === 0
+        ? [{ id: row.id, topicKey: row.topicKey, topicQuestion: row.topicQuestion, text }]
+        : [];
+    });
   }
 
   /**
