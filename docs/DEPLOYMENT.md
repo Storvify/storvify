@@ -248,6 +248,21 @@ Opsætning (gøres af Marc i Cloudflare Zero Trust):
 
 Lokalt har requests ingen Access-header, så Bull Board svarer 401 i dev.
 
+### Testpersoner gennem Access
+
+Mens appen er låst bag Access-appen "Storvify", kommer testpersoner ind via
+Zero Trust-listen "Testpersoner" (type Emails). Appen har politikken
+"Testpersoner" (Allow, Include → Email list) ved siden af "Arzonic only", og de
+logger ind med One-time PIN. Admin har sin egen Access-app med kun "Arzonic
+only", så testpersonerne ikke kommer ind dér.
+
+Api'en sætter modtageren af et testgavekort på listen, når det udstedes eller
+gensendes til en ny mail, og tager mailen af, når det annulleres
+(`apps/api/src/customers/tester-access.service.ts`). Fejler Cloudflare, gælder
+gavekortet stadig, og api'en logger fejlen; så sættes mailen på listen i hånden.
+Nøglerne i Infisical: `CF_ACCOUNT_ID`, `CF_TESTERS_LIST_ID` og
+`CF_API_TOKEN` (kun Account → Zero Trust → Edit).
+
 ### Opsætning af web og app (gøres af Marc, kræver login)
 
 **GitHub-secrets** (`Storvify/storvify` → Settings → Secrets → Actions). Ud over

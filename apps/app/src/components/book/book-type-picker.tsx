@@ -51,7 +51,7 @@ export function BookTypePicker({
 
       <aside
         aria-live="polite"
-        className="sv-panel sticky top-20 hidden flex-col rounded-box bg-primary p-9 text-primary-content lg:flex"
+        className="sv-panel sv-panel-light sticky top-20 hidden flex-col rounded-box bg-primary p-9 text-primary-content lg:flex"
       >
         <span className="sv-eyebrow">{t('flow.type.details')}</span>
         <h2 className="mt-2.5 text-[28px] font-bold leading-tight">

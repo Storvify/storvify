@@ -232,12 +232,6 @@
   outline: 1px solid rgb(69 6 42 / 0.12);
   outline-offset: -1px;
 }
-/* Bordeaux forsvinder næsten på den mørke flade; en svag lys kant holder den
-   fri af baggrunden uden at ændre farven. */
-[data-theme$='-dark'] .sv-cover-bordeaux {
-  outline: 1px solid rgb(252 246 234 / 0.16);
-  outline-offset: -1px;
-}
 [data-theme$='-dark'] .sv-cover-cream {
   outline: none;
 }
@@ -252,7 +246,8 @@
 /* Fremhævede bokse på primary, fx "Fortsæt hvor du slap" og "Sådan bliver
    bogen" ved valg af bogtype: i mørk visning får de appens egen flade med en
    tynd kant i stedet for creme, og knappen er koral, så den er det, man ser
-   først. Med sv-panel-light gælder det også i lys visning (biblioteksboksen),
+   først. Med sv-panel-light gælder det også i lys visning (biblioteksboksen og
+   boksen ved valg af bogtype),
    så den ikke står som en tung bordeaux flade. */
 [data-theme$='-dark'] .sv-panel,
 .sv-panel.sv-panel-light {

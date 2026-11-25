@@ -449,13 +449,18 @@ export function Library() {
               return (
                 <div key={book.id} className="flex items-center gap-2 border-t border-base-300 py-3 last:border-b md:gap-3">
                   <Link to={bookLink(book)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 hover:bg-base-200 md:gap-4">
+                    {/* Bogen står på en lille flade som i gittervisningen, så den kan ses på både lys og mørk baggrund. */}
                     <span
                       aria-hidden
-                      className={`flex h-[64px] w-12 shrink-0 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 sv-cover-${book.coverColor}`}
+                      className="flex shrink-0 items-center justify-center rounded-xl bg-base-200 px-3 py-1.5 transition-colors group-hover:bg-base-300"
                     >
-                      <span className="flex gap-0.5">
-                        <span className="size-1 rounded-full bg-(--sv-dot-1)" />
-                        <span className="size-1 rounded-full bg-(--sv-dot-2)" />
+                      <span
+                        className={`flex h-[64px] w-12 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 sv-cover-${book.coverColor}`}
+                      >
+                        <span className="flex gap-0.5">
+                          <span className="size-1 rounded-full bg-(--sv-dot-1)" />
+                          <span className="size-1 rounded-full bg-(--sv-dot-2)" />
+                        </span>
                       </span>
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">

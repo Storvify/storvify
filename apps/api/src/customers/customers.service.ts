@@ -47,6 +47,7 @@ import { DB } from '../db/db.module';
 import { assertDeliverOn, giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
 import { SupportThreadsService } from '../support/support-threads.service';
+import { TesterAccessService } from './tester-access.service';
 import { isTester } from './testers';
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -277,6 +278,7 @@ export class CustomersService {
     @Inject(DB) private readonly db: Db,
     private readonly threads: SupportThreadsService,
     @InjectQueue(QUEUES.gifts) private readonly giftsQueue: Queue,
+    private readonly testerAccess: TesterAccessService,
   ) {}
 
   async list(filter: AdminCustomerFilter): Promise<AdminCustomerList> {
@@ -534,6 +536,10 @@ export class CustomersService {
       });
       return gift!.id;
     });
+    // En testperson skal kunne komme gennem Cloudflare Access, før mailen sendes.
+    if (input.reason === 'test' && input.recipientEmail) {
+      await this.testerAccess.allow(input.recipientEmail);
+    }
     sendDueGiftsNow(this.giftsQueue, this.logger);
     return this.giftCard(id);
   }
@@ -541,7 +547,7 @@ export class CustomersService {
   // Sender mailen igen med det samme, evt. til en rettet mail. En print-gave
   // bliver til en mail-gave.
   async resend(staffId: string, id: string, input: ResendGift): Promise<AdminGiftCardDetail> {
-    await this.change(staffId, id, 'gift_resent', input.note, () => {
+    const gift = await this.change(staffId, id, 'gift_resent', input.note, () => {
       const now = new Date();
       return {
         recipientEmail: input.recipientEmail,
@@ -551,26 +557,30 @@ export class CustomersService {
         deliverTime: giftTimeNow(now),
       };
     });
+    if (gift.issueReason === 'test') await this.testerAccess.allow(input.recipientEmail);
     sendDueGiftsNow(this.giftsQueue, this.logger);
     return this.giftCard(id);
   }
 
   async cancel(staffId: string, id: string, input: CancelGift): Promise<AdminGiftCardDetail> {
-    await this.change(staffId, id, 'gift_cancelled', input.note, () => ({
+    const gift = await this.change(staffId, id, 'gift_cancelled', input.note, () => ({
       cancelledAt: new Date(),
     }));
+    if (gift.issueReason === 'test' && gift.recipientEmail) {
+      await this.testerAccess.revoke(gift.recipientEmail);
+    }
     return this.giftCard(id);
   }
 
   // Ændrer et gavekort, der hverken er indløst, annulleret eller udløbet, og
-  // logger det. Ellers 409.
+  // logger det. Ellers 409. Giver gavekortet tilbage, som det var før.
   private async change(
     staffId: string,
     id: string,
     action: 'gift_resent' | 'gift_cancelled',
     note: string,
     values: () => Partial<typeof giftCards.$inferInsert>,
-  ): Promise<void> {
+  ): Promise<typeof giftCards.$inferSelect> {
     const [gift] = await this.db
       .select()
       .from(giftCards)
@@ -596,6 +606,7 @@ export class CustomersService {
         note,
       });
     });
+    return gift;
   }
 
   // Kunden, et udstedt gavekort blev givet til.

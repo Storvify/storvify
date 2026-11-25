@@ -32,6 +32,7 @@ let db: Db;
 let customers: CustomersService;
 let gifts: GiftsService;
 let giftsQueue: { add: ReturnType<typeof vi.fn> };
+let testerAccess: { allow: ReturnType<typeof vi.fn>; revoke: ReturnType<typeof vi.fn> };
 
 beforeEach(async () => {
   const client = new PGlite();
@@ -60,7 +61,13 @@ beforeEach(async () => {
     { id: RECIPIENT, name: 'Mor' },
   ]);
   giftsQueue = { add: vi.fn().mockResolvedValue(undefined) };
-  customers = new CustomersService(db, new SupportThreadsService(db, {} as never, {} as never), giftsQueue as never);
+  testerAccess = { allow: vi.fn().mockResolvedValue(undefined), revoke: vi.fn().mockResolvedValue(undefined) };
+  customers = new CustomersService(
+    db,
+    new SupportThreadsService(db, {} as never, {} as never),
+    giftsQueue as never,
+    testerAccess as never,
+  );
   gifts = new GiftsService(
     db,
     { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService,
@@ -159,6 +166,22 @@ describe('gavekort fra admin', () => {
     await expect(
       customers.resend(STAFF, gift.id, { recipientEmail: 'ny@example.com', note: 'x' }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  // Appen er låst bag Cloudflare Access før lanceringen. En testperson kommer
+  // ind via listen "Testpersoner", så længe testgavekortet gælder.
+  it('kun et testgavekort giver modtageren adgang gennem Access, og annulleres det, fjernes den', async () => {
+    await issue();
+    expect(testerAccess.allow).not.toHaveBeenCalled();
+
+    const gift = await issue({ reason: 'test' });
+    expect(testerAccess.allow).toHaveBeenCalledWith('mor@example.com');
+
+    await customers.resend(STAFF, gift.id, { recipientEmail: 'mor2@example.com', note: 'Ny mail' });
+    expect(testerAccess.allow).toHaveBeenLastCalledWith('mor2@example.com');
+
+    await customers.cancel(STAFF, gift.id, { note: 'Testen er slut' });
+    expect(testerAccess.revoke).toHaveBeenCalledWith('mor2@example.com');
   });
 });
 
