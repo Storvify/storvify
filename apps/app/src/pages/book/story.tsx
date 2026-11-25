@@ -133,7 +133,9 @@ function StoryOverview({ id }: { id: string }) {
                     : 'flex items-baseline justify-between gap-3'
                 }
               >
-                <h2 className="text-xl font-bold leading-snug [overflow-wrap:anywhere]">{book.title}</h2>
+                <h2 className="text-xl font-bold leading-snug [overflow-wrap:anywhere]">
+                  {book.title}
+                </h2>
               </div>
               {/* Hvor fuld bogen er, med mærket ved "nok til en bog". Emner,
                   spørgsmål, ord og minutter står i "Dine svar". */}
@@ -144,13 +146,17 @@ function StoryOverview({ id }: { id: string }) {
               )}
               {nextTopic && (
                 <>
-                  <p className="sv-eyebrow mt-2 border-t border-base-300 pt-4">{t('story.nextTopic')}</p>
+                  <p className="sv-eyebrow mt-2 border-t border-base-300 pt-4">
+                    {t('story.nextTopic')}
+                  </p>
                   <p className="mt-1 text-lg font-bold leading-snug">{nextTopic.title}</p>
                 </>
               )}
               {needMore && (
                 <>
-                  <p className="sv-eyebrow mt-2 border-t border-base-300 pt-4">{t('story.moreStep')}</p>
+                  <p className="sv-eyebrow mt-2 border-t border-base-300 pt-4">
+                    {t('story.moreStep')}
+                  </p>
                   <p className="mt-1 text-lg font-bold leading-snug">{t('story.moreNeeded')}</p>
                 </>
               )}
@@ -324,7 +330,8 @@ type StageState = 'done' | 'current' | 'upcoming';
 // Rejsen, som brugeren ser den. Backendens trin samles: dispositionen og
 // kapitel 1 er ét trin, fordi de sker af sig selv efter hinanden, og alt efter
 // købet (resten skrives, gennemlæsning, oplæsning) er ét trin.
-type JourneyStep = 'setup' | 'interview' | 'memories' | 'facts' | 'drafting' | 'sample' | 'finishing';
+type JourneyStep =
+  'setup' | 'interview' | 'memories' | 'facts' | 'drafting' | 'sample' | 'finishing';
 
 function journeySteps(book: Book): JourneyStep[] {
   const told = book.flow.filter(
@@ -364,7 +371,8 @@ function Journey({
   const steps = journeySteps(book);
   const current = currentJourneyStep(book);
   // En færdig bog har klaret hele rejsen.
-  const currentIndex = book.progress.stage === 'ready' ? steps.length : current ? steps.indexOf(current) : -1;
+  const currentIndex =
+    book.progress.stage === 'ready' ? steps.length : current ? steps.indexOf(current) : -1;
   const stage = book.progress.stage;
 
   return (
@@ -412,7 +420,11 @@ function Journey({
                     : 'mt-0.5 text-[15px] leading-snug sv-muted'
                 }
               >
-                {t(step === 'drafting' && state === 'done' ? 'journey.draftingDone' : `journey.${step}`)}
+                {t(
+                  step === 'drafting' && state === 'done'
+                    ? 'journey.draftingDone'
+                    : `journey.${step}`,
+                )}
               </p>
               {step === 'finishing' && stage === 'writing' && book.chapters.total > 0 && (
                 <WritingProgress done={book.chapters.done} total={book.chapters.total} />
@@ -454,7 +466,9 @@ function Journey({
                           {/* Fluebenet kommer først, når emnets tre spørgsmål er
                               besvaret, så det siger det samme som stregerne. */}
                           <TopicMark
-                            status={status === 'done' && answered < TOPIC_QUESTIONS ? 'started' : status}
+                            status={
+                              status === 'done' && answered < TOPIC_QUESTIONS ? 'started' : status
+                            }
                           />
                           <span
                             className={
@@ -512,47 +526,94 @@ function DraftingStatus({ book }: { book: Book }) {
   const steps = [t('drafting.step.outline'), t('drafting.step.chapter'), t('drafting.step.ready')];
   const now = writing ? 1 : 0;
   return (
-    <section
-      aria-labelledby="drafting"
-      aria-live="polite"
-      className="mt-6 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
+    <>
+      <section
+        aria-labelledby="drafting"
+        aria-live="polite"
+        className="mt-6 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
+      >
+        <h2 id="drafting" className="text-xl font-bold leading-snug">
+          {t(failed ? 'drafting.failed' : 'drafting.title')}
+        </h2>
+        <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">
+          {t(failed ? 'drafting.failedLead' : 'drafting.lead')}
+        </p>
+        {failed ? (
+          <Link to={`${bookPath(book)}/outline`} className={JOURNEY_BUTTON}>
+            {t('outline.retry')}
+            <ChevronRightIcon className="size-4" />
+          </Link>
+        ) : (
+          <ol className="mt-4 flex flex-col gap-2.5">
+            {steps.map((label, i) => (
+              <li
+                key={label}
+                aria-current={i === now ? 'step' : undefined}
+                className={`flex items-center gap-3 text-base ${i === now ? 'font-bold' : i > now ? 'sv-muted' : ''}`}
+              >
+                {i < now ? (
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
+                    <CheckIcon className="size-3.5" />
+                  </span>
+                ) : i === now ? (
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
+                    <span className="sv-now size-2 rounded-full bg-primary" />
+                  </span>
+                ) : (
+                  <span className="size-6 shrink-0 rounded-full border-2 border-base-300" />
+                )}
+                {label}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      {!failed && <WritingPage />}
+    </>
+  );
+}
+
+// Linjernes bredde på siden, der skrives.
+const PAGE_LINES = [100, 92, 100, 78, 100, 64, 96, 40];
+
+// Under ventetiden: en side med "Kapitel 1", hvor linjerne skrives én ad gangen
+// bag en blinkende markør, så man kan se, at der arbejdes. Når siden er fuld,
+// begynder den forfra. Ved reduceret bevægelse står siden stille og fyldt.
+function WritingPage() {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(() =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches ? PAGE_LINES.length : 1,
+  );
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setInterval(() => setShown((n) => (n >= PAGE_LINES.length ? 1 : n + 1)), 700);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div
+      aria-hidden
+      className="mx-auto mt-8 w-full max-w-sm rounded-lg border border-base-300 bg-white px-7 pt-7 pb-9 lg:mt-10"
     >
-      <h2 id="drafting" className="text-xl font-bold leading-snug">
-        {t(failed ? 'drafting.failed' : 'drafting.title')}
-      </h2>
-      <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">
-        {t(failed ? 'drafting.failedLead' : 'drafting.lead')}
-      </p>
-      {failed ? (
-        <Link to={`${bookPath(book)}/outline`} className={JOURNEY_BUTTON}>
-          {t('outline.retry')}
-          <ChevronRightIcon className="size-4" />
-        </Link>
-      ) : (
-        <ol className="mt-4 flex flex-col gap-2.5">
-          {steps.map((label, i) => (
-            <li
-              key={label}
-              aria-current={i === now ? 'step' : undefined}
-              className={`flex items-center gap-3 text-base ${i === now ? 'font-bold' : i > now ? 'sv-muted' : ''}`}
-            >
-              {i < now ? (
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
-                  <CheckIcon className="size-3.5" />
-                </span>
-              ) : i === now ? (
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
-                  <span className="sv-now size-2 rounded-full bg-primary" />
-                </span>
-              ) : (
-                <span className="size-6 shrink-0 rounded-full border-2 border-base-300" />
-              )}
-              {label}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+      <p className="sv-display text-xl">{t('drafting.page')}</p>
+      {/* Alle linjer står der hele tiden, så siden ikke vokser; de kommende er
+          usynlige. Nøglen skifter, når en linje kommer frem, så den skrives igen. */}
+      <div className="mt-4 flex flex-col gap-3">
+        {PAGE_LINES.map((width, i) => (
+          <div key={i} className="flex h-3.5 items-center gap-1">
+            {i < shown ? (
+              <span
+                key="on"
+                className="sv-type h-1.5 rounded-full bg-base-300"
+                style={{ width: `${width}%` }}
+              />
+            ) : (
+              <span key="off" className="invisible h-1.5" />
+            )}
+            {i === shown - 1 && <span className="sv-cursor h-3.5 w-0.5 shrink-0 bg-secondary" />}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
