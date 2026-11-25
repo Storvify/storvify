@@ -18,6 +18,7 @@ import {
   LocaleSchema,
   RenameBookSchema,
   SaveSetupStepSchema,
+  UpdateBookCoverSchema,
   UpdateTopicsSchema,
   type Book,
   type BookSetup,
@@ -30,6 +31,7 @@ import {
   type Locale,
   type RenameBook,
   type SaveSetupStep,
+  type UpdateBookCover,
   type UpdateTopics,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
@@ -139,6 +141,15 @@ export class BooksController {
     @Body(new ZodValidationPipe(RenameBookSchema)) input: RenameBook,
   ): Promise<Book> {
     return this.books.rename(userId, id, input);
+  }
+
+  @Patch(':id/cover')
+  updateCover(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(UpdateBookCoverSchema)) input: UpdateBookCover,
+  ): Promise<Book> {
+    return this.books.updateCover(userId, id, input);
   }
 
   @Delete(':id')

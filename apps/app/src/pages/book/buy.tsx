@@ -1,5 +1,5 @@
 import { useBook, useBookSample, useCheckout, useWaiveWithdrawal } from '@storvify/api-client';
-import { pagesPrice, PAGE_STEP, type BookSample, type LegalDoc } from '@storvify/shared';
+import { pagesPrice, PAGE_STEP, type BookCoverColor, type BookSample, type LegalDoc } from '@storvify/shared';
 import {
   CheckoutElementsProvider,
   ExpressCheckoutElement,
@@ -18,8 +18,9 @@ import { FormError } from '../../components/ui/form-error';
 import { LegalModal } from '../../components/ui/legal-modal';
 import { GiftIcon, LockIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
-import { LOGO } from '../../lib/brand';
+import { Logo } from '../../components/ui/logo';
 import { formatPrice } from '../../lib/price';
+import { useDarkTheme } from '../../lib/theme';
 
 // Betalingssiden (designet "Smagsprøve og køb", Betaling): længden vælges
 // mellem bogtypens og den anbefalede, kreditten fra et gavekort trækkes fra,
@@ -48,7 +49,7 @@ export function Buy() {
         // betaler til, og hvor man er.
         title={
           <span className="inline-flex items-center gap-3">
-            <img src={LOGO} alt="Storvify" className="block h-6 sm:h-7" />
+            <Logo className="block h-6 sm:h-7" />
             <span aria-hidden className="h-5 w-px bg-base-300" />
             <span>{t('buy.title')}</span>
           </span>
@@ -63,7 +64,7 @@ export function Buy() {
       <main
         className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${STORY_WIDTH}`}
       >
-        <BuyForm id={id} title={book.title} locale={book.locale} sample={sample.data} />
+        <BuyForm id={id} title={book.title} cover={book.coverColor} locale={book.locale} sample={sample.data} />
       </main>
     </div>
   );
@@ -72,11 +73,13 @@ export function Buy() {
 function BuyForm({
   id,
   title,
+  cover,
   locale,
   sample,
 }: {
   id: string;
   title: string;
+  cover: BookCoverColor;
   locale: string;
   sample: BookSample;
 }) {
@@ -109,14 +112,16 @@ function BuyForm({
   return (
     // På mobil står bogen og oversigten lige under overskriften, før længde,
     // gavekort og betaling: sektionen er "contents", og rækkefølgen sættes med
-    // order. Fra lg står oversigten i sin egen spalte til højre.
-    <div className="flex flex-col gap-7 lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-20">
-      <section className="contents lg:flex lg:flex-col lg:gap-7">
-        <header className="sv-step-in flex flex-col gap-2.5">
-          <h2 className="sv-display text-[32px] leading-tight lg:text-[44px]">
-            {t('buy.eyebrow')}
-          </h2>
-        </header>
+    // order. Fra lg står oversigten i sin egen spalte til højre, under
+    // overskriften, så den flugter med det første valg (længde, gavekort eller
+    // betaling).
+    <div className="flex flex-col gap-7 lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-x-20 lg:gap-y-7">
+      <header className="sv-step-in flex flex-col gap-2.5">
+        <h2 className="sv-display text-center text-[32px] leading-tight lg:text-left lg:text-[44px]">
+          {t('buy.eyebrow')}
+        </h2>
+      </header>
+      <section className="contents lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:gap-7">
 
         {/* Er der kun én længde, er der intet at vælge. */}
         {options.length > 1 && (
@@ -196,15 +201,15 @@ function BuyForm({
         </div>
       </section>
 
-      <aside className="order-1 flex flex-col gap-6 rounded-3xl lg:order-none border border-base-300 bg-base-200 p-6 sm:p-8">
+      <aside className="order-1 flex flex-col gap-6 rounded-3xl lg:order-none lg:col-start-2 lg:row-start-2 border border-base-300 bg-base-200 p-6 sm:p-8">
         <div className="flex items-center gap-4">
           <div
             aria-hidden
-            className="flex h-[100px] w-[72px] shrink-0 flex-col justify-end rounded-[3px_8px_8px_3px] border-l-[5px] border-black/35 bg-primary p-2"
+            className={`flex h-[100px] w-[72px] shrink-0 flex-col justify-end rounded-[3px_8px_8px_3px] border-l-[5px] sv-cover-${cover} p-2`}
           >
             <span className="flex gap-1">
-              <span className="size-1 rounded-full bg-secondary" />
-              <span className="size-1 rounded-full bg-primary-content" />
+              <span className="size-1 rounded-full bg-(--sv-dot-1)" />
+              <span className="size-1 rounded-full bg-(--sv-dot-2)" />
             </span>
           </div>
           <div className="flex min-w-0 flex-col gap-1">
@@ -323,19 +328,32 @@ function UseGift({
 // Afkaldet på fortrydelsesretten (forbrugeraftaleloven § 18, stk. 2, nr. 13):
 // et flueben, der ikke er sat fra start, lige over knappen. Knappen kan ikke
 // trykkes, før det er sat. Ordren gemmer tidspunktet, og
-// ordrebekræftelsen gentager det (docs/DOMAIN.md).
+// ordrebekræftelsen gentager det (docs/DOMAIN.md). Linket åbner vilkårene ved
+// afsnittet om fortrydelsesret; det står uden for label, så et tryk på det ikke
+// sætter fluebenet. På desktop er teksten højst så bred, at den står på to
+// linjer på dansk og engelsk.
 function Waiver({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   const { t } = useI18n();
+  const [reading, setReading] = useState(false);
   return (
-    <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-snug text-pretty">
+    <div className="flex items-start gap-3 text-[15px] leading-snug text-pretty lg:max-w-[35rem]">
       <input
+        id="buy-waiver"
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         className="checkbox checkbox-primary mt-0.5 shrink-0"
       />
-      {t('buy.waiver')}
-    </label>
+      <p>
+        <label htmlFor="buy-waiver" className="cursor-pointer">
+          {t('buy.waiver')}
+        </label>{' '}
+        <button type="button" className="link" onClick={() => setReading(true)}>
+          {t('buy.waiverLink')}
+        </button>
+      </p>
+      {reading && <LegalModal doc="terms" section="withdrawal" onClose={() => setReading(false)} />}
+    </div>
   );
 }
 
@@ -392,6 +410,7 @@ function Payment({
   const [session, setSession] = useState<{ key: string; secret: string | null } | null>(null);
   const secret = session?.key === key ? session.secret : null;
   const { mutate } = checkout;
+  const dark = useDarkTheme();
 
   useEffect(() => {
     // Venter et øjeblik, så hurtige skift mellem længder ikke laver en
@@ -419,27 +438,34 @@ function Payment({
     );
   }
   return (
+    // Skiftes temaet, tegnes felterne igen i det nye.
     <CheckoutElementsProvider
-      key={secret}
+      key={`${secret}:${dark}`}
       stripe={stripeFor(locale)}
-      options={{ clientSecret: secret, elementsOptions: { appearance: APPEARANCE } }}
+      options={{ clientSecret: secret, elementsOptions: { appearance: appearance(dark) } }}
     >
       <PayForm id={id} due={due} waived={waived} onWaive={onWaive} />
     </CheckoutElementsProvider>
   );
 }
 
-// Stripes felter i Storvifys farver (designsystemet).
-const APPEARANCE = {
-  theme: 'stripe' as const,
-  variables: {
-    colorPrimary: '#45062A',
-    colorBackground: '#FCF6EA',
-    colorText: '#45062A',
-    fontFamily: '"DM Sans", system-ui, sans-serif',
-    borderRadius: '12px',
-  },
-};
+// Stripes felter i Storvifys farver. Stripe kan ikke læse CSS-variabler, så
+// temaets farver hentes fra siden, når felterne tegnes: i lys creme og
+// bordeaux som før, i mørk temaets mørke flade og dæmpede creme.
+function appearance(dark: boolean) {
+  const token = (name: string) =>
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return {
+    theme: dark ? ('night' as const) : ('stripe' as const),
+    variables: {
+      colorPrimary: token('--color-primary'),
+      colorBackground: token(dark ? '--color-base-200' : '--color-base-100'),
+      colorText: token('--color-base-content'),
+      fontFamily: '"DM Sans", system-ui, sans-serif',
+      borderRadius: '12px',
+    },
+  };
+}
 
 function PayForm({
   id,
@@ -455,6 +481,9 @@ function PayForm({
   const { t } = useI18n();
   const result = useCheckoutElements();
   const waive = useWaiveWithdrawal(id);
+  // Apple og Google tillader kun sort eller hvid på deres knapper: sort i lys,
+  // hvid i mørk.
+  const wallet = useDarkTheme() ? 'white' : 'black';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Apple Pay og Google Pay står øverst, når browseren har dem. Ellers er der
@@ -506,7 +535,7 @@ function PayForm({
           <ExpressCheckoutElement
             options={{
               buttonHeight: 52,
-              buttonTheme: { applePay: 'black', googlePay: 'black' },
+              buttonTheme: { applePay: wallet, googlePay: wallet },
               buttonType: { applePay: 'buy', googlePay: 'buy' },
               layout: { maxColumns: 2, overflow: 'never' },
               paymentMethodOrder: ['applePay', 'googlePay'],

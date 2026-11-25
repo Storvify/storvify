@@ -112,7 +112,7 @@ function Choose({ id, proposals }: { id: string; proposals: OutlineProposal[] })
               return (
                 <label
                   key={proposal.style}
-                  className={`flex w-[86%] shrink-0 cursor-pointer snap-center flex-col rounded-3xl border-2 bg-base-200 p-5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary sm:w-[60%] lg:w-auto lg:p-6 ${checked ? 'border-primary' : 'border-base-300'}`}
+                  className={`flex w-[86%] shrink-0 cursor-pointer snap-center flex-col rounded-3xl border-2 bg-base-200 p-5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary sm:w-[60%] lg:w-auto lg:p-6 ${checked ? 'border-selected' : 'border-base-300'}`}
                 >
                   <input
                     type="radio"

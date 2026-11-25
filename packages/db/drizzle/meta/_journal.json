@@ -435,6 +435,20 @@
       "when": 1795607868485,
       "tag": "0061_question_prompts_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795610976772,
+      "tag": "0062_profile_theme",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795612159379,
+      "tag": "0063_book_cover_color",
+      "breakpoints": true
     }
   ]
 }

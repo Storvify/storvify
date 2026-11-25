@@ -59,7 +59,7 @@ import {
   ListIcon,
   XIcon,
 } from '../../components/icons';
-import { guideSeen, InterviewGuide } from '../../components/book/interview-guide';
+import { interviewGuideSeen, InterviewGuide } from '../../components/book/interview-guide';
 import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
 import { TopicBar, TopicMark, TopicRing } from '../../components/book/topic-progress';
@@ -231,12 +231,12 @@ function InterviewScreen({
     // localStorage er tjekket, så det kan ikke regnes ud under render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!voice.data.consented && !voiceAsked(id)) setAskVoice(true);
-    else if (!guideSeen()) setParams({ guide: '1' }, { replace: true });
+    else if (!interviewGuideSeen()) setParams({ guide: '1' }, { replace: true });
   }, [answerCount, setParams, voice.data, id]);
 
   function voiceAnswered() {
     setAskVoice(false);
-    if (!guideSeen()) setParams({ guide: '1' }, { replace: true });
+    if (!interviewGuideSeen()) setParams({ guide: '1' }, { replace: true });
   }
 
   // Arket med det, man har fortalt. 'write' er åbnet fra "Skriv i stedet" og
@@ -1547,7 +1547,7 @@ function TopicSheet({
                     ref.current?.close();
                     if (!here) onChoose(i);
                   }}
-                  className={`flex min-h-14 w-full items-center gap-3 rounded-box border-2 px-4 py-3 text-left transition-colors ${here ? 'border-primary bg-primary/10' : 'border-transparent bg-base-200 hover:bg-base-300/70'}`}
+                  className={`flex min-h-14 w-full items-center gap-3 rounded-box border-2 px-4 py-3 text-left transition-colors ${here ? 'border-selected bg-primary/10' : 'border-transparent bg-base-200 hover:bg-base-300/70'}`}
                 >
                   {/* Fluebenet kommer først, når emnets tre spørgsmål er
                       besvaret, som på "Din historie". */}
@@ -1635,7 +1635,7 @@ function ReportSheet({
             {REPORT_REASONS.map((option) => (
               <label
                 key={option}
-                className="flex cursor-pointer items-center gap-3 rounded-2xl border border-base-300 px-4 py-3 text-[17px] has-checked:border-primary has-checked:bg-base-200"
+                className="flex cursor-pointer items-center gap-3 rounded-2xl border border-base-300 px-4 py-3 text-[17px] has-checked:border-selected has-checked:bg-base-200"
               >
                 <input
                   type="radio"

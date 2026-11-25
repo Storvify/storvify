@@ -68,6 +68,69 @@
   --noise: 0;
 }
 
+/* Mørk visning: samme flader som admins mørke tema. Primary er en dæmpet
+   creme, fordi den lyse creme skriger mod den mørke flade. Sættes som
+   data-theme af index.html og DisplaySync (lib/theme.ts). */
+@plugin 'daisyui/theme' {
+  name: 'storvify-dark';
+  color-scheme: dark;
+  --color-base-100: #1c0a12;
+  --color-base-200: #28101b;
+  --color-base-300: #3d1828;
+  --color-base-content: #fcf6ea;
+  --color-primary: #e0d6c5;
+  --color-primary-content: #45062a;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #45062a;
+  --color-accent: #18d8b6;
+  --color-accent-content: #45062a;
+  --color-neutral: #fcf6ea;
+  --color-neutral-content: #45062a;
+  /* Lysere rød, så fejltekst kan læses på den mørke flade */
+  --color-error: #ef5a52;
+  --color-error-content: #1c0a12;
+  --radius-selector: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Høj kontrast i mørk visning: dybere flade, hvid tekst og tydelige
+   2px-kanter, ligesom det lyse kontrasttema. */
+@plugin 'daisyui/theme' {
+  name: 'storvify-contrast-dark';
+  color-scheme: dark;
+  --color-base-100: #0f0509;
+  --color-base-200: #1c0a12;
+  --color-base-300: #b89aa6;
+  --color-base-content: #ffffff;
+  --color-primary: #fcf6ea;
+  --color-primary-content: #2b0219;
+  --color-secondary: #ff665e;
+  --color-secondary-content: #2b0219;
+  --color-accent: #18d8b6;
+  --color-accent-content: #2b0219;
+  --color-neutral: #ffffff;
+  --color-neutral-content: #2b0219;
+  --color-error: #ff7b73;
+  --color-error-content: #0f0509;
+  --radius-selector: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 2px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* dark: gælder begge mørke temaer (de ender på "-dark"). */
+@custom-variant dark (&:where([data-theme$='-dark'], [data-theme$='-dark'] *));
+
 /* Al tekst ganges med --sv-text-scale, som DisplaySync sætter ud fra
    tekststørrelsen i indstillinger. Kun teksten vokser, ikke luft og bredder,
    så layoutet holder på en smal telefon. Brug derfor text-15 osv., aldrig
@@ -75,6 +138,10 @@
 @theme {
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
+
+  /* Kanten på det valgte kort, fx bogtype, emne og gave (border-selected).
+     Bordeaux i lys; i mørk en dæmpet creme, så den ikke lyser hvidt. */
+  --color-selected: var(--sv-selected);
 
   --text-xs: calc(0.75rem * var(--sv-text-scale));
   --text-sm: calc(0.875rem * var(--sv-text-scale));
@@ -105,6 +172,91 @@
   /* Fladen bag modaler og ark: en svag, varm tone uden rødt. Sløret i
      .sv-overlay gør arbejdet, så siden bag ikke bliver grumset. */
   --sv-overlay: rgb(31 26 20 / 0.15);
+  /* Skygger under menuer (dropdown) og bundark */
+  --sv-shadow-menu: 0 16px 40px rgb(69 6 42 / 0.14), 0 2px 6px rgb(69 6 42 / 0.06);
+  --sv-shadow-sheet: 0 -8px 32px rgb(43 2 25 / 0.18);
+  --sv-selected: var(--color-primary);
+}
+
+/* En bordeaux skygge forsvinder på den mørke flade; her er den sort og
+   kraftigere, og fladen bag modaler er mørkere (som i admin). */
+:root:is([data-theme$='-dark']) {
+  --sv-overlay: rgb(8 3 5 / 0.6);
+  --sv-shadow-menu: 0 16px 40px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
+  --sv-shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
+  --sv-selected: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+}
+/* Høj kontrast i mørk: kanten må gerne være tydelig. */
+:root[data-theme='storvify-contrast-dark'] {
+  --sv-selected: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+}
+
+/* Bogomslag og afspilleren er bordeaux i begge temaer. I mørk visning er
+   primary ellers creme, så inde i .sv-book sættes den tilbage til bordeaux
+   med creme tekst. */
+[data-theme$='-dark'] .sv-book {
+  --color-primary: #45062a;
+  --color-primary-content: #fcf6ea;
+}
+
+/* Bogens omslag har sin egen faste farve (books.cover_color), som er den samme
+   i lyst og mørkt tema: en bog er en ting og skifter ikke farve med appen.
+   Klassen giver flade, tekst, ryg (border-left) og prikkernes farver
+   (bg-(--sv-dot-1) og bg-(--sv-dot-2)). En ny farve tilføjes her og i
+   BookCoverColorSchema. */
+.sv-cover-bordeaux {
+  --sv-dot-1: #ff665e;
+  --sv-dot-2: #fcf6ea;
+  background-color: #45062a;
+  color: #fcf6ea;
+  border-color: rgb(0 0 0 / 0.35);
+}
+.sv-cover-coral {
+  --sv-dot-1: #45062a;
+  --sv-dot-2: #fcf6ea;
+  background-color: #ff665e;
+  color: #45062a;
+  border-color: rgb(0 0 0 / 0.15);
+}
+.sv-cover-cream {
+  --sv-dot-1: #ff665e;
+  --sv-dot-2: #45062a;
+  background-color: #efe3cd;
+  color: #45062a;
+  border-color: rgb(69 6 42 / 0.25);
+  /* En tynd kant, så den lyse bog kan ses på den lyse flade */
+  outline: 1px solid rgb(69 6 42 / 0.12);
+  outline-offset: -1px;
+}
+/* Bordeaux forsvinder næsten på den mørke flade; en svag lys kant holder den
+   fri af baggrunden uden at ændre farven. */
+[data-theme$='-dark'] .sv-cover-bordeaux {
+  outline: 1px solid rgb(252 246 234 / 0.16);
+  outline-offset: -1px;
+}
+[data-theme$='-dark'] .sv-cover-cream {
+  outline: none;
+}
+
+/* Købsbjælken nederst på smagsprøven: bordeaux i lys som før, og i mørk den
+   mørke temas egen flade (base-200) i stedet for creme. */
+[data-theme$='-dark'] .sv-bar {
+  --color-primary: var(--color-base-200);
+  --color-primary-content: var(--color-base-content);
+}
+
+/* Fremhævede bokse på primary, fx "Fortsæt hvor du slap" og "Sådan bliver
+   bogen" ved valg af bogtype: i mørk visning får de appens egen flade med en
+   tynd kant i stedet for creme, og knappen er koral, så den er det, man ser
+   først. */
+[data-theme$='-dark'] .sv-panel {
+  --color-primary: var(--color-base-200);
+  --color-primary-content: var(--color-base-content);
+  border: var(--border) solid var(--color-base-300);
+}
+[data-theme$='-dark'] .sv-panel .btn {
+  background-color: var(--color-secondary);
+  color: var(--color-secondary-content);
 }
 
 body {
@@ -139,6 +291,9 @@ html {
   background: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100));
   border-color: var(--color-error);
 }
+[data-theme$='-dark'] .alert-error.alert-soft {
+  color: color-mix(in oklab, var(--color-error) 70%, white);
+}
 
 .sv-eyebrow {
   font-size: var(--text-13);
@@ -168,7 +323,7 @@ html {
 }
 
 /* Høj kontrast: dæmpet tekst er næsten fuldt dækkende. */
-[data-theme='storvify-contrast'] :is(.sv-muted, .sv-eyebrow) {
+[data-theme^='storvify-contrast'] :is(.sv-muted, .sv-eyebrow) {
   color: color-mix(in oklab, currentColor 92%, transparent);
 }
 

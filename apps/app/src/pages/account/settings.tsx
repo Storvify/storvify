@@ -20,6 +20,7 @@ import {
   PhoneIcon,
   ShieldIcon,
   TabletIcon,
+  ThemeIcon,
   TypeIcon,
   UserIcon,
 } from '../../components/icons';
@@ -30,11 +31,12 @@ import { initials, useDisplayName } from '../../lib/user';
 // Sprog og Visning virker. Kontoens øvrige knapper og "Vis teksten, mens jeg
 // taler" er stadig kun design.
 
-type SectionKey = 'account' | 'display' | 'privacy' | 'devices';
+type SectionKey = 'account' | 'display' | 'theme' | 'privacy' | 'devices';
 
 const sections: { key: SectionKey; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { key: 'account', icon: UserIcon },
   { key: 'display', icon: TypeIcon },
+  { key: 'theme', icon: ThemeIcon },
   { key: 'privacy', icon: ShieldIcon },
   { key: 'devices', icon: DevicesIcon },
 ];
@@ -72,7 +74,7 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
   );
 }
 
-function RowButton({ label }: { label: 'settings.edit' | 'settings.add' | 'settings.change' }) {
+function RowButton({ label }: { label: 'settings.edit' | 'settings.change' }) {
   const { t } = useI18n();
   return (
     <button type="button" className="btn border-0 bg-base-200 hover:bg-base-300 h-auto min-h-11 shrink-0 px-5 text-15 font-bold">
@@ -114,9 +116,6 @@ function AccountRows({ session }: { session: Session }) {
       </Row>
       <Row label={t('settings.email')} hint={session.user.email ?? t('settings.notSet')}>
         <RowButton label="settings.edit" />
-      </Row>
-      <Row label={t('settings.phone')} hint={t('settings.phoneHint')}>
-        <RowButton label="settings.add" />
       </Row>
       <Row label={t('settings.password')} hint={t('settings.passwordHint')}>
         <RowButton label="settings.change" />
@@ -173,7 +172,7 @@ function LanguageRow({ userId }: { userId: string }) {
           <ul
             id="sprogvalg"
             aria-label={t('settings.language')}
-            className="absolute right-0 top-full z-20 mt-2 flex w-48 flex-col rounded-box border border-base-300 bg-base-100 p-2 shadow-[0_16px_40px_rgba(69,6,42,0.14),0_2px_6px_rgba(69,6,42,0.06)]"
+            className="absolute right-0 top-full z-20 mt-2 flex w-48 flex-col rounded-box border border-base-300 bg-base-100 p-2 shadow-(--sv-shadow-menu)"
           >
             {LocaleSchema.options.map((option) => (
               <li key={option}>
@@ -263,6 +262,81 @@ function DisplayRows({ name, userId }: { name: string; userId: string }) {
         />
       </Row>
     </>
+  );
+}
+
+const themes = [
+  { value: 'system', label: 'settings.themeSystem' },
+  { value: 'light', label: 'settings.themeLight' },
+  { value: 'dark', label: 'settings.themeDark' },
+] as const;
+
+// Et lille billede af appen i temaet. data-theme giver eksemplet temaets egne
+// farver, uanset hvilket tema siden står i.
+function ThemePreview({ theme }: { theme: 'storvify' | 'storvify-dark' }) {
+  return (
+    <div data-theme={theme} className="flex h-full flex-col gap-[7%] bg-base-100 p-[9%]">
+      <div className="flex items-center gap-[6%]">
+        <span className="size-2 rounded-full bg-secondary" />
+        <span className="h-1.5 w-1/3 rounded-full bg-base-content/70" />
+      </div>
+      <div className="flex flex-1 flex-col justify-center gap-[10%] rounded-md bg-base-200 px-[9%]">
+        <span className="h-1.5 w-3/4 rounded-full bg-base-content/70" />
+        <span className="h-1.5 w-1/2 rounded-full bg-base-content/30" />
+      </div>
+      <span className="h-2.5 w-1/2 self-end rounded-full bg-primary" />
+    </div>
+  );
+}
+
+// Lys eller mørk gemmes i profilen med det samme og vises straks (DisplaySync).
+// System viser begge halvdele, fordi det følger enheden.
+function ThemeRows({ name, userId }: { name: string; userId: string }) {
+  const { t } = useI18n();
+  const { data: profile } = useProfile(userId);
+  const update = useUpdateDisplay(userId);
+  const theme = profile?.theme ?? 'system';
+
+  return (
+    <div className="flex flex-col gap-4 border-t border-base-300 py-[18px] md:py-5">
+      <span id={`${name}-theme-label`} className="sv-muted text-15 leading-snug">
+        {update.isError ? t('settings.saveError') : t('settings.themeHint')}
+      </span>
+      <div role="radiogroup" aria-labelledby={`${name}-theme-label`} className="grid grid-cols-3 gap-2 md:gap-4">
+        {themes.map(({ value, label }) => (
+          <label
+            key={value}
+            className="relative flex cursor-pointer flex-col gap-2.5 rounded-[18px] p-2 has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary md:p-3"
+          >
+            <input
+              type="radio"
+              name={`${name}-theme`}
+              checked={theme === value}
+              onChange={() => update.mutate({ theme: value })}
+              className="absolute size-px opacity-0"
+            />
+            <div aria-hidden className="relative aspect-[4/3] overflow-hidden rounded-[12px] border border-base-300">
+              {value === 'system' ? (
+                <>
+                  <ThemePreview theme="storvify" />
+                  <div className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]">
+                    <ThemePreview theme="storvify-dark" />
+                  </div>
+                </>
+              ) : (
+                <ThemePreview theme={value === 'dark' ? 'storvify-dark' : 'storvify'} />
+              )}
+            </div>
+            <span
+              className={`flex items-center justify-center gap-1.5 text-15 ${theme === value ? 'font-bold' : 'font-medium'}`}
+            >
+              {theme === value && <CheckIcon className="size-4 shrink-0" />}
+              {t(label)}
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -364,6 +438,7 @@ function DevicesRows({ userId }: { userId: string }) {
 function SectionRows({ section, session, name }: { section: SectionKey; session: Session; name: string }) {
   if (section === 'account') return <AccountRows session={session} />;
   if (section === 'display') return <DisplayRows name={name} userId={session.user.id} />;
+  if (section === 'theme') return <ThemeRows name={name} userId={session.user.id} />;
   if (section === 'privacy') return <PrivacyRows userId={session.user.id} />;
   return <DevicesRows userId={session.user.id} />;
 }
@@ -376,6 +451,7 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
   const name = useDisplayName(session.user);
   const profile = useProfile(session.user.id).data;
   const textSize = profile?.textSize ?? 'normal';
+  const theme = profile?.theme ?? 'system';
   const analyticsConsent = profile?.analyticsConsent ?? false;
 
   return (
@@ -442,6 +518,16 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
               <span className="flex flex-1 flex-col">
                 <span className="text-17 font-bold leading-snug">{t('settings.display.title')}</span>
                 <span className="sv-muted text-sm">{t(`settings.display.summary.${textSize}`)}</span>
+              </span>
+              <ChevronRightIcon className="size-5" />
+            </Link>
+            <Link to="/settings/theme" className="flex min-h-[72px] items-center gap-3.5 border-t border-base-300">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-base-200">
+                <ThemeIcon className="size-5" />
+              </span>
+              <span className="flex flex-1 flex-col">
+                <span className="text-17 font-bold leading-snug">{t('settings.theme.title')}</span>
+                <span className="sv-muted text-sm">{t(`settings.theme.summary.${theme}`)}</span>
               </span>
               <ChevronRightIcon className="size-5" />
             </Link>

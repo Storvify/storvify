@@ -4,6 +4,7 @@ import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useSearchParams } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { XIcon } from '../icons';
+import { guideSeen, markGuideSeen } from './guide-seen';
 
 // Illustrationerne ligger i public/guide.
 const STEPS = [
@@ -14,23 +15,7 @@ const STEPS = [
 
 const SEEN_KEY = 'storvify.guideSeen';
 
-// Er guiden lukket én gang på denne enhed, åbner den ikke af sig selv igen.
-// Lageret kan være spærret (privat vindue); så vises den som før.
-export function guideSeen() {
-  try {
-    return localStorage.getItem(SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function markGuideSeen() {
-  try {
-    localStorage.setItem(SEEN_KEY, '1');
-  } catch {
-    // Intet gemt; guiden kan åbne igen næste gang.
-  }
-}
+export const interviewGuideSeen = () => guideSeen(SEEN_KEY);
 
 // Mini-guiden oven på interviewet, første gang man skal fortælle med stemmen
 // (docs/STORY_FLOW.md). Trinnet står i URL'en (?guide=1-3), så den holder ved en
@@ -57,7 +42,7 @@ export function InterviewGuide() {
   }
   // Ikke navigate(-1): åbnes siden direkte med ?guide=2, ville den forlade siden.
   function close() {
-    markGuideSeen();
+    markGuideSeen(SEEN_KEY);
     setParams({}, { replace: true });
   }
   const current = STEPS[Math.min(Math.max(step, 1), STEPS.length) - 1] ?? STEPS[0];

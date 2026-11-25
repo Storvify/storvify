@@ -51,7 +51,7 @@ export function BookTypePicker({
 
       <aside
         aria-live="polite"
-        className="sticky top-20 hidden flex-col rounded-box bg-primary p-9 text-primary-content lg:flex"
+        className="sv-panel sticky top-20 hidden flex-col rounded-box bg-primary p-9 text-primary-content lg:flex"
       >
         <span className="sv-eyebrow">{t('flow.type.details')}</span>
         <h2 className="mt-2.5 text-[28px] font-bold leading-tight">
@@ -86,7 +86,7 @@ function TypeOption({
 
   return (
     <div
-      className={`rounded-box border-2 bg-base-200 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-primary' : 'border-base-300'}`}
+      className={`rounded-box border-2 bg-base-200 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-selected' : 'border-base-300'}`}
     >
       <label className="flex cursor-pointer items-center gap-3.5 p-4 lg:gap-[18px] lg:px-6 lg:py-5">
         <input

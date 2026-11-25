@@ -4,17 +4,20 @@ import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { DeleteBookDialog } from './delete-book-dialog';
-import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PencilIcon, TrashIcon } from '../icons';
+import type { BookCoverColor } from '@storvify/shared';
+import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PaletteIcon, PencilIcon, TrashIcon } from '../icons';
+import { CoverColorDialog } from './cover-color-dialog';
 import { RenameBookDialog } from './rename-book-dialog';
 
 // ⋯-knappen på bogkortet: dropdown fra md og op, bottom sheet på mobil. Lukker
 // ved klik udenfor, Escape og enhver navigation, ligesom profilmenuen.
 // Første punkt fortsætter bogen, indtil den er færdig. Derefter åbner det den.
-// "Omdøb" og "Slet bog" lukker menuen og åbner hver sin dialog. Download har
+// "Omdøb", "Skift farve" og "Slet bog" lukker menuen og åbner hver sin dialog. Download har
 // ingen backend endnu, så den vises, men er slået fra.
 export function BookMenu({
   id,
   title,
+  cover,
   subtitle,
   to,
   ready,
@@ -23,6 +26,7 @@ export function BookMenu({
 }: {
   id: string;
   title: string;
+  cover: BookCoverColor;
   subtitle: string;
   to: string;
   ready: boolean;
@@ -45,6 +49,11 @@ export function BookMenu({
   const askRename = () => {
     setOpen(false);
     setRenaming(true);
+  };
+  const [coloring, setColoring] = useState(false);
+  const askColor = () => {
+    setOpen(false);
+    setColoring(true);
   };
   const [confirmDelete, setConfirmDelete] = useState(false);
   const askDelete = () => {
@@ -89,7 +98,7 @@ export function BookMenu({
           <div
             role="menu"
             aria-label={t('books.menuLabel', { title })}
-            className="absolute right-0 top-full z-40 mt-3 hidden w-[236px] flex-col rounded-[20px] border border-base-300 bg-base-100 p-2 text-base shadow-[0_16px_40px_rgba(69,6,42,0.14)] md:flex"
+            className="absolute right-0 top-full z-40 mt-3 hidden w-[236px] flex-col rounded-[20px] border border-base-300 bg-base-100 p-2 text-base shadow-(--sv-shadow-menu) md:flex"
           >
             <Link role="menuitem" to={to} className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 font-medium hover:bg-base-200 focus-visible:bg-base-200">
               <MainIcon className="size-5" />
@@ -99,6 +108,12 @@ export function BookMenu({
               <button type="button" role="menuitem" onClick={askRename} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
                 <PencilIcon className="size-5" />
                 {t('books.menu.rename')}
+              </button>
+            )}
+            {creator && (
+              <button type="button" role="menuitem" onClick={askColor} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
+                <PaletteIcon className="size-5" />
+                {t('books.menu.color')}
               </button>
             )}
             <button type="button" role="menuitem" disabled className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium opacity-50">
@@ -128,7 +143,7 @@ export function BookMenu({
               role="dialog"
               aria-modal="true"
               aria-label={title}
-              className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-base-100 px-4 pb-6 pt-2.5 text-17 shadow-[0_-8px_32px_rgba(43,2,25,0.18)]"
+              className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-base-100 px-4 pb-6 pt-2.5 text-17 shadow-(--sv-shadow-sheet)"
             >
               <div {...drag.handle} className="-mx-4 -mt-2.5 mb-1 flex justify-center pb-4 pt-3">
                 <SheetHandle />
@@ -146,6 +161,12 @@ export function BookMenu({
                   <button type="button" role="menuitem" onClick={askRename} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
                     <PencilIcon className="size-[22px]" />
                     {t('books.menu.rename')}
+                  </button>
+                )}
+                {creator && (
+                  <button type="button" role="menuitem" onClick={askColor} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
+                    <PaletteIcon className="size-[22px]" />
+                    {t('books.menu.color')}
                   </button>
                 )}
                 <button type="button" role="menuitem" disabled className="flex min-h-14 items-center gap-3.5 px-1 text-left font-medium opacity-50">
@@ -175,6 +196,7 @@ export function BookMenu({
       )}
 
       {renaming && <RenameBookDialog id={id} title={title} onClose={() => setRenaming(false)} />}
+      {coloring && <CoverColorDialog id={id} cover={cover} onClose={() => setColoring(false)} />}
       {confirmDelete && <DeleteBookDialog id={id} title={title} onClose={() => setConfirmDelete(false)} />}
     </div>
   );

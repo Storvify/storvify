@@ -1,9 +1,11 @@
 import {
+  BookCoverColorSchema,
   BookRoleSchema,
   BookStatusSchema,
   LocaleSchema,
   ReadAloudSchema,
   STOCK_VOICES,
+  type BookCoverColor,
   type BookRole,
   type BookStage,
   type BookStatus,
@@ -40,6 +42,8 @@ export const books = pgTable(
       .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),
     title: text().notNull(),
+    // Omslagets farve, ens i lyst og mørkt tema. Skaberen kan skifte den.
+    coverColor: text().$type<BookCoverColor>().notNull().default('bordeaux'),
     template: text().notNull(),
     // Skabelonens version, bogen blev startet med. Bogen bliver på den, også
     // når en nyere kommer (docs/BOOK_FLOWS.md).
@@ -77,6 +81,7 @@ export const books = pgTable(
   (t) => [
     index('books_creator_id_idx').on(t.creatorId),
     check('books_status_check', oneOf('status', BookStatusSchema.options)),
+    check('books_cover_color_check', oneOf('cover_color', BookCoverColorSchema.options)),
     check('books_language_check', oneOf('language', LocaleSchema.options)),
     // Kolonnen er udfaset og skrives ikke længere, så den kender kun det første trin.
     check('books_setup_step_check', oneOf('setup_step', ['type'])),

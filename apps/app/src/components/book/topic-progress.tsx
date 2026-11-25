@@ -118,7 +118,7 @@ export function TopicRing({
             r="12"
             fill="none"
             strokeWidth="2.5"
-            className="stroke-base-300"
+            className="stroke-base-300 dark:stroke-base-content/40"
           />
           {p.share > 0 && (
             <circle
@@ -161,5 +161,5 @@ export function TopicMark({ status }: { status: TopicStatus | 'next' | 'started'
   if (status === 'next') {
     return <span className="size-6 shrink-0 rounded-full border-2 border-primary" />;
   }
-  return <span className="size-6 shrink-0 rounded-full border border-base-300 bg-base-100" />;
+  return <span className="size-6 shrink-0 rounded-full border border-base-300 bg-base-100 dark:border-base-content/40" />;
 }

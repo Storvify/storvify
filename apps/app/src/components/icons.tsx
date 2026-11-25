@@ -41,6 +41,8 @@ import {
   LuMic,
   LuMonitor,
   LuMonitorSmartphone,
+  LuSunMoon,
+  LuPalette,
   LuPause,
   LuPencil,
   LuPlay,
@@ -128,6 +130,8 @@ export const ShuffleIcon = lucide(LuShuffle);
 export const OfflineIcon = lucide(LuWifiOff);
 export const DevicesIcon = lucide(LuMonitorSmartphone);
 export const ComputerIcon = lucide(LuMonitor);
+export const ThemeIcon = lucide(LuSunMoon);
+export const PaletteIcon = lucide(LuPalette);
 export const PhoneIcon = lucide(LuSmartphone);
 export const TabletIcon = lucide(LuTablet);
 export const PrinterIcon = lucide(LuPrinter);

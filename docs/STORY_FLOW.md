@@ -185,7 +185,7 @@ login / opret konto
   under bjælken (emner, spørgsmål, ord og minutter, mindst 1 min, når der er
   indtalt noget) og "Saml min bog", både i højre kolonne og i arket på mobil.
   Første gang siden åbnes, mens svarene kan rettes, forklarer et ark (kort,
-  numre, streger, nye spørgsmål og bogens bjælke); ?-knappen i toppen åbner
+  nye spørgsmål og bogens bjælke); ?-knappen i toppen åbner
   det igen. På mobil står forklaringen kun i arket, ikke under titlen.
   `/books/:id/answers/:emne` (I7) viser emnets svar med ét felt pr. svar og
   "Gem ændringer" (`PATCH /books/:id/interview/answers/:svarId`), som kun står
@@ -273,7 +273,7 @@ login / opret konto
   stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (sådan
   fortæller du, gør dig klar, tag den tid du har brug for): i midten på desktop, som et ark fra
   bunden på mobil. Trinnet står i URL'en (`?guide=1-3`), så den holder ved en
-  genindlæsning. "Spring over", "Start interviewet" og luk lukker den og
+  genindlæsning. "Spring over", "Til første spørgsmål" og luk lukker den og
   gemmer i `localStorage`, at den er set, så den ikke åbner af sig selv igen på
   den enhed. Hjælpeknappen (?) øverst til højre i interviewet åbner den igen.
 - **Interviewet** er i fuld skærm uden header ligesom opsætningen: ét emne ad

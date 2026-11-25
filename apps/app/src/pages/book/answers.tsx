@@ -1081,16 +1081,6 @@ function TopicEditor({
               title: t('topicNext.title'),
               text: t('topicNext.help'),
             },
-            {
-              key: 'save',
-              icon: (
-                <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
-                  <CheckIcon className="size-4" />
-                </span>
-              ),
-              title: t('answers.save'),
-              text: t('topicGuide.save'),
-            },
           ]}
         />
       )}

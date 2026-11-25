@@ -1,20 +1,10 @@
 import { useI18n } from '../../i18n/i18n';
-import { CheckIcon, MicIcon, PencilIcon } from '../icons';
+import { CheckIcon, PencilIcon } from '../icons';
 import { HelpBookIcon, HelpSheet } from './help-sheet';
 
-// Forklaringen af "Overblik": bogens kort, bogens rejse, "Se og ret dine svar"
-// og "Fortsæt, hvor du slap". Den åbnes med ?-knappen i toppen. Knappen
-// "Fortsæt, hvor du slap" står kun på siden, mens der fortælles (`telling`),
-// så punktet om den vises kun dér.
-export function StoryGuide({
-  open,
-  onClose,
-  telling,
-}: {
-  open: boolean;
-  onClose: () => void;
-  telling: boolean;
-}) {
+// Forklaringen af "Overblik": bogens kort, bogens rejse og "Se og ret dine
+// svar". Den åbnes med ?-knappen i toppen.
+export function StoryGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   return (
     <HelpSheet
@@ -44,20 +34,6 @@ export function StoryGuide({
           title: t('storyGuide.answers.title'),
           text: t('storyGuide.answers.text'),
         },
-        ...(telling
-          ? [
-              {
-                key: 'continue',
-                icon: (
-                  <span className="flex size-8 items-center justify-center rounded-full bg-accent text-accent-content">
-                    <MicIcon className="size-4" />
-                  </span>
-                ),
-                title: t('storyGuide.continue.title'),
-                text: t('storyGuide.continue.text'),
-              },
-            ]
-          : []),
       ]}
     />
   );

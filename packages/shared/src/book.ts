@@ -24,6 +24,20 @@ export const BookCodeSchema = z
 export const BookRoleSchema = z.enum(['creator', 'recipient']);
 export type BookRole = z.infer<typeof BookRoleSchema>;
 
+/**
+ * Omslagets farve. Den er den samme i lyst og mørkt tema, fordi en bog er en
+ * ting og ikke skifter farve med appen. Flere farver (fx til premium) tilføjes
+ * her og i books_cover_color_check.
+ */
+export const BookCoverColorSchema = z.enum(['bordeaux', 'coral', 'cream']);
+export type BookCoverColor = z.infer<typeof BookCoverColorSchema>;
+
+/** En ny bog får den næste farve i rækken efter skaberens andre bøger. */
+export function nextCoverColor(booksBefore: number): BookCoverColor {
+  const colors = BookCoverColorSchema.options;
+  return colors[booksBefore % colors.length]!;
+}
+
 export const BookSchema = z.object({
   id: z.uuid(),
   // Default for en api, der ikke sender rollen endnu.
@@ -31,6 +45,8 @@ export const BookSchema = z.object({
   // Null, indtil alle bøger har fået en kode, og for en api, der ikke sender den.
   code: BookCodeSchema.nullable().default(null),
   title: z.string().min(1).max(200),
+  // Default, så en ny app tåler en api, der endnu ikke sender feltet.
+  coverColor: BookCoverColorSchema.default('bordeaux'),
   locale: LocaleSchema,
   status: BookStatusSchema,
   templateId: z.string(),
@@ -72,6 +88,10 @@ export type CreateBook = z.infer<typeof CreateBookSchema>;
 /** Ny titel fra brugeren. Samme grænse som bogens titel. */
 export const RenameBookSchema = z.object({ title: z.string().trim().min(1).max(200) });
 export type RenameBook = z.infer<typeof RenameBookSchema>;
+
+/** Ny farve på omslaget fra bogens menu. */
+export const UpdateBookCoverSchema = z.object({ coverColor: BookCoverColorSchema });
+export type UpdateBookCover = z.infer<typeof UpdateBookCoverSchema>;
 
 /** En slettet bog skjules straks og slettes helt af workeren efter så mange dage. */
 export const DELETED_BOOK_PURGE_DAYS = 30;
