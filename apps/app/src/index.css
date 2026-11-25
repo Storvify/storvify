@@ -76,6 +76,10 @@
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
 
+  /* Grøn til felter, der bekræfter, at man kan gå videre (fx nok emner valgt). */
+  --color-confirm: #7a9c87;
+  --color-confirm-content: #45062a;
+
   --text-xs: calc(0.75rem * var(--sv-text-scale));
   --text-sm: calc(0.875rem * var(--sv-text-scale));
   --text-base: calc(1rem * var(--sv-text-scale));

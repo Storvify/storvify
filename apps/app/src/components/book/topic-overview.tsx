@@ -170,7 +170,7 @@ export function BookSummary({
 }
 
 // Hvor fuld bogen er: ét felt pr. emne, der kan vælges. Felterne op til
-// minimum står lidt stærkere, og de valgte bliver mint, når minimum er nået.
+// minimum står lidt stærkere, og de valgte bliver grønne, når minimum er nået.
 // Linjen under siger, hvad der mangler, og læses op, når den ændres.
 function TopicMeter({ count, min, max }: { count: number; min: number; max: number }) {
   const { t } = useI18n();
@@ -190,7 +190,7 @@ function TopicMeter({ count, min, max }: { count: number; min: number; max: numb
             className={`h-1.5 flex-1 rounded-full transition-colors ${
               i < count
                 ? ready
-                  ? 'bg-accent'
+                  ? 'bg-confirm'
                   : 'bg-primary-content'
                 : i < min
                   ? 'bg-primary-content/30'
@@ -199,7 +199,7 @@ function TopicMeter({ count, min, max }: { count: number; min: number; max: numb
           />
         ))}
       </div>
-      <p role="status" className={`mt-2 text-sm font-medium ${ready ? 'text-accent' : 'sv-muted'}`}>
+      <p role="status" className={`mt-2 text-sm font-medium ${ready ? 'text-confirm' : 'sv-muted'}`}>
         <span className="sr-only">{t('topics.count', { count, min, max })}. </span>
         {status}
       </p>

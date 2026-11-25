@@ -468,7 +468,7 @@ function DoneCard({ none }: { none: boolean }) {
   const { t } = useI18n();
   return (
     <div className="sv-step-in flex flex-col items-start gap-3 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-8">
-      <span className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-content">
+      <span className="flex size-11 items-center justify-center rounded-full bg-confirm text-confirm-content">
         <CheckIcon className="size-5" />
       </span>
       <h3 className="text-[26px] leading-tight font-bold">
