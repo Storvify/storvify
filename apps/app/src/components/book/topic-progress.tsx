@@ -1,4 +1,4 @@
-import { TOPIC_QUESTIONS, WORDS_PER_MINUTE } from '@storvify/shared';
+import { TOPIC_QUESTIONS, WORDS_PER_MINUTE, type TopicStatus } from '@storvify/shared';
 import { useI18n } from '../../i18n/i18n';
 import { CheckIcon } from '../icons';
 
@@ -33,8 +33,20 @@ export function topicProgress(minutes: number, written: boolean, goal: number) {
 // spørgsmål. Med n får de en tekst til skærmlæsere og et tip ved hover; uden
 // n er de pynt ved siden af en tekst, der siger det samme. current er det
 // spørgsmål, man er på i interviewet (1-3): er det ikke besvaret endnu, er
-// dets streg halvt tonet, så "i gang" ikke ligner "besvaret".
-export function TopicBar({ n, answered, current }: { n?: number; answered: number; current?: number }) {
+// dets streg halvt tonet, så "i gang" ikke ligner "besvaret". filled siger,
+// hvilke streger der er fyldt, når de følger hovedspørgsmålene i stedet for
+// at fyldes fra venstre.
+export function TopicBar({
+  n,
+  answered,
+  current,
+  filled,
+}: {
+  n?: number;
+  answered: number;
+  current?: number;
+  filled?: readonly boolean[];
+}) {
   const { t } = useI18n();
   const done = Math.min(answered, TOPIC_QUESTIONS);
   const left = TOPIC_QUESTIONS - done;
@@ -52,7 +64,7 @@ export function TopicBar({ n, answered, current }: { n?: number; answered: numbe
       {Array.from({ length: TOPIC_QUESTIONS }, (_, i) => (
         <span
           key={i}
-          className={`h-1.5 w-4 rounded-full ${i < done ? 'bg-primary' : i + 1 === current ? 'bg-primary/40' : 'bg-base-content/15'}`}
+          className={`h-1.5 w-4 rounded-full ${(filled ? filled[i] : i < done) ? 'bg-primary' : i + 1 === current ? 'bg-primary/40' : 'bg-base-content/15'}`}
         />
       ))}
     </span>
@@ -125,4 +137,29 @@ export function TopicRing({
       {p.enough && <CheckIcon className="size-4" />}
     </span>
   );
+}
+
+// Emnets status fra api'en, "next" for det emne, interviewet fortsætter med,
+// eller "started" for et emne med svar, hvor ikke alle spørgsmål er besvaret.
+export function TopicMark({ status }: { status: TopicStatus | 'next' | 'started' }) {
+  if (status === 'done') {
+    return (
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
+        <CheckIcon className="size-3.5" />
+      </span>
+    );
+  }
+  // Prikken betyder "i gang": emnet har svar, men ikke til alle spørgsmål.
+  if (status === 'active' || status === 'started') {
+    return (
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
+        <span className="size-2 rounded-full bg-primary" />
+      </span>
+    );
+  }
+  // Det næste emne er ikke begyndt endnu: en tom ring i bogens farve.
+  if (status === 'next') {
+    return <span className="size-6 shrink-0 rounded-full border-2 border-primary" />;
+  }
+  return <span className="size-6 shrink-0 rounded-full border border-base-300 bg-base-100" />;
 }
