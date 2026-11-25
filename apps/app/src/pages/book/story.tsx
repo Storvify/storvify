@@ -15,7 +15,6 @@ import {
   type Book,
   type BookAnswers,
   type BookStory,
-  type TopicStatus,
 } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -33,7 +32,7 @@ import {
 import { BookProgress } from '../../components/book/book-progress';
 import { StoryGuide } from '../../components/book/story-guide';
 import { StartFactsButton } from '../../components/book/start-facts-button';
-import { TopicBar } from '../../components/book/topic-progress';
+import { TopicBar, TopicMark } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
 import { bookTotals } from '../../lib/book-progress';
@@ -666,27 +665,3 @@ function StageMark({
   return <span className="block size-7 rounded-full border-2 border-base-300 bg-base-100" />;
 }
 
-// Emnets status fra api'en, "next" for det emne, interviewet fortsætter med,
-// eller "started" for et emne med svar, hvor ikke alle spørgsmål er besvaret.
-function TopicMark({ status }: { status: TopicStatus | 'next' | 'started' }) {
-  if (status === 'done') {
-    return (
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
-        <CheckIcon className="size-3.5" />
-      </span>
-    );
-  }
-  // Prikken betyder "i gang": emnet har svar, men ikke til alle spørgsmål.
-  if (status === 'active' || status === 'started') {
-    return (
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
-        <span className="size-2 rounded-full bg-primary" />
-      </span>
-    );
-  }
-  // Det næste emne er ikke begyndt endnu: en tom ring i bogens farve.
-  if (status === 'next') {
-    return <span className="size-6 shrink-0 rounded-full border-2 border-primary" />;
-  }
-  return <span className="size-6 shrink-0 rounded-full border border-base-300 bg-base-100" />;
-}
