@@ -40,7 +40,7 @@ export function Topics() {
         title={t('topics.title')}
       />
       <main className={`mx-auto flex w-full flex-1 flex-col px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}>
-        <section className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-10">
+        <section className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-10 lg:short:mt-5">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16">
             <TopicList topics={topics} selected={chosen} onChange={setSelected} max={max} />
             {/* På mobil står "Din bog" øverst, så rækkefølgen ses først. På desktop
@@ -58,7 +58,7 @@ export function Topics() {
         </section>
 
         {/* Knappen står fast nederst, og valgene toner ud bag den (som i opsætningen). */}
-        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:items-end lg:px-0 ${FADE_ABOVE}`}>
+        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:short:mt-6 lg:items-end lg:px-0 ${FADE_ABOVE}`}>
           {update.isError && <FormError>{t('flow.error')}</FormError>}
           <BookSummaryBar topics={topics} selected={chosen} min={min} max={max} />
           <button

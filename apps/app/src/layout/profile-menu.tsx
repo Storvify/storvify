@@ -81,7 +81,8 @@ export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; e
         // Samme højde som "Ny bog" (48px) fra md. Ingen hover- eller aktiv-effekt, heller ikke når menuen er åben.
         className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-13 font-bold text-secondary-content focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-12 md:text-base"
       >
-        <Avatar name={name} url={avatarUrl} className="size-full" iconClassName="size-4" />
+        {/* Ringen ligger oven på billedets kant, så billedet ikke bliver mindre. */}
+        <Avatar name={name} url={avatarUrl} className="size-full relative after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:ring-[2.5px] after:ring-inset after:ring-base-300" iconClassName="size-4" />
       </button>
       {!open && (
         <span

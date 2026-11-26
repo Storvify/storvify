@@ -1,0 +1,15 @@
+{
+  "name": "@storvify/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "varlock run -- playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.5",
+    "typescript": "~5.9.3",
+    "varlock": "^1.24.0"
+  }
+}

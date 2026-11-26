@@ -248,6 +248,25 @@ Opsætning (gøres af Marc i Cloudflare Zero Trust):
 
 Lokalt har requests ingen Access-header, så Bull Board svarer 401 i dev.
 
+### Testpersoner gennem Access
+
+Mens appen er låst bag Access-appen "Storvify", kommer testpersoner ind via
+politikken "Testpersoner" (Allow, Include → Emails) ved siden af "Arzonic
+only", og de logger ind med One-time PIN. Admin har sin egen Access-app med kun "Arzonic
+only", så testpersonerne ikke kommer ind dér.
+
+Brug ikke en Zero Trust-liste (Email list): Cloudflare godtog den ikke ved
+login (ingen kode, eller afvist efter koden). Politikken skal have mindst én
+mail; en pladsholder fra os står altid i den.
+
+Api'en sætter modtageren af et testgavekort i politikken, når det udstedes eller
+gensendes til en ny mail, og tager mailen ud, når det annulleres
+(`apps/api/src/customers/tester-access.service.ts`). Fejler Cloudflare, gælder
+gavekortet stadig, og api'en logger fejlen; så sættes mailen i politikken i hånden.
+Nøglerne i Infisical: `CF_ACCOUNT_ID`, `CF_TESTERS_POLICY_ID` og
+`CF_API_TOKEN` (kun Account → Zero Trust → Edit). Lokalt læser varlock
+nøglerne, når `pnpm dev` starter: genstart den efter en ny nøgle.
+
 ### Opsætning af web og app (gøres af Marc, kræver login)
 
 **GitHub-secrets** (`Storvify/storvify` → Settings → Secrets → Actions). Ud over
@@ -320,17 +339,18 @@ Når DNS svarer, udsteder Coolify certifikater automatisk ved første request.
 Tjek med `curl -I https://www.storvify.dk` (301 til apex), `curl -I
 https://my.storvify.com` (200) og `curl https://storvify.com` (engelsk side).
 
-## inbound-mail (Cloudflare Email Worker)
+## mail (Cloudflare Email Worker)
 
-`apps/inbound-mail` deployes ikke til Coolify, men til Cloudflare med Workers
-Builds fra `main`:
+`apps/mail` deployes ikke til Coolify, men til Cloudflare med Workers
+Builds fra `main`. Workeren hedder stadig `inbound-mail` i Cloudflare
+(`name` i `wrangler.jsonc`), så Email Routing peger på den samme:
 
-- Root directory: `apps/inbound-mail`
+- Root directory: `apps/mail`
 - Build-variabel: `SKIP_DEPENDENCY_INSTALL=1`
 - Build-kommando: `cd ../.. && pnpm install --frozen-lockfile --filter
-  "@storvify/inbound-mail..."`
+  "@storvify/mail..."`
 - Deploy-kommando: `npx wrangler deploy`
-- Build watch paths: `apps/inbound-mail/*`
+- Build watch paths: `apps/mail/*`
 
 Installationen køres selv fra roden, fordi lockfilen ligger dér, og
 `@storvify/shared` er en `workspace:*`-afhængighed, som npm ikke kan installere.
@@ -348,10 +368,10 @@ til `https://api.storvify.com/inbound-mail`.
 - **Når api'en er nede:** mailen gemmes i Workers KV (`inbound-mail-pending`,
   binding `PENDING_MAIL`), og en Cron Trigger hvert 5. minut sender den igen.
   Et 4xx-svar (forkert secret eller body) logges og sendes ikke igen.
-- **Lokalt:** `pnpm --filter @storvify/inbound-mail dev` kører Workeren i
+- **Lokalt:** `pnpm --filter @storvify/mail dev` kører Workeren i
   Miniflare uden Cloudflare-konto. Læg Development-værdien af
   `INBOUND_MAIL_SECRET` og `API_URL=http://localhost:4000` i
-  `apps/inbound-mail/.dev.vars` (gitignored). En mail testes med `curl -X POST
+  `apps/mail/.dev.vars` (gitignored). En mail testes med `curl -X POST
   "http://localhost:8787/cdn-cgi/handler/email?from=a%40example.com&to=support%2Babc123abc123%40storvify.com"
   --data-binary @mail.eml`, og cron'en med
   `http://localhost:8787/cdn-cgi/handler/scheduled`.

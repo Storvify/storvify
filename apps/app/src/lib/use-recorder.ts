@@ -109,8 +109,12 @@ export function useRecorder() {
     audio.createMediaStreamSource(stream).connect(node);
     // Api'en og bucket'en kender kun typen uden codecs.
     const type = () => media.mimeType.split(';')[0] ?? '';
+    // Stoppet ved loftet kommer lidt for sent, så længden holdes under loftet.
     const durationMs = () =>
-      Date.now() - startedAt - pausedMs.current - (pausedAt.current ? Date.now() - pausedAt.current : 0);
+      Math.min(
+        Date.now() - startedAt - pausedMs.current - (pausedAt.current ? Date.now() - pausedAt.current : 0),
+        (MAX_ANSWER_SECONDS - offsetSeconds) * 1000,
+      );
     media.ondataavailable = (event) => {
       if (event.data.size === 0) return;
       chunks.push(event.data);

@@ -481,7 +481,9 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
 - **Testbrugere** (bygget 23. nov. 2026): et gavekort udstedt med grunden
   `test` er fra Storvify uden hilsen og sender en testmail i stedet for
   gavekortet. Testmailen er testens vejledning: de seks opgaver, koden og
-  linket til Google-formularen, hvor optagelsen uploades. Hele guiden ligger som PDF
+  linket til Google-formularen, hvor optagelsen uploades. Modtagerens mail
+  sættes i Access-politikken "Testpersoner", så de kommer gennem Access, mens
+  appen er låst (docs/DEPLOYMENT.md), og tages ud, når gavekortet annulleres. Hele guiden ligger som PDF
   på api'en (`TEST_GUIDE_PDF`) og har kun det, mailen ikke har (optagelse,
   tænk højt, hvis du sidder fast). Den står både som link og som
   vedhæftet fil, som workeren henter fra api'en ved afsendelsen. Knappen går til gavekortet

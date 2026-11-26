@@ -8,7 +8,7 @@ import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIco
 import { useI18n } from '../../i18n/i18n';
 import { useAvatarUrl, useDisplayName } from '../../lib/user';
 import { Avatar } from '../../components/ui/avatar';
-import { bookPath } from '../../lib/stages';
+import { bookPath, currentStagePath } from '../../lib/stages';
 import { formatDuration } from '../../lib/duration';
 import { FitTitle } from '../../components/book/fit-title';
 
@@ -237,16 +237,16 @@ function GiftBanner() {
 function LibrarySkeleton({ view }: { view: View }) {
   const { t } = useI18n();
   return (
-    <div aria-busy className="flex flex-1 flex-col gap-7 md:gap-10">
+    <div aria-busy className="flex flex-1 flex-col gap-7 md:gap-10 md:short:gap-7">
       <span className="sr-only" role="status">{t('library.loading')}</span>
       <section aria-hidden className="flex items-center gap-4">
-        <div className="skeleton hidden size-14 shrink-0 rounded-full md:block" />
+        <div className="skeleton hidden size-16 shrink-0 rounded-full md:block md:short:size-12" />
         <div className="flex flex-col gap-2.5">
-          <div className="skeleton h-8 w-56 md:h-10 md:w-80" />
+          <div className="skeleton h-8 w-56 md:h-10 md:short:h-9 md:w-80" />
           <div className="skeleton h-4 w-48 md:w-64" />
         </div>
       </section>
-      <div aria-hidden className="skeleton h-[248px] rounded-box md:h-[236px] lg:h-[158px]" />
+      <div aria-hidden className="skeleton h-[248px] rounded-box md:h-[236px] md:short:h-[212px] lg:h-[158px] lg:short:h-[134px]" />
       <section aria-hidden className="flex flex-col gap-[18px] md:gap-6">
         <div className="flex items-baseline justify-between">
           <div className="skeleton h-7 w-28 md:h-8" />
@@ -268,10 +268,10 @@ function LibrarySkeleton({ view }: { view: View }) {
             ))}
           </div>
         ) : (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 md:short:gap-6 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className={`flex flex-col gap-2.5 md:gap-4 ${i === 3 ? 'max-lg:hidden' : ''} ${i === 2 ? 'max-md:hidden' : ''}`}>
-              <div className="skeleton h-[224px] rounded-[20px] md:h-[288px] md:rounded-box" />
+              <div className="skeleton h-[224px] rounded-[20px] md:h-[288px] md:short:h-[240px] md:rounded-box" />
               <div className="flex flex-col gap-1.5">
                 <div className="skeleton h-5 w-3/4" />
                 <div className="skeleton h-4 w-1/2" />
@@ -299,8 +299,10 @@ export function Library() {
   // Uden bøger er overblikket tomt (0 bøger, 0 kapitler), så man går direkte i gang med den første.
   if (books.length === 0) return <Navigate to="/books/create" replace />;
 
+  // Boksen følger trinnet, ikke status: status er 'ready' fra købet, men bogen
+  // bliver stadig skrevet, gennemlæst og læst op, og det skal bjælken vise.
   const current = books
-    .filter((book) => inProgress.includes(book.status))
+    .filter((book) => book.status !== 'failed' && book.progress.stage !== 'ready' && book.progress.stage !== 'unknown')
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   // Bogen er skrevet, men låst, til den bliver købt.
   const locked = current?.progress.stage === 'sample';
@@ -317,11 +319,11 @@ export function Library() {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-7 text-17 leading-relaxed md:gap-10 md:text-lg">
+    <div className="flex flex-1 flex-col gap-7 text-17 leading-relaxed md:gap-10 md:short:gap-7 md:text-lg">
       <section className="flex items-center gap-4">
-        {name && <Avatar name={name} url={avatarUrl} className="hidden size-14 text-xl md:flex" />}
+        {name && <Avatar name={name} url={avatarUrl} className="hidden size-16 text-2xl md:flex md:short:size-12 md:short:text-xl relative after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:ring-[2.5px] after:ring-inset after:ring-base-300" />}
         <div className="flex flex-col">
-          <h1 className="sv-display text-28 leading-tight md:text-4xl">
+          <h1 className="sv-display text-28 leading-tight md:text-4xl md:short:text-3xl">
             {name ? t('library.greeting', { name: name.split(/\s+/)[0] ?? name }) : t('library.greetingNoName')}
           </h1>
           <p className="sv-muted flex flex-wrap gap-x-4 text-15 md:gap-x-7 md:text-base">
@@ -335,7 +337,7 @@ export function Library() {
       {current && (
         <section
           aria-labelledby="fortsaet"
-          className={`sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 lg:items-center lg:gap-10 lg:py-7 ${
+          className={`sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:items-center lg:gap-10 lg:py-7 lg:short:py-5 ${
             locked ? 'lg:grid-cols-[minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)_auto]'
           }`}
         >
@@ -344,7 +346,13 @@ export function Library() {
             {/* En færdig, låst bog har ikke noget at fortsætte og ingen bjælke at
                 fylde: boksen siger, at bogen er klar, og hvad man får ved at låse op. */}
             <span className="sv-eyebrow">
-              {t(locked ? 'continue.readyEyebrow' : 'continue.eyebrow')}
+              {t(
+                locked
+                  ? 'continue.readyEyebrow'
+                  : current.progress.stage === 'writing'
+                    ? 'continue.writingEyebrow'
+                    : 'continue.eyebrow',
+              )}
             </span>
             <div className="flex flex-col gap-0.5">
               <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
@@ -386,7 +394,7 @@ export function Library() {
           )}
           <div className="flex lg:justify-end">
             <Link
-              to={bookLink(current)}
+              to={currentStagePath(current) ?? bookLink(current)}
               className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
             >
               {/* Knappen følger bogens aktuelle trin: mikrofon, hvor brugeren taler, ellers bogen. */}
@@ -449,13 +457,18 @@ export function Library() {
               return (
                 <div key={book.id} className="flex items-center gap-2 border-t border-base-300 py-3 last:border-b md:gap-3">
                   <Link to={bookLink(book)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 hover:bg-base-200 md:gap-4">
+                    {/* Bogen står på en lille flade som i gittervisningen, så den kan ses på både lys og mørk baggrund. */}
                     <span
                       aria-hidden
-                      className={`flex h-[64px] w-12 shrink-0 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 sv-cover-${book.coverColor}`}
+                      className="flex shrink-0 items-center justify-center rounded-xl bg-base-200 px-3 py-1.5 transition-colors group-hover:bg-base-300"
                     >
-                      <span className="flex gap-0.5">
-                        <span className="size-1 rounded-full bg-(--sv-dot-1)" />
-                        <span className="size-1 rounded-full bg-(--sv-dot-2)" />
+                      <span
+                        className={`flex h-[64px] w-12 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 sv-cover-${book.coverColor}`}
+                      >
+                        <span className="flex gap-0.5">
+                          <span className="size-1 rounded-full bg-(--sv-dot-1)" />
+                          <span className="size-1 rounded-full bg-(--sv-dot-2)" />
+                        </span>
                       </span>
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
@@ -479,12 +492,12 @@ export function Library() {
             </Link>
           </div>
         ) : (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 md:short:gap-6 lg:grid-cols-4">
           {books.map((book) => {
             return (
               <div key={book.id} className="relative">
               <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
-                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-2.5 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:rounded-box md:pb-4">
+                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-2.5 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:short:h-[240px] md:rounded-box md:pb-4">
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] sv-cover-${book.coverColor}`}
                   >

@@ -30,7 +30,7 @@ import {
   type UpdateGiftDelivery,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { randomInt, randomUUID } from 'node:crypto';
 import Stripe from 'stripe';
 import { grantGiftCredit } from '../credits/credits';
@@ -248,7 +248,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     const gift = await this.find(userId, code);
     // Køberens egne besøg tæller ikke som åbnet.
     if (gift.purchaserId !== userId) await this.markOpened(gift);
-    return this.toPreview(userId, gift, email);
+    return await this.toPreview(userId, gift, email);
   }
 
   // Første gang gaven åbnes på /gift/{code} (docs/DOMAIN.md, "Ordrer og
@@ -299,7 +299,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     // Workeren takker køberen, men kun første gang. Gaven er indløst nu, så
     // svaret venter ikke på køen; uden Redis ville det ellers hænge.
     if (!gift.redeemedBy) this.thank(gift.id);
-    return this.toPreview(userId, redeemed as PaidGift, email);
+    return await this.toPreview(userId, redeemed as PaidGift, email);
   }
 
   // Workeren takker køberen. Svaret venter ikke på køen; uden Redis ville
@@ -333,7 +333,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
 
   // `email` er den indloggede kontos mail. En print-gave har ingen modtagermail,
   // og uden mail på kontoen kan vi ikke sammenligne; så advares der ikke.
-  private toPreview(userId: string, gift: PaidGift, email?: string): GiftPreview {
+  private async toPreview(userId: string, gift: PaidGift, email?: string): Promise<GiftPreview> {
     const redeemed = gift.redeemedBy
       ? gift.redeemedBy === userId
         ? 'byYou'
@@ -343,14 +343,32 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
         : isExpired(gift)
           ? 'expired'
           : 'no';
+    const sentTo =
+      gift.recipientEmail && email && gift.recipientEmail.trim().toLowerCase() !== email.trim().toLowerCase()
+        ? gift.recipientEmail.trim()
+        : null;
     return {
       fromName: gift.fromName,
       recipientName: gift.recipientName,
       message: gift.message,
       redeemed,
       expiresOn: giftExpiresOn(gift.paidAt, gift.issueReason),
-      sentToOtherEmail:
-        !!gift.recipientEmail && !!email && gift.recipientEmail.trim().toLowerCase() !== email.trim().toLowerCase(),
+      sentToOtherEmail: !!sentTo,
+      sentTo,
+      sentToHasAccount: !!sentTo && (await this.hasAccount(sentTo)),
     };
+  }
+
+  // Om der findes en konto med mailen, så "Skift konto" kan sende modtageren
+  // til login i stedet for opret konto.
+  private async hasAccount(email: string): Promise<boolean> {
+    const [found] = await this.db
+      .select({ id: profiles.id })
+      .from(profiles)
+      .where(
+        sql`${profiles.id} in (select id from auth.users where lower(email) = ${email.toLowerCase()} and is_anonymous is not true)`,
+      )
+      .limit(1);
+    return !!found;
   }
 }

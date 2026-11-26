@@ -1,14 +1,15 @@
 import { ApiError, useGiftPreview, usePublicGift, useRedeemGift } from '@storvify/api-client';
-import { GiftCodeSchema } from '@storvify/shared';
-import { useEffect, type ReactNode } from 'react';
+import { GiftCodeSchema, onPageHost } from '@storvify/shared';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { ENV } from 'varlock/env';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
 import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
-import { setPendingGift } from '../../lib/pending-gift';
+import { getPendingGift, setPendingGift } from '../../lib/pending-gift';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 import { Logo } from '../../components/ui/logo';
@@ -37,9 +38,21 @@ export function GiftRedeem() {
   return <SignedIn code={parsed.data} email={session.user.email} />;
 }
 
-/** Siderne for modtageren, der kan åbnes uden login: logo og evt. "Log ind". */
-export function Page({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
-  const { t } = useI18n();
+/**
+ * Siderne for modtageren, der kan åbnes uden login: logo og evt. "Log ind".
+ * Med `about` står "Hvad er Storvify?" i stedet, for gavesiden har allerede
+ * "Log ind" under knappen, og modtageren har ikke selv valgt Storvify.
+ */
+export function Page({
+  signedIn,
+  about,
+  children,
+}: {
+  signedIn: boolean;
+  about?: boolean;
+  children: ReactNode;
+}) {
+  const { locale, t } = useI18n();
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Stregen går helt ud, men logoet står på linje med indholdet. */}
@@ -48,7 +61,18 @@ export function Page({ signedIn, children }: { signedIn: boolean; children: Reac
           <Link to="/" aria-label={t('giftRedeem.home')}>
             <Logo className="h-6 md:h-7" />
           </Link>
-          {!signedIn && (
+          {!signedIn && about && (
+            // Ny fane, så gaven stadig er åben, når man har læst.
+            <a
+              href={onPageHost(locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA)}
+              target="_blank"
+              rel="noopener"
+              className="btn btn-ghost h-11 px-3 text-base font-bold"
+            >
+              {t('giftRedeem.about')}
+            </a>
+          )}
+          {!signedIn && !about && (
             <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">
               {t('giftRedeem.signIn')}
             </Link>
@@ -95,14 +119,8 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
   ] as const;
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <span className="text-13 font-bold tracking-[0.08em] text-secondary uppercase">
-          {t('giftRedeem.kicker')}
-        </span>
-        <h1 className="sv-display text-34 leading-tight sm:text-5xl">
-          {t('giftRedeem.title', { recipient: gift.recipientName })}
-        </h1>
-      </div>
+      {/* Navnet står på kortet, så titlen er kort. */}
+      <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.title')}</h1>
       <GiftCard
         recipientName={gift.recipientName}
         fromName={gift.fromName}
@@ -110,6 +128,8 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
         state="active"
         size="lg"
       />
+      {/* Knappen står lige under kortet, så den ses uden at scrolle. */}
+      {action}
       <p className="text-19">{t('giftRedeem.lead', { from: gift.fromName })}</p>
       <ol className="flex flex-col gap-4">
         {steps.map(({ icon: Icon, key }, index) => (
@@ -126,7 +146,6 @@ function Landing({ code, gift, action }: { code: string; gift: ShownGift; action
           </li>
         ))}
       </ol>
-      {action}
     </>
   );
 }
@@ -164,7 +183,7 @@ function SignedOut({ code }: { code: string }) {
   }
 
   return (
-    <Page signedIn={false}>
+    <Page signedIn={false} about>
       <Landing
         code={code}
         gift={gift}
@@ -195,11 +214,23 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
   const navigate = useNavigate();
   const preview = useGiftPreview(code);
   const redeem = useRedeemGift(code);
+  // Kommer man tilbage fra login eller opret konto, har man allerede valgt
+  // gaven, så den indløses med det samme, og man går direkte til bogen. Kun
+  // når den ikke blev mailet til en anden adresse; så vises siden.
+  const [cameBack] = useState(() => getPendingGift() === code);
+  const autoRedeem = cameBack && preview.data?.redeemed === 'no' && !preview.data.sentToOtherEmail;
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoRedeem || started.current) return;
+    started.current = true;
+    redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') });
+  }, [autoRedeem, redeem, navigate]);
   // Siden er set, så RequireProfile skal ikke sende brugeren hertil igen.
   useEffect(() => setPendingGift(null), []);
 
   if (preview.isPending) return <Page signedIn>{null}</Page>;
   if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn />;
+  if (autoRedeem && !redeem.isError) return <SplashScreen />;
   const gift = preview.data;
   const expiredLead = t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) });
   if (gift.redeemed === 'byOther') return <Notice title={t('giftRedeem.taken')} signedIn />;
@@ -219,6 +250,16 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
   // Logger kun ud her i browseren. Siden viser så gaven uden login og husker
   // koden, så man kommer tilbage hertil efter login på den rigtige konto.
   const switchAccount = () => void supabase.auth.signOut({ scope: 'local' });
+  // Gaven blev mailet til en anden adresse: logger ud og går direkte til login
+  // (eller opret konto, hvis adressen ikke har en) med mailen udfyldt, så man
+  // ikke først lander på gaven igen. Bagefter sendes man tilbage hertil.
+  const switchToRecipient = async () => {
+    setPendingGift(code);
+    await supabase.auth.signOut({ scope: 'local' });
+    navigate(gift.sentToHasAccount ? '/login' : '/signup', {
+      state: { email: gift.sentTo ?? '', from: `/gift/${code}` },
+    });
+  };
   const spinner = redeem.isPending && <span className="loading loading-spinner loading-sm" />;
 
   return (
@@ -234,12 +275,12 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
               // det er ikke spærret, for modtageren kan have flere mails.
               <>
                 <div role="status" className="alert alert-warning alert-soft flex flex-col items-start gap-1 text-15">
-                  <span className="font-bold">{t('giftRedeem.otherEmailTitle')}</span>
+                  <span className="font-bold break-all">{t('giftRedeem.otherEmailTitle', { email: gift.sentTo ?? '' })}</span>
                   <span>{t('giftRedeem.otherEmailLead', { email: email ?? '' })}</span>
                 </div>
                 <button
                   type="button"
-                  onClick={switchAccount}
+                  onClick={() => void switchToRecipient()}
                   className="btn btn-primary h-14 rounded-full text-17 font-bold"
                 >
                   {t('giftRedeem.switchAccount')}
@@ -248,7 +289,7 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
                   type="button"
                   aria-busy={redeem.isPending}
                   onClick={onRedeem}
-                  className="btn btn-ghost h-auto min-h-14 rounded-full text-17 font-bold break-all whitespace-normal"
+                  className="btn h-auto min-h-14 rounded-full border-0 bg-base-200 text-17 font-bold break-all whitespace-normal hover:bg-base-300"
                 >
                   {spinner}
                   {t('giftRedeem.redeemAnyway', { email: email ?? '' })}

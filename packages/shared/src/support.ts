@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LocaleSchema, type Locale } from './locale';
+import { MAIL_APP_URL } from './mail-layout';
 
 /**
  * Feedback og henvendelser fra hjælpesiden. De gemmes hver for sig, så admin
@@ -279,7 +280,7 @@ export function supportReplySubject(
 
 /**
  * Mail fra Cloudflare-Workeren til POST /inbound-mail. Kontrakten deles med
- * apps/inbound-mail.
+ * apps/mail.
  */
 export const InboundMailSchema = z.object({
   to: z.string(),
@@ -371,7 +372,10 @@ export const ReplyCaseSchema = z.object({
 });
 export type ReplyCase = z.infer<typeof ReplyCaseSchema>;
 
-/** Sagens side i appen. Står i mails, så den må ikke ændres uden en omdirigering. */
-export function caseUrl(appUrl: string, number: number): string {
-  return `${appUrl}/help/cases/${number}`;
+/**
+ * Sagens side i appen. Står i mails, så den må ikke ændres uden en omdirigering.
+ * Altid den rigtige app: kunden kan ikke nå localhost, når vi svarer lokalt.
+ */
+export function caseUrl(number: number): string {
+  return `${MAIL_APP_URL}/help/cases/${number}`;
 }

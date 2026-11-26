@@ -31,7 +31,6 @@ import {
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
-import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { attachToMessage, saveAttachment, type UploadedFile } from './attachments';
 import { BrevoService } from './brevo.service';
@@ -321,7 +320,7 @@ export class SupportThreadsService {
     // ikke i beskeden.
     const footer =
       thread.userId && thread.origin !== 'feedback'
-        ? replyFooter(thread.locale ?? 'da', caseUrl(ENV.APP_URL, thread.number))
+        ? replyFooter(thread.locale ?? 'da', caseUrl(thread.number))
         : '';
     const messageId = await this.brevo.send({
       to: thread.customerEmail,

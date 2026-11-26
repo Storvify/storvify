@@ -9,6 +9,7 @@ import {
   escape,
   FONT,
   KORAL,
+  MAIL_APP_URL,
   MAIL_LOGOS,
   mailButton,
   mailDocument,
@@ -91,9 +92,9 @@ function filler(gift: GiftForMail, url: string) {
  * som i appen (sloganet, til, fra og koden), knap til indløsning og "Sådan virker det". Kun tabeller og
  * inline styles, og alle værdier escapes. Tekstudgaven sendes ved siden af.
  */
-export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
-  if (gift.issueReason === 'test') return testMail(gift, appUrl);
-  const url = `${appUrl}/gift/${gift.code}`;
+export function giftMail(gift: GiftForMail): GiftMail {
+  if (gift.issueReason === 'test') return testMail(gift);
+  const url = `${MAIL_APP_URL}/gift/${gift.code}`;
   const fill = filler(gift, url);
   const t = (key: string) => escape(fill(key));
   const note = gift.message ? `\n\n${fill('gift.message')}\n${gift.message}` : '';
@@ -186,8 +187,8 @@ export function giftMail(gift: GiftForMail, appUrl: string): GiftMail {
  * gavemodtagers rejse gør. Intet gavekort og ingen hilsen. Svar på mailen
  * lander i Henvendelser i admin.
  */
-function testMail(gift: GiftForMail, appUrl: string): GiftMail {
-  const url = `${appUrl}/gift/${gift.code}`;
+function testMail(gift: GiftForMail): GiftMail {
+  const url = `${MAIL_APP_URL}/gift/${gift.code}`;
   const fill = filler(gift, url);
   const t = (key: string) => escape(fill(key));
   const guideUrl = mailAsset(TEST_GUIDE_PDF);
@@ -202,16 +203,33 @@ function testMail(gift: GiftForMail, appUrl: string): GiftMail {
     )
     .join('');
 
+  // Skærmoptagelsen skal køre, før testen starter, så trinene står før knappen.
+  const first = [
+    `${link(guideUrl, 'test.guide')}. ${t('test.first1')}`,
+    t('test.first2'),
+    t('test.first3'),
+  ]
+    .map(
+      (html, i) => `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;font:700 15px/1.6 ${FONT};color:${KORAL}">${i + 1}.</td>
+      <td style="padding:4px 0;font:15px/1.6 ${FONT};color:${PLUM}">${html}</td></tr>`,
+    )
+    .join('');
+
   const html = mailDocument({
     locale: gift.locale,
     title: t('test.subject'),
     rows: `${mailHeader({ kicker: t('test.kicker'), title: t('test.title'), lead: t('test.lead') })}
-  <tr><td class="sv-px" align="center" style="padding:32px 32px 4px">
+  <tr><td class="sv-px" style="padding:28px 40px 0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${ROSA};border-radius:16px"><tr><td style="padding:20px 24px">
+      <h2 style="margin:0 0 6px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.firstTitle')}</h2>
+      <table role="presentation" cellpadding="0" cellspacing="0">${first}</table>
+    </td></tr></table>
+  </td></tr>
+  <tr><td class="sv-px" align="center" style="padding:24px 32px 4px">
     ${mailButton(url, t('test.button'))}
   </td></tr>
   <tr><td class="sv-px" style="padding:20px 40px 0">
-    ${p(`${t('test.guideLead')} ${link(guideUrl, 'test.guide')}`, 0)}
-    <h2 style="margin:28px 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.tasksTitle')}</h2>
+    <h2 style="margin:8px 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.tasksTitle')}</h2>
     ${p(t('test.tasksLead'), 0)}
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:8px">${tasks}</table>
     ${p(t('test.tasksNote'))}
@@ -228,13 +246,13 @@ function testMail(gift: GiftForMail, appUrl: string): GiftMail {
 }
 
 /** Samme mail som modtagerens, til køberen, der bad om en kopi. */
-export function giftCopyMail(gift: GiftForMail, appUrl: string): GiftMail {
-  const mail = giftMail(gift, appUrl);
+export function giftCopyMail(gift: GiftForMail): GiftMail {
+  const mail = giftMail(gift);
   return { ...mail, subject: `${MESSAGES[gift.locale]['gift.copyPrefix']}${mail.subject}` };
 }
 
 /** Til køberen, når modtageren har indløst gaven. */
-export function giftThanksMail(gift: GiftForMail, appUrl: string): Omit<GiftMail, 'html'> {
-  const fill = filler(gift, `${appUrl}/gifts/${gift.id}`);
+export function giftThanksMail(gift: GiftForMail): Omit<GiftMail, 'html'> {
+  const fill = filler(gift, `${MAIL_APP_URL}/gifts/${gift.id}`);
   return { subject: fill('giftThanks.subject'), text: fill('giftThanks.text') };
 }

@@ -1,9 +1,17 @@
 import { useProfile, useUpdateProfile } from '@storvify/api-client';
-import { isProfileComplete, latestBirthDate, MIN_AGE, UpdateProfileSchema, type LegalDoc } from '@storvify/shared';
+import {
+  isProfileComplete,
+  latestBirthDate,
+  MIN_AGE,
+  nextCoverColor,
+  UpdateProfileSchema,
+  type LegalDoc,
+} from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { AuthShell } from '../../components/auth/auth-shell';
+import { FitTitle } from '../../components/book/fit-title';
 import { FormError } from '../../components/ui/form-error';
 import { LegalModal } from '../../components/ui/legal-modal';
 import { LocaleSync } from '../../layout/locale-sync';
@@ -20,7 +28,9 @@ import { providerName } from '../../lib/user';
 // Fødselsdagen vælges i tre lister som i en app; umulige datoer som 31. april
 // afvises af UpdateProfileSchema. Fluebenet ved vilkår og privatliv er påkrævet,
 // og linkene i det åbner teksten i en modal. "Fortsæt" kan først trykkes, når
-// alle felter er udfyldt og fluebenet er sat.
+// alle felter er udfyldt og fluebenet er sat. På desktop står et bogomslag over
+// overskriften i den farve, brugerens første bog får, og fornavnet står på det,
+// mens det skrives ("Marc fortæller", som på den færdige bog).
 const pad = (n: number) => String(n).padStart(2, '0');
 const DAYS = Array.from({ length: 31 }, (_, i) => pad(i + 1));
 const MONTHS = Array.from({ length: 12 }, (_, i) => pad(i + 1));
@@ -46,6 +56,8 @@ function WelcomeForm({ user }: { user: User }) {
   const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
   // Fluebenet starter tomt, så formularen er aldrig klar fra start.
   const [ready, setReady] = useState(false);
+  // Navnet, som det står i feltet lige nu; null til brugeren har skrevet i det.
+  const [typedName, setTypedName] = useState<string | null>(null);
 
   if (isPending) return <SplashScreen />;
   if (profile && isProfileComplete(profile)) return <Navigate to="/" replace />;
@@ -53,6 +65,7 @@ function WelcomeForm({ user }: { user: User }) {
   const [year, month, day] = profile?.birthDate?.split('-') ?? [];
   const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
   const name = profile?.name ?? providerName(user)?.split(/\s+/)[0] ?? '';
+  const coverName = (typedName ?? name).trim().split(/\s+/)[0];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,7 +93,22 @@ function WelcomeForm({ user }: { user: User }) {
     <AuthShell
       intro={
         <>
-          <h1 className="sv-display text-2xl sm:text-4xl lg:text-5xl">{t('welcome.title')}</h1>
+          <div
+            aria-hidden
+            className={`mb-10 hidden h-[300px] w-[222px] flex-col rounded-[6px_20px_20px_6px] border-l-[9px] px-7 py-8 lg:flex lg:short:mb-6 lg:short:h-[240px] lg:short:w-[178px] lg:short:px-5 lg:short:py-6 2xl:h-[360px] 2xl:w-[266px] sv-cover-${nextCoverColor(0)}`}
+          >
+            {coverName && (
+              <FitTitle
+                title={t('ready.by', { name: coverName })}
+                className="sv-display text-[30px] leading-[1.15] tracking-normal lg:short:text-[24px] 2xl:text-[34px]"
+              />
+            )}
+            <span className="mt-auto flex gap-2">
+              <span className="size-2.5 rounded-full bg-(--sv-dot-1)" />
+              <span className="size-2.5 rounded-full bg-(--sv-dot-2)" />
+            </span>
+          </div>
+          <h1 className="sv-display text-2xl text-balance sm:text-4xl lg:text-5xl lg:short:text-4xl">{t('welcome.title')}</h1>
           <p className="mt-3 text-lg sv-muted lg:text-xl">{t('welcome.lead')}</p>
         </>
       }
@@ -114,6 +142,7 @@ function WelcomeForm({ user }: { user: User }) {
             required
             maxLength={100}
             defaultValue={name}
+            onChange={(event) => setTypedName(event.currentTarget.value)}
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
           />
         </fieldset>
@@ -175,36 +204,39 @@ function WelcomeForm({ user }: { user: User }) {
         </fieldset>
         <p className="text-[15px] leading-normal sv-muted">{t('welcome.note')}</p>
 
-        <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[var(--radius-input)] border border-base-300 bg-base-100 px-4 py-3.5 text-[15px] leading-normal">
-          <input type="checkbox" name="acceptTerms" required className="checkbox checkbox-primary mt-0.5 shrink-0" />
-          <span>
-            {t('welcome.termsBefore')}{' '}
-            <button type="button" className="link font-medium" onClick={() => setLegalDoc('terms')}>
-              {t('welcome.termsLink')}
-            </button>{' '}
-            {t('welcome.termsMiddle')}{' '}
-            <button type="button" className="link font-medium" onClick={() => setLegalDoc('privacy')}>
-              {t('welcome.privacyLink')}
-            </button>
-            .
-          </span>
-        </label>
-
-        {/* Valgfrit og ikke sat på forhånd (docs/DOMAIN.md, "Samtykke"). */}
-        <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-input)] border border-base-300 bg-base-100 px-4 py-3.5 text-[15px] leading-normal">
-          <input type="checkbox" name="analyticsConsent" className="checkbox checkbox-primary mt-0.5 shrink-0" />
-          <span className="flex flex-col gap-0.5">
-            <span className="font-medium">
-              {t('welcome.analytics')} <span className="sv-muted font-normal">{t('welcome.optional')}</span>
+        {/* De to samtykker står som rækker under en streg, ikke som kort i kortet. */}
+        <div className="mt-4 flex flex-col gap-4 border-t border-base-300 pt-5 lg:short:pt-4 text-[15px] leading-normal">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input type="checkbox" name="acceptTerms" required className="checkbox checkbox-primary mt-0.5 shrink-0" />
+            <span>
+              {t('welcome.termsBefore')}{' '}
+              <button type="button" className="link font-medium" onClick={() => setLegalDoc('terms')}>
+                {t('welcome.termsLink')}
+              </button>{' '}
+              {t('welcome.termsMiddle')}{' '}
+              <button type="button" className="link font-medium" onClick={() => setLegalDoc('privacy')}>
+                {t('welcome.privacyLink')}
+              </button>
+              .
             </span>
-            <span className="sv-muted">{t('welcome.analyticsHint')}</span>
-          </span>
-        </label>
+          </label>
+
+          {/* Valgfrit og ikke sat på forhånd (docs/DOMAIN.md, "Samtykke"). */}
+          <label className="flex cursor-pointer items-start gap-3">
+            <input type="checkbox" name="analyticsConsent" className="checkbox checkbox-primary mt-0.5 shrink-0" />
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium">
+                {t('welcome.analytics')} <span className="sv-muted font-normal">{t('welcome.optional')}</span>
+              </span>
+              <span className="sv-muted">{t('welcome.analyticsHint')}</span>
+            </span>
+          </label>
+        </div>
 
         {error && <FormError>{error}</FormError>}
         <button
           type="submit"
-          className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-4 w-full"
+          className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-5 lg:short:mt-4 w-full"
           disabled={!ready || update.isPending}
         >
           {t(update.isPending ? 'welcome.submitting' : 'welcome.submit')}

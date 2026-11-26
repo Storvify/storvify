@@ -43,7 +43,14 @@ export async function SiteHeader({
       : 'bg-primary text-primary-content';
 
   return (
-    <StickyBar className={tone}>
+    <>
+      {/* Bordeaux bag bjælkens plads på undersiderne, så det ikke er den creme
+          side, man ser, mens bjælken glider ned igen øverst på siden. Den står
+          under heroen og bjælken, som begge er placeret senere. */}
+      {page !== 'home' && (
+        <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-primary" />
+      )}
+      <StickyBar className={tone}>
       <div
         className={`${container} relative flex flex-wrap items-center justify-between gap-4 py-3 sm:py-4`}
       >
@@ -96,6 +103,7 @@ export async function SiteHeader({
           />
         </nav>
       </div>
-    </StickyBar>
+      </StickyBar>
+    </>
   );
 }

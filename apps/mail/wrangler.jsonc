@@ -1,5 +1,5 @@
 // Cloudflare Email Worker: mails til support@storvify.com → POST /inbound-mail i api'en.
-// Deployes af Workers Builds fra main (docs/DEPLOYMENT.md, "inbound-mail").
+// Deployes af Workers Builds fra main (docs/DEPLOYMENT.md, "mail").
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "inbound-mail",

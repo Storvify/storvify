@@ -134,9 +134,13 @@ export const GiftPreviewSchema = z.object({
   // Indløst af en anden konto, af den, der spørger, udløbet eller annulleret.
   redeemed: z.enum(['no', 'byYou', 'byOther', 'expired', 'cancelled']),
   expiresOn: z.iso.date(),
-  // Gaven blev mailet til en anden adresse end kontoens. Kun et flag: mailen
-  // selv vises ikke for den, der har koden.
+  // Gaven blev mailet til en anden adresse end kontoens.
   sentToOtherEmail: z.boolean(),
+  // Adressen, når den er en anden end kontoens, så siden kan vise den og
+  // "Skift konto" kan udfylde den. Den, der har koden, kan altså se den.
+  sentTo: z.string().nullable(),
+  // Om der findes en konto med den adresse: login, ellers opret konto.
+  sentToHasAccount: z.boolean(),
 });
 export type GiftPreview = z.infer<typeof GiftPreviewSchema>;
 

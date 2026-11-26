@@ -36,6 +36,13 @@ export function mailAsset(file: string): string {
 }
 
 /**
+ * Appen, som gavekort- og testmails linker til. Altid den rigtige, også når
+ * mailen sendes lokalt eller udstedes fra en lokal admin: modtageren er en
+ * rigtig person, der ikke kan nå localhost.
+ */
+export const MAIL_APP_URL = 'https://my.storvify.com';
+
+/**
  * Ikonerne for de sociale medier i bunden af mailen, PNG i plum (mails viser
  * ikke SVG). Samme cache-regel: skifter et ikon, SKAL tallet tælle op.
  */

@@ -25,10 +25,10 @@ export function TopicList({
     .filter((section) => section.topics.length > 0);
 
   return (
-    <fieldset className="@container flex min-w-0 flex-col gap-7 lg:gap-9">
+    <fieldset className="@container flex min-w-0 flex-col gap-7 lg:gap-9 lg:short:gap-6">
       <legend className="sr-only">{t('topics.legend')}</legend>
       {sections.map(({ group, topics: groupTopics }) => (
-        <section key={group ?? 'other'} className="flex flex-col gap-2.5 lg:gap-3.5">
+        <section key={group ?? 'other'} className="flex flex-col gap-2.5 lg:gap-3.5 lg:short:gap-2.5">
           {group && <h2 className="sv-eyebrow px-1">{t(`topics.group.${group}`)}</h2>}
           {/* Én kolonne til og med tablet; to først på store skærme. */}
           <div className="grid gap-2.5 lg:gap-3 xl:grid-cols-2">
@@ -38,7 +38,7 @@ export function TopicList({
               return (
                 <label
                   key={topic.key}
-                  className={`flex items-start gap-3.5 rounded-box border-2 bg-base-200 p-4 transition-colors lg:p-5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-selected' : 'border-base-300'} ${locked ? '' : 'cursor-pointer'}`}
+                  className={`flex items-start gap-3.5 rounded-box border-2 bg-base-200 p-4 transition-colors lg:p-5 lg:short:py-3.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-selected' : 'border-base-300'} ${locked ? '' : 'cursor-pointer'}`}
                 >
                   <input
                     type="checkbox"

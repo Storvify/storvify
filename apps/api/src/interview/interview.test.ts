@@ -10,6 +10,7 @@ import {
   topicFollowUps,
   type Db,
 } from '@storvify/db';
+import { topicEnoughMinutes, WORDS_PER_MINUTE } from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -230,6 +231,35 @@ it('et reservespørgsmål kommer med sine ledetråde på interviewets sprog', as
   expect(await reserves('en')).toEqual([
     { id: reserve!.id, text: 'Did you have a pet?', prompts: ['What was it called?', 'Who fed it?'] },
   ]);
+});
+
+// Hovedspørgsmålene stilles i rækkefølge. De opfølgende spørgsmål kommer først,
+// når emnets hovedspørgsmål er besvaret, så de aldrig står imellem dem.
+it('opfølgende spørgsmål vises først efter hovedspørgsmålene og kun, når emnet mangler indhold', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const first = async () => (await books.getStory(OWNER_ID, bookId)).topics[0]!;
+  const { key: topicKey, mainQuestions } = await first();
+  await db.insert(topicFollowUps).values({ bookId, topicKey, kind: 'deeper', text: 'Hvem var med?' });
+
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Vi boede i Ribe.', questionIndex: 0 });
+  expect((await first()).followUps).toEqual([]);
+
+  for (const questionIndex of mainQuestions.keys()) {
+    if (questionIndex > 0) await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Mere.', questionIndex });
+  }
+  expect((await first()).followUps.map((question) => question.text)).toEqual(['Hvem var med?']);
+
+  // Er der fortalt nok under emnet til bogen, vises de ikke.
+  const goal = topicEnoughMinutes(book.templateId, (await books.getStory(OWNER_ID, bookId)).topics.length, book.extraPages);
+  const enough = Array.from({ length: Math.ceil(goal * WORDS_PER_MINUTE) }, () => 'ord').join(' ');
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: enough, questionIndex: 0 });
+  expect((await first()).followUps).toEqual([]);
 });
 
 // Dine svar viser "Opdateret" ved et afsnit, brugeren har rettet, så man kan

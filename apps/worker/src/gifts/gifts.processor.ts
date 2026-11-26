@@ -80,7 +80,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
       const sent = await sendMail({
         to: gift.recipientEmail,
         from: test ? 'support' : 'noreply',
-        ...giftMail(gift, ENV.APP_URL),
+        ...giftMail(gift),
         ...(test && { attachments: await this.testGuide() }),
       });
       if (!sent) continue;
@@ -89,7 +89,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
       if (gift.copyToBuyer && gift.purchaserId) {
         const email = await this.buyerEmail(gift.purchaserId);
         // Kopien er en ekstra; går den galt, er gaven stadig sendt.
-        if (email) await sendMail({ to: email, from: 'noreply', ...giftCopyMail(gift, ENV.APP_URL) });
+        if (email) await sendMail({ to: email, from: 'noreply', ...giftCopyMail(gift) });
       }
     }
   }
@@ -115,7 +115,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
     const [gift] = await this.db.select().from(giftCards).where(eq(giftCards.id, giftId));
     if (!gift?.purchaserId) return;
     const email = await this.buyerEmail(gift.purchaserId);
-    if (email) await sendMail({ to: email, from: 'noreply', ...giftThanksMail(gift, ENV.APP_URL) });
+    if (email) await sendMail({ to: email, from: 'noreply', ...giftThanksMail(gift) });
   }
 
   private async buyerEmail(userId: string): Promise<string | null> {

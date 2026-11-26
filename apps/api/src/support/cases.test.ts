@@ -291,6 +291,7 @@ describe('vedhæftede filer', () => {
   });
 });
 
+// Kunden er en rigtig person, også når vi svarer fra en lokal admin.
 describe('mails med link til sagen', () => {
   it('en ny sag sender en bekræftelse med link til sagen', async () => {
     const created = await cases.create(ANNA, request);
@@ -298,7 +299,7 @@ describe('mails med link til sagen', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toBe('anna@example.com');
     expect(sent[0]!.subject).toContain(`#${created.number}`);
-    expect(sent[0]!.body).toContain(`http://app.test/help/cases/${created.number}`);
+    expect(sent[0]!.body).toContain(`https://my.storvify.com/help/cases/${created.number}`);
     expect(sent[0]!.replyTo).toBe(SUPPORT_EMAIL);
     // Bekræftelsen er ikke en besked i sagen.
     expect((await cases.detail(ANNA, created.number)).messages).toHaveLength(1);
@@ -313,7 +314,7 @@ describe('mails med link til sagen', () => {
 
     const reply = sent.at(-1)!;
     expect(reply.body).toContain('Vi har refunderet');
-    expect(reply.body).toContain(`http://app.test/help/cases/${created.number}`);
+    expect(reply.body).toContain(`https://my.storvify.com/help/cases/${created.number}`);
     const detail = await cases.detail(ANNA, created.number);
     expect(detail.messages.at(-1)!.text).toBe('Vi har refunderet');
   });

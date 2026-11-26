@@ -54,6 +54,7 @@ import {
   enoughForBook,
   nextInCycle,
   bookMinutes,
+  topicEnoughMinutes,
   lifeStage,
   PROMPT_UNANSWERED_DAYS,
   SETUP_STEPS,
@@ -683,6 +684,7 @@ export class BooksService {
         : (options.find(
             (o) => o.key === chosen.find((c) => c.topicKey === topicKey && c.slot === slot)?.optionKey,
           ) ?? (await this.choosePrompt(book, topicKey, slot, options, stage)));
+    const topicGoal = topicEnoughMinutes(book.templateId, list.length, book.extraPages);
     const topics: BookStory['topics'] = [];
     for (const topic of list) {
       // Ledetrådene har pladserne efter det første hovedspørgsmål. Uden
@@ -731,6 +733,14 @@ export class BooksService {
       }
       const first = mainQuestions[0]!;
       const open = editable && !answers.has(topic.key);
+      // Hovedspørgsmålene stilles i rækkefølge, og de opfølgende kommer først
+      // bagefter, så de aldrig står imellem dem, og kun når der ikke er
+      // fortalt nok under emnet til bogen (topicEnoughMinutes, samme mål som
+      // ringen i "Dine svar"). Et emne uden hovedspørgsmål (bogtyper uden
+      // katalog) har kun de opfølgende som næste trin, så dér vises de altid.
+      const showFollowUps =
+        !topic.questions?.length ||
+        (told.size >= topic.questions.length && (minutes.get(topic.key) ?? 0) < topicGoal);
       topics.push({
         key: topic.key,
         title: topic.title[lang],
@@ -741,7 +751,7 @@ export class BooksService {
         swappable: open && first.options.length > 0,
         questions: open ? first.options : [],
         followUps: followUps
-          .filter((question) => question.topicKey === topic.key)
+          .filter((question) => showFollowUps && question.topicKey === topic.key)
           .map(({ id, kind, text, prompts }) => ({ id, kind, text, prompts })),
         mainQuestions,
       });

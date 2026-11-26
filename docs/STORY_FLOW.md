@@ -32,7 +32,10 @@ login / opret konto
   sidste trin af tilmeldingen. Fornavnet er udfyldt fra Google eller Apple,
   hvis vi har det. Fluebenet ved vilkår og privatlivspolitik er påkrævet, og
   tidspunktet gemmes i `profiles.terms_accepted_at`. "Fortsæt" er låst, til
-  alt er udfyldt. Der er ingen vej udenom, kun "Log ud".
+  alt er udfyldt. Der er ingen vej udenom, kun "Log ud". På desktop står et
+  bogomslag over overskriften i den farve, den første bog får
+  (`nextCoverColor(0)`), og fornavnet står på det, mens det skrives ("Marc
+  fortæller"). Fødselsdagen står ikke på omslaget.
 - **`RequireProfile`** står om alle sider bag login. Mangler navn, fødselsdag
   eller accept af vilkår (`isProfileComplete`), sendes brugeren til
   `/welcome`, uanset hvilken adresse der åbnes.

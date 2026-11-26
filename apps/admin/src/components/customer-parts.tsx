@@ -139,7 +139,6 @@ const inputClass = 'input w-full';
  */
 // Forhåndsvisningen har en eksempelkode; den rigtige laves først, når gavekortet udstedes.
 const PREVIEW_CODE = 'ABCDEFGHJKLM';
-const PREVIEW_APP_URL = 'https://my.storvify.com';
 
 export function IssueGiftPanel({
   prefill,
@@ -291,20 +290,17 @@ export function IssueGiftPanel({
               sandbox=""
               className="h-[60dvh] w-full rounded-xl border border-base-300 bg-white"
               srcDoc={
-                giftMail(
-                  {
-                    id: '',
-                    code: PREVIEW_CODE,
-                    recipientName: recipientName.trim() || t('issue.recipientName'),
-                    fromName: sender,
-                    message: greeting,
-                    locale,
-                    extraPages,
-                    paidAt: null,
-                    issueReason: reason,
-                  },
-                  PREVIEW_APP_URL,
-                ).html
+                giftMail({
+                  id: '',
+                  code: PREVIEW_CODE,
+                  recipientName: recipientName.trim() || t('issue.recipientName'),
+                  fromName: sender,
+                  message: greeting,
+                  locale,
+                  extraPages,
+                  paidAt: null,
+                  issueReason: reason,
+                }).html
               }
             />
           </div>
