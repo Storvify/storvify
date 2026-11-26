@@ -90,9 +90,12 @@ function reserveOf(row: { reserveId: string | null; reserveText: string | null }
 // Et lydsvars id regnes ud fra bogen og selve lyden, så den samme optagelse
 // sendt to gange (fx igen efter at have forladt interviewet, mens den blev
 // gemt) rammer det samme id, og databasen gemmer den kun én gang (#110).
+// Id'et er en UUID version 8, så versions- og variantcifret skal sættes: appen
+// og workeren afviser ellers id'et (z.uuid() kræver variant 8, 9, a eller b).
 function audioAnswerId(bookId: string, audio: Buffer): string {
   const hex = createHash('sha256').update(bookId).update(audio).digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  const variant = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 // Svarets id som job-id, så samme svar aldrig transskriberes to gange.

@@ -10,7 +10,7 @@ import {
   topicFollowUps,
   type Db,
 } from '@storvify/db';
-import { topicEnoughMinutes, WORDS_PER_MINUTE } from '@storvify/shared';
+import { InterviewAnswerSchema, topicEnoughMinutes, WORDS_PER_MINUTE } from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -149,6 +149,30 @@ it('det samme svar sendt to gange giver kun ét svar', async () => {
 
   const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
   expect(topic.answers.map((answer) => answer.kind)).toEqual(['text', 'voice']);
+});
+
+// Et lydsvars id regnes ud fra lyden. Appen og workeren tjekker det med
+// z.uuid(), så et id med forkert variantciffer gav "Dit svar blev ikke gemt",
+// selvom svaret var gemt, og svaret blev aldrig skrevet ned.
+it('et lydsvar får et id, appen og workeren godtager', async () => {
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    { add: async () => undefined } as unknown as Queue,
+    followUpQueue,
+  );
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+
+  for (let i = 0; i < 10; i++) {
+    const saved = await service.saveAudio(
+      OWNER_ID,
+      bookId,
+      { topicKey, durationMs: 5_000 },
+      'audio/webm',
+      Buffer.from(`lyd ${i}`),
+    );
+    expect(InterviewAnswerSchema.safeParse(saved).success).toBe(true);
+  }
 });
 
 // Spørgsmålet er kontekst for svaret, så det skal følge svaret, og det skal

@@ -507,6 +507,8 @@ export function createApiClient(options: ApiClientOptions) {
           `/books/${id}/interview/answers/audio?${new URLSearchParams({
             ...(input.topicKey ? { topicKey: input.topicKey } : {}),
             ...(input.followUpId ? { followUpId: input.followUpId } : {}),
+            ...(input.questionIndex !== undefined ? { questionIndex: String(input.questionIndex) } : {}),
+            ...(input.reserveQuestionId ? { reserveQuestionId: input.reserveQuestionId } : {}),
             durationMs: String(input.durationMs),
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
