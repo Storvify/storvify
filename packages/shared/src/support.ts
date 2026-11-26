@@ -280,7 +280,7 @@ export function supportReplySubject(
 
 /**
  * Mail fra Cloudflare-Workeren til POST /inbound-mail. Kontrakten deles med
- * apps/inbound-mail.
+ * apps/mail.
  */
 export const InboundMailSchema = z.object({
   to: z.string(),

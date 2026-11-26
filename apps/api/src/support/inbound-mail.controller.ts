@@ -27,7 +27,7 @@ export class InboundMailGuard implements CanActivate {
 }
 
 /**
- * Indgående mail fra Cloudflare Email Routing via Workeren i apps/inbound-mail.
+ * Indgående mail fra Cloudflare Email Routing via Workeren i apps/mail.
  * Ikke bag AuthGuard: kaldet kommer fra Cloudflare, ikke fra en bruger.
  * 2xx = håndteret (også dubletter); 5xx = Workeren prøver igen senere.
  */

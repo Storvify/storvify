@@ -11,8 +11,8 @@ import { Logo } from '../ui/logo';
 // formularen direkte på siden uden kort, så det hele kan ses uden at scrolle;
 // fra sm står den i et kort. På desktop står den i venstre kolonne, og billedet
 // fylder højre side; billedet hentes kun, når det vises (public/auth.jpg). Med
-// `intro` (velkomsten) er der intet billede: intro-teksten står til venstre og
-// formularen i et kort til højre.
+// `intro` (velkomsten) er der intet billede: intro'en står til venstre i hele
+// kolonnens bredde og formularen i et kort til højre.
 // Logoet og linket øverst fører tilbage til landingen på brugerens sprog, og
 // bunden åbner privatliv og vilkår i en modal.
 export function AuthShell({
@@ -55,7 +55,7 @@ export function AuthShell({
               : 'flex flex-1 flex-col items-center justify-center py-8 sm:py-10'
           }
         >
-          {intro && <div className="mx-auto w-full max-w-md lg:max-w-lg">{intro}</div>}
+          {intro && <div className="mx-auto w-full max-w-md lg:max-w-none">{intro}</div>}
           <div className="flex w-full flex-col items-center">
             <section
               className={`w-full max-w-md sm:rounded-box sm:border sm:border-base-300 sm:bg-base-200 sm:p-8 ${

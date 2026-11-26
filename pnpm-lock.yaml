@@ -313,7 +313,7 @@ importers:
         specifier: ^7.1.0
         version: 7.3.7(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(tsx@4.23.15)
 
-  apps/inbound-mail:
+  apps/mail:
     dependencies:
       postal-mime:
         specifier: ^2.4.4
