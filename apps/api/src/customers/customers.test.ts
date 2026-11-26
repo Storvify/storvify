@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import {
   adminActions,
+  aiUsage,
   giftCards,
   orders,
   profiles,
@@ -228,5 +229,19 @@ describe('kunder i admin', () => {
 
     const contacted = (await customers.list({ kind: 'contacted', offset: 0 })).items;
     expect(contacted.map((c) => [c.id, c.threads, c.newThreads])).toEqual([[BUYER, 2, 1]]);
+  });
+
+  it('en bog på kundens side viser sit AI-forbrug', async () => {
+    const [book] = await db
+      .insert(books)
+      .values({ creatorId: BUYER, title: 'Mors bog', template: 'one-chapter', language: 'da' })
+      .returning();
+    await db.insert(aiUsage).values([
+      { bookId: book!.id, step: 'chapter', model: 'm', inputTokens: 1, outputTokens: 1, cost: '1.25' },
+      { bookId: book!.id, step: 'outline', model: 'm', inputTokens: 1, outputTokens: 1, cost: '0.5' },
+    ]);
+
+    const { books: bookRows } = await customers.detail(BUYER);
+    expect(bookRows.map((b) => b.aiCost)).toEqual([1.75]);
   });
 });
