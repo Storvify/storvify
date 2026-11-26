@@ -64,9 +64,11 @@ login / opret konto
   Komponenten er `components/onboarding/onboarding.tsx`, og målene er
   elementer med `data-tour`.
 - **`/books/:id/facts`** er trinnet `facts` (designet "Tjek fakta"): "Har vi
-  forstået det rigtigt?". Mens AI'en læser, står der "Vi læser dine svar"
-  på den fælles venteside (se **Ventesider og bund** nedenfor). Siden spørger
-  igen hvert 3. sekund. Derefter retter og godkender brugeren
+  forstået det rigtigt?". Mens AI'en læser, venter man i overblikket som ved
+  kapitel 1: scenen med bogen står i kortets sted, og trinnet Fakta viser
+  linjen med tre trin (se **Ventetid og bund** nedenfor). "Gør klar til
+  bogen" går dertil, og `/facts` sender dertil, så længe der læses (flyttet
+  26. nov. 2026). Fakta hentes igen hvert 3. sekund. Derefter retter og godkender brugeren
   ("Det passer"). På desktop står de markerede fakta i et kort til venstre
   og resten i et gitter til højre. Citater vises kun, hvis de er markeret:
   der er intet at rette i dem, og koden har tjekket, at de står ordret. Tilbage-linket på fakta og disposition går
@@ -79,7 +81,7 @@ login / opret konto
   fakta er godkendt. Opus vælger formen, og kapitel 1 skrives af sig selv
   bagefter (trinnet `sample`, vores tur). Ventetiden for begge står i
   overblikket (storyflowet), ikke på en side for sig (besluttet 23. nov.
-  2026): trinnet "Første kapitel" og et kort med "Lægger bogens kapitler",
+  2026): trinnet "Smagsprøve" med en levende prik og et kort med "Lægger bogens kapitler",
   "Skriver kapitel 1" og "Klar til smagsprøven". Siden opdaterer sig selv
   hvert 5. sekund. `/outline` viser kun en fejl, der kan prøves igen, og de
   gamle forslagskort; mens der arbejdes, sender den videre til overblikket. Brugeren
@@ -183,7 +185,10 @@ login / opret konto
 - **`/books/:id/answers`** er gennemgangen af svarene (designet "Gennemgå
   dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",
   de første linjer af teksten og "Se og ret". Storyflowet linker til den med
-  "Se dine svar", når der er svar. Har alle emner et svar, viser boksen
+  "Se og ret dine svar", når der er svar, men kun under interviewet. Efter
+  interviewet holder overblikket sig til bogen: i venstre kolonne står
+  omslaget (`BookCover`) uden procent og uden link til svarene, og knappen
+  videre står kun én gang (ikke også ved trinnet i rejsen; 26. nov. 2026). Har alle emner et svar, viser boksen
   "Fortæl mere" i højre kolonne et link til runde 2 (`?more=1`). På mobil er
   der ingen tidslinje: en ring foran titlen viser, hvor meget af emnet der er
   fortalt, og under titlen står ordene til venstre og stregerne ude ved pilen, hele kortet er
@@ -221,7 +226,7 @@ login / opret konto
   emnet sine tre svar, hedder det "Et spørgsmål mere, hvis du har lyst". Begge knapper
   fører til interviewet på netop det spørgsmål (`?topic=…&question=<id>` for
   et opfølgende, `?topic=…&main=<nummer>` for et hovedspørgsmål, og
-  `&write=1` åbner skrive-arket), for nye spørgsmål besvares dér; siden her er
+  `&write=1` åbner med tekstfeltet), for nye spørgsmål besvares dér; siden her er
   til at rette og tilføje til det, der allerede er fortalt.
   Teksten er samlet under spørgsmålene: hvert af emnets hovedspørgsmål, også
   dem uden svar, og hvert opfølgende spørgsmål med sine afsnit. Et tryk åbner optagelsen i sidens bund, hvor
@@ -236,17 +241,21 @@ login / opret konto
   rettes, mens bogen er i interviewet; derefter vises de uden felter, fordi
   fakta bygger på dem. Et lydsvar, der stadig skrives ned, står som "Skrives
   ned …", og siden spørger igen hvert 5. sekund.
-- **Ventesider og bund** (`components/flow.tsx`). Fakta og disposition deler
-  ramme (`FlowPage`), bund (`FlowFooter`) og venteside (`Waiting`). Ventesiden
-  viser kort, der glider ind i en bog, i en scene, der skalerer med skærmen
-  (cqw), og en linje med tre trin. Ét AI-kald kan ikke måles undervejs, så
+- **Ventetid og bund** (`components/flow.tsx`). Fakta og disposition deler
+  ramme (`FlowPage`) og bund (`FlowFooter`). Al ventetid står i overblikket:
+  scenen (`BookScene`), hvor kort glider ind i en bog og skalerer med skærmen
+  (cqw), står i kortets sted, mens vi læser svarene, lægger kapitlerne og
+  skriver bogen. Mens fakta læses, viser trinnet Fakta en linje med tre trin
+  (`WaitingProgress`), og mens kapitlerne lægges, og kapitel 1 skrives,
+  viser trinnet Smagsprøve en linje med to trin. Under linjen står, hvor
+  lang tid der cirka er tilbage. Ét AI-kald kan ikke måles undervejs, så
   linjen er et skøn: den følger den typiske varighed fra `startedAt` (fakta
-  90 sek., disposition 60 sek.), standser ved ca. 90 % og når først mål, når
+  90 sek.; kapitler og kapitel 1 150 sek. fra forslagene, målt 26. nov. 2026;
+  dispositionens `startedAt` er også sat, mens kapitel 1 skrives), standser ved ca. 90 % og når først mål, når
   siden selv skifter. Skrivningen måles derimod rigtigt: storyflowet viser
   "Vi skriver kapitel 3 af 6" under trinnet "Bogen bliver til" og henter
-  bogen igen hvert 5. sekund. Imens står ventesidens scene (`BookScene`)
-  under "Se dine svar" med kapitlernes titler fra den valgte disposition som
-  kort, og trinnets prik pulserer, så man kan se, at der arbejdes. Bunden er ens: på mobil knappen i fuld bredde
+  bogen igen hvert 5. sekund. Imens står scenen i kortets sted med
+  kapitlernes titler fra den valgte disposition som kort (før det emnerne), og en bue løber rundt om trinnets pulserende prik, så man kan se, at der arbejdes. Der står ingen boks med trin i venstre kolonne; kun hvis dispositionen fejler, står en boks med "Prøv igen". Bunden er ens: på mobil knappen i fuld bredde
   med noten under, på desktop noten i midten og knappen til højre.
   Interviewets og mindernes bund er optagepanelet og følger ikke den.
   Tilbage-linket står fast øverst i en bjælke med sidens baggrund
@@ -270,12 +279,13 @@ login / opret konto
   vedkommende begynder. Bagefter fortsætter interviewet med næste emne uden
   svar. Har alle emner et svar, men er bogen under mærket, hedder knappen
   "Fortæl mere" og åbner runde 2 (`?more=1`), og kortet viser "Fortæl lidt
-  mere, så er der nok til bogen". Over mærket står "Fortæl mere først" ved
-  "Se dine svar". Bogens rejse tegnes fra `book.flow`, men samlet til de
+  mere, så er der nok til bogen". Over mærket er der ingen knap til at
+  fortælle mere; man kan stadig åbne et emne i listen (fjernet 26. nov. 2026).
+  Bogens rejse tegnes fra `book.flow`, men samlet til de
   trin, brugeren oplever (besluttet 23. nov. 2026): Opsætning, Interview
-  (eller Dine minder), Fakta, Første kapitel (`outline` og `sample`, mens
-  vi skriver), Smagsprøve (`sample`, brugerens tur: læs begyndelsen, hør
-  stemmen, køb) og Bogen gøres færdig (`writing`, `review` og `voicing`
+  (eller Dine minder), Fakta, Smagsprøve (`outline` og `sample`; mens vi
+  skriver, arbejder trinnet uden knap, og på brugerens tur: læs begyndelsen,
+  hør stemmen, køb; samlet 26. nov. 2026) og Bogen gøres færdig (`writing`, `review` og `voicing`
   efter købet). Gennemlæsningen findes stadig; "Gennemlæs bogen" står i det
   sidste trin, når det er brugerens tur. Knappen ved det aktuelle trin er
   rolig, og "Næste: …" står fast nederst på mobil og tablet og i venstre
@@ -295,9 +305,11 @@ login / opret konto
   stedet" som andet valg. "Gem og luk" går tilbage til storyflowet. Lyden
   bliver i browseren, til brugeren trykker "Gem svar", så "Optag igen" sender
   intet. "Gem svar" gemmer lyden eller teksten og går videre til næste emne.
-  I arket med det fortalte tilføjer send-knappen teksten, og arket bliver
-  stående; "Gem svar og fortsæt" gemmer teksten og går videre til næste emne,
-  som efter et lydsvar.
+  "Skriv" ved mikrofonen skifter bunden til et tekstfelt på samme plads og i
+  indspillerens farver, med spørgsmålet og ledetrådene over feltet. "Gem"
+  gemmer teksten under emnet, og man bliver på spørgsmålet; "Gem svar og
+  fortsæt" gemmer og går videre, som efter et lydsvar. "Tal i stedet" går
+  tilbage til mikrofonen, og teksten bliver liggende som kladde.
   "Skift emne" ved siden af "Et andet spørgsmål" åbner et ark med bogens
   emner som listen på "Din historie": mærket (flueben, når emnets tre
   spørgsmål er besvaret, ellers en prik for i gang), stregerne for et fortalt
@@ -334,9 +346,8 @@ login / opret konto
   emnet øverst og så tråden med de besvarede spørgsmål og deres svar. Nederst
   står "Ikke fortalt endnu": emnets hovedspørgsmål uden svar, og når de er
   besvaret, de opfølgende. Et tryk gør spørgsmålet til overskriften i
-  interviewet og lukker arket. Arket har intet tekstfelt; "Skriv" ved
-  mikrofonen åbner det samme ark med det spørgsmål, man er på, ledetrådene og
-  feltet til svaret nederst, så det ikke blandes med de tidligere spørgsmål. "Fortæl mere" ved et
+  interviewet og lukker arket. Arket har intet tekstfelt; at skrive sker i
+  bunden (se "Skriv" ovenfor). "Fortæl mere" ved et
   tidligere spørgsmål gør det til det, man svarer på, i arket og som
   overskrift, så både mikrofonen og teksten hører til det; det tæller ikke
   som et nyt spørgsmål. Med mus kan et svar kopieres
@@ -489,7 +500,11 @@ ikke: de beholder skabelonens faste emner.
 **Undervejs** kan brugeren ændre retning, mens bogen er i interviewet:
 
 - **Ret emner** på storyflowet (`/books/:id/topics`) vælger emner til og fra
-  og lægger dem i en ny rækkefølge.
+  og lægger dem i en ny rækkefølge. Et emne med svar kan ikke fjernes (låst i
+  appen, 409 fra api'en), så intet svar går tabt. Er der fortalt nok til
+  bogen, hedder linket og siden **Tilføj emne**, og siden siger, at et nyt
+  emne skal fortælles, før man kan gøre klar til bogen (besluttet 26. nov. 2026) Har bogen
+  skabelonens højeste antal emner, står linket ikke (`full` i `BookStory`).
 - **Spring emnet over** i interviewet fjerner emnet fra bogen.
 - **Et andet spørgsmål** i interviewet skifter et hovedspørgsmål uden svar
   til en anden af de formuleringer, der passer til livsfasen, eller til et

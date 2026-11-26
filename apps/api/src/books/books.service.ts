@@ -768,6 +768,7 @@ export class BooksService {
         book.extraPages,
       ),
       editable,
+      full: template.choice !== undefined && list.length >= template.choice.max,
     };
   }
 

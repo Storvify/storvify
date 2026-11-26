@@ -10,7 +10,8 @@
     "build": "varlock codegen && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "varlock codegen && tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
@@ -46,6 +47,7 @@
     "daisyui": "5.7.40",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.0",
-    "vite": "^7.1.0"
+    "vite": "^7.1.0",
+    "vitest": "^3.2.7"
   }
 }

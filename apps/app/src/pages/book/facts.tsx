@@ -15,14 +15,16 @@ import {
   type CheckedFactKind,
   type Fact,
 } from '@storvify/shared';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FactsGuide, factsGuideSeen } from '../../components/book/facts-guide';
 import { FormError } from '../../components/ui/form-error';
-import { FLOW_BUTTON, FlowFooter, FlowPage, Waiting } from '../../components/book/flow';
+import { FLOW_BUTTON, FlowFooter, FlowPage } from '../../components/book/flow';
 import {
+  AlertIcon,
   CalendarIcon,
   CheckIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   HelpIcon,
   MapPinIcon,
@@ -53,6 +55,8 @@ export function Facts() {
   if (error || facts.error) return <Navigate to="/" replace />;
   const { status } = facts.data;
   if (status === null || status === 'approved') return <Navigate to={`/books/${id}`} replace />;
+  // Mens vi læser svarene, står ventetiden i overblikket (som kapitel 1).
+  if (status === 'extracting') return <Navigate to={`/books/${id}/story`} replace />;
 
   const review = status === 'review';
   return (
@@ -73,35 +77,12 @@ export function Facts() {
         )
       }
     >
-      {status === 'extracting' && <Reading id={id} startedAt={facts.data.startedAt} />}
       {status === 'failed' && <Failed id={id} />}
       {review && <Review id={id} facts={facts.data.facts} />}
       {/* Første gang åbner guiden af sig selv, så man ved, hvad man skal
           igennem, før man trykker "Det passer". */}
       {review && <FactsGuide open={guideOpen} onClose={() => setGuide(false)} />}
     </FlowPage>
-  );
-}
-
-// Mens AI'en læser: bogens egne emner glider ind i bogen. Udtrækket tager
-// typisk halvandet minut (Opus, derefter Jevs tjek). Siden spørger igen hvert
-// 3. sekund og skifter selv, når fakta er klar.
-function Reading({ id, startedAt }: { id: string; startedAt: string | null }) {
-  const { t, locale } = useI18n();
-  const story = useBookStory(id, locale);
-  return (
-    <Waiting
-      title={t('facts.reading')}
-      lead={t('facts.readingLead')}
-      chips={story.data?.topics.map((topic) => topic.title) ?? []}
-      steps={[
-        { label: t('facts.step.read'), from: 0 },
-        { label: t('facts.step.check'), from: 65 },
-        { label: t('facts.step.ready'), from: 90 },
-      ]}
-      startedAt={startedAt}
-      expectedSeconds={90}
-    />
   );
 }
 
@@ -155,26 +136,26 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
               flytter sig. På mobil står tvivlen først, fordi den skal afgøres. */}
           <div className="flex flex-col lg:sticky lg:top-24">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-base font-bold">
-                {t('facts.doubtTitle')}{' '}
-                {current && (
-                  <span className="font-normal sv-muted">
-                    ·{' '}
-                    {t('facts.doubtCount', {
-                      n: String(total - open.length + 1),
-                      total: String(total),
-                    })}
+              <h2 className="text-base font-bold">{t('facts.doubtTitle')}</h2>
+              {/* Tælleren og stregerne står kun, når der er mere end én ting. */}
+              {total > 1 && (
+                <span className="flex items-center gap-3">
+                  {current && (
+                    <span className="text-sm sv-muted">
+                      {t('facts.doubtCount', {
+                        n: String(total - open.length + 1),
+                        total: String(total),
+                      })}
+                    </span>
+                  )}
+                  <span className="flex gap-1.5" aria-hidden="true">
+                    {Array.from({ length: total }, (_, i) => (
+                      <span
+                        key={i}
+                        className={`h-1.5 w-7 rounded-full ${i < total - open.length + (current ? 1 : 0) ? 'bg-primary' : 'bg-base-300'}`}
+                      />
+                    ))}
                   </span>
-                )}
-              </h2>
-              {total > 0 && (
-                <span className="flex gap-1.5" aria-hidden="true">
-                  {Array.from({ length: total }, (_, i) => (
-                    <span
-                      key={i}
-                      className={`h-1.5 w-7 rounded-full ${i < total - open.length + (current ? 1 : 0) ? 'bg-primary' : 'bg-base-300'}`}
-                    />
-                  ))}
                 </span>
               )}
             </div>
@@ -224,50 +205,137 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
   );
 }
 
-// Livet i årstal: tidspunkterne med et årstal, sorteret. Det, vi er i tvivl
-// om, har en koral prik og et spørgsmålstegn. Ruller vandret på små skærme.
+// Livet i årstal: tidspunkterne med et årstal, sorteret. Hvert punkt har
+// årstallet som overskrift, så tidslinjen læses ens, og resten af tidspunktet
+// står under. Det, vi er i tvivl om, har en koral prik og et spørgsmålstegn.
+// Er der flere år, end der er plads til, ruller den vandret: kanten, der
+// fortsætter, toner ud, pilene skubber den, og en egen streg under viser, hvor
+// man er, mens man ruller eller holder musen over.
 function Timeline({ facts }: { facts: Fact[] }) {
   const { t } = useI18n();
+  const list = useRef<HTMLOListElement>(null);
+  // Den synlige del af listen som brøk af hele bredden.
+  const [view, setView] = useState({ start: 0, size: 1 });
+  // Stregen står kun, mens man ruller (og lidt efter) eller holder musen over.
+  const [rolling, setRolling] = useState(false);
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const points = facts
     .filter((fact) => fact.kind === 'time')
     .map((fact) => ({ fact, year: factYear(fact.value) }))
     .filter((point): point is { fact: Fact; year: number } => point.year !== null)
     .sort((a, b) => a.year - b.year);
+
+  const measure = useCallback(() => {
+    const el = list.current;
+    if (!el || el.scrollWidth === 0) return;
+    setView({ start: el.scrollLeft / el.scrollWidth, size: el.clientWidth / el.scrollWidth });
+  }, []);
+  const onScroll = () => {
+    measure();
+    setRolling(true);
+    clearTimeout(idle.current);
+    idle.current = setTimeout(() => setRolling(false), 1000);
+  };
+  useEffect(() => () => clearTimeout(idle.current), []);
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure, points.length]);
+
   if (points.length < 2) return null;
+  const scrolls = view.size < 0.995;
+  const atStart = view.start < 0.005;
+  const atEnd = view.start + view.size > 0.995;
+  const push = (dir: 1 | -1) =>
+    list.current?.scrollBy({ left: dir * list.current.clientWidth * 0.8, behavior: 'smooth' });
+  const edge = (on: boolean) => (on ? 'transparent' : '#000');
+  const arrow =
+    'btn btn-circle btn-sm absolute top-1/2 z-10 -translate-y-1/2 border border-base-300 bg-base-100 shadow-sm hover:bg-base-200';
+
   return (
     <section
       aria-labelledby="facts-timeline"
-      className="rounded-3xl border border-base-300 px-5 pt-4 pb-3"
+      className="group rounded-3xl border border-base-300 px-5 pt-4 pb-4"
     >
       <h2 id="facts-timeline" className="sv-eyebrow mb-3">
         {t('facts.timeline')}
       </h2>
-      <ol className="flex overflow-x-auto pb-1">
-        {points.map(({ fact }) => {
-          const doubt = inDoubt(fact);
-          return (
-            <li key={fact.id} className="flex min-w-32 flex-1 shrink-0 flex-col gap-2">
-              <span className="flex items-center" aria-hidden="true">
-                <span
-                  className={
-                    doubt
-                      ? 'size-3.5 shrink-0 rounded-full bg-secondary ring-4 ring-secondary/20'
-                      : 'size-3 shrink-0 rounded-full bg-primary'
-                  }
-                />
-                <span className="h-0.5 flex-1 bg-base-300" />
-              </span>
-              <span className="pr-3 text-base font-bold">
-                {fact.value}
-                {doubt && '?'}
-              </span>
-              {fact.detail && (
-                <span className="pr-3 text-sm leading-snug sv-muted">{fact.detail}</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <div className="relative">
+        {scrolls && !atStart && (
+          <button
+            type="button"
+            onClick={() => push(-1)}
+            aria-label={t('facts.timelineEarlier')}
+            className={`${arrow} left-0`}
+          >
+            <ChevronLeftIcon className="size-4" />
+          </button>
+        )}
+        <ol
+          ref={list}
+          onScroll={onScroll}
+          className="sv-slides flex overflow-x-auto"
+          style={
+            scrolls
+              ? {
+                  maskImage: `linear-gradient(to right, ${edge(!atStart)} 0, #000 3rem, #000 calc(100% - 3rem), ${edge(!atEnd)} 100%)`,
+                }
+              : undefined
+          }
+        >
+          {points.map(({ fact, year }) => {
+            const doubt = inDoubt(fact);
+            // Resten af tidspunktet, fx "Sommeren", når det siger mere end årstallet.
+            const rest = fact.value.trim() === String(year) ? null : fact.value;
+            return (
+              <li key={fact.id} className="flex min-w-32 flex-1 shrink-0 flex-col gap-2">
+                <span className="flex items-center" aria-hidden="true">
+                  <span
+                    className={
+                      doubt
+                        ? 'size-3.5 shrink-0 rounded-full bg-secondary ring-4 ring-secondary/20'
+                        : 'size-3 shrink-0 rounded-full bg-primary'
+                    }
+                  />
+                  <span className="h-0.5 flex-1 bg-base-300" />
+                </span>
+                <span className="pr-3 text-base font-bold tabular-nums">
+                  {year}
+                  {doubt && '?'}
+                </span>
+                {(fact.detail || rest) && (
+                  <span className="pr-3 text-sm leading-snug sv-muted">
+                    {rest && <span className="block">{rest}</span>}
+                    {fact.detail && <span className="block">{fact.detail}</span>}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {scrolls && !atEnd && (
+          <button
+            type="button"
+            onClick={() => push(1)}
+            aria-label={t('facts.timelineLater')}
+            className={`${arrow} right-0`}
+          >
+            <ChevronRightIcon className="size-4" />
+          </button>
+        )}
+      </div>
+      {scrolls && (
+        <div
+          aria-hidden="true"
+          className={`relative mt-4 h-1 rounded-full bg-base-300 transition-opacity duration-300 group-hover:opacity-50 ${rolling ? 'opacity-50' : 'opacity-0'}`}
+        >
+          <span
+            className="absolute inset-y-0 rounded-full bg-primary/70"
+            style={{ left: `${view.start * 100}%`, width: `${view.size * 100}%` }}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -296,6 +364,7 @@ function DoubtCard({ id, fact, titles }: { id: string; fact: Fact; titles: Map<s
   const Icon = KIND_ICON[fact.kind as CheckedFactKind];
   const pending = update.isPending || remove.isPending;
   const typing = choice === 'other' || choice === 'edit';
+  const lead = conflict ? t('facts.doubt.conflictLead') : t('facts.doubt.notFoundLead');
 
   function save(input: { value: string; detail: string | null }) {
     update.mutate({ factId: fact.id, input });
@@ -309,8 +378,8 @@ function DoubtCard({ id, fact, titles }: { id: string; fact: Fact; titles: Map<s
   }
 
   // De egentlige svar står som store knapper. Det sidste valg ("Et andet
-  // tidspunkt", "Det har jeg ikke sagt") står for sig under dem, roligere,
-  // fordi det er undtagelsen.
+  // tidspunkt", "Det har jeg ikke sagt") står for sig i bunden ved Næste,
+  // roligere, fordi det er undtagelsen.
   const choices = conflict
     ? [...options.map((option, i) => ({ key: `o${i}`, label: option }))]
     : [
@@ -339,19 +408,30 @@ function DoubtCard({ id, fact, titles }: { id: string; fact: Fact; titles: Map<s
 
   return (
     <article className="sv-step-in rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-8">
-      <span className="inline-flex h-7.5 items-center gap-1.5 rounded-full bg-secondary/20 px-3 text-sm font-bold">
-        <Icon className="size-3.5 text-secondary" />
-        {conflict
-          ? t(`facts.doubt.conflict.${fact.kind as CheckedFactKind}`)
-          : t('facts.doubt.notFound')}
-      </span>
+      {/* Forklaringen står i et tip i kortets højre kant: et udråbstegn, når
+          svarene siger forskellige ting, og et spørgsmålstegn, når vi ikke fandt det. */}
+      <div className="flex items-center justify-between gap-3">
+        <span className="inline-flex h-7.5 items-center gap-1.5 rounded-full bg-secondary/20 px-3 text-sm font-bold">
+          <Icon className="size-3.5 text-secondary" />
+          {conflict
+            ? t(`facts.doubt.conflict.${fact.kind as CheckedFactKind}`)
+            : t('facts.doubt.notFound')}
+        </span>
+        <button
+          type="button"
+          aria-label={lead}
+          data-tip={lead}
+          className="tooltip tooltip-left -mr-1.5 flex size-8 items-center justify-center rounded-full sv-muted before:w-64 before:max-w-none before:rounded-xl before:px-4 before:py-3 before:text-left before:text-sm before:leading-snug before:whitespace-normal hover:text-base-content focus-visible:text-base-content"
+        >
+          {conflict ? <AlertIcon className="size-5" /> : <HelpIcon className="size-5" />}
+        </button>
+      </div>
       <h3 className="mt-3.5 text-[26px] leading-tight font-bold sm:text-[30px]">
         {conflict ? (fact.question ?? fact.value) : fact.value}
-        {!conflict && fact.detail && <span className="font-normal sv-muted"> · {fact.detail}</span>}
+        {!conflict && fact.detail && (
+          <em className="ml-2 text-[17px] font-normal sv-muted">{fact.detail}</em>
+        )}
       </h3>
-      <p className="mt-2 text-[17px] leading-relaxed sv-muted">
-        {conflict ? t('facts.doubt.conflictLead') : t('facts.doubt.notFoundLead')}
-      </p>
 
       <div className={`mt-5 grid gap-3 ${quotes.length > 1 ? 'sm:grid-cols-2' : ''}`}>
         {quotes.map((q, i) => (
@@ -388,14 +468,6 @@ function DoubtCard({ id, fact, titles }: { id: string; fact: Fact; titles: Map<s
         {conflict && fact.suggested !== null && (
           <p className="mt-2.5 text-[15px] sv-muted">{t('facts.doubt.suggested')}</p>
         )}
-        <label
-          className={`mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-colors hover:bg-base-100 has-checked:bg-base-100 ${focus}`}
-        >
-          {radio(aside.key)}
-          <aside.icon className="size-4" />
-          {aside.label}
-          {choice === aside.key && <CheckIcon className="size-4" />}
-        </label>
       </fieldset>
 
       {typing && (
@@ -433,21 +505,34 @@ function DoubtCard({ id, fact, titles }: { id: string; fact: Fact; titles: Map<s
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-base-300 pt-4">
-        {conflict ? (
-          // Ved brugeren det ikke, står begge svar i bogen, så den skriver
-          // det åbent i stedet for at gætte.
-          <button
-            type="button"
-            onClick={() => save({ value: options.join(` ${t('facts.or')} `), detail: fact.detail })}
-            disabled={pending}
-            className="btn btn-ghost h-11 px-2 text-[15px] font-medium sv-muted"
+      <div className="mt-12 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {/* Undtagelsen ("Det har jeg ikke sagt", "Et andet tidspunkt") står i
+            bunden til venstre for Næste. Den hører til samme valg som
+            knapperne over (samme name). */}
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-colors hover:bg-base-100 has-checked:bg-base-100 ${focus}`}
           >
-            {t('facts.doubt.unknown')}
-          </button>
-        ) : (
-          <span />
-        )}
+            {radio(aside.key)}
+            <aside.icon className="size-4" />
+            {aside.label}
+            {choice === aside.key && <CheckIcon className="size-4" />}
+          </label>
+          {conflict && (
+            // Ved brugeren det ikke, står begge svar i bogen, så den skriver
+            // det åbent i stedet for at gætte.
+            <button
+              type="button"
+              onClick={() =>
+                save({ value: options.join(` ${t('facts.or')} `), detail: fact.detail })
+              }
+              disabled={pending}
+              className="btn btn-ghost h-11 px-2 text-[15px] font-medium sv-muted"
+            >
+              {t('facts.doubt.unknown')}
+            </button>
+          )}
+        </div>
         <button
           type="button"
           onClick={next}
@@ -635,9 +720,10 @@ function FactItem({ id, fact }: { id: string; fact: Fact }) {
   return (
     <li className="flex min-h-12 items-center gap-2.5 text-[15px] leading-snug">
       <CheckIcon className="size-4 shrink-0 opacity-60" />
+      {/* Detaljen står ud for navnet i kursiv, uden en prik imellem. */}
       <p className="flex-1">
         <strong className="font-bold">{fact.value}</strong>
-        {fact.detail && <span className="sv-muted"> · {fact.detail}</span>}
+        {fact.detail && <em className="ml-1.5 sv-muted">{fact.detail}</em>}
       </p>
       <button
         type="button"

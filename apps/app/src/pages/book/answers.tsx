@@ -47,10 +47,10 @@ import { HelpSheet } from '../../components/book/help-sheet';
 import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../components/book/tell-more';
 import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
-import { loadDraft, type DraftKey } from '../../lib/answer-draft';
-import { answerSource, answerWhen } from '../../lib/answer-source';
+import { loadDraft } from '../../lib/answer-draft';
+import { answerSource, answerSourceParts, answerWhen } from '../../lib/answer-source';
 import { answerMainAsk, ASK_BADGE, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
-import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
+import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../../lib/text-draft';
 import { bookTotals, hasContent } from '../../lib/book-progress';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
 
@@ -903,7 +903,7 @@ function TopicEditor({
                   {writing && (
                     <AddText
                       id={id}
-                      draftKey={{ userId, bookId: book.id, topicKey: topic.key }}
+                      draftKey={{ userId, bookId: book.id, topicKey: topic.key, question: group.ask?.id }}
                       ask={group.ask}
                       line={telling || group.answers.length > 0}
                       onDone={() => setWritingTo(null)}
@@ -1086,7 +1086,7 @@ function TopicEditor({
       )}
       {menuFor && (
         <AnswerMenu
-          source={answerSource(menuFor, t, locale)}
+          source={answerSourceParts(menuFor, t, locale)}
           editable={editable}
           onEdit={() => {
             setEditingId(menuFor.id);
@@ -1396,9 +1396,9 @@ function NextQuestion({
 
 // Feltet under et spørgsmål, når man har valgt Skriv. Et skrevet afsnit gemmes
 // som et nyt svar til spørgsmålet med det samme og lægger sig under feltet,
-// og så lukker feltet. Teksten ligger som kladde under emnet
-// (lib/text-draft.ts), den samme som i interviewets ark, så den står der
-// igen, næste gang man vælger Skriv.
+// og så lukker feltet. Teksten ligger som kladde under spørgsmålet
+// (lib/text-draft.ts), den samme som i interviewets skrivefelt, så den står
+// der igen, næste gang man vælger Skriv.
 function AddText({
   id,
   draftKey,
@@ -1407,7 +1407,7 @@ function AddText({
   onDone,
 }: {
   id: string;
-  draftKey: DraftKey;
+  draftKey: TextDraftKey;
   // Spørgsmålet, afsnittet svarer på.
   ask: Ask | null;
   // Stregen ned til afsnittene under feltet.

@@ -64,10 +64,16 @@ import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-cons
 import { RecordingCard } from '../../components/recording/recording-card';
 import { TopicBar, TopicMark, TopicRing } from '../../components/book/topic-progress';
 import { useI18n } from '../../i18n/i18n';
-import { latestDraftTopic, loadDraft, type DraftKey } from '../../lib/answer-draft';
+import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { answerSource } from '../../lib/answer-source';
 import { answerMainAsk, mainAsk, mainCount, mainQuestions, reserveAsk, type Ask } from '../../lib/question';
-import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
+import {
+  deleteTextDraft,
+  deleteTopicTextDrafts,
+  loadTextDraft,
+  saveTextDraft,
+  type TextDraftKey,
+} from '../../lib/text-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
@@ -239,15 +245,13 @@ function InterviewScreen({
     if (!interviewGuideSeen()) setParams({ guide: '1' }, { replace: true });
   }
 
-  // Arket med det, man har fortalt. 'write' er åbnet fra "Skriv i stedet" og
-  // sætter markøren i tekstfeltet.
-  // ?write=1 (fra "Skriv" ved et nyt spørgsmål i "Dine svar") åbner arket med
-  // markøren i feltet fra start.
-  const [showTold, setShowTold] = useState<false | 'view' | 'write'>(
-    params.get('write') === '1' ? 'write' : false,
-  );
+  // Arket med det, man har fortalt.
+  const [showTold, setShowTold] = useState(false);
+  // "Skriv" skifter bunden fra mikrofonen til et tekstfelt på samme plads.
+  // ?write=1 (fra "Skriv" ved et nyt spørgsmål i "Dine svar") åbner med feltet.
+  const [writing, setWriting] = useState(params.get('write') === '1');
   const reached = more && enough && !enoughAtStart;
-  const topic = reached && recording === 'idle' && !showTold ? undefined : topics[index];
+  const topic = reached && recording === 'idle' && !showTold && !writing ? undefined : topics[index];
   const topicKey = topic?.key;
   // Har emnet svar og åbne opfølgninger, står en af dem som overskrift.
   // Det, der allerede er fortalt under emnet. Et svar, brugeren har tømt i
@@ -522,7 +526,7 @@ function InterviewScreen({
   // nulstilles som ved "Skift emne".
   function skipTopic() {
     if (!topic) return;
-    deleteTextDraft({ userId, bookId, topicKey: topic.key });
+    deleteTopicTextDrafts({ userId, bookId, topicKey: topic.key });
     reset();
     resetQuestion();
     skip.mutate({ topics: topics.filter((item) => item !== topic).map((item) => item.key) });
@@ -616,17 +620,25 @@ function InterviewScreen({
                     det, så man kan sige fra, uden at det fylder som en knap. */}
                 <div className="mb-3 flex items-center justify-between gap-4 max-sm:short:mb-2">
                   <p className="sv-eyebrow flex items-center gap-2.5 whitespace-nowrap">
-                    <TopicBar answered={answered} current={step} filled={filled} />
-                    <span className="sr-only">
-                      {t('interview.waitingEyebrow', { done: answered, total: TOPIC_QUESTIONS })}
-                    </span>
+                    {/* Efter emnets tre trin står kun mærket: stregerne og
+                        "3 af 3" siger intet om et ekstra spørgsmål. */}
+                    {!extra && (
+                      <>
+                        <TopicBar answered={answered} current={step} filled={filled} />
+                        <span className="sr-only">
+                          {t('interview.waitingEyebrow', { done: answered, total: TOPIC_QUESTIONS })}
+                        </span>
+                      </>
+                    )}
                     {/* Kort, så det står på én linje: "2 af 3 · Uddyb" på en
                         smal telefon og den længere slags fra sm. */}
                     <span aria-hidden={!questionLabel} className="flex items-center gap-2">
                       {/* Trinnet, man er på ("2 af 3"), ellers hvor mange der er besvaret. */}
-                      <span aria-hidden>
-                        {t('interview.answeredShort', { done: step ?? answered, total: TOPIC_QUESTIONS })}
-                      </span>
+                      {!extra && (
+                        <span aria-hidden>
+                          {t('interview.answeredShort', { done: step ?? answered, total: TOPIC_QUESTIONS })}
+                        </span>
+                      )}
                       {/* Slags spørgsmål som et lille mærke ved siden af trinnet. */}
                       {questionLabel && (
                         <span className="badge badge-soft badge-sm font-bold normal-case tracking-normal">
@@ -638,7 +650,7 @@ function InterviewScreen({
                   </p>
                   {/* Kun et åbent spørgsmål kan meldes, ikke et besvaret, man
                       fortæller mere til. */}
-                  {followUp && recording === 'idle' && followUps.some((q) => q.id === followUp.id) && (
+                  {followUp && recording === 'idle' && !writing && followUps.some((q) => q.id === followUp.id) && (
                     <button
                       type="button"
                       onClick={() => setReporting(followUp)}
@@ -683,7 +695,7 @@ function InterviewScreen({
                 svar kan emnet springes over, og "Skift emne" viser bogens emner,
                 hvor langt man er med hvert, og går til det, man vælger, uden at
                 gemme noget. */}
-            {recording === 'idle' && (alternatives.length > 1 || topic.skippable || topics.length > 1) && (
+            {recording === 'idle' && !writing && (alternatives.length > 1 || topic.skippable || topics.length > 1) && (
               <div className="mt-5 flex flex-wrap gap-2 lg:mt-6">
                 {alternatives.length > 1 && (
                   <button
@@ -795,9 +807,9 @@ function InterviewScreen({
                 venstre, mikrofonen i midten og skriv til højre. At skrive er et
                 sekundært valg, så knappen er lille. Hver plads er ét trykfelt:
                 cirklen og teksten under den. */}
-            {recording === 'idle' && (
+            {recording === 'idle' && !writing && (
               <div className="grid w-full max-w-sm grid-cols-[1fr_auto_1fr] items-start justify-items-center">
-                <ToldButton answers={told} goal={topicGoal} onOpen={() => setShowTold('view')} />
+                <ToldButton answers={told} goal={topicGoal} onOpen={() => setShowTold(true)} />
                 <button
                   type="button"
                   onClick={() =>
@@ -812,7 +824,7 @@ function InterviewScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowTold('write')}
+                  onClick={() => setWriting(true)}
                   aria-label={t('interview.writeInstead')}
                   className={`${SLOT} ${SIDE_SLOT}`}
                 >
@@ -822,6 +834,30 @@ function InterviewScreen({
                   <span className="text-[13px] font-medium sv-muted">{t('interview.write')}</span>
                 </button>
               </div>
+            )}
+
+            {recording === 'idle' && writing && (
+              <WriteCard
+                // Ét felt og én kladde pr. spørgsmål, så teksten ikke følger
+                // med til det næste (#114).
+                key={`${topic.key}/${(current ?? mainAsk(0, '')).id}`}
+                id={id}
+                draftKey={{ userId, bookId, topicKey: topic.key, question: (current ?? mainAsk(0, '')).id }}
+                current={current ?? mainAsk(0, mains[0]?.text ?? '')}
+                question={asking ?? ''}
+                prompts={prompts}
+                canContinue={told.length > 0}
+                onSpeak={() => setWriting(false)}
+                // Et skrevet svar følger samme regel som et lydsvar: man bliver på
+                // emnet, til de tre spørgsmål er besvaret. Uden ny tekst går man
+                // kun videre, når emnet allerede er færdigt.
+                onDone={(saved, andNext) => {
+                  setWriting(false);
+                  if (!andNext) return;
+                  if (saved) afterSave(current);
+                  else if (answered >= TOPIC_QUESTIONS) next();
+                }}
+              />
             )}
 
             {/* En kladde fra et tidligere besøg står som en optagelse på pause. */}
@@ -893,12 +929,7 @@ function InterviewScreen({
       {showTold && topic && (
         <ToldSheet
           id={id}
-          draftKey={{ userId, bookId, topicKey: topic.key }}
           topic={topic}
-          current={current ?? mainAsk(0, mains[0]?.text ?? '')}
-          question={asking ?? ''}
-          // Ledetrådene hører til hovedspørgsmålet, som på siden.
-          prompts={prompts}
           mains={mains.map((question) => question.text)}
           answers={told}
           open={
@@ -907,18 +938,11 @@ function InterviewScreen({
               : mains.flatMap((question, i) => (answeredMains.has(i) ? [] : [mainAsk(i, question.text)]))
           }
           editable={editable}
-          write={showTold === 'write'}
           // "Fortæl mere" ved et tidligere spørgsmål gør det til det, man
           // svarer på, både i arket og som overskrift, så mikrofonen og
           // teksten hører til det.
           onPick={setChosen}
           onClose={() => setShowTold(false)}
-          // Et skrevet svar følger samme regel som et lydsvar: man bliver på
-          // emnet, til de tre spørgsmål er besvaret. Uden ny tekst lukkes arket
-          // bare, medmindre emnet allerede er færdigt.
-          onNext={(saved) =>
-            saved ? afterSave(current) : answered >= TOPIC_QUESTIONS ? next() : undefined
-          }
         />
       )}
       <InterviewGuide />
@@ -1082,39 +1106,21 @@ function ToldButton({
 }
 
 // Det, man har fortalt under emnet, i et ark fra bunden: øverst emnet, så
-// tråden med de tidligere spørgsmål og deres svar, og nederst det spørgsmål,
-// man er på, med sine ledetråde og feltet til svaret lige under. Åbnet fra
-// "Fortalt" er der intet felt; nederst står i stedet de spørgsmål, der ikke er
-// fortalt om endnu. Spørgsmålet
-// står ved feltet og ikke i toppen, så det ikke blandes med tidligere
-// spørgsmål i tråden. "Gem svar og
-// fortsæt" gemmer teksten og går videre, som efter et lydsvar. Rettelser sker ét sted, i
-// "Dine svar". Teksten i feltet ligger som kladde under emnet
-// (lib/text-draft.ts), så den står der igen, når arket åbnes.
+// tråden med de tidligere spørgsmål og deres svar, og nederst de spørgsmål,
+// der ikke er fortalt om endnu. Arket har intet tekstfelt; at skrive sker i
+// bunden af interviewet (WriteCard). Rettelser sker ét sted, i "Dine svar".
 function ToldSheet({
   id,
-  draftKey,
   topic,
-  current,
-  question,
-  prompts,
   mains,
   answers,
   open: unanswered,
   editable,
-  write,
   onPick,
   onClose,
-  onNext,
 }: {
   id: string;
-  draftKey: DraftKey;
   topic: BookStory['topics'][number];
-  // Spørgsmålet, der står som overskrift, så teksten hører til det.
-  current: Ask;
-  // Spørgsmålet, man svarer på, og dets ledetråde, så de kan ses, mens man skriver.
-  question: string;
-  prompts: string[];
   // Teksten til hvert af emnets hovedspørgsmål.
   mains: string[];
   answers: Answer[];
@@ -1124,20 +1130,13 @@ function ToldSheet({
   open: Ask[];
   // Svarene kan slettes. Kopier kan man altid.
   editable: boolean;
-  // Åbnet for at skrive: markøren står i tekstfeltet med det samme. Åbnet fra
-  // "Fortalt" er der intet felt, for at skrive sker fra "Skriv".
-  write: boolean;
   // Vælger et spørgsmål som det, man svarer på.
   onPick: (question: Ask) => void;
   onClose: () => void;
-  // Videre til næste emne, som når et lydsvar er gemt.
-  // saved: der blev gemt ny tekst lige før.
-  onNext: (saved: boolean) => void;
 }) {
   const { t, locale } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
   // Det svar, der er foldet ud.
   const [open, setOpen] = useState<string | null>(null);
   // Svarene samlet under det spørgsmål, de svarer på, i den rækkefølge
@@ -1153,7 +1152,6 @@ function ToldSheet({
     else groups.push({ question: asked, answers: [answer] });
   }
   const drag = useDragToClose(() => ref.current?.close());
-  const saveText = useSaveTextAnswer(id);
   // Kopier og slet står ved svaret, når musen er over det, som i "Dine svar".
   // Uden mus rettes og slettes der i "Dine svar".
   const touch = useMedia('(hover: none)');
@@ -1181,47 +1179,17 @@ function ToldSheet({
       },
     );
   }
-  const [text, setText] = useState(() => loadTextDraft(draftKey));
   useEffect(() => {
     ref.current?.showModal();
-    if (write) field.current?.focus();
-  }, [write]);
-  // Det nyeste står nederst ved feltet, så listen rulles derned, når arket
-  // åbner.
+  }, []);
+  // Det nyeste står nederst, så listen rulles derned, når arket åbner.
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [answers.length]);
 
-  // Står der tekst i feltet, gemmes den først. Ellers går man bare videre.
-  // Uden andNext ("Gem") lukkes arket bare, og man bliver på spørgsmålet.
-  function saveAnswer(andNext: boolean) {
-    const go = (saved: boolean) => {
-      ref.current?.close();
-      if (andNext) onNext(saved);
-    };
-    if (!text.trim()) return go(false);
-    saveText.mutate(
-      {
-        topicKey: draftKey.topicKey,
-        text,
-        followUpId: current.kind === 'main' ? undefined : current.id,
-        questionIndex: current.kind === 'main' ? current.main : undefined,
-        reserveQuestionId: current.kind === 'main' ? current.reserveId : undefined,
-      },
-      {
-        onSuccess: () => {
-          deleteTextDraft(draftKey);
-          setText('');
-          go(true);
-        },
-      },
-    );
-  }
-
   return (
     <dialog ref={ref} className="modal modal-bottom" aria-labelledby="told-title" onClose={onClose}>
-      {/* På mobil må arket gå næsten helt op, så der er plads til spørgsmålet,
-          svarene og feltet. */}
+      {/* På mobil må arket gå næsten helt op, så der er plads til svarene. */}
       <motion.div {...drag.sheet} className="modal-box mx-auto flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full max-w-3xl flex-col bg-base-100 p-0 pb-[env(safe-area-inset-bottom)] sm:max-h-[85dvh]">
         {/* Træk ned i håndtaget for at lukke (mobil). */}
         <div {...drag.handle} className="flex justify-center pb-1 pt-4 sm:hidden">
@@ -1240,9 +1208,7 @@ function ToldSheet({
             <XIcon className="size-5" />
           </button>
         </div>
-        {/* Når man skriver, står kun spørgsmålet og feltet i arket. De
-            tidligere svar ses fra "Svar". */}
-        {!write && answers.length > 0 && (
+        {answers.length > 0 && (
           <div
             ref={list}
             className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 text-[17px] leading-relaxed lg:px-8"
@@ -1368,83 +1334,6 @@ function ToldSheet({
             )}
           </div>
         )}
-        {write && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              saveAnswer(true);
-            }}
-            className="flex flex-col gap-2 px-6 py-4 lg:px-8"
-          >
-            {/* Det spørgsmål, feltet svarer på, med samme mærke som i tråden, så
-                det læses som trådens næste trin. Ledetrådene står småt under
-                det; på en kort telefon udgår de, så feltet har plads over
-                tastaturet. */}
-            <ThreadRow kind="question">
-              <p id="told-question" className="pt-1 text-[17px] font-bold leading-snug">
-                {question}
-              </p>
-              {prompts.length > 0 && (
-                <ul
-                  aria-label={t('interview.promptsTitle')}
-                  className="mt-1.5 flex list-disc flex-col gap-0.5 pl-5 text-[15px] leading-snug sv-muted marker:text-primary max-sm:[@media(max-height:700px)]:hidden"
-                >
-                  {prompts.map((prompt) => (
-                    <li key={prompt}>{prompt}</li>
-                  ))}
-                </ul>
-              )}
-            </ThreadRow>
-            {saveText.isError && (
-              <div role="alert" className="alert alert-error alert-soft text-[15px]">
-                {t('interview.saveError')}
-              </div>
-            )}
-            {/* Feltet går i fuld bredde og vokser med teksten op til en
-                grænse, hvorefter det ruller. På mobil 3 til 5 linjer og på en
-                kort telefon (fx iPhone SE) 2 til 4, så spørgsmålet stadig kan
-                ses, når tastaturet er oppe. Fra sm 4 til 10 linjer. Rammen og luften sidder
-                på label'en udenom, så scrollbaren holder sig fra de runde
-                hjørner, og et tryk i luften sætter markøren i feltet. */}
-            <label className="textarea block h-auto min-h-0 w-full rounded-xl bg-base-100 px-4 py-3">
-              <span className="sr-only">{t('interview.answerLabel')}</span>
-              <textarea
-                ref={field}
-                id="told-add"
-                aria-describedby="told-question"
-                // Låst mens svaret gemmes, så det gemte er det, der står i feltet.
-                readOnly={saveText.isPending}
-                value={text}
-                onChange={(event) => {
-                  setText(event.target.value);
-                  saveTextDraft(draftKey, event.target.value);
-                }}
-                placeholder={t('interview.answerPlaceholder')}
-                className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] read-only:opacity-60 max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
-              />
-            </label>
-            {/* "Gem" gemmer og lukker, så man bliver på spørgsmålet. "Gem svar
-                og fortsæt" går videre som efter et lydsvar. */}
-            <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => saveAnswer(false)}
-                disabled={!text.trim() || saveText.isPending}
-                className="btn rounded-full border-0 bg-base-200 px-8 text-base font-medium hover:bg-base-300"
-              >
-                {t('interview.saveOnly')}
-              </button>
-              <button
-                type="submit"
-                disabled={(!text.trim() && answers.length === 0) || saveText.isPending}
-                className="btn btn-primary rounded-full px-8 text-base font-medium"
-              >
-                {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
-                {t('interview.save')}
-              </button>
-            </div>
-          </form>
-        )}
       </motion.div>
       <form method="dialog" className="modal-backdrop">
         <button type="submit">{t('interview.toldClose')}</button>
@@ -1462,6 +1351,141 @@ function ToldSheet({
         />
       )}
     </dialog>
+  );
+}
+
+// Bunden af interviewet, når man skriver i stedet for at tale: på samme plads
+// og i samme farver som indspilleren (sv-recorder: bordeaux i lys, appens
+// flade i mørk). Spørgsmålet og ledetrådene står over feltet, så de kan ses,
+// når tastaturet er oppe; på en kort telefon udgår ledetrådene. "Gem" gemmer
+// svaret under emnet, og man bliver på spørgsmålet. "Gem svar og fortsæt" går
+// videre, som efter et lydsvar. Teksten ligger som kladde under spørgsmålet
+// (lib/text-draft.ts), så den står der igen, når man kommer tilbage til det.
+function WriteCard({
+  id,
+  draftKey,
+  current,
+  question,
+  prompts,
+  canContinue,
+  onSpeak,
+  onDone,
+}: {
+  id: string;
+  draftKey: TextDraftKey;
+  // Spørgsmålet, der står som overskrift, så teksten hører til det.
+  current: Ask;
+  question: string;
+  prompts: string[];
+  // Emnet har svar, så "Gem svar og fortsæt" kan bruges uden ny tekst.
+  canContinue: boolean;
+  // Tilbage til mikrofonen. Kladden bliver liggende.
+  onSpeak: () => void;
+  // saved: der blev gemt ny tekst. andNext: "Gem svar og fortsæt".
+  onDone: (saved: boolean, andNext: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const saveText = useSaveTextAnswer(id);
+  const [text, setText] = useState(() => loadTextDraft(draftKey));
+
+  // Står der tekst i feltet, gemmes den først. Ellers går man bare videre.
+  function saveAnswer(andNext: boolean) {
+    if (!text.trim()) return onDone(false, andNext);
+    saveText.mutate(
+      {
+        topicKey: draftKey.topicKey,
+        text,
+        followUpId: current.kind === 'main' ? undefined : current.id,
+        questionIndex: current.kind === 'main' ? current.main : undefined,
+        reserveQuestionId: current.kind === 'main' ? current.reserveId : undefined,
+      },
+      {
+        onSuccess: () => {
+          deleteTextDraft(draftKey);
+          onDone(true, andNext);
+        },
+      },
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        saveAnswer(true);
+      }}
+      className="sv-recorder flex w-full flex-col gap-4 rounded-3xl bg-primary px-5 py-5 text-primary-content sm:px-6 lg:px-8 lg:py-6"
+    >
+      <div>
+        <p id="write-question" className="text-[17px] font-bold leading-snug">
+          {question}
+        </p>
+        {prompts.length > 0 && (
+          <ul
+            aria-label={t('interview.promptsTitle')}
+            className="mt-1.5 flex list-disc flex-col gap-0.5 pl-5 text-[15px] leading-snug text-primary-content/80 max-sm:[@media(max-height:700px)]:hidden"
+          >
+            {prompts.map((prompt) => (
+              <li key={prompt}>{prompt}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {saveText.isError && (
+        <div role="alert" className="alert alert-error text-[15px]">
+          {t('interview.saveError')}
+        </div>
+      )}
+      {/* Feltet vokser med teksten op til en grænse, hvorefter det ruller: på
+          mobil 3 til 5 linjer, på en kort telefon 2 til 4 og fra sm 4 til 10.
+          Rammen og luften sidder på label'en, så scrollbaren holder sig fra de
+          runde hjørner, og et tryk i luften sætter markøren i feltet. */}
+      <label className="textarea block h-auto min-h-0 w-full rounded-xl border-0 bg-base-100 px-4 py-3 text-base-content">
+        <span className="sr-only">{t('interview.answerLabel')}</span>
+        <textarea
+          autoFocus
+          aria-describedby="write-question"
+          // Låst mens svaret gemmes, så det gemte er det, der står i feltet.
+          readOnly={saveText.isPending}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            saveTextDraft(draftKey, event.target.value);
+          }}
+          placeholder={t('interview.answerPlaceholder')}
+          className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] read-only:opacity-60 max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
+        />
+      </label>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <button
+          type="button"
+          onClick={onSpeak}
+          disabled={saveText.isPending}
+          className="btn btn-ghost rounded-full text-base font-medium text-primary-content hover:bg-primary-content/10"
+        >
+          <MicIcon className="size-5" />
+          {t('interview.speakInstead')}
+        </button>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => saveAnswer(false)}
+            disabled={!text.trim() || saveText.isPending}
+            className="btn rounded-full border border-primary-content/30 bg-transparent px-8 text-base font-medium text-primary-content hover:bg-primary-content/10"
+          >
+            {t('interview.saveOnly')}
+          </button>
+          <button
+            type="submit"
+            disabled={(!text.trim() && !canContinue) || saveText.isPending}
+            className="btn rounded-full border-0 bg-primary-content px-8 text-base font-bold text-primary"
+          >
+            {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
+            {t('interview.save')}
+          </button>
+        </div>
+      </div>
+    </form>
   );
 }
 
@@ -1550,7 +1574,8 @@ function TopicSheet({
                   className={`flex min-h-14 w-full items-center gap-3 rounded-box border-2 px-4 py-3 text-left transition-colors ${here ? 'border-selected bg-primary/10' : 'border-transparent bg-base-200 hover:bg-base-300/70'}`}
                 >
                   {/* Fluebenet kommer først, når emnets tre spørgsmål er
-                      besvaret, som på "Din historie". */}
+                      besvaret, som på "Din historie". Det emne, man er på,
+                      får en prik i ringen. */}
                   <TopicMark
                     status={
                       topic.status === 'done'
@@ -1573,6 +1598,9 @@ function TopicSheet({
           })}
         </ul>
       </motion.div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="submit">{t('interview.toldClose')}</button>
+      </form>
     </dialog>
   );
 }

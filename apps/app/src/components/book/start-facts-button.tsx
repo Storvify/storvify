@@ -4,7 +4,8 @@ import { useI18n, type Key } from '../../i18n/i18n';
 import { FormError } from '../ui/form-error';
 
 // Når der er fortalt nok, starter knappen bogens story bible
-// (docs/BOOK_PIPELINE.md, fase 2) og går til siden, hvor fakta tjekkes.
+// (docs/BOOK_PIPELINE.md, fase 2) og går til overblikket, hvor ventetiden
+// står, mens vi læser svarene. Bagefter tjekkes fakta på deres egen side.
 // Svarsiden viser den i sit mørke bogkort, med egen tekst, og låst, til alle
 // emner er fortalt.
 export function StartFactsButton({
@@ -32,7 +33,7 @@ export function StartFactsButton({
         onClick={() =>
           start
             .mutateAsync()
-            .then(() => navigate(`/books/${id}/facts`))
+            .then(() => navigate(`/books/${id}/story`))
             .catch(() => undefined)
         }
         disabled={disabled || start.isPending}

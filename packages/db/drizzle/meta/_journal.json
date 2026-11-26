@@ -474,8 +474,15 @@
     {
       "idx": 67,
       "version": "7",
+      "when": 1795696877321,
+      "tag": "0067_profile_theme_light",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
       "when": 1795701728050,
-      "tag": "0067_profile_onboarding",
+      "tag": "0068_profile_onboarding",
       "breakpoints": true
     }
   ]

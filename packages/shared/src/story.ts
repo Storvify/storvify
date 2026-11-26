@@ -79,6 +79,8 @@ export const BookStorySchema = z.object({
   enough: z.boolean(),
   // Bogens emner kan rettes: skabelonen har et katalog, og bogen er i interviewet.
   editable: z.boolean(),
+  // Bogen har skabelonens højeste antal emner, så der kan ikke tilføjes flere.
+  full: z.boolean(),
 });
 export type BookStory = z.infer<typeof BookStorySchema>;
 

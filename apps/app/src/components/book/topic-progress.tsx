@@ -149,17 +149,14 @@ export function TopicMark({ status }: { status: TopicStatus | 'next' | 'started'
       </span>
     );
   }
-  // Prikken betyder "i gang": emnet har svar, men ikke til alle spørgsmål.
-  if (status === 'active' || status === 'started') {
+  // Prikken i ringen viser emnet, man er på eller fortsætter med, og emner,
+  // der har svar, men ikke til alle spørgsmål. Færdige emner har flueben.
+  if (status === 'active' || status === 'started' || status === 'next') {
     return (
       <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
         <span className="size-2 rounded-full bg-primary" />
       </span>
     );
-  }
-  // Det næste emne er ikke begyndt endnu: en tom ring i bogens farve.
-  if (status === 'next') {
-    return <span className="size-6 shrink-0 rounded-full border-2 border-primary" />;
   }
   return <span className="size-6 shrink-0 rounded-full border border-base-300 bg-base-100 dark:border-base-content/40" />;
 }

@@ -1,5 +1,5 @@
 {
-  "id": "75bee4f4-14ff-4e08-a817-04d77a31f1dd",
+  "id": "ecd086cd-6771-4bf5-addc-96f1d458c6d1",
   "prevId": "8b5d7437-c3fe-4813-b7c9-1058c729fff7",
   "version": "7",
   "dialect": "postgresql",
@@ -71,12 +71,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'light'"
-        },
-        "onboarded_at": {
-          "name": "onboarded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "avatar_path": {
           "name": "avatar_path",

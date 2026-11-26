@@ -15,7 +15,9 @@ const stagePaths = {
   setup: (book) => `${bookPath(book)}/setup/${book.setupStep ?? 'type'}`,
   interview: (book) => `${bookPath(book)}/story`,
   memories: (book) => `${bookPath(book)}/memories`,
-  facts: (book) => `${bookPath(book)}/facts`,
+  // Mens vi læser svarene, står ventetiden i overblikket; derefter tjekkes fakta.
+  facts: (book) =>
+    book.progress.actor === 'storvify' ? `${bookPath(book)}/story` : `${bookPath(book)}/facts`,
   // Kapitlerne lægges af sig selv, og ventetiden står i overblikket.
   outline: (book) => `${bookPath(book)}/story`,
   writing: (book) => `${bookPath(book)}/story`,

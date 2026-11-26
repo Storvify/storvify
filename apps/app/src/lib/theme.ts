@@ -13,9 +13,9 @@ export function storedTheme(): Theme {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'system' || saved === 'dark') return saved;
   } catch {
-    // Lageret kan være spærret (privat vindue); så er appen lys.
+    // Lageret kan være spærret (privat vindue); så gælder standarden.
   }
-  // Lys er standard, også på login, til brugeren vælger andet (besluttet 26. nov. 2026).
+  // Lys er standard, til brugeren selv vælger andet.
   return 'light';
 }
 

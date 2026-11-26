@@ -340,11 +340,9 @@ export function Library() {
         <section
           aria-labelledby="fortsaet"
           data-tour="continue"
-          className={`sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:items-center lg:gap-10 lg:py-7 lg:short:py-5 ${
-            locked ? 'lg:grid-cols-[minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)_auto]'
-          }`}
+          className={`sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:py-7 lg:short:py-5`}
         >
-          {/* På store skærme står tekst, fremskridt og knap på én række, så kortet er lavt. */}
+          {/* På store skærme står tekst og knap på én række, så kortet er lavt. */}
           <div className="flex flex-col gap-3 md:gap-4">
             {/* En færdig, låst bog har ikke noget at fortsætte og ingen bjælke at
                 fylde: boksen siger, at bogen er klar, og hvad man får ved at låse op. */}
@@ -376,25 +374,6 @@ export function Library() {
               </p>
             </div>
           </div>
-          {!locked && (
-            <div className="flex flex-col gap-2 md:max-w-lg lg:max-w-none">
-              <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
-                <span>
-                  {t(`progress.stage.${current.progress.stage}`)} · {t(`progress.actor.${current.progress.actor}`)}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  {current.progress.percent === 100 && <CheckIcon className="size-4" />}
-                  {t('progress.percent', { percent: current.progress.percent })}
-                </span>
-              </div>
-              <progress
-                className="progress progress-accent h-2 w-full"
-                value={current.progress.percent}
-                max={100}
-                aria-label={t('progress.label')}
-              />
-            </div>
-          )}
           <div className="flex lg:justify-end">
             <Link
               to={currentStagePath(current) ?? bookLink(current)}
@@ -550,7 +529,7 @@ function ExampleContinue() {
     <section
       aria-labelledby="eksempel"
       data-tour="continue"
-      className="sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)_auto] lg:items-center lg:gap-10 lg:py-7 lg:short:py-5"
+      className="sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:py-7 lg:short:py-5"
     >
       <div className="flex flex-col gap-3 md:gap-4">
         <span className="flex flex-wrap items-center gap-2">
@@ -565,15 +544,6 @@ function ExampleContinue() {
           </h2>
           <p className="text-15 text-primary-content/80 md:text-lg">{t('continue.example.lead')}</p>
         </div>
-      </div>
-      <div aria-hidden className="flex flex-col gap-2 opacity-60 md:max-w-lg lg:max-w-none">
-        <div className="flex justify-between text-15 text-primary-content/80 md:text-base">
-          <span>
-            {t('progress.stage.interview')} · {t('progress.actor.user')}
-          </span>
-          <span>{t('progress.percent', { percent: 35 })}</span>
-        </div>
-        <progress className="progress progress-accent h-2 w-full" value={35} max={100} />
       </div>
       <div className="flex lg:justify-end">
         <Link

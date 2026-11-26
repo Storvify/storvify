@@ -32,8 +32,10 @@ export class OutlineService {
       .where(eq(bookOutlines.bookId, bookId));
     if (!row) return { status: null, proposals: [], chosen: null, startedAt: null };
     const { updatedAt, ...outline } = row;
-    // Rækken ændres, når forslagene startes, så updated_at er starttidspunktet.
-    return { ...outline, startedAt: row.status === 'drafting' ? updatedAt.toISOString() : null };
+    // Rækken ændres, når forslagene startes, og når et forslag vælges, så
+    // updated_at er starttidspunktet for forslagene og derefter for kapitel 1.
+    const working = row.status === 'drafting' || row.status === 'chosen';
+    return { ...outline, startedAt: working ? updatedAt.toISOString() : null };
   }
 
   /**

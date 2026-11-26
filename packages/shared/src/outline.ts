@@ -32,8 +32,9 @@ export const BookOutlineSchema = z.object({
   status: OutlineStatusSchema.nullable(),
   proposals: z.array(OutlineProposalSchema),
   chosen: z.number().int().min(0).nullable(),
-  // Hvornår AI'en gik i gang, mens den arbejder; ellers null. Ventesiden
-  // bruger det til tidsestimatet. Default, så en ny app tåler en ældre api.
+  // Hvornår forslagene blev startet (drafting), eller hvornår et forslag blev
+  // valgt, og kapitel 1 gik i gang (chosen); ellers null. Overblikket bruger
+  // det til tidsestimatet. Default, så en ny app tåler en ældre api.
   startedAt: z.iso.datetime().nullable().default(null),
 });
 export type BookOutline = z.infer<typeof BookOutlineSchema>;

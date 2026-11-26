@@ -1,4 +1,4 @@
-import { useBookTopics, useUpdateTopics } from '@storvify/api-client';
+import { useBookStory, useBookTopics, useUpdateTopics } from '@storvify/api-client';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
@@ -10,13 +10,16 @@ import { useI18n } from '../../i18n/i18n';
 
 // "Ret emner" fra storyflowet, i samme opbygning som opsætningens "Jeg vælger
 // selv": kataloget og "Din bog" side om side, hvor emnerne trækkes i bogens
-// rækkefølge. Emner med svar er låst, så intet svar forsvinder.
+// rækkefølge. Emner med svar er låst, så intet svar forsvinder. Er der
+// fortalt nok til bogen, hedder siden "Tilføj emne": et nyt emne skal
+// fortælles, før man kan gøre klar til bogen igen (enoughForBook).
 export function Topics() {
   const { id = '' } = useParams();
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const catalog = useBookTopics(id, locale);
   const update = useUpdateTopics(id, locale);
+  const enough = useBookStory(id, locale).data?.enough ?? false;
   const [selected, setSelected] = useState<string[] | null>(null);
 
   if (catalog.isPending) return null;
@@ -37,7 +40,7 @@ export function Topics() {
         to={`/books/${id}/story`}
         label={t('topics.back')}
         width={STORY_WIDTH}
-        title={t('topics.title')}
+        title={t(enough ? 'topics.addTitle' : 'topics.title')}
       />
       <main className={`mx-auto flex w-full flex-1 flex-col px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}>
         <section className="sv-step-in mt-6 flex flex-1 flex-col lg:mt-10 lg:short:mt-5">
@@ -58,8 +61,11 @@ export function Topics() {
         </section>
 
         {/* Knappen står fast nederst, og valgene toner ud bag den (som i opsætningen). */}
-        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:short:mt-6 lg:items-end lg:px-0 ${FADE_ABOVE}`}>
+        <div
+          className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:short:mt-6 lg:items-end lg:px-0 ${FADE_ABOVE}`}
+        >
           {update.isError && <FormError>{t('flow.error')}</FormError>}
+          {enough && <p className="text-[15px] sv-muted lg:text-right">{t('topics.addNote')}</p>}
           <BookSummaryBar topics={topics} selected={chosen} min={min} max={max} />
           <button
             type="button"

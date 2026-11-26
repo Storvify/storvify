@@ -5,7 +5,7 @@ import { LocaleSchema } from './locale';
 export const TextSizeSchema = z.enum(['normal', 'large', 'xlarge']);
 export type TextSize = z.infer<typeof TextSizeSchema>;
 
-/** Lys eller mørk visning. `system` følger enhedens indstilling. */
+/** Lys eller mørk visning. `system` følger enhedens indstilling. Lys er standard. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark']);
 export type Theme = z.infer<typeof ThemeSchema>;
 

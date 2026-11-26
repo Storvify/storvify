@@ -166,82 +166,79 @@ const CHIPS: { side: 'left' | 'right'; x: string; top: string; dx: string; dy: s
 
 export interface WaitingStep {
   label: string;
-  // Fra hvilken procent trinnet er det aktuelle.
+  // Fra hvilken procent trinnet er det aktuelle, når trinnet ikke kendes.
   from: number;
 }
 
 /**
- * Mens AI'en arbejder: kort glider ind i en bog, der skrives, og en linje
- * viser, hvor langt vi cirka er. Ét AI-kald kan ikke måles undervejs, så
+ * Mens AI'en arbejder: en linje viser, hvor langt vi cirka er, og trinnene
+ * under den, hvad vi er i gang med. Ét AI-kald kan ikke måles undervejs, så
  * linjen følger den typiske varighed fra startedAt og standser lige før mål,
- * til siden selv skifter. Trinnene er derfor et skøn, ikke en måling.
+ * til siden selv skifter. Trinnene er et skøn, medmindre current siger,
+ * hvilket trin vi er på. Under linjen står, hvor lang tid der cirka er tilbage.
  */
-export function Waiting({
-  title,
-  lead,
-  chips,
+export function WaitingProgress({
   steps,
   startedAt,
   expectedSeconds,
+  current: known,
 }: {
-  title: string;
-  lead: string;
-  chips: string[];
   steps: WaitingStep[];
   startedAt: string | null;
   expectedSeconds: number;
+  current?: number;
 }) {
   const { t } = useI18n();
-  const percent = useEstimate(startedAt, expectedSeconds);
-  const current = steps.reduce((found, step, i) => (percent >= step.from ? i : found), 0);
+  const { percent, left } = useEstimate(startedAt, expectedSeconds);
+  const current = known ?? steps.reduce((found, step, i) => (percent >= step.from ? i : found), 0);
 
   return (
-    <section className="sv-step-in mt-2 grid flex-1 content-start gap-10 pb-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-16">
-      <div className="flex flex-col">
-        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{title}</h1>
-        <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">{lead}</p>
-
-        <progress
-          className="progress progress-primary mt-8 h-2.5 w-full"
-          value={percent}
-          max={100}
-          aria-label={t('wait.progress')}
-        />
-        <ol className="mt-4 flex flex-col gap-2.5">
-          {steps.map((step, i) => (
-            <li
-              key={step.label}
-              aria-current={i === current ? 'step' : undefined}
-              className={`flex items-center gap-3 text-[17px] ${i === current ? 'font-bold' : i > current ? 'sv-muted' : ''}`}
-            >
-              {i < current ? (
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
-                  <CheckIcon className="size-3.5" />
-                </span>
-              ) : i === current ? (
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-primary">
-                  <span className="sv-now size-2 rounded-full bg-primary" />
-                </span>
-              ) : (
-                <span className="size-6 shrink-0 rounded-full border-2 border-base-300" />
-              )}
-              {step.label}
-            </li>
-          ))}
-        </ol>
-        <p role="status" className="sr-only">
-          {steps[current]?.label}
-        </p>
-      </div>
-
-      <BookScene chips={chips} className="mx-auto max-w-xl" />
-    </section>
+    <>
+      <progress
+        className="progress progress-primary h-2 w-full"
+        value={percent}
+        max={100}
+        aria-label={t('wait.progress')}
+      />
+      <p className="mt-1.5 text-sm sv-muted">
+        {left > 60
+          ? t('wait.leftMinutes', { n: Math.ceil(left / 60) })
+          : left > 0
+            ? t('wait.leftSoon')
+            : t('wait.leftAlmost')}
+      </p>
+      <ol className="mt-3 flex flex-col gap-2">
+        {steps.map((step, i) => (
+          <li
+            key={step.label}
+            aria-current={i === current ? 'step' : undefined}
+            className={`flex items-center gap-3 text-[15px] ${i === current ? 'font-bold' : i > current ? 'sv-muted' : ''}`}
+          >
+            {i < current ? (
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content">
+                <CheckIcon className="size-3" />
+              </span>
+            ) : i === current ? (
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary">
+                <span className="sv-now size-1.5 rounded-full bg-primary" />
+              </span>
+            ) : (
+              <span className="size-5 shrink-0 rounded-full border-2 border-base-300" />
+            )}
+            {step.label}
+          </li>
+        ))}
+      </ol>
+      <p role="status" className="sr-only">
+        {steps[current]?.label}
+      </p>
+    </>
   );
 }
 
 /**
- * Scenen, hvor kort glider ind i en bog, der skrives. Den bruges på ventesiden
- * og på storyflowet, mens bogen bliver til.
+ * Scenen, hvor kort glider ind i en bog, der skrives. Den står i overblikket i
+ * kortets sted, mens vi læser svarene, lægger kapitlerne og skriver bogen.
  */
 export function BookScene({ chips, className }: { chips: string[]; className: string }) {
   const cycle = Math.max(chips.length, 4) * 1.6;
@@ -298,7 +295,11 @@ export function BookScene({ chips, className }: { chips: string[]; className: st
 
 // Lineært op til 90 % over den typiske varighed, derefter langsomt mod 98 %,
 // så linjen aldrig står helt stille og aldrig når mål, før siden skifter.
-function useEstimate(startedAt: string | null, expectedSeconds: number): number {
+// left er de sekunder, der typisk er tilbage (0, når tiden er gået).
+function useEstimate(
+  startedAt: string | null,
+  expectedSeconds: number,
+): { percent: number; left: number } {
   const [start] = useState(() => (startedAt ? Date.parse(startedAt) : Date.now()));
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -310,5 +311,5 @@ function useEstimate(startedAt: string | null, expectedSeconds: number): number 
     elapsed < expectedSeconds
       ? (90 * elapsed) / expectedSeconds
       : 90 + 8 * (1 - Math.exp(-(elapsed - expectedSeconds) / expectedSeconds));
-  return Math.round(percent);
+  return { percent: Math.round(percent), left: Math.max(0, expectedSeconds - elapsed) };
 }
