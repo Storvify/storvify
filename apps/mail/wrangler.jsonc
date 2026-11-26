@@ -14,8 +14,8 @@
     {
       // Mails, api'en ikke kunne tage imod. Cron'en herunder sender dem igen.
       "binding": "PENDING_MAIL",
-      // TODO: id'et på namespacet inbound-mail-pending fra Cloudflare (Marc).
-      "id": "inbound-mail-pending"
+      // Namespacet inbound-mail-pending i Cloudflare. Id'et er ikke hemmeligt.
+      "id": "11a7baf121f746ffa1a585c9748e2a83"
     }
   ],
   "triggers": {
