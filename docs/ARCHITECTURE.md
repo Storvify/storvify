@@ -17,6 +17,7 @@ senere. Node 22.
 | `packages/db` | Drizzle-skema, migrations og seed. Bruges af api og worker | |
 | `packages/api-client` | Typet klient + TanStack Query hooks. Bruges af `app` og `admin` (og senere mobil), ikke af `web` | |
 | `packages/prompts` | Versionerede prompts og bogskabeloner | |
+| `e2e` | Playwright-røgtest mod det lokale dev-setup (`pnpm e2e`). Kun læsning, da dev og prod deler database. Læser appens `da.json`, så teksterne ikke står to steder | |
 
 Senere: `apps/mobile` (Expo). Indtil admin kan mere end overblikket, bruges
 Supabase Studio og Bull Board til drift.

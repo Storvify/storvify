@@ -15,6 +15,9 @@ export type AudioMimeType = z.infer<typeof AudioMimeTypeSchema>;
 /** Optagelsen stopper af sig selv her. Et emne kan få flere svar. */
 export const MAX_ANSWER_SECONDS = 10 * 60;
 
+// Chrome kan skubbe en timer i en skjult fane op til et minut.
+const ANSWER_OVERSHOOT_SECONDS = 60;
+
 /** Rigeligt til 10 minutter, også med Safaris aac. */
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
@@ -49,11 +52,15 @@ export const SaveAudioAnswerSchema = z.object({
   // Reservespørgsmålet, svaret er givet til i stedet for hovedspørgsmålet.
   // Api'en sætter questionIndex ud fra det.
   reserveQuestionId: z.uuid().optional(),
+  // Optageren stopper ved loftet lidt for sent, mest når fanen ligger i
+  // baggrunden og browseren drosler timerne. En lille overskridelse gemmes
+  // derfor som loftet i stedet for at afvise et svar, der aldrig kan gemmes.
   durationMs: z.coerce
     .number()
     .int()
     .min(1)
-    .max(MAX_ANSWER_SECONDS * 1000),
+    .max((MAX_ANSWER_SECONDS + ANSWER_OVERSHOOT_SECONDS) * 1000)
+    .transform((ms) => Math.min(ms, MAX_ANSWER_SECONDS * 1000)),
 });
 export type SaveAudioAnswer = z.infer<typeof SaveAudioAnswerSchema>;
 
