@@ -110,10 +110,13 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
 
 Appen har fire daisyUI-temaer i `index.css`: `storvify` (lys),
 `storvify-dark`, `storvify-contrast` og `storvify-contrast-dark`. Brugeren
-vælger System, Lys eller Mørk under Udseende i Indstillinger; valget gemmes i profilen
+vælger System, Lys eller Mørk under Udseende i Indstillinger og i
+onboardingen (`ThemePicker`); valget gemmes i profilen
 (`profiles.theme`) og spejles i localStorage (`storvify.theme`), så
 `index.html` kan sætte temaet før appen er hentet. Logikken står i
-`lib/theme.ts`. Besluttet 25. nov. 2026.
+`lib/theme.ts`. Besluttet 25. nov. 2026. Lys er standard, også på login,
+til brugeren vælger andet (26. nov. 2026); kun System og Mørk gemmes på
+enheden.
 
 - Brug temaets farver (`bg-base-*`, `text-base-content`, `primary` osv.),
   aldrig faste hex- eller rgba-værdier. De ser forkerte ud i mørk.

@@ -319,6 +319,7 @@ export function createApiClient(options: ApiClientOptions) {
         request(ProfileSchema, '/me/locale', { method: 'PATCH', body: JSON.stringify(input) }),
       updateDisplay: (input: UpdateDisplay): Promise<Profile> =>
         request(ProfileSchema, '/me/display', { method: 'PATCH', body: JSON.stringify(input) }),
+      completeOnboarding: (): Promise<Profile> => request(ProfileSchema, '/me/onboarded', { method: 'POST' }),
       updateAnalyticsConsent: (input: UpdateAnalyticsConsent): Promise<Profile> =>
         request(ProfileSchema, '/me/analytics', { method: 'PATCH', body: JSON.stringify(input) }),
       sessions: (): Promise<DeviceSession[]> => request(z.array(DeviceSessionSchema), '/me/sessions'),

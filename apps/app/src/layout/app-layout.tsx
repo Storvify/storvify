@@ -89,7 +89,7 @@ export function AppLayout() {
                 })}
               </nav>
               <div className="ml-auto flex items-center gap-3">
-                <Link to="/books/create" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
+                <Link to="/books/create" data-tour="new-book" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
                   <PlusIcon className="size-5" />
                   {t('newBook')}
                 </Link>

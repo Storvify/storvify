@@ -78,6 +78,7 @@ export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; e
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="profilmenu"
+        data-tour="profile"
         // Samme højde som "Ny bog" (48px) fra md. Ingen hover- eller aktiv-effekt, heller ikke når menuen er åben.
         className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-13 font-bold text-secondary-content focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary md:size-12 md:text-base"
       >

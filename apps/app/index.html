@@ -46,7 +46,7 @@
     </style>
     <!--
       Mørk visning fra første byte: brugerens valg fra Indstillinger, spejlet på
-      enheden (samme nøgle som src/lib/theme.ts), ellers systemet. Høj kontrast
+      enheden (samme nøgle som src/lib/theme.ts), ellers lys. Høj kontrast
       sættes først, når profilen er hentet (DisplaySync).
     -->
     <script>
@@ -55,7 +55,7 @@
         try {
           theme = localStorage.getItem('storvify.theme');
         } catch (e) {}
-        var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
         if (!dark) return;
         document.documentElement.dataset.theme = 'storvify-dark';
         document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1c0a12');

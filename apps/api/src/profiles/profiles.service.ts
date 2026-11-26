@@ -34,6 +34,7 @@ const columns = {
   textSize: profiles.textSize,
   highContrast: profiles.highContrast,
   theme: profiles.theme,
+  onboarded: sql<boolean>`${profiles.onboardedAt} is not null`,
   avatarPath: profiles.avatarPath,
 };
 
@@ -81,6 +82,11 @@ export class ProfilesService {
   // Fra indstillinger. Et nej sletter tidspunkt og version.
   updateAnalyticsConsent(userId: string, { consent }: UpdateAnalyticsConsent): Promise<Profile> {
     return this.update(userId, analyticsConsentColumns(consent));
+  }
+
+  // Onboardingen i dashboardet er gennemført eller sprunget over.
+  completeOnboarding(userId: string): Promise<Profile> {
+    return this.update(userId, { onboardedAt: new Date() });
   }
 
   // Et nyt billede får en ny sti, så en gammel signeret URL i appens cache

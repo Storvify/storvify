@@ -20,7 +20,10 @@ export const ProfileSchema = z.object({
   textSize: TextSizeSchema,
   highContrast: z.boolean(),
   // Default, så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
-  theme: ThemeSchema.default('system'),
+  theme: ThemeSchema.default('light'),
+  // Har set onboardingen i dashboardet (tema, tur og "Vil du starte din bog
+  // nu?"). Default true, så en ny app ikke viser den mod en api uden feltet.
+  onboarded: z.boolean().default(true),
   // Signeret URL til profilbilledet, der udløber (AVATAR_URL_SECONDS). Default,
   // så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
   avatarUrl: z.string().nullable().default(null),
