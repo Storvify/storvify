@@ -227,6 +227,16 @@ export function useUpdateDisplay(userId: string) {
   });
 }
 
+/** Onboardingen i dashboardet er gennemført eller sprunget over. */
+export function useCompleteOnboarding(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.me.completeOnboarding(),
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
 export function useUpdateAnalyticsConsent(userId: string) {
   const api = useApiClient();
   const queryClient = useQueryClient();

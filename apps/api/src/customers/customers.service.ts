@@ -364,15 +364,17 @@ export class CustomersService {
 
   // Kundens egne bøger, også slettede. Kun status og tal, aldrig indhold.
   private async books(userId: string): Promise<AdminCustomerDetail['books']> {
+    // ${books}.id og ikke ${books.id}: uden join skriver Drizzle kolonnen uden
+    // tabelnavn, og så peger "id" på underforespørgslens egen tabel.
     const rows = await this.db
       .select({
         book: books,
-        byGift: sql<boolean>`exists (select 1 from ${giftCards} g where g.book_id = ${books.id})`,
-        aiCost: sql<string>`coalesce((select sum(cost) from ${aiUsage} where book_id = ${books.id}), 0)`,
+        byGift: sql<boolean>`exists (select 1 from ${giftCards} g where g.book_id = ${books}.id)`,
+        aiCost: sql<string>`coalesce((select sum(u.cost) from ${aiUsage} u where u.book_id = ${books}.id), 0)`,
         failedJob: sql<{ step: string; error: string | null; at: string } | null>`(
           select json_build_object('step', j.step, 'error', j.error, 'at', j.updated_at)
           from ${generationJobs} j
-          where j.book_id = ${books.id} and j.status = 'failed'
+          where j.book_id = ${books}.id and j.status = 'failed'
           order by j.updated_at desc limit 1)`,
       })
       .from(books)

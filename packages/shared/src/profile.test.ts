@@ -11,6 +11,7 @@ const profile: Profile = {
   textSize: 'normal',
   highContrast: false,
   theme: 'system',
+  onboarded: true,
   avatarUrl: null,
 };
 

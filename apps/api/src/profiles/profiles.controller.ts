@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Patch, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import {
   UpdateAnalyticsConsentSchema,
   UpdateDisplaySchema,
@@ -73,6 +73,11 @@ export class ProfilesController {
     @Body(new ZodValidationPipe(UpdateDisplaySchema)) input: UpdateDisplay,
   ): Promise<Profile> {
     return this.profiles.update(userId, input);
+  }
+
+  @Post('onboarded')
+  completeOnboarding(@UserId() userId: string): Promise<Profile> {
+    return this.profiles.completeOnboarding(userId);
   }
 
   @Patch('analytics')

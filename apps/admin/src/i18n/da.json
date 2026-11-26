@@ -449,6 +449,7 @@
   "customers.pages": "Sider",
   "customers.pagesExtra": "{pages} + {extra} ekstra",
   "customers.aiCost": "AI-forbrug",
+  "customers.aiCostTip": "{usd} · 1 USD = {rate}",
   "customers.order": "Ordre",
   "customers.what": "Hvad",
   "customers.amount": "Beløb",

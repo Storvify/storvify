@@ -31,6 +31,7 @@ import {
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
+import { USD_TO_DKK } from '../lib/currency';
 
 function spentText(customer: AdminCustomer, locale: string): string {
   return customer.spent.map((s) => formatMoney(s.amount, s.currency, locale)).join(' + ') || '–';
@@ -471,6 +472,31 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/**
+ * AI-forbruget i kroner med den faste kurs. USD-beløbet står i et tooltip ved
+ * hover, og ved tryk, så det også kan ses på mobil.
+ */
+function AiCost({ usd }: { usd: number }) {
+  const { t, locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const tip = t('customers.aiCostTip', {
+    usd: formatMoney(Math.round(usd * 100), 'usd', locale),
+    rate: formatMoney(Math.round(USD_TO_DKK * 100), 'dkk', locale),
+  });
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen((value) => !value)}
+      onBlur={() => setOpen(false)}
+      aria-label={tip}
+      className={`tooltip cursor-help underline decoration-dotted underline-offset-4 ${open ? 'tooltip-open' : ''}`}
+      data-tip={tip}
+    >
+      {formatMoney(Math.round(usd * USD_TO_DKK * 100), 'dkk', locale)}
+    </button>
+  );
+}
+
 // Kasse inde i en sektion, som bøgerne og gaverne står i.
 const itemClass = 'space-y-4 rounded-2xl border border-base-300 bg-base-100 p-4 sm:p-5';
 
@@ -510,7 +536,9 @@ function Books({ data }: { data: AdminCustomerDetail }) {
                     })
                   : book.pages}
               </Stat>
-              <Stat label={t('customers.aiCost')}>${book.aiCost.toFixed(2)}</Stat>
+              <Stat label={t('customers.aiCost')}>
+                <AiCost usd={book.aiCost} />
+              </Stat>
               <Stat label={t('customers.createdAt')}>{formatDate(book.createdAt, locale)}</Stat>
             </div>
             {book.failedJob && (

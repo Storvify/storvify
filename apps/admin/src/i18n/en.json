@@ -449,6 +449,7 @@
   "customers.pages": "Pages",
   "customers.pagesExtra": "{pages} + {extra} extra",
   "customers.aiCost": "AI cost",
+  "customers.aiCostTip": "{usd} · 1 USD = {rate}",
   "customers.order": "Order",
   "customers.what": "What",
   "customers.amount": "Amount",

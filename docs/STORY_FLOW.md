@@ -49,9 +49,20 @@ login / opret konto
   udgangspunktet, og samtykket til stemmekloning spørges om før mini-guiden (se
   **Samtykke** under Plan).
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
-- **Ingen tom start.** Har brugeren ingen bøger, sender overblikket (`/`)
-  direkte til `/books/create`, så man aldrig lander på et overblik med 0 bøger
-  og 0 kapitler. Det gælder både lige efter `/welcome` og ved et senere login.
+- **Dashboardet uden bøger.** Har brugeren ingen bøger, viser overblikket (`/`)
+  et eksempel på "Fortsæt hvor du slap" med dummy-indhold, mærket "Eksempel",
+  og knappen starter den første bog. Der er ingen redirect til
+  `/books/create` længere (ændret 26. nov. 2026, #120).
+- **Onboarding (#119).** Første gang en ny bruger kommer ind i dashboardet
+  (`profiles.onboarded_at` er null): et ark med temaet (Lys valgt på forhånd,
+  System eller Mørk), en tur med tre trin ("Ny bog", "Fortsæt hvor du slap"
+  og profilmenuen) og til sidst modalen "Vil du starte din bog nu?". "Start
+  min bog" går til `/books/create`, "Senere" bliver i dashboardet. Turen kan
+  springes over på hvert trin. `POST /me/onboarded` sættes, når turen
+  springes over, eller modalen lukkes, så det følger brugeren på alle
+  enheder. Brugere fra før 26. nov. 2026 er markeret som onboardet.
+  Komponenten er `components/onboarding/onboarding.tsx`, og målene er
+  elementer med `data-tour`.
 - **`/books/:id/facts`** er trinnet `facts` (designet "Tjek fakta"): "Har vi
   forstået det rigtigt?". Mens AI'en læser, venter man i overblikket som ved
   kapitel 1: scenen med bogen står i kortets sted, og trinnet Fakta viser

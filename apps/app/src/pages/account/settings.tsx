@@ -26,6 +26,7 @@ import {
   UserIcon,
 } from '../../components/icons';
 import { ChangeNameDialog } from '../../components/account/change-name-dialog';
+import { ThemePicker } from '../../components/account/theme-picker';
 import { ChangeEmailDialog } from '../../components/auth/change-email-dialog';
 import { ChangePasswordDialog } from '../../components/auth/change-password-dialog';
 import { Avatar } from '../../components/ui/avatar';
@@ -377,32 +378,7 @@ function DisplayRows({ name, userId }: { name: string; userId: string }) {
   );
 }
 
-const themes = [
-  { value: 'system', label: 'settings.themeSystem' },
-  { value: 'light', label: 'settings.themeLight' },
-  { value: 'dark', label: 'settings.themeDark' },
-] as const;
-
-// Et lille billede af appen i temaet. data-theme giver eksemplet temaets egne
-// farver, uanset hvilket tema siden står i.
-function ThemePreview({ theme }: { theme: 'storvify' | 'storvify-dark' }) {
-  return (
-    <div data-theme={theme} className="flex h-full flex-col gap-[7%] bg-base-100 p-[9%]">
-      <div className="flex items-center gap-[6%]">
-        <span className="size-2 rounded-full bg-secondary" />
-        <span className="h-1.5 w-1/3 rounded-full bg-base-content/70" />
-      </div>
-      <div className="flex flex-1 flex-col justify-center gap-[10%] rounded-md bg-base-200 px-[9%]">
-        <span className="h-1.5 w-3/4 rounded-full bg-base-content/70" />
-        <span className="h-1.5 w-1/2 rounded-full bg-base-content/30" />
-      </div>
-      <span className="h-2.5 w-1/2 self-end rounded-full bg-primary" />
-    </div>
-  );
-}
-
-// Lys eller mørk gemmes i profilen med det samme og vises straks (DisplaySync).
-// System viser begge halvdele, fordi det følger enheden.
+// Valget gemmes i profilen med det samme og vises straks (DisplaySync).
 function ThemeRows({ name, userId }: { name: string; userId: string }) {
   const { t } = useI18n();
   const { data: profile } = useProfile(userId);
@@ -414,40 +390,12 @@ function ThemeRows({ name, userId }: { name: string; userId: string }) {
       <span id={`${name}-theme-label`} className="sv-muted text-15 leading-snug">
         {update.isError ? t('settings.saveError') : t('settings.themeHint')}
       </span>
-      <div role="radiogroup" aria-labelledby={`${name}-theme-label`} className="grid grid-cols-3 gap-2 md:gap-4">
-        {themes.map(({ value, label }) => (
-          <label
-            key={value}
-            className="relative flex cursor-pointer flex-col gap-2.5 rounded-[18px] p-2 has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary md:p-3"
-          >
-            <input
-              type="radio"
-              name={`${name}-theme`}
-              checked={theme === value}
-              onChange={() => update.mutate({ theme: value })}
-              className="absolute size-px opacity-0"
-            />
-            <div aria-hidden className="relative aspect-[4/3] overflow-hidden rounded-[12px] border border-base-300">
-              {value === 'system' ? (
-                <>
-                  <ThemePreview theme="storvify" />
-                  <div className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]">
-                    <ThemePreview theme="storvify-dark" />
-                  </div>
-                </>
-              ) : (
-                <ThemePreview theme={value === 'dark' ? 'storvify-dark' : 'storvify'} />
-              )}
-            </div>
-            <span
-              className={`flex items-center justify-center gap-1.5 text-15 ${theme === value ? 'font-bold' : 'font-medium'}`}
-            >
-              {theme === value && <CheckIcon className="size-4 shrink-0" />}
-              {t(label)}
-            </span>
-          </label>
-        ))}
-      </div>
+      <ThemePicker
+        name={name}
+        labelledBy={`${name}-theme-label`}
+        value={theme}
+        onChange={(value) => update.mutate({ theme: value })}
+      />
     </div>
   );
 }

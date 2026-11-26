@@ -1,8 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
-import { useBooks } from '@storvify/api-client';
+import { useBooks, useProfile } from '@storvify/api-client';
 import { BOOK_STAGES, type Book, type BookStatus, type SentBookStage } from '@storvify/shared';
 import { useState } from 'react';
-import { Link, Navigate, useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
 import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
@@ -11,6 +11,7 @@ import { Avatar } from '../../components/ui/avatar';
 import { bookPath, currentStagePath } from '../../lib/stages';
 import { formatDuration } from '../../lib/duration';
 import { FitTitle } from '../../components/book/fit-title';
+import { Onboarding } from '../../components/onboarding/onboarding';
 
 // Visningen huskes pr. enhed, så kunden får den, de bedst kan lide, næste gang.
 type View = 'grid' | 'list';
@@ -293,11 +294,10 @@ export function Library() {
   const name = useDisplayName(session.user);
   const avatarUrl = useAvatarUrl(session.user);
   const [view, setView] = useView();
+  const onboarded = useProfile(session.user.id).data?.onboarded ?? true;
 
   if (isPending) return <LibrarySkeleton view={view} />;
   if (error) return <p>{t('library.error')}</p>;
-  // Uden bøger er overblikket tomt (0 bøger, 0 kapitler), så man går direkte i gang med den første.
-  if (books.length === 0) return <Navigate to="/books/create" replace />;
 
   // Boksen følger trinnet, ikke status: status er 'ready' fra købet, men bogen
   // bliver stadig skrevet, gennemlæst og læst op, og det skal bjælken vise.
@@ -334,9 +334,12 @@ export function Library() {
         </div>
       </section>
 
+      {/* Uden bøger står et eksempel, så en ny bruger kan se, hvad boksen viser (#120). */}
+      {books.length === 0 && <ExampleContinue />}
       {current && (
         <section
           aria-labelledby="fortsaet"
+          data-tour="continue"
           className={`sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:py-7 lg:short:py-5`}
         >
           {/* På store skærme står tekst og knap på én række, så kortet er lavt. */}
@@ -463,7 +466,7 @@ export function Library() {
                 </div>
               );
             })}
-            <Link to="/books/create" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
+            <Link to="/books/create" data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
               <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
                 <PlusIcon className="size-5" />
               </span>
@@ -498,7 +501,7 @@ export function Library() {
               </div>
             );
           })}
-          <Link to="/books/create" className="flex flex-col gap-2.5 md:gap-4">
+          <Link to="/books/create" data-tour="new-book" className="flex flex-col gap-2.5 md:gap-4">
             <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center md:h-[288px] md:gap-3.5 md:rounded-box">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
                 <PlusIcon className="size-[22px] md:size-6" />
@@ -512,6 +515,45 @@ export function Library() {
       </section>
 
       <GiftBanner />
+      {!onboarded && <Onboarding userId={session.user.id} />}
     </div>
+  );
+}
+
+// "Fortsæt hvor du slap" med dummy-indhold til en bruger uden bøger. Samme
+// udseende som den rigtige boks, men nedtonet og mærket som et eksempel.
+// Knappen starter den første bog.
+function ExampleContinue() {
+  const { t } = useI18n();
+  return (
+    <section
+      aria-labelledby="eksempel"
+      data-tour="continue"
+      className="sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:py-7 lg:short:py-5"
+    >
+      <div className="flex flex-col gap-3 md:gap-4">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="sv-eyebrow">{t('continue.eyebrow')}</span>
+          <span className="rounded-full bg-primary-content/15 px-2.5 py-0.5 text-13 font-bold">
+            {t('continue.example.badge')}
+          </span>
+        </span>
+        <div className="flex flex-col gap-0.5 opacity-60">
+          <h2 id="eksempel" className="text-22 font-bold leading-tight md:text-28">
+            {t('continue.example.title')}
+          </h2>
+          <p className="text-15 text-primary-content/80 md:text-lg">{t('continue.example.lead')}</p>
+        </div>
+      </div>
+      <div className="flex lg:justify-end">
+        <Link
+          to="/books/create"
+          className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
+        >
+          <PlusIcon className="size-5" />
+          {t('continue.example.button')}
+        </Link>
+      </div>
+    </section>
   );
 }
