@@ -34,7 +34,7 @@ export const profiles = pgTable(
     // Visning fra indstillinger. Følger brugeren på alle enheder.
     textSize: text().$type<TextSize>().notNull().default('normal'),
     highContrast: boolean().notNull().default(false),
-    theme: text().$type<Theme>().notNull().default('system'),
+    theme: text().$type<Theme>().notNull().default('light'),
     // Stien til profilbilledet i bucket'en avatars ({id}/{uuid}.jpg). Null er
     // intet billede; så vises initialerne. Valgfrit, kun fra indstillinger.
     avatarPath: text(),

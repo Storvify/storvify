@@ -192,8 +192,13 @@ deler "Ét kapitel af livet" og "Livshistorie" ét emnekatalog
 hovedspørgsmål, der stilles i rækkefølge og fylder interviewets tre trin
 (`TOPIC_QUESTIONS`); de dækker hver sin side af emnet, så kapitlet får bredde.
 Hvert hovedspørgsmål siger selv, hvilken tid det handler om, så intet
-spørgsmål peger tilbage på et tidligere svar. Det første har flere
-formuleringer; det andet og tredje har indtil videre én hver. I
+spørgsmål peger tilbage på et tidligere svar. Det første har som regel flere
+formuleringer; det andet og tredje har indtil videre én hver. Et åbent første
+spørgsmål ("Hvad husker du bedst …", "Hvordan var det at …") fanger det, de to
+næste spørger om, så emnet føles som det samme spørgsmål tre gange. Derfor
+spørger det første til noget bestemt (26. nov. 2026: barndom, skole, teenager
+og hjemmefra fik det åbne fjernet, og barndommens andet blev "pligter" i
+stedet for "en almindelig dag"). I
 `book_prompt_choices` har det første hovedspørgsmål plads 0 og ledetrådene
 pladserne efter; det andet og tredje har -1 og -2 (`promptSlot` i
 `packages/shared/src/prompt-choice.ts`), så tabellens nøgle ikke skulle

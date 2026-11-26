@@ -11,19 +11,20 @@ const darkQuery = '(prefers-color-scheme: dark)';
 export function storedTheme(): Theme {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
+    if (saved === 'system' || saved === 'dark') return saved;
   } catch {
-    // Lageret kan være spærret (privat vindue); så følges systemet.
+    // Lageret kan være spærret (privat vindue); så gælder standarden.
   }
-  return 'system';
+  // Lys er standard, til brugeren selv vælger andet.
+  return 'light';
 }
 
 export function storeTheme(theme: Theme) {
   try {
-    if (theme === 'system') localStorage.removeItem(STORAGE_KEY);
+    if (theme === 'light') localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, theme);
   } catch {
-    // Intet gemt; index.html følger systemet, til profilen er hentet.
+    // Intet gemt; index.html viser lys, til profilen er hentet.
   }
 }
 

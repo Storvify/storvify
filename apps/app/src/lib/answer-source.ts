@@ -5,13 +5,18 @@ type T = ReturnType<typeof useI18n>['t'];
 
 /** Hvordan et svar blev til: "Indtalt · 4 min · 12. nov." eller "Skrevet · 14. nov.". */
 export function answerSource(answer: Answer, t: T, locale: Locale): string {
+  return answerSourceParts(answer, t, locale).join(' · ');
+}
+
+/** De samme dele hver for sig, til steder der sætter dem med mellemrum i stedet for prikker. */
+export function answerSourceParts(answer: Answer, t: T, locale: Locale): string[] {
   const date = answerWhen(answer.createdAt, t, locale);
-  if (answer.kind === 'text') return `${t('answers.text')} · ${date}`;
+  if (answer.kind === 'text') return [t('answers.text'), date];
   const minutes =
     answer.durationMs === null
       ? null
       : t('answers.minutes', { count: Math.max(1, Math.round(answer.durationMs / 60_000)) });
-  return [t('answers.sourceVoice'), minutes, date].filter(Boolean).join(' · ');
+  return [t('answers.sourceVoice'), minutes, date].filter((part): part is string => Boolean(part));
 }
 
 /**

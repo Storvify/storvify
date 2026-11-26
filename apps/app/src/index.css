@@ -146,7 +146,7 @@
   --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
 
   /* Grøn til felter, der bekræfter, at man kan gå videre (fx nok emner valgt). */
-  --color-confirm: #7a9c87;
+  --color-confirm: #5fa36f;
   --color-confirm-content: #45062a;
 
   /* Kanten på det valgte kort, fx bogtype, emne og gave (border-selected).
@@ -252,11 +252,13 @@
 /* Fremhævede bokse på primary, fx "Fortsæt hvor du slap" og "Sådan bliver
    bogen" ved valg af bogtype: i mørk visning får de appens egen flade med en
    tynd kant i stedet for creme, og knappen er koral, så den er det, man ser
-   først. Med sv-panel-light gælder det også i lys visning (biblioteksboksen og
-   boksen ved valg af bogtype),
-   så den ikke står som en tung bordeaux flade. */
+   først. Med sv-panel-light gælder det også i lys visning (biblioteksboksen,
+   boksen ved valg af bogtype og "Din bog" ved valg af emner),
+   så den ikke står som en tung bordeaux flade. Indspilleren i interviewet
+   (sv-recorder) får samme flade i mørk visning, men beholder sine egne knapper. */
 [data-theme$='-dark'] .sv-panel,
-.sv-panel.sv-panel-light {
+.sv-panel.sv-panel-light,
+[data-theme$='-dark'] .sv-recorder {
   --color-primary: var(--color-base-200);
   --color-primary-content: var(--color-base-content);
   border: var(--border) solid var(--color-base-300);
@@ -532,32 +534,6 @@ html {
   }
 }
 
-/* Siden i overblikket, mens kapitel 1 skrives: hver linje skrives frem fra
-   venstre, og markøren blinker for enden af den sidste. Bredden animeres, så
-   markøren følger med. */
-@keyframes sv-type {
-  from {
-    width: 0;
-  }
-}
-.sv-type {
-  animation: sv-type 600ms ease-out;
-}
-@keyframes sv-cursor {
-  50% {
-    opacity: 0;
-  }
-}
-.sv-cursor {
-  animation: sv-cursor 1s steps(1) infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sv-type,
-  .sv-cursor {
-    animation: none;
-  }
-}
-
 /* Det aktuelle trin på ventesiden pulserer blidt. */
 @keyframes sv-now-pulse {
   from {
@@ -570,7 +546,8 @@ html {
 .sv-now {
   animation: sv-now-pulse 1.2s ease-in-out infinite alternate;
 }
-/* Forslagene bladres til siden uden synlig scrollbar. */
+/* Forslagene og tidslinjen i faktatjekket bladres til siden uden synlig
+   scrollbar. Tidslinjen tegner sin egen streg. */
 .sv-slides {
   scrollbar-width: none;
 }

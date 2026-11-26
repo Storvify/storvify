@@ -137,7 +137,7 @@ export function BookSummary({
   return (
     <aside
       aria-labelledby="din-bog"
-      className="sv-panel flex flex-col rounded-box bg-primary p-6 text-primary-content lg:sticky lg:top-16 lg:p-8 lg:short:p-6"
+      className="sv-panel sv-panel-light flex flex-col rounded-box bg-primary p-6 text-primary-content lg:sticky lg:top-16 lg:p-8 lg:short:p-6"
     >
       <div className="flex items-baseline justify-between gap-4">
         <h2 id="din-bog" className="sv-eyebrow">

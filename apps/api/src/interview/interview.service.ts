@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
@@ -87,6 +87,14 @@ function reserveOf(row: { reserveId: string | null; reserveText: string | null }
   return row.reserveId && row.reserveText ? { id: row.reserveId, text: row.reserveText } : null;
 }
 
+// Et lydsvars id regnes ud fra bogen og selve lyden, så den samme optagelse
+// sendt to gange (fx igen efter at have forladt interviewet, mens den blev
+// gemt) rammer det samme id, og databasen gemmer den kun én gang (#110).
+function audioAnswerId(bookId: string, audio: Buffer): string {
+  const hex = createHash('sha256').update(bookId).update(audio).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 // Svarets id som job-id, så samme svar aldrig transskriberes to gange.
 const TRANSCRIBE_JOB = {
   attempts: 5,
@@ -118,7 +126,7 @@ export class InterviewService {
     const sessionId = await this.session(userId, bookId, input.topicKey);
     const followUpId = await this.followUp(bookId, input.topicKey, input.followUpId);
     const reserve = await this.reserve(input.topicKey, input.reserveQuestionId);
-    const id = await this.insertAnswer({
+    const { id, created } = await this.insertAnswer({
       sessionId,
       topicKey: input.topicKey,
       content: input.text,
@@ -129,7 +137,7 @@ export class InterviewService {
     // Emnet har fået ny tekst: workeren skriver nye opfølgende spørgsmål. Et
     // lydsvar gør det samme, når det er skrevet ned. Svaret er gemt nu, så
     // kaldet venter ikke på køen; uden Redis ville det ellers hænge.
-    if (input.topicKey) {
+    if (created && input.topicKey) {
       this.followUps
         .add('write', { bookId, topicKey: input.topicKey }, FOLLOW_UP_JOB)
         .catch((error: unknown) =>
@@ -208,12 +216,21 @@ export class InterviewService {
     // Før uploadet, så et forkert spørgsmål ikke efterlader en fil.
     const followUpId = await this.followUp(bookId, input.topicKey, input.followUpId);
     const reserve = await this.reserve(input.topicKey, input.reserveQuestionId);
-    const id = randomUUID();
+    const id = audioAnswerId(bookId, audio);
+    // Er optagelsen allerede gemt, er der intet at gøre. Lyden kan være
+    // slettet efter transskriptionen, så den lægges ikke op igen.
+    const [existing] = await this.db
+      .select({ id: interviewMessages.id })
+      .from(interviewMessages)
+      .where(and(eq(interviewMessages.id, id), eq(interviewMessages.sessionId, sessionId)));
+    if (existing) return { id, topicKey: input.topicKey ?? null, kind: 'voice' };
     const path = `${bookId}/${id}.${EXTENSIONS[mimeType]}`;
-    const { error } = await this.audio.upload(path, audio, { contentType: mimeType });
+    // upsert: sendes den samme optagelse to gange samtidig, er filen den samme.
+    const { error } = await this.audio.upload(path, audio, { contentType: mimeType, upsert: true });
     if (error) throw error;
+    let created: boolean;
     try {
-      await this.insertAnswer({
+      ({ created } = await this.insertAnswer({
         id,
         sessionId,
         topicKey: input.topicKey,
@@ -222,11 +239,12 @@ export class InterviewService {
         followUpId,
         questionIndex: questionIndexOf(input, followUpId, reserve),
         reserveQuestionId: reserve?.id,
-      });
+      }));
     } catch (err) {
       await this.audio.remove([path]);
       throw err;
     }
+    if (!created) return { id, topicKey: input.topicKey ?? null, kind: 'voice' };
     // Svaret er gemt nu, så kaldet venter ikke på køen. Hang det uden Redis,
     // beholdt appen optagelsen som kladde, selvom svaret var gemt. Kommer
     // jobbet ikke i kø, viser "Dine svar" svaret som fejlet med "Prøv igen".
@@ -473,19 +491,51 @@ export class InterviewService {
 
   // Svaret gemmes, og spørgsmålet, det er givet til, er dermed besvaret, også
   // hvis nye spørgsmål nåede at afløse det, mens brugeren svarede.
-  private insertAnswer(values: typeof interviewMessages.$inferInsert): Promise<string> {
+  //
+  // Det samme svar gemmes kun én gang (#110): appen kan sende det igen, hvis
+  // man forlader interviewet, mens det gemmes, og kommer tilbage. Et lydsvar
+  // har et id ud fra lyden, så primærnøglen fanger det. Et skrevet svar er en
+  // dublet, når samme tekst allerede står under samme spørgsmål; låsen på
+  // interviewet gør, at to samtidige kald ikke begge når at indsætte.
+  private insertAnswer(
+    values: typeof interviewMessages.$inferInsert,
+  ): Promise<{ id: string; created: boolean }> {
     return this.db.transaction(async (tx) => {
+      if (values.content !== undefined) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${values.sessionId}))`);
+        const [same] = await tx
+          .select({ id: interviewMessages.id })
+          .from(interviewMessages)
+          .where(
+            and(
+              eq(interviewMessages.sessionId, values.sessionId),
+              eq(interviewMessages.content, values.content ?? ''),
+              isNull(interviewMessages.audioPath),
+              values.topicKey ? eq(interviewMessages.topicKey, values.topicKey) : isNull(interviewMessages.topicKey),
+              values.followUpId ? eq(interviewMessages.followUpId, values.followUpId) : isNull(interviewMessages.followUpId),
+              values.questionIndex != null
+                ? eq(interviewMessages.questionIndex, values.questionIndex)
+                : isNull(interviewMessages.questionIndex),
+              values.reserveQuestionId
+                ? eq(interviewMessages.reserveQuestionId, values.reserveQuestionId)
+                : isNull(interviewMessages.reserveQuestionId),
+            ),
+          );
+        if (same) return { id: same.id, created: false };
+      }
       const [row] = await tx
         .insert(interviewMessages)
         .values(values)
+        .onConflictDoNothing({ target: interviewMessages.id })
         .returning({ id: interviewMessages.id });
+      if (!row) return { id: values.id!, created: false };
       if (values.followUpId) {
         await tx
           .update(topicFollowUps)
           .set({ status: 'answered' })
           .where(eq(topicFollowUps.id, values.followUpId));
       }
-      return row!.id;
+      return { id: row.id, created: true };
     });
   }
 

@@ -51,8 +51,8 @@ export function AnswerMenu({
   onDelete,
   onClose,
 }: {
-  // Linjen om afsnittet ("Indtalt · 4 min · 12. nov."), så man ved, hvilket det er.
-  source: string;
+  // Linjen om afsnittet ("Indtalt", "4 min", "12. nov."), så man ved, hvilket det er.
+  source: string[];
   editable: boolean;
   onEdit: () => void;
   onCopy: () => void;
@@ -77,13 +77,17 @@ export function AnswerMenu({
         {...drag.sheet}
         role="dialog"
         aria-modal="true"
-        aria-label={source}
+        aria-label={source.join(', ')}
         className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-base-100 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2.5 text-17 shadow-(--sv-shadow-sheet)"
       >
         <div {...drag.handle} className="-mx-4 -mt-2.5 mb-1 flex justify-center pb-4 pt-3">
           <SheetHandle />
         </div>
-        <p className="sv-muted pb-3.5 text-15">{source}</p>
+        <p className="sv-muted flex flex-wrap gap-x-4 pb-3.5 text-15">
+          {source.map((part) => (
+            <span key={part}>{part}</span>
+          ))}
+        </p>
         <div role="menu" className="flex flex-col border-t border-base-300 pt-1.5">
           {editable && (
             <button type="button" role="menuitem" onClick={onEdit} className={item}>

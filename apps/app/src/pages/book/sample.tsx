@@ -39,7 +39,7 @@ import {
 } from '../../components/icons';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { formatPrice } from '../../lib/price';
-import { FitTitle } from '../../components/book/fit-title';
+import { BookCover } from '../../components/book/book-cover';
 import { clock } from '../../lib/duration';
 
 // Smagsprøven og købet (designet "Smagsprøve og køb"): omslaget og
@@ -106,29 +106,6 @@ export function Sample() {
         )}
       </main>
       <SampleGuide open={guide} onClose={() => setGuide(false)} />
-    </div>
-  );
-}
-
-// Omslaget er en tegning som på "Bogen er klar", så titlen følger ikke
-// tekststørrelsen. Storvifys S står i hjørnet i stedet for fortælleren, så
-// titlen ikke gentages.
-function Cover({ title, cover }: { title: string; cover: BookCoverColor }) {
-  return (
-    <div className="flex h-72 items-center justify-center rounded-3xl bg-base-200 lg:h-auto lg:min-h-[340px] lg:flex-1">
-      <div
-        aria-hidden
-        className={`flex h-[230px] w-[170px] flex-col rounded-[6px_16px_16px_6px] border-l-8 sv-cover-${cover} px-5 py-6 shadow-[0_18px_40px_-18px_rgba(69,6,42,0.55)] lg:h-[270px] lg:w-[200px]`}
-      >
-        <FitTitle title={title} className="sv-display text-[24px] leading-[1.1] lg:text-[28px]" />
-        <span className="mt-auto flex items-end justify-between">
-          <span className="flex gap-1.5">
-            <span className="size-[7px] rounded-full bg-(--sv-dot-1)" />
-            <span className="size-[7px] rounded-full bg-(--sv-dot-2)" />
-          </span>
-          <img src="/favicon.png" alt="" className="size-6 lg:size-7" />
-        </span>
-      </div>
     </div>
   );
 }
@@ -208,7 +185,7 @@ function Listen({
           højre. Mobil: alt under hinanden. */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-14">
         <div className="flex flex-col gap-5">
-          <Cover title={title} cover={cover} />
+          <BookCover title={title} cover={cover} />
           <div className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6">
             <fieldset className="flex flex-col gap-2.5">
               <legend className="sv-eyebrow mb-2.5">{t('sample.voiceTitle')}</legend>
@@ -417,9 +394,7 @@ function Unlock({
         </h2>
         {!gift && price && (
           <span className="pl-[30px] text-[15px] sv-muted sm:ml-auto sm:pl-0">
-            {pages > 0
-              ? t('sample.unlockPages', { pages, price })
-              : t('sample.unlockPrice', { price })}
+            {pages > 0 ? t('sample.unlockPages', { pages, price }) : price}
           </span>
         )}
       </div>
@@ -440,10 +415,6 @@ function Unlock({
               </li>
             ))}
           </ul>
-          <span className="flex items-center gap-1.5 text-sm sv-muted">
-            <LockIcon className="size-3.5" />
-            {t('sample.secure')}
-          </span>
         </>
       )}
     </section>
@@ -671,12 +642,22 @@ const NEXT_STEPS = [
   { key: 'voice', icon: HeadphonesIcon },
 ] as const;
 
-function Thanks({ id, title, cover, paid }: { id: string; title: string; cover: BookCoverColor; paid: boolean }) {
+function Thanks({
+  id,
+  title,
+  cover,
+  paid,
+}: {
+  id: string;
+  title: string;
+  cover: BookCoverColor;
+  paid: boolean;
+}) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-16 lg:flex-1 lg:justify-center">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
-        <Cover title={title} cover={cover} />
+        <BookCover title={title} cover={cover} />
         <section className="sv-step-in flex flex-col gap-3">
           <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
           <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">

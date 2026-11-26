@@ -407,7 +407,7 @@ function ThemeRows({ name, userId }: { name: string; userId: string }) {
   const { t } = useI18n();
   const { data: profile } = useProfile(userId);
   const update = useUpdateDisplay(userId);
-  const theme = profile?.theme ?? 'system';
+  const theme = profile?.theme ?? 'light';
 
   return (
     <div className="flex flex-col gap-4 border-t border-base-300 py-[18px] md:py-5">
@@ -564,7 +564,7 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
   const avatarUrl = useAvatarUrl(session.user);
   const profile = useProfile(session.user.id).data;
   const textSize = profile?.textSize ?? 'normal';
-  const theme = profile?.theme ?? 'system';
+  const theme = profile?.theme ?? 'light';
   const analyticsConsent = profile?.analyticsConsent ?? false;
 
   return (

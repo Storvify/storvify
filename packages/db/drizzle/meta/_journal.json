@@ -470,6 +470,13 @@
       "when": 1795694097924,
       "tag": "0066_reserve_questions_v3",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795696877321,
+      "tag": "0067_profile_theme_light",
+      "breakpoints": true
     }
   ]
 }

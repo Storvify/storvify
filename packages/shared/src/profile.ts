@@ -5,7 +5,7 @@ import { LocaleSchema } from './locale';
 export const TextSizeSchema = z.enum(['normal', 'large', 'xlarge']);
 export type TextSize = z.infer<typeof TextSizeSchema>;
 
-/** Lys eller mørk visning. `system` følger enhedens indstilling. */
+/** Lys eller mørk visning. `system` følger enhedens indstilling. Lys er standard. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark']);
 export type Theme = z.infer<typeof ThemeSchema>;
 
@@ -20,7 +20,7 @@ export const ProfileSchema = z.object({
   textSize: TextSizeSchema,
   highContrast: z.boolean(),
   // Default, så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
-  theme: ThemeSchema.default('system'),
+  theme: ThemeSchema.default('light'),
   // Signeret URL til profilbilledet, der udløber (AVATAR_URL_SECONDS). Default,
   // så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
   avatarUrl: z.string().nullable().default(null),

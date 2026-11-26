@@ -129,6 +129,28 @@ it('svar gemmes og vises, selv om køen ikke svarer', async () => {
 // Køen for nye spørgsmål er en attrap: workeren skriver dem.
 const followUpQueue = { add: async () => undefined } as unknown as Queue;
 
+// #110: forlader man interviewet, mens et svar gemmes, og gemmer igen, sender
+// appen det samme svar to gange, også samtidig. Det må kun stå der én gang.
+it('det samme svar sendt to gange giver kun ét svar', async () => {
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    { add: async () => undefined, getJob: async () => ({ isFailed: async () => false }) } as unknown as Queue,
+    followUpQueue,
+  );
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const text = { topicKey, text: 'Vi boede i Ribe.', questionIndex: 0 };
+  const audio = (): Promise<unknown> =>
+    service.saveAudio(OWNER_ID, bookId, { topicKey, durationMs: 5_000 }, 'audio/webm', Buffer.from('lyd'));
+
+  await Promise.all([service.saveText(OWNER_ID, bookId, text), service.saveText(OWNER_ID, bookId, text)]);
+  await Promise.all([audio(), audio()]);
+  await audio();
+
+  const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
+  expect(topic.answers.map((answer) => answer.kind)).toEqual(['text', 'voice']);
+});
+
 // Spørgsmålet er kontekst for svaret, så det skal følge svaret, og det skal
 // ikke tilbydes igen.
 it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises med det', async () => {

@@ -122,19 +122,8 @@ export const topicCatalog: TemplateTopic[] = [
     group: 'youth',
     title: { da: 'Da du var barn', en: 'When you were a child' },
     questions: [
+      // Et åbent "Hvad husker du bedst" fangede det, de to næste spørger om.
       [
-        {
-          key: 'ten',
-          text: {
-            da: 'Hvad husker du bedst fra da du var omkring 10 år?',
-            en: 'What do you remember best from when you were about 10?',
-          },
-          prompts: [
-            { da: 'Hvem passede på dig?', en: 'Who looked after you?' },
-            { da: 'Hvor var du helst?', en: 'Where did you most like to be?' },
-            { da: 'Er der en lyd eller lugt, der straks får dig tilbage?', en: 'Is there a sound or smell that takes you straight back?' },
-          ],
-        },
         {
           key: 'played',
           text: {
@@ -150,15 +139,15 @@ export const topicCatalog: TemplateTopic[] = [
       ],
       [
         {
-          key: 'ordinary-day',
+          key: 'chores',
           text: {
-            da: 'Hvordan så en almindelig dag ud hjemme, da du var barn?',
-            en: 'What was an ordinary day at home like when you were a child?',
+            da: 'Hvilke pligter havde du derhjemme, da du var barn?',
+            en: 'What chores did you have at home as a child?',
           },
           prompts: [
-            { da: 'Hvem var hjemme, når du kom fra skole?', en: 'Who was home when you got back from school?' },
-            { da: 'Hvad spiste I typisk til aftensmad?', en: 'What did you usually have for dinner?' },
-            { da: 'Hvilke pligter havde du?', en: 'What chores did you have?' },
+            { da: 'Hvem bestemte, hvad du skulle?', en: 'Who decided what you had to do?' },
+            { da: 'Hvilken pligt var den værste?', en: 'Which chore was the worst?' },
+            { da: 'Fik du lommepenge for det?', en: 'Did you get pocket money for it?' },
           ],
         },
       ],
@@ -246,19 +235,8 @@ export const topicCatalog: TemplateTopic[] = [
     group: 'youth',
     title: { da: 'Dine skoleår', en: 'Your school years' },
     questions: [
+      // Et åbent "det bedste og det værste" fangede det, de to næste spørger om.
       [
-        {
-          key: 'best-worst',
-          text: {
-            da: 'Hvad var det bedste og det værste ved at gå i skole?',
-            en: 'What was the best and the worst thing about school?',
-          },
-          prompts: [
-            { da: 'Hvem sad du ved siden af?', en: 'Who did you sit next to?' },
-            { da: 'Hvad lavede I i frikvartererne?', en: 'What did you do at break time?' },
-            { da: 'Hvad var du god til?', en: 'What were you good at?' },
-          ],
-        },
         {
           key: 'teacher',
           text: {
@@ -308,29 +286,18 @@ export const topicCatalog: TemplateTopic[] = [
     group: 'youth',
     title: { da: 'Da du var teenager', en: 'When you were a teenager' },
     questions: [
+      // Det, man gik op i, så det ikke er det samme som weekenderne bagefter.
       [
         {
-          key: 'time',
+          key: 'into',
           text: {
-            da: 'Hvad brugte du din tid på, da du var 15-16 år?',
-            en: 'What did you spend your time on when you were 15 or 16?',
+            da: 'Hvad gik du allermest op i, da du var teenager?',
+            en: 'What were you most into as a teenager?',
           },
           prompts: [
             { da: 'Hvilken musik hørte du?', en: 'What music did you listen to?' },
-            { da: 'Hvem var du mest sammen med?', en: 'Who did you spend the most time with?' },
-            { da: 'Hvad drømte du om at blive?', en: 'What did you dream of becoming?' },
-          ],
-        },
-        {
-          key: 'friends',
-          text: {
-            da: 'Hvem var dine bedste venner som teenager, og hvad lavede I?',
-            en: 'Who were your best friends as a teenager, and what did you do together?',
-          },
-          prompts: [
-            { da: 'Hvordan mødte I hinanden?', en: 'How did you meet?' },
-            { da: 'Hvor hang I ud?', en: 'Where did you hang out?' },
-            { da: 'Ser du dem stadig?', en: 'Do you still see them?' },
+            { da: 'Hvem så du op til?', en: 'Who did you look up to?' },
+            { da: 'Hvem delte du det med?', en: 'Who did you share it with?' },
           ],
         },
       ],
@@ -370,19 +337,8 @@ export const topicCatalog: TemplateTopic[] = [
     group: 'adult',
     title: { da: 'Da du flyttede hjemmefra', en: 'When you left home' },
     questions: [
+      // Et åbent "Hvordan var det" fangede det, de to næste spørger om.
       [
-        {
-          key: 'how',
-          text: {
-            da: 'Hvordan var det at flytte hjemmefra?',
-            en: 'What was it like to leave home?',
-          },
-          prompts: [
-            { da: 'Hvor gammel var du, og hvor flyttede du hen?', en: 'How old were you, and where did you move?' },
-            { da: 'Hvorfor flyttede du?', en: 'Why did you move?' },
-            { da: 'Hvad savnede du hjemmefra?', en: 'What did you miss from home?' },
-          ],
-        },
         {
           key: 'first-place',
           text: {
