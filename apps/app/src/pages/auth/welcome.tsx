@@ -95,12 +95,12 @@ function WelcomeForm({ user }: { user: User }) {
         <>
           <div
             aria-hidden
-            className={`mb-10 hidden h-[300px] w-[222px] flex-col rounded-[6px_20px_20px_6px] border-l-[9px] px-7 py-8 lg:flex 2xl:h-[360px] 2xl:w-[266px] sv-cover-${nextCoverColor(0)}`}
+            className={`mb-10 hidden h-[300px] w-[222px] flex-col rounded-[6px_20px_20px_6px] border-l-[9px] px-7 py-8 lg:flex lg:short:mb-6 lg:short:h-[240px] lg:short:w-[178px] lg:short:px-5 lg:short:py-6 2xl:h-[360px] 2xl:w-[266px] sv-cover-${nextCoverColor(0)}`}
           >
             {coverName && (
               <FitTitle
                 title={t('ready.by', { name: coverName })}
-                className="sv-display text-[30px] leading-[1.15] tracking-normal 2xl:text-[34px]"
+                className="sv-display text-[30px] leading-[1.15] tracking-normal lg:short:text-[24px] 2xl:text-[34px]"
               />
             )}
             <span className="mt-auto flex gap-2">
@@ -108,7 +108,7 @@ function WelcomeForm({ user }: { user: User }) {
               <span className="size-2.5 rounded-full bg-(--sv-dot-2)" />
             </span>
           </div>
-          <h1 className="sv-display text-2xl text-balance sm:text-4xl lg:text-5xl">{t('welcome.title')}</h1>
+          <h1 className="sv-display text-2xl text-balance sm:text-4xl lg:text-5xl lg:short:text-4xl">{t('welcome.title')}</h1>
           <p className="mt-3 text-lg sv-muted lg:text-xl">{t('welcome.lead')}</p>
         </>
       }
@@ -205,7 +205,7 @@ function WelcomeForm({ user }: { user: User }) {
         <p className="text-[15px] leading-normal sv-muted">{t('welcome.note')}</p>
 
         {/* De to samtykker står som rækker under en streg, ikke som kort i kortet. */}
-        <div className="mt-4 flex flex-col gap-4 border-t border-base-300 pt-5 text-[15px] leading-normal">
+        <div className="mt-4 flex flex-col gap-4 border-t border-base-300 pt-5 lg:short:pt-4 text-[15px] leading-normal">
           <label className="flex cursor-pointer items-start gap-3">
             <input type="checkbox" name="acceptTerms" required className="checkbox checkbox-primary mt-0.5 shrink-0" />
             <span>
@@ -236,7 +236,7 @@ function WelcomeForm({ user }: { user: User }) {
         {error && <FormError>{error}</FormError>}
         <button
           type="submit"
-          className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-5 w-full"
+          className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-5 lg:short:mt-4 w-full"
           disabled={!ready || update.isPending}
         >
           {t(update.isPending ? 'welcome.submitting' : 'welcome.submit')}

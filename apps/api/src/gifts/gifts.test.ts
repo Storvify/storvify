@@ -189,6 +189,19 @@ describe('gavebeviser', () => {
     expect((await gifts.preview(RECIPIENT, code, 'mor@example.com')).sentToOtherEmail).toBe(false);
   });
 
+  it('viser adressen, gaven blev mailet til, og om den har en konto', async () => {
+    const code = await gift({ recipientEmail: 'Mor@Example.com' });
+    expect(await gifts.preview(OTHER, code, 'o@example.com')).toMatchObject({
+      sentTo: 'Mor@Example.com',
+      sentToHasAccount: false,
+    });
+    await db.update(giftCards).set({ recipientEmail: 'R@example.com' }).where(eq(giftCards.code, code));
+    expect(await gifts.preview(OTHER, code, 'o@example.com')).toMatchObject({
+      sentTo: 'R@example.com',
+      sentToHasAccount: true,
+    });
+  });
+
   it('en ubetalt kode findes ikke', async () => {
     const code = await gift({ paid: false });
     await expect(gifts.preview(RECIPIENT, code)).rejects.toThrow('Unknown gift code');

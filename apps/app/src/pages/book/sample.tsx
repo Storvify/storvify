@@ -574,7 +574,7 @@ function Player({
         type="button"
         onClick={toggle}
         aria-label={t(playing ? 'sample.pause' : 'sample.play')}
-        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-content text-primary hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content sm:size-14"
+        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-content text-primary hover:bg-primary-content/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content sm:size-14"
       >
         {playing ? (
           <PauseIcon className="size-5 sm:size-6" />

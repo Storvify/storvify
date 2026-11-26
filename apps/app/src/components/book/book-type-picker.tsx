@@ -32,12 +32,12 @@ export function BookTypePicker({
   const { t } = useI18n();
 
   return (
-    <div className="mt-6 grid gap-8 lg:mt-9 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
-      <fieldset className="flex min-w-0 flex-col gap-2.5 lg:gap-3">
+    <div className="mt-6 grid gap-8 lg:mt-9 lg:short:mt-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
+      <fieldset className="flex min-w-0 flex-col gap-2.5 lg:gap-3 lg:short:gap-2">
         <legend className="sr-only">{t('flow.type.title')}</legend>
         {StoryMethodSchema.options.map((method, index) => (
           <Fragment key={method}>
-            <h2 className={`sv-eyebrow px-1 ${index > 0 ? 'mt-4' : ''}`}>
+            <h2 className={`sv-eyebrow px-1 ${index > 0 ? 'mt-4 lg:short:mt-2' : ''}`}>
               {t(`flow.type.method.${method}`)}
             </h2>
             {BookTemplateIdSchema.options
@@ -51,7 +51,7 @@ export function BookTypePicker({
 
       <aside
         aria-live="polite"
-        className="sv-panel sv-panel-light sticky top-20 hidden flex-col rounded-box bg-primary p-9 text-primary-content lg:flex"
+        className="sv-panel sv-panel-light sticky top-20 hidden flex-col rounded-box bg-primary p-9 text-primary-content lg:flex lg:short:p-7"
       >
         <span className="sv-eyebrow">{t('flow.type.details')}</span>
         <h2 className="mt-2.5 text-[28px] font-bold leading-tight">
@@ -88,7 +88,7 @@ function TypeOption({
     <div
       className={`rounded-box border-2 bg-base-200 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${checked ? 'border-selected' : 'border-base-300'}`}
     >
-      <label className="flex cursor-pointer items-center gap-3.5 p-4 lg:gap-[18px] lg:px-6 lg:py-5">
+      <label className="flex cursor-pointer items-center gap-3.5 p-4 lg:gap-[18px] lg:px-6 lg:py-5 lg:short:py-3.5">
         <input
           type="radio"
           name="book-type"
@@ -98,7 +98,7 @@ function TypeOption({
           className="sr-only"
         />
         <span
-          className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-colors lg:size-[52px] ${checked ? 'bg-primary text-primary-content' : 'bg-base-100'}`}
+          className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-colors lg:size-[52px] lg:short:size-11 ${checked ? 'bg-primary text-primary-content' : 'bg-base-100'}`}
         >
           <Icon className="size-[22px]" />
         </span>

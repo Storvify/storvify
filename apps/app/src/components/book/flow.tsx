@@ -45,7 +45,7 @@ export function FlowPage({
         action={action}
       />
       <main
-        className={`mx-auto flex w-full flex-1 ${STORY_WIDTH} flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10`}
+        className={`mx-auto flex w-full flex-1 ${STORY_WIDTH} flex-col px-4 pt-6 sm:px-8 lg:px-12 lg:pt-10 lg:short:pt-6`}
       >
         {!title && <p className="sv-eyebrow [overflow-wrap:anywhere]">{book.title}</p>}
         {children}

@@ -399,10 +399,10 @@ function SetupShell({
         <section
           key={step}
           ref={attachStart}
-          className={`sv-step-in mt-6 flex-1 lg:mt-8 xl:mt-14 ${aside ? 'grid content-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16' : 'flex flex-col'}`}
+          className={`sv-step-in mt-6 flex-1 lg:mt-8 xl:mt-14 lg:short:mt-4 xl:short:mt-4 ${aside ? 'grid content-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16' : 'flex flex-col'}`}
         >
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="sv-display text-[32px] leading-tight lg:text-[36px] xl:text-[44px]">
+            <h1 className="sv-display text-[32px] leading-tight lg:text-[36px] xl:text-[44px] lg:short:text-[32px] xl:short:text-[32px]">
               {t(`flow.${step}.title`)}
             </h1>
             <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 xl:text-[19px]">
@@ -420,7 +420,7 @@ function SetupShell({
 
         {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre.
             Valgene toner ud bag dem i stedet for at blive skåret af en streg. */}
-        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:items-end lg:px-0 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] lg:pb-[max(1.25rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}>
+        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:short:mt-6 lg:items-end lg:px-0 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] lg:pb-[max(1.25rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}>
           {error && <FormError>{t('flow.error')}</FormError>}
           {action}
         </div>

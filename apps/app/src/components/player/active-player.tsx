@@ -292,7 +292,7 @@ function PlayButton({ controls, className }: { controls: Controls; className: st
       type="button"
       onClick={controls.toggle}
       aria-label={t(controls.playing ? 'player.pause' : 'player.play')}
-      className={`${ROUND} bg-primary-content text-primary hover:bg-base-200 ${className}`}
+      className={`${ROUND} bg-primary-content text-primary hover:bg-primary-content/85 ${className}`}
     >
       {controls.playing ? <PauseIcon className="size-[42%]" /> : <PlayIcon className="ml-[6%] size-[42%]" />}
     </button>

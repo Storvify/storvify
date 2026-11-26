@@ -593,13 +593,13 @@ function InterviewScreen({
         {topic ? (
           <section
             key={topic.key}
-            className="sv-step-in mx-auto mt-8 flex w-full max-w-3xl flex-col max-sm:[@media(max-height:760px)]:mt-3 lg:mt-14"
+            className="sv-step-in mx-auto mt-8 flex w-full max-w-3xl flex-col max-sm:short:mt-3 lg:mt-14 lg:short:mt-6"
           >
             {/* Efter et gemt svar venter emnet på sit næste spørgsmål. */}
             {waitingNow ? (
               <div role="status" className="flex flex-col gap-4">
                 <p className="sv-eyebrow">{t('interview.waitingEyebrow', { done: answered, total: TOPIC_QUESTIONS })}</p>
-                <h1 className="sv-display text-[32px] leading-tight max-sm:[@media(max-height:760px)]:text-[26px] lg:text-5xl">{t('interview.waitingTitle')}</h1>
+                <h1 className="sv-display text-[32px] leading-tight max-sm:short:text-[26px] lg:text-5xl lg:short:text-4xl">{t('interview.waitingTitle')}</h1>
                 <p className="text-[17px] leading-relaxed sv-muted">{t('interview.waitingLead')}</p>
                 <progress className="progress progress-accent h-1.5 w-full max-w-xs" aria-hidden />
               </div>
@@ -614,7 +614,7 @@ function InterviewScreen({
                     "Dine svar", og hvad spørgsmålet er: en opfølgning på ens
                     svar eller et ekstra. "Passer ikke?" står diskret ud for
                     det, så man kan sige fra, uden at det fylder som en knap. */}
-                <div className="mb-3 flex items-center justify-between gap-4 max-sm:[@media(max-height:760px)]:mb-2">
+                <div className="mb-3 flex items-center justify-between gap-4 max-sm:short:mb-2">
                   <p className="sv-eyebrow flex items-center gap-2.5 whitespace-nowrap">
                     <TopicBar answered={answered} current={step} filled={filled} />
                     <span className="sr-only">
@@ -648,10 +648,10 @@ function InterviewScreen({
                     </button>
                   )}
                 </div>
-                {/* På en lav telefon (under 760 px høj, fx iPhone SE og mini)
+                {/* På en lav telefon (højst 800 px høj, se short i index.css)
                     er spørgsmålet, ledetrådene og handlingerne i bunden mindre
                     og står tættere, så der er plads til det hele. */}
-                <h1 className="sv-display text-[32px] leading-tight max-sm:[@media(max-height:760px)]:text-[26px] lg:text-5xl">
+                <h1 className="sv-display text-[32px] leading-tight max-sm:short:text-[26px] lg:text-5xl lg:short:text-4xl">
                   {asking}
                 </h1>
               </>
@@ -664,12 +664,12 @@ function InterviewScreen({
             {!waitingNow && prompts.length > 0 && (
               <section
                 aria-labelledby="ledetraade"
-                className="mt-8 rounded-box border border-base-300 bg-base-200 px-5 py-5 max-sm:[@media(max-height:760px)]:mt-5 max-sm:[@media(max-height:760px)]:py-4 lg:mt-10 lg:px-7 lg:py-6"
+                className="mt-8 rounded-box border border-base-300 bg-base-200 px-5 py-5 max-sm:short:mt-5 max-sm:short:py-4 lg:mt-10 lg:px-7 lg:py-6 lg:short:mt-6 lg:short:py-4"
               >
-                <h2 id="ledetraade" className="sv-eyebrow mb-4 max-sm:[@media(max-height:760px)]:mb-3">
+                <h2 id="ledetraade" className="sv-eyebrow mb-4 max-sm:short:mb-3">
                   {t('interview.promptsTitle')}
                 </h2>
-                <ul className="flex list-disc flex-col gap-3 pl-5 text-[19px] leading-snug marker:text-primary max-sm:[@media(max-height:760px)]:gap-2 max-sm:[@media(max-height:760px)]:text-[17px]">
+                <ul className="flex list-disc flex-col gap-3 pl-5 text-[19px] leading-snug marker:text-primary max-sm:short:gap-2 max-sm:short:text-[17px]">
                   {prompts.map((prompt) => (
                     <li key={prompt}>{prompt}</li>
                   ))}
@@ -741,9 +741,9 @@ function InterviewScreen({
       {/* Handlingerne står fast nederst på en sandfarvet bund, så de kan nås,
           uanset hvor langt svaret er. */}
       {topic && (
-        <div className={`sticky bottom-0 mt-10 border-t border-base-300 bg-base-200 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-sm:[@media(max-height:760px)]:mt-6 max-sm:[@media(max-height:760px)]:pb-[max(0.75rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}>
+        <div className={`sticky bottom-0 mt-10 lg:short:mt-6 border-t border-base-300 bg-base-200 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-sm:short:mt-6 max-sm:short:pb-[max(0.75rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}>
           <div
-            className={`mx-auto flex flex-col items-center gap-3 px-4 pt-5 max-sm:[@media(max-height:760px)]:pt-3 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
+            className={`mx-auto flex flex-col items-center gap-3 px-4 pt-5 max-sm:short:pt-3 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
           >
             {(recorder.error || saveFailed) && (
               <div
@@ -803,12 +803,12 @@ function InterviewScreen({
                   onClick={() =>
                     topic && void recorder.start({ userId, bookId, topicKey: topic.key })
                   }
-                  className={`${SLOT} gap-3 max-sm:[@media(max-height:760px)]:gap-1.5`}
+                  className={`${SLOT} gap-3 max-sm:short:gap-1.5`}
                 >
-                  <span className="flex size-[88px] items-center justify-center rounded-full bg-accent text-accent-content shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] transition group-hover:brightness-95 group-active:scale-95 max-sm:[@media(max-height:760px)]:size-[68px] lg:size-24">
-                    <MicIcon className="size-9 max-sm:[@media(max-height:760px)]:size-7 lg:size-10" />
+                  <span className="flex size-[88px] items-center justify-center rounded-full bg-accent text-accent-content shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] transition group-hover:brightness-95 group-active:scale-95 max-sm:short:size-[68px] lg:size-24 lg:short:size-[88px]">
+                    <MicIcon className="size-9 max-sm:short:size-7 lg:size-10 lg:short:size-9" />
                   </span>
-                  <span className="text-[19px] font-medium max-sm:[@media(max-height:760px)]:text-[17px]">{t('interview.record')}</span>
+                  <span className="text-[19px] font-medium max-sm:short:text-[17px]">{t('interview.record')}</span>
                 </button>
                 <button
                   type="button"
@@ -951,18 +951,18 @@ function Finished({
   const navigate = useNavigate();
   const start = useStartFacts(id);
   return (
-    <section className="sv-step-in mx-auto mt-14 flex w-full max-w-2xl flex-col items-center pb-16 text-center lg:mt-20">
+    <section className="sv-step-in mx-auto mt-14 flex w-full max-w-2xl flex-col items-center pb-16 text-center lg:mt-20 lg:short:mt-6">
       <span className="flex size-20 items-center justify-center rounded-full bg-primary text-primary-content">
         <CheckIcon className="size-10" />
       </span>
-      <h1 className="sv-display mt-7 text-[32px] leading-tight lg:text-5xl">
+      <h1 className="sv-display mt-7 text-[32px] leading-tight lg:text-5xl lg:short:text-4xl">
         {t(enough ? 'interview.done' : 'interview.doneMore')}
       </h1>
       <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">
         {t('interview.doneLead', { topics, total })}
       </p>
       <p className="mt-1 text-[15px] sv-muted">{t('interview.doneStats', { topics, answers })}</p>
-      <div className="mt-10 flex w-full flex-col items-center gap-5 rounded-3xl border border-base-300 bg-base-200 p-6 sm:p-8">
+      <div className="mt-10 flex w-full flex-col items-center gap-5 rounded-3xl border border-base-300 bg-base-200 p-6 sm:p-8 lg:short:p-6">
         <div className="flex flex-col gap-1.5">
           <p className="text-[19px] font-bold">
             {t(enough ? 'interview.reviewTitle' : 'interview.moreTitle')}
@@ -1032,7 +1032,7 @@ const SLOT =
   'group flex flex-col items-center rounded-2xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content';
 // Sidepladserne er lavere end mikrofonen og står ud for dens midte, også når
 // mikrofonen er mindre på en lav telefon.
-const SIDE_SLOT = 'mt-5 gap-1.5 max-sm:[@media(max-height:760px)]:mt-2.5 lg:mt-6';
+const SIDE_SLOT = 'mt-5 gap-1.5 max-sm:short:mt-2.5 lg:mt-6';
 const SIDE_CIRCLE =
   'relative flex size-12 items-center justify-center rounded-full border border-base-300 bg-base-100 transition-colors group-hover:border-base-content/20 group-active:scale-95';
 
@@ -1193,10 +1193,11 @@ function ToldSheet({
   }, [answers.length]);
 
   // Står der tekst i feltet, gemmes den først. Ellers går man bare videre.
-  function saveAndNext() {
+  // Uden andNext ("Gem") lukkes arket bare, og man bliver på spørgsmålet.
+  function saveAnswer(andNext: boolean) {
     const go = (saved: boolean) => {
       ref.current?.close();
-      onNext(saved);
+      if (andNext) onNext(saved);
     };
     if (!text.trim()) return go(false);
     saveText.mutate(
@@ -1239,7 +1240,9 @@ function ToldSheet({
             <XIcon className="size-5" />
           </button>
         </div>
-        {answers.length > 0 && (
+        {/* Når man skriver, står kun spørgsmålet og feltet i arket. De
+            tidligere svar ses fra "Svar". */}
+        {!write && answers.length > 0 && (
           <div
             ref={list}
             className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 text-[17px] leading-relaxed lg:px-8"
@@ -1341,7 +1344,7 @@ function ToldSheet({
             </div>
             {/* Det, der ikke er fortalt om endnu. Et tryk gør spørgsmålet til
                 overskriften i interviewet og lukker arket. */}
-            {!write && unanswered.length > 0 && (
+            {unanswered.length > 0 && (
               <div className="flex flex-col gap-2 border-t border-base-300 pt-5">
                 <h3 className="sv-eyebrow">{t('interview.toldOpen')}</h3>
                 <ul className="flex flex-col gap-2">
@@ -1369,9 +1372,9 @@ function ToldSheet({
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              saveAndNext();
+              saveAnswer(true);
             }}
-            className="flex flex-col gap-2 border-t border-base-300 bg-base-200 px-6 py-4 lg:px-8"
+            className="flex flex-col gap-2 px-6 py-4 lg:px-8"
           >
             {/* Det spørgsmål, feltet svarer på, med samme mærke som i tråden, så
                 det læses som trådens næste trin. Ledetrådene står småt under
@@ -1420,14 +1423,26 @@ function ToldSheet({
                 className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] read-only:opacity-60 max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
               />
             </label>
-            <button
-              type="submit"
-              disabled={(!text.trim() && answers.length === 0) || saveText.isPending}
-              className="btn btn-primary mt-1 rounded-full px-8 text-base font-medium sm:self-end"
-            >
-              {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
-              {t('interview.save')}
-            </button>
+            {/* "Gem" gemmer og lukker, så man bliver på spørgsmålet. "Gem svar
+                og fortsæt" går videre som efter et lydsvar. */}
+            <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => saveAnswer(false)}
+                disabled={!text.trim() || saveText.isPending}
+                className="btn rounded-full border-0 bg-base-200 px-8 text-base font-medium hover:bg-base-300"
+              >
+                {t('interview.saveOnly')}
+              </button>
+              <button
+                type="submit"
+                disabled={(!text.trim() && answers.length === 0) || saveText.isPending}
+                className="btn btn-primary rounded-full px-8 text-base font-medium"
+              >
+                {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
+                {t('interview.save')}
+              </button>
+            </div>
           </form>
         )}
       </motion.div>

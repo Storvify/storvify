@@ -35,7 +35,7 @@ export function AuthShell({
         intro ? 'min-h-dvh' : 'min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]'
       }
     >
-      <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 xl:px-20">
+      <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 lg:short:py-4 xl:px-20">
         <header className="flex items-center justify-between gap-4">
           <a href={landing} aria-label={t('auth.toLanding')}>
             <Logo className="block h-7 sm:h-9 2xl:h-11" />
@@ -51,14 +51,14 @@ export function AuthShell({
         <div
           className={
             intro
-              ? 'flex flex-1 flex-col justify-center gap-8 py-8 sm:py-10 lg:mx-auto lg:grid lg:w-full lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-center lg:gap-16'
+              ? 'flex flex-1 flex-col justify-center gap-8 py-8 sm:py-10 lg:mx-auto lg:grid lg:w-full lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-center lg:gap-16 lg:short:py-0'
               : 'flex flex-1 flex-col items-center justify-center py-8 sm:py-10'
           }
         >
           {intro && <div className="mx-auto w-full max-w-md lg:max-w-none">{intro}</div>}
           <div className="flex w-full flex-col items-center">
             <section
-              className={`w-full max-w-md sm:rounded-box sm:border sm:border-base-300 sm:bg-base-200 sm:p-8 ${
+              className={`w-full max-w-md sm:rounded-box sm:border sm:border-base-300 sm:bg-base-200 sm:p-8 lg:short:p-6 ${
                 intro ? '' : 'lg:max-w-sm lg:border-0 lg:bg-transparent lg:p-0 2xl:max-w-md'
               }`}
             >
@@ -66,7 +66,7 @@ export function AuthShell({
             </section>
             {footer && (
               <p
-                className={`mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:text-base 2xl:text-lg ${
+                className={`mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:short:mt-4 lg:text-base 2xl:text-lg ${
                   intro ? '' : 'lg:max-w-sm 2xl:max-w-md'
                 }`}
               >

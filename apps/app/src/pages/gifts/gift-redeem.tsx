@@ -1,6 +1,6 @@
 import { ApiError, useGiftPreview, usePublicGift, useRedeemGift } from '@storvify/api-client';
 import { GiftCodeSchema, onPageHost } from '@storvify/shared';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ENV } from 'varlock/env';
 import { GiftCard } from '../../components/gifts/gift-card';
@@ -9,7 +9,7 @@ import { FormError } from '../../components/ui/form-error';
 import { SplashScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
-import { setPendingGift } from '../../lib/pending-gift';
+import { getPendingGift, setPendingGift } from '../../lib/pending-gift';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 import { Logo } from '../../components/ui/logo';
@@ -214,11 +214,23 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
   const navigate = useNavigate();
   const preview = useGiftPreview(code);
   const redeem = useRedeemGift(code);
+  // Kommer man tilbage fra login eller opret konto, har man allerede valgt
+  // gaven, så den indløses med det samme, og man går direkte til bogen. Kun
+  // når den ikke blev mailet til en anden adresse; så vises siden.
+  const [cameBack] = useState(() => getPendingGift() === code);
+  const autoRedeem = cameBack && preview.data?.redeemed === 'no' && !preview.data.sentToOtherEmail;
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoRedeem || started.current) return;
+    started.current = true;
+    redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') });
+  }, [autoRedeem, redeem, navigate]);
   // Siden er set, så RequireProfile skal ikke sende brugeren hertil igen.
   useEffect(() => setPendingGift(null), []);
 
   if (preview.isPending) return <Page signedIn>{null}</Page>;
   if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn />;
+  if (autoRedeem && !redeem.isError) return <SplashScreen />;
   const gift = preview.data;
   const expiredLead = t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) });
   if (gift.redeemed === 'byOther') return <Notice title={t('giftRedeem.taken')} signedIn />;
@@ -238,6 +250,16 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
   // Logger kun ud her i browseren. Siden viser så gaven uden login og husker
   // koden, så man kommer tilbage hertil efter login på den rigtige konto.
   const switchAccount = () => void supabase.auth.signOut({ scope: 'local' });
+  // Gaven blev mailet til en anden adresse: logger ud og går direkte til login
+  // (eller opret konto, hvis adressen ikke har en) med mailen udfyldt, så man
+  // ikke først lander på gaven igen. Bagefter sendes man tilbage hertil.
+  const switchToRecipient = async () => {
+    setPendingGift(code);
+    await supabase.auth.signOut({ scope: 'local' });
+    navigate(gift.sentToHasAccount ? '/login' : '/signup', {
+      state: { email: gift.sentTo ?? '', from: `/gift/${code}` },
+    });
+  };
   const spinner = redeem.isPending && <span className="loading loading-spinner loading-sm" />;
 
   return (
@@ -253,12 +275,12 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
               // det er ikke spærret, for modtageren kan have flere mails.
               <>
                 <div role="status" className="alert alert-warning alert-soft flex flex-col items-start gap-1 text-15">
-                  <span className="font-bold">{t('giftRedeem.otherEmailTitle')}</span>
+                  <span className="font-bold break-all">{t('giftRedeem.otherEmailTitle', { email: gift.sentTo ?? '' })}</span>
                   <span>{t('giftRedeem.otherEmailLead', { email: email ?? '' })}</span>
                 </div>
                 <button
                   type="button"
-                  onClick={switchAccount}
+                  onClick={() => void switchToRecipient()}
                   className="btn btn-primary h-14 rounded-full text-17 font-bold"
                 >
                   {t('giftRedeem.switchAccount')}
@@ -267,7 +289,7 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
                   type="button"
                   aria-busy={redeem.isPending}
                   onClick={onRedeem}
-                  className="btn btn-ghost h-auto min-h-14 rounded-full text-17 font-bold break-all whitespace-normal"
+                  className="btn h-auto min-h-14 rounded-full border-0 bg-base-200 text-17 font-bold break-all whitespace-normal hover:bg-base-300"
                 >
                   {spinner}
                   {t('giftRedeem.redeemAnyway', { email: email ?? '' })}

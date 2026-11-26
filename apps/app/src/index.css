@@ -131,6 +131,12 @@
 /* dark: gælder begge mørke temaer (de ender på "-dark"). */
 @custom-variant dark (&:where([data-theme$='-dark'], [data-theme$='-dark'] *));
 
+/* short: gælder på lave skærme. Breakpoints (md, lg) går kun efter bredden, så
+   en bred, lav laptop får ellers de største størrelser. Bruges sammen med
+   bredden, fx lg:short:text-4xl. Kun luft, overskrifter, ikoner og billeder
+   gøres mindre, aldrig brødteksten. */
+@custom-variant short (@media (max-height: 800px));
+
 /* Al tekst ganges med --sv-text-scale, som DisplaySync sætter ud fra
    tekststørrelsen i indstillinger. Kun teksten vokser, ikke luft og bredder,
    så layoutet holder på en smal telefon. Brug derfor text-15 osv., aldrig

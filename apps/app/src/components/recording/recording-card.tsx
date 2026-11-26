@@ -73,7 +73,7 @@ export function RecordingCard({
   // optagelsen skal bølgen have plads, så den venter til lg.
   return (
     <div
-      className={`flex w-full flex-col items-center gap-6 rounded-3xl bg-primary px-6 py-7 text-primary-content max-sm:[@media(max-height:700px)]:gap-4 max-sm:[@media(max-height:700px)]:py-5 lg:min-h-40 lg:flex-row lg:justify-between lg:gap-10 lg:px-10 ${paused ? 'md:flex-row md:justify-between md:gap-8 md:px-8' : ''}`}
+      className={`sv-book flex w-full flex-col items-center gap-6 rounded-3xl bg-primary px-6 py-7 text-primary-content max-sm:[@media(max-height:700px)]:gap-4 max-sm:[@media(max-height:700px)]:py-5 lg:min-h-40 lg:short:min-h-32 lg:flex-row lg:justify-between lg:gap-10 lg:px-10 ${paused ? 'md:flex-row md:justify-between md:gap-8 md:px-8' : ''}`}
     >
       <div
         className={`flex flex-col items-center gap-1.5 lg:w-40 lg:items-start ${paused ? 'md:items-start' : ''}`}

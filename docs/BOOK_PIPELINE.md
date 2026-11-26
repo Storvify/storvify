@@ -266,6 +266,13 @@ I koden og databasen hedder de sekundære spørgsmål stadig reserver
   de 42 hovedspørgsmål tre sekundære spørgsmål og resten to. Migration
   `0059_reserve_questions_third` giver de 32 andre det tredje (to koblede
   Notion-spørgsmål og 30 nye med `source = 'reserve-v2'`).
+- Migration `0066_reserve_questions_v3` (26. nov. 2026) afløser 28, der lå
+  for tæt på det primære: dubletter, omformuleringer og tre ens spørgsmål
+  under samme hovedspørgsmål. De fra Notion kobles fra, de andre arkiveres,
+  og 28 nye med `source = 'reserve-v3'` får engelsk og ledetråde med det
+  samme. Et sekundært spørgsmål spørger til noget konkret (en ting, en
+  person, et sted, en slags begivenhed), som det primære ikke gør, så det
+  kan være lettere at svare på.
 - Hvert sekundært spørgsmål har sine egne ledetråde til "Hvis du går i stå"
   (`questions.prompts`, højst tre, uden variabler). De rettes i admin i samme
   panel, én pr. linje, og oversættes sammen med spørgsmålet i samme DeepL-kald
@@ -377,6 +384,16 @@ træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
   besvarede bliver stående, fordi svaret peger på dem
   (`interview_messages.follow_up_id`). Kommer intet igennem Jev, bliver de
   åbne stående.
+- Emnets hovedspørgsmål stilles i rækkefølge, og de opfølgende vises først,
+  når alle tre har et svar (eget eller til et sekundært spørgsmål).
+  `getStory` sender ingen `followUps` for emnet før da, så de hverken står
+  imellem hovedspørgsmålene i interviewet eller ved siden af dem i "Dine
+  svar" (26. nov. 2026). Derefter vises de kun, så længe emnet har fortalt
+  mindre end `topicEnoughMinutes` (bogens minutter delt på emnerne, samme
+  mål som ringen i "Dine svar"); er der nok, er der ingen opfølgende til
+  emnet. Workeren laver dem stadig efter hvert svar; de åbne afløses bare af
+  nye. Et emne uden hovedspørgsmål viser dem altid, for dér er de emnets
+  næste trin.
 - Alle Haikus spørgsmål gemmes med Jevs tre tal (`told`, `assumes`, `hard`;
   M9, #102). Dem, Jev sorterer fra, får status `filtered` og vises aldrig,
   men admin kan se hvad og hvorfor, og de står blandt de stillede, så Haiku
