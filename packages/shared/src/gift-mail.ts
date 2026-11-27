@@ -17,7 +17,6 @@ import {
   mailFooter,
   mailHeader,
   MINT,
-  MUTED,
   PLUM,
   ROSA,
 } from './mail-layout';
@@ -36,11 +35,11 @@ const CARD_CORAL = '#FF8A80';
 const CARD_FRONT = `linear-gradient(160deg, ${CARD_PLUM} 0%, ${CARD_PLUM} 40%, #A01C47 85%, #C4234F 110%)`;
 
 /**
- * Testguiden som PDF, eksporteret fra dokumentet "Brugertest af Storvify:
- * vejledning og opgaver". Api'en serverer den som logoerne og med samme cache,
- * så rettes guiden, SKAL tallet i filnavnet tælle op.
+ * Testguiden som PDF, bygget fra apps/api/assets/brugertest.html. Api'en
+ * serverer den som logoerne og med samme cache, så rettes guiden, SKAL tallet
+ * i filnavnet tælle op.
  */
-export const TEST_GUIDE_PDF = 'brugertest-2.pdf';
+export const TEST_GUIDE_PDF = 'brugertest-3.pdf';
 
 // Google-formularen, hvor testbrugeren uploader optagelsen og svarer på seks spørgsmål.
 const TEST_UPLOAD_URL = 'https://forms.gle/px2pNCVyTy5QTtUQ8';
@@ -180,9 +179,10 @@ export function giftMail(gift: GiftForMail): GiftMail {
 }
 
 /**
- * Mailen til en testbruger (gavekort udstedt med grunden "Test"). Den er
- * testens vejledning: opgaverne, koden og hvor optagelsen uploades, med
- * hele guiden som PDF (vedhæftet af workeren og som link). Knappen går til
+ * Mailen til en testbruger (gavekort udstedt med grunden "Test"). Den har
+ * opgaverne, koden og linket til upload. Alt om optagelsen og om, hvordan
+ * testen foregår, står kun i guiden (PDF, vedhæftet af workeren og som link),
+ * så de to ikke siger det samme. Knappen går til
  * gavekortet som i den rigtige gavemail, så testen starter, som en
  * gavemodtagers rejse gør. Intet gavekort og ingen hilsen. Svar på mailen
  * lander i Henvendelser i admin.
@@ -236,8 +236,8 @@ function testMail(gift: GiftForMail): GiftMail {
     ${p(`${t('test.gift')} <strong style="font-family:monospace;letter-spacing:.06em;white-space:nowrap">${escape(formatGiftCode(gift.code))}</strong>. ${t('test.giftValid')}`)}
     <h2 style="margin:28px 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.doneTitle')}</h2>
     ${p(`${t('test.done')} ${link(TEST_UPLOAD_URL, 'test.upload')}`, 0)}
-    <p style="margin:24px 0 28px;font:13px/1.55 ${FONT};color:${MUTED}">${t('test.privacy')}</p>
   </td></tr>
+  <tr><td style="height:28px;line-height:0;font-size:0">&nbsp;</td></tr>
   ${mailFooter(gift.locale, t('test.footer'))}`,
   });
 
