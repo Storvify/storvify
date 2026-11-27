@@ -1,10 +1,12 @@
 import {
   BookTemplateIdSchema,
   StoryMethodSchema,
+  bookPages,
   storyMethod,
+  talkMinutes,
   type BookTemplateId,
 } from '@storvify/shared';
-import { Fragment, type ComponentType, type SVGProps } from 'react';
+import { Fragment, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { BookOpenIcon, CheckIcon, HeartIcon, MicIcon, UsersIcon } from '../icons';
 
@@ -32,12 +34,13 @@ export function BookTypePicker({
   const { t } = useI18n();
 
   return (
-    <div className="mt-6 grid gap-8 lg:mt-9 lg:short:mt-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
       <fieldset className="flex min-w-0 flex-col gap-2.5 lg:gap-3 lg:short:gap-2">
         <legend className="sr-only">{t('flow.type.title')}</legend>
         {StoryMethodSchema.options.map((method, index) => (
           <Fragment key={method}>
-            <h2 className={`sv-eyebrow px-1 ${index > 0 ? 'mt-4 lg:short:mt-2' : ''}`}>
+            {/* På mobil står de fire bogtyper i én række uden overskrifter. */}
+            <h2 className={`sv-eyebrow px-1 max-lg:hidden ${index > 0 ? 'mt-4 lg:short:mt-2' : ''}`}>
               {t(`flow.type.method.${method}`)}
             </h2>
             {BookTemplateIdSchema.options
@@ -67,8 +70,28 @@ export function BookTypePicker({
             </li>
           ))}
         </ul>
+        {/* Hvor stor bogen bliver, og hvor længe man cirka skal fortælle,
+            før den kan samles (talkMinutes, samme regel som "Gør klar til bogen"). */}
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Fact icon={<BookOpenIcon className="size-4" />}>
+            {t('bookType.pages', { pages: bookPages(value) })}
+          </Fact>
+          <Fact icon={<MicIcon className="size-4" />}>
+            {t('bookType.minutes', { minutes: talkMinutes(value) })}
+          </Fact>
+        </div>
       </aside>
     </div>
+  );
+}
+
+// Et lille mærke nederst i boksen med et tal om bogen.
+function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 rounded-selector bg-primary-content/15 px-2.5 py-1.5 text-sm font-medium">
+      {icon}
+      {children}
+    </span>
   );
 }
 
@@ -117,10 +140,13 @@ function TypeOption({
             {t(`bookType.${id}.text`)}
           </span>
         </span>
+        {/* Samme flueben som emnerne (topic-list.tsx). */}
         <span
           aria-hidden
-          className={`size-6 shrink-0 rounded-full transition-[border-width] ${checked ? 'border-[7px] border-primary' : 'border-[1.5px] border-base-content/60'}`}
-        />
+          className={`flex size-[26px] shrink-0 items-center justify-center rounded-full ${checked ? 'bg-primary text-primary-content' : 'border-[1.5px] border-base-content/60'}`}
+        >
+          {checked && <CheckIcon className="size-4" strokeWidth={2.4} />}
+        </span>
       </label>
 
       {/* Mobil: punkterne folder sig ud under valget. Desktop har dem i boksen. */}

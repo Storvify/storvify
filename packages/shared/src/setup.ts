@@ -26,9 +26,24 @@ export type TopicMode = z.infer<typeof TopicModeSchema>;
 /** Emnernes nøgler. Hvilke der findes, og hvor mange der må vælges, afgør skabelonen. */
 export const TopicKeysSchema = z.array(z.string().min(1).max(40)).min(1).max(30);
 
+/**
+ * Emnet for en periode, brugeren selv finder på, i en bogtype, hvor man
+ * vælger én periode (Ét kapitel af livet fra version 3). Navnet står i
+ * `ownTitle` i emnetrinnets svar.
+ */
+export const OWN_PERIOD = 'own';
+
+/** Navnet på en periode, brugeren selv finder på. */
+export const OwnTitleSchema = z.string().trim().min(1).max(60);
+
 export const SetupAnswersSchema = {
   type: z.object({ templateId: BookTemplateIdSchema }),
-  topics: z.object({ mode: TopicModeSchema, topics: TopicKeysSchema }),
+  topics: z.object({
+    mode: TopicModeSchema,
+    topics: TopicKeysSchema,
+    // Kun når perioden er brugerens egen (OWN_PERIOD).
+    ownTitle: OwnTitleSchema.optional(),
+  }),
 } satisfies Record<SetupStep, z.ZodType>;
 
 export type SetupAnswers = { [S in SetupStep]: z.infer<(typeof SetupAnswersSchema)[S]> };

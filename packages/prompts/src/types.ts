@@ -62,12 +62,31 @@ export interface TopicChoice {
   max: number;
 }
 
+/**
+ * Bogen handler om én periode af livet. `periods` er de perioder, man kan
+ * vælge imellem, og `own` er emnet for en periode, brugeren selv finder på og
+ * giver et navn (OWN_PERIOD). Efter perioden kommer de faste kapitler
+ * (`fixed`), som handler om den. Alle nøgler står i skabelonens `chapters`.
+ * `titles` giver de faste kapitler en titel, der passer til den valgte periode
+ * (fx "Hverdagen som barn"), pr. periode og kapitel. En periode eller et
+ * kapitel uden titel her, og brugerens egen periode, beholder kapitlets egen.
+ */
+export interface PeriodChoice {
+  periods: string[];
+  own: string;
+  fixed: string[];
+  titles?: Record<string, Record<string, Record<Locale, string>>>;
+}
+
 export interface BookTemplate {
   id: BookTemplateId;
   version: number;
   name: Record<Locale, string>;
   // Med `choice` er `chapters` kataloget, bogens emner vælges fra, og bogen
-  // har sine egne emner (bookTopics). Uden er de bogens faste emner.
+  // har sine egne emner (bookTopics). Med `period` vælges én periode, og
+  // bogens emner er den og de faste kapitler. Uden begge er `chapters`
+  // bogens faste emner.
   chapters: TemplateTopic[];
   choice?: TopicChoice;
+  period?: PeriodChoice;
 }

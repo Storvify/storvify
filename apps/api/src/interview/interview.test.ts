@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import { BadRequestException } from '@nestjs/common';
 import {
+  aiUsage,
   followUpReports,
   followUpThresholds,
   interviewMessages,
@@ -15,7 +16,7 @@ import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { AdminFollowUpsService } from './admin-follow-ups.service';
@@ -25,13 +26,18 @@ import { InterviewService } from './interview.service';
 // books.test.ts. Køen er en attrap: transskriberingen kører i workeren.
 
 vi.mock('varlock/env', () => ({
-  ENV: { SUPABASE_URL: 'http://localhost:54321', SUPABASE_SECRET_KEY: 'test' },
+  ENV: {
+    SUPABASE_URL: 'http://localhost:54321',
+    SUPABASE_SECRET_KEY: 'test',
+    ELEVENLABS_API_KEY: 'test',
+  },
 }));
 
 // Lyden lægges i Storage, før svaret gemmes. Her er Storage en attrap.
+const upload = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({}) }) },
+    storage: { from: () => ({ upload, remove: async () => ({}) }) },
   }),
 }));
 
@@ -123,6 +129,40 @@ it('svar gemmes og vises, selv om køen ikke svarer', async () => {
   expect(topic.answers.map((answer) => [answer.kind, answer.text, answer.failed])).toEqual([
     ['text', 'Vi boede i Ribe.', false],
     ['voice', null, false],
+  ]);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+// Diktering må kun give teksten tilbage: lyden gemmes ikke, og der bliver
+// ikke noget svar, før brugeren selv gemmer teksten.
+it('diktering giver teksten tilbage uden at gemme lyd eller svar', async () => {
+  const scribe = vi.fn(async () => Response.json({ text: ' Vi boede i Ribe. ' }));
+  vi.stubGlobal('fetch', scribe);
+  upload.mockClear();
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    {} as Queue,
+    {} as Queue,
+  );
+
+  const result = await service.dictate(
+    OWNER_ID,
+    bookId,
+    { durationMs: 5_000 },
+    'audio/webm',
+    Buffer.from('lyd'),
+  );
+
+  expect(result).toEqual({ text: 'Vi boede i Ribe.' });
+  expect(scribe).toHaveBeenCalledOnce();
+  expect(upload).not.toHaveBeenCalled();
+  expect(await db.select().from(interviewMessages)).toEqual([]);
+  expect((await db.select({ step: aiUsage.step }).from(aiUsage)).map((r) => r.step)).toEqual([
+    'dictation',
   ]);
 });
 

@@ -6,6 +6,7 @@ import { TopicList } from '../../components/book/topic-list';
 import { inBookOrder } from '../../components/book/topic-order';
 import { BookSummary, BookSummaryBar } from '../../components/book/topic-overview';
 import { FormError } from '../../components/ui/form-error';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 
 // "Ret emner" fra storyflowet, i samme opbygning som opsætningens "Jeg vælger
@@ -22,7 +23,7 @@ export function Topics() {
   const enough = useBookStory(id, locale).data?.enough ?? false;
   const [selected, setSelected] = useState<string[] | null>(null);
 
-  if (catalog.isPending) return null;
+  if (catalog.isPending) return <LoadingScreen />;
   if (catalog.error || !catalog.data.editable) return <Navigate to={`/books/${id}`} replace />;
   const { topics, min, max } = catalog.data;
   const chosen =

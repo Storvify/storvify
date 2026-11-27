@@ -12,6 +12,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import {
+  CameraIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -167,7 +168,23 @@ function AvatarRow({ user }: { user: User }) {
 
   return (
     <div className="flex items-center gap-3 border-t border-base-300 py-[18px] md:gap-6 md:py-5">
-      <Avatar name={name} url={url} className="size-12 text-17" />
+      {/* Et tryk på billedet vælger et nyt, ligesom Skift. Kameraet står altid
+          fremme på mobil og kommer frem ved hover og fokus fra md. */}
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={update.isPending}
+        aria-label={t(url ? 'settings.avatarChange' : 'settings.avatarAdd')}
+        className="group relative shrink-0 rounded-full"
+      >
+        <Avatar name={name} url={url} className="size-16 text-xl" />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center rounded-full bg-neutral/45 text-neutral-content transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100"
+        >
+          <CameraIcon className="size-6" />
+        </span>
+      </button>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-17 font-bold leading-snug">{t('settings.avatar')}</span>
         <span className="sv-muted text-15 leading-snug">{hint}</span>

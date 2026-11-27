@@ -46,6 +46,7 @@ import { BookProgress, BookStats } from '../../components/book/book-progress';
 import { HelpSheet } from '../../components/book/help-sheet';
 import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../components/book/tell-more';
 import { TopicBar, TopicRing } from '../../components/book/topic-progress';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { loadDraft } from '../../lib/answer-draft';
 import { answerSource, answerSourceParts, answerWhen } from '../../lib/answer-source';
@@ -75,7 +76,7 @@ export function Answers() {
   const [guide, setGuide] = useState<boolean | null>(null);
   const guideOpen = guide ?? (answers.data?.editable === true && !answersGuideSeen());
 
-  if (isPending || answers.isPending || story.isPending) return null;
+  if (isPending || answers.isPending || story.isPending) return <LoadingScreen />;
   if (error || answers.error || story.error) return <Navigate to="/" replace />;
   // Fortæl frit har ingen emner; minderne har deres egen side.
   if (book.flow.includes('memories')) return <Navigate to={`/books/${id}/memories`} replace />;
@@ -598,7 +599,7 @@ export function AnswerTopic() {
   const answers = useBookAnswers(id, locale);
   const story = useBookStory(id, locale);
 
-  if (isPending || answers.isPending || story.isPending) return null;
+  if (isPending || answers.isPending || story.isPending) return <LoadingScreen />;
   if (error || answers.error || story.error) return <Navigate to="/" replace />;
   const topic = answers.data.topics.find((item) => item.key === key);
   if (!topic || topic.answers.length === 0) return <Navigate to={`/books/${id}/answers`} replace />;

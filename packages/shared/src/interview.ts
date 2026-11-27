@@ -64,6 +64,16 @@ export const SaveAudioAnswerSchema = z.object({
 });
 export type SaveAudioAnswer = z.infer<typeof SaveAudioAnswerSchema>;
 
+/**
+ * Diktering i skriv-svaret: lyden sendes som body, længden står i query'en.
+ * Api'en svarer med teksten og gemmer ikke lyden.
+ */
+export const DictationSchema = SaveAudioAnswerSchema.pick({ durationMs: true });
+export type Dictation = z.infer<typeof DictationSchema>;
+
+export const DictationResultSchema = z.object({ text: z.string() });
+export type DictationResult = z.infer<typeof DictationResultSchema>;
+
 export const InterviewAnswerSchema = z.object({
   id: z.uuid(),
   topicKey: z.string().nullable(),

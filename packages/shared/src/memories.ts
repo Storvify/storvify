@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storyMethod } from './flow';
 import { bookPages, MAX_EXTRA_PAGES } from './pricing';
 
 /**
@@ -111,6 +112,18 @@ export function enoughForBook(
     topics.every((topic) => topic.told) &&
     bookFill(templateId, topics.map((topic) => topic.minutes), extraPages) >= BOOK_ENOUGH_SHARE
   );
+}
+
+/**
+ * Omtrent så mange minutter skal man fortælle til bogen, som det vises ved
+ * valget af bogtype: det, der skal til, før den kan samles (minimum i Fortæl
+ * frit og BOOK_ENOUGH_SHARE af en fuld bog i en guidet bog, enoughForBook),
+ * rundet op til nærmeste 10, så tallet aldrig lover for lidt.
+ */
+export function talkMinutes(templateId: string): number {
+  const full = bookMinutes(templateId);
+  const minutes = storyMethod(templateId) === 'free' ? full : full * BOOK_ENOUGH_SHARE;
+  return Math.ceil(minutes / 10) * 10;
 }
 
 export const MemorySchema = z.object({

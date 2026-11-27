@@ -30,10 +30,11 @@ import {
 } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose, useMedia } from '../../components/ui/drag-to-close';
 import { DeleteAnswerDialog } from '../../components/book/answer-actions';
+import { DictateButton, type DictateState } from '../../components/book/dictate-button';
 import {
   Link,
   Navigate,
@@ -63,6 +64,7 @@ import { interviewGuideSeen, InterviewGuide } from '../../components/book/interv
 import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
 import { TopicBar, TopicMark, TopicRing } from '../../components/book/topic-progress';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { answerSource } from '../../lib/answer-source';
@@ -75,6 +77,7 @@ import {
   type TextDraftKey,
 } from '../../lib/text-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
+import { useVisualViewport } from '../../lib/use-visual-viewport';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
 // Start/StoryFlow, I2-I5). Ét emne ad gangen: emnets hovedspørgsmål stort,
@@ -104,7 +107,7 @@ export function Interview() {
   // Svarene hentes her, så rækkefølgen i runde 2 kendes fra første visning.
   const answers = useBookAnswers(id, locale);
 
-  if (isPending || story.isPending || answers.isPending) return null;
+  if (isPending || story.isPending || answers.isPending) return <LoadingScreen />;
   if (error || story.error || answers.error) return <Navigate to="/" replace />;
   // Fortæl frit har ingen emner; den bog hører til sine minder. En færdig bog
   // viser ikke sin konstruktion igen.
@@ -250,6 +253,8 @@ function InterviewScreen({
   // "Skriv" skifter bunden fra mikrofonen til et tekstfelt på samme plads.
   // ?write=1 (fra "Skriv" ved et nyt spørgsmål i "Dine svar") åbner med feltet.
   const [writing, setWriting] = useState(params.get('write') === '1');
+  // På mobil står skrivefeltet i et lag over tastaturet (WriteLayer), ellers i bunden.
+  const mobile = useMedia('(max-width: 639px)');
   const reached = more && enough && !enoughAtStart;
   const topic = reached && recording === 'idle' && !showTold && !writing ? undefined : topics[index];
   const topicKey = topic?.key;
@@ -270,9 +275,15 @@ function InterviewScreen({
     (question) =>
       !justAnswered.includes(question.id) && !told.some((answer) => answer.followUp?.id === question.id),
   );
+  // Om brugerens egen periode kommer der først spørgsmål, når der er fortalt
+  // nok (followUpMinutes). Indtil da står emnets eget spørgsmål, og der
+  // ventes ikke.
+  const toldMinutes = topicMinutes(told);
+  const minimum = topic?.followUpMinutes ?? null;
+  const belowMinimum = minimum !== null && toldMinutes < minimum;
   // Mens der ventes på næste spørgsmål, står der ikke et gammelt som overskrift.
   const waitingNow =
-    waiting && !timedOut && nextMain === -1 && followUps.length === 0 && chosen === null;
+    waiting && !timedOut && !belowMinimum && nextMain === -1 && followUps.length === 0 && chosen === null;
   // ?question=<id> eller ?main=<nummer> (fra et nyt spørgsmål i "Dine svar")
   // vælger netop det spørgsmål. Er et opfølgende besvaret, står det ikke
   // længere i listen, og så gælder det næste i rækken igen.
@@ -534,6 +545,28 @@ function InterviewScreen({
 
   const done = topics.filter((item) => item.status === 'done').length;
 
+  const writeCard =
+    topic && recording === 'idle' && writing ? (
+      <WriteCard
+        // Ét felt og én kladde pr. spørgsmål, så teksten ikke følger
+        // med til det næste (#114).
+        key={`${topic.key}/${(current ?? mainAsk(0, '')).id}`}
+        id={id}
+        draftKey={{ userId, bookId, topicKey: topic.key, question: (current ?? mainAsk(0, '')).id }}
+        current={current ?? mainAsk(0, mains[0]?.text ?? '')}
+        canContinue={told.length > 0}
+        onSpeak={() => setWriting(false)}
+        // Et skrevet svar følger samme regel som et lydsvar: man bliver på
+        // emnet, til de tre spørgsmål er besvaret. Uden ny tekst går man
+        // kun videre, når emnet allerede er færdigt.
+        onDone={(saved) => {
+          setWriting(false);
+          if (saved) afterSave(current);
+          else if (answered >= TOPIC_QUESTIONS) next();
+        }}
+      />
+    ) : null;
+
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Headeren står fast øverst, så "Gem og luk" altid kan nås. */}
@@ -663,9 +696,17 @@ function InterviewScreen({
                 {/* På en lav telefon (højst 800 px høj, se short i index.css)
                     er spørgsmålet, ledetrådene og handlingerne i bunden mindre
                     og står tættere, så der er plads til det hele. */}
-                <h1 className="sv-display text-[32px] leading-tight max-sm:short:text-[26px] lg:text-5xl lg:short:text-4xl">
+                <h1
+                  id="interview-question"
+                  className="sv-display text-[26px] leading-tight max-sm:short:text-[22px] sm:text-[32px] lg:text-5xl lg:short:text-4xl"
+                >
                   {asking}
                 </h1>
+                {belowMinimum && (
+                  <p className="mt-4 text-[17px] leading-relaxed sv-muted">
+                    {t('interview.ownMinimum', { minimum, minutes: Math.floor(toldMinutes) })}
+                  </p>
+                )}
               </>
             )}
 
@@ -681,7 +722,7 @@ function InterviewScreen({
                 <h2 id="ledetraade" className="sv-eyebrow mb-4 max-sm:short:mb-3">
                   {t('interview.promptsTitle')}
                 </h2>
-                <ul className="flex list-disc flex-col gap-3 pl-5 text-[19px] leading-snug marker:text-primary max-sm:short:gap-2 max-sm:short:text-[17px]">
+                <ul className="flex list-disc flex-col gap-2 pl-5 text-[17px] leading-snug marker:text-primary max-sm:short:gap-1.5 max-sm:short:text-[15px] sm:gap-3 sm:text-[19px]">
                   {prompts.map((prompt) => (
                     <li key={prompt}>{prompt}</li>
                   ))}
@@ -836,29 +877,7 @@ function InterviewScreen({
               </div>
             )}
 
-            {recording === 'idle' && writing && (
-              <WriteCard
-                // Ét felt og én kladde pr. spørgsmål, så teksten ikke følger
-                // med til det næste (#114).
-                key={`${topic.key}/${(current ?? mainAsk(0, '')).id}`}
-                id={id}
-                draftKey={{ userId, bookId, topicKey: topic.key, question: (current ?? mainAsk(0, '')).id }}
-                current={current ?? mainAsk(0, mains[0]?.text ?? '')}
-                question={asking ?? ''}
-                prompts={prompts}
-                canContinue={told.length > 0}
-                onSpeak={() => setWriting(false)}
-                // Et skrevet svar følger samme regel som et lydsvar: man bliver på
-                // emnet, til de tre spørgsmål er besvaret. Uden ny tekst går man
-                // kun videre, når emnet allerede er færdigt.
-                onDone={(saved, andNext) => {
-                  setWriting(false);
-                  if (!andNext) return;
-                  if (saved) afterSave(current);
-                  else if (answered >= TOPIC_QUESTIONS) next();
-                }}
-              />
-            )}
+            {!mobile && writeCard}
 
             {/* En kladde fra et tidligere besøg står som en optagelse på pause. */}
             {recording === 'recorded' && restored && !saving && (
@@ -905,6 +924,11 @@ function InterviewScreen({
 
           </div>
         </div>
+      )}
+      {mobile && writeCard && (
+        <WriteLayer question={asking ?? ''} prompts={prompts}>
+          {writeCard}
+        </WriteLayer>
       )}
       {pickingTopic && (
         <TopicSheet
@@ -1354,43 +1378,107 @@ function ToldSheet({
   );
 }
 
+// Skrivetilstanden på mobil: et lag, der dækker præcis det, man kan se
+// (useVisualViewport). Når tastaturet kommer op, bliver laget lavere, så
+// skrivefeltet står lige over tastaturet, og spørgsmålet bliver stående øverst.
+// Uden laget skubber browseren hele siden op for at vise feltet, og så
+// forsvinder spørgsmålet. Spørgsmålet og ledetrådene ruller, hvis der ikke er
+// plads til dem. For skærmlæsere er spørgsmålet stadig sidens overskrift.
+function WriteLayer({ question, prompts, children }: { question: string; prompts: string[]; children: ReactNode }) {
+  const view = useVisualViewport();
+  // Er tastaturet oppe, står boksen lige over det, og der skal ikke være plads
+  // til iPhones hjem-streg; ellers skal der.
+  const keyboard = window.innerHeight - view.top - view.height > 80;
+  return (
+    <div className="fixed inset-x-0 z-40 flex flex-col bg-base-100" style={{ top: view.top, height: view.height }}>
+      <div
+        aria-hidden="true"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4"
+      >
+        <p className="sv-display text-[26px] leading-tight max-sm:short:text-[22px]">{question}</p>
+        {prompts.length > 0 && (
+          <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-snug sv-muted marker:text-primary">
+            {prompts.map((prompt) => (
+              <li key={prompt}>{prompt}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {/* Boksen går 8 px ud i luften i siderne (WriteCard), så toppen og
+          bunden har også 8 px. */}
+      <div
+        className={`flex flex-col items-center border-t border-base-300 bg-base-200 px-4 pt-2 ${
+          keyboard ? 'pb-2' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 // Bunden af interviewet, når man skriver i stedet for at tale: på samme plads
-// og i samme farver som indspilleren (sv-recorder: bordeaux i lys, appens
-// flade i mørk). Spørgsmålet og ledetrådene står over feltet, så de kan ses,
-// når tastaturet er oppe; på en kort telefon udgår ledetrådene. "Gem" gemmer
-// svaret under emnet, og man bliver på spørgsmålet. "Gem svar og fortsæt" går
-// videre, som efter et lydsvar. Teksten ligger som kladde under spørgsmålet
-// (lib/text-draft.ts), så den står der igen, når man kommer tilbage til det.
+// som indspilleren, men med appens egne flader. Krydset og Escape lukker den
+// og går tilbage til mikrofonen. Spørgsmålet og ledetrådene står lige over på
+// siden, så de gentages ikke i boksen. "Gem svar og fortsæt" gemmer og går
+// videre, som efter et lydsvar; mikrofonen ved siden af dikterer tekst ind i
+// feltet (DictateButton). Teksten ligger som kladde under
+// spørgsmålet, mens man skriver (lib/text-draft.ts), så den står der igen,
+// hvis man lukker boksen og kommer tilbage.
 function WriteCard({
   id,
   draftKey,
   current,
-  question,
-  prompts,
   canContinue,
   onSpeak,
   onDone,
 }: {
   id: string;
   draftKey: TextDraftKey;
-  // Spørgsmålet, der står som overskrift, så teksten hører til det.
+  // Spørgsmålet, svaret hører til.
   current: Ask;
-  question: string;
-  prompts: string[];
   // Emnet har svar, så "Gem svar og fortsæt" kan bruges uden ny tekst.
   canContinue: boolean;
   // Tilbage til mikrofonen. Kladden bliver liggende.
   onSpeak: () => void;
-  // saved: der blev gemt ny tekst. andNext: "Gem svar og fortsæt".
-  onDone: (saved: boolean, andNext: boolean) => void;
+  // saved: der blev gemt ny tekst.
+  onDone: (saved: boolean) => void;
 }) {
   const { t } = useI18n();
   const saveText = useSaveTextAnswer(id);
   const [text, setText] = useState(() => loadTextDraft(draftKey));
+  const [dictating, setDictating] = useState<DictateState>('idle');
+  const field = useRef<HTMLTextAreaElement>(null);
+  // Hvor markøren stod, sidst brugeren skrev eller trykkede i feltet. Har de
+  // ikke rørt feltet, kommer dikteret tekst til sidst.
+  const caret = useRef<[number, number] | null>(null);
+  const busy = saveText.isPending || dictating !== 'idle';
+
+  function rememberCaret() {
+    if (field.current) caret.current = [field.current.selectionStart, field.current.selectionEnd];
+  }
+
+  // Dikteret tekst sættes ind ved markøren med mellemrum til ordene omkring.
+  function insert(dictated: string) {
+    const [start, end] = caret.current ?? [text.length, text.length];
+    const before = text.slice(0, start);
+    const after = text.slice(end);
+    const lead = before && !/\s$/.test(before) ? ' ' : '';
+    const trail = after && !/^\s/.test(after) ? ' ' : '';
+    const next = before + lead + dictated + trail + after;
+    const at = (before + lead + dictated).length;
+    setText(next);
+    saveTextDraft(draftKey, next);
+    caret.current = [at, at];
+    requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.setSelectionRange(at, at);
+    });
+  }
 
   // Står der tekst i feltet, gemmes den først. Ellers går man bare videre.
-  function saveAnswer(andNext: boolean) {
-    if (!text.trim()) return onDone(false, andNext);
+  function saveAnswer() {
+    if (!text.trim()) return onDone(false);
     saveText.mutate(
       {
         topicKey: draftKey.topicKey,
@@ -1402,7 +1490,7 @@ function WriteCard({
       {
         onSuccess: () => {
           deleteTextDraft(draftKey);
-          onDone(true, andNext);
+          onDone(true);
         },
       },
     );
@@ -1412,24 +1500,30 @@ function WriteCard({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        saveAnswer(true);
+        saveAnswer();
       }}
-      className="sv-recorder flex w-full flex-col gap-4 rounded-3xl bg-primary px-5 py-5 text-primary-content sm:px-6 lg:px-8 lg:py-6"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !busy) onSpeak();
+      }}
+      // På mobil går boksen 8 px ud i bundens luft i hver side og har mindre
+      // luft indeni, så feltet bliver bredere. Fra sm er den lige så bred som
+      // spørgsmålet og ledetrådene (max-w-3xl).
+      className="flex w-full flex-col gap-4 rounded-3xl border border-base-300 bg-base-100 px-4 py-5 max-sm:w-[calc(100%+1rem)] sm:max-w-3xl sm:px-6 lg:px-8 lg:py-6"
     >
-      <div>
-        <p id="write-question" className="text-[17px] font-bold leading-snug">
-          {question}
+      <div className="flex items-center justify-between gap-3">
+        <p id="write-label" className="text-[17px] font-bold leading-snug">
+          {t('interview.answerLabel')}
         </p>
-        {prompts.length > 0 && (
-          <ul
-            aria-label={t('interview.promptsTitle')}
-            className="mt-1.5 flex list-disc flex-col gap-0.5 pl-5 text-[15px] leading-snug text-primary-content/80 max-sm:[@media(max-height:700px)]:hidden"
-          >
-            {prompts.map((prompt) => (
-              <li key={prompt}>{prompt}</li>
-            ))}
-          </ul>
-        )}
+        <button
+          type="button"
+          onClick={onSpeak}
+          disabled={busy}
+          aria-label={t('interview.writeClose')}
+          title={t('interview.writeClose')}
+          className="btn btn-circle btn-sm -mr-1 shrink-0 border-0 bg-base-200 hover:bg-base-300"
+        >
+          <XIcon className="size-4" />
+        </button>
       </div>
       {saveText.isError && (
         <div role="alert" className="alert alert-error text-[15px]">
@@ -1437,53 +1531,45 @@ function WriteCard({
         </div>
       )}
       {/* Feltet vokser med teksten op til en grænse, hvorefter det ruller: på
-          mobil 3 til 5 linjer, på en kort telefon 2 til 4 og fra sm 4 til 10.
+          mobil 4 til 6 linjer, på en kort telefon 3 til 5 og fra sm 4 til 10.
           Rammen og luften sidder på label'en, så scrollbaren holder sig fra de
           runde hjørner, og et tryk i luften sætter markøren i feltet. */}
-      <label className="textarea block h-auto min-h-0 w-full rounded-xl border-0 bg-base-100 px-4 py-3 text-base-content">
-        <span className="sr-only">{t('interview.answerLabel')}</span>
+      {/* Uden daisyUI's textarea-klasse, hvis ramme er for kraftig: feltet har
+          en anden flade end boksen og en svag kant, der bliver lidt tydeligere,
+          mens man skriver i det. */}
+      <label className="block w-full cursor-text rounded-xl bg-base-200/60 px-4 py-3 ring-1 ring-base-content/10 ring-inset focus-within:ring-base-content/20">
         <textarea
+          ref={field}
           autoFocus
-          aria-describedby="write-question"
-          // Låst mens svaret gemmes, så det gemte er det, der står i feltet.
-          readOnly={saveText.isPending}
+          aria-labelledby="write-label"
+          aria-describedby="interview-question"
+          // Låst mens svaret gemmes, så det gemte er det, der står i feltet, og
+          // mens der dikteres, så teksten kommer ind, hvor markøren stod.
+          readOnly={busy}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
             saveTextDraft(draftKey, event.target.value);
+            rememberCaret();
           }}
+          onKeyUp={rememberCaret}
+          onPointerUp={rememberCaret}
           placeholder={t('interview.answerPlaceholder')}
-          className="block min-h-[3lh] max-h-[5lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] read-only:opacity-60 max-sm:[@media(max-height:700px)]:min-h-[2lh] max-sm:[@media(max-height:700px)]:max-h-[4lh] sm:max-h-[10lh] sm:min-h-[4lh]"
+          className="block min-h-[4lh] max-h-[6lh] w-full resize-none bg-transparent text-[17px] leading-relaxed outline-none [field-sizing:content] read-only:opacity-60 max-sm:[@media(max-height:700px)]:min-h-[3lh] max-sm:[@media(max-height:700px)]:max-h-[5lh] sm:max-h-[10lh] sm:min-h-[4lh]"
         />
       </label>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* Mikrofonen til diktering til venstre; på mobil fylder "Gem" resten af
+          rækken, fra sm står "Gem" til højre. */}
+      <div className="flex flex-wrap items-center gap-3 sm:justify-between">
+        <DictateButton bookId={id} onText={insert} onState={setDictating} />
         <button
-          type="button"
-          onClick={onSpeak}
-          disabled={saveText.isPending}
-          className="btn btn-ghost rounded-full text-base font-medium text-primary-content hover:bg-primary-content/10"
+          type="submit"
+          disabled={(!text.trim() && !canContinue) || busy}
+          className="btn btn-primary flex-1 rounded-full px-8 text-base font-bold sm:flex-none"
         >
-          <MicIcon className="size-5" />
-          {t('interview.speakInstead')}
+          {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
+          {t('interview.save')}
         </button>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => saveAnswer(false)}
-            disabled={!text.trim() || saveText.isPending}
-            className="btn rounded-full border border-primary-content/30 bg-transparent px-8 text-base font-medium text-primary-content hover:bg-primary-content/10"
-          >
-            {t('interview.saveOnly')}
-          </button>
-          <button
-            type="submit"
-            disabled={(!text.trim() && !canContinue) || saveText.isPending}
-            className="btn rounded-full border-0 bg-primary-content px-8 text-base font-bold text-primary"
-          >
-            {saveText.isPending && <span className="loading loading-spinner loading-sm" />}
-            {t('interview.save')}
-          </button>
-        </div>
       </div>
     </form>
   );

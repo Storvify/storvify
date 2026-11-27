@@ -319,7 +319,7 @@ bogens sprog som `language_code` og `no_verbatim`, der fjerner fyldord som
 "øh", gentagelser og falske starter) og gemmer teksten i `content`, kun hvis den
 stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler
 kaldet, prøver BullMQ igen op til 5 gange. Nøglen `ELEVENLABS_API_KEY` ligger
-kun i workerens pick-liste. Har brugeren samtykke til stemmen, men ingen stemmeprøve, lægger
+i workerens og (til diktering) api'ens pick-liste. Har brugeren samtykke til stemmen, men ingen stemmeprøve, lægger
 transkriptionen et job i køen `voice-sample` (job-id `voice-sample-<userId>`).
 Workeren tager brugerens længste lydsvar først på tværs af bøgerne, højst 120
 sekunder, klipper dem sammen med ffmpeg til én mp3 i bucket'en
@@ -330,6 +330,17 @@ første svar. I købsboksen på smagsprøven klippes det, der er tilbage, hvis d
 allerede en prøve, sletter transskriptionen lyden lige efter. Ellers sletter
 7-dages-oprydningen den. Trin 2-5 herunder er ikke bygget endnu.
 
+**Diktering i skriv-svaret (bygget).** I skriv-boksen i interviewet står en
+mikrofon ved siden af "Gem". Brugeren taler, trykker stop, og appen sender
+lyden som rå body til `POST /books/:id/interview/dictation`. Api'en kalder
+Scribe direkte med samme indstillinger som lydsvarene (`transcribe` i
+`packages/shared/src/scribe.ts`) og svarer med teksten, som appen sætter ind
+ved markøren. Brugeren retter og gemmer selv svaret som et skrevet svar.
+Lyden gemmes hverken i Storage, i databasen eller som kladde på enheden; kun
+prisen logges i `ai_usage` som trin `dictation`. Api'en kalder Scribe selv i
+stedet for at gå gennem køen, fordi brugeren venter på svaret. Derfor står
+`ELEVENLABS_API_KEY` også i api'ens pick-liste.
+
 **Opfølgende spørgsmål (bygget, første del af #14).** Når et svar under et
 emne har fået tekst (efter transskriptionen, eller når et skrevet svar
 gemmes), lægges et job på køen `follow-ups`. Det samme sker, når et svar
@@ -337,7 +348,11 @@ rettes eller slettes i "Dine svar" eller i interviewets ark, så spørgsmålene
 ikke spørger til noget, der ikke står der mere. Dét job har et fast id pr.
 emne og 15 sekunders forsinkelse (`followUpEditJob`), så flere rettelser i
 træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
-(`replaced`), og interviewet viser emnets eget spørgsmål igen. Trinnet er `followUpQuestions` i
+(`replaced`), og interviewet viser emnets eget spørgsmål igen. Brugerens egen
+periode i "Ét kapitel af livet" (`own`, docs/STORY_FLOW.md, "Perioden") får
+først spørgsmål, når der er fortalt 5 minutter under den
+(`OWN_PERIOD_MINUTES`, talt i ord som minderne); før det gør jobbet intet,
+og næste svar lægger et nyt. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
 - Haiku (`follow-up-questions` v4, mellem indsats) får emnets svar for sig,

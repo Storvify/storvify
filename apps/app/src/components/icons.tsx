@@ -2,7 +2,12 @@ import type { IconBaseProps, IconType } from 'react-icons';
 import { FcGoogle } from 'react-icons/fc';
 import {
   LuArrowLeft,
+  LuBaby,
   LuBookOpen,
+  LuBriefcase,
+  LuCamera,
+  LuMusic,
+  LuToyBrick,
   LuCalendar,
   LuSearch,
   LuMapPin,
@@ -70,7 +75,7 @@ import {
   LuShuffle,
 } from 'react-icons/lu';
 import { SiApple } from 'react-icons/si';
-import { TbRewindBackward15, TbRewindForward15 } from 'react-icons/tb';
+import { TbBooks, TbRewindBackward15, TbRewindForward15 } from 'react-icons/tb';
 
 // Alle ikoner kommer fra react-icons. Lucide får designsystemets streg på 1.8.
 // Ikonerne er dekorative: knappen eller linket omkring dem bærer navnet.
@@ -105,6 +110,7 @@ export const ChevronUpIcon = lucide(LuChevronUp);
 export const GripIcon = lucide(LuGripVertical);
 export const ArrowLeftIcon = lucide(LuArrowLeft);
 export const UserIcon = lucide(LuUser);
+export const CameraIcon = lucide(LuCamera);
 export const HeartIcon = lucide(LuHeart);
 export const UsersIcon = lucide(LuUsers);
 export const CircleCheckIcon = lucide(LuCircleCheck);
@@ -140,12 +146,19 @@ export const PrinterIcon = lucide(LuPrinter);
 export const CalendarIcon = lucide(LuCalendar);
 export const SearchIcon = lucide(LuSearch);
 export const MapPinIcon = lucide(LuMapPin);
+// Perioderne i "Ét kapitel af livet" (period-picker.tsx).
+export const ToyIcon = lucide(LuToyBrick);
+export const MusicIcon = lucide(LuMusic);
+export const BriefcaseIcon = lucide(LuBriefcase);
+export const BabyIcon = lucide(LuBaby);
 export const ChevronDownIcon = lucide(LuChevronDown);
 export const SkipBackIcon = lucide(LuSkipBack);
 export const SkipForwardIcon = lucide(LuSkipForward);
 // Spol 15 sekunder: Tabler har tallet i ikonet, det har Lucide ikke.
 export const Back15Icon = lucide(TbRewindBackward15);
 export const Forward15Icon = lucide(TbRewindForward15);
+// Biblioteket: bundmenuen og knapper, der går til biblioteket.
+export const BooksIcon = lucide(TbBooks);
 export const TextIcon = lucide(LuText);
 export const AudioLinesIcon = lucide(LuAudioLines);
 

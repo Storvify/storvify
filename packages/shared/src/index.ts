@@ -39,3 +39,4 @@ export * from './gift-mail';
 export * from './mail-layout';
 export * from './order-mail';
 export * from './socials';
+export * from './scribe';

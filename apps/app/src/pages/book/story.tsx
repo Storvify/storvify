@@ -41,6 +41,7 @@ import { BookProgress } from '../../components/book/book-progress';
 import { StoryGuide } from '../../components/book/story-guide';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TopicBar, TopicMark } from '../../components/book/topic-progress';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/use-session';
 import { bookTotals } from '../../lib/book-progress';
@@ -70,7 +71,7 @@ function StoryOverview({ id }: { id: string }) {
   // Hjælpearket, som ?-knappen i toppen åbner.
   const [guide, setGuide] = useState(false);
 
-  if (isPending || story.isPending) return null;
+  if (isPending || story.isPending) return <LoadingScreen />;
   if (error || story.error) return <Navigate to="/" replace />;
   // Fortæl frit har ingen emner; mens der fortælles, hører bogen til sine minder.
   // En færdig bog viser ikke sin konstruktion igen.

@@ -16,6 +16,7 @@ import {
 } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { preconnect } from 'react-dom';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
@@ -37,6 +38,7 @@ import {
   PlayIcon,
   UsersIcon,
 } from '../../components/icons';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { formatPrice } from '../../lib/price';
 import { BookCover } from '../../components/book/book-cover';
@@ -66,8 +68,16 @@ export function Sample() {
     if (paid) void queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
   }, [paid, id, queryClient]);
 
-  if (isPending || sample.isPending) return null;
+  if (isPending || sample.isPending) return <LoadingScreen />;
   if (error || sample.error) return <Navigate to={`/books/${id}`} replace />;
+
+  // Er bogen ikke betalt, åbner browseren forbindelsen til Stripe i forvejen,
+  // så betalingssiden kommer hurtigere frem. Det er kun DNS og TLS: intet af
+  // Stripes kode kører, og der sættes ingen cookies, før betalingssiden.
+  if (!paid) {
+    preconnect('https://js.stripe.com');
+    preconnect('https://api.stripe.com');
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">

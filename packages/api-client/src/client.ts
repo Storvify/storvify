@@ -81,6 +81,9 @@ import {
   CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
+  DictationResultSchema,
+  type Dictation,
+  type DictationResult,
   ProfileSchema,
   QuestionBankSchema,
   QuestionSchema,
@@ -509,6 +512,15 @@ export function createApiClient(options: ApiClientOptions) {
             ...(input.followUpId ? { followUpId: input.followUpId } : {}),
             ...(input.questionIndex !== undefined ? { questionIndex: String(input.questionIndex) } : {}),
             ...(input.reserveQuestionId ? { reserveQuestionId: input.reserveQuestionId } : {}),
+            durationMs: String(input.durationMs),
+          })}`,
+          { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
+        ),
+      // Diktering i skriv-svaret: teksten kommer tilbage, intet gemmes.
+      dictate: (id: string, input: Dictation, audio: Blob): Promise<DictationResult> =>
+        request(
+          DictationResultSchema,
+          `/books/${id}/interview/dictation?${new URLSearchParams({
             durationMs: String(input.durationMs),
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },

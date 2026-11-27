@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  aiUsage,
   followUpReports,
   interviewMessages,
   interviewSessions,
@@ -24,10 +25,15 @@ import {
   FOLLOW_UP_JOB,
   followUpEditJob,
   QUEUES,
+  SCRIBE_MODEL,
+  scribeCost,
   storyMethod,
+  transcribe,
   type Answer,
   type AudioMimeType,
   type BookAnswers,
+  type Dictation,
+  type DictationResult,
   type FollowUpJob,
   type FollowUpKind,
   type InterviewAnswer,
@@ -257,6 +263,35 @@ export class InterviewService {
         this.logger.error(`Transskribering af svar ${id} kom ikke i kø`, error),
       );
     return { id, topicKey: input.topicKey ?? null, kind: 'voice' };
+  }
+
+  /**
+   * Diktering i skriv-svaret. Lyden går direkte til Scribe på bogens sprog og
+   * gemmes hverken i Storage eller i databasen; kun prisen logges.
+   */
+  async dictate(
+    userId: string,
+    bookId: string,
+    input: Dictation,
+    mimeType: AudioMimeType,
+    audio: Buffer,
+  ): Promise<DictationResult> {
+    const book = await this.books.getAsCreator(userId, bookId);
+    const text = await transcribe(
+      ENV.ELEVENLABS_API_KEY,
+      new Blob([audio], { type: mimeType }),
+      `dictation.${EXTENSIONS[mimeType]}`,
+      book.locale,
+    );
+    await this.db.insert(aiUsage).values({
+      bookId,
+      step: 'dictation',
+      model: SCRIBE_MODEL,
+      inputTokens: 0,
+      outputTokens: 0,
+      cost: scribeCost(input.durationMs),
+    });
+    return { text };
   }
 
   /**

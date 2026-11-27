@@ -474,7 +474,9 @@ export async function followUpQuestions(
   const { output } = await parse(hooks, 'follow_up_questions', FollowUpQuestionsSchema, {
     haiku: true,
     effort: 'medium',
-    maxTokens: 4000,
+    // Haikus tænkning tæller med i loftet og vokser med bogen. Ved 4000 ramte
+    // hvert femte kald loftet midt i svaret (Sentry WORKER-4/5, 26. nov. 2026).
+    maxTokens: 16000,
     system: prompt.system,
     messages: [
       {

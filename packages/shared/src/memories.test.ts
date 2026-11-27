@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { enoughForBook, isPageChoice, memoryMinutes, recommendedPages, topicEnoughMinutes } from './memories';
+import {
+  enoughForBook,
+  isPageChoice,
+  memoryMinutes,
+  recommendedPages,
+  talkMinutes,
+  topicEnoughMinutes,
+} from './memories';
 
 describe('taletid i Fortæl frit', () => {
   it('tæller ord, så pauser ikke tæller med', () => {
@@ -35,6 +42,14 @@ describe('nok til en guidet bog', () => {
 
   it('kræver et svar under hvert emne', () => {
     expect(enoughForBook('one-chapter', topics(15, 15, 0))).toBe(false);
+  });
+
+  it('ved valget af bogtype står den tid, der skal til, før bogen kan samles, rundet op', () => {
+    // 70 % af 45 og 90 minutter er 31,5 og 63; Fortæl frit kræver hele
+    // minimum på 45. Rundet op til nærmeste 10.
+    expect(talkMinutes('one-chapter')).toBe(40);
+    expect(talkMinutes('life-story')).toBe(70);
+    expect(talkMinutes('free')).toBe(50);
   });
 });
 

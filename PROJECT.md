@@ -77,7 +77,9 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
   på profil-id. Ellers kører der ingen scripts ved siden af brugerens session
   på `my.storvify.com`, undtagen Stripe.js på betalingssiden
   (`/books/:id/buy`), hentet med `@stripe/stripe-js/pure`, så det først
-  indlæses dér (besluttet 23. nov. 2026). Trinene i bogens flow måles
+  indlæses dér (besluttet 23. nov. 2026). Smagsprøven åbner kun forbindelsen
+  til Stripe i forvejen (`preconnect`, intet script, ingen cookies), så længe
+  bogen ikke er betalt (besluttet 27. nov. 2026). Trinene i bogens flow måles
   server-side fra api'en. Besluttet 19. nov. 2026; landingen tilføjet 21. nov.
   2026.
 - **Tekst er dansk.** Kommentarer, commit-beskeder og docs skrives på dansk.

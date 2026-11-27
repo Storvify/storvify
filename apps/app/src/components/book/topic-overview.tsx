@@ -1,7 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { BookTopics } from '@storvify/shared';
-import type { ReactNode } from 'react';
+import type { DOMAttributes, ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { CompassIcon, GripIcon, MicIcon, PencilIcon, XIcon } from '../icons';
 import { SortableKeys } from './topic-order';
@@ -59,14 +59,15 @@ export function BookContents({
 }
 
 function ContentsRow({ topic, index }: { topic: Topic; index: number }) {
-  const { setNodeRef, style, isDragging, handle } = useSortableRow(topic);
+  const { setNodeRef, style, isDragging, row, handle } = useSortableRow(topic);
   return (
     <li
       ref={setNodeRef}
       style={style}
-      className={`relative grid grid-cols-[36px_40px_minmax(0,1fr)] items-start gap-1 border-t border-base-300 bg-base-200 py-4 xl:grid-cols-[44px_64px_minmax(0,1fr)] xl:gap-2 xl:py-5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
+      {...row}
+      className={`relative grid cursor-grab select-none grid-cols-[36px_40px_minmax(0,1fr)] items-start gap-1 border-t border-base-300 bg-base-200 py-4 xl:grid-cols-[44px_64px_minmax(0,1fr)] xl:gap-2 xl:py-5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
     >
-      <DragHandle {...handle} className="-ml-2 hover:bg-base-300" />
+      <DragHandle {...handle} className="hover:bg-base-300" />
       <span aria-hidden className="text-xl font-bold leading-snug sv-muted xl:text-2xl">
         {chapterNumber(index)}
       </span>
@@ -209,14 +210,15 @@ function TopicMeter({ count, min, max }: { count: number; min: number; max: numb
 
 function SummaryRow({ topic, index, onRemove }: { topic: Topic; index: number; onRemove: () => void }) {
   const { t } = useI18n();
-  const { setNodeRef, style, isDragging, handle } = useSortableRow(topic);
+  const { setNodeRef, style, isDragging, row, handle } = useSortableRow(topic);
   return (
     <li
       ref={setNodeRef}
       style={style}
-      className={`relative flex min-h-14 items-center gap-2 border-t border-primary-content/15 bg-primary py-1.5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
+      {...row}
+      className={`relative flex min-h-14 cursor-grab select-none items-center gap-2 border-t border-primary-content/15 bg-primary py-1.5 ${isDragging ? 'z-10 rounded-xl shadow-lg' : ''}`}
     >
-      <DragHandle {...handle} className="-ml-3 hover:bg-primary-content/10 focus-visible:outline-primary-content" />
+      <DragHandle {...handle} className="hover:bg-primary-content/10 focus-visible:outline-primary-content" />
       <span aria-hidden className="w-7 shrink-0 text-base font-bold sv-muted">
         {chapterNumber(index)}
       </span>
@@ -237,8 +239,10 @@ function SummaryRow({ topic, index, onRemove }: { topic: Topic; index: number; o
 
 const titlesOf = (topics: Topic[]) => Object.fromEntries(topics.map((topic) => [topic.key, topic.title]));
 
-// En række, der kan trækkes på plads. Håndtaget er en knap, så man også kan
-// tage fat med tastaturet (SortableKeys).
+// En række, der kan trækkes på plads. Med mus og finger tager man fat i hele
+// rækken; håndtaget er en knap, så man også kan tage fat med tastaturet
+// (SortableKeys). Tastaturet sidder kun på håndtaget, så Enter på
+// fjern-knappen ikke tager fat i rækken.
 function useSortableRow(topic: Topic) {
   const { t } = useI18n();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -247,10 +251,14 @@ function useSortableRow(topic: Topic) {
     setNodeRef,
     isDragging,
     style: { transform: CSS.Translate.toString(transform), transition },
+    row: {
+      onMouseDown: listeners?.onMouseDown,
+      onTouchStart: listeners?.onTouchStart,
+    } as DOMAttributes<HTMLElement>,
     handle: {
       ref: setActivatorNodeRef,
       label: t('flow.topics.drag', { topic: topic.title }),
-      props: { ...attributes, ...listeners },
+      props: { ...attributes, onKeyDown: listeners?.onKeyDown },
     },
   };
 }
@@ -272,9 +280,9 @@ function DragHandle({
       type="button"
       {...props}
       aria-label={label}
-      className={`flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-full sv-muted focus-visible:outline-2 active:cursor-grabbing ${className}`}
+      className={`flex size-9 shrink-0 cursor-grab items-center justify-center rounded-full sv-muted focus-visible:outline-2 active:cursor-grabbing ${className}`}
     >
-      <GripIcon className="size-[18px]" />
+      <GripIcon className="size-[22px]" />
     </button>
   );
 }

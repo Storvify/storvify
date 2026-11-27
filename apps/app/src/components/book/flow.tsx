@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { bookOverviewPath, bookPath } from '../../lib/stages';
-import { CheckIcon, ChevronLeftIcon } from '../icons';
+import { BooksIcon, CheckIcon, ChevronLeftIcon } from '../icons';
 
 // Fælles ramme for trinnene efter interviewet (fakta, disposition), så de har
 // samme udtryk: tilbage til bogens overblik, bogens titel, indhold og en bund.
@@ -63,7 +63,9 @@ export function FlowPage({
 // hjælpeknap) til højre, på alle skærme. På mobil er tilbage en rund knap med
 // en pil til venstre, samme sted som krydset i interviewets header og i samme
 // stil som hjælpeknappen; med `short` (fx "Bibliotek") står det korte navn ved
-// pilen i en afrundet knap. Fra sm er tilbage et tekstlink.
+// pilen i en afrundet knap. Fra sm er tilbage den samme afrundede knap med
+// hele teksten. Går knappen til biblioteket, viser den bøger i stedet for
+// pilen, ligesom biblioteket i bundmenuen.
 export function FlowBackBar({
   to,
   label,
@@ -83,6 +85,8 @@ export function FlowBackBar({
   // fokus (tastatur), står den fremme.
   hidden?: boolean;
 }) {
+  const library = to === '/';
+  const Icon = library ? BooksIcon : ChevronLeftIcon;
   return (
     <div
       className={`sticky top-0 z-20 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)] transition-[translate] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] focus-within:translate-y-0 motion-reduce:transition-none ${
@@ -97,17 +101,19 @@ export function FlowBackBar({
           aria-label={label}
           title={label}
           className={`btn border-0 bg-base-200 hover:bg-base-300 -ml-1 justify-self-start sm:hidden ${
-            short ? 'gap-1 rounded-full pr-4 pl-2.5 text-[15px] font-medium' : 'btn-circle'
+            short ? `rounded-full pr-4 text-[15px] font-medium ${library ? 'gap-1.5 pl-3' : 'gap-1 pl-2.5'}` : 'btn-circle'
           }`}
         >
-          <ChevronLeftIcon className="size-5" />
+          <Icon className="size-5" />
           {short}
         </Link>
         <Link
           to={to}
-          className="link link-hover -ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 justify-self-start text-[15px] whitespace-nowrap sv-muted max-sm:hidden"
+          className={`btn border-0 bg-base-200 hover:bg-base-300 -ml-1 shrink-0 justify-self-start rounded-full pr-4 text-[15px] font-medium whitespace-nowrap max-sm:hidden ${
+            library ? 'gap-1.5 pl-3' : 'gap-1 pl-2.5'
+          }`}
         >
-          <ChevronLeftIcon className="size-4" />
+          <Icon className="size-5" />
           {label}
         </Link>
         <div className="max-w-[calc(100vw-8.5rem)] min-w-0 text-center sm:max-w-[50vw]">

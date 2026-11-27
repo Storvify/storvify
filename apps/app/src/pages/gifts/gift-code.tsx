@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { ArrowLeftIcon } from '../../components/icons';
 import { fieldClass, labelClass } from '../../components/support/support-page';
-import { SplashScreen } from '../../components/ui/splash-screen';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { useGiftCode } from '../../lib/use-gift-code';
 import { useSession } from '../../lib/use-session';
@@ -16,7 +16,7 @@ export function GiftCode() {
   const session = useSession();
   const { invalid, submit, inputProps } = useGiftCode('gift-code');
 
-  if (session === undefined) return <SplashScreen />;
+  if (session === undefined) return <LoadingScreen />;
   return (
     <Page signedIn={!!session}>
       {session && (

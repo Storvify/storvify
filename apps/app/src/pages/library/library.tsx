@@ -212,18 +212,19 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
 }
 
 // Gavebanneret afhænger ikke af bøgerne, så det står der også, mens de hentes.
+// Det er en boks i sidens bredde med samme hjørner og luft som fortsæt-kortet.
 function GiftBanner() {
   const { t } = useI18n();
   return (
     <section
       aria-labelledby="gave"
-      className="flex flex-col gap-4 rounded-box bg-base-200 p-6 md:-mx-6 md:-mb-16 md:mt-auto md:flex-row md:items-center md:gap-10 md:rounded-none md:px-6 md:py-14 lg:-mx-12 lg:px-12 xl:-mx-24 xl:px-24"
+      className="flex flex-col gap-4 rounded-box bg-base-200 p-5 md:mt-auto md:flex-row md:items-center md:gap-10 md:px-10 md:py-8 lg:py-7"
     >
-      <div className="flex max-w-[640px] flex-col gap-1 md:gap-1.5">
+      <div className="flex flex-col gap-1 md:gap-1.5">
         <h2 id="gave" className="text-21 font-bold leading-tight md:text-26">
           {t('gift.title')}
         </h2>
-        <p className="sv-muted text-base md:text-lg">{t('gift.text')}</p>
+        <p className="sv-muted text-balance text-base md:text-lg">{t('gift.text')}</p>
       </div>
       <Link to="/gifts" className="btn btn-secondary h-auto min-h-[52px] shrink-0 px-7 text-17 font-bold md:ml-auto md:min-h-14">
         <GiftIcon className="size-5" />
@@ -479,7 +480,9 @@ export function Library() {
             return (
               <div key={book.id} className="relative">
               <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
-                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-2.5 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:short:h-[240px] md:rounded-box md:pb-4">
+                {/* Samme luft under omslaget som over knapperne i toppen: 12 px
+                    over ⋯ på mobil (BookMenu, top-3), 16 px fra md. */}
+                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-3 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:short:h-[240px] md:rounded-box md:pb-4">
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] sv-cover-${book.coverColor}`}
                   >

@@ -14,6 +14,9 @@ import {
   BookTemplateIdSchema,
   ChapterRequestJobSchema,
   QUEUES,
+  SCRIBE_MODEL,
+  scribeCost,
+  transcribe,
   writingWords,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
@@ -26,7 +29,6 @@ import { routeRequest } from '../ai/jev';
 import { factCheck, rewriteForRequest } from '../ai/review';
 import { bookContext, BriefSchema, chapterCodeCheck } from '../ai/steps';
 import { DB } from '../db/db.module';
-import { SCRIBE_MODEL, scribeCost, transcribe } from '../transcription/scribe';
 
 /**
  * Et ønske om en ændring i ét kapitel (docs/BOOK_PIPELINE.md, "Gennemlæsning
@@ -179,12 +181,17 @@ export class ChapterRequestProcessor extends WorkerHost {
     requestId: string,
     bookId: string,
     request: typeof chapterRequests.$inferSelect,
-    language: Parameters<typeof transcribe>[2],
+    language: Parameters<typeof transcribe>[3],
   ): Promise<string> {
     if (!request.audioPath) throw new Error(`Request ${requestId} has no wish and no audio`);
     const { data: audio, error } = await this.audio.download(request.audioPath);
     if (error) throw error;
-    const wish = await transcribe(audio, request.audioPath.split('/').pop()!, language);
+    const wish = await transcribe(
+      ENV.ELEVENLABS_API_KEY,
+      audio,
+      request.audioPath.split('/').pop()!,
+      language,
+    );
     await this.db
       .update(chapterRequests)
       .set({ wish })

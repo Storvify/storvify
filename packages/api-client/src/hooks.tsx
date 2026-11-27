@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  Dictation,
   CheckoutInput,
   AdminActionFilter,
   AdminCustomerFilter,
@@ -928,6 +929,15 @@ export function useSaveAudioAnswer(id: string) {
     mutationFn: ({ input, audio }: { input: SaveAudioAnswer; audio: Blob }) =>
       api.books.saveAudioAnswer(id, input, audio),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+// Ændrer intet på serveren, så intet skal genhentes.
+export function useDictate(id: string) {
+  const api = useApiClient();
+  return useMutation({
+    mutationFn: ({ input, audio }: { input: Dictation; audio: Blob }) =>
+      api.books.dictate(id, input, audio),
   });
 }
 

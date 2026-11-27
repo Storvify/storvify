@@ -32,6 +32,18 @@ designsystemet, og den her fil rettes.
   streg-ikoner. Fx spol 15 sekunder (`TbRewindBackward15`,
   `TbRewindForward15`), fordi Lucide ikke har ikoner med tal.
 
+## Indlæsning
+
+- **S'et (splashen) vises kun, når appen starter:** første gang den åbnes i
+  en fane og ved genindlæsning. Animationen kører altid færdig
+  (`StartupSplash`).
+- **Mellem siderne bruges den nye loader** (`PageLoader` fra
+  `components/ui/loader.tsx`).
+- En side, der venter på data, bruger `LoadingScreen` fra
+  `components/ui/splash-screen.tsx`. Den vælger selv: S'et under opstarten,
+  ellers loaderen. Brug ikke `SplashScreen` direkte.
+- I en knap bruges stadig en lille spinner. Besluttet 27. nov. 2026.
+
 ## Ark og modaler
 
 En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`

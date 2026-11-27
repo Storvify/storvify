@@ -10,6 +10,8 @@ import {
   useTemplateTopics,
 } from '@storvify/api-client';
 import {
+  OWN_PERIOD,
+  OwnTitleSchema,
   SETUP_STEPS,
   storyMethod,
   BookTemplateIdSchema,
@@ -22,7 +24,7 @@ import {
   type SetupStep,
   type TopicMode,
 } from '@storvify/shared';
-import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { FormError } from '../../components/ui/form-error';
@@ -34,11 +36,12 @@ import {
   BookSummaryBar,
   HowItWorks,
 } from '../../components/book/topic-overview';
+import { PeriodPicker } from '../../components/book/period-picker';
 import { TopicModePicker } from '../../components/book/topic-mode-picker';
 import { inBookOrder } from '../../components/book/topic-order';
 import { useI18n } from '../../i18n/i18n';
 import { FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
-import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
 import { bookPath } from '../../lib/stages';
 
 // Opsætningen af en ny bog, før storyflowet (routes/story.tsx), i fuld skærm uden header (designet "Storvify -
@@ -172,6 +175,7 @@ function TypeStep({
     <SetupShell
       step="type"
       error={error}
+      titleInHeader
       action={
         <StartButton
           pending={pending}
@@ -190,18 +194,30 @@ function TypeStep({
 // Trin 2 for bogtyper med et emnekatalog: "Hjælp mig på vej" vælger emnerne ud
 // fra alderen og viser dem som bogens indhold, "Jeg vælger selv" viser
 // kataloget med det valgte i "Din bog". Begge steder trækkes emnerne på plads,
-// og bogen følger den rækkefølge. Alt kan rettes senere.
+// og bogen følger den rækkefølge. Alt kan rettes senere. "Jeg vælger selv" er
+// valgt på forhånd uden emner, og et "Ny"-mærke viser, at vi også kan hjælpe.
 function BookTopicsStep(props: StepProps & { book: Book }) {
   const { locale } = useI18n();
   const catalog = useBookTopics(props.book.id, locale);
-  return <TopicsStep {...props} catalog={catalog} back={`${bookPath(props.book)}/setup/type`} />;
+  return (
+    <TopicsStep
+      {...props}
+      catalog={catalog}
+      back={`${bookPath(props.book)}/setup/type`}
+      templateId={props.book.templateId}
+    />
+  );
 }
 
 function NewTopicsStep(props: StepProps & { templateId: BookTemplateId }) {
   const { locale } = useI18n();
   const catalog = useTemplateTopics(props.templateId, locale);
   return (
-    <TopicsStep {...props} catalog={catalog} back={`/books/create?type=${props.templateId}`} />
+    <TopicsStep
+      {...props}
+      catalog={catalog}
+      back={`/books/create?type=${props.templateId}`}
+    />
   );
 }
 
@@ -212,9 +228,15 @@ function TopicsStep({
   error,
   catalog,
   back,
-}: StepProps & { catalog: UseQueryResult<BookTopics>; back: string }) {
+  templateId,
+}: StepProps & {
+  catalog: UseQueryResult<BookTopics>;
+  back: string;
+  // Bogtypen; kun periodevalget bruger den.
+  templateId: string;
+}) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<TopicMode>(answers?.topics?.mode ?? 'suggested');
+  const [mode, setMode] = useState<TopicMode>(answers?.topics?.mode ?? 'custom');
   const [selected, setSelected] = useState<string[] | null>(null);
   const [order, setOrder] = useState<string[]>([]);
   const tall = useTallScreen();
@@ -222,8 +244,26 @@ function TopicsStep({
 
   if (catalog.isPending) return null;
   if (catalog.error) return <Navigate to="/" replace />;
+  if (catalog.data.kind === 'period') {
+    return (
+      <PeriodStep
+        save={save}
+        pending={pending}
+        error={error}
+        catalog={catalog.data}
+        back={back}
+        templateId={templateId}
+      />
+    );
+  }
   const { topics, min, max } = catalog.data;
-  const chosen = selected ?? inBookOrder(topics.filter((topic) => topic.selected).map((topic) => topic.key), catalog.data.order);
+  // Uden gemte emner starter "Jeg vælger selv" tomt, så man selv trykker
+  // sig igennem dem, man har lyst til.
+  const chosen =
+    selected ??
+    (answers?.topics
+      ? inBookOrder(topics.filter((topic) => topic.selected).map((topic) => topic.key), catalog.data.order)
+      : []);
   const suggested = topics.filter((topic) => topic.suggested);
   const valid = mode === 'suggested' || (chosen.length >= min && chosen.length <= max);
   // Emnerne i bogens rækkefølge. De valgte står allerede i den (også når de
@@ -234,14 +274,24 @@ function TopicsStep({
       ? inBookOrder(inBookOrder(suggested.map((topic) => topic.key), catalog.data.order), order)
       : chosen;
 
-  const picker = <TopicModePicker value={mode} onChange={setMode} />;
+  const picker = (
+    <TopicModePicker
+      value={mode}
+      onChange={setMode}
+      hint={mode === 'custom' && chosen.length === 0}
+    />
+  );
   const content =
     mode === 'suggested' ? (
       <BookContents
         topics={topics}
         order={bookOrder}
         onChange={setOrder}
-        onCustomize={() => setMode('custom')}
+        // "Tilpas emnerne selv" tager forslagene med, så man retter i dem.
+        onCustomize={() => {
+          setSelected(bookOrder);
+          setMode('custom');
+        }}
       />
     ) : (
       <TopicList topics={topics} selected={chosen} onChange={setSelected} max={max} />
@@ -261,6 +311,8 @@ function TopicsStep({
       step="topics"
       error={error}
       back={back}
+      titleInHeader
+      moreBelow="lg:left-[calc((100%_-_360px_-_3rem)/2)] xl:left-[calc((100%_-_440px_-_4rem)/2)]"
       aside={besideTitle && side}
       action={
         <>
@@ -272,7 +324,7 @@ function TopicsStep({
                 og topbjælken går til biblioteket. På mobil er det topbjælken. */}
             <Link
               to={back}
-              className="btn btn-ghost btn-lg -ml-4 hidden shrink-0 px-4 text-lg font-medium md:inline-flex"
+              className="btn btn-lg hidden shrink-0 rounded-full border-0 bg-base-200 px-6 text-lg font-medium hover:bg-base-300 md:inline-flex"
             >
               <ChevronLeftIcon className="size-5" />
               {t('flow.back')}
@@ -307,12 +359,74 @@ function TopicsStep({
           {/* "Sådan foregår det" vises ikke på mobil, så kolonnen giver ingen tom luft. */}
           <div
             style={{ top: gridTop }}
-            className={`lg:sticky lg:block lg:self-start lg:pt-9 ${mode === 'suggested' ? 'hidden' : ''}`}
+            className={`lg:sticky lg:block lg:self-start ${mode === 'suggested' ? 'hidden' : ''}`}
           >
             {side}
           </div>
         </div>
       )}
+    </SetupShell>
+  );
+}
+
+// Emnetrinnet, når bogen handler om én periode (Ét kapitel af livet fra
+// version 3): man vælger én periode eller giver sin egen et navn. Api'en
+// lægger de faste kapitler efter perioden.
+function PeriodStep({
+  save,
+  pending,
+  error,
+  catalog,
+  back,
+  templateId,
+}: Omit<StepProps, 'answers'> & { catalog: BookTopics; back: string; templateId: string }) {
+  const { t } = useI18n();
+  const [period, setPeriod] = useState<string | null>(catalog.order[0] ?? (catalog.ownTitle ? OWN_PERIOD : null));
+  const [name, setName] = useState(catalog.ownTitle ?? '');
+  const own = period === OWN_PERIOD;
+  const valid = period !== null && (!own || OwnTitleSchema.safeParse(name).success);
+
+  return (
+    <SetupShell
+      step="topics"
+      title={t('flow.period.title')}
+      error={error}
+      back={back}
+      titleInHeader
+      action={
+        <div className="flex w-full gap-3 md:justify-between">
+          <Link
+            to={back}
+            className="btn btn-lg hidden shrink-0 rounded-full border-0 bg-base-200 px-6 text-lg font-medium hover:bg-base-300 md:inline-flex"
+          >
+            <ChevronLeftIcon className="size-5" />
+            {t('flow.back')}
+          </Link>
+          <div className="min-w-0 flex-1 md:flex-none">
+            <StartButton
+              pending={pending}
+              disabled={!valid}
+              onClick={() =>
+                period &&
+                save({
+                  step: 'topics',
+                  answers: { mode: 'custom', topics: [period], ownTitle: own ? name.trim() : undefined },
+                })
+              }
+            />
+          </div>
+        </div>
+      }
+    >
+      <PeriodPicker
+        periods={catalog.topics}
+        fixed={catalog.fixed}
+        value={period}
+        name={name}
+        onChange={setPeriod}
+        onName={setName}
+        templateId={templateId}
+      />
     </SetupShell>
   );
 }
@@ -339,6 +453,47 @@ function useStartTop() {
   return { attach, top };
 }
 
+// Om pilen skal vises: noget af indholdet (listen eller boksen
+// ved siden af) går ned under knapperne nederst, og man har ikke scrollet
+// endnu. Har man scrollet, bliver den væk.
+function useMoreBelow(enabled: boolean, section: HTMLElement | null, bar: HTMLElement | null) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!enabled || !section || !bar) return;
+    let scrolled = false;
+    const measure = () => {
+      if (scrolled) return;
+      // Hver kolonne fylder hele højden, så det er dens sidste element, der
+      // viser, hvor langt indholdet når ned. Boksen ved siden af måles selv.
+      const bottom = Math.max(
+        ...Array.from(section.children, (column) =>
+          (column.lastElementChild ?? column).getBoundingClientRect().bottom,
+        ),
+      );
+      setShow(bottom > bar.getBoundingClientRect().top + 8);
+    };
+    const onScroll = () => {
+      if (window.scrollY < 8) return;
+      scrolled = true;
+      setShow(false);
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(document.body);
+    const mutation = new MutationObserver(measure);
+    mutation.observe(section, { childList: true, subtree: true });
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      resize.disconnect();
+      mutation.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [enabled, section, bar]);
+  return show;
+}
+
 // Om skærmen er høj nok til, at "Din bog" kan starte ud for valget af måde.
 const TALL_SCREEN = '(min-height: 900px)';
 
@@ -356,15 +511,28 @@ function useTallScreen() {
 // Samme ramme for alle trin: topbjælke, overskrift og knappen fast nederst.
 function SetupShell({
   step,
+  title: ownTitle,
   error,
   back,
+  titleInHeader = false,
+  moreBelow,
   aside,
   action,
   children,
 }: {
   step: SetupStep;
+  // Trinnets titel, når den ikke er trinnets egen (periodevalget).
+  title?: string;
   error: boolean;
   back?: string;
+  // Titlen står i midten af headeren i stedet for over indholdet.
+  titleInHeader?: boolean;
+  // En lille pil i en svag cirkel, der hopper over knapperne, så man ser, at
+  // der er mere nedenfor. Den er ikke en knap, så den ikke konkurrerer med
+  // knappen til at gå videre. Værdien placerer den på desktop
+  // midt under listen, ikke under boksen ved siden af, som har forskellig
+  // bredde fra trin til trin.
+  moreBelow?: string;
   aside?: ReactNode;
   action: ReactNode;
   children: ReactNode;
@@ -372,6 +540,18 @@ function SetupShell({
   const { t } = useI18n();
   const { data: books } = useBooks();
   const { attach: attachStart, top: startTop } = useStartTop();
+  const [section, setSection] = useState<HTMLElement | null>(null);
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const attachSection = useCallback(
+    (node: HTMLElement | null) => {
+      attachStart(node);
+      setSection(node);
+    },
+    [attachStart],
+  );
+  const showMore = useMoreBelow(moreBelow !== undefined, section, bar);
+  const title = ownTitle ?? t(`flow.${step}.title`);
+  const headerTitle = titleInHeader ? title : undefined;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -380,14 +560,16 @@ function SetupShell({
           fra tablet. Uden bøger er der intet bibliotek at gå tilbage til. */}
       {back && (
         <div className="contents md:hidden">
-          <FlowBackBar to={back} label={t('flow.back')} width={STORY_WIDTH} />
+          <FlowBackBar to={back} label={t('flow.back')} width={STORY_WIDTH} title={headerTitle} />
         </div>
       )}
       <div className={back ? 'hidden md:contents' : 'contents'}>
         {books && books.length > 0 ? (
-          <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} />
+          <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} title={headerTitle} />
         ) : (
-          <div className="h-14 pt-[env(safe-area-inset-top)]" />
+          <div className="flex h-14 items-center justify-center px-4 pt-[env(safe-area-inset-top)]">
+            {headerTitle && <h1 className="truncate text-[17px] font-bold">{headerTitle}</h1>}
+          </div>
         )}
       </div>
 
@@ -398,16 +580,20 @@ function SetupShell({
             tablet og desktop, så mere af den er i billedet. */}
         <section
           key={step}
-          ref={attachStart}
-          className={`sv-step-in mt-6 flex-1 lg:mt-8 xl:mt-14 lg:short:mt-4 xl:short:mt-4 ${aside ? 'grid content-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16' : 'flex flex-col'}`}
+          ref={attachSection}
+          className={`sv-step-in mt-6 flex-1 lg:short:mt-4 xl:short:mt-4 ${titleInHeader ? 'lg:mt-8' : 'lg:mt-8 xl:mt-14'} ${aside ? 'grid content-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16' : 'flex flex-col'}`}
         >
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="sv-display text-[32px] leading-tight lg:text-[36px] xl:text-[44px] lg:short:text-[32px] xl:short:text-[32px]">
-              {t(`flow.${step}.title`)}
-            </h1>
-            <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 xl:text-[19px]">
-              {t(`flow.${step}.lead`)}
-            </p>
+            {!titleInHeader && (
+              <>
+                <h1 className="sv-display text-[32px] leading-tight lg:text-[36px] xl:text-[44px] lg:short:text-[32px] xl:short:text-[32px]">
+                  {title}
+                </h1>
+                <p className="mt-2 text-[17px] leading-relaxed sv-muted lg:mt-3 xl:text-[19px]">
+                  {t(`flow.${step}.lead`)}
+                </p>
+              </>
+            )}
             {children}
           </div>
           {/* Boksen bliver stående i den højde, den starter i, når man scroller. */}
@@ -420,7 +606,18 @@ function SetupShell({
 
         {/* Knapperne står fast nederst, så man kan scrolle i valgene og stadig gå videre.
             Valgene toner ud bag dem i stedet for at blive skåret af en streg. */}
-        <div className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:short:mt-6 lg:items-end lg:px-0 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] lg:pb-[max(1.25rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}>
+        <div
+          ref={setBar}
+          className={`sticky bottom-0 -mx-4 mt-8 flex flex-col gap-4 bg-base-100 px-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:mt-10 lg:short:mt-6 lg:items-end lg:px-0 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] lg:pb-[max(1.25rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}
+        >
+          {moreBelow !== undefined && (
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute bottom-full left-1/2 mb-1 flex size-8 -translate-x-1/2 items-center justify-center rounded-full bg-base-content/5 sv-muted animate-bounce transition-opacity duration-300 motion-reduce:animate-none ${moreBelow} ${showMore ? 'opacity-100' : 'opacity-0'}`}
+            >
+              <ChevronDownIcon className="size-[18px]" />
+            </span>
+          )}
           {error && <FormError>{t('flow.error')}</FormError>}
           {action}
         </div>

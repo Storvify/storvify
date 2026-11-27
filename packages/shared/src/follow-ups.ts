@@ -205,6 +205,13 @@ export function passesFollowUpCheck(
 export const TOPIC_QUESTIONS = 3;
 
 /**
+ * Så mange minutter skal brugeren fortælle om sin egen periode (OWN_PERIOD),
+ * før der kommer opfølgende spørgsmål til den: AI'en skal have noget at
+ * spørge ud fra.
+ */
+export const OWN_PERIOD_MINUTES = 5;
+
+/**
  * Det hovedspørgsmål, et svar er givet til (0 er det første), eller null for
  * et svar på et opfølgende spørgsmål. Et svar uden nummer og uden spørgsmål
  * er fra før emnerne fik tre hovedspørgsmål og hører til det første.

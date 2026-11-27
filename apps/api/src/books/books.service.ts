@@ -33,6 +33,7 @@ import {
   getTemplate,
   suggestedTopics,
   type BookTemplate,
+  type ChosenTopics,
   type PromptOption,
   type TemplatePrompt,
 } from '@storvify/prompts';
@@ -55,6 +56,7 @@ import {
   nextInCycle,
   bookMinutes,
   topicEnoughMinutes,
+  OWN_PERIOD_MINUTES,
   lifeStage,
   PROMPT_UNANSWERED_DAYS,
   SETUP_STEPS,
@@ -119,7 +121,7 @@ function newBookCode(): string {
 interface BookState {
   completed: SetupStep[];
   // Emnerne fra opsætningen, eller null før de er valgt og i bogtyper uden katalog.
-  topics: string[] | null;
+  topics: ChosenTopics | null;
   memoryMinutes: number;
   factsStatus: StoryBibleStatus | null;
   outlineStatus: OutlineStatus | null;
@@ -217,9 +219,10 @@ const visible = (book: Book) => book.role === 'creator' || book.progress.stage =
 const fitting = (options: PromptOption[], stage: LifeStage) =>
   options.filter((option) => fitsStage(option, stage));
 
-// Bogens trin i opsætningen. Emnerne vælges kun, når skabelonen har et katalog.
+// Bogens trin i opsætningen. Emnerne vælges kun, når skabelonen har et katalog
+// eller perioder at vælge imellem.
 const setupSteps = (template: BookTemplate): SetupStep[] =>
-  template.choice ? ['type', 'topics'] : ['type'];
+  template.choice || template.period ? ['type', 'topics'] : ['type'];
 
 // Den formulering, et emne viser: bogens gemte valg, ellers den første, der passer.
 function questionText(
@@ -243,7 +246,7 @@ export class BooksService {
 
   // De klarede trin pr. bog og de valgte emner.
   private async setupRows(bookIds: string[]) {
-    const setup = new Map<string, { completed: SetupStep[]; topics: string[] | null }>();
+    const setup = new Map<string, { completed: SetupStep[]; topics: ChosenTopics | null }>();
     if (bookIds.length === 0) return setup;
     const rows = await this.db
       .select({
@@ -256,14 +259,14 @@ export class BooksService {
     for (const { bookId, step, answers } of rows) {
       const book = setup.get(bookId) ?? { completed: [], topics: null };
       book.completed.push(step);
-      if (step === 'topics') book.topics = (answers as SetupAnswers['topics']).topics;
+      if (step === 'topics') book.topics = answers as SetupAnswers['topics'];
       setup.set(bookId, book);
     }
     return setup;
   }
 
   /** Emnerne fra opsætningen, eller undefined før de er valgt (bookTopics). */
-  async chosenTopics(bookId: string): Promise<string[] | undefined> {
+  async chosenTopics(bookId: string): Promise<ChosenTopics | undefined> {
     return (await this.setupRows([bookId])).get(bookId)?.topics ?? undefined;
   }
 
@@ -753,6 +756,7 @@ export class BooksService {
         followUps: followUps
           .filter((question) => showFollowUps && question.topicKey === topic.key)
           .map(({ id, kind, text, prompts }) => ({ id, kind, text, prompts })),
+        followUpMinutes: topic.key === template.period?.own ? OWN_PERIOD_MINUTES : null,
         mainQuestions,
       });
     }
@@ -780,6 +784,14 @@ export class BooksService {
   async getTopics(userId: string, id: string, locale?: Locale): Promise<BookTopics> {
     const book = await this.getAsCreator(userId, id);
     const template = getTemplate(book.templateId, book.templateVersion);
+    if (template.period) {
+      const setup = await this.getSetup(userId, id);
+      // Perioden vælges kun i opsætningen: kapitlerne bygger på den.
+      return this.periods(template, await this.lifeStage(userId), locale ?? book.locale, {
+        chosen: setup.topics,
+        editable: book.setupStep === 'topics',
+      });
+    }
     if (!template.choice) throw new NotFoundException(`Book ${id} has no topics to choose`);
     const stage = await this.lifeStage(userId);
     const [setup, answers, questions] = await Promise.all([
@@ -793,6 +805,9 @@ export class BooksService {
     const answered = new Set(answers.get(id)?.answers.keys());
     const selected = setup.topics?.topics ?? suggestedTopics(template, stage);
     return {
+      kind: 'topics',
+      fixed: [],
+      ownTitle: null,
       mode: setup.topics?.mode ?? null,
       min: template.choice.min,
       max: template.choice.max,
@@ -817,10 +832,16 @@ export class BooksService {
     locale: Locale,
   ): Promise<BookTopics> {
     const template = getLatestTemplate(templateId);
+    if (template.period) {
+      return this.periods(template, await this.lifeStage(userId), locale, { editable: true });
+    }
     if (!template.choice) throw new NotFoundException(`Book type ${templateId} has no topics`);
     const stage = await this.lifeStage(userId);
     const selected = suggestedTopics(template, stage);
     return {
+      kind: 'topics',
+      fixed: [],
+      ownTitle: null,
       mode: null,
       min: template.choice.min,
       max: template.choice.max,
@@ -865,6 +886,75 @@ export class BooksService {
       }));
   }
 
+  // Perioderne, når bogen handler om én periode: dem, der passer til
+  // livsfasen, og de faste kapitler, der følger efter. Brugerens egen periode
+  // står ikke i listen; appen viser den som sit eget valg.
+  private periods(
+    template: BookTemplate,
+    stage: LifeStage,
+    locale: Locale,
+    { chosen, editable }: { chosen?: SetupAnswers['topics']; editable: boolean },
+  ): BookTopics {
+    const { periods, fixed, titles } = template.period!;
+    const selected = chosen?.topics[0];
+    const chapter = (key: string) => template.chapters.find((topic) => topic.key === key)!;
+    return {
+      kind: 'period',
+      // Med titlerne pr. periode, så "Bogens indhold" skifter, mens man vælger.
+      fixed: fixed.map((key) => ({
+        key,
+        title: chapter(key).title[locale],
+        periods: Object.fromEntries(
+          periods.flatMap((period) => {
+            const title = titles?.[period]?.[key];
+            return title ? [[period, title[locale]]] : [];
+          }),
+        ),
+      })),
+      ownTitle: chosen?.ownTitle ?? null,
+      mode: chosen?.mode ?? null,
+      min: 1,
+      max: 1,
+      editable,
+      order: selected ? [selected] : [],
+      topics: periods
+        .map(chapter)
+        .filter((topic) => fitsStage(topic, stage) || topic.key === selected)
+        .map((topic) => ({
+          key: topic.key,
+          title: topic.title[locale],
+          question: topic.questions?.[0]
+            ? questionText(topic.questions[0], stage, undefined, locale)
+            : topic.title[locale],
+          group: null,
+          selected: topic.key === selected,
+          suggested: false,
+          answered: false,
+        })),
+    };
+  }
+
+  // Én periode fra listen, der passer til livsfasen, eller brugerens egen
+  // med et navn. Bogens emner bliver perioden og de faste kapitler.
+  private choosePeriod(
+    template: BookTemplate,
+    stage: LifeStage,
+    input: SetupAnswers['topics'],
+  ): SetupAnswers['topics'] {
+    const { periods, own, fixed } = template.period!;
+    if (input.topics.length !== 1) throw new BadRequestException('Choose one period');
+    const key = input.topics[0]!;
+    if (key === own) {
+      if (!input.ownTitle) throw new BadRequestException('Your own period needs a name');
+      return { mode: 'custom', topics: [key, ...fixed], ownTitle: input.ownTitle };
+    }
+    const topic = template.chapters.find((item) => item.key === key);
+    if (!periods.includes(key) || !topic || !fitsStage(topic, stage)) {
+      throw new BadRequestException('Unknown period');
+    }
+    return { mode: 'custom', topics: [key, ...fixed] };
+  }
+
   // Emnerne fra opsætningen. "Hjælp mig på vej" vælger emnerne her, så
   // forslaget kun står ét sted. Rækkefølgen er brugerens, når de har lagt
   // forslagene i en anden orden.
@@ -873,6 +963,7 @@ export class BooksService {
     template: BookTemplate,
     input: SetupAnswers['topics'],
   ): Promise<SetupAnswers['topics']> {
+    if (template.period) return this.choosePeriod(template, await this.lifeStage(userId), input);
     if (!template.choice) throw new BadRequestException('The book has no topics to choose');
     const stage = await this.lifeStage(userId);
     return {

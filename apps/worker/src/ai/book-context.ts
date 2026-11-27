@@ -36,7 +36,7 @@ export async function loadBook(db: Db, bookId: string) {
     .select({ answers: bookSetupSteps.answers })
     .from(bookSetupSteps)
     .where(and(eq(bookSetupSteps.bookId, bookId), eq(bookSetupSteps.step, 'topics')));
-  const chosen = setup ? (setup.answers as SetupAnswers['topics']).topics : undefined;
+  const chosen = setup ? (setup.answers as SetupAnswers['topics']) : undefined;
   // Formuleringerne, bogen fik af emnernes hovedspørgsmål.
   const choices = await db
     .select({

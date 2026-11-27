@@ -2,7 +2,7 @@ import { ApiError, useProfile } from '@storvify/api-client';
 import { isProfileComplete } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { SplashScreen } from '../components/ui/splash-screen';
+import { LoadingScreen } from '../components/ui/splash-screen';
 import { useI18n } from '../i18n/i18n';
 import { getPendingGift } from '../lib/pending-gift';
 import { getPendingInvite } from '../lib/pending-invite';
@@ -14,7 +14,7 @@ export function RequireProfile() {
   const session = useSession();
   const location = useLocation();
 
-  if (session === undefined) return <SplashScreen />;
+  if (session === undefined) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <ProfileGate session={session} />;
 }
@@ -23,7 +23,7 @@ function ProfileGate({ session }: { session: Session }) {
   const { t } = useI18n();
   const { data: profile, isPending, error, refetch, isFetching } = useProfile(session.user.id);
 
-  if (isPending) return <SplashScreen />;
+  if (isPending) return <LoadingScreen />;
   // Uden et svar fra api'en (ApiError) er det forbindelsen, der fejler.
   if (error) {
     return (

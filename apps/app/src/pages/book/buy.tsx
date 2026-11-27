@@ -10,13 +10,14 @@ import {
 // kører på betalingssiden (PROJECT.md).
 import type { Stripe } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { ENV } from 'varlock/env';
 import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { FormError } from '../../components/ui/form-error';
 import { LegalModal } from '../../components/ui/legal-modal';
 import { GiftIcon, LockIcon } from '../../components/icons';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { Logo } from '../../components/ui/logo';
 import { formatPrice } from '../../lib/price';
@@ -35,7 +36,7 @@ export function Buy() {
   const { data: book, isPending, error } = useBook(id);
   const sample = useBookSample(id);
 
-  if (isPending || sample.isPending) return null;
+  if (isPending || sample.isPending) return <LoadingScreen />;
   if (error || sample.error) return <Navigate to={`/books/${id}`} replace />;
   if (sample.data.paid) return <Navigate to={`/books/${id}/sample`} replace />;
 
@@ -330,13 +331,13 @@ function UseGift({
 // trykkes, før det er sat. Ordren gemmer tidspunktet, og
 // ordrebekræftelsen gentager det (docs/DOMAIN.md). Linket åbner vilkårene ved
 // afsnittet om fortrydelsesret; det står uden for label, så et tryk på det ikke
-// sætter fluebenet. På desktop er teksten højst så bred, at den står på to
-// linjer på dansk og engelsk.
+// sætter fluebenet. Teksten fylder spaltens bredde, så den med linket står på
+// to linjer på desktop.
 function Waiver({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   const { t } = useI18n();
   const [reading, setReading] = useState(false);
   return (
-    <div className="flex items-start gap-3 text-[15px] leading-snug text-pretty lg:max-w-[35rem]">
+    <div className="flex items-start gap-3 text-[15px] leading-snug text-pretty">
       <input
         id="buy-waiver"
         type="checkbox"
@@ -404,54 +405,138 @@ function Payment({
 }) {
   const { t } = useI18n();
   const checkout = useCheckout(id);
-  // Sessionen hører til én længde og ét valg af kredit; skiftes de, venter
-  // siden på en ny.
+  // Sessionen hører til én længde og ét valg af kredit; skiftes de, laves en
+  // ny. Nøglen er et promise, så Stripe går i gang med felterne, mens api'en
+  // stadig laver sessionen. n giver hver session sine egne felter.
   const key = `${pages}:${useCredit}`;
-  const [session, setSession] = useState<{ key: string; secret: string | null } | null>(null);
-  const secret = session?.key === key ? session.secret : null;
-  const { mutate } = checkout;
+  const [session, setSession] = useState<{
+    key: string;
+    n: number;
+    secret: Promise<string>;
+  } | null>(null);
+  const { mutateAsync } = checkout;
   const dark = useDarkTheme();
+  // Den første session laves med det samme; først ved skift venter vi.
+  const made = useRef(0);
+
+  // Stripe.js hentes, mens sessionen laves, i stedet for bagefter. Det er
+  // stadig kun her på betalingssiden.
+  useEffect(() => {
+    void stripeFor(locale);
+  }, [locale]);
 
   useEffect(() => {
-    // Venter et øjeblik, så hurtige skift mellem længder ikke laver en
-    // session for hver.
+    // Ved skift venter vi et øjeblik, så hurtige skift mellem længder ikke
+    // laver en session for hver.
     const timer = setTimeout(
-      () =>
-        mutate(
-          { pages, useCredit, embedded: true },
-          {
-            onSuccess: ({ clientSecret }) =>
-              setSession({ key: `${pages}:${useCredit}`, secret: clientSecret }),
+      () => {
+        const secret = mutateAsync({ pages, useCredit, embedded: true }).then(
+          ({ clientSecret }) => {
+            if (!clientSecret) throw new Error('No client secret');
+            return clientSecret;
           },
-        ),
-      300,
+        );
+        // Fejler kaldet, viser siden fejlen (checkout.isError eller Stripes egen).
+        secret.catch(() => undefined);
+        made.current += 1;
+        setSession({ key: `${pages}:${useCredit}`, n: made.current, secret });
+      },
+      made.current > 0 ? 300 : 0,
     );
     return () => clearTimeout(timer);
-  }, [pages, useCredit, mutate]);
+  }, [pages, useCredit, mutateAsync]);
 
   if (checkout.isError) return <FormError>{t('sample.checkoutError')}</FormError>;
-  if (!secret) {
-    return (
-      <div role="status" className="flex min-h-40 items-center justify-center">
-        <span className="loading loading-spinner" aria-label={t('buy.loading')} />
-      </div>
-    );
-  }
+  if (session?.key !== key) return <PaymentSkeleton due={due} waived={waived} onWaive={onWaive} />;
   return (
     // Skiftes temaet, tegnes felterne igen i det nye.
     <CheckoutElementsProvider
-      key={`${secret}:${dark}`}
+      key={`${session.n}:${dark}`}
       stripe={stripeFor(locale)}
-      options={{ clientSecret: secret, elementsOptions: { appearance: appearance(dark) } }}
+      options={{ clientSecret: session.secret, elementsOptions: { appearance: appearance(dark) } }}
     >
       <PayForm id={id} due={due} waived={waived} onWaive={onWaive} />
     </CheckoutElementsProvider>
   );
 }
 
+// Står, mens Stripe henter felterne: fire rækker i samme højde som Stripes
+// betalingsmetoder, så siden ikke hopper, når de kommer. Fluebenet og
+// "Betal" står der allerede; knappen kan først trykkes, når felterne er klar.
+function PaymentSkeleton({
+  due,
+  waived,
+  onWaive,
+}: {
+  due: string;
+  waived: boolean;
+  onWaive: (waived: boolean) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-6">
+      <div aria-busy className="flex flex-col gap-2">
+        <span className="sr-only" role="status">
+          {t('buy.loading')}
+        </span>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} aria-hidden className="skeleton h-[55px] rounded-xl" />
+        ))}
+      </div>
+      <PayFooter
+        due={due}
+        waived={waived}
+        onWaive={onWaive}
+        ready={false}
+        busy={false}
+        error={null}
+      />
+    </div>
+  );
+}
+
+// Fluebenet, en evt. fejl og "Betal" under felterne, også mens de hentes.
+function PayFooter({
+  due,
+  waived,
+  onWaive,
+  ready,
+  busy,
+  error,
+}: {
+  due: string;
+  waived: boolean;
+  onWaive: (waived: boolean) => void;
+  ready: boolean;
+  busy: boolean;
+  error: string | null;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Waiver checked={waived} onChange={onWaive} />
+      {error && <FormError>{error}</FormError>}
+      <div className="flex flex-col gap-3.5">
+        <button
+          type="submit"
+          disabled={!ready || busy || !waived}
+          className="btn btn-secondary btn-lg h-15 rounded-full border-0 text-lg font-bold transition-transform duration-150 ease-out active:scale-[0.97]"
+        >
+          {busy && <span className="loading loading-spinner loading-sm" />}
+          {t('buy.pay', { amount: due })}
+        </button>
+        <p className="flex items-center justify-center gap-2 text-center text-sm text-pretty sv-muted">
+          <LockIcon className="size-4 shrink-0" />
+          {t('buy.secure')}
+        </p>
+      </div>
+    </>
+  );
+}
+
 // Stripes felter i Storvifys farver. Stripe kan ikke læse CSS-variabler, så
-// temaets farver hentes fra siden, når felterne tegnes: i lys creme og
-// bordeaux som før, i mørk temaets mørke flade og dæmpede creme.
+// temaets farver hentes fra siden, når felterne tegnes: felterne har samme
+// flade som oversigten, med bordeaux i lys og dæmpet creme i mørk.
 function appearance(dark: boolean) {
   const token = (name: string) =>
     getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -459,7 +544,8 @@ function appearance(dark: boolean) {
     theme: dark ? ('night' as const) : ('stripe' as const),
     variables: {
       colorPrimary: token('--color-primary'),
-      colorBackground: token(dark ? '--color-base-200' : '--color-base-100'),
+      // Samme creme som oversigten ved siden af (bg-base-200).
+      colorBackground: token('--color-base-200'),
       colorText: token('--color-base-content'),
       fontFamily: '"DM Sans", system-ui, sans-serif',
       borderRadius: '12px',
@@ -491,11 +577,7 @@ function PayForm({
   const [express, setExpress] = useState(false);
 
   if (result.type === 'loading') {
-    return (
-      <div role="status" className="flex min-h-40 items-center justify-center">
-        <span className="loading loading-spinner" aria-label={t('buy.loading')} />
-      </div>
-    );
+    return <PaymentSkeleton due={due} waived={waived} onWaive={onWaive} />;
   }
   if (result.type === 'error') return <FormError>{t('sample.checkoutError')}</FormError>;
 
@@ -567,22 +649,7 @@ function PayForm({
         </p>
       </div>
       <PaymentElement options={{ layout: 'accordion' }} />
-      <Waiver checked={waived} onChange={onWaive} />
-      {error && <FormError>{error}</FormError>}
-      <div className="flex flex-col gap-3.5">
-        <button
-          type="submit"
-          disabled={busy || !waived}
-          className="btn btn-secondary btn-lg h-15 rounded-full border-0 text-lg font-bold transition-transform duration-150 ease-out active:scale-[0.97]"
-        >
-          {busy && <span className="loading loading-spinner loading-sm" />}
-          {t('buy.pay', { amount: due })}
-        </button>
-        <p className="flex items-center justify-center gap-2 text-center text-sm text-pretty sv-muted">
-          <LockIcon className="size-4 shrink-0" />
-          {t('buy.secure')}
-        </p>
-      </div>
+      <PayFooter due={due} waived={waived} onWaive={onWaive} ready busy={busy} error={error} />
     </form>
   );
 }

@@ -2,7 +2,7 @@ import {
   closestCenter,
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
@@ -20,8 +20,9 @@ import { useI18n } from '../../i18n/i18n';
 
 /**
  * Rammen om en liste, hvis rækker kan trækkes på plads med `useSortable`
- * (rækkens id er emnets nøgle). Kun lodret, og på touch venter den et
- * øjeblik, så man stadig kan scrolle forbi listen. Med tastaturet tager man
+ * (rækkens id er emnets nøgle). Man tager fat i hele rækken. Kun lodret, og
+ * på touch venter den et øjeblik, så man stadig kan scrolle forbi listen
+ * (derfor mus og touch hver for sig, ikke pointer). Med tastaturet tager man
  * fat i håndtaget med mellemrum, flytter med pilene og slipper med mellemrum;
  * skærmlæseren får det at vide på brugerens sprog. `titles` giver emnernes
  * navne til det.
@@ -39,7 +40,7 @@ export function SortableKeys({
 }) {
   const { t } = useI18n();
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );

@@ -45,6 +45,15 @@ login / opret konto
   "Tilbage" til bogtypen til venstre for "Begynd din historie" på tablet og
   desktop; på mobil går pilen øverst til bogtypen i stedet. Knappen på bogtypen hedder "Begynd din
   historie", når bogen oprettes med det samme (bogtyper uden emnetrin). Trin og fremskridt hører til interviewet.
+  På emnetrinnet står "Jeg vælger selv" først og er valgt på forhånd uden
+  emner; et lille "Ny"-mærke øverst til højre på "Hjælp mig på vej" viser,
+  at vi også kan hjælpe med at vælge, til det første emne er valgt (26. nov. 2026).
+  "Tilpas emnerne selv" under forslagene tager forslagene med.
+  Titlen på bogtypen og emnerne står i midten af headeren i stedet for over
+  indholdet. På emnetrinnet viser en lille hoppende pil i en svag cirkel over
+  knapperne, at listen fortsætter, når den går ned under dem, til man
+  scroller. På mobil står de fire bogtyper i én række uden overskrifterne
+  (27. nov. 2026).
   Spørgsmålet om oplæsning er fjernet: oplæsning med egen stemme er
   udgangspunktet, og samtykket til stemmekloning spørges om før mini-guiden (se
   **Samtykke** under Plan).
@@ -105,7 +114,8 @@ login / opret konto
   "Godkend og næste" på samme linje; kapitlet er godkendt, når der trykkes på
   knappen, ikke når det åbnes. Er teksten låst, eller er et ønske åbent, går
   knappen bare videre. Hvilke kapitler der er godkendt, gemmes i browseren på
-  enheden. "Godkend bogen" er slået fra, til alle kapitler er godkendt, og
+  enheden; er teksten låst, står alle kapitler som godkendt, også på en anden
+  enhed (#112). "Godkend bogen" er slået fra, til alle kapitler er godkendt, og
   låser teksten (`POST /books/:id/chapters/approve` sætter
   `locked_at` på alle kapitler), og bogen er klar (`ready`). Gennemlæsningen
   kommer efter købet; før det giver api'en kun kapitel 1 og afviser ønsker
@@ -168,7 +178,9 @@ login / opret konto
     skrivningen af resten, og bogen går til `writing` og så `review`. Regler i `docs/DOMAIN.md` ("Smagsprøve og
     betaling"). Samtykketeksten er et udkast, som en jurist skal læse.
 - **Trinnet `voicing`** følges på storyflowet (`/books/:id/story`), ligesom
-  skrivningen: efter godkendelsen læses hele bogen op (vores tur,
+  skrivningen. "Godkend bogen" lander her og erstatter kapitellisten i
+  browserens historik, så tilbage ikke går til en godkendt liste (#112,
+  27. nov. 2026). Efter godkendelsen læses hele bogen op (vores tur,
   `docs/BOOK_PIPELINE.md`, "Oplæsning"). Under "Bogen gøres færdig" i rejsen
   står en boks, hvor titlen følger stemmen ("Vi læser din bog op med din
   stemme / Idas / Mads' stemme"), med en linje for, hvor mange kapitler der
@@ -440,11 +452,19 @@ når du vil". Den valgte types tre punkter ("Sådan bliver bogen") står i en
 boks ved siden af på desktop og folder sig ud under valget på mobil.
 De tre første er guidede (interview med faste emner), den fjerde er fri:
 
-- `one-chapter` (standard): "Ét kapitel af livet". Få emner fortalt godt, det
-  der passer til grundproduktet på 10 sider. Emnerne må gerne spænde over
-  flere perioder.
+- `one-chapter` (standard): "Ét kapitel af livet". Én periode af livet
+  fortalt i dybden, det der passer til grundproduktet på 10 sider. Fra
+  skabelonversion 3 vælger man perioden og ikke emner (se **Perioden** under
+  Emnerne). Bøger fra version 2 har stadig emner fra hele livet.
 - `life-story`: hele livet. Bliver først godt med flere sider.
-- `legacy`: det, man vil give videre, til de næste generationer.
+- `legacy`: det, man vil give videre, skrevet til dem, man fortæller til.
+  Fra skabelonversion 2 (27. nov. 2026) fem faste kapitler med tre
+  hovedspørgsmål hver, ligesom Ét kapitel: Til dig, der læser (hvem bogen er
+  til, og hvorfor nu), Det, der har formet mig, Det, livet har lært mig,
+  Familiens historier og Mine ønsker for dig. Hvert spørgsmål beder om en
+  episode, fordi skriverammen kræver, at værdier og råd står i noget, der er
+  sket. Version 1 havde kun emnernes titler ("Fortæl om værdier"), så næsten
+  alt blev fortalt på de opfølgende spørgsmål; dens bøger beholder den.
 - `free`: "Fortæl frit". Ingen emner. Man indtaler minder, når man vil, og
   AI'en finder emnerne bagefter. Se **Fortæl frit** nedenfor.
 
@@ -464,9 +484,42 @@ Bogtypen kan ikke skiftes, når opsætningen er færdig.
 
 ### Emnerne (trin 2)
 
-"Ét kapitel af livet" og "Livshistorie" har fra skabelonversion 2 et
-emnekatalog (`choice` i skabelonen), og opsætningen spørger "Hvordan vil du
-lave bogen?":
+**Perioden.** "Ét kapitel af livet" fra skabelonversion 3 (`period` i
+skabelonen, besluttet 27. nov. 2026). Emnetrinnet spørger "Hvilken periode
+vil du fortælle om?", og man vælger én (`PeriodPicker`, hver periode med et
+ikon og kun titlen, ingen eksempelspørgsmål): Da du var barn, Da
+du var teenager, Da du fandt kærligheden, Dit arbejdsliv eller Da du blev
+forælder (kun fra 30 år, som i kataloget). Perioderne genbruger katalogets
+emner og deres tre hovedspørgsmål. Det sidste valg er "Din egen periode":
+man giver den et navn ("Årene i Grønland"), og spørgsmålet bliver "Fortæl om
+Årene i Grønland". Bogen får altid fem kapitler i samme rækkefølge: perioden
+og fire faste om den tid (Hverdagen i den tid, Menneskene i den tid, En dag,
+du aldrig glemmer, og Det, du ved i dag), hver med tre hovedspørgsmål. De
+faste kapitler hedder noget om den valgte periode (`period.titles` i
+skabelonen, 27. nov. 2026): fx Hverdagen som barn, Menneskene i din barndom,
+En dag fra din barndom og Det, barndommen lærte dig. Titlerne kommer fra
+`bookTopics`, så de står ens i interviewet, "Dine svar" og den skrevne bog.
+Brugerens egen periode beholder titlerne ovenfor, for et navn, brugeren selv
+har skrevet, kan ikke bøjes. Spørgsmålene i kapitlerne er de samme for alle
+perioder ("… i den tid"). Ved siden af valget står bogens indhold med de fem
+kapitler (kun på desktop); kapitlerne skifter titel, mens man vælger
+(`fixed[].periods` i kataloget).
+Api'en lægger de faste kapitler efter perioden, så appen sender kun perioden
+(og navnet). Perioden kan ikke ændres, når bogen er oprettet: kapitlerne
+bygger på den, så der er ingen "Ret emner" og ingen "Spring emnet over".
+De faste kapitler har egne nøgler (`period-…`), så bankens reservespørgsmål
+til kataloget ikke trækker bogen ud af perioden.
+
+**Din egen periode** har kun ét hovedspørgsmål, og man fortæller frit.
+Opfølgende spørgsmål kommer først, når der er fortalt 5 minutter under den
+(`OWN_PERIOD_MINUTES`, workeren venter med at skrive dem). Indtil da står
+emnets spørgsmål med en linje om, hvor mange minutter der er fortalt, og
+interviewet venter ikke på et spørgsmål. Derefter fylder de opfølgende
+spørgsmål emnets tre trin som i bogtyper uden katalog.
+
+"Ét kapitel af livet" (version 2) og "Livshistorie" har et emnekatalog
+(`choice` i skabelonen), og opsætningen spørger "Hvordan vil du lave
+bogen?":
 
 - **Hjælp mig på vej** (`suggested`): api'en vælger skabelonens forslag, der
   passer til brugerens livsfase (`suggestedTopics`). Fx får man under 30 år
@@ -475,8 +528,8 @@ lave bogen?":
 - **Jeg vælger selv** (`custom`): kataloget med flueben, hvert emne med sit
   hovedspørgsmål, samlet under livsfasen (`group` i kataloget: opvæksten,
   voksenlivet, på tværs af livet). Det valgte står i "Din bog" ved siden af
-  (desktop) eller over knappen (mobil). Ét kapitel tillader 5-8 emner,
-  Livshistorie 8 til hele kataloget (14).
+  (desktop) eller over knappen (mobil). Ét kapitel (version 2) tillader 5-8
+  emner, Livshistorie 8 til hele kataloget (14).
 
 De to måder vælges med en kontakt i to dele, så valget ikke ligner emnerne.
 
@@ -535,7 +588,7 @@ ikke en ny kolonne (check-constrainten på `step` skal dog udvides).
 | Trin | Svar |
 | --- | --- |
 | `type` | `{ templateId }` |
-| `topics` | `{ mode: 'suggested' \| 'custom', topics }`. Kun bogtyper med emnekatalog. "Ret emner" skriver `mode: 'custom'` |
+| `topics` | `{ mode: 'suggested' \| 'custom', topics, ownTitle? }`. Kun bogtyper med emnekatalog eller perioder. "Ret emner" skriver `mode: 'custom'`. Ved en periode er `topics` perioden og de faste kapitler, og `ownTitle` er navnet på brugerens egen periode (`own`) |
 
 `voice` (`{ readAloud }`) er udgået. Gamle rækker ligger der stadig, og
 check-constrainten tillader dem, indtil de fjernes sammen i en senere migration.
@@ -716,8 +769,16 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
 - **`/books/:id/memories`** (`routes/memories.tsx`) er trinnet `memories` i
   stedet for storyflow og interview. Øverst "12 af 45 min" med en
   fremdriftsbjælke, så listen over minder (nyeste først), og nederst samme
-  optageknap og "Skriv i stedet" som i interviewet. Uden minder vises tre
-  forslag fra Notion-listen, hvis man går i stå.
+  bund som interviewet (27. nov. 2026): den sandfarvede bund med mikrofonen i
+  midten og "Skriv" til højre, optagelsen i `RecordingCard` (pause, fortsæt,
+  forfra og "Gem minde", der gemmer med det samme), og "Skriv" skifter bunden
+  til et tekstfelt i indspillerens farver med "Tal i stedet". Et valgt
+  spørgsmål fra "Luk hullerne" står over mikrofonen og over tekstfeltet.
+  Tekstfeltet midt på siden er fjernet. Over listen står én idé
+  at fortælle ud fra (12 i alt, nogle fra Notion-listen) med "En anden idé";
+  efter hvert gemt minde står den næste. Idéen står ikke, mens der er åbne
+  spørgsmål fra "Luk hullerne", for de bygger på det, der er fortalt
+  (27. nov. 2026).
 - **Et minde** er en `interview_messages`-række uden emne (`topic_key` er
   null, migration 0013). Det gemmes med de samme kald som interviewets svar
   uden `topicKey`, så upload og Scribe-transskription genbruges uændret.
@@ -727,9 +788,10 @@ bogtypen (`storyMethod` i `packages/shared/src/flow.ts`, se
   regnestykket for 10 sider (`bookMinutes`, 4,5 minutter pr. side). Taletiden måles i ord (130 ord/min,
   `memoryMinutes`), så pauser ikke tæller. Indtil lyden er transskriberet,
   tæller dens længde. Når minimum er nået, står der, at der er nok til bogen.
-  `POST /books/:id/write` afviser en fri bog under minimum (409). Over
-  minimum svarer den 501, fordi skrivningen af en fri bog (AI'en finder
-  kapitlerne i minderne) ikke er bygget endnu.
+  `POST /books/:id/facts` afviser en fri bog under minimum (409). Derfra går
+  en fri bog samme vej som en guidet: fakta, disposition uden faste emner
+  (Opus finder opbygningen i fakta, `docs/BOOK_PIPELINE.md`, "Fortæl frit i
+  pipelinen") og skrivning.
 - **Luk hullerne (#60).** Når minimum er nået, viser siden "Vil du fortælle
   lidt mere?" med op til fem korte spørgsmål om det, der er nævnt uden en
   historie (`GET /books/:id/gaps`, `docs/BOOK_PIPELINE.md`, 1b). "Fortæl om

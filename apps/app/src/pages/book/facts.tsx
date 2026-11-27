@@ -33,6 +33,7 @@ import {
   TrashIcon,
   UserIcon,
 } from '../../components/icons';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 
 // Story bible (docs/BOOK_PIPELINE.md, fase 2), designet "D11 Tjek fakta":
@@ -51,7 +52,7 @@ export function Facts() {
   const [guide, setGuide] = useState<boolean | null>(null);
   const guideOpen = guide ?? !factsGuideSeen();
 
-  if (isPending || facts.isPending) return null;
+  if (isPending || facts.isPending) return <LoadingScreen />;
   if (error || facts.error) return <Navigate to="/" replace />;
   const { status } = facts.data;
   if (status === null || status === 'approved') return <Navigate to={`/books/${id}`} replace />;
