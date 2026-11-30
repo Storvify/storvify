@@ -535,7 +535,7 @@ function EmptyTopic({
       <span aria-hidden className="size-7 shrink-0 rounded-full border-[2.5px] border-base-300 sm:hidden" />
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5">
         <h2 className="text-xl font-bold leading-snug max-sm:text-[17px]">{topic.title}</h2>
-        <span className="text-sm sv-muted">{t('answers.empty')}</span>
+        <span className="text-sm sv-muted sm:ml-auto">{t('answers.empty')}</span>
       </div>
       {editable && <ChevronRightIcon className="size-5 shrink-0 sv-muted sm:hidden" />}
       <div className="flex shrink-0 items-center gap-3 max-sm:hidden">

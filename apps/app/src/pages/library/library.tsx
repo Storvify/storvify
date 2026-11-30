@@ -273,7 +273,7 @@ function LibrarySkeleton({ view }: { view: View }) {
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 md:short:gap-6 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className={`flex flex-col gap-2.5 md:gap-4 ${i === 3 ? 'max-lg:hidden' : ''} ${i === 2 ? 'max-md:hidden' : ''}`}>
-              <div className="skeleton h-[224px] rounded-[20px] md:h-[288px] md:short:h-[240px] md:rounded-box" />
+              <div className="skeleton h-[224px] rounded-[20px] sm:h-[288px] md:short:h-[240px] md:rounded-box" />
               <div className="flex flex-col gap-1.5">
                 <div className="skeleton h-5 w-3/4" />
                 <div className="skeleton h-4 w-1/2" />
@@ -481,16 +481,18 @@ export function Library() {
               <div key={book.id} className="relative">
               <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
                 {/* Samme luft under omslaget som over knapperne i toppen: 12 px
-                    over ⋯ på mobil (BookMenu, top-3), 16 px fra md. */}
-                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-3 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 md:h-[288px] md:short:h-[240px] md:rounded-box md:pb-4">
+                    over ⋯ på mobil (BookMenu, top-3), 16 px fra md. Mellem sm og
+                    md er kortet højt og bredt nok til 24 px; fra md ville omslaget
+                    så ramme hjørnets badge i de smallere kolonner. */}
+                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-3 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 sm:h-[288px] sm:pb-6 md:short:h-[240px] md:rounded-box md:pb-4">
                   <div
-                    className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 md:h-[200px] md:w-[140px] md:rounded-[4px_10px_10px_4px] md:border-l-[7px] md:px-4 md:py-[18px] sv-cover-${book.coverColor}`}
+                    className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 sm:h-[200px] sm:w-[140px] sm:rounded-[4px_10px_10px_4px] sm:border-l-[7px] sm:px-4 sm:py-[18px] sv-cover-${book.coverColor}`}
                   >
                     {/* Omslaget er en tegning i fast størrelse, så titlen følger ikke tekststørrelsen og klippes efter fem linjer. Et for langt ord gør skriften mindre (FitTitle). */}
-                    <FitTitle title={book.title} className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal md:text-[19px]" />
+                    <FitTitle title={book.title} className="sv-display line-clamp-5 text-[15px] leading-tight tracking-normal sm:text-[19px]" />
                     <span className="flex gap-[3px]" aria-hidden>
-                      <span className="size-[5px] rounded-full bg-(--sv-dot-1) md:size-1.5" />
-                      <span className="size-[5px] rounded-full bg-(--sv-dot-2) md:size-1.5" />
+                      <span className="size-[5px] rounded-full bg-(--sv-dot-1) sm:size-1.5" />
+                      <span className="size-[5px] rounded-full bg-(--sv-dot-2) sm:size-1.5" />
                     </span>
                   </div>
                 </div>
@@ -505,7 +507,7 @@ export function Library() {
             );
           })}
           <Link to="/books/create" data-tour="new-book" className="flex flex-col gap-2.5 md:gap-4">
-            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center md:h-[288px] md:gap-3.5 md:rounded-box">
+            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center sm:h-[288px] md:gap-3.5 md:rounded-box">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
                 <PlusIcon className="size-[22px] md:size-6" />
               </span>

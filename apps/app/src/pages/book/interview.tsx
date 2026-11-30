@@ -32,7 +32,7 @@ import {
 } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose, useMedia } from '../../components/ui/drag-to-close';
 import { DeleteAnswerDialog } from '../../components/book/answer-actions';
@@ -835,7 +835,7 @@ function InterviewScreen({
               >
                 {ideas ? (
                   <>
-                    <h2 id="ledetraade" className="sv-display mb-3 text-base">
+                    <h2 id="ledetraade" className="mb-3 text-[15px] font-medium sv-muted">
                       {t('interview.ideasTitle')}
                     </h2>
                     <Ideas key={asking} prompts={prompts} paged={mobile} />
@@ -1479,13 +1479,11 @@ function ToldSheet({
                       line={a < group.answers.length - 1}
                     >
                       <div className="group relative">
-                        <button
-                          type="button"
-                          onClick={() => setOpen(open === answer.id ? null : answer.id)}
-                          aria-expanded={open === answer.id}
-                          className="-mx-2 flex w-[calc(100%+1rem)] flex-col gap-1 rounded-lg px-2 pt-1.5 pb-3 text-left transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary"
-                        >
-                          <span className="flex items-center justify-between gap-3 text-[13px] sv-muted">
+                        <FoldedAnswer
+                          text={answer.failed ? null : answer.text}
+                          open={open === answer.id}
+                          onToggle={() => setOpen(open === answer.id ? null : answer.id)}
+                          head={
                             <span>
                               {answerSource(answer, t, locale)}
                               {copiedId === answer.id && (
@@ -1495,23 +1493,17 @@ function ToldSheet({
                                 </span>
                               )}
                             </span>
-                            <ChevronDownIcon
-                              className={`size-4 shrink-0 transition-transform ${open === answer.id ? 'rotate-180' : ''}`}
-                            />
-                          </span>
+                          }
+                        >
                           {answer.failed ? (
                             <span className="text-error">{t('answers.failedShort')}</span>
-                          ) : answer.text === null ? (
+                          ) : (
                             <span className="flex items-center gap-2 sv-muted">
                               <span className="loading loading-spinner loading-sm" />
                               {t('answers.transcribing')}
                             </span>
-                          ) : (
-                            <span className={`whitespace-pre-line ${open === answer.id ? '' : 'line-clamp-2'}`}>
-                              {answer.text}
-                            </span>
                           )}
-                        </button>
+                        </FoldedAnswer>
                         {/* Uden for foldeknappen, så et tryk ikke folder svaret ud. */}
                         {!touch && answer.text && (
                           <div className="absolute top-0 right-6 flex items-center">
@@ -1860,6 +1852,66 @@ function WriteCard({
         </button>
       </div>
     </form>
+  );
+}
+
+// Et svar i arket "Det har du fortalt", foldet sammen til to linjer. Kun et
+// svar, der er længere end de to linjer, kan foldes ud og har pilen; et kort
+// svar, et svar, der skrives ud, og et, der fejlede, står bare. Længden måles
+// igen, når arket skifter bredde. `children` står i stedet for teksten, mens
+// der ingen er.
+function FoldedAnswer({
+  text,
+  open,
+  onToggle,
+  head,
+  children,
+}: {
+  text: string | null;
+  open: boolean;
+  onToggle: () => void;
+  head: ReactNode;
+  children: ReactNode;
+}) {
+  // Teksten får en ny node, når svaret skifter mellem div og knap, så den
+  // holdes i state og ikke i en ref, og målingen følger med.
+  const [el, setEl] = useState<HTMLSpanElement | null>(null);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    // Foldet ud er der intet at måle; svaret var langt, da det blev foldet ud.
+    if (!el || open) return;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el, text, open]);
+  const content = (
+    <>
+      <span className="flex items-center justify-between gap-3 text-[13px] sv-muted">
+        {head}
+        {long && <ChevronDownIcon className={`size-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />}
+      </span>
+      {text === null ? (
+        children
+      ) : (
+        <span ref={setEl} className={`whitespace-pre-line ${open ? '' : 'line-clamp-2'}`}>
+          {text}
+        </span>
+      )}
+    </>
+  );
+  const layout = '-mx-2 flex w-[calc(100%+1rem)] flex-col gap-1 rounded-lg px-2 pt-1.5 pb-3 text-left';
+  if (!long) return <div className={layout}>{content}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className={`${layout} transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary`}
+    >
+      {content}
+    </button>
   );
 }
 
