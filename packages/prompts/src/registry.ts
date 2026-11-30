@@ -1,4 +1,4 @@
-import type { LifeStage, Locale } from '@storvify/shared';
+import { topicShape, type LifeStage, type Locale, type StoredTopicShapes } from '@storvify/shared';
 import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
 import {
   followUpQuestionsDaV1,
@@ -44,7 +44,7 @@ import {
 } from './story-bible';
 import { freeV1 } from './templates/free';
 import { legacyV1, legacyV2 } from './templates/legacy';
-import { lifeStoryV1, lifeStoryV2 } from './templates/life-story';
+import { lifeStoryV1, lifeStoryV2, lifeStoryV3, lifeStoryV4 } from './templates/life-story';
 import { oneChapterV1, oneChapterV2, oneChapterV3 } from './templates/one-chapter';
 import type { BookTemplate, PromptDefinition, TemplateTopic } from './types';
 
@@ -99,6 +99,8 @@ const templates: BookTemplate[] = [
   oneChapterV3,
   lifeStoryV1,
   lifeStoryV2,
+  lifeStoryV3,
+  lifeStoryV4,
   legacyV1,
   legacyV2,
   freeV1,
@@ -133,7 +135,7 @@ export function getLatestTemplate(id: string) {
 }
 
 /** Det, opsætningen har gemt om bogens emner (emnetrinnets svar). */
-export interface ChosenTopics {
+export interface ChosenTopics extends StoredTopicShapes {
   topics: readonly string[];
   ownTitle?: string;
 }
@@ -148,7 +150,12 @@ export interface ChosenTopics {
  */
 export function bookTopics(template: BookTemplate, chosen?: ChosenTopics): TemplateTopic[] {
   if (!template.choice && !template.period) return template.chapters;
-  const find = (key: string) => template.chapters.find((topic) => topic.key === key) ?? [];
+  // Kan bogen fortælles på to måder, kommer hvert emne fra det katalog, emnet
+  // fortælles efter (topicShape).
+  const find = (key: string) =>
+    (template.open && topicShape(chosen, key) === 'open' ? template.open : template.chapters).find(
+      (topic) => topic.key === key,
+    ) ?? [];
   if (template.period) {
     const keys = chosen?.topics ?? template.period.fixed;
     const titles = chosen ? template.period.titles?.[chosen.topics[0] ?? ''] : undefined;

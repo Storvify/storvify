@@ -9,6 +9,7 @@ import { GapsModule } from './gaps/gaps.module';
 import { OrdersModule } from './orders/orders.module';
 import { OutlineModule } from './outline/outline.module';
 import { GiftsModule } from './gifts/gifts.module';
+import { ReportsModule } from './reports/reports.module';
 import { RequestsModule } from './requests/requests.module';
 import { RetentionModule } from './retention/retention.module';
 import { TranscriptionModule } from './transcription/transcription.module';
@@ -33,6 +34,7 @@ import { WritingModule } from './writing/writing.module';
     OrdersModule,
     RequestsModule,
     VoiceSampleModule,
+    ReportsModule,
   ],
 })
 export class WorkerModule {}

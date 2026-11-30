@@ -15,16 +15,19 @@ const stagePaths = {
   setup: (book) => `${bookPath(book)}/setup/${book.setupStep ?? 'type'}`,
   interview: (book) => `${bookPath(book)}/story`,
   memories: (book) => `${bookPath(book)}/memories`,
-  // Mens vi læser svarene, står ventetiden i overblikket; derefter tjekkes fakta.
-  facts: (book) =>
-    book.progress.actor === 'storvify' ? `${bookPath(book)}/story` : `${bookPath(book)}/facts`,
+  // Mens vi læser svarene, står ventetiden i overblikket. Bogen åbner også
+  // dér, når fakta er klar til at blive tjekket: overblikket sender selv
+  // videre til faktatjekket, hvis man venter dér, når de bliver klar, og
+  // ellers står "Tjek fakta" ved trinnet.
+  facts: (book) => `${bookPath(book)}/story`,
   // Kapitlerne lægges af sig selv, og ventetiden står i overblikket.
   outline: (book) => `${bookPath(book)}/story`,
   writing: (book) => `${bookPath(book)}/story`,
   review: (book) => `${bookPath(book)}/review`,
   // Mens kapitel 1 skrives, følger brugeren det på storyflowet.
-  sample: (book) =>
-    book.progress.actor === 'storvify' ? `${bookPath(book)}/story` : `${bookPath(book)}/sample`,
+  // Bogen åbner også dér, når kapitel 1 er klar; som ved fakta sender
+  // overblikket selv videre til smagsprøven, hvis man venter dér.
+  sample: (book) => `${bookPath(book)}/story`,
   // Oplæsningen følges på storyflowet, ligesom skrivningen.
   voicing: (book) => `${bookPath(book)}/story`,
   ready: (book) => `${bookPath(book)}/read`,

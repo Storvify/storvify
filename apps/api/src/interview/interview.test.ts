@@ -282,6 +282,8 @@ it('et svar på et reservespørgsmål tæller som svar på hovedspørgsmålet og
 // det sprog, interviewet vises på.
 it('et reservespørgsmål kommer med sine ledetråde på interviewets sprog', async () => {
   const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  // En bog med tre faste hovedspørgsmål pr. emne ("Ét kapitel af livet").
+  const bookId = (await books.create(OWNER_ID, { templateId: 'one-chapter', topics: { mode: 'custom', topics: ['childhood'] } })).id;
   const book = await books.getAsCreator(OWNER_ID, bookId);
   vi.spyOn(books, 'getAsCreator').mockResolvedValue({
     ...book,
@@ -323,6 +325,8 @@ it('et reservespørgsmål kommer med sine ledetråde på interviewets sprog', as
 // når emnets hovedspørgsmål er besvaret, så de aldrig står imellem dem.
 it('opfølgende spørgsmål vises først efter hovedspørgsmålene og kun, når emnet mangler indhold', async () => {
   const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  // En bog med tre faste hovedspørgsmål pr. emne ("Ét kapitel af livet").
+  const bookId = (await books.create(OWNER_ID, { templateId: 'one-chapter', topics: { mode: 'custom', topics: ['childhood'] } })).id;
   const book = await books.getAsCreator(OWNER_ID, bookId);
   vi.spyOn(books, 'getAsCreator').mockResolvedValue({
     ...book,
@@ -348,6 +352,32 @@ it('opfølgende spørgsmål vises først efter hovedspørgsmålene og kun, når 
   expect((await first()).followUps).toEqual([]);
 });
 
+// Et åbent emne ("Hele mit liv" version 3) har ét hovedspørgsmål, man
+// fortæller frit til. De opfølgende spørgsmål er emnets næste trin, så de
+// vises også, når der er fortalt nok under emnet; ellers ventede interviewet
+// på et spørgsmål, der aldrig kom.
+it('i et åbent emne kommer de opfølgende spørgsmål efter det åbne svar, uanset hvor meget der er fortalt', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  await db.update(schema.books).set({ templateVersion: 3 }).where(eq(schema.books.id, bookId));
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const first = async () => (await books.getStory(OWNER_ID, bookId)).topics[0]!;
+  const { key: topicKey, mainQuestions, followUpMinutes } = await first();
+  expect(mainQuestions).toHaveLength(1);
+  expect(followUpMinutes).toBe(5);
+  await db.insert(topicFollowUps).values({ bookId, topicKey, kind: 'deeper', text: 'Hvem var med?' });
+  expect((await first()).followUps).toEqual([]);
+
+  const goal = topicEnoughMinutes(book.templateId, (await books.getStory(OWNER_ID, bookId)).topics.length, book.extraPages);
+  const enough = Array.from({ length: Math.ceil(goal * WORDS_PER_MINUTE) }, () => 'ord').join(' ');
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: enough, questionIndex: 0 });
+  expect((await first()).followUps.map((question) => question.text)).toEqual(['Hvem var med?']);
+});
+
 // Dine svar viser "Opdateret" ved et afsnit, brugeren har rettet, så man kan
 // se, hvad der er ens egen rettelse.
 it('et rettet svar vises som opdateret, et urørt svar gør ikke', async () => {
@@ -371,6 +401,32 @@ it('et rettet svar vises som opdateret, et urørt svar gør ikke', async () => {
     ['Vi boede uden for Ribe.', true],
     ['Far var bager.', false],
   ]);
+});
+
+// Volapyk-tjekket markerer de svar, vi ikke kunne læse, da bogen skulle gøres
+// klar. Markeringen skal væk, så snart fortælleren har rettet svaret.
+it('et svar, vi ikke kunne læse, er markeret, til det er rettet', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const filler = await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Lorem ipsum dolor.' });
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Far var bager.' });
+  await db
+    .update(interviewMessages)
+    .set({ unclearAt: new Date() })
+    .where(eq(interviewMessages.id, filler.id));
+  const unclear = async () =>
+    (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.answers.map((a) => a.unclear);
+  expect(await unclear()).toEqual([true, false]);
+
+  await service.updateAnswer(OWNER_ID, bookId, filler.id, { text: 'Vi boede i Ribe.' });
+
+  expect(await unclear()).toEqual([false, false]);
 });
 
 // Opfølgende spørgsmål bygger på svarene. Rettes eller slettes et svar, skal

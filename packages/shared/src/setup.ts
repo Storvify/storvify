@@ -33,6 +33,50 @@ export const TopicKeysSchema = z.array(z.string().min(1).max(40)).min(1).max(30)
  */
 export const OWN_PERIOD = 'own';
 
+/**
+ * Måden, et emne fortælles på, i en bogtype med begge emnekataloger ("Hele
+ * mit liv" fra version 4, docs/STORY_FLOW.md, "To måder at fortælle på"):
+ * `broad` er tre brede spørgsmål pr. emne, `open` er ét åbent spørgsmål, man
+ * fortæller frit til.
+ */
+export const TopicShapeSchema = z.enum(['broad', 'open']);
+export type TopicShape = z.infer<typeof TopicShapeSchema>;
+
+/** Måden i en ny bog, og i en bog, der aldrig har skiftet. */
+export const DEFAULT_TOPIC_SHAPE: TopicShape = 'broad';
+
+/**
+ * Det, api'en gemmer om måden sammen med emnetrinnets svar. `shape` er bogens
+ * måde: den gælder emner uden svar. `topicShapes` er de emner, der havde svar
+ * ved et skift: de beholder den måde, de blev fortalt på, fordi et svar er
+ * gemt med spørgsmålets nummer og ikke med selve spørgsmålet. Klienten sender
+ * dem aldrig; kun skiftet sætter dem (SetTopicShapeSchema).
+ */
+export interface StoredTopicShapes {
+  shape?: TopicShape;
+  topicShapes?: Record<string, TopicShape>;
+}
+
+/** Måden, et emne fortælles på: emnets egen lås, ellers bogens. */
+export function topicShape(stored: StoredTopicShapes | undefined, key: string): TopicShape {
+  return stored?.topicShapes?.[key] ?? stored?.shape ?? DEFAULT_TOPIC_SHAPE;
+}
+
+/**
+ * Bogen skifter måde. Emnerne med svar (`answered`) låses til den måde, de
+ * har nu; alle andre følger den nye.
+ */
+export function switchTopicShape(
+  stored: StoredTopicShapes | undefined,
+  shape: TopicShape,
+  answered: Iterable<string>,
+): Required<StoredTopicShapes> {
+  return {
+    shape,
+    topicShapes: Object.fromEntries([...answered].map((key) => [key, topicShape(stored, key)])),
+  };
+}
+
 /** Navnet på en periode, brugeren selv finder på. */
 export const OwnTitleSchema = z.string().trim().min(1).max(60);
 
@@ -47,6 +91,9 @@ export const SetupAnswersSchema = {
 } satisfies Record<SetupStep, z.ZodType>;
 
 export type SetupAnswers = { [S in SetupStep]: z.infer<(typeof SetupAnswersSchema)[S]> };
+
+/** Emnetrinnets svar, som de er gemt: med måden, emnerne fortælles på. */
+export type StoredTopics = SetupAnswers['topics'] & StoredTopicShapes;
 
 /** Gemmer svarene fra ét trin og markerer det som klaret. */
 export const SaveSetupStepSchema = z.discriminatedUnion('step', [

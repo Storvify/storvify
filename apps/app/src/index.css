@@ -254,7 +254,7 @@
    tynd kant i stedet for creme, og knappen er koral, så den er det, man ser
    først. Med sv-panel-light gælder det også i lys visning (biblioteksboksen,
    boksen ved valg af bogtype og "Din bog" ved valg af emner),
-   så den ikke står som en tung bordeaux flade. Indspilleren i interviewet
+   så den ikke står som en tung bordeaux flade. Skrivekortet på minder
    (sv-recorder) får samme flade i mørk visning, men beholder sine egne knapper. */
 [data-theme$='-dark'] .sv-panel,
 .sv-panel.sv-panel-light,
@@ -447,6 +447,22 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   .sv-step-in {
+    animation: none;
+  }
+}
+
+/* Illustrationen i et ark ånder roligt, så den ikke står helt stille. Kun
+   forstørrelse, så billedet altid fylder sit kort. */
+@keyframes sv-breathe {
+  50% {
+    scale: 1.04;
+  }
+}
+.sv-breathe {
+  animation: sv-breathe 8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-breathe {
     animation: none;
   }
 }

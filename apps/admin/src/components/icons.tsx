@@ -9,6 +9,7 @@ import {
   LuChartPie,
   LuGift,
   LuHistory,
+  LuUser,
   LuUsers,
   LuInfo,
   LuLanguages,
@@ -90,6 +91,7 @@ export const FeedbackIcon = lucide(LuMessageSquareHeart);
 export const FlagIcon = lucide(LuFlag);
 export const InboxIcon = lucide(LuInbox);
 export const CustomersIcon = lucide(LuUsers);
+export const UserIcon = lucide(LuUser);
 export const GiftIcon = lucide(LuGift);
 export const HistoryIcon = lucide(LuHistory);
 export const ReplyIcon = lucide(LuReply);

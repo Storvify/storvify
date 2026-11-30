@@ -20,6 +20,7 @@ import {
   SaveSetupStepSchema,
   UpdateBookCoverSchema,
   UpdateTopicsSchema,
+  SetTopicShapeSchema,
   type Book,
   type BookSetup,
   type BookMemories,
@@ -33,6 +34,7 @@ import {
   type SaveSetupStep,
   type UpdateBookCover,
   type UpdateTopics,
+  type SetTopicShape,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -98,6 +100,16 @@ export class BooksController {
     @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
   ): Promise<BookTopics> {
     return this.books.updateTopics(userId, id, input, locale);
+  }
+
+  @Put(':id/topics/shape')
+  setTopicShape(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(SetTopicShapeSchema)) input: SetTopicShape,
+    @Query('locale', new ZodValidationPipe(LocaleSchema.optional())) locale?: Locale,
+  ): Promise<BookStory> {
+    return this.books.setTopicShape(userId, id, input.shape, locale);
   }
 
   @Post(':id/topics/:topic/question')

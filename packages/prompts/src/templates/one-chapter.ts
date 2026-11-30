@@ -1,4 +1,4 @@
-import { OWN_PERIOD } from '@storvify/shared';
+import { OWN_PERIOD, OWN_PERIOD_MINUTES } from '@storvify/shared';
 import type { BookTemplate, TemplateTopic } from '../types';
 import { topicCatalog } from './topics';
 
@@ -184,6 +184,7 @@ export const oneChapterV3: BookTemplate = {
       // når der er fortalt OWN_PERIOD_MINUTES.
       key: OWN_PERIOD,
       title: { da: 'Din egen periode', en: 'Your own period' },
+      followUpMinutes: OWN_PERIOD_MINUTES,
       questions: [{ da: 'Fortæl om {name}', en: 'Tell us about {name}' }],
       prompts: [
         { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },

@@ -73,6 +73,7 @@ import {
   LuWifiOff,
   LuX,
   LuShuffle,
+  LuArrowLeftRight,
 } from 'react-icons/lu';
 import { SiApple } from 'react-icons/si';
 import { TbBooks, TbRewindBackward15, TbRewindForward15 } from 'react-icons/tb';
@@ -135,6 +136,7 @@ export const HeadphonesIcon = lucide(LuHeadphones);
 export const InfinityIcon = lucide(LuInfinity);
 export const RetryIcon = lucide(LuRotateCcw);
 export const ShuffleIcon = lucide(LuShuffle);
+export const SwitchIcon = lucide(LuArrowLeftRight);
 export const OfflineIcon = lucide(LuWifiOff);
 export const DevicesIcon = lucide(LuMonitorSmartphone);
 export const ComputerIcon = lucide(LuMonitor);

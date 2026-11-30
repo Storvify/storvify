@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { TOPIC_QUESTIONS, TopicFollowUpSchema } from './follow-ups';
-import { TopicKeysSchema, TopicModeSchema } from './setup';
+import { TopicKeysSchema, TopicModeSchema, TopicShapeSchema } from './setup';
 
 /** Hvor langt et emne i interviewet er (designet "Din historie"). */
 export const TopicStatusSchema = z.enum(['todo', 'active', 'done']);
@@ -48,6 +48,13 @@ export const BookStorySchema = z.object({
       // opfølgende spørgsmål (OWN_PERIOD_MINUTES for brugerens egen periode).
       // Null: ingen grænse. Default, så en ny app tåler en ældre api.
       followUpMinutes: z.number().min(0).nullable().default(null),
+      // Hovedspørgsmålenes ledetråde er korte (stikord eller korte
+      // hjælpespørgsmål), så appen viser dem som mærkater under "Til
+      // inspiration". Default, så en ny app tåler en ældre api.
+      ideas: z.boolean().default(false),
+      // Måden, emnet fortælles på (TopicShape), når bogen har begge
+      // emnekataloger; ellers null. En måde, appen ikke kender, bliver null.
+      shape: TopicShapeSchema.nullable().catch(null).default(null),
       // Emnets hovedspørgsmål i den rækkefølge, de stilles: i kataloget tre,
       // der fylder emnets trin (TOPIC_QUESTIONS). `text` er null i bøger fra
       // før hovedspørgsmålene, så viser appen "Fortæl om <titel>". `options`
@@ -59,6 +66,10 @@ export const BookStorySchema = z.object({
         .array(
           z.object({
             text: z.string().nullable(),
+            // Trinnets korte navn i den hjælpende måde ("Dine allerførste
+            // år"), der står over spørgsmålet; ellers null. Default, så en ny
+            // app tåler en ældre api.
+            subtopic: z.string().nullable().default(null),
             prompts: z.array(z.string()),
             options: z.array(
               z.object({ key: z.string(), question: z.string(), prompts: z.array(z.string()) }),
@@ -85,6 +96,11 @@ export const BookStorySchema = z.object({
   editable: z.boolean(),
   // Bogen har skabelonens højeste antal emner, så der kan ikke tilføjes flere.
   full: z.boolean(),
+  // Bogens måde at fortælle på, når den kan skiftes: bogen har begge
+  // emnekataloger og er i interviewet. Ellers null. Den gælder emner uden
+  // svar; et emne med svar beholder sin egen (`topics[].shape`). Default, så
+  // en ny app tåler en ældre api.
+  shape: TopicShapeSchema.nullable().catch(null).default(null),
 });
 export type BookStory = z.infer<typeof BookStorySchema>;
 
@@ -152,6 +168,10 @@ export type BookTopics = z.infer<typeof BookTopicsSchema>;
 /** Bogens emner efter opsætningen, fra "Ret emner" eller "Spring emnet over". */
 export const UpdateTopicsSchema = z.object({ topics: TopicKeysSchema });
 export type UpdateTopics = z.infer<typeof UpdateTopicsSchema>;
+
+/** Bogen skifter måde at fortælle på. Det gælder emnerne uden svar. */
+export const SetTopicShapeSchema = z.object({ shape: TopicShapeSchema });
+export type SetTopicShape = z.infer<typeof SetTopicShapeSchema>;
 
 /**
  * Formuleringen af et hovedspørgsmål, fortælleren vælger på listen ("Et

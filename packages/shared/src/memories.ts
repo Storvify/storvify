@@ -131,6 +131,9 @@ export const MemorySchema = z.object({
   kind: z.enum(['voice', 'text']),
   minutes: z.number().min(0),
   createdAt: z.iso.datetime(),
+  // Vi kunne ikke læse mindet som en fortælling, da bogen skulle gøres klar
+  // (unclearAnswers i facts.ts). Default, så en ny app tåler en ældre api.
+  unclear: z.boolean().default(false),
 });
 export type Memory = z.infer<typeof MemorySchema>;
 

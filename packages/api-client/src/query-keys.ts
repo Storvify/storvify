@@ -3,6 +3,7 @@ export const queryKeys = {
   // Pr. bruger, så et nyt login ikke ser den forriges profil fra cachen.
   me: (userId: string) => ['me', userId] as const,
   sessions: (userId: string) => ['me', userId, 'sessions'] as const,
+  credit: (userId: string) => ['me', userId, 'credit'] as const,
   books: {
     all: ['books'] as const,
     detail: (id: string) => ['books', id] as const,

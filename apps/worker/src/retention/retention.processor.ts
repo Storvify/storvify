@@ -5,20 +5,24 @@ import {
   books,
   chapterAudio,
   interviewMessages,
+  profiles,
   supportAttachments,
+  voices,
   type Db,
 } from '@storvify/db';
 import {
   AUDIO_BUCKET,
+  AVATAR_BUCKET,
   BOOK_AUDIO_BUCKET,
   DELETED_BOOK_PURGE_DAYS,
   QUEUES,
   RAW_AUDIO_MAX_AGE_DAYS,
   SUPPORT_ATTACHMENT_BUCKET,
+  VOICE_SAMPLE_BUCKET,
 } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
-import { and, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { deleteVoice, listClones } from '../audio/elevenlabs';
 import { DB } from '../db/db.module';
@@ -27,6 +31,7 @@ const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
 const PURGE_DELETED_BOOKS = 'purge-deleted-books';
 const DELETE_ORPHAN_ATTACHMENTS = 'delete-orphan-support-attachments';
 const DELETE_ORPHAN_CLONES = 'delete-orphan-clones';
+const DELETE_ORPHAN_FILES = 'delete-orphan-files';
 // Storage sletter højst 1000 filer pr. kald; resten tages næste time.
 const BATCH = 1000;
 
@@ -59,12 +64,14 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
     await this.queue.upsertJobScheduler(PURGE_DELETED_BOOKS, { every: 24 * 60 * 60 * 1000 });
     await this.queue.upsertJobScheduler(DELETE_ORPHAN_ATTACHMENTS, { every: 60 * 60 * 1000 });
     await this.queue.upsertJobScheduler(DELETE_ORPHAN_CLONES, { every: 60 * 60 * 1000 });
+    await this.queue.upsertJobScheduler(DELETE_ORPHAN_FILES, { every: 60 * 60 * 1000 });
   }
 
   async process(job: Job): Promise<void> {
     if (job.name === PURGE_DELETED_BOOKS) return this.purgeDeletedBooks();
     if (job.name === DELETE_ORPHAN_ATTACHMENTS) return this.deleteOrphanAttachments();
     if (job.name === DELETE_ORPHAN_CLONES) return this.deleteOrphanClones();
+    if (job.name === DELETE_ORPHAN_FILES) return this.deleteOrphanFiles();
     return this.deleteExpiredAudio();
   }
 
@@ -139,6 +146,49 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
     const { error } = await this.storage.from(SUPPORT_ATTACHMENT_BUCKET).remove(paths);
     if (error) throw error;
     this.logger.log(`Deleted ${paths.length} support attachments without a message`);
+  }
+
+  /**
+   * Filer, som ingen række peger på længere (docs/RETENTION.md). Cascade tager
+   * kun rækkerne, så en slettet bruger efterlader sin stemmeprøve og sit
+   * profilbillede, og bøger, der forsvinder med brugeren, deres lyd. Rækken
+   * skrives lige efter upload, så en fil over en time gammel uden række er
+   * forældreløs.
+   */
+  private async deleteOrphanFiles(): Promise<void> {
+    const buckets: { bucket: string; referenced: (name: SQL) => SQL }[] = [
+      {
+        bucket: VOICE_SAMPLE_BUCKET,
+        referenced: (name) =>
+          sql`exists (select 1 from ${voices} where ${voices.samplePath} = ${name})`,
+      },
+      {
+        bucket: AVATAR_BUCKET,
+        referenced: (name) =>
+          sql`exists (select 1 from ${profiles} where ${profiles.avatarPath} = ${name})`,
+      },
+      {
+        bucket: BOOK_AUDIO_BUCKET,
+        referenced: (name) => sql`(
+          exists (select 1 from ${audioTracks} where ${audioTracks.storagePath} = ${name})
+          or exists (select 1 from ${chapterAudio} where ${chapterAudio.storagePath} = ${name})
+        )`,
+      },
+    ];
+    for (const { bucket, referenced } of buckets) {
+      const orphans = await this.db.execute<{ name: string }>(sql`
+        select o.name from storage.objects o
+        where o.bucket_id = ${bucket}
+          and o.created_at < now() - interval '1 hour'
+          and not ${referenced(sql`o.name`)}
+        limit ${BATCH}
+      `);
+      const paths = orphans.map((row) => row.name);
+      if (paths.length === 0) continue;
+      const { error } = await this.storage.from(bucket).remove(paths);
+      if (error) throw error;
+      this.logger.log(`Deleted ${paths.length} files without a row from ${bucket}`);
+    }
   }
 
   private async deleteExpiredAudio(): Promise<void> {

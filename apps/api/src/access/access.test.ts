@@ -69,6 +69,15 @@ describe('invitationer', () => {
     expect((await access.overview(CREATOR, bookId)).invites).toEqual([]);
   });
 
+  it('en mail til en, der har en konto, beder dem logge ind; ellers beder den dem oprette en', async () => {
+    await access.inviteByEmail(CREATOR, bookId, { email: 'soster@example.com' });
+    await access.inviteByEmail(CREATOR, bookId, { email: 'ny@example.com' });
+
+    expect(sent[0]!.body).toContain('Log ind');
+    expect(sent[0]!.body).not.toContain('Opret');
+    expect(sent[1]!.body).toContain('Opret en gratis konto');
+  });
+
   it('et delelink virker for flere, til skaberen lukker det, og givet adgang bliver', async () => {
     const { link } = await access.createLink(CREATOR, bookId);
     await access.accept(SISTER, link!.token);

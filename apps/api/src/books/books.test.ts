@@ -254,6 +254,94 @@ describe('bogens emner', () => {
     );
   });
 
+  // "Hele mit liv" fra version 4: man står ikke over for hele emnet på første
+  // trin. Hvert emne har tre trin med et underemne, et spørgsmål og tre
+  // hjælpespørgsmål.
+  it('en ny Livshistorie har tre trin pr. emne med underemne, spørgsmål og tre hjælpespørgsmål', async () => {
+    const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+    const { topics } = await service.getStory(OWNER_ID, book.id, 'da');
+    const childhood = topics.find((topic) => topic.key === 'childhood')!;
+
+    expect(childhood.ideas).toBe(true);
+    expect(childhood.followUpMinutes).toBeNull();
+    expect(childhood.mainQuestions.map((question) => [question.subtopic, question.text])).toEqual([
+      ['Dine allerførste år', 'Hvad husker du fra dine allerførste år?'],
+      ['Da du begyndte i skole', 'Hvordan var det at begynde i skole?'],
+      ['Dine sidste år som barn', 'Hvad fyldte mest i dine sidste år som barn?'],
+    ]);
+    expect(childhood.mainQuestions[1]!.prompts).toEqual([
+      'Hvordan var din første skoledag?',
+      'Hvem var dine lærere og kammerater?',
+      'Hvordan kom du til og fra skole?',
+    ]);
+    for (const topic of topics) {
+      expect(topic.mainQuestions.map((question) => question.prompts.length)).toEqual([3, 3, 3]);
+    }
+  });
+
+  // "Hele mit liv" kan fortælles på to måder (version 4): tre brede spørgsmål
+  // pr. emne eller ét åbent. Et svar er gemt med spørgsmålets nummer, så et
+  // emne med svar beholder de spørgsmål, det blev fortalt til.
+  describe('to måder at fortælle på', () => {
+    const topics = ['childhood', 'teens', 'love', 'work', 'people', 'the-day', 'proud', 'today'];
+    const questions = async (bookId: string, key: string) =>
+      (await service.getStory(OWNER_ID, bookId, 'da')).topics
+        .find((topic) => topic.key === key)!
+        .mainQuestions.map((question) => question.text);
+
+    it('et skift gælder emnerne uden svar, og et emne med svar beholder sin måde', async () => {
+      const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+      // Før emnerne er valgt, er bogen ikke i interviewet.
+      await expect(service.setTopicShape(OWNER_ID, book.id, 'open')).rejects.toThrow();
+      await service.saveSetupStep(OWNER_ID, book.id, custom(topics));
+      await answer(book.id, 'childhood', 'Vi boede i Ribe.', 0);
+
+      const story = await service.setTopicShape(OWNER_ID, book.id, 'open', 'da');
+      expect(story.shape).toBe('open');
+      expect(await questions(book.id, 'teens')).toEqual(['Fortæl om dine teenageår']);
+      expect(await questions(book.id, 'childhood')).toEqual([
+        'Hvad husker du fra dine allerførste år?',
+        'Hvordan var det at begynde i skole?',
+        'Hvad fyldte mest i dine sidste år som barn?',
+      ]);
+
+      // Tilbage igen: det emne, der blev fortalt åbent, bliver åbent.
+      await answer(book.id, 'teens', 'Jeg spillede håndbold.', 0);
+      await service.setTopicShape(OWNER_ID, book.id, 'broad', 'da');
+      expect(await questions(book.id, 'teens')).toEqual(['Fortæl om dine teenageår']);
+      expect(await questions(book.id, 'love')).toHaveLength(3);
+    });
+
+    // Bankens reservespørgsmål ("Et andet spørgsmål") er skrevet til
+    // katalogets faste hovedspørgsmål og hører ikke til underemnerne.
+    it('underemnerne får ikke bankens reservespørgsmål', async () => {
+      const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+      await service.saveSetupStep(OWNER_ID, book.id, custom(topics));
+      await db.insert(schema.questions).values({
+        text: 'Havde du et kæledyr?',
+        category: 'childhood',
+        type: 'person',
+        narrator: 'self',
+        topicKey: 'childhood',
+        topicQuestion: 0,
+      });
+
+      const { topics: told } = await service.getStory(OWNER_ID, book.id, 'da');
+      expect(told.find((topic) => topic.key === 'childhood')!.mainQuestions[0]!.reserves).toEqual([]);
+    });
+
+    it('"Ret emner" beholder måden', async () => {
+      const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+      await service.saveSetupStep(OWNER_ID, book.id, custom(topics));
+      await service.setTopicShape(OWNER_ID, book.id, 'open', 'da');
+
+      await service.updateTopics(OWNER_ID, book.id, { topics: [...topics].reverse() });
+
+      expect((await service.getStory(OWNER_ID, book.id)).shape).toBe('open');
+      expect(await questions(book.id, 'love')).toEqual(['Fortæl om dem, du har elsket']);
+    });
+  });
+
   it('"Hjælp mig på vej" vælger emner, der passer til alderen', async () => {
     const suggested = async () => {
       const { id } = await service.create(OWNER_ID, { templateId: 'life-story' });

@@ -23,8 +23,8 @@ login / opret konto
   → /welcome            navn, fødselsdag og vilkår (kun første gang, påkrævet)
   → /books/create       opsætning: bogtype
   → /books/create/topics?type=   emnerne (kun bogtyper med emnekatalog)
-  → /books/:id/story    storyflowet: "Overblik"
-  → /books/:id/interview     interviewet i fuld skærm
+  → /books/:id/interview     interviewet i fuld skærm (direkte efter emnetrinnet)
+  → /books/:id/story    storyflowet: "Overblik" (når bogen åbnes fra biblioteket)
        ?guide=1-3       mini-guiden som modal oven på (første gang, eller via ?-knappen)
 ```
 
@@ -42,9 +42,12 @@ login / opret konto
 - **Opsætningen** er i fuld skærm uden header (designet "Storvify -
   Start/StoryFlow"). Den viser ikke trin og fremskridt, kun en tilbagepil til
   overblikket, som kun vises, når brugeren har bøger. På emnetrinnet står
-  "Tilbage" til bogtypen til venstre for "Begynd din historie" på tablet og
-  desktop; på mobil går pilen øverst til bogtypen i stedet. Knappen på bogtypen hedder "Begynd din
-  historie", når bogen oprettes med det samme (bogtyper uden emnetrin). Trin og fremskridt hører til interviewet.
+  "Tilbage" til bogtypen, lidt mindre, til venstre for "Begynd din historie" i højre side på tablet og
+  desktop; på mobil går pilen øverst til bogtypen i stedet. "Begynd din
+  historie" på emne- og periodetrinnet går direkte til det første interview,
+  ikke til overblikket (30. nov. 2026). Knappen på bogtypen hedder "Begynd din
+  historie", når bogen oprettes med det samme (bogtyper uden emnetrin), og går
+  til overblikket. Trin og fremskridt hører til interviewet.
   På emnetrinnet står "Jeg vælger selv" først og er valgt på forhånd uden
   emner; et lille "Ny"-mærke øverst til højre på "Hjælp mig på vej" viser,
   at vi også kan hjælpe med at vælge, til det første emne er valgt (26. nov. 2026).
@@ -77,7 +80,17 @@ login / opret konto
   kapitel 1: scenen med bogen står i kortets sted, og trinnet Fakta viser
   linjen med tre trin (se **Ventetid og bund** nedenfor). "Gør klar til
   bogen" går dertil, og `/facts` sender dertil, så længe der læses (flyttet
-  26. nov. 2026). Fakta hentes igen hvert 3. sekund. Derefter retter og godkender brugeren
+  26. nov. 2026). Venter man i overblikket, når fakta bliver klar, går man
+  selv videre til `/facts`. Åbnes bogen fra biblioteket, mens fakta venter
+  på at blive tjekket, lander man i overblikket med "Tjek fakta" ved trinnet
+  (30. nov. 2026). Fakta hentes igen hvert 3. sekund. Kan vi ikke få en
+  historie ud af nok af svarene (volapyk-tjekket, `docs/BOOK_PIPELINE.md`,
+  fase 2), går bogen tilbage til interviewet: overblikket viser boksen "Se
+  lige nogle af dine svar igennem" øverst med "Se de markerede svar", og i
+  "Dine svar" står "Kunne ikke læses" ved emnet og "Det her kunne vi ikke
+  få en historie ud af" ved svaret, til det er rettet. Boksen står, så længe
+  et svar er markeret. I Fortæl frit står boksen på minder-siden, og de
+  markerede minder er mærket i listen. Derefter retter og godkender brugeren
   ("Det passer"). På desktop står de markerede fakta i et kort til venstre
   og resten i et gitter til højre. Citater vises kun, hvis de er markeret:
   der er intet at rette i dem, og koden har tjekket, at de står ordret. Tilbage-linket på fakta og disposition går
@@ -92,7 +105,10 @@ login / opret konto
   overblikket (storyflowet), ikke på en side for sig (besluttet 23. nov.
   2026): trinnet "Smagsprøve" med en levende prik og et kort med "Lægger bogens kapitler",
   "Skriver kapitel 1" og "Klar til smagsprøven". Siden opdaterer sig selv
-  hvert 5. sekund. `/outline` viser kun en fejl, der kan prøves igen, og de
+  hvert 5. sekund. Venter man i overblikket, når kapitel 1 er skrevet, går
+  man selv videre til `/sample`. Åbnes bogen fra biblioteket, når
+  smagsprøven er klar, lander man i overblikket med knappen til smagsprøven
+  ved trinnet (30. nov. 2026). `/outline` viser kun en fejl, der kan prøves igen, og de
   gamle forslagskort; mens der arbejdes, sender den videre til overblikket. Brugeren
   vælger ikke mellem forslag længere; deres indflydelse er emnernes
   rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
@@ -262,7 +278,8 @@ login / opret konto
   viser trinnet Smagsprøve en linje med to trin. Under linjen står, hvor
   lang tid der cirka er tilbage. Ét AI-kald kan ikke måles undervejs, så
   linjen er et skøn: den følger den typiske varighed fra `startedAt` (fakta
-  90 sek.; kapitler og kapitel 1 150 sek. fra forslagene, målt 26. nov. 2026;
+  9 sek. pr. side, altså 90 sek. for 10 sider og 180 for Livshistoriens 20,
+  målt 30. nov. 2026; kapitler og kapitel 1 150 sek. fra forslagene, målt 26. nov. 2026;
   dispositionens `startedAt` er også sat, mens kapitel 1 skrives), standser ved ca. 90 % og når først mål, når
   siden selv skifter. Skrivningen måles derimod rigtigt: storyflowet viser
   "Vi skriver kapitel 3 af 6" under trinnet "Bogen bliver til" og henter
@@ -306,8 +323,8 @@ login / opret konto
   sted: opsætningen, hvis den ikke er færdig, ellers storyflowet.
 
 - **Mini-guiden** åbner oven på interviewet, første gang man skal fortælle med
-  stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (sådan
-  fortæller du, gør dig klar, tag den tid du har brug for): i midten på desktop, som et ark fra
+  stemmen (bogen har endnu ingen svar). Den er en modal i tre trin (fortæl
+  bare løs, gør dig klar, tag den tid du har brug for): i midten på desktop, som et ark fra
   bunden på mobil. Trinnet står i URL'en (`?guide=1-3`), så den holder ved en
   genindlæsning. "Spring over", "Til første spørgsmål" og luk lukker den og
   gemmer i `localStorage`, at den er set, så den ikke åbner af sig selv igen på
@@ -371,8 +388,9 @@ login / opret konto
   `answeredQuestions` og `mainQuestionOf` i
   `packages/shared/src/follow-ups.ts`). I kataloget er de emnets tre
   hovedspørgsmål, der stilles i rækkefølge, og opfølgende spørgsmål tæller
-  ikke med. Har emnet færre hovedspørgsmål (bogtyper uden katalog), fylder
-  opfølgende spørgsmål resten, som før. Et svar gemmes med hovedspørgsmålets
+  ikke med. Har emnet færre hovedspørgsmål (ingen i bogtyper uden katalog, ét
+  i et åbent emne og i brugerens egen periode), fylder opfølgende spørgsmål
+  resten, som før. Et svar gemmes med hovedspørgsmålets
   nummer (`interview_messages.question_index`, 0 er det første); et svar uden
   nummer er fra før og hører til det første. Efter et gemt svar, med stemmen
   eller skrevet i arket, står næste hovedspørgsmål uden svar med det samme.
@@ -517,6 +535,136 @@ Opfølgende spørgsmål kommer først, når der er fortalt 5 minutter under den
 emnets spørgsmål med en linje om, hvor mange minutter der er fortalt, og
 interviewet venter ikke på et spørgsmål. Derefter fylder de opfølgende
 spørgsmål emnets tre trin som i bogtyper uden katalog.
+
+**Åbne emner.** "Livshistorie" fra skabelonversion 3 (besluttet 30. nov.
+2026 efter de første brugertests: de faste spørgsmål var for detaljerede, og
+fortælleren ville selv bestemme, hvor historien begynder). Emnerne er de samme
+som i kataloget, men hvert emne har ét åbent hovedspørgsmål ("Fortæl om din
+barndom") og en liste med 6-9 idéer til, hvad man kan fortælle om (stikord
+på højst fire ord, 30. nov. 2026), i stedet
+for tre faste spørgsmål (`openTopicCatalog` i
+`packages/prompts/src/templates/topics-open.ts`). Idéerne står i boksen under
+spørgsmålet med overskriften "Til inspiration" som mærkater (runde, uden
+kant), uden undertekst.
+De er kun til at læse: man kan ikke trykke på dem, for man fortæller med
+stemmen (besluttet 30. nov. 2026; et tryk, der fremhævede idéen, blev
+fjernet igen samme dag). På mobil står der højst fem ad gangen, og "Vis
+andre" nederst til højre i boksen skifter til de næste (besluttet 30. nov.
+2026: alle 6-9 skubbede resten af siden ned). I skrivevisningen på mobil står
+de alle over feltet, uden knappen. Man fortæller frit som i brugerens egen periode: de opfølgende
+spørgsmål kommer først, når der er fortalt 5 minutter under emnet
+(`OPEN_TOPIC_MINUTES`, `followUpMinutes` på emnet i skabelonen), og de fylder
+emnets to sidste trin. Indtil da står det åbne spørgsmål med linjen om, hvor
+mange minutter der er fortalt. "Et andet spørgsmål" skifter til et af bankens
+sekundære spørgsmål til emnets første hovedspørgsmål, så den, der hellere vil
+have et konkret spørgsmål, kan få det; et svar på det tæller som svar på det
+åbne. Bøger fra version 2 beholder de tre faste spørgsmål, og "Ét kapitel af
+livet" er ikke ændret.
+
+**Brede emner (underemner).** "Livshistorie" fra skabelonversion 4
+(besluttet 30. nov. 2026: ét åbent spørgsmål med 6-9 idéer var for meget at
+stå over for på emnets første trin). Det er den hjælpende måde. Emnerne er de
+samme, men hvert emne har tre trin, og hvert trin har tre dele
+(`broadTopicCatalog` i `packages/prompts/src/templates/topics-broad.ts`):
+
+- et underemne, trinnets korte navn ("Dine allerførste år"), der står over
+  spørgsmålet ("1 af 3 · Dine allerførste år", `mainQuestions[].subtopic`),
+- et spørgsmål ("Hvad husker du fra dine allerførste år?"), der er
+  overskriften og det, AI'en ser over svaret,
+- tre korte hjælpespørgsmål ("Hvad er dit første minde?", "Hvor boede I?",
+  "Hvordan var dine forældre?"), der står som mærkater under "Til
+  inspiration" (`ideas` på emnet, sendt som `topic.ideas`).
+
+Under "Da du var barn" er de tre trin "Dine allerførste år", "Da du begyndte
+i skole" og "Dine sidste år som barn". Indtil 30. nov. 2026 var overskriften
+selve underemnet ("Fortæl om dine allerførste år"); nu er den et spørgsmål,
+og underemnet står som navn over den. Hjælpen er spørgsmål; stikord hører
+til de åbne emner ("Fortæl frit"), der har ét trin, man fortæller frit til,
+indtil der er fortalt nok til at gå i dybden. De tre trin dækker hver sin
+del af emnet, så det ikke føles som det samme tre gange. Der er ingen
+grænse på 5 minutter: trinene kommer i rækkefølge, og AI'ens uddybende
+spørgsmål kommer bagefter som i kataloget med tre faste spørgsmål.
+Databasen er ikke ændret: underemne og spørgsmål står i kataloget, og et
+svar peger på trinnets nummer (`question_index`), som før.
+
+I koden og api'en er et underemne stadig et hovedspørgsmål
+(`mainQuestions`, `interview_messages.question_index`): det er samme motor
+som katalogets tre faste hovedspørgsmål, bare med ét bredt spørgsmål på hver
+plads. Underemnerne har hverken flere formuleringer eller bankens
+reservespørgsmål, så "Et andet spørgsmål" står ikke ved et underemne
+(besluttet 30. nov. 2026: banken er skrevet til katalogets faste
+hovedspørgsmål, og et konkret spørgsmål som "Havde du et kæledyr?" passer
+ikke ind under et bredt underemne). Api'en sender ingen `reserves` for en
+bog med begge kataloger (`template.open`). "Et andet spørgsmål" findes
+stadig ved de opfølgende spørgsmål og i "Ét kapitel af livet". Bøger fra
+version 3 beholder de åbne emner.
+
+**To måder at fortælle på.** En "Livshistorie" fra version 4 har begge
+kataloger (`chapters` er de brede emner, `open` de åbne, samme nøgler) og kan
+skifte mellem dem i interviewet (besluttet 30. nov. 2026). Måden hedder
+`TopicShape` (`broad` eller `open`) og er hverken en bogtype eller en metode;
+"Fortæl frit" er navnet på bogtypen `free` og bruges ikke om den åbne måde.
+Nye bøger er brede. Reglen:
+
+- Et skift gælder de emner, der ikke har svar. Et emne med svar beholder den
+  måde, det blev fortalt på. Et svar er gemt med emnet og spørgsmålets nummer
+  (`question_index`), ikke med selve spørgsmålet, så et skift midt i et emne
+  ville give gamle svar en forkert overskrift i "Dine svar", lade AI'en læse
+  dem under et andet spørgsmål og lade emnets streger gå baglæns.
+- Man kan skifte frem og tilbage, så længe bogen er i interviewet.
+- Kravet til indhold er det samme på begge måder (`enoughForBook`: hvert emne
+  har et svar, og 70 % af bogens minutter er fortalt).
+
+Måden gemmes sammen med bogens emner i emnetrinnets svar
+(`book_setup_steps.answers`, `StoredTopicShapes` i
+`packages/shared/src/setup.ts`): `shape` er bogens måde, og `topicShapes` er
+de emner, der havde svar ved et skift, med den måde, de er låst til
+(`switchTopicShape`). Klienten sender dem aldrig. `bookTopics` henter hvert
+emne fra det katalog, emnet fortælles efter (`topicShape`), så api'en og
+workeren får de rigtige spørgsmål, idéer og minutgrænse alle steder uden at
+kende til måden. "Ret emner" beholder den.
+
+I interviewet står en knap først i rækken under idéerne, dér hvor "Et andet
+spørgsmål" stod: "Fortæl mere frit" i et bredt emne og "Få mere hjælp" i et
+åbent. Den åbner et ark (`ShapeSheet`), der siger, hvad skiftet gælder, og
+nævner emnet ved navn, hvis det har svar og derfor fortsætter som nu. Øverst
+i arket står den nye mådes illustration som et billedkort
+(`public/interview/`, `SHAPE_IMAGES`; den åbne måde har `freespeak.png`, den
+brede har ingen endnu og står uden billede). Billedet fylder kortet helt ud
+og ånder roligt (`.sv-breathe`, stopper ved reduceret bevægelse). Knappen
+nederst hedder det samme som den, der åbnede arket ("Fortæl mere frit"
+eller "Få mere hjælp"), og ved siden af står "Ikke nu".
+Knappen vises kun ved et underemne (ikke ved et opfølgende spørgsmål), og
+kun når emnet følger bogens måde (`topic.shape === story.shape`); et emne,
+der er låst til den anden måde, har allerede den, knappen ville skifte til. Api'en: `PUT /books/:id/topics/shape`
+(`setTopicShape`), der afvises uden for interviewet og for bøger uden begge
+kataloger. `story.shape` er null, når måden ikke kan skiftes. Der er ikke et
+valg i opsætningen.
+
+?-knappen øverst i interviewet forklarer den måde, emnet fortælles på
+(`TellingGuide`, et `HelpSheet`), og skifter med måden: "Sådan fortæller du
+frit" i et åbent emne og i brugerens egen periode (fortæl, så længe du vil;
+spørgsmål efter 5 minutter) og "Sådan får du hjælp" i et bredt emne (tre
+underemner, spørgsmål til inspiration, uddybende spørgsmål bagefter). Kan
+bogen skifte måde, forklarer sidste punkt knappen, der gør det. Den lange
+forklaring, der stod under et åbent spørgsmål, står i hjælpearket (30. nov.
+2026).
+
+Et emne, man fortæller frit til, viser ikke tre trin over spørgsmålet
+(besluttet 30. nov. 2026: dér er der ét spørgsmål, og det, der tæller, er
+minutterne). I stedet for stregerne og "1 af 3" står en længere bjælke
+(`MinutesBar` i `topic-progress.tsx`), der fyldes med de fortalte minutter
+op til grænsen, og teksten "5 min tilbage". Den tæller optagelsen, der er i
+gang, med, så den løber, mens man fortæller. Er grænsen nået, står der "5
+min fortalt". Ved AI'ens opfølgende spørgsmål står kun mærket ("Uddyb"),
+uden streger. Det er kun visningen over spørgsmålet: emnet har stadig tre
+trin i motoren, i "Skift emne" og i "Dine svar". I emner uden en
+måde (kataloget med tre faste hovedspørgsmål) åbner ?-knappen stadig
+mini-guiden.
+
+Ikke bygget: at skifte et emne, der har svar. Det kræver, at hvert svar
+husker sit eget spørgsmål. Bøger fra version 3 har kun de åbne emner og kan
+ikke skifte.
 
 "Ét kapitel af livet" (version 2) og "Livshistorie" har et emnekatalog
 (`choice` i skabelonen), og opsætningen spørger "Hvordan vil du lave

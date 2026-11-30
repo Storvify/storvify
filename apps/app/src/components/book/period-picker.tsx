@@ -21,8 +21,9 @@ import {
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-// Små mærker i "Bogens indhold": en tonet flade uden kant.
-const CHIP = 'inline-block rounded-full bg-primary-content/8 px-2.5 py-1 text-[13px] leading-none';
+// Små mærker med bogen i tal: en tonet flade uden kant. Farven sættes, hvor
+// de står (i "Bogens indhold" på desktop, under listen på mobil).
+const CHIP = 'inline-block rounded-full px-2.5 py-1 text-[13px] leading-none';
 
 // Et ikon pr. periode. En periode, appen ikke kender endnu, får en bog.
 const icons: Record<string, Icon> = {
@@ -44,7 +45,7 @@ const icons: Record<string, Icon> = {
 // barn"), ligesom i resten af bogen. Ved hvert kapitel står, hvor lang tid
 // det cirka tager at fortælle, og nederst står bogen i tal. Tallene kommer fra samme regler som
 // resten af appen (bookPages, bookMinutes, topicEnoughMinutes). Kun på
-// desktop; på mobil står listen alene.
+// desktop; på mobil står kun tallene, under listen.
 export function PeriodPicker({
   periods,
   fixed,
@@ -67,41 +68,55 @@ export function PeriodPicker({
   const chosen = own ? name.trim() : periods.find((period) => period.key === value)?.title;
   const chapters = fixed.length + 1;
   const perChapter = Math.round(topicEnoughMinutes(templateId, chapters));
+  const numbers = [
+    t('flow.period.pages', { pages: bookPages(templateId) }),
+    t('flow.period.chapters', { count: chapters }),
+    t('flow.period.minutes', { minutes: Math.round(bookMinutes(templateId)) }),
+  ];
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
-      <fieldset className="flex min-w-0 flex-col gap-2.5 lg:gap-3 lg:short:gap-2">
-        <legend className="sr-only">{t('flow.period.title')}</legend>
-        {periods.map((period) => (
-          <PeriodOption
-            key={period.key}
-            value={period.key}
-            title={period.title}
-            checked={period.key === value}
-            onChange={() => onChange(period.key)}
-          />
-        ))}
-        <PeriodOption
-          value={OWN_PERIOD}
-          title={t('flow.period.own.title')}
-          text={t('flow.period.own.text', { minutes: OWN_PERIOD_MINUTES })}
-          checked={own}
-          onChange={() => onChange(OWN_PERIOD)}
-        >
-          <label className="flex flex-col gap-2">
-            <span className="text-[15px] font-bold">{t('flow.period.own.label')}</span>
-            <input
-              type="text"
-              value={name}
-              onChange={(event) => onName(event.target.value)}
-              maxLength={60}
-              autoFocus
-              placeholder={t('flow.period.own.placeholder')}
-              className="input input-lg w-full bg-base-100 text-[17px]"
+      <div className="flex min-w-0 flex-col gap-4">
+        <fieldset className="flex min-w-0 flex-col gap-2.5 lg:gap-3 lg:short:gap-2">
+          <legend className="sr-only">{t('flow.period.title')}</legend>
+          {periods.map((period) => (
+            <PeriodOption
+              key={period.key}
+              value={period.key}
+              title={period.title}
+              checked={period.key === value}
+              onChange={() => onChange(period.key)}
             />
-          </label>
-        </PeriodOption>
-      </fieldset>
+          ))}
+          <PeriodOption
+            value={OWN_PERIOD}
+            title={t('flow.period.own.title')}
+            text={t('flow.period.own.text', { minutes: OWN_PERIOD_MINUTES })}
+            checked={own}
+            onChange={() => onChange(OWN_PERIOD)}
+          >
+            <label className="flex flex-col gap-2">
+              <span className="text-[15px] font-bold">{t('flow.period.own.label')}</span>
+              <input
+                type="text"
+                value={name}
+                onChange={(event) => onName(event.target.value)}
+                maxLength={60}
+                autoFocus
+                placeholder={t('flow.period.own.placeholder')}
+                className="input input-lg w-full bg-base-100 text-[17px]"
+              />
+            </label>
+          </PeriodOption>
+        </fieldset>
+        <ul aria-label={t('flow.period.numbers')} className="flex flex-wrap gap-2 lg:hidden">
+          {numbers.map((number) => (
+            <li key={number} className={`${CHIP} bg-base-200`}>
+              {number}
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <aside
         aria-live="polite"
@@ -112,29 +127,31 @@ export function PeriodPicker({
           {[
             chosen || t('flow.period.chosen'),
             ...fixed.map((chapter) => (value && chapter.periods[value]) || chapter.title),
-          ].map(
-            (title, index) => (
-              <li
-                key={index}
-                className="flex items-baseline gap-3.5 border-t border-primary-content/15 py-3 text-[17px] leading-snug"
+          ].map((title, index) => (
+            <li
+              key={index}
+              className="flex items-baseline gap-3.5 border-t border-primary-content/15 py-3 text-[17px] leading-snug"
+            >
+              <span aria-hidden className="w-7 shrink-0 font-bold sv-muted">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span
+                className={`min-w-0 flex-1 ${index === 0 && !chosen ? 'sv-muted' : 'font-medium'}`}
               >
-                <span aria-hidden className="w-7 shrink-0 font-bold sv-muted">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <span className={`min-w-0 flex-1 ${index === 0 && !chosen ? 'sv-muted' : 'font-medium'}`}>
-                  {title}
-                </span>
-                <span className="shrink-0 text-[13px] tabular-nums sv-muted">
-                  {t('flow.period.chapterMinutes', { minutes: perChapter })}
-                </span>
-              </li>
-            ),
-          )}
+                {title}
+              </span>
+              <span className="shrink-0 text-[13px] tabular-nums sv-muted">
+                {t('flow.period.chapterMinutes', { minutes: perChapter })}
+              </span>
+            </li>
+          ))}
         </ol>
         <ul aria-label={t('flow.period.numbers')} className="mt-5 flex flex-wrap gap-2">
-          <li className={CHIP}>{t('flow.period.pages', { pages: bookPages(templateId) })}</li>
-          <li className={CHIP}>{t('flow.period.chapters', { count: chapters })}</li>
-          <li className={CHIP}>{t('flow.period.minutes', { minutes: Math.round(bookMinutes(templateId)) })}</li>
+          {numbers.map((number) => (
+            <li key={number} className={`${CHIP} bg-primary-content/8`}>
+              {number}
+            </li>
+          ))}
         </ul>
       </aside>
     </div>
@@ -182,7 +199,9 @@ function PeriodOption({
         <span className="flex flex-1 flex-col gap-0.5 lg:gap-1">
           <span className="text-lg font-bold leading-snug lg:text-xl">{title}</span>
           {text && (
-            <span className="text-[15px] leading-snug text-pretty sv-muted lg:text-base">{text}</span>
+            <span className="text-[15px] leading-snug text-pretty sv-muted lg:text-base">
+              {text}
+            </span>
           )}
         </span>
         <span

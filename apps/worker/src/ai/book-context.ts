@@ -13,7 +13,7 @@ import {
 } from '@storvify/db';
 import { bookTopics, getTemplate } from '@storvify/prompts';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
-import { promptSlot, type SetupAnswers } from '@storvify/shared';
+import { promptSlot, type StoredTopics } from '@storvify/shared';
 import type { Answer, LabelledFact } from './steps';
 
 /** Det, AI-trinnene skal vide om en bog, hentet fra databasen. */
@@ -36,7 +36,8 @@ export async function loadBook(db: Db, bookId: string) {
     .select({ answers: bookSetupSteps.answers })
     .from(bookSetupSteps)
     .where(and(eq(bookSetupSteps.bookId, bookId), eq(bookSetupSteps.step, 'topics')));
-  const chosen = setup ? (setup.answers as SetupAnswers['topics']) : undefined;
+  // Med måden, emnerne fortælles på, så hvert emne får sit eget katalog.
+  const chosen = setup ? (setup.answers as StoredTopics) : undefined;
   // Formuleringerne, bogen fik af emnernes hovedspørgsmål.
   const choices = await db
     .select({
@@ -54,6 +55,7 @@ export async function loadBook(db: Db, bookId: string) {
     topics: bookTopics(template, chosen).map((c) => ({
       key: c.key,
       title: c.title[book.language],
+      followUpMinutes: c.followUpMinutes ?? null,
       questions: (c.questions ?? []).map((question, q) => {
         if (!Array.isArray(question)) return question[book.language];
         const stored = choices.find((x) => x.topicKey === c.key && x.slot === promptSlot(q));

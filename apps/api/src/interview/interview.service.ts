@@ -320,6 +320,7 @@ export class InterviewService {
         durationMs: interviewMessages.audioDurationMs,
         createdAt: interviewMessages.createdAt,
         editedAt: interviewMessages.editedAt,
+        unclearAt: interviewMessages.unclearAt,
       })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
@@ -356,6 +357,7 @@ export class InterviewService {
       durationMs: row.durationMs,
       createdAt: row.createdAt.toISOString(),
       editedAt: row.editedAt?.toISOString() ?? null,
+      unclear: row.unclearAt !== null,
     });
     return {
       editable: answersEditable(book),
@@ -404,7 +406,9 @@ export class InterviewService {
     if (row.content === null) throw new ConflictException('The answer is still being transcribed');
     const [updated] = await this.db
       .update(interviewMessages)
-      .set({ content: input.text, editedAt: new Date() })
+      // Et rettet svar er ikke længere markeret som uklart; det læses igen,
+      // næste gang bogen gøres klar.
+      .set({ content: input.text, editedAt: new Date(), unclearAt: null })
       .where(eq(interviewMessages.id, answerId))
       .returning({
         id: interviewMessages.id,
@@ -435,6 +439,7 @@ export class InterviewService {
       durationMs: updated!.durationMs,
       createdAt: updated!.createdAt.toISOString(),
       editedAt: updated!.editedAt?.toISOString() ?? null,
+      unclear: false,
     };
   }
 

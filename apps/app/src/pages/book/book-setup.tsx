@@ -48,7 +48,7 @@ import { bookPath } from '../../lib/stages';
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Har bogtypen et
 // emnekatalog, vælges emnerne bagefter (/books/create/topics?type=). Bogen
 // oprettes først, når opsætningen er færdig, så et afbrudt forløb ikke
-// efterlader en halv bog; så fortsætter man i storyflowet. Bøger, der blev
+// efterlader en halv bog; så fortsætter man i interviewet. Bøger, der blev
 // oprettet efter bogtypen af en ældre app, gør opsætningen færdig på
 // /books/:id/setup/:step. Opsætningen viser ingen trin; trin og
 // fremskridt hører til interviewet. Linket "Til biblioteket"
@@ -104,9 +104,12 @@ function SetupScreen({
   const [error, setError] = useState(false);
   const pending = create.isPending || saveStep.isPending || loading;
 
-  // Når opsætningen er færdig, fortsætter man direkte i storyflowet.
-  function goTo(next: Book) {
-    const path = next.setupStep ? `setup/${next.setupStep}` : 'story';
+  // Når opsætningen er færdig, fortsætter man i storyflowet. Er emnerne eller
+  // perioden lige valgt, går man direkte til det første interview; overblikket
+  // ser man, når man siden åbner bogen fra biblioteket.
+  function goTo(next: Book, fromTopics: boolean) {
+    const done = fromTopics ? 'interview' : 'story';
+    const path = next.setupStep ? `setup/${next.setupStep}` : done;
     navigate(`${bookPath(next)}/${path}`, { replace: true });
   }
 
@@ -114,7 +117,10 @@ function SetupScreen({
   // en ældre app gemmer hvert trin på bogen.
   function save(input: SaveSetupStep) {
     setError(false);
-    const options = { onSuccess: goTo, onError: () => setError(true) };
+    const options = {
+      onSuccess: (next: Book) => goTo(next, input.step === 'topics'),
+      onError: () => setError(true),
+    };
     if (book) saveStep.mutate(input, options);
     else if (input.step === 'topics' && templateId) {
       create.mutate({ templateId, topics: input.answers }, options);
@@ -319,12 +325,13 @@ function TopicsStep({
           {mode === 'custom' && (
             <BookSummaryBar topics={topics} selected={chosen} min={min} max={max} />
           )}
-          <div className="flex w-full gap-3 md:justify-between">
-            {/* På tablet og desktop står vejen tilbage til bogtypen ved knappen,
-                og topbjælken går til biblioteket. På mobil er det topbjælken. */}
+          <div className="flex w-full items-center gap-3 md:w-auto md:self-end">
+            {/* På tablet og desktop står vejen tilbage til bogtypen ved siden af knappen
+                i højre side, og topbjælken går til biblioteket. På mobil er det
+                topbjælken. */}
             <Link
               to={back}
-              className="btn btn-lg hidden shrink-0 rounded-full border-0 bg-base-200 px-6 text-lg font-medium hover:bg-base-300 md:inline-flex"
+              className="btn hidden shrink-0 rounded-full border-0 bg-base-200 px-5 text-base font-medium hover:bg-base-300 md:inline-flex"
             >
               <ChevronLeftIcon className="size-5" />
               {t('flow.back')}
@@ -394,10 +401,10 @@ function PeriodStep({
       back={back}
       titleInHeader
       action={
-        <div className="flex w-full gap-3 md:justify-between">
+        <div className="flex w-full items-center gap-3 md:w-auto md:self-end">
           <Link
             to={back}
-            className="btn btn-lg hidden shrink-0 rounded-full border-0 bg-base-200 px-6 text-lg font-medium hover:bg-base-300 md:inline-flex"
+            className="btn hidden shrink-0 rounded-full border-0 bg-base-200 px-5 text-base font-medium hover:bg-base-300 md:inline-flex"
           >
             <ChevronLeftIcon className="size-5" />
             {t('flow.back')}

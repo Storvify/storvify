@@ -198,7 +198,18 @@ spørgsmål ("Hvad husker du bedst …", "Hvordan var det at …") fanger det, d
 næste spørger om, så emnet føles som det samme spørgsmål tre gange. Derfor
 spørger det første til noget bestemt (26. nov. 2026: barndom, skole, teenager
 og hjemmefra fik det åbne fjernet, og barndommens andet blev "pligter" i
-stedet for "en almindelig dag"). I
+stedet for "en almindelig dag"). "Livshistorie" fra version 3 har i stedet
+ét åbent hovedspørgsmål pr. emne og en idéliste, og AI'ens opfølgende
+spørgsmål fylder de to sidste trin (30. nov. 2026, `docs/STORY_FLOW.md`,
+"Åbne emner"); det åbne spørgsmål kan ikke fange de næste, når der ikke er
+flere faste. Fra version 4 har hvert emne tre brede hovedspørgsmål med hver
+tre idéer (`templates/topics-broad.ts`, `docs/STORY_FLOW.md`, "Brede
+emner"); de deler emnet op efter tid eller side, så det første ikke fanger
+de to næste. En bog fra version 4 kan skifte mellem de brede og de åbne
+emner, emne for emne (`docs/STORY_FLOW.md`, "To måder at fortælle på"):
+`bookTopics` giver hvert emne fra det katalog, emnet fortælles efter, så
+`loadBook` i workeren ser de spørgsmål og den minutgrænse, emnet faktisk
+har. I
 `book_prompt_choices` har det første hovedspørgsmål plads 0 og ledetrådene
 pladserne efter; det andet og tredje har -1 og -2 (`promptSlot` i
 `packages/shared/src/prompt-choice.ts`), så tabellens nøgle ikke skulle
@@ -412,8 +423,13 @@ og næste svar lægger et nyt. Trinnet er `followUpQuestions` i
   mindre end `topicEnoughMinutes` (bogens minutter delt på emnerne, samme
   mål som ringen i "Dine svar"); er der nok, er der ingen opfølgende til
   emnet. Workeren laver dem stadig efter hvert svar; de åbne afløses bare af
-  nye. Et emne uden hovedspørgsmål viser dem altid, for dér er de emnets
-  næste trin.
+  nye. Et emne med færre hovedspørgsmål end trin (ingen i bogtyper uden
+  katalog, ét i et åbent emne og i brugerens egen periode) viser dem altid,
+  når hovedspørgsmålene har svar, for dér er de emnets næste trin. Før
+  30. nov. 2026 gjaldt målet også brugerens egen periode, så interviewet
+  ventede forgæves på et spørgsmål, når der var fortalt nok. I de emner
+  skriver workeren dem først, når der er fortalt `followUpMinutes` under
+  emnet.
 - Alle Haikus spørgsmål gemmes med Jevs tre tal (`told`, `assumes`, `hard`;
   M9, #102). Dem, Jev sorterer fra, får status `filtered` og vises aldrig,
   men admin kan se hvad og hvorfor, og de står blandt de stillede, så Haiku
@@ -552,6 +568,37 @@ bud.
   (`topicEnoughMinutes`): 15 pr. emne med 3 emner, 9 med 5, ca. 5½ med 8.
   Hvert emne tæller højst med sit mål. I Fortæl frit de samme 45 minutter. Alle lydsvar skal være transskriberet.
   Knappen "Gør klar til bogen" står i storyflowet og på minder-siden.
+- **Volapyk-tjek (30. nov. 2026):** før Opus læser, tjekker faktajobbet, at
+  der er noget at skrive ud fra. Uden det gik en bog med fyldtekst (lorem
+  ipsum) hele vejen til kapitel 1 og stemmeteaser.
+  - Jev får ét ja/nej pr. svar, ét kald pr. svar og otte ad gangen
+    (`checkReal` i `ai/jev.ts`, trin `answer_check`): er det rigtigt sprog,
+    hvor et menneske fortæller eller svarer på noget? Under 0,5
+    (`UNCLEAR_BELOW`) er svaret uklart.
+  - Fylder de uklare svar mere end 20 % af ordene (`UNCLEAR_SHARE`,
+    `unclearAnswers` i `packages/shared/src/facts.ts`), stopper jobbet før
+    Opus. Et enkelt uklart svar i en ellers god bog stopper ikke noget.
+  - Nettet under Jev, efter Opus: giver svarene færre end 2 fakta pr. 1.000
+    ord (`tooFewFacts`), er der heller ikke nok. Rigtige bøger har givet
+    5-15, fyldtekst 0-1,2. Så markeres de svar, der ikke gav et eneste
+    faktum.
+  - Stopper jobbet, slettes rækken i `story_bibles`, så bogen står i
+    interviewet (eller minderne) igen, og de berørte svar får
+    `interview_messages.unclear_at`. Overblikket viser "Se lige nogle af
+    dine svar igennem" med et link til "Dine svar", hvor svarene er
+    markeret (`docs/STORY_FLOW.md`). Markeringen forsvinder, når svaret
+    rettes, og alle markeringer afløses, næste gang bogen gøres klar. Der
+    sendes ingen mail, og jobbet fejler ikke.
+  - Målt med `pnpm -F @storvify/worker eval:unclear` på opdigtede svar
+    (`unclear-test-da.json` og det lange interview): 38 rigtige svar lå på
+    0,97-0,99, også korte svar, talesprog, dialekt og engelsk, og 11 stykker
+    fyldtekst (lorem ipsum, tastaturtryk, testtekst, tilfældige ord) på
+    0,02-0,24. Andelen på 20 % og de 2 fakta pr. 1.000 ord er første bud og
+    er ikke målt på rigtige interviews. Sammenhængende tekst, der ikke
+    handler om fortælleren, fanger Jev ikke; dér er nettet det eneste.
+  - I Fortæl frit kan et minde hverken rettes eller slettes endnu, så
+    fortælleren kan kun fortælle mere, og de markerede minder tæller stadig
+    med i minutterne.
 - **Udtræk:** jobbet `facts` i workeren (`apps/worker/src/facts`). Alle svar
   og minder får korte mærker ([S1], [S2] …), og Opus (`claude-opus-5-5`,
   effort `high`) returnerer fakta som personer, steder, tidspunkter,
@@ -605,7 +652,7 @@ bud.
   (`inDoubt`). Derefter er trinnet `outline`. Svarenes lyd afspilles ikke:
   den rå lyd er slettet, når den er transskriberet (`docs/RETENTION.md`).
 - **Pris:** logges i `ai_usage` som trin `story_bible` (Opus) og
-  `fact_check` og `fact_doubt` (Jev, ét pr. kald).
+  `answer_check`, `fact_check` og `fact_doubt` (Jev, ét pr. kald).
 
 Betalingsmuren står efter kapitel 1, ikke før story bible (`docs/DOMAIN.md`,
 "Smagsprøve og betaling"). Databehandleraftalen

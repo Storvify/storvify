@@ -139,5 +139,5 @@ export function AppLayout() {
 }
 
 function AccountMenu({ user }: { user: User }) {
-  return <ProfileMenu name={useDisplayName(user)} email={user.email ?? null} avatarUrl={useAvatarUrl(user)} />;
+  return <ProfileMenu userId={user.id} name={useDisplayName(user)} email={user.email ?? null} avatarUrl={useAvatarUrl(user)} />;
 }

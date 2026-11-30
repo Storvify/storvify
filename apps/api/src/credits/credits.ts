@@ -105,15 +105,22 @@ export async function grantGiftCredit(db: Exec, userId: string, base: Price | nu
 }
 
 // Tildelinger, der ikke er udløbet og har noget tilbage, dem der udløber
-// først, først. Med lock låses de, så to køb ikke bruger samme kredit.
-async function openGrants(db: Exec, userId: string, currency: string, lock = false) {
+// først, først. Uden valuta i alle valutaer. Med lock låses de, så to køb
+// ikke bruger samme kredit.
+async function openGrants(db: Exec, userIds: string[], currency?: string, lock = false) {
+  if (userIds.length === 0) return [];
   const query = db
-    .select({ id: creditEntries.id, amount: creditEntries.amount })
+    .select({
+      id: creditEntries.id,
+      userId: creditEntries.userId,
+      currency: creditEntries.currency,
+      amount: creditEntries.amount,
+    })
     .from(creditEntries)
     .where(
       and(
-        eq(creditEntries.userId, userId),
-        eq(creditEntries.currency, currency),
+        inArray(creditEntries.userId, userIds),
+        currency ? eq(creditEntries.currency, currency) : undefined,
         gt(creditEntries.amount, 0),
         gte(creditEntries.expiresOn, giftToday()),
       ),
@@ -133,14 +140,33 @@ async function openGrants(db: Exec, userId: string, currency: string, lock = fal
     .groupBy(creditEntries.grantId);
   const used = new Map(uses.map((use) => [use.grantId, use.used]));
   return grants
-    .map((grant) => ({ id: grant.id, left: grant.amount + (used.get(grant.id) ?? 0) }))
+    .map((grant) => ({ ...grant, left: grant.amount + (used.get(grant.id) ?? 0) }))
     .filter((grant) => grant.left > 0);
 }
 
 /** Brugerens kredit i øre i valutaen. */
 export async function creditBalance(db: Exec, userId: string, currency: string): Promise<number> {
-  const grants = await openGrants(db, userId, currency);
+  const grants = await openGrants(db, [userId], currency);
   return grants.reduce((sum, grant) => sum + grant.left, 0);
+}
+
+/**
+ * Kreditten i øre pr. valuta for hver af brugerne, efter samme regel som
+ * creditBalance. Til visning: giver ikke kredit for gaver, der mangler den.
+ */
+export async function creditBalances(
+  db: Exec,
+  userIds: string[],
+): Promise<Map<string, { amount: number; currency: string }[]>> {
+  const balances = new Map<string, { amount: number; currency: string }[]>();
+  for (const grant of await openGrants(db, userIds)) {
+    const list = balances.get(grant.userId) ?? [];
+    const entry = list.find((money) => money.currency === grant.currency);
+    if (entry) entry.amount += grant.left;
+    else list.push({ amount: grant.left, currency: grant.currency });
+    balances.set(grant.userId, list);
+  }
+  return balances;
 }
 
 /**
@@ -155,7 +181,7 @@ export async function reserveCredit(
   max: number,
 ): Promise<number> {
   let taken = 0;
-  for (const grant of await openGrants(tx, userId, currency, true)) {
+  for (const grant of await openGrants(tx, [userId], currency, true)) {
     if (taken >= max) break;
     const amount = Math.min(grant.left, max - taken);
     await tx.insert(creditEntries).values({ userId, amount: -amount, currency, grantId: grant.id, orderId });

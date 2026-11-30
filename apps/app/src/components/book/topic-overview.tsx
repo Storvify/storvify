@@ -3,7 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type { BookTopics } from '@storvify/shared';
 import type { DOMAttributes, ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { CompassIcon, GripIcon, MicIcon, PencilIcon, XIcon } from '../icons';
+import { BookOpenIcon, CompassIcon, GripIcon, MicIcon, PencilIcon, XIcon } from '../icons';
 import { SortableKeys } from './topic-order';
 
 type Topic = BookTopics['topics'][number];
@@ -90,11 +90,12 @@ export function HowItWorks() {
       <HowItem icon={<MicIcon className="size-[22px]" />} name="voice" />
       <HowItem icon={<CompassIcon className="size-[22px]" />} name="order" />
       <HowItem icon={<PencilIcon className="size-5" />} name="edit" />
+      <HowItem icon={<BookOpenIcon className="size-[22px]" />} name="book" />
     </aside>
   );
 }
 
-function HowItem({ icon, name }: { icon: ReactNode; name: 'voice' | 'order' | 'edit' }) {
+function HowItem({ icon, name }: { icon: ReactNode; name: 'voice' | 'order' | 'edit' | 'book' }) {
   const { t } = useI18n();
   const voice = name === 'voice';
   return (

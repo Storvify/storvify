@@ -1,6 +1,7 @@
 import { useBookAccess, useBooks, useChangeBookAccess } from '@storvify/api-client';
 import { InviteByEmailSchema, type BookAccess } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { CheckIcon, CopyIcon, InfoIcon, MailIcon, XIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
 import { useI18n } from '../../i18n/i18n';
@@ -12,7 +13,9 @@ export function Family() {
   const { t } = useI18n();
   const { data: books, isPending } = useBooks();
   const own = (books ?? []).filter((book) => book.role === 'creator');
-  const [chosen, setChosen] = useState<string | null>(null);
+  // "Administrer adgang" i Del-modalen åbner siden på bogen (?book=).
+  const [params] = useSearchParams();
+  const [chosen, setChosen] = useState<string | null>(params.get('book'));
   const bookId = own.find((book) => book.id === chosen)?.id ?? own[0]?.id ?? null;
 
   return (

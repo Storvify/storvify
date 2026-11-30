@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { books, giftCards, orders, profiles, type Db } from '@storvify/db';
+import { books, giftCards, isTester, orders, profiles, realBook, realGift, type Db } from '@storvify/db';
 import {
   ADMIN_METRICS_WEEKS,
   BOOK_STAGES,
@@ -10,7 +10,6 @@ import {
 } from '@storvify/shared';
 import { and, eq, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
-import { isTester } from '../customers/testers';
 import { DB } from '../db/db.module';
 import { VisitorsService } from './visitors.service';
 
@@ -33,10 +32,6 @@ const week = (column: unknown) => sql`date_trunc('week', ${column} at time zone 
 type FunnelStage = Exclude<BookStage, 'memories'>;
 const FUNNEL_STAGES = BOOK_STAGES.filter((stage): stage is FunnelStage => stage !== 'memories');
 const funnelPosition = (stage: BookStage) => FUNNEL_STAGES.indexOf(stage === 'memories' ? 'interview' : stage);
-
-// Testbrugere og deres bøger og testgavekort tæller ikke (customers/testers.ts).
-const realBook = and(isNull(books.deletedAt), not(isTester(books.creatorId)));
-const realGift = sql`${giftCards.issueReason} is distinct from 'test'`;
 
 @Injectable()
 export class MetricsService {

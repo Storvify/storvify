@@ -141,6 +141,23 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
           </h1>
           <p className="mt-3 text-[17px] leading-relaxed sv-muted">{t('memories.lead')}</p>
 
+          {/* Bogen er sendt tilbage fra faktatrinnet (volapyk-tjekket,
+              docs/BOOK_PIPELINE.md): de markerede minder står i listen. */}
+          {data.memories.some((memory) => memory.unclear) && (
+            <section
+              aria-labelledby="unclear"
+              aria-live="polite"
+              className="mt-6 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
+            >
+              <h2 id="unclear" className="text-xl font-bold leading-snug">
+                {t('unclear.title')}
+              </h2>
+              <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">
+                {t('memories.unclearLead')}
+              </p>
+            </section>
+          )}
+
           <div className="card mt-6 border border-base-300 bg-base-200">
             <div className="card-body gap-0 p-5">
               <p className="text-lg font-bold">
@@ -244,6 +261,12 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
                   )}
                   <span className="flex-1 text-base">
                     {t('memories.item', { number: data.memories.length - i })}
+                    {memory.unclear && (
+                      <span className="text-sm font-medium text-error">
+                        {' · '}
+                        {t('answers.unclearShort')}
+                      </span>
+                    )}
                   </span>
                   <span className="text-sm sv-muted">
                     {new Date(memory.createdAt).toLocaleDateString(locale, {

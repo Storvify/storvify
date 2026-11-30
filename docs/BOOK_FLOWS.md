@@ -144,6 +144,11 @@ migrationer:
   den blev startet med. Nye emner gælder kun nye bøger.
 - `interview_messages.topic_key` bliver nullable, så et minde i Fortæl frit
   er en række uden emne. Upload og transskription genbruges uændret.
+- Versionen er stadig låst, selvom "Livshistorie" fra version 4 kan skifte
+  mellem to måder at fortælle på (`TopicShape`): begge emnekataloger hører
+  til den samme version, og måden står sammen med bogens emner, ikke i
+  versionen (`docs/STORY_FLOW.md`, "To måder at fortælle på"). Måden er ikke
+  en metode: begge er guidede.
 
 ### Hvorfor i kode og ikke i databasen
 

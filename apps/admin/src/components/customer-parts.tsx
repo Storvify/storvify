@@ -3,10 +3,10 @@ import {
   BASE_PAGES,
   ISSUED_GIFT_EXTRA_PAGES_MAX,
   PAGE_STEPS,
-  GIFT_DEFAULT_SEND_TIME,
   GIFT_MESSAGE_MAX,
   GiftIssueReasonSchema,
   giftLastDeliverOn,
+  giftTimeNow,
   giftToday,
   giftMail,
   type AdminActionEntry,
@@ -159,12 +159,16 @@ export function IssueGiftPanel({
   // Mailen sendes med det samme, medmindre der trykkes Planlæg.
   const today = giftToday();
   const [scheduled, setScheduled] = useState(false);
-  const [deliverOn, setDeliverOn] = useState(() => {
+  // Planlæg starter på næste hele time (dansk tid); efter kl. 23 er det kl. 00 i morgen.
+  const [nextHour] = useState(() => {
+    const hour = Number(giftTimeNow().slice(0, 2)) + 1;
+    if (hour < 24) return { on: today, time: `${String(hour).padStart(2, '0')}:00` };
     const tomorrow = new Date(`${today}T12:00:00Z`);
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    return tomorrow.toISOString().slice(0, 10);
+    return { on: tomorrow.toISOString().slice(0, 10), time: '00:00' };
   });
-  const [deliverTime, setDeliverTime] = useState(GIFT_DEFAULT_SEND_TIME);
+  const [deliverOn, setDeliverOn] = useState(nextHour.on);
+  const [deliverTime, setDeliverTime] = useState(nextHour.time);
   const [locale, setLocale] = useState<Locale>(prefill.locale);
   // Grundprisen fra Stripe. Mangler den, vises kun det ekstra.
   const basePrice = useAdminGiftPrice().data ?? null;
@@ -702,41 +706,152 @@ export function GiftActions({ gift }: { gift: AdminGiftCard }) {
   );
 }
 
+type TimelineStep = {
+  key: string;
+  label: string;
+  when: string | null;
+  note?: React.ReactNode;
+  done: boolean;
+};
+
 /**
- * Gavekortets vej: købt eller udstedt, sendt, åbnet og indløst. Det seneste
- * trin, der er nået, står fremhævet; trin, der mangler, er stiplede.
+ * Gavekortets forløb som lodret tidslinje: købt eller udstedt, sendt (eller
+ * hvornår det sendes), åbnet, indløst og udløb. Trin, der er sket, har en fyldt
+ * prik; trin, der mangler, er tomme og stiplede. Det seneste trin står med fed,
+ * og før mailen er sendt er det det planlagte tidspunkt. Et annulleret eller
+ * udløbet gavekort slutter dér og viser ikke de trin, der manglede.
  */
 export function GiftTimeline({ gift }: { gift: AdminGiftCard }) {
   const { t, locale } = useI18n();
-  const steps = [
-    {
-      label: t(gift.source === 'issued' ? 'giftCards.step.issued' : 'giftCards.step.bought'),
-      at: gift.paidAt,
-    },
-    { label: t('giftCards.sentAt'), at: gift.sentAt },
-    { label: t('giftCards.openedAt'), at: gift.openedAt },
-    { label: t('giftCards.redeemedAt'), at: gift.redeemedAt },
-  ];
-  let last = 0;
-  steps.forEach((step, index) => {
-    if (step.at) last = index;
+  const moment = (iso: string) => formatDateTime(iso, locale);
+  // Dansk tid, som køberen valgte den.
+  const planned = t('giftCards.dateAtTime', {
+    date: formatDate(gift.deliverOn, locale),
+    time: gift.deliverTime,
   });
+
+  let steps: TimelineStep[] = [
+    {
+      key: 'paid',
+      label: t(gift.source === 'issued' ? 'giftCards.step.issued' : 'giftCards.step.bought'),
+      when: moment(gift.paidAt),
+      done: true,
+    },
+  ];
+  // En print-gave sendes aldrig; køberen giver den selv.
+  if (gift.delivery === 'email') {
+    steps.push(
+      gift.sentAt
+        ? {
+            key: 'sent',
+            label: t('giftCards.sentAt'),
+            when: moment(gift.sentAt),
+            note: t('giftCards.plannedFor', { date: planned }),
+            done: true,
+          }
+        : {
+            key: 'sends',
+            label: t('giftCards.step.sends'),
+            when: planned,
+            note: gift.recipientEmail,
+            done: false,
+          },
+    );
+  }
+  steps.push(
+    {
+      key: 'opened',
+      label: t('giftCards.openedAt'),
+      when: gift.openedAt && moment(gift.openedAt),
+      done: Boolean(gift.openedAt),
+    },
+    {
+      key: 'redeemed',
+      label: t('giftCards.redeemedAt'),
+      when: gift.redeemedAt && moment(gift.redeemedAt),
+      note: gift.redeemedBy && (
+        <Link to={`/users/${gift.redeemedBy.id}`} className="link">
+          {gift.redeemedBy.name ?? gift.redeemedBy.email}
+        </Link>
+      ),
+      done: Boolean(gift.redeemedAt),
+    },
+  );
+  if (gift.cancelledAt) {
+    steps = steps.filter((step) => step.done);
+    steps.push({
+      key: 'cancelled',
+      label: t('giftCards.cancelledAt'),
+      when: moment(gift.cancelledAt),
+      done: true,
+    });
+  } else if (gift.status === 'expired') {
+    steps = steps.filter((step) => step.done);
+    steps.push({
+      key: 'expired',
+      label: t('giftCards.step.expired'),
+      when: formatDate(gift.expiresOn, locale),
+      done: true,
+    });
+  } else if (!gift.redeemedAt) {
+    steps.push({
+      key: 'expires',
+      label: t('giftCards.expiresOn'),
+      when: formatDate(gift.expiresOn, locale),
+      done: false,
+    });
+  }
+
+  const current =
+    gift.status === 'scheduled'
+      ? steps.findIndex((step) => step.key === 'sends')
+      : steps.reduce((last, step, index) => (step.done ? index : last), 0);
+
   return (
-    <ol aria-label={t('giftCards.timeline')} className="flex flex-wrap gap-2">
-      {steps.map((step, index) => (
-        <li
-          key={step.label}
-          className={`${badgeClass} h-8 px-3 ${
-            index === last
-              ? 'bg-base-content font-medium text-base-100'
-              : step.at
-                ? 'bg-base-300'
-                : 'sv-muted border border-dashed border-base-300'
-          }`}
-        >
-          {step.at ? `${step.label} ${formatDate(step.at, locale)}` : step.label}
-        </li>
-      ))}
+    <ol aria-label={t('giftCards.timeline')} className="text-[15px]">
+      {steps.map((step, index) => {
+        const next = steps[index + 1];
+        const isCurrent = index === current;
+        return (
+          <li
+            key={step.key}
+            aria-current={isCurrent ? 'step' : undefined}
+            className="relative grid grid-cols-[0.75rem_minmax(0,1fr)_auto] gap-x-3 pb-4 last:pb-0"
+          >
+            {next && (
+              <span
+                aria-hidden
+                className={`absolute top-5 bottom-0 left-[5px] border-l-[1.5px] ${
+                  next.done ? 'border-base-content/40' : 'border-dashed border-base-content/25'
+                }`}
+              />
+            )}
+            <span
+              aria-hidden
+              className={`mt-1.5 size-3 rounded-full ${
+                step.done
+                  ? 'bg-base-content'
+                  : isCurrent
+                    ? 'border-[1.5px] border-base-content'
+                    : 'border-[1.5px] border-base-content/30'
+              }`}
+            />
+            <span className={`min-w-0 ${isCurrent ? 'font-bold' : step.done ? '' : 'sv-muted'}`}>
+              {step.label}
+              {step.note && (
+                <span className="sv-muted block truncate text-[13px] font-normal">{step.note}</span>
+              )}
+            </span>
+            <span
+              className={`pt-0.5 text-right text-[13px] whitespace-nowrap tabular-nums ${
+                isCurrent ? '' : 'sv-muted'
+              }`}
+            >
+              {step.when ?? '–'}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -56,7 +56,10 @@ import {
   nextInCycle,
   bookMinutes,
   topicEnoughMinutes,
-  OWN_PERIOD_MINUTES,
+  TOPIC_QUESTIONS,
+  DEFAULT_TOPIC_SHAPE,
+  switchTopicShape,
+  topicShape,
   lifeStage,
   PROMPT_UNANSWERED_DAYS,
   SETUP_STEPS,
@@ -75,6 +78,8 @@ import {
   type SentBookStage,
   type UpdateBookCover,
   type SetupAnswers,
+  type StoredTopics,
+  type TopicShape,
   type SetupStep,
   type UpdateTopics,
   type OutlineStatus,
@@ -246,7 +251,7 @@ export class BooksService {
 
   // De klarede trin pr. bog og de valgte emner.
   private async setupRows(bookIds: string[]) {
-    const setup = new Map<string, { completed: SetupStep[]; topics: ChosenTopics | null }>();
+    const setup = new Map<string, { completed: SetupStep[]; topics: StoredTopics | null }>();
     if (bookIds.length === 0) return setup;
     const rows = await this.db
       .select({
@@ -259,14 +264,15 @@ export class BooksService {
     for (const { bookId, step, answers } of rows) {
       const book = setup.get(bookId) ?? { completed: [], topics: null };
       book.completed.push(step);
-      if (step === 'topics') book.topics = answers as SetupAnswers['topics'];
+      // Sammen med emnerne står måden, de fortælles på (StoredTopicShapes).
+      if (step === 'topics') book.topics = answers as StoredTopics;
       setup.set(bookId, book);
     }
     return setup;
   }
 
   /** Emnerne fra opsætningen, eller undefined før de er valgt (bookTopics). */
-  async chosenTopics(bookId: string): Promise<ChosenTopics | undefined> {
+  async chosenTopics(bookId: string): Promise<StoredTopics | undefined> {
     return (await this.setupRows([bookId])).get(bookId)?.topics ?? undefined;
   }
 
@@ -348,6 +354,7 @@ export class BooksService {
         audioPath: interviewMessages.audioPath,
         durationMs: interviewMessages.audioDurationMs,
         createdAt: interviewMessages.createdAt,
+        unclearAt: interviewMessages.unclearAt,
       })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
@@ -653,7 +660,8 @@ export class BooksService {
       .select()
       .from(bookPromptChoices)
       .where(eq(bookPromptChoices.bookId, id));
-    const list = bookTopics(template, await this.chosenTopics(id));
+    const topicsChosen = await this.chosenTopics(id);
+    const list = bookTopics(template, topicsChosen);
     const minutes = await this.topicMinutes(id);
     const editable = template.choice !== undefined && answersEditable(book);
     // Emnernes åbne opfølgende spørgsmål, uddybende før nyt spor. Kun mens
@@ -673,8 +681,11 @@ export class BooksService {
       : [];
     const mains = await this.answeredMains(id);
     const lang = locale ?? book.locale;
-    // Reservespørgsmålene fra banken, kun mens der fortælles.
-    const reserves = answersEditable(book)
+    // Reservespørgsmålene fra banken, kun mens der fortælles. De er skrevet
+    // til katalogets tre faste hovedspørgsmål, så en bog med underemner
+    // (`template.open`, "Hele mit liv" fra version 4) får dem ikke: dér
+    // skifter man måde at fortælle på i stedet for spørgsmål.
+    const reserves = answersEditable(book) && !template.open
       ? await this.reserveQuestions(
           list.map((topic) => topic.key),
           lang,
@@ -707,7 +718,7 @@ export class BooksService {
       const mainQuestions: BookStory['topics'][number]['mainQuestions'] = [];
       for (const [q, question] of (topic.questions ?? []).entries()) {
         if (!Array.isArray(question)) {
-          mainQuestions.push({ text: question[lang], prompts: texts, options: [], reserves: [] });
+          mainQuestions.push({ text: question[lang], subtopic: null, prompts: texts, options: [], reserves: [] });
           continue;
         }
         const options = fitting(question, stage);
@@ -719,6 +730,7 @@ export class BooksService {
                 .filter((r) => r.topicKey === topic.key && r.topicQuestion === q)
                 .map(({ id, text, prompts }) => ({ id, text, prompts })),
           text: option.text[lang],
+          subtopic: option.subtopic?.[lang] ?? null,
           prompts: option.prompts?.map((p) => p[lang]) ?? texts,
           options:
             editable && !told.has(q) && options.length > 1
@@ -732,18 +744,21 @@ export class BooksService {
       }
       // Uden hovedspørgsmål viser appen "Fortæl om <titel>".
       if (mainQuestions.length === 0) {
-        mainQuestions.push({ text: null, prompts: texts, options: [], reserves: [] });
+        mainQuestions.push({ text: null, subtopic: null, prompts: texts, options: [], reserves: [] });
       }
       const first = mainQuestions[0]!;
       const open = editable && !answers.has(topic.key);
       // Hovedspørgsmålene stilles i rækkefølge, og de opfølgende kommer først
       // bagefter, så de aldrig står imellem dem, og kun når der ikke er
       // fortalt nok under emnet til bogen (topicEnoughMinutes, samme mål som
-      // ringen i "Dine svar"). Et emne uden hovedspørgsmål (bogtyper uden
-      // katalog) har kun de opfølgende som næste trin, så dér vises de altid.
+      // ringen i "Dine svar"). Har emnet færre hovedspørgsmål end trin (ingen
+      // i bogtyper uden katalog, ét i et åbent emne og i brugerens egen
+      // periode), er de opfølgende emnets næste trin, så dér vises de, uanset
+      // hvor meget der er fortalt.
+      const mainCount = topic.questions?.length ?? 0;
       const showFollowUps =
-        !topic.questions?.length ||
-        (told.size >= topic.questions.length && (minutes.get(topic.key) ?? 0) < topicGoal);
+        told.size >= mainCount &&
+        (mainCount < TOPIC_QUESTIONS || (minutes.get(topic.key) ?? 0) < topicGoal);
       topics.push({
         key: topic.key,
         title: topic.title[lang],
@@ -756,7 +771,9 @@ export class BooksService {
         followUps: followUps
           .filter((question) => showFollowUps && question.topicKey === topic.key)
           .map(({ id, kind, text, prompts }) => ({ id, kind, text, prompts })),
-        followUpMinutes: topic.key === template.period?.own ? OWN_PERIOD_MINUTES : null,
+        followUpMinutes: topic.followUpMinutes ?? null,
+        ideas: topic.ideas ?? false,
+        shape: template.open ? topicShape(topicsChosen, topic.key) : null,
         mainQuestions,
       });
     }
@@ -773,7 +790,44 @@ export class BooksService {
       ),
       editable,
       full: template.choice !== undefined && list.length >= template.choice.max,
+      // Måden kan skiftes, når bogen har begge kataloger og er i interviewet.
+      shape:
+        template.open && topicsChosen && answersEditable(book)
+          ? (topicsChosen.shape ?? DEFAULT_TOPIC_SHAPE)
+          : null,
     };
+  }
+
+  /**
+   * Bogen skifter måde at fortælle på (docs/STORY_FLOW.md, "To måder at
+   * fortælle på"). Det gælder emnerne uden svar. Et emne med svar låses til
+   * den måde, det har, for svarene er gemt med spørgsmålets nummer, så de
+   * ellers ville stå under et andet spørgsmål end det, der blev stillet.
+   */
+  async setTopicShape(
+    userId: string,
+    id: string,
+    shape: TopicShape,
+    locale?: Locale,
+  ): Promise<BookStory> {
+    const book = await this.getAsCreator(userId, id);
+    const template = getTemplate(book.templateId, book.templateVersion);
+    const chosen = await this.chosenTopics(id);
+    if (!template.open || !chosen || !answersEditable(book)) {
+      throw new ConflictException('The way of telling can only be changed during the interview');
+    }
+    const answers: StoredTopics = {
+      ...chosen,
+      ...switchTopicShape(chosen, shape, await this.answeredTopics(id)),
+    };
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(bookSetupSteps)
+        .set({ answers })
+        .where(and(eq(bookSetupSteps.bookId, id), eq(bookSetupSteps.step, 'topics')));
+      await tx.update(books).set({ updatedAt: new Date() }).where(eq(books.id, id));
+    });
+    return this.getStory(userId, id, locale);
   }
 
   /**
@@ -1093,7 +1147,14 @@ export class BooksService {
     }
     const stage = await this.lifeStage(userId);
     const topics = this.checkTopics(template, stage, input.topics, await this.answeredTopics(id));
-    const answers: SetupAnswers['topics'] = { mode: 'custom', topics };
+    // Måden at fortælle på står sammen med emnerne og følger med, når de rettes.
+    const { shape, topicShapes } = (await this.chosenTopics(id)) ?? {};
+    const answers: StoredTopics = {
+      mode: 'custom',
+      topics,
+      ...(shape && { shape }),
+      ...(topicShapes && { topicShapes }),
+    };
     await this.db.transaction(async (tx) => {
       await tx
         .insert(bookSetupSteps)
@@ -1174,6 +1235,7 @@ export class BooksService {
       kind: row.audioPath ? ('voice' as const) : ('text' as const),
       minutes: memoryMinutes(row),
       createdAt: row.createdAt.toISOString(),
+      unclear: row.unclearAt !== null,
     }));
     return {
       memories,

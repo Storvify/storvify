@@ -107,6 +107,10 @@ export const AnswerSchema = z.object({
   // Sidst brugeren rettede teksten. Null, hvis den ikke er rettet. Default,
   // så en ny app tåler en ældre api.
   editedAt: z.iso.datetime().nullable().default(null),
+  // Vi kunne ikke læse svaret som en fortælling, da bogen skulle gøres klar
+  // (unclearAnswers i facts.ts). Fortælleren skal se på det igen. Default, så
+  // en ny app tåler en ældre api.
+  unclear: z.boolean().default(false),
 });
 export type Answer = z.infer<typeof AnswerSchema>;
 

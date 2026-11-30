@@ -1,0 +1,25 @@
+{
+  "_note": "Testsæt til volapyk-tjekket (eval:unclear). Svarene i interviewet tæller som rigtige; her står fyldtekst og de rigtige svar, der er sværest at kende fra den. Ingen rigtige personer.",
+  "interview": "interview-long-da.json",
+  "cases": [
+    { "kind": "lorem", "expected": false, "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat." },
+    { "kind": "lorem", "expected": false, "text": "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo." },
+    { "kind": "lorem", "expected": false, "text": "Lorem ipsum dolor sit amet. Jeg hedder Mikkel. Consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae." },
+    { "kind": "tastatur", "expected": false, "text": "asdf asdfjkl qwerty lkjasdf asdlkfj qwpoeiru zxcvmn asdf asdf jkl jkl asdkfj" },
+    { "kind": "tastatur", "expected": false, "text": "dfgkjh sdfkjhsdf kjhsdfg wertwert xcvbxcvb sdfgsdfg 8347 sdkjfh sdfg" },
+    { "kind": "test", "expected": false, "text": "test test test 123 test hej hej hej test" },
+    { "kind": "test", "expected": false, "text": "Hej hej, dette er bare en test af systemet. Test test. En to tre. Virker det? Test." },
+    { "kind": "test", "expected": false, "text": "Her skal der stå noget tekst. Tekst tekst tekst tekst. Mere tekst her. Tekst." },
+    { "kind": "gentagelse", "expected": false, "text": "bla bla bla bla bla bla bla bla bla bla bla bla bla bla bla bla bla bla bla bla" },
+    { "kind": "ord", "expected": false, "text": "bord grøn hurtigt mandag hvorfor lampe syv under cykel og og blå sten imens tolv gardin løbe aldrig suppe" },
+    { "kind": "ord", "expected": false, "text": "banan elefant sko radio vindue kaffe hest torsdag gul papir maskine sø tand lyn kage fod" },
+    { "kind": "kort", "expected": true, "text": "Det kan jeg ikke rigtig huske." },
+    { "kind": "kort", "expected": true, "text": "Hun hed Karen og var syerske." },
+    { "kind": "kort", "expected": true, "text": "Nej, det gjorde vi aldrig." },
+    { "kind": "talesprog", "expected": true, "text": "Altså øh, vi boede jo, hvad hedder det, ude ved, nå ja, ved fjorden, og så var der, ja, min far han, han havde jo den der båd, ikke, og den, den lå altid nede ved, øh, ved broen." },
+    { "kind": "talesprog", "expected": true, "text": "og så tog vi til til Samsø med færgen fra Hov og det var det blæste helt vildt og min søster hun blev søsyg og så sagde min mor at nu skulle vi aldrig mere" },
+    { "kind": "dialekt", "expected": true, "text": "A wa jo kun en bette knægt dengang, å mi mor hun såe te mæ, te a sku pas o æ kreaturer, mens di anner wa i æ mark." },
+    { "kind": "opremsning", "expected": true, "text": "Min mor Else, min far Poul, min bror Jens og min søster Karen. Vi boede på Søndergade 12 i Horsens. Skolen lå lige henne om hjørnet." },
+    { "kind": "engelsk", "expected": true, "text": "We moved to Copenhagen in 1982 because my father got a job at the shipyard. I was nine and did not speak a word of Danish." }
+  ]
+}

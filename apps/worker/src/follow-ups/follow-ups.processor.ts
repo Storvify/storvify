@@ -4,8 +4,6 @@ import { loadFollowUpThresholds, storyBibles, topicFollowUps, type Db } from '@s
 import {
   FollowUpJobSchema,
   memoryMinutes,
-  OWN_PERIOD,
-  OWN_PERIOD_MINUTES,
   passesFollowUpCheck,
   QUEUES,
 } from '@storvify/shared';
@@ -45,12 +43,12 @@ export class FollowUpsProcessor extends WorkerHost {
 
     const answers = await loadAnswers(this.db, book, bookId);
     const about = and(eq(topicFollowUps.bookId, bookId), eq(topicFollowUps.topicKey, topicKey));
-    // Om brugerens egen periode spørges først, når der er fortalt nok til at
-    // spørge ud fra. Næste svar lægger et nyt job.
+    // Om brugerens egen periode og de åbne emner spørges først, når der er
+    // fortalt nok til at spørge ud fra. Næste svar lægger et nyt job.
     const told = answers
       .filter((a) => a.topic === topic.title)
       .reduce((sum, a) => sum + memoryMinutes({ content: a.content, durationMs: null }), 0);
-    if (topicKey === OWN_PERIOD && told < OWN_PERIOD_MINUTES) return;
+    if (topic.followUpMinutes !== null && told < topic.followUpMinutes) return;
     if (!answers.some((a) => a.topic === topic.title && a.content.trim() !== '')) {
       // Emnets svar er slettet. De åbne spørgsmål byggede på dem, så de
       // lukkes, og interviewet viser emnets eget spørgsmål igen.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MoneySchema } from './admin-customers';
 import { LocaleSchema } from './locale';
 
 /** Tekststørrelse i appen. Hele siden zoomes, ikke kun teksten. */
@@ -8,6 +9,10 @@ export type TextSize = z.infer<typeof TextSizeSchema>;
 /** Lys eller mørk visning. `system` følger enhedens indstilling. Lys er standard. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark']);
 export type Theme = z.infer<typeof ThemeSchema>;
+
+/** Brugerens tilgængelige kredit pr. valuta, i øre (docs/DOMAIN.md, "Kredit"). */
+export const MyCreditSchema = z.array(MoneySchema);
+export type MyCredit = z.infer<typeof MyCreditSchema>;
 
 export const ProfileSchema = z.object({
   id: z.uuid(),

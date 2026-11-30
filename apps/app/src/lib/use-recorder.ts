@@ -20,6 +20,7 @@ const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opu
  * Startes den med en nøgle, skrives lyden løbende som kladde på enheden
  * (answer-draft.ts), så den overlever, at siden lukkes. Kladden slettes, når
  * optagelsen kasseres eller nulstilles; en gammel kladde hentes ind med restore.
+ * park lægger optagelsen til side som kladde uden at slette den.
  */
 export function useRecorder() {
   const [state, setState] = useState<RecorderState>('idle');
@@ -36,6 +37,9 @@ export function useRecorder() {
   const discarding = useRef(false);
   // Kaldes med lyden, når en optagelse, der er stoppet med stop(onRecorded), er klar.
   const onRecorded = useRef<((recording: Recording) => void) | null>(null);
+  // Optageren, der er lagt til side med park(): når den stopper, bliver lyden
+  // liggende som kladde og kommer ikke frem som en færdig optagelse.
+  const parked = useRef<MediaRecorder | null>(null);
   // Kladden, optagelsen eller den hentede kladde hører til.
   const draft = useRef<DraftKey | null>(null);
   elapsed.current = seconds;
@@ -136,7 +140,7 @@ export function useRecorder() {
       stream.getTracks().forEach((track) => track.stop());
       void audio.close();
       setAnalyser(null);
-      if (discarding.current) return;
+      if (discarding.current || parked.current === media) return;
       const done = { blob: new Blob(chunks, { type: type() }), durationMs: durationMs() };
       setRecording(done);
       onRecorded.current?.(done);
@@ -182,6 +186,20 @@ export function useRecorder() {
     reset();
   }
 
+  // Emnet forlades midt i en optagelse ("Skift emne"): mikrofonen slippes, og
+  // lyden bliver liggende som kladde på enheden, så den hentes ind igen med
+  // restore, når man kommer tilbage til emnet. Det sidste stykke lyd skrives
+  // til kladden, når optageren stopper.
+  function park() {
+    parked.current = recorder.current;
+    stopRecorder(recorder.current);
+    draft.current = null;
+    setRecording(null);
+    setSeconds(0);
+    setError(null);
+    setState('idle');
+  }
+
   // Nulstilles optagelsen, er den enten gemt eller valgt fra, så kladden slettes.
   function reset() {
     if (draft.current) void deleteDraft(draft.current);
@@ -214,6 +232,7 @@ export function useRecorder() {
     pause,
     resume,
     discard,
+    park,
     reset,
     restore,
   };

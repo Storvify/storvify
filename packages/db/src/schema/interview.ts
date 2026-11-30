@@ -63,6 +63,10 @@ export const interviewMessages = pgTable(
     audioDeletedAt: timestamp({ withTimezone: true }),
     // Sidst brugeren rettede teksten i Dine svar. Null, hvis den ikke er rettet.
     editedAt: timestamp({ withTimezone: true }),
+    // Sat, da bogen skulle gøres klar, og vi ikke kunne læse svaret som en
+    // fortælling (docs/BOOK_PIPELINE.md, "Volapyk-tjek"). Nulstilles, når
+    // svaret rettes, og når bogen gøres klar igen.
+    unclearAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

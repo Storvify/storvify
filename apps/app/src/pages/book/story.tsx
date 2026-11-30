@@ -11,6 +11,7 @@ import {
 import {
   answersEditable,
   answeredQuestions,
+  bookPages,
   BookTemplateIdSchema,
   TOPIC_QUESTIONS,
   type Book,
@@ -19,7 +20,7 @@ import {
 } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import {
   BookScene,
   FADE_ABOVE,
@@ -70,6 +71,20 @@ function StoryOverview({ id }: { id: string }) {
   useBookLiveUpdates(id);
   // Hjælpearket, som ?-knappen i toppen åbner.
   const [guide, setGuide] = useState(false);
+  // Venter man her, mens vi samler fakta eller skriver kapitel 1, går man
+  // selv videre til faktatjekket eller smagsprøven, når den er klar. Åbner
+  // man bogen senere, bliver man her.
+  const navigate = useNavigate();
+  const stage = book?.progress.stage;
+  const actor = book?.progress.actor;
+  const [waitedFor, setWaitedFor] = useState<'facts' | 'sample' | null>(null);
+  useEffect(() => {
+    // Kapitlerne lægges, før kapitel 1 skrives; det er samme ventetid.
+    if (stage === 'outline') setWaitedFor('sample');
+    if (stage !== 'facts' && stage !== 'sample') return;
+    if (actor === 'storvify') setWaitedFor(stage);
+    else if (waitedFor === stage && book) navigate(`${bookPath(book)}/${stage}`, { replace: true });
+  }, [stage, actor, waitedFor, book, navigate]);
 
   if (isPending || story.isPending) return <LoadingScreen />;
   if (error || story.error) return <Navigate to="/" replace />;
@@ -135,6 +150,7 @@ function StoryOverview({ id }: { id: string }) {
         className={`mx-auto grid w-full flex-1 gap-10 ${STORY_WIDTH} px-4 pt-6 max-lg:grid-rows-[auto_1fr] sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:px-12 lg:py-12`}
       >
         <div className="flex flex-col lg:sticky lg:top-24 lg:self-start">
+          {telling && <UnclearNotice book={book} topics={answers.data?.topics ?? []} />}
           {/* Mens vi arbejder, står scenen. Efter interviewet holder vi os til
               bogen: omslaget, uden procent og uden vej tilbage til svarene.
               Under interviewet står kortet, hvor bogtypen er overlinje, og
@@ -449,7 +465,7 @@ function Journey({
               )}
               {step === 'finishing' && stage === 'voicing' && <VoicingProgress book={book} />}
               {step === 'facts' && state === 'current' && extracting && (
-                <FactsProgress id={book.id} />
+                <FactsProgress book={book} />
               )}
               {step === 'sample' && state === 'current' && drafting && (
                 <SampleProgress book={book} />
@@ -518,6 +534,30 @@ function Journey({
   );
 }
 
+// Bogen er sendt tilbage fra faktatrinnet, fordi vi ikke kunne få en historie
+// ud af nok af svarene (volapyk-tjekket, docs/BOOK_PIPELINE.md). Beskeden står
+// øverst, så længe et svar er markeret, og peger på Dine svar.
+function UnclearNotice({ book, topics }: { book: Book; topics: BookAnswers['topics'] }) {
+  const { t } = useI18n();
+  if (!topics.some((topic) => topic.answers.some((answer) => answer.unclear))) return null;
+  return (
+    <section
+      aria-labelledby="unclear"
+      aria-live="polite"
+      className="mb-4 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
+    >
+      <h2 id="unclear" className="text-xl font-bold leading-snug">
+        {t('unclear.title')}
+      </h2>
+      <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">{t('unclear.lead')}</p>
+      <Link to={`${bookPath(book)}/answers`} className={JOURNEY_BUTTON}>
+        {t('unclear.action')}
+        <ChevronRightIcon className="size-4" />
+      </Link>
+    </section>
+  );
+}
+
 // Fejler dispositionen, mens vi lægger kapitlerne, kan den startes igen på
 // /outline. Ellers står intet her: scenen i kortets sted og den aktive prik i
 // rejsen viser, at der arbejdes.
@@ -575,17 +615,27 @@ function SampleProgress({ book }: { book: Book }) {
   );
 }
 
-// Mens vi læser svarene: linjen og trinnene fra startedAt. Udtrækket tager
-// typisk halvandet minut (Opus, derefter Jevs tjek), og fakta hentes igen
-// hvert 3. sekund (useBookFacts), indtil listen er klar.
-function FactsProgress({ id }: { id: string }) {
+// Udtrækket tager ca. 9 sek. pr. side: jo mere der er fortalt, jo flere fakta
+// skriver Opus. Målt 30. nov. 2026: Opus alene 44-67 sek. for 10 sider, og
+// 191 sek. i alt for en Livshistorie på 20.
+const FACTS_SECONDS_PER_PAGE = 9;
+
+// Mens vi læser svarene: linjen og trinnene fra startedAt (Opus, derefter Jevs
+// tjek). Fakta hentes igen hvert 3. sekund (useBookFacts), indtil listen er
+// klar.
+function FactsProgress({ book }: { book: Book }) {
   const { t } = useI18n();
+  // Adressens id (bogens kode), ikke book.id: siden har bogen i cachen under
+  // det, så det er den nøgle, der skal genhentes, når fakta er klar.
+  const { id = '' } = useParams();
   const facts = useBookFacts(id);
   const queryClient = useQueryClient();
   const status = facts.data?.status;
-  // Når listen er klar, hentes bogen igen, så trinnet skifter til brugerens tur.
+  // Når listen er klar, hentes bogen igen, så trinnet skifter til brugerens
+  // tur. Det samme, når bogen er sendt tilbage til svarene (status null,
+  // volapyk-tjekket): så hentes svarene med, og de markerede vises.
   useEffect(() => {
-    if (status && status !== 'extracting')
+    if (status !== undefined && status !== 'extracting')
       void queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
   }, [status, id, queryClient]);
   if (!facts.data) return null;
@@ -598,7 +648,7 @@ function FactsProgress({ id }: { id: string }) {
           { label: t('facts.step.ready'), from: 90 },
         ]}
         startedAt={facts.data.startedAt}
-        expectedSeconds={90}
+        expectedSeconds={bookPages(book.templateId, book.extraPages) * FACTS_SECONDS_PER_PAGE}
       />
     </div>
   );
