@@ -760,7 +760,6 @@
   "interview.restartConfirm": "Delete the recording? You can't get it back.",
   "interview.restartKeep": "Keep it",
   "interview.restartDelete": "Delete and start over",
-  "interview.finish": "Done with this answer",
   "interview.finishShort": "Done",
   "interview.doneStats": "{topics} topics · {answers} answers",
   "interview.reviewTitle": "Would you like to go through your answers first?",

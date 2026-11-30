@@ -333,8 +333,9 @@ login / opret konto
   stopknap og en bølge i bordeaux og koral, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
   Optagelsen stopper af sig selv efter 10 minutter. Skærmen holdes tændt, mens
   der optages (Wake Lock), så mikrofonen ikke stopper, når telefonen låser.
-  "Start forfra" spørger først, når optagelsen er længere end 10 sekunder
-  (`RecordingCard`). Overskriften er emnets næste hovedspørgsmål uden svar
+  Optagekortet (`RecordingCard`) har pause og færdig under optagelsen og
+  fortsæt og start forfra på pause (#123). "Start forfra" spørger altid
+  først, så et fejltryk ikke sletter optagelsen. Overskriften er emnets næste hovedspørgsmål uden svar
   (`questions` i skabelonen; i kataloget tre, der stilles i rækkefølge), og et
   emne er klaret, når det har ét svar med indhold. En tavs optagelse (tom tekst) eller et afsnit, brugeren
   har slettet, tæller ikke. Bøger fra før hovedspørgsmålene (skabelonversion 1) viser "Fortæl

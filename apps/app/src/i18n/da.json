@@ -760,7 +760,6 @@
   "interview.restartConfirm": "Vil du slette optagelsen? Den kan ikke hentes igen.",
   "interview.restartKeep": "Behold den",
   "interview.restartDelete": "Slet og start forfra",
-  "interview.finish": "Færdig med svaret",
   "interview.finishShort": "Færdig",
   "interview.doneStats": "{topics} emner · {answers} svar",
   "interview.reviewTitle": "Vil du gå dine svar igennem først?",

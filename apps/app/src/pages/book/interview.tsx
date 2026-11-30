@@ -839,7 +839,7 @@ function InterviewScreen({
                 onPause={recorder.pause}
                 onResume={recorder.resume}
                 onRestart={recorder.discard}
-                // "Færdig med svaret" stopper optagelsen og gemmer lyden, når den er klar.
+                // "Færdig" stopper optagelsen og gemmer lyden, når den er klar.
                 onFinish={() => recorder.stop(saveRecording)}
               />
             )}
@@ -895,7 +895,7 @@ function InterviewScreen({
               </>
             )}
 
-            {/* Lyden gemmes af sig selv efter "Færdig med svaret". Fejler det,
+            {/* Lyden gemmes af sig selv efter "Færdig". Fejler det,
                 kan man prøve igen eller optage forfra. */}
             {recording === 'recorded' && !(restored && !saving) && (
               <div className="flex w-full flex-col items-center gap-3 py-2" aria-live="polite">
