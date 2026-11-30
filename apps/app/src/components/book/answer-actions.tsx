@@ -121,6 +121,61 @@ export function AnswerMenu({
   );
 }
 
+// Når man går fra emnet med rettelser, der ikke er gemt. Gem er det første
+// valg, så et tryk på den tydelige knap aldrig smider noget væk. Escape, klik
+// udenfor og et træk ned bliver på siden.
+export function UnsavedDialog({
+  pending,
+  failed,
+  onSave,
+  onDiscard,
+  onStay,
+}: {
+  pending: boolean;
+  failed: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  onStay: () => void;
+}) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  const drag = useDragToClose(() => ref.current?.close());
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+
+  return (
+    <dialog ref={ref} className="modal modal-bottom sm:modal-middle" aria-labelledby="unsaved-title" onClose={onStay}>
+      <motion.div {...drag.sheet} className="modal-box flex flex-col bg-base-100 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-17 sm:max-w-md sm:p-8">
+        <div {...drag.handle} className="-mx-6 -mt-6 flex justify-center pb-5 pt-4 sm:hidden">
+          <SheetHandle />
+        </div>
+        <h2 id="unsaved-title" className="text-22 font-bold leading-tight">
+          {t('answers.unsavedTitle')}
+        </h2>
+        <p className="sv-muted mt-4 leading-relaxed">{t('answers.unsavedText')}</p>
+        {failed && (
+          <p role="alert" className="mt-3 font-medium text-error">
+            {t('answers.saveError')}
+          </p>
+        )}
+        <div className="modal-action mt-6 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" disabled={pending} onClick={onDiscard} className="btn btn-lg btn-ghost">
+            {t('answers.unsavedDiscard')}
+          </button>
+          <button type="button" disabled={pending} onClick={onSave} className="btn btn-lg btn-primary font-bold">
+            {pending && <span className="loading loading-spinner loading-sm" />}
+            {t('answers.save')}
+          </button>
+        </div>
+      </motion.div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="submit">{t('answers.cancel')}</button>
+      </form>
+    </dialog>
+  );
+}
+
 // Bekræftelsen før et afsnit slettes. Den oprindelige tekst gemmes ikke, så
 // det kan ikke fortrydes. I midten på desktop og som et ark fra bunden på mobil.
 export function DeleteAnswerDialog({

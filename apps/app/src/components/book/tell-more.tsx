@@ -16,14 +16,16 @@ export type TellMoreAbout = { question?: Ask };
 // Så mange spørgsmål vises ad gangen i kortet.
 const SHOWN = 2;
 
-// Kortet "Tilføj mere om emnet" på emnesiden i "Dine svar". Det står øverst,
+// Kortet "Nye spørgsmål til dig" på emnesiden i "Dine svar". Det står øverst,
 // under titlen og over teksten, som en opgave: man ser de nye spørgsmål, før
 // man læser sit svar, og de har hele bredden at stå på (to ved siden af
 // hinanden fra tablet). Emnets hovedspørgsmål uden svar står først. Derefter
 // vises de opfølgende to ad gangen: et uddybende og et i en ny retning, når
 // emnet har begge slags. "Andre spørgsmål" bladrer til
 // de næste to og begynder forfra efter de sidste.
-// Et tryk på en række åbner optagelsen i sidens bund (TellMoreComposer).
+// Et tryk på en række åbner interviewet på netop det spørgsmål. Kortet står
+// kun, når der er spørgsmål: at fortælle mere til et besvaret spørgsmål sker
+// med knapperne under det i teksten.
 export function TellMoreCard({
   followUps,
   about,
@@ -35,12 +37,9 @@ export function TellMoreCard({
   about: TellMoreAbout | null;
   // Midt i en optagelse kan man ikke skifte spørgsmål.
   disabled: boolean;
-  onAsk: (about: TellMoreAbout) => void;
+  onAsk: (question: Ask) => void;
 }) {
   const { t } = useI18n();
-  // Nye spørgsmål er sidens næste skridt: overskriften har samme ikon som
-  // pillen "Nye spørgsmål venter på dig" i listen, så man genkender dem.
-  const questions = followUps.length > 0;
   // Skiftevis uddybende og ny retning, så hvert par har lidt af hvert.
   const deeper = followUps.filter((question) => question.kind === 'deeper');
   const angles = followUps.filter((question) => question.kind === 'new_angle');
@@ -58,8 +57,9 @@ export function TellMoreCard({
     <section className="rounded-3xl border border-base-300 bg-base-200 px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="flex items-center gap-2 text-[17px] font-bold">
-          {questions && <MessageIcon className="size-5 shrink-0 text-accent" />}
-          {t(questions ? 'answers.moreQuestions' : 'answers.more')}
+          {/* Samme ikon som pillen "Nye spørgsmål venter på dig" i listen, så man genkender dem. */}
+          <MessageIcon className="size-5 shrink-0 text-accent" />
+          {t('answers.moreQuestions')}
         </h2>
         {pages > 1 && (
           <button
@@ -74,55 +74,43 @@ export function TellMoreCard({
         )}
       </div>
       <p className="mt-1.5 text-[15px] leading-normal sv-muted">
-        {t(followUps.length > 0 ? 'answers.morePick' : 'answers.moreHint')}
+        {t('answers.morePick')}
       </p>
-      {followUps.length > 0 ? (
-        // På mobil ligger alle spørgsmål i en række, man swiper igennem, og det
-        // næste kort stikker frem. Fra tablet vises to ad gangen, og "Andre
-        // spørgsmål" bladrer.
-        <ul className="sv-slides -mx-6 mt-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
-          {mixed.map((question, index) => (
-            <li
-              key={question.id}
-              className={`w-[85%] shrink-0 snap-center md:w-auto ${Math.floor(index / SHOWN) === at ? '' : 'md:hidden'}`}
+      {/* På mobil ligger alle spørgsmål i en række, man swiper igennem, og det
+          næste kort stikker frem. Fra tablet vises to ad gangen, og "Andre
+          spørgsmål" bladrer. */}
+      <ul className="sv-slides -mx-6 mt-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
+        {mixed.map((question, index) => (
+          <li
+            key={question.id}
+            className={`w-[85%] shrink-0 snap-center md:w-auto ${Math.floor(index / SHOWN) === at ? '' : 'md:hidden'}`}
+          >
+            <button
+              type="button"
+              onClick={() => onAsk(question)}
+              disabled={disabled}
+              aria-pressed={about?.question?.id === question.id}
+              className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20 focus-visible:border-base-content/20 disabled:opacity-60 aria-pressed:border-selected"
             >
-              <button
-                type="button"
-                onClick={() => onAsk({ question })}
-                disabled={disabled}
-                aria-pressed={about?.question?.id === question.id}
-                className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-base-300 bg-base-100 px-4 py-3 text-left hover:border-base-content/20 focus-visible:border-base-content/20 disabled:opacity-60 aria-pressed:border-selected"
+              <span className="w-full min-w-0 flex-1">
+                <span className={`badge badge-soft font-bold ${ASK_BADGE[question.kind]}`}>
+                  {askLabel(question, t)}
+                </span>
+                <span className="mt-2 block text-base font-bold leading-snug">{question.text}</span>
+                <span className="sr-only">{t('answers.tellAbout')}</span>
+              </span>
+              {/* Synlig knap under spørgsmålet, så kortet læses som en knap og ikke som en note. */}
+              <span
+                aria-hidden
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-sm font-medium text-accent-content"
               >
-                <span className="w-full min-w-0 flex-1">
-                  <span className={`badge badge-soft font-bold ${ASK_BADGE[question.kind]}`}>
-                    {askLabel(question, t)}
-                  </span>
-                  <span className="mt-2 block text-base font-bold leading-snug">{question.text}</span>
-                  <span className="sr-only">{t('answers.tellAbout')}</span>
-                </span>
-                {/* Synlig knap under spørgsmålet, så kortet læses som en knap og ikke som en note. */}
-                <span
-                  aria-hidden
-                  className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-sm font-medium text-accent-content"
-                >
-                  <MicIcon className="size-4" />
-                  {t('answers.answerQuestion')}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <button
-          type="button"
-          onClick={() => onAsk({})}
-          disabled={disabled}
-          className="btn btn-accent btn-lg mt-4 rounded-full font-medium"
-        >
-          <MicIcon className="size-5" />
-          {t('answers.tellMore')}
-        </button>
-      )}
+                <MicIcon className="size-4" />
+                {t('answers.answerQuestion')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
