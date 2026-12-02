@@ -78,12 +78,19 @@ function StoryOverview({ id }: { id: string }) {
   const stage = book?.progress.stage;
   const actor = book?.progress.actor;
   const [waitedFor, setWaitedFor] = useState<'facts' | 'sample' | null>(null);
+  // Kapitlerne lægges, før kapitel 1 skrives; det er samme ventetid.
+  const waiting =
+    stage === 'outline'
+      ? 'sample'
+      : (stage === 'facts' || stage === 'sample') && actor === 'storvify'
+        ? stage
+        : null;
+  if (waiting && waiting !== waitedFor) setWaitedFor(waiting);
   useEffect(() => {
-    // Kapitlerne lægges, før kapitel 1 skrives; det er samme ventetid.
-    if (stage === 'outline') setWaitedFor('sample');
     if (stage !== 'facts' && stage !== 'sample') return;
-    if (actor === 'storvify') setWaitedFor(stage);
-    else if (waitedFor === stage && book) navigate(`${bookPath(book)}/${stage}`, { replace: true });
+    if (actor !== 'storvify' && waitedFor === stage && book) {
+      navigate(`${bookPath(book)}/${stage}`, { replace: true });
+    }
   }, [stage, actor, waitedFor, book, navigate]);
 
   if (isPending || story.isPending) return <LoadingScreen />;

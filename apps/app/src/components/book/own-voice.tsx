@@ -229,13 +229,16 @@ function Record({
 
   const tooShort = recording !== null && recording.durationMs < MIN_VOICE_SAMPLE_SECONDS * 1000;
 
-  // undefined: tjekket kører; null: optagelsen er god nok.
-  const [check, setCheck] = useState<VoiceSampleIssue | null | undefined>(undefined);
+  // undefined: tjekket kører; null: optagelsen er god nok. Resultatet hører
+  // til én optagelse, så en ny optagelse står som "tjekkes", til den er tjekket.
+  const [checked, setChecked] = useState<{ blob: Blob; issue: VoiceSampleIssue | null } | null>(null);
+  const check = recording && checked?.blob === recording.blob ? checked.issue : undefined;
   useEffect(() => {
     if (!recording) return;
     let current = true;
-    setCheck(undefined);
-    void checkRecording(recording.blob).then((result) => current && setCheck(result));
+    void checkRecording(recording.blob).then(
+      (issue) => current && setChecked({ blob: recording.blob, issue }),
+    );
     return () => {
       current = false;
     };

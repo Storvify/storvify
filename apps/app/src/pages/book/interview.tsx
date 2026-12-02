@@ -360,6 +360,12 @@ function InterviewScreen({
       ? // Delene, der allerede er gemt, står i det fortalte.
         (toldMinutes + (seconds - recorder.partStart) / 60) / minimum
       : undefined;
+  // Minutterne, der mangler til minimum, inde i "Færdig". Rundet op, så den
+  // aldrig lover for lidt, og den skifter højst én gang i minuttet.
+  const minutesLeft =
+    minimum !== null && minimumShare !== undefined
+      ? Math.max(1, Math.ceil(minimum * (1 - minimumShare)))
+      : undefined;
   // Måden at fortælle på kan skiftes ved et underemne i et emne, der følger
   // bogens måde (ikke ved et opfølgende spørgsmål).
   const canSwitchShape = shape !== null && topic?.shape === shape && !followUp && !waitingNow;
@@ -1009,6 +1015,7 @@ function InterviewScreen({
                 // "Færdig" stopper optagelsen og gemmer lyden, når den er klar.
                 onFinish={() => recorder.stop(saveRecording)}
                 progress={minimumShare}
+                minutesLeft={minutesLeft}
                 onClose={park}
               />
             )}
@@ -1087,6 +1094,7 @@ function InterviewScreen({
                   onRestart={reset}
                   onFinish={save}
                   progress={minimumShare}
+                  minutesLeft={minutesLeft}
                   onClose={park}
                 />
               </>

@@ -71,7 +71,9 @@ export function BookTypePicker({
           ))}
         </ul>
         {/* Hvor stor bogen bliver, og hvor længe man cirka skal fortælle,
-            før den kan samles (talkMinutes, samme regel som "Gør klar til bogen"). */}
+            før den kan samles (talkMinutes, samme regel som "Gør klar til bogen").
+            Minutterne er tale talt i ord (130 i minuttet), så linjen under siger
+            ærligt, at pauser og tænketid kommer oveni. */}
         <div className="mt-6 flex flex-wrap gap-2">
           <Fact icon={<BookOpenIcon className="size-4" />}>
             {t('bookType.pages', { pages: bookPages(value) })}
@@ -80,6 +82,7 @@ export function BookTypePicker({
             {t('bookType.minutes', { minutes: talkMinutes(value) })}
           </Fact>
         </div>
+        <p className="mt-3 text-15 leading-normal text-primary-content/75">{t('bookType.minutesNote')}</p>
       </aside>
     </div>
   );
