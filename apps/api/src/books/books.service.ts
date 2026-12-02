@@ -481,7 +481,8 @@ export class BooksService {
       .select({ book: books, role: bookAccess.role })
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
-      .orderBy(desc(books.updatedAt));
+      // Biblioteket viser den nyeste bog først efter oprettelse, ikke efter seneste ændring.
+      .orderBy(desc(books.createdAt));
     const states = await this.states(rows.map((r) => r.book.id));
     const list = rows.map((r) => ({ row: r.book, book: toBook(r.book, r.role, states.get(r.book.id)!) }));
     await Promise.all(list.map(({ row, book }) => this.trackStage(userId, row, book)));

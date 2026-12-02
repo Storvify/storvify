@@ -292,7 +292,8 @@ function MainButton({
   );
 }
 
-// En lille knap i siden. Den fyldte er hovedhandlingen. Med progress står en
+// En lille knap i siden. Den fyldte er hovedhandlingen og er bordeaux med creme
+// ikon i begge temaer (sv-book), så det er tydeligt, at man kan gemme. Med progress står en
 // ring rundt om cirklen, der fyldes fra toppen og med uret. Slukket
 // (disabled) er den dæmpet, men kan stadig trykkes, så et tip kan vises.
 function SideButton({
@@ -318,7 +319,7 @@ function SideButton({
       className={`${SLOT} ${SIDE_SLOT}`}
     >
       <span
-        className={`${SIDE_CIRCLE} ${filled ? 'border-primary bg-primary text-primary-content group-hover:border-primary' : ''} ${disabled ? 'text-base-content/40 group-hover:border-base-300' : ''}`}
+        className={`${SIDE_CIRCLE} ${filled ? 'sv-book border-primary bg-primary text-primary-content group-hover:border-primary' : ''} ${disabled ? 'text-base-content/40 group-hover:border-base-300' : ''}`}
       >
         {progress !== undefined && (
           // -inset-[5px]: cirklen har en kant på 1 px, så ringen bliver 56 px og står midt om den.

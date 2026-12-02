@@ -2,6 +2,7 @@ import { useSaveAudioAnswer } from '@storvify/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
+import { useAnswerParts } from '../../lib/answer-parts';
 import { ASK_BADGE, askLabel, type Ask } from '../../lib/question';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 import { MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
@@ -147,12 +148,18 @@ export function TellMoreComposer({
   const { t } = useI18n();
   const recorder = useRecorder();
   const saveAudio = useSaveAudioAnswer(id);
+  // Delene af en lang optagelse gemmes, mens man taler videre.
+  const parts = useAnswerParts(id, draftKey.userId, draftKey.bookId);
   const recording = recorder.state;
   const saving = saveAudio.isPending;
   const busy = recording !== 'idle' || saving;
   const followUpId = about.question?.kind === 'main' ? undefined : about.question?.id;
   const questionIndex = about.question?.kind === 'main' ? about.question.main : undefined;
   const reserveQuestionId = about.question?.kind === 'main' ? about.question.reserveId : undefined;
+  const input = { topicKey: draftKey.topicKey, followUpId, questionIndex, reserveQuestionId };
+  function start() {
+    return recorder.start(draftKey, { onPart: (part) => void parts.add(draftKey, part, input) });
+  }
 
   // Kun én gang, også når React kører effekten to gange i udvikling.
   // Mens mikrofonen gøres klar, vises knappen "Tryk og fortæl" ikke, så den
@@ -162,7 +169,7 @@ export function TellMoreComposer({
   useEffect(() => {
     if (!autoStart || started.current) return;
     started.current = true;
-    void recorder.start(draftKey).finally(() => setStarting(false));
+    void start().finally(() => setStarting(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- kun når kortet åbnes
   }, []);
 
@@ -174,7 +181,7 @@ export function TellMoreComposer({
   function saveRecording({ blob, durationMs }: Recording) {
     saveAudio.mutate(
       {
-        input: { topicKey: draftKey.topicKey, durationMs, followUpId, questionIndex, reserveQuestionId },
+        input: { ...input, durationMs },
         audio: blob,
       },
       {
@@ -226,12 +233,21 @@ export function TellMoreComposer({
         </div>
       )}
 
+      {parts.failed && (
+        <div role="alert" className="alert alert-error alert-soft text-[15px]">
+          <span>{t('interview.draftPartError')}</span>
+          <button type="button" onClick={parts.retry} className="btn btn-sm">
+            {t('interview.retry')}
+          </button>
+        </div>
+      )}
+
       {recording === 'idle' && !starting && (
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
           <button
             type="button"
             autoFocus
-            onClick={() => void recorder.start(draftKey)}
+            onClick={() => void start()}
             aria-label={t('interview.record')}
             className="btn btn-accent btn-circle size-[72px] shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] sm:size-16"
           >

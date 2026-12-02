@@ -3,6 +3,7 @@ import {
   enoughForBook,
   isPageChoice,
   memoryMinutes,
+  minimumMinutes,
   recommendedPages,
   talkMinutes,
   topicEnoughMinutes,
@@ -67,5 +68,15 @@ describe('anbefalet længde ved købet', () => {
     expect(isPageChoice('one-chapter', 70, 20)).toBe(false);
     expect(isPageChoice('one-chapter', 70, 12)).toBe(false);
     expect(isPageChoice('one-chapter', 70, 5)).toBe(false);
+  });
+});
+
+describe('minutter mod et emnes minimum', () => {
+  // Ringen om "Færdig" tæller sekunder. Et svar må ikke tælle mindre, når det
+  // er transskriberet, så ringen hopper tilbage, medmindre der næsten intet blev sagt.
+  it('tæller langsom tale med hele længden, men stilhed næsten ikke', () => {
+    const slow = Array(350).fill('ord').join(' ');
+    expect(minimumMinutes([{ text: slow, durationMs: 5 * 60_000 }])).toBe(5);
+    expect(minimumMinutes([{ text: 'hej med dig', durationMs: 5 * 60_000 }])).toBe(3 / 60);
   });
 });

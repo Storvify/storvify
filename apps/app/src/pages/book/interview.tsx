@@ -15,8 +15,8 @@ import {
 } from '@storvify/api-client';
 import {
   followUpOrder,
-  MAX_ANSWER_SECONDS,
   topicEnoughMinutes,
+  minimumMinutes,
   topicMinutes,
   answeredQuestions,
   answeredMainQuestions,
@@ -68,6 +68,7 @@ import { interviewGuideSeen, InterviewGuide } from '../../components/book/interv
 import { TellingGuide } from '../../components/book/telling-guide';
 import { VoiceConsentDialog, voiceAsked } from '../../components/book/voice-consent-dialog';
 import { RecordingCard } from '../../components/recording/recording-card';
+import { MicLostDialog } from '../../components/recording/mic-lost-dialog';
 import {
   MAIN_CIRCLE,
   MAIN_ICON,
@@ -83,6 +84,7 @@ import { TopicBar, TopicMark, TopicRing } from '../../components/book/topic-prog
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
+import { useAnswerParts } from '../../lib/answer-parts';
 import { answerSource } from '../../lib/answer-source';
 import { answerMainAsk, mainAsk, mainCount, mainQuestions, reserveAsk, type Ask } from '../../lib/question';
 import {
@@ -240,9 +242,10 @@ function InterviewScreen({
   const recording = recorder.state;
   const seconds = recorder.seconds;
   const saveAudio = useSaveAudioAnswer(id);
-  // Kladdens del gemmes i baggrunden, mens man fortsætter, så den har sin egen
-  // tilstand og ikke nulstilles, når man går videre.
-  const saveDraftPart = useSaveAudioAnswer(id);
+  // Delene af en lang optagelse og en kladde, man fortsætter på, gemmes i
+  // baggrunden, mens man taler videre, så de har deres egen tilstand og ikke
+  // nulstilles, når man går videre.
+  const parts = useAnswerParts(id, userId, bookId);
   const skip = useUpdateTopics(id, locale);
   // "Spring emnet over" låser knapperne, til listen er hentet igen uden
   // emnet, ikke til hele bogen er hentet igen (lib/topic-skip.ts).
@@ -321,8 +324,9 @@ function InterviewScreen({
   );
   // Om brugerens egen periode kommer der først spørgsmål, når der er fortalt
   // nok (followUpMinutes). Indtil da står emnets eget spørgsmål, og der
-  // ventes ikke.
-  const toldMinutes = topicMinutes(told);
+  // ventes ikke. Dele af optagelsen, der er ved at blive sendt, tæller med,
+  // så ringen om "Færdig" ikke er tom et øjeblik hvert 5. minut.
+  const toldMinutes = minimumMinutes(told) + (topic ? parts.pendingMs(topic.key) : 0) / 60_000;
   const minimum = topic?.followUpMinutes ?? null;
   const belowMinimum = minimum !== null && toldMinutes < minimum;
   // Mens der ventes på næste spørgsmål, står der ikke et gammelt som overskrift.
@@ -352,7 +356,10 @@ function InterviewScreen({
   // Hvor langt emnet er mod minimum med optagelsen, der er i gang. Det står
   // som ringen om "Færdig" i optageren, kun ved emnets eget spørgsmål.
   const minimumShare =
-    minimum !== null && !followUp ? (toldMinutes + seconds / 60) / minimum : undefined;
+    minimum !== null && !followUp
+      ? // Delene, der allerede er gemt, står i det fortalte.
+        (toldMinutes + (seconds - recorder.partStart) / 60) / minimum
+      : undefined;
   // Måden at fortælle på kan skiftes ved et underemne i et emne, der følger
   // bogens måde (ikke ved et opfølgende spørgsmål).
   const canSwitchShape = shape !== null && topic?.shape === shape && !followUp && !waitingNow;
@@ -607,23 +614,37 @@ function InterviewScreen({
       { onSuccess: () => afterSave(loose ? undefined : current) },
     );
   }
+  // Optager til spørgsmålet, der står nu. Taler man længere end et svar må
+  // være, gemmes hver færdig del som et svar til samme spørgsmål, mens man
+  // taler videre (useAnswerParts). Spørgsmålet holdes fast, så det ikke skifter
+  // til det næste, når den første del står som svaret på det.
+  function startRecording(offsetSeconds = 0) {
+    if (!topic) return Promise.resolve(false);
+    const key = { userId, bookId, topicKey: topic.key };
+    const asked = current;
+    const input = { topicKey: topic.key, followUpId: followUp?.id, questionIndex: main, reserveQuestionId: reserveId };
+    return recorder.start(key, {
+      offsetSeconds,
+      onPart: (part) => {
+        if (asked) setChosen(asked);
+        void parts.add(key, part, input);
+      },
+    });
+  }
   // Fortsæt på en kladde. To optagelser kan ikke sættes sammen til én fil i
   // browseren, så den gemte del gemmes som et svar, og optagelsen fortsætter som
   // et nyt svar til samme emne, med tiden, hvor den slap. Optagelsen starter med
-  // det samme, og delen gemmes i baggrunden. Den nye optagelse skriver over
-  // kladden på enheden, så fejler gemningen, findes delen kun i hukommelsen, og
-  // man kan prøve igen derfra.
+  // det samme, og delen gemmes i baggrunden. Den ligger på enheden, til den er
+  // gemt, så den ikke går tabt, hvis det fejler.
   async function continueDraft() {
     const saved = recorder.recording;
     if (!topic || !saved) return;
-    const key = { userId, bookId, topicKey: topic.key };
     // Åbnes mikrofonen ikke, bliver kladden stående, som den var.
-    if (!(await recorder.start(key, seconds))) return;
+    if (!(await startRecording(seconds))) return;
     setRestored(false);
-    saveDraftPart.mutate({
-      input: { topicKey: topic.key, durationMs: saved.durationMs },
-      audio: saved.blob,
-    });
+    // En kladde fra et tidligere besøg kan være optaget til et andet spørgsmål
+    // end det, der står nu, så den gemmes uden.
+    void parts.add({ userId, bookId, topicKey: topic.key }, saved, { topicKey: topic.key });
   }
   // Emnet fjernes fra bogen. Listen bliver kortere, så samme plads viser
   // næste emne. Et valgt spørgsmål hørte til det sprungne emne, så det
@@ -949,6 +970,7 @@ function InterviewScreen({
           <div
             className={`mx-auto flex flex-col items-center gap-3 px-4 pt-5 max-sm:short:pt-3 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
           >
+            {recorder.micLost && <MicLostDialog onClose={recorder.dismissMicLost} />}
             {(recorder.error || saveFailed) && (
               <div
                 role="alert"
@@ -964,19 +986,13 @@ function InterviewScreen({
               </div>
             )}
 
-            {saveDraftPart.isError && (
+            {parts.failed && (
               <div
                 role="alert"
                 className="alert alert-error alert-soft max-w-3xl text-[15px]"
               >
                 <span>{t('interview.draftPartError')}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    saveDraftPart.variables && saveDraftPart.mutate(saveDraftPart.variables)
-                  }
-                  className="btn btn-sm"
-                >
+                <button type="button" onClick={parts.retry} className="btn btn-sm">
                   {t('interview.retry')}
                 </button>
               </div>
@@ -1033,9 +1049,7 @@ function InterviewScreen({
                 <ToldButton answers={told} goal={topicGoal} onOpen={() => setShowTold(true)} />
                 <button
                   type="button"
-                  onClick={() =>
-                    topic && void recorder.start({ userId, bookId, topicKey: topic.key })
-                  }
+                  onClick={() => void startRecording()}
                   className={`${SLOT} ${MAIN_SLOT}`}
                 >
                   <span className={`${MAIN_CIRCLE} bg-accent text-accent-content shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] group-hover:brightness-95`}>
@@ -1069,7 +1083,7 @@ function InterviewScreen({
                   paused
                   pausedLabel={t('interview.draftShort')}
                   onPause={() => undefined}
-                  onResume={seconds < MAX_ANSWER_SECONDS ? () => void continueDraft() : undefined}
+                  onResume={() => void continueDraft()}
                   onRestart={reset}
                   onFinish={save}
                   progress={minimumShare}

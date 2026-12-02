@@ -1,14 +1,21 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { loadFollowUpThresholds, storyBibles, topicFollowUps, type Db } from '@storvify/db';
+import {
+  interviewMessages,
+  interviewSessions,
+  loadFollowUpThresholds,
+  storyBibles,
+  topicFollowUps,
+  type Db,
+} from '@storvify/db';
 import {
   FollowUpJobSchema,
-  memoryMinutes,
+  minimumMinutes,
   passesFollowUpCheck,
   QUEUES,
 } from '@storvify/shared';
 import type { Job } from 'bullmq';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { loadAnswers, loadBook } from '../ai/book-context';
 import { bookAiHooks } from '../ai/budget';
 import { followUpQuestions } from '../ai/steps';
@@ -45,10 +52,22 @@ export class FollowUpsProcessor extends WorkerHost {
     const about = and(eq(topicFollowUps.bookId, bookId), eq(topicFollowUps.topicKey, topicKey));
     // Om brugerens egen periode og de åbne emner spørges først, når der er
     // fortalt nok til at spørge ud fra. Næste svar lægger et nyt job.
-    const told = answers
-      .filter((a) => a.topic === topic.title)
-      .reduce((sum, a) => sum + memoryMinutes({ content: a.content, durationMs: null }), 0);
-    if (topic.followUpMinutes !== null && told < topic.followUpMinutes) return;
+    // Tælles som ringen om "Færdig" i interviewet (minimumMinutes), så de
+    // altid er enige om, hvornår der er fortalt nok.
+    if (topic.followUpMinutes !== null) {
+      const told = await this.db
+        .select({ text: interviewMessages.content, durationMs: interviewMessages.audioDurationMs })
+        .from(interviewMessages)
+        .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
+        .where(
+          and(
+            eq(interviewSessions.bookId, bookId),
+            eq(interviewMessages.topicKey, topicKey),
+            isNotNull(interviewMessages.content),
+          ),
+        );
+      if (minimumMinutes(told) < topic.followUpMinutes) return;
+    }
     if (!answers.some((a) => a.topic === topic.title && a.content.trim() !== '')) {
       // Emnets svar er slettet. De åbne spørgsmål byggede på dem, så de
       // lukkes, og interviewet viser emnets eget spørgsmål igen.

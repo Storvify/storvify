@@ -348,7 +348,9 @@ login / opret konto
   runde 2 det næste i bogens rækkefølge).
   Under optagelsen viser bunden, på samme cremefarvede baggrund, tid,
   stopknap og en bølge i bordeaux og koral, der følger stemmen (Web Audio `AnalyserNode` på samme mikrofon).
-  Optagelsen stopper af sig selv efter 10 minutter. Skærmen holdes tændt, mens
+  Et svar er højst 10 minutter. Taler man længere, gemmes hvert 5. minut som et
+  svar til samme spørgsmål i baggrunden, og optagelsen fortsætter uden stop i
+  en ny del (også i "Fortæl mere" og "Fortæl frit"). Skærmen holdes tændt, mens
   der optages (Wake Lock), så mikrofonen ikke stopper, når telefonen låser.
   Optagekortet (`RecordingCard`) har pause og færdig under optagelsen og
   fortsæt og start forfra på pause (#123). "Start forfra" spørger altid

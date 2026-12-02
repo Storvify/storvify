@@ -328,7 +328,11 @@ med `audio_path` og transskription. Interviewet streames over SSE.
 sender lyden som rå body til `POST /books/:id/interview/answers/audio`. Api'en
 lægger den i den private bucket `audio` som `{bogId}/{svarId}.{endelse}` og
 skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højst
-10 minutter og 25 MB pr. svar. Skrevne svar går til
+10 minutter og 25 MB pr. svar. Taler man længere, deler appen optagelsen hvert
+5. minut og gemmer hver del som et svar til samme spørgsmål, mens man taler
+videre (`apps/app/src/lib/answer-parts.ts`). En del ligger på enheden, til
+api'en har den. 5 minutter (ca. 5 MB) er valgt, fordi Cloudflare afbryder en
+upload efter ca. 100 sekunder (524), så en del også når frem på langsomt net. Skrevne svar går til
 `POST /books/:id/interview/answers`.
 
 Når lydsvaret er gemt, lægger api'en et job i køen `transcription` med svarets
@@ -382,8 +386,15 @@ træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
 (`replaced`), og interviewet viser emnets eget spørgsmål igen. Brugerens egen
 periode i "Ét kapitel af livet" (`own`, docs/STORY_FLOW.md, "Perioden") får
 først spørgsmål, når der er fortalt 5 minutter under den
-(`OWN_PERIOD_MINUTES`, talt i ord som minderne); før det gør jobbet intet,
-og næste svar lægger et nyt. Trinnet er `followUpQuestions` i
+(`OWN_PERIOD_MINUTES`); før det gør jobbet intet,
+og næste svar lægger et nyt. Minimummet tælles med `minimumMinutes`: et
+lydsvar tæller med sin længde, men højst så meget, som ordene rækker til ved
+60 ord i minuttet (`MINIMUM_WORDS_PER_MINUTE`). Ringen om "Færdig" i
+optageren tæller sekunder, så med ord ved 130 i minuttet hoppede den tilbage,
+hver gang en del var transskriberet, når man talte langsomt. Nu går den kun
+tilbage, når der næsten ikke blev sagt noget, og stilhed når aldrig minimum.
+Dele, der er ved at blive sendt, tæller med i ringen. Bogens fremskridt
+tæller stadig ord ved 130 i minuttet. Besluttet 2. dec. 2026. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
 - Haiku (`follow-up-questions` v4, mellem indsats) får emnets svar for sig,

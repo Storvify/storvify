@@ -14,9 +14,12 @@ import { Link, Navigate, useOutletContext, useParams } from 'react-router';
 import { FADE_ABOVE } from '../../components/book/flow';
 import { KeyboardIcon, MicIcon, ShuffleIcon, TypeIcon, XIcon } from '../../components/icons';
 import { RecordingCard } from '../../components/recording/recording-card';
+import { MicLostDialog } from '../../components/recording/mic-lost-dialog';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { loadDraft } from '../../lib/answer-draft';
+import { useAnswerParts } from '../../lib/answer-parts';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 
@@ -57,13 +60,16 @@ const IDEAS = [
 function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data: BookMemories }) {
   const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
-  // Fortæl frit har ingen emner, så den skrevne kladde ligger under ét fast navn.
+  // Fortæl frit har ingen emner, så kladden (den skrevne og den optagede) ligger
+  // under ét fast navn.
   const draftKey = { userId: session.user.id, bookId, topicKey: 'memories' };
   // Den skrevne tekst ligger som kladde (lib/text-draft.ts), så den står der
   // igen næste gang.
   const [text, setText] = useState(() => loadTextDraft(draftKey));
   const recorder = useRecorder();
   const saveAudio = useSaveAudioAnswer(id);
+  // Delene af en lang optagelse gemmes som minder, mens man taler videre.
+  const parts = useAnswerParts(id, session.user.id, bookId);
   const saveText = useSaveTextAnswer(id);
   const recording = recorder.state;
   // "Skriv" skifter bunden fra mikrofonen til et tekstfelt på samme plads.
@@ -91,6 +97,25 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
   // "En anden idé" springer videre; antallet af minder gør det af sig selv.
   const [skippedIdeas, setSkippedIdeas] = useState(0);
   const idea = IDEAS[(data.memories.length + skippedIdeas) % IDEAS.length]!;
+
+  // Lyden skrives som kladde på enheden, mens der optages
+  // (lib/answer-draft.ts), så den overlever, at siden lukkes. Ligger der en,
+  // hentes den ind som en færdig optagelse, der kan gemmes eller optages forfra.
+  useEffect(() => {
+    let active = true;
+    const key = { userId: session.user.id, bookId, topicKey: 'memories' };
+    void loadDraft(key).then((saved) => {
+      if (active && saved) recorder.restore(saved, key);
+    });
+    return () => {
+      active = false;
+    };
+    // recorder skifter identitet ved hver render; restore ser selv på optagerens tilstand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.user.id, bookId]);
+  function startRecording() {
+    void recorder.start(draftKey, { onPart: (part) => void parts.add(draftKey, part, {}) });
+  }
 
   function reset() {
     recorder.reset();
@@ -292,6 +317,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
         className={`sticky bottom-0 mt-10 border-t border-base-300 bg-base-200 pb-[max(1.5rem,env(safe-area-inset-bottom))] ${FADE_ABOVE}`}
       >
         <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-4 pt-5 sm:px-8">
+          {recorder.micLost && <MicLostDialog onClose={recorder.dismissMicLost} />}
           {(recorder.error || saveAudio.isError) && (
             <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
               {t(
@@ -301,6 +327,15 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
                     ? 'interview.micDenied'
                     : 'interview.micFailed',
               )}
+            </div>
+          )}
+
+          {parts.failed && (
+            <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
+              <span>{t('interview.draftPartError')}</span>
+              <button type="button" onClick={parts.retry} className="btn btn-sm">
+                {t('interview.retry')}
+              </button>
             </div>
           )}
 
@@ -325,7 +360,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
           {recording === 'idle' && !writing && (
             <div className="grid w-full max-w-sm grid-cols-[1fr_auto_1fr] items-start justify-items-center">
               <span />
-              <button type="button" onClick={() => void recorder.start()} className={`${SLOT} gap-3`}>
+              <button type="button" onClick={startRecording} className={`${SLOT} gap-3`}>
                 <span className="flex size-[88px] items-center justify-center rounded-full bg-accent text-accent-content shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] transition group-hover:brightness-95 group-active:scale-95 lg:size-24">
                   <MicIcon className="size-9 lg:size-10" />
                 </span>
