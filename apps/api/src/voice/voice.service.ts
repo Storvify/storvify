@@ -24,6 +24,7 @@ import { ENV } from 'varlock/env';
 import { BookAudioService } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
+import { SampleService } from '../sample/sample.service';
 
 // En gavebog er betalt på forhånd, så den er klar, når oplæsningen er valgt.
 // En købt bog bliver klar i Stripe-webhooken (SampleService.webhook).
@@ -53,6 +54,7 @@ export class VoiceService {
     private readonly books: BooksService,
     @InjectQueue(QUEUES.voiceSample) private readonly voiceSample: Queue<VoiceSampleJob>,
     private readonly bookAudio: BookAudioService,
+    private readonly sample: SampleService,
   ) {}
 
   async get(userId: string, bookId: string): Promise<BookVoice> {
@@ -62,7 +64,11 @@ export class VoiceService {
       .from(books)
       .where(eq(books.id, bookId));
     const [voice] = await this.db
-      .select({ samplePath: voices.samplePath, durationMs: voices.sampleDurationMs })
+      .select({
+        samplePath: voices.samplePath,
+        durationMs: voices.sampleDurationMs,
+        issue: voices.sampleIssue,
+      })
       .from(voices)
       .where(eq(voices.userId, userId));
     // Jobbet fjernes ved succes og endelig fejl, så findes det, er det i gang.
@@ -72,6 +78,7 @@ export class VoiceService {
       consented: voice !== undefined,
       extracting: job !== undefined,
       sample: voice?.samplePath ? { durationMs: voice.durationMs ?? 0 } : null,
+      issue: voice?.samplePath ? null : (voice?.issue ?? null),
     };
   }
 
@@ -100,7 +107,7 @@ export class VoiceService {
   // Samtykke 2 uden en optagelse (før mini-guiden eller på smagsprøven). Et
   // samtykke, der findes, ændres ikke. Er der lyd nok, klippes prøven ud: på
   // smagsprøven det, der er, før den sidste lyd slettes; ellers først når der
-  // er lyd til hele prøven.
+  // er lyd til hele prøven. Er lyden fra interviewet afvist, indtaler brugeren.
   async consent(userId: string, bookId: string, input: SaveVoiceConsent): Promise<BookVoice> {
     const book = await this.books.getAsCreator(userId, bookId);
     const full = book.progress.stage !== 'sample';
@@ -109,11 +116,11 @@ export class VoiceService {
       .values({ userId, consentAt: new Date(), consentVersion: input.consentVersion })
       .onConflictDoNothing({ target: voices.userId });
     const [voice] = await this.db
-      .select({ samplePath: voices.samplePath })
+      .select({ samplePath: voices.samplePath, sampleIssue: voices.sampleIssue })
       .from(voices)
       .where(eq(voices.userId, userId));
     const minSeconds = full ? VOICE_SAMPLE_TARGET_SECONDS : MIN_VOICE_SAMPLE_SECONDS;
-    if (!voice?.samplePath && (await this.hasEnoughAudio(userId, minSeconds))) {
+    if (!voice?.samplePath && !voice?.sampleIssue && (await this.hasEnoughAudio(userId, minSeconds))) {
       await this.voiceSample.add(
         'extract',
         { userId, full },
@@ -167,7 +174,8 @@ export class VoiceService {
 
   // Samtykke 2 og stemmeprøven gemmes sammen. Filen uploades før rækken, så
   // rækken aldrig peger på en fil, der ikke findes. En tidligere prøve
-  // erstattes og slettes. Stemmen vælges først ved købet (chooseOwn).
+  // erstattes og slettes, og en teaser med egen stemme laves om med den nye.
+  // Stemmen vælges først ved købet (chooseOwn).
   async saveSample(
     userId: string,
     bookId: string,
@@ -189,6 +197,7 @@ export class VoiceService {
         consentVersion: input.consentVersion,
         samplePath: path,
         sampleDurationMs: input.durationMs,
+        sampleIssue: null,
       };
       await this.db
         .insert(voices)
@@ -198,7 +207,10 @@ export class VoiceService {
       await this.samples.remove([path]);
       throw err;
     }
-    if (old?.samplePath) await this.samples.remove([old.samplePath]);
+    if (old?.samplePath) {
+      await this.samples.remove([old.samplePath]);
+      await this.sample.redoOwnTeaser(bookId);
+    }
     return this.get(userId, bookId);
   }
 }

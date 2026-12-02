@@ -340,8 +340,8 @@ når der skal laves lyd.
   til brugeren, ikke til bogen. Den er det eneste sted, stemmen findes mellem
   to lydjob.
 - **En klon lever kun i ét lydjob:** klon fra prøven, lav lyden, slet klonen.
-  Testsætning, teaser, hele bogen og genindspilning af et kapitel er hvert sit
-  job. Hele bogen er ét job, så den læses op med én klon.
+  Teaser (som også er testen af klonen), hele bogen og genindspilning af et
+  kapitel er hvert sit job. Hele bogen er ét job, så den læses op med én klon.
 - **Antal pladser begrænser kun, hvor mange job der kører på én gang,** ikke
   hvor mange brugere der har en stemme. Er alle pladser optaget, venter
   jobbet i køen.

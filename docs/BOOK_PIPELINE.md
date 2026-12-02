@@ -64,10 +64,13 @@ lille skala, med samme modeller og prompts:
 4. **Kapitel 1** som fase 4 og 5.
 5. **Stemmeteaser:** når blokken har nok god lyd, og brugeren har givet
    samtykke til stemmekloning, klippes de bedste 1-2 minutter af lydsvarene ud
-   som stemmeprøve og gemmes hos os. Testsætningen og teaseren (kapitlets
-   første 500-1000 tegn) laves hver i et lydjob med en midlertidig klon (se
-   **Oplæsning**). Er lyden ikke god nok, siger brugeren nej, eller kan de ikke
-   lide klonen, bruges den korte guidede optagelse. Derefter slettes den rå lyd
+   som stemmeprøve og gemmes hos os. Teaseren (kapitlets første 500-1000
+   tegn) laves i et lydjob med en midlertidig klon (se **Oplæsning**) og er
+   samtidig testen af klonen: lyder den ikke som brugeren, indtaler de igen
+   ("Lyder det ikke som dig? Indtal igen"), og teaseren laves om med den nye
+   prøve. Er lyden ikke god nok (kvalitetstjekket under "Svarene"), siger
+   brugeren nej, eller kan de ikke lide klonen, bruges den korte guidede
+   optagelse. Derefter slettes den rå lyd
    (`docs/DOMAIN.md`, "Rå lyd").
 
 Efter betaling fortsætter interviewet med de resterende emner. Den fulde story
@@ -274,6 +277,10 @@ I koden og databasen hedder de sekundære spørgsmål stadig reserver
   første). Koblingen sættes i admin i spørgsmålets panel ("Reserve til"), så
   de sekundære spørgsmål kan rettes, tilføjes og arkiveres uden et deploy.
   Api'en afviser et emne eller nummer, der ikke findes i kataloget.
+- Admin viser øverst på siden antallet af aktive sekundære spørgsmål pr.
+  hovedspørgsmål (koral under tre). Spørgsmål uden kobling er mærket "Ikke i
+  brug", og kortet over kategori og type er foldet sammen, fordi interviewet
+  ikke vælger derfra endnu.
 - Første version (migration `0058_reserve_questions_seed`, 25. nov. 2026)
   koblede de Notion-spørgsmål, der passede, og lagde nye ind med
   `source = 'reserve-v1'` og en engelsk tekst som maskinudkast. Hvert
@@ -338,7 +345,16 @@ i workerens og (til diktering) api'ens pick-liste. Har brugeren samtykke til ste
 transkriptionen et job i køen `voice-sample` (job-id `voice-sample-<userId>`).
 Workeren tager brugerens længste lydsvar først på tværs af bøgerne, højst 120
 sekunder, klipper dem sammen med ffmpeg til én mp3 i bucket'en
-`voice-samples` og sletter bagefter den transskriberede lyd. Under interviewet
+`voice-samples` og sletter bagefter den transskriberede lyd. Før prøven
+gemmes, måles lydniveauet i udsnit af 50 ms (ffmpeg `astats`, før lydstyrken
+normaliseres). `checkVoiceLevels` i `@storvify/shared` afviser prøven, hvis
+stemmen er for svag (de højeste 10 % under -40 dBFS, `quiet`), eller hvis
+stemmen ligger under 15 dB over pauserne (de stilleste 15 %, `noisy`).
+Grænserne er et første bud og justeres efter rigtige optagelser. En afvist
+prøve gemmes ikke; `voices.sample_issue` får grunden, prøven klippes ikke
+igen, og appen beder brugeren indtale guidet. Den rå lyd ligger så til
+7-dages-oprydningen. Den guidede optagelse tjekkes med samme regel i browseren,
+før den kan gemmes, og en ny prøve nulstiller `sample_issue`. Under interviewet
 venter jobbet, til der er 120 sekunders lyd, så prøven ikke låses fast på de
 første svar. I købsboksen på smagsprøven klippes det, der er tilbage, hvis det er mindst
 30 sekunder; ellers laves den guidede optagelse. Har brugeren
@@ -926,7 +942,7 @@ samtykke 2 (`docs/DOMAIN.md`, "Samtykke").
 2. **Loft over hele køen** med BullMQ's `queue.setGlobalConcurrency(n)`, som
    gælder på tværs af worker-instanser. `n` er antal pladser minus 1-2 i
    buffer. Resten venter i køen.
-3. **Ét job pr. opgave:** testsætning, teaser, hele bogen (én klon for hele
+3. **Ét job pr. opgave:** teaser (som også er testen af klonen), hele bogen (én klon for hele
    bogen) og genindspilning af et kapitel.
 4. **Oprydning:** et job sletter jævnligt stemmer på kontoen, der ikke hører
    til et job i gang og er ældre end en time, så et nedbrud ikke lækker

@@ -20,7 +20,7 @@ import { preconnect } from 'react-dom';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
-import { OwnVoice } from '../../components/book/own-voice';
+import { OwnVoice, RedoOwnVoice } from '../../components/book/own-voice';
 import { SampleGuide } from '../../components/book/sample-guide';
 import {
   BookOpenIcon,
@@ -234,6 +234,13 @@ function Listen({
               <>
                 <div className="h-px bg-base-300" />
                 <OwnVoice bookId={id} available={available} />
+              </>
+            )}
+            {/* Teaseren med egen stemme er testen: lyder den forkert, indtales der igen. */}
+            {!ready && voice === 'own' && track?.status === 'ready' && (
+              <>
+                <div className="h-px bg-base-300" />
+                <RedoOwnVoice bookId={id} />
               </>
             )}
             {failed && (

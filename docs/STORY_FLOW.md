@@ -880,8 +880,12 @@ Skærmene i rækkefølge:
    høres og vælges med det samme. Ellers viser boksen tilbuddet og fluebenet
    for samtykke 2, og et ja klipper prøven ud af interviewet eller fører til
    den guidede optagelse i boksen. Nej er at vælge Ida eller Mads, og brugeren
-   kan skifte frem og tilbage, til bogen er købt. At høre en testsætning og
-   godkende stemmen er ikke bygget endnu.
+   kan skifte frem og tilbage, til bogen er købt. Teaseren med egen stemme er
+   testen af klonen: under den står "Lyder det ikke som dig? Indtal igen",
+   som åbner den guidede optagelse og laver teaseren om med den nye prøve.
+   Blev lyden fra interviewet afvist for svag stemme eller støj, viser boksen
+   den guidede optagelse med det samme og siger hvorfor. Den guidede
+   optagelse tjekkes for det samme, før den kan gemmes.
 7. **Bogen bliver læst op** (`voicing`). Vores tur, intet at acceptere.
 8. **Indstillinger.** Begge samtykker med dato. Stemmen kan slås fra, og det
    sletter prøven. Samtykke 1 trækkes tilbage ved at slette kontoen, og teksten

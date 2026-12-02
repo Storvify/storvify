@@ -21,8 +21,8 @@ import {
 } from '@storvify/shared';
 import { useCallback, useMemo, useState } from 'react';
 import { Card } from '../components/card';
-import { PlusIcon, SearchIcon, TranslateIcon } from '../components/icons';
-import { badgeClass, PageHeader, softButton } from '../components/support-parts';
+import { InfoIcon, PlusIcon, SearchIcon, TranslateIcon } from '../components/icons';
+import { badgeClass, FilterChips, PageHeader, softButton } from '../components/support-parts';
 import { QuestionEditor, type EditorTarget } from '../components/question-editor';
 import { QuestionText } from '../components/question-text';
 import { QuestionsSkeleton } from '../components/skeleton';
@@ -42,15 +42,33 @@ type Filters = {
   translation?: TranslationState;
   // Kun reservespørgsmål uden ledetråde (missingPrompts i shared).
   missingPrompts: boolean;
+  // Sekundære spørgsmål, eller dem interviewet ikke bruger.
+  usage?: Usage;
+  // Ét hovedspørgsmål ("<emne>:<nummer>"), valgt i kortet over sekundære spørgsmål.
+  reserveFor?: string;
   archived: boolean;
 };
 
+type Usage = 'reserve' | 'unused';
+
 const NO_FILTERS: Filters = { search: '', missingPrompts: false, archived: false };
 
-// Spørgsmålsbanken (docs/BOOK_PIPELINE.md). Øverst dækningskortet: kategorier
-// mod typer, så huller i banken ses med det samme, og et klik filtrerer listen.
-// Nye og rettede spørgsmål laves i et sidepanel. Banken hentes hel og filtreres
-// her, fordi den kun er nogle hundrede rækker.
+// Hvert hovedspørgsmål i emnekataloget skal have tre sekundære spørgsmål
+// (docs/BOOK_PIPELINE.md, "Primære og sekundære spørgsmål").
+const RESERVES_PER_QUESTION = 3;
+
+// Et sekundært spørgsmål (reserve) er koblet til et hovedspørgsmål. Det er den
+// eneste del af banken, interviewet bruger.
+const isReserve = (question: Question) =>
+  question.topicKey !== null && question.topicQuestion !== null;
+
+const reserveKey = (question: Question) => `${question.topicKey}:${question.topicQuestion}`;
+
+// Spørgsmålsbanken (docs/BOOK_PIPELINE.md). Øverst kortet over de sekundære
+// spørgsmål, som interviewet bruger, pr. emne og hovedspørgsmål. Kortet over
+// kategorier og typer er foldet sammen, fordi interviewet ikke vælger derfra
+// endnu. Nye og rettede spørgsmål laves i et sidepanel. Banken hentes hel og
+// filtreres her, fordi den kun er nogle hundrede rækker.
 export function Questions() {
   const { t } = useI18n();
   const bank = useQuestionBank();
@@ -86,8 +104,8 @@ export function Questions() {
       <PageHeader
         title={t('questions.title')}
         lead={t('questions.summary', {
-          active: active.length,
-          categories: new Set(active.map((question) => question.category)).size,
+          reserves: active.filter(isReserve).length,
+          unused: active.filter((question) => !isReserve(question)).length,
           archived: questions.length - active.length,
         })}
         action={
@@ -105,6 +123,13 @@ export function Questions() {
       <TranslationBar
         missing={active.filter(needsTranslation).length + followUps.filter(needsTranslation).length}
       />
+
+      <p className="flex items-start gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4 text-[15px] leading-relaxed">
+        <InfoIcon className="mt-1 size-[18px] shrink-0" />
+        {t('questions.usageNote')}
+      </p>
+
+      <ReserveCoverage questions={active} topics={topics} filters={filters} onChange={setFilters} />
 
       <CoverageMatrix questions={active} filters={filters} onChange={setFilters} />
 
@@ -179,6 +204,90 @@ function TranslationBar({ missing }: { missing: number }) {
   );
 }
 
+// Det, interviewet bruger fra banken: aktive sekundære spørgsmål pr. emne og
+// hovedspørgsmål. Færre end tre står i koral. Et klik viser dem i listen, et
+// klik mere fjerner filteret igen.
+function ReserveCoverage({
+  questions,
+  topics,
+  filters,
+  onChange,
+}: {
+  questions: Question[];
+  topics: QuestionBank['topics'];
+  filters: Filters;
+  onChange: (filters: Filters) => void;
+}) {
+  const { t } = useI18n();
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const question of questions.filter(isReserve)) {
+      map.set(reserveKey(question), (map.get(reserveKey(question)) ?? 0) + 1);
+    }
+    return map;
+  }, [questions]);
+  const columns = Math.max(0, ...topics.map((topic) => topic.questions.length));
+
+  function pick(key: string) {
+    const same = filters.reserveFor === key;
+    onChange({ ...filters, reserveFor: same ? undefined : key, usage: same ? filters.usage : 'reserve' });
+  }
+
+  return (
+    <Card title={t('questions.reserves')}>
+      <p className="sv-muted -mt-2 mb-5 text-[15px]">
+        {t('questions.reservesHint', { count: RESERVES_PER_QUESTION })}
+      </p>
+      <div className="-mx-5 overflow-x-auto px-5 sm:-mx-7 sm:px-7">
+        <table className="w-full min-w-[520px] border-separate border-spacing-1 text-sm tabular-nums">
+          <thead>
+            <tr>
+              <th className="w-44" />
+              {Array.from({ length: columns }, (_, i) => (
+                <th key={i} scope="col" className="px-1 pb-1 text-[13px] font-normal text-base-content/72">
+                  {t('questions.mainQuestion', { n: i + 1 })}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {topics.map((topic) => (
+              <tr key={topic.key}>
+                <th scope="row" className="truncate px-2 text-left font-normal">
+                  {topic.title}
+                </th>
+                {topic.questions.map((text, i) => {
+                  const key = `${topic.key}:${i}`;
+                  const value = counts.get(key) ?? 0;
+                  const selected = filters.reserveFor === key;
+                  return (
+                    <td key={key} className="p-0">
+                      <button
+                        type="button"
+                        onClick={() => pick(key)}
+                        aria-pressed={selected}
+                        title={text}
+                        aria-label={`${topic.title}, ${t('questions.mainQuestion', { n: i + 1 })}: ${value}`}
+                        className={`h-9 w-full rounded-[10px] text-center transition-opacity hover:opacity-85 aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-base-content ${
+                          value < RESERVES_PER_QUESTION
+                            ? 'bg-secondary font-bold text-secondary-content'
+                            : 'bg-primary text-primary-content'
+                        }`}
+                      >
+                        {value}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
 // Celler farves efter antal, så tynde områder springer i øjnene. Tomme celler
 // er stiplede: der mangler et spørgsmål af den type i kategorien.
 function cellClass(count: number, selected: boolean) {
@@ -217,8 +326,10 @@ function CoverageMatrix({
   }
 
   return (
-    <Card title={t('questions.matrix')}>
-      <p className="sv-muted -mt-2 mb-5 text-[15px]">{t('questions.matrixHint')}</p>
+    // Foldet sammen, fordi interviewet ikke vælger efter kategori og type endnu.
+    <details className="rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+      <summary className="cursor-pointer text-lg font-bold">{t('questions.matrix')}</summary>
+      <p className="sv-muted mt-2 mb-5 text-[15px]">{t('questions.matrixHint')}</p>
       <div className="-mx-5 overflow-x-auto px-5 sm:-mx-7 sm:px-7">
         <table className="w-full min-w-[720px] border-separate border-spacing-1 text-sm tabular-nums">
           <thead>
@@ -286,7 +397,7 @@ function CoverageMatrix({
           </tbody>
         </table>
       </div>
-    </Card>
+    </details>
   );
 }
 
@@ -312,6 +423,8 @@ function QuestionList({
       (!filters.category || question.category === filters.category) &&
       (!filters.type || question.type === filters.type) &&
       (!filters.narrator || question.narrator === filters.narrator) &&
+      (!filters.usage || (filters.usage === 'reserve') === isReserve(question)) &&
+      (!filters.reserveFor || (isReserve(question) && reserveKey(question) === filters.reserveFor)) &&
       (!filters.translation ||
         translationLocales(question.locale).some(
           (locale) => translationState(question, locale) === filters.translation,
@@ -329,10 +442,34 @@ function QuestionList({
     filters.narrator ||
     filters.translation ||
     filters.missingPrompts ||
+    filters.usage ||
+    filters.reserveFor ||
     filters.archived;
+  const active = questions.filter((question) => !question.archivedAt);
+  const [reserveTopic, reserveQuestion] = filters.reserveFor?.split(':') ?? [];
 
   return (
     <Card>
+      <div className="mb-4">
+        <FilterChips<Usage>
+          label={t('questions.usage')}
+          value={filters.usage}
+          onChange={(usage) => onChange({ ...filters, usage, reserveFor: undefined })}
+          options={[
+            { value: undefined, label: t('questions.usageAll') },
+            {
+              value: 'reserve',
+              label: t('questions.usageReserve', { count: active.filter(isReserve).length }),
+            },
+            {
+              value: 'unused',
+              label: t('questions.usageUnused', {
+                count: active.filter((question) => !isReserve(question)).length,
+              }),
+            },
+          ]}
+        />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-56 flex-1">
           <span className="sr-only">{t('questions.search')}</span>
@@ -403,6 +540,14 @@ function QuestionList({
           >
             {t('questions.missingPromptsCount', { count: lacking.length })}
           </button>
+        )}
+        {reserveTopic && (
+          <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
+            {t('questions.reserve', {
+              topic: topics.find((topic) => topic.key === reserveTopic)?.title ?? reserveTopic,
+              n: Number(reserveQuestion) + 1,
+            })}
+          </span>
         )}
         {filters.category && (
           <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
@@ -490,6 +635,11 @@ function QuestionList({
                   </span>
                 )}
                 <MissingPromptsBadge question={question} />
+                {!isReserve(question) && !question.archivedAt && (
+                  <span className={`${badgeClass} border border-dashed border-base-content/40`}>
+                    {t('questions.unused')}
+                  </span>
+                )}
                 {question.archivedAt && (
                   <span className={`${badgeClass} border border-dashed border-base-content`}>
                     {t('questions.archived')}

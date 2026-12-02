@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { integer, pgPolicy, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { VoiceSampleIssueSchema, type VoiceSampleIssue } from '@storvify/shared';
+import { check, integer, pgPolicy, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { authenticatedRole, authUid } from 'drizzle-orm/supabase';
-import { createdAt, updatedAt } from './columns';
+import { createdAt, oneOf, updatedAt } from './columns';
 import { profiles } from './profiles';
 
 /**
@@ -22,10 +23,14 @@ export const voices = pgTable(
     // Stien i bucket'en, eller null når prøven er slettet.
     samplePath: text(),
     sampleDurationMs: integer(),
+    // Prøven fra interviewet blev afvist i kvalitetstjekket (VoiceSampleIssue),
+    // så den klippes ikke igen; brugeren indtaler. Null igen med en ny prøve.
+    sampleIssue: text().$type<VoiceSampleIssue>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
+    check('voices_sample_issue_check', oneOf('sample_issue', VoiceSampleIssueSchema.options)),
     pgPolicy('voices_select_own', {
       for: 'select',
       to: authenticatedRole,
