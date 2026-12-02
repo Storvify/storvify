@@ -92,6 +92,7 @@ import {
   saveTextDraft,
   type TextDraftKey,
 } from '../../lib/text-draft';
+import { skipUnderway } from '../../lib/topic-skip';
 import { useRecorder, type Recording } from '../../lib/use-recorder';
 import { useVisualViewport } from '../../lib/use-visual-viewport';
 
@@ -243,6 +244,13 @@ function InterviewScreen({
   // tilstand og ikke nulstilles, når man går videre.
   const saveDraftPart = useSaveAudioAnswer(id);
   const skip = useUpdateTopics(id, locale);
+  // "Spring emnet over" låser knapperne, til listen er hentet igen uden
+  // emnet, ikke til hele bogen er hentet igen (lib/topic-skip.ts).
+  const skipping = skipUnderway(
+    skip.isPending,
+    skip.variables?.topics ?? [],
+    topics.map((item) => item.key),
+  );
   const choose = useChooseQuestion(id, locale);
   // Arket med bogens emner ("Skift emne").
   const [pickingTopic, setPickingTopic] = useState(false);
@@ -690,7 +698,7 @@ function InterviewScreen({
                 type="button"
                 onClick={() => setPickingTopic(true)}
                 disabled={
-                  topics.length < 2 || recording !== 'idle' || saving || choose.isPending || skip.isPending
+                  topics.length < 2 || recording !== 'idle' || saving || choose.isPending || skipping
                 }
                 title={t('interview.changeTopic')}
                 aria-haspopup="dialog"
@@ -874,7 +882,7 @@ function InterviewScreen({
                   <button
                     type="button"
                     onClick={() => setSwitchingTo(otherShape)}
-                    disabled={saving || choose.isPending || skip.isPending}
+                    disabled={saving || choose.isPending || skipping}
                     className="btn btn-ghost gap-2 text-[15px] font-medium"
                   >
                     <SwitchIcon className="size-4" />
@@ -885,7 +893,7 @@ function InterviewScreen({
                   <button
                     type="button"
                     onClick={swapQuestion}
-                    disabled={recording !== 'idle' || choose.isPending || skip.isPending}
+                    disabled={recording !== 'idle' || choose.isPending || skipping}
                     className="btn btn-ghost gap-2 text-[15px] font-medium"
                   >
                     <RetryIcon className="size-4" />
@@ -896,7 +904,7 @@ function InterviewScreen({
                   <button
                     type="button"
                     onClick={skipTopic}
-                    disabled={recording !== 'idle' || choose.isPending || skip.isPending}
+                    disabled={recording !== 'idle' || choose.isPending || skipping}
                     className="btn btn-ghost gap-2 text-[15px] font-medium"
                   >
                     <ChevronRightIcon className="size-4" />
@@ -907,7 +915,7 @@ function InterviewScreen({
                   <button
                     type="button"
                     onClick={() => setPickingTopic(true)}
-                    disabled={recording !== 'idle' || saving || choose.isPending || skip.isPending}
+                    disabled={recording !== 'idle' || saving || choose.isPending || skipping}
                     className="btn btn-ghost gap-2 text-[15px] font-medium"
                   >
                     <ListIcon className="size-4" />
