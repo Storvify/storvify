@@ -295,7 +295,11 @@ I koden og databasen hedder de sekundære spørgsmål stadig reserver
   (`question_translations.prompts`; `source_prompts` er kildens ledetråde ved
   oversættelsen, så en rettelse gør oversættelsen forældet som en rettet
   tekst). Migration `0061_question_prompts_seed` (25. nov. 2026) gav alle 126
-  tre ledetråde på dansk og engelsk, skrevet til netop det spørgsmål.
+  tre ledetråde på dansk og engelsk, skrevet til netop det spørgsmål. Står et
+  sekundært spørgsmål uden ledetråde på et sprog, viser appen faste ledetråde
+  (`STUCK_PROMPTS` i `interview.tsx`), og spørgsmålsbanken i admin mærker det
+  "Mangler ledetråde" og tæller dem over listen, så nye huller bliver opdaget
+  (`missingPrompts` i `packages/shared/src/question.ts`).
 - De sekundære spørgsmål har ingen livsfaser, så de skal
   passe til alle aldre. Et spørgsmål med variabler eller uden tekst på bogens
   sprog vises ikke.

@@ -8,6 +8,7 @@ import {
 import {
   NarratorSchema,
   LATER_QUESTION_CATEGORIES,
+  missingPrompts,
   QuestionCategorySchema,
   QuestionTypeSchema,
   translationLocales,
@@ -39,10 +40,12 @@ type Filters = {
   type?: QuestionType;
   narrator?: Narrator;
   translation?: TranslationState;
+  // Kun reservespørgsmål uden ledetråde (missingPrompts i shared).
+  missingPrompts: boolean;
   archived: boolean;
 };
 
-const NO_FILTERS: Filters = { search: '', archived: false };
+const NO_FILTERS: Filters = { search: '', missingPrompts: false, archived: false };
 
 // Spørgsmålsbanken (docs/BOOK_PIPELINE.md). Øverst dækningskortet: kategorier
 // mod typer, så huller i banken ses med det samme, og et klik filtrerer listen.
@@ -303,7 +306,7 @@ function QuestionList({
   const { t } = useI18n();
   const update = useUpdateQuestion();
   const search = filters.search.trim().toLowerCase();
-  const shown = questions.filter(
+  const matching = questions.filter(
     (question) =>
       (filters.archived || !question.archivedAt) &&
       (!filters.category || question.category === filters.category) &&
@@ -315,12 +318,17 @@ function QuestionList({
         )) &&
       (!search || question.text.toLowerCase().includes(search)),
   );
+  // Reservespørgsmål uden ledetråde blandt dem, de andre filtre viser: tallet
+  // på knappen ved sammentællingen, og dem et tryk på den viser.
+  const lacking = matching.filter((question) => missingPrompts(question).length > 0);
+  const shown = filters.missingPrompts ? lacking : matching;
   const filtered =
     search ||
     filters.category ||
     filters.type ||
     filters.narrator ||
     filters.translation ||
+    filters.missingPrompts ||
     filters.archived;
 
   return (
@@ -385,6 +393,17 @@ function QuestionList({
         <span className="sv-muted">
           {t('questions.count', { count: shown.length })}
         </span>
+        {/* Står her kun, når nogen mangler ledetråde, eller filteret er slået til. */}
+        {(lacking.length > 0 || filters.missingPrompts) && (
+          <button
+            type="button"
+            onClick={() => onChange({ ...filters, missingPrompts: !filters.missingPrompts })}
+            aria-pressed={filters.missingPrompts}
+            className="inline-flex h-7 items-center whitespace-nowrap rounded-full bg-base-300 px-3 text-sm font-medium transition-colors hover:bg-base-content/20 aria-pressed:bg-primary aria-pressed:text-primary-content"
+          >
+            {t('questions.missingPromptsCount', { count: lacking.length })}
+          </button>
+        )}
         {filters.category && (
           <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
             {t(`category.${filters.category}`)}
@@ -470,6 +489,7 @@ function QuestionList({
                     })}
                   </span>
                 )}
+                <MissingPromptsBadge question={question} />
                 {question.archivedAt && (
                   <span className={`${badgeClass} border border-dashed border-base-content`}>
                     {t('questions.archived')}
@@ -498,6 +518,24 @@ function QuestionList({
         </ul>
       )}
     </Card>
+  );
+}
+
+// Stiplet mærkat på et reservespørgsmål uden ledetråde, ligesom "Mangler" for
+// en oversættelse. Har kildeteksten ledetråde, og mangler kun en oversættelse
+// dem, står sproget på.
+function MissingPromptsBadge({ question }: { question: Question }) {
+  const { t } = useI18n();
+  const locales = missingPrompts(question);
+  if (locales.length === 0) return null;
+  return (
+    <span className={`${badgeClass} ${stateClass.missing}`}>
+      {locales.includes(question.locale)
+        ? t('questions.missingPrompts')
+        : t('questions.missingPromptsIn', {
+            locales: locales.map((locale) => locale.toUpperCase()).join(', '),
+          })}
+    </span>
   );
 }
 
