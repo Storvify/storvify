@@ -38,6 +38,7 @@ export const content = {
       price: 'Priser',
       open: 'Menu',
       close: 'Luk menu',
+      skip: 'Spring til indhold',
     },
     hero: {
       eyebrow: 'Livshistorier, fortalt med din egen stemme',
@@ -81,6 +82,8 @@ export const content = {
       eyebrow: 'Til familien',
       heading: 'Fortalt én gang. Hørt hele livet.',
       lead: 'Bogen bliver også en lydbog med den stemme, der fortalte den. Så kan historien høres igen og igen, også ved sengetid.',
+      play: 'Afspil videoen',
+      pause: 'Sæt videoen på pause',
     },
     gift: {
       eyebrow: 'Til dig selv eller som gave',
@@ -484,6 +487,7 @@ export const content = {
       price: 'Pricing',
       open: 'Menu',
       close: 'Close menu',
+      skip: 'Skip to content',
     },
     hero: {
       eyebrow: 'Life stories, told in your own voice',
@@ -526,6 +530,8 @@ export const content = {
       eyebrow: 'For the family',
       heading: 'Told once. Heard for a lifetime.',
       lead: 'The book also becomes an audiobook in the voice that told it, so the story can be heard again and again, even at bedtime.',
+      play: 'Play the video',
+      pause: 'Pause the video',
     },
     gift: {
       eyebrow: 'For yourself or as a gift',

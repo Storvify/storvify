@@ -22,9 +22,12 @@ import {
   GIFT_TEST_VALID_MONTHS,
   GIFT_VALID_YEARS,
   QUEUES,
+  actionsInArea,
   stripeDashboardUrl,
   type AdminActionEntry,
+  type AdminActionFilter,
   type AdminActionList,
+  type AdminActionPeriod,
   type AdminCustomer,
   type AdminCustomerDetail,
   type AdminCustomerFilter,
@@ -34,6 +37,7 @@ import {
   type AdminGiftCardDetail,
   type AdminGiftCardFilter,
   type AdminGiftCardList,
+  type AdminPerson,
   type AdminPurchase,
   type CancelGift,
   type GiftStatus,
@@ -41,7 +45,7 @@ import {
   type ResendGift,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { authUsersWithEmail as users } from '../db/auth-users';
 import { DB } from '../db/db.module';
 import { assertDeliverOn, giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
@@ -239,6 +243,42 @@ const actionColumns = {
   >`(select email from auth.users where id = ${adminActions.customerId})`,
   threadNumber: sql<number | null>`case when ${adminActions.targetType} = 'support_thread'
     then (select number from ${supportThreads} where id = ${adminActions.targetId}) end`,
+};
+
+// "#1042" eller "1042".
+const threadNumber = (q: string) => {
+  const match = /^#?(\d{1,9})$/.exec(q);
+  return match ? Number(match[1]) : null;
+};
+
+// Kundens navn eller mail, sagsnummer, gavekode og tekst i noten.
+function actionSearch(q: string): SQL | undefined {
+  const number = threadNumber(q);
+  const code = GiftCodeSchema.safeParse(q);
+  return or(
+    sql`exists (select 1 from ${profiles} p where p.id = ${adminActions.customerId} and p.name ilike ${contains(q)})`,
+    sql`exists (select 1 from auth.users u where u.id = ${adminActions.customerId} and u.email ilike ${contains(q)})`,
+    ilike(adminActions.note, contains(q)),
+    number === null
+      ? undefined
+      : and(
+          eq(adminActions.targetType, 'support_thread'),
+          sql`exists (select 1 from ${supportThreads} t where t.id = ${adminActions.targetId} and t.number = ${number})`,
+        ),
+    code.success
+      ? and(
+          eq(adminActions.targetType, 'gift_card'),
+          sql`exists (select 1 from ${giftCards} g where g.id = ${adminActions.targetId} and g.code = ${code.data})`,
+        )
+      : undefined,
+  );
+}
+
+const periodWhere: Record<AdminActionPeriod, SQL> = {
+  // Fra midnat dansk tid.
+  today: sql`${adminActions.createdAt} >= (date_trunc('day', now() at time zone 'Europe/Copenhagen') at time zone 'Europe/Copenhagen')`,
+  week: sql`${adminActions.createdAt} >= now() - interval '7 days'`,
+  month: sql`${adminActions.createdAt} >= now() - interval '30 days'`,
 };
 
 function toAction(row: {
@@ -458,12 +498,33 @@ export class CustomersService {
     return rows.map(toAction);
   }
 
-  async actions(offset: number): Promise<AdminActionList> {
-    const [items, [total]] = await Promise.all([
-      this.actionRows(undefined, offset),
-      this.db.select({ count: count() }).from(adminActions),
+  async actions(filter: AdminActionFilter): Promise<AdminActionList> {
+    const where = and(
+      filter.q ? actionSearch(filter.q) : undefined,
+      filter.area ? inArray(adminActions.action, actionsInArea(filter.area)) : undefined,
+      filter.action ? eq(adminActions.action, filter.action) : undefined,
+      filter.staff ? eq(adminActions.staffId, filter.staff) : undefined,
+      filter.period ? periodWhere[filter.period] : undefined,
+    );
+    const [items, [total], staff] = await Promise.all([
+      this.actionRows(where, filter.offset),
+      this.db.select({ count: count() }).from(adminActions).where(where),
+      this.db
+        .selectDistinct({
+          id: users.id,
+          name: profiles.name,
+          email: users.email,
+        })
+        .from(adminActions)
+        .innerJoin(users, eq(users.id, adminActions.staffId))
+        .leftJoin(profiles, eq(profiles.id, adminActions.staffId)),
     ]);
-    return { items, total: total?.count ?? 0 };
+    const label = (person: AdminPerson) => person.name ?? person.email ?? '';
+    return {
+      items,
+      total: total?.count ?? 0,
+      staff: staff.sort((a, b) => label(a).localeCompare(label(b))),
+    };
   }
 
   async giftCards(filter: AdminGiftCardFilter): Promise<AdminGiftCardList> {

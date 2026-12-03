@@ -51,7 +51,7 @@ export default async function NotFound() {
         <div
           className={`${container} relative flex w-full flex-1 flex-col items-center justify-center gap-6 py-12 text-center`}
         >
-          <span className="sv-eyebrow text-secondary">{t.notFound.eyebrow}</span>
+          <span className="sv-eyebrow sv-coral-text">{t.notFound.eyebrow}</span>
           <h1 className="font-display text-[clamp(36px,5.2vw,68px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
             {t.notFound.heading}
           </h1>

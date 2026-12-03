@@ -1,4 +1,7 @@
-import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useParams, type RouteObject } from 'react-router';
+import { useEffect } from 'react';
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useMatches, useParams, type RouteObject } from 'react-router';
+import { SkipLink } from './components/ui/skip-link';
+import { useI18n, type Key } from './i18n/i18n';
 import { AppLayout } from './layout/app-layout';
 import { BookPage } from './pages/book/book-page';
 import { Case } from './pages/support/case';
@@ -37,32 +40,32 @@ import { Topics } from './pages/book/topics';
 import { Welcome } from './pages/auth/welcome';
 
 const routes: RouteObject[] = [
-  { path: '/login', element: <Login /> },
-  { path: '/signup', element: <Signup /> },
-  { path: '/reset-password', element: <ResetPassword /> },
-  { path: '/gift/:code', element: <GiftRedeem /> },
-  { path: '/gifts/redeem', element: <GiftCode /> },
-  { path: '/invite/:token', element: <Invite /> },
-  { path: '/welcome', element: <Welcome /> },
+  { path: '/login', element: <Login />, handle: { title: 'login.title' } },
+  { path: '/signup', element: <Signup />, handle: { title: 'signup.title' } },
+  { path: '/reset-password', element: <ResetPassword />, handle: { title: 'newPassword.title' } },
+  { path: '/gift/:code', element: <GiftRedeem />, handle: { title: 'giftRedeem.title' } },
+  { path: '/gifts/redeem', element: <GiftCode />, handle: { title: 'giftCode.title' } },
+  { path: '/invite/:token', element: <Invite />, handle: { title: 'invite.title' } },
+  { path: '/welcome', element: <Welcome />, handle: { title: 'welcome.title' } },
   {
     element: <RequireProfile />,
     children: [
-      { path: '/books/create', element: <BookSetupFlow /> },
-      { path: '/books/create/:step', element: <BookSetupFlow /> },
+      { path: '/books/create', element: <BookSetupFlow />, handle: { title: 'newBook' } },
+      { path: '/books/create/:step', element: <BookSetupFlow />, handle: { title: 'newBook' } },
       { path: '/books/:id', element: <BookEntry /> },
-      { path: '/books/:id/setup/:step', element: <BookSetupFlow /> },
-      { path: '/books/:id/story', element: <Story /> },
-      { path: '/books/:id/interview', element: <Interview /> },
-      { path: '/books/:id/topics', element: <Topics /> },
-      { path: '/books/:id/memories', element: <Memories /> },
-      { path: '/books/:id/facts', element: <Facts /> },
-      { path: '/books/:id/outline', element: <Outline /> },
-      { path: '/books/:id/review', element: <Review /> },
-      { path: '/books/:id/review/:number', element: <ReviewChapter /> },
-      { path: '/books/:id/answers', element: <Answers /> },
-      { path: '/books/:id/answers/:topic', element: <AnswerTopic /> },
-      { path: '/books/:id/sample', element: <Sample /> },
-      { path: '/books/:id/buy', element: <Buy /> },
+      { path: '/books/:id/setup/:step', element: <BookSetupFlow />, handle: { title: 'journey.step.setup' } },
+      { path: '/books/:id/story', element: <Story />, handle: { title: 'story.title' } },
+      { path: '/books/:id/interview', element: <Interview />, handle: { title: 'journey.step.interview' } },
+      { path: '/books/:id/topics', element: <Topics />, handle: { title: 'topics.title' } },
+      { path: '/books/:id/memories', element: <Memories />, handle: { title: 'memories.title' } },
+      { path: '/books/:id/facts', element: <Facts />, handle: { title: 'facts.pageTitle' } },
+      { path: '/books/:id/outline', element: <Outline />, handle: { title: 'outline.title' } },
+      { path: '/books/:id/review', element: <Review />, handle: { title: 'review.title' } },
+      { path: '/books/:id/review/:number', element: <ReviewChapter />, handle: { title: 'review.title' } },
+      { path: '/books/:id/answers', element: <Answers />, handle: { title: 'answers.title' } },
+      { path: '/books/:id/answers/:topic', element: <AnswerTopic />, handle: { title: 'answers.title' } },
+      { path: '/books/:id/sample', element: <Sample />, handle: { title: 'sample.pageTitle' } },
+      { path: '/books/:id/buy', element: <Buy />, handle: { title: 'buy.title' } },
       // Oplæsningen havde sin egen side; gamle links sendes til bogens trin.
       { path: '/books/:id/voicing', element: <BookEntry /> },
       {
@@ -72,27 +75,27 @@ const routes: RouteObject[] = [
             // Fejler en side i layoutet, bliver menuen stående.
             errorElement: <RouteError inLayout />,
             children: [
-              { index: true, element: <Library /> },
-              { path: '/gifts', element: <Gifts /> },
-              { path: '/gifts/new', element: <GiftBuy /> },
-              { path: '/gifts/:id', element: <GiftDetail /> },
-              { path: '/help', element: <Help /> },
-              { path: '/help/cases/:number', element: <Case /> },
-              { path: '/contact', element: <Contact /> },
-              { path: '/feedback', element: <Feedback /> },
-              { path: '/orders', element: <Orders /> },
-              { path: '/orders/:id', element: <Orders /> },
-              { path: '/payment', element: <PlaceholderPage title="account.payment" /> },
-              { path: '/settings', element: <Settings /> },
-              { path: '/settings/account', element: <SettingsDetail section="account" /> },
-              { path: '/settings/display', element: <SettingsDetail section="display" /> },
-              { path: '/settings/theme', element: <SettingsDetail section="theme" /> },
-              { path: '/settings/privacy', element: <SettingsDetail section="privacy" /> },
-              { path: '/settings/devices', element: <SettingsDetail section="devices" /> },
-              { path: '/family', element: <Family /> },
-              { path: '/books/:id/edit', element: <BookPage section="editor" /> },
+              { index: true, element: <Library />, handle: { title: 'nav.library' } },
+              { path: '/gifts', element: <Gifts />, handle: { title: 'nav.gifts' } },
+              { path: '/gifts/new', element: <GiftBuy />, handle: { title: 'gifts.giveTitle' } },
+              { path: '/gifts/:id', element: <GiftDetail />, handle: { title: 'nav.gifts' } },
+              { path: '/help', element: <Help />, handle: { title: 'nav.help' } },
+              { path: '/help/cases/:number', element: <Case />, handle: { title: 'help.casesTitle' } },
+              { path: '/contact', element: <Contact />, handle: { title: 'contact.title' } },
+              { path: '/feedback', element: <Feedback />, handle: { title: 'feedback.title' } },
+              { path: '/orders', element: <Orders />, handle: { title: 'account.orders' } },
+              { path: '/orders/:id', element: <Orders />, handle: { title: 'account.orders' } },
+              { path: '/payment', element: <PlaceholderPage title="account.payment" />, handle: { title: 'account.payment' } },
+              { path: '/settings', element: <Settings />, handle: { title: 'settings.title' } },
+              { path: '/settings/account', element: <SettingsDetail section="account" />, handle: { title: 'settings.account.title' } },
+              { path: '/settings/display', element: <SettingsDetail section="display" />, handle: { title: 'settings.display.title' } },
+              { path: '/settings/theme', element: <SettingsDetail section="theme" />, handle: { title: 'settings.theme.title' } },
+              { path: '/settings/privacy', element: <SettingsDetail section="privacy" />, handle: { title: 'settings.privacy.title' } },
+              { path: '/settings/devices', element: <SettingsDetail section="devices" />, handle: { title: 'settings.devices.title' } },
+              { path: '/family', element: <Family />, handle: { title: 'account.family' } },
+              { path: '/books/:id/edit', element: <BookPage section="editor" />, handle: { title: 'book.editor' } },
               // Bogsiden. Afspilleren åbnes herfra (fase 2), så lyt-links lander her.
-              { path: '/books/:id/read', element: <BookHome />, handle: { immersive: true } },
+              { path: '/books/:id/read', element: <BookHome />, handle: { immersive: true, title: 'flow.topics.book' } },
               { path: '/books/:id/listen', element: <ToBookHome /> },
             ],
           },
@@ -112,12 +115,27 @@ function ToBookHome() {
 // En ny side starter altid øverst, også når man kom fra bunden af den forrige
 // (fx via menuen på telefonen). Tilbage-knappen finder stedet, man var.
 function Root() {
+  usePageTitle();
   return (
     <>
       <ScrollRestoration />
+      <SkipLink />
       <Outlet />
     </>
   );
+}
+
+// Fanens titel følger siden (WCAG 2.4.2): handle.title på den dybeste route,
+// der har en, ellers bare Storvify.
+function usePageTitle() {
+  const { t } = useI18n();
+  const title = useMatches()
+    .map((match) => (match.handle as { title?: Key } | undefined)?.title)
+    .filter(Boolean)
+    .pop();
+  useEffect(() => {
+    document.title = title ? `${t(title)} – Storvify` : 'Storvify';
+  }, [title, t]);
 }
 
 // Fejlsiden øverst fanger alt, der ikke står i layoutet, også login og bogens trin.

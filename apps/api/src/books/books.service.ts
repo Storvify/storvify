@@ -353,12 +353,24 @@ export class BooksService {
   }
 
   /**
-   * Alt, der er fortalt til bogen, i minutter: emnerne i en guidet bog og
-   * minderne i Fortæl frit. Købsboksen anbefaler længden ud fra det.
+   * Det fortalte i minutter pr. emne, også emner uden svar (0). Fortæl frit er
+   * ét emne med alle minderne. Købsboksen anbefaler længden ud fra det
+   * (recommendedPages).
    */
-  async allToldMinutes(bookId: string): Promise<number> {
-    const topics = [...(await this.topicMinutes(bookId)).values()].reduce((sum, m) => sum + m, 0);
-    return topics + ((await this.toldMinutes([bookId])).get(bookId) ?? 0);
+  async toldMinutesPerTopic(bookId: string): Promise<number[]> {
+    const [book] = await this.db
+      .select({ template: books.template, templateVersion: books.templateVersion })
+      .from(books)
+      .where(eq(books.id, bookId));
+    if (!book) throw new NotFoundException();
+    if (storyMethod(book.template) === 'free') {
+      return [(await this.toldMinutes([bookId])).get(bookId) ?? 0];
+    }
+    const template = getTemplate(book.template, book.templateVersion);
+    const minutes = await this.topicMinutes(bookId);
+    return bookTopics(template, await this.chosenTopics(bookId)).map(
+      (topic) => minutes.get(topic.key) ?? 0,
+    );
   }
 
   /** Fortalte minutter pr. bog. Bøger uden minder er ikke med. */

@@ -218,10 +218,58 @@ export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;
 export const AdminActionListSchema = z.object({
   items: z.array(AdminActionEntrySchema),
   total: z.number().int(),
+  // Dem af os, der har handlinger i loggen, til filteret Medarbejder.
+  staff: z.array(AdminPersonSchema),
 });
 export type AdminActionList = z.infer<typeof AdminActionListSchema>;
 
+/** Områderne i loggens filter. Hver handling hører til ét område. */
+export const AdminActionAreaSchema = z.enum([
+  'gift_card',
+  'support_thread',
+  'feedback',
+  'question',
+  'follow_up',
+]);
+export type AdminActionArea = z.infer<typeof AdminActionAreaSchema>;
+
+export const ADMIN_ACTION_AREA: Record<AdminAction, AdminActionArea> = {
+  gift_issued: 'gift_card',
+  gift_resent: 'gift_card',
+  gift_cancelled: 'gift_card',
+  thread_replied: 'support_thread',
+  thread_closed: 'support_thread',
+  thread_reopened: 'support_thread',
+  thread_marked_unread: 'support_thread',
+  feedback_created: 'feedback',
+  feedback_replied: 'feedback',
+  feedback_archived: 'feedback',
+  feedback_restored: 'feedback',
+  question_created: 'question',
+  question_updated: 'question',
+  question_archived: 'question',
+  question_restored: 'question',
+  translation_edited: 'question',
+  report_reasonable: 'follow_up',
+  report_not_reasonable: 'follow_up',
+  thresholds_changed: 'follow_up',
+};
+
+/** Handlingerne i et område, i samme rækkefølge som AdminActionSchema. */
+export const actionsInArea = (area: AdminActionArea): AdminAction[] =>
+  AdminActionSchema.options.filter((action) => ADMIN_ACTION_AREA[action] === area);
+
+export const AdminActionPeriodSchema = z.enum(['today', 'week', 'month']);
+export type AdminActionPeriod = z.infer<typeof AdminActionPeriodSchema>;
+
 export const AdminActionFilterSchema = z.object({
+  // Kundens navn eller mail, sagsnummer (#1042), gavekode eller tekst i noten.
+  q: z.string().trim().max(200).optional(),
+  area: AdminActionAreaSchema.optional(),
+  action: AdminActionSchema.optional(),
+  staff: z.uuid().optional(),
+  // I dag (dansk tid), seneste 7 eller 30 dage. Uden: alt.
+  period: AdminActionPeriodSchema.optional(),
   offset: z.coerce.number().int().min(0).default(0),
 });
 export type AdminActionFilter = z.infer<typeof AdminActionFilterSchema>;

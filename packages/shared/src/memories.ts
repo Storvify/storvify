@@ -34,14 +34,22 @@ export function topicEnoughMinutes(templateId: string, topicCount: number, extra
 }
 
 /**
- * Den længde, materialet kan bære, og som købsboksen anbefaler: de fortalte
- * minutter delt med MINUTES_PER_PAGE, rundet ned til et helt trin på 5 sider.
- * Mindst bogtypens sidetal og højst MAX_EXTRA_PAGES mere.
+ * Den længde, materialet kan bære, og som købsboksen anbefaler: det største
+ * sidetal i trin på 5, hvor bogen er helt fuld (bookFill), mindst bogtypens og
+ * højst MAX_EXTRA_PAGES mere. Hvert emne tæller højst med sit mål ved det
+ * sidetal, så flere sider kræver mere om alle emner, og ekstra minutter om ét
+ * emne giver ikke flere sider. Fortæl frit er ét emne med alle minderne.
  */
-export function recommendedPages(templateId: string, toldMinutes: number): number {
+export function recommendedPages(templateId: string, topicMinutes: number[]): number {
   const min = bookPages(templateId);
-  const told = Math.floor(toldMinutes / MINUTES_PER_PAGE / PAGE_STEP) * PAGE_STEP;
-  return Math.min(min + MAX_EXTRA_PAGES, Math.max(min, told));
+  let extra = 0;
+  while (
+    extra + PAGE_STEP <= MAX_EXTRA_PAGES &&
+    bookFill(templateId, topicMinutes, extra + PAGE_STEP) >= 1
+  ) {
+    extra += PAGE_STEP;
+  }
+  return min + extra;
 }
 
 /** Længden vælges i trin på 5 sider, det mindste trin i PAGE_STEPS. */
@@ -51,9 +59,9 @@ export const PAGE_STEP = 5;
  * En længde, brugeren kan vælge ved købet: fra bogtypens sidetal op til det
  * anbefalede i trin på PAGE_STEP.
  */
-export function isPageChoice(templateId: string, toldMinutes: number, pages: number): boolean {
+export function isPageChoice(templateId: string, topicMinutes: number[], pages: number): boolean {
   const min = bookPages(templateId);
-  return pages >= min && pages <= recommendedPages(templateId, toldMinutes) && (pages - min) % PAGE_STEP === 0;
+  return pages >= min && pages <= recommendedPages(templateId, topicMinutes) && (pages - min) % PAGE_STEP === 0;
 }
 
 /** Tale er ca. 130 ord i minuttet. */

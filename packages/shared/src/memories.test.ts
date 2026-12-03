@@ -41,16 +41,25 @@ describe('nok til en guidet bog', () => {
 describe('anbefalet længde ved købet', () => {
   it('følger det fortalte i trin på 5 sider, mindst bogtypens og højst 15 sider mere', () => {
     // 4,5 minut pr. side: 70 minutter er 15,5 sider, rundet ned til 15.
-    expect(recommendedPages('one-chapter', 70)).toBe(15);
-    expect(recommendedPages('one-chapter', 10)).toBe(10);
-    expect(recommendedPages('one-chapter', 600)).toBe(25);
+    expect(recommendedPages('one-chapter', [70])).toBe(15);
+    expect(recommendedPages('one-chapter', [10])).toBe(10);
+    expect(recommendedPages('one-chapter', [600])).toBe(25);
+  });
+
+  // #127: hvert emne tæller højst med sit mål ved sidetallet, som i bookFill.
+  it('et langt emne giver ikke flere sider, når de andre emner ikke har mere', () => {
+    // 80 minutter i alt begge steder. Jævnt fordelt bærer det 15 sider (13,5
+    // minut pr. emne); med 40 minutter under ét emne kun bogtypens 10.
+    expect(recommendedPages('one-chapter', [16, 16, 16, 16, 16])).toBe(15);
+    expect(recommendedPages('one-chapter', [40, 10, 10, 10, 10])).toBe(10);
+    expect(isPageChoice('one-chapter', [40, 10, 10, 10, 10], 15)).toBe(false);
   });
 
   it('kan vælges fra bogtypens længde op til det anbefalede, i hele trin', () => {
-    expect(isPageChoice('one-chapter', 70, 10)).toBe(true);
-    expect(isPageChoice('one-chapter', 70, 15)).toBe(true);
-    expect(isPageChoice('one-chapter', 70, 20)).toBe(false);
-    expect(isPageChoice('one-chapter', 70, 12)).toBe(false);
-    expect(isPageChoice('one-chapter', 70, 5)).toBe(false);
+    expect(isPageChoice('one-chapter', [70], 10)).toBe(true);
+    expect(isPageChoice('one-chapter', [70], 15)).toBe(true);
+    expect(isPageChoice('one-chapter', [70], 20)).toBe(false);
+    expect(isPageChoice('one-chapter', [70], 12)).toBe(false);
+    expect(isPageChoice('one-chapter', [70], 5)).toBe(false);
   });
 });

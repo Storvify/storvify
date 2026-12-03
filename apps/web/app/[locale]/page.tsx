@@ -1,4 +1,5 @@
 import { LocaleSchema } from '@storvify/shared';
+import { AmbientVideo } from '@/components/ambient-video';
 import { HowSteps } from '@/components/how-steps';
 import {
   GlobeIcon,
@@ -75,7 +76,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           className={`${container} relative flex flex-wrap items-center gap-12 pt-10 pb-6 sm:pt-18 lg:flex-nowrap`}
         >
           <div className="flex min-w-0 flex-[1_1_560px] flex-col gap-6 sm:gap-7">
-            <span className="sv-eyebrow text-secondary">{t.hero.eyebrow}</span>
+            <span className="sv-eyebrow sv-coral-text">{t.hero.eyebrow}</span>
             <h1 className="font-display text-[clamp(36px,4.6vw,64px)] leading-[1.06] font-bold tracking-[-0.03em] max-sm:text-balance lg:whitespace-nowrap">
               <span className="sm:block">{t.hero.headingStart}</span>{' '}
               <span className="sm:block">
@@ -200,15 +201,12 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <section id="video" className={`${container} pt-4 pb-12 sm:pt-6 sm:pb-18`}>
           <div className="relative overflow-hidden rounded-box bg-primary text-primary-content max-sm:-mx-3">
             <div className="relative">
-              <video
-                aria-hidden="true"
+              <AmbientVideo
                 className="aspect-[3/4] w-full object-cover object-[58%_50%] sm:aspect-[4/3] sm:object-center lg:aspect-video"
                 src="/videos/landing.mp4"
                 poster="/videos/landing-poster.jpg"
-                autoPlay
-                muted
-                loop
-                playsInline
+                playLabel={t.video.play}
+                pauseLabel={t.video.pause}
               />
               <div
                 aria-hidden="true"
@@ -248,7 +246,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             </div>
             <div className="card flex-[1_1_340px] border border-base-300 bg-base-100">
               <div className="card-body gap-5 p-6 text-lg sm:p-8">
-                <span className="sv-eyebrow badge badge-soft badge-secondary">{t.gift.badge}</span>
+                <span className="sv-eyebrow badge badge-soft badge-secondary sv-coral-text">{t.gift.badge}</span>
                 <p className="flex flex-wrap items-baseline gap-2.5">
                   <span className="sv-muted text-xl">{t.gift.from}</span>
                   <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">

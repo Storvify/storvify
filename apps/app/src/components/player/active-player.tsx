@@ -3,7 +3,7 @@ import { currentSentence, sentenceStart, sentences, type BookAudio, type Sentenc
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { clock } from '../../lib/duration';
+import { clock, spokenClock } from '../../lib/duration';
 import { useImmersive } from '../../lib/immersive';
 import {
   AudioLinesIcon,
@@ -416,7 +416,10 @@ function Progress({ controls, inline = false }: { controls: Controls; inline?: b
         value={Math.min(controls.time, controls.duration || 1)}
         onChange={(event) => controls.seek(Number(event.currentTarget.value))}
         aria-label={t('player.progress')}
-        aria-valuetext={`${clock(controls.time)} / ${clock(controls.duration)}`}
+        aria-valuetext={t('player.progressValue', {
+          elapsed: spokenClock(controls.time, t),
+          total: spokenClock(controls.duration, t),
+        })}
         className="sv-seek w-full min-w-0 flex-1"
         style={{ '--progress': `${controls.duration ? Math.min(100, (controls.time / controls.duration) * 100) : 0}%` } as CSSProperties}
       />

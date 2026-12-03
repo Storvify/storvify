@@ -122,7 +122,7 @@ export class SampleService {
       credit: price ? await creditBalance(this.db, userId, price.currency) : 0,
       // Før købet er kun kapitel 1 skrevet, så sidetallet følger bogtypen.
       pages: bookPages(book.templateId, book.extraPages),
-      recommendedPages: recommendedPages(book.templateId, await this.books.allToldMinutes(bookId)),
+      recommendedPages: recommendedPages(book.templateId, await this.books.toldMinutesPerTopic(bookId)),
       paid,
     };
   }
@@ -177,7 +177,7 @@ export class SampleService {
     // Længden vælges mellem bogtypens og den, materialet kan bære
     // (docs/DOMAIN.md, "Sider og pris").
     const chosen = pages ?? bookPages(book.templateId);
-    if (!isPageChoice(book.templateId, await this.books.allToldMinutes(bookId), chosen)) {
+    if (!isPageChoice(book.templateId, await this.books.toldMinutesPerTopic(bookId), chosen)) {
       throw new BadRequestException('The length is not available');
     }
     // Grundprisen er Stripe-prisen. En længere bog får en linje mere med det,

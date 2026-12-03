@@ -100,7 +100,7 @@ function Stats({ stats }: { stats: AdminFollowUpStats }) {
       <div className="-mx-2 overflow-x-auto">
         <table className="table">
           <thead>
-            <tr>
+            <tr className="sv-muted">
               <th>{t('followUps.version')}</th>
               <th className="text-right">{t('followUps.generated')}</th>
               <th className="text-right">{t('followUps.filtered')}</th>
