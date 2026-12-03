@@ -1,4 +1,6 @@
-import { createBrowserRouter } from 'react-router';
+import { useEffect } from 'react';
+import { createBrowserRouter, Outlet, useMatches } from 'react-router';
+import { useI18n, type Key } from './i18n/i18n';
 import { AdminLayout } from './routes/admin-layout';
 import { Analytics } from './routes/analytics';
 import { ContactRequests } from './routes/contact-requests';
@@ -11,30 +13,45 @@ import { Overview } from './routes/overview';
 import { Questions } from './routes/questions';
 import { RouteError } from './routes/route-error';
 
+// Fanens titel følger siden (WCAG 2.4.2): handle.title på den dybeste route,
+// der har en, ellers bare Storvify Admin.
+function Root() {
+  const { t } = useI18n();
+  const title = useMatches()
+    .map((match) => (match.handle as { title?: Key } | undefined)?.title)
+    .filter(Boolean)
+    .pop();
+  useEffect(() => {
+    document.title = title ? `${t(title)} – Storvify Admin` : 'Storvify Admin';
+  }, [title, t]);
+  return <Outlet />;
+}
+
 // Fejlsiden øverst fanger login; den i layoutet holder menuen synlig.
 export const router = createBrowserRouter([
   {
+    element: <Root />,
     errorElement: <RouteError />,
     children: [
-      { path: '/login', element: <Login /> },
+      { path: '/login', element: <Login />, handle: { title: 'login.title' } },
       {
         element: <AdminLayout />,
         children: [
           {
             errorElement: <RouteError inLayout />,
             children: [
-              { index: true, element: <Overview /> },
-              { path: '/analytics', element: <Analytics /> },
-              { path: '/questions', element: <Questions /> },
-              { path: '/follow-ups', element: <FollowUps /> },
-              { path: '/feedback', element: <Feedback /> },
-              { path: '/contact-requests', element: <ContactRequests /> },
-              { path: '/contact-requests/:id', element: <ContactRequests /> },
-              { path: '/users', element: <Customers /> },
-              { path: '/users/gift-cards', element: <GiftCards /> },
-              { path: '/users/gift-cards/:id', element: <GiftCardDetail /> },
-              { path: '/users/:id', element: <CustomerDetail /> },
-              { path: '/log', element: <ActionLogPage /> },
+              { index: true, element: <Overview />, handle: { title: 'overview.title' } },
+              { path: '/analytics', element: <Analytics />, handle: { title: 'analytics.title' } },
+              { path: '/questions', element: <Questions />, handle: { title: 'questions.title' } },
+              { path: '/follow-ups', element: <FollowUps />, handle: { title: 'followUps.title' } },
+              { path: '/feedback', element: <Feedback />, handle: { title: 'feedback.title' } },
+              { path: '/contact-requests', element: <ContactRequests />, handle: { title: 'contact.title' } },
+              { path: '/contact-requests/:id', element: <ContactRequests />, handle: { title: 'contact.title' } },
+              { path: '/users', element: <Customers />, handle: { title: 'customers.title' } },
+              { path: '/users/gift-cards', element: <GiftCards />, handle: { title: 'nav.giftCards' } },
+              { path: '/users/gift-cards/:id', element: <GiftCardDetail />, handle: { title: 'nav.giftCards' } },
+              { path: '/users/:id', element: <CustomerDetail />, handle: { title: 'customers.title' } },
+              { path: '/log', element: <ActionLogPage />, handle: { title: 'log.title' } },
             ],
           },
         ],

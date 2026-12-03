@@ -5,6 +5,11 @@ import {
   useAdminGiftCards,
 } from '@storvify/api-client';
 import {
+  ADMIN_ACTION_AREA,
+  actionsInArea,
+  AdminActionAreaSchema,
+  AdminActionPeriodSchema,
+  AdminActionSchema,
   AdminGiftSourceSchema,
   formatGiftCode,
   formatOrderNumber,
@@ -22,7 +27,13 @@ import {
   GiftStatusBadge,
   GiftTimeline,
 } from '../components/customer-parts';
-import { badgeClass, LoadState, PageHeader, Pager } from '../components/support-parts';
+import {
+  badgeClass,
+  LoadState,
+  PageHeader,
+  Pager,
+  softButton,
+} from '../components/support-parts';
 import { ChevronRightIcon, UserIcon } from '../components/icons';
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
@@ -387,28 +398,162 @@ export function GiftCardDetail() {
   );
 }
 
-// Loggen over alt, vi har ændret for kunder (#86), nyeste først.
+// Loggen over alt, vi har ændret for kunder (#86), nyeste først. Søgning og
+// filtre (#113) står i adressen og filtreres i api'en.
 export function ActionLogPage() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const area = AdminActionAreaSchema.safeParse(params.get('area')).data;
+  // En handling gælder kun inden for det valgte område.
+  const action = AdminActionSchema.safeParse(params.get('action')).data;
+  const chosenAction = area && action && ADMIN_ACTION_AREA[action] === area ? action : undefined;
+  const staff = params.get('staff') || undefined;
+  const period = AdminActionPeriodSchema.safeParse(params.get('period')).data;
   const offset = Number(params.get('offset')) || 0;
-  const list = useAdminActions({ offset });
+  const list = useAdminActions({
+    q: q || undefined,
+    area,
+    action: chosenAction,
+    staff,
+    period,
+    offset,
+  });
+
+  const setFilter = (key: string, value: string | number | undefined) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === undefined || value === '' || value === 0) next.delete(key);
+      else next.set(key, String(value));
+      if (key !== 'offset') next.delete('offset');
+      if (key === 'area') next.delete('action');
+      return next;
+    });
+  const filtered = Boolean(q || area || staff || period);
+  const reset = () => setParams({});
+
   return (
     <div className="space-y-6">
       <PageHeader title={t('log.title')} lead={t('log.lead')} />
+      <div className="space-y-3">
+        <SearchBox
+          value={q}
+          label={t('log.search')}
+          onSearch={(value) => setFilter('q', value)}
+        />
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <LogSelect
+            label={t('log.area')}
+            value={area}
+            onChange={(value) => setFilter('area', value)}
+            options={AdminActionAreaSchema.options.map((value) => ({
+              value,
+              label: t(`log.area.${value}`),
+            }))}
+          />
+          {area && (
+            <LogSelect
+              label={t('log.actionFilter')}
+              value={chosenAction}
+              onChange={(value) => setFilter('action', value)}
+              options={actionsInArea(area).map((value) => ({
+                value,
+                label: t(`log.action.${value}`),
+              }))}
+            />
+          )}
+          <LogSelect
+            label={t('log.staff')}
+            value={staff}
+            onChange={(value) => setFilter('staff', value)}
+            options={(list.data?.staff ?? []).map((person) => ({
+              value: person.id,
+              label: person.name ?? person.email ?? person.id,
+            }))}
+          />
+          <LogSelect
+            label={t('log.period')}
+            value={period}
+            onChange={(value) => setFilter('period', value)}
+            options={AdminActionPeriodSchema.options.map((value) => ({
+              value,
+              label: t(`log.period.${value}`),
+            }))}
+          />
+        </div>
+        {list.data && (
+          <div className="flex flex-wrap items-center gap-2 text-[15px]">
+            <span className="sv-muted tabular-nums">
+              {list.data.total === 1
+                ? t('log.countOne')
+                : t('log.count', { count: list.data.total })}
+            </span>
+            {filtered && (
+              <button
+                type="button"
+                onClick={reset}
+                className="px-1 underline underline-offset-4 hover:opacity-80"
+              >
+                {t('questions.clearFilters')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
-      {list.data && (
-        <Card>
-          <ActionLog actions={list.data.items} showCustomer />
-        </Card>
-      )}
+      {list.data &&
+        (filtered && list.data.items.length === 0 ? (
+          <Card>
+            <div className="space-y-4 py-6 text-center">
+              <p className="sv-muted">{t('log.noMatch')}</p>
+              <button type="button" className={softButton} onClick={reset}>
+                {t('questions.clearFilters')}
+              </button>
+            </div>
+          </Card>
+        ) : (
+          <Card>
+            <ActionLog actions={list.data.items} showCustomer />
+          </Card>
+        ))}
       {list.data && (
         <Pager
           offset={offset}
           total={list.data.total}
-          onChange={(value) => setParams(value ? { offset: String(value) } : {})}
+          onChange={(value) => setFilter('offset', value)}
         />
       )}
     </div>
+  );
+}
+
+/** Et filter i loggen. Den første mulighed, "Alle", fjerner filteret. */
+function LogSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T | undefined;
+  options: { value: T; label: string }[];
+  onChange: (value: T | undefined) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <label className="select w-full sm:w-auto">
+      <span className="label">{label}</span>
+      <select
+        value={value ?? ''}
+        onChange={(event) => onChange((event.target.value || undefined) as T | undefined)}
+      >
+        <option value="">{t('log.all')}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

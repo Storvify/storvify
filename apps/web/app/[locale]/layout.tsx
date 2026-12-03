@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { ENV } from 'varlock/env';
 import { signedInScript } from '@/components/account-link';
 import { Analytics } from '@/components/analytics';
+import { SkipLink } from '@/components/skip-link';
 import { content, siteUrl } from '@/lib/content';
 import '../globals.css';
 
@@ -52,6 +53,7 @@ export default async function LocaleLayout({
         <script dangerouslySetInnerHTML={{ __html: signedInScript }} />
       </head>
       <body className="min-h-screen bg-[#fcf6ea] text-stone-900 antialiased">
+        <SkipLink label={content[parsed.data].nav.skip} />
         {children}
         <Analytics apiKey={ENV.POSTHOG_KEY} host={ENV.POSTHOG_HOST} />
       </body>

@@ -187,7 +187,7 @@ function Listen({
       <header className="sv-step-in flex flex-col gap-2.5">
         {/* Sidens navn står i headeren, og bogens titel på omslaget, så
             overskriften siger, hvad man ser her. */}
-        <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('sample.title')}</h1>
+        <h2 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('sample.title')}</h2>
         <p className="mt-1 text-[17px] leading-relaxed sv-muted lg:text-xl">{t('sample.lead')}</p>
       </header>
 
@@ -677,9 +677,9 @@ function Thanks({
         <BookCover title={title} cover={cover} />
         <section className="sv-step-in flex flex-col gap-3">
           <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
-          <h1 className="sv-display text-[32px] leading-tight lg:text-5xl">
+          <h2 className="sv-display text-[32px] leading-tight lg:text-5xl">
             {t('sample.thanksTitle')}
-          </h1>
+          </h2>
           <ul className="mt-4 flex flex-col gap-3 text-[17px]">
             <li className="flex items-center gap-3">
               <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">

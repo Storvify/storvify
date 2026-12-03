@@ -53,6 +53,13 @@ export function SearchBox({
   onSearch: (q: string) => void;
 }) {
   const [text, setText] = useState(value);
+  // Følger med, når søgningen ændres udefra (nulstil, tilbage-knappen), men
+  // ikke når det bare er ens egen tekst, der er kommet med i adressen.
+  const [shown, setShown] = useState(value);
+  if (value !== shown) {
+    setShown(value);
+    if (value !== text.trim()) setText(value);
+  }
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   // Søger, når man holder en kort pause i skrivningen. Ingen knap og ingen Enter.

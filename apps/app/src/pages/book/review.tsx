@@ -129,9 +129,8 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
       {/* Som en indholdsfortegnelse i en bog: én spalte i midten, et kapitel
           pr. linje med tynde streger imellem. */}
       <section className="sv-step-in mx-auto mt-2 flex w-full max-w-3xl flex-1 flex-col">
-        {/* Sidens navn står i headeren, og ?-knappen forklarer siden. Øverst
-            står, hvor langt man er nået. */}
-        <h1 className="sr-only">{t('review.title')}</h1>
+        {/* Sidens navn står i headeren (sidens h1), og ?-knappen forklarer
+            siden. Øverst står, hvor langt man er nået. */}
         <p className="text-[17px] leading-relaxed sv-muted">
           {t('review.meta', { chapters: chapters.length, pages })} · {readLabel}
         </p>

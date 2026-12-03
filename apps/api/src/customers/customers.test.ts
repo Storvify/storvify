@@ -10,7 +10,7 @@ import {
   supportThreads,
   type Db,
 } from '@storvify/db';
-import { giftToday, SEND_DUE_GIFTS, type IssueGift } from '@storvify/shared';
+import { giftToday, SEND_DUE_GIFTS, type AdminActionFilter, type IssueGift } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { ConflictException, GoneException } from '@nestjs/common';
@@ -186,6 +186,51 @@ describe('gavekort fra admin', () => {
   });
 });
 
+describe('loggen i admin', () => {
+  it('søgning og filtre kombineret giver kun de rækker, der passer på dem alle', async () => {
+    const [thread] = await db
+      .insert(supportThreads)
+      .values({
+        origin: 'mail',
+        customerEmail: 'sofie@example.com',
+        userId: BUYER,
+        subject: 'Hjælp',
+        replyToken: 'aaaaaaaaaaa1',
+      })
+      .returning();
+    const gift = await issue({ customerId: BUYER });
+    const old = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await db.insert(adminActions).values([
+      // Passer: sag, staff, i dag.
+      { staffId: STAFF, customerId: BUYER, action: 'thread_closed', targetType: 'support_thread', targetId: thread!.id },
+      // Forkert medarbejder.
+      { staffId: RECIPIENT, customerId: BUYER, action: 'thread_closed', targetType: 'support_thread', targetId: thread!.id },
+      // For gammel til 7 dage.
+      { staffId: STAFF, customerId: BUYER, action: 'thread_replied', targetType: 'support_thread', targetId: thread!.id, createdAt: old },
+      // Forkert kunde.
+      { staffId: STAFF, customerId: RECIPIENT, action: 'thread_reopened', targetType: 'support_thread', targetId: thread!.id },
+    ]);
+
+    const log = (filter: Partial<AdminActionFilter>) => customers.actions({ offset: 0, ...filter });
+    const actions = async (filter: Partial<AdminActionFilter>) =>
+      (await log(filter)).items.map((a) => `${a.action}:${a.staff}`);
+
+    const filtered = await log({ q: 'sofie', area: 'support_thread', staff: STAFF, period: 'week' });
+    expect(filtered.items.map((a) => a.action)).toEqual(['thread_closed']);
+    expect(filtered.total).toBe(1);
+    expect(filtered.staff.map((s) => s.name)).toEqual(['Mor', 'Tobias']);
+
+    // Samme tidspunkt, så rækkefølgen er ikke givet.
+    expect((await actions({ q: `#${thread!.number}`, action: 'thread_closed' })).sort()).toEqual([
+      'thread_closed:Mor',
+      'thread_closed:Tobias',
+    ]);
+    expect(await actions({ q: gift.code.toLowerCase(), area: 'gift_card' })).toEqual(['gift_issued:Tobias']);
+    expect(await actions({ q: 'to dage' })).toEqual(['gift_issued:Tobias']);
+    expect(await actions({ area: 'question' })).toEqual([]);
+  });
+});
+
 describe('kunder i admin', () => {
   it('en kunde findes på navn, mail, ordrenummer og gavekode', async () => {
     const [book] = await db
@@ -252,6 +297,20 @@ describe('kunder i admin', () => {
 
     const contacted = (await customers.list({ kind: 'contacted', offset: 0 })).items;
     expect(contacted.map((c) => c.id)).toEqual([BUYER]);
+  });
+
+  it('en bog på kundens side viser sit AI-forbrug', async () => {
+    const [book] = await db
+      .insert(books)
+      .values({ creatorId: BUYER, title: 'Mors bog', template: 'one-chapter', language: 'da' })
+      .returning();
+    await db.insert(aiUsage).values([
+      { bookId: book!.id, step: 'chapter', model: 'm', inputTokens: 1, outputTokens: 1, cost: '1.25' },
+      { bookId: book!.id, step: 'outline', model: 'm', inputTokens: 1, outputTokens: 1, cost: '0.5' },
+    ]);
+
+    const { books: bookRows } = await customers.detail(BUYER);
+    expect(bookRows.map((b) => b.aiCost)).toEqual([1.75]);
   });
 
   it('en bog på kundens side viser sit AI-forbrug', async () => {

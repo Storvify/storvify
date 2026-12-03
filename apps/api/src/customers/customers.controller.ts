@@ -104,6 +104,6 @@ export class CustomersController {
   actions(
     @Query(new ZodValidationPipe(AdminActionFilterSchema)) filter: AdminActionFilter,
   ): Promise<AdminActionList> {
-    return this.customers.actions(filter.offset);
+    return this.customers.actions(filter);
   }
 }

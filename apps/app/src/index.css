@@ -337,6 +337,12 @@ html {
   color: color-mix(in oklab, currentColor 92%, transparent);
 }
 
+/* Høj kontrast: base-300 er her en kraftig kantfarve, så tekst på den (fx
+   mærket Betalt) får fladens farve i stedet for tekstfarven (WCAG 1.4.3). */
+[data-theme^='storvify-contrast'] .bg-base-300 {
+  color: var(--color-base-100);
+}
+
 /* Storvify-brugere er ofte ældre: daisyUI's fieldset er 12px, vi løfter den */
 .fieldset {
   font-size: 1rem;
@@ -681,4 +687,10 @@ html {
     animation: none;
     transform: scaleY(0.6);
   }
+}
+
+/* <main> får kun fokus fra Spring til indhold, og skal ikke have en ring om
+   hele siden. */
+main:focus {
+  outline: none;
 }

@@ -132,6 +132,12 @@ html {
   text-transform: uppercase;
 }
 
+/* Koral som lille tekst på en lys flade. Ren koral giver kun 2,7:1 på creme;
+   blandet med bordeaux når den 5,1:1 (WCAG 1.4.3 kræver 4,5:1). */
+.sv-coral-text {
+  color: color-mix(in srgb, var(--color-secondary) 60%, var(--color-primary));
+}
+
 .sv-grad-text {
   background: linear-gradient(90deg, #ffd0cb 0%, #ff8a80 60%, #ff665e 100%);
   background-clip: text;
@@ -228,4 +234,10 @@ html:not([data-signed-in]) .sv-signed-in {
   .sv-menu-item {
     animation: none;
   }
+}
+
+/* <main> får kun fokus fra Spring til indhold, og skal ikke have en ring om
+   hele siden. */
+main:focus {
+  outline: none;
 }

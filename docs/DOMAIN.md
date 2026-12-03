@@ -191,9 +191,13 @@ Besluttet 14. nov. 2026. Bygget samme dag, undtagen det under "Åbent".
 
 - **Længden vælges ved købet** (besluttet og bygget i api'en 23. nov. 2026,
   afløser beslutningen 15. nov.). Smagsprøven anbefaler den længde,
-  materialet kan bære (`recommendedPages`, `BookSample.recommendedPages`): alt
-  fortalt i minutter delt med 4,5, rundet ned til et trin på 5 sider, mindst
-  bogtypens og højst 15 sider mere (`MAX_EXTRA_PAGES`). Brugeren kan vælge
+  materialet kan bære (`recommendedPages`, `BookSample.recommendedPages`): det
+  største sidetal i trin på 5 sider, hvor bogen er helt fuld (`bookFill`),
+  mindst bogtypens og højst 15 sider mere (`MAX_EXTRA_PAGES`). Hvert emne
+  tæller højst med sit mål ved det sidetal (`topicEnoughMinutes`), så flere
+  sider kræver mere om alle emner, og ekstra minutter om ét emne giver ikke
+  flere sider (besluttet 2. dec. 2026, #127). Fortæl frit er ét emne med alle
+  minderne, så dér er det stadig alt fortalt delt med 4,5. Brugeren kan vælge
   mellem bogtypens længde og den anbefalede i trin på 5 (`isPageChoice`), fx
   skrive den ned til det, gavekortet dækker. Prisen er grundprisen plus
   trinene over 10 sider (`pagesPrice`). Købet sender længden (`pages`); uden

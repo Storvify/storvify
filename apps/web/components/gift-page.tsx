@@ -274,7 +274,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
             </div>
             <div className="card flex-[1_1_340px] border border-base-300 bg-base-100">
               <div className="card-body gap-5 p-6 text-lg sm:p-8">
-                <span className="sv-eyebrow badge badge-soft badge-secondary">{t.gift.badge}</span>
+                <span className="sv-eyebrow badge badge-soft badge-secondary sv-coral-text">{t.gift.badge}</span>
                 <p className="flex flex-wrap items-baseline gap-2.5">
                   <span className="sv-muted text-xl">{t.gift.from}</span>
                   <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">
