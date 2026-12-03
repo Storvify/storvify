@@ -1,5 +1,7 @@
 import type { BookTemplate } from '../types';
 import { topicCatalog } from './topics';
+import { broadTopicCatalog } from './topics-broad';
+import { openTopicCatalog } from './topics-open';
 
 export const lifeStoryV1: BookTemplate = {
   id: 'life-story',
@@ -135,4 +137,25 @@ export const lifeStoryV2: BookTemplate = {
     min: 8,
     max: topicCatalog.length,
   },
+};
+
+// Version 3: emnerne er åbne. Hvert emne har ét åbent hovedspørgsmål og en
+// liste med idéer, og man fortæller frit, før AI'en spørger ind
+// (templates/topics-open.ts). Emnerne vælges som i version 2.
+export const lifeStoryV3: BookTemplate = {
+  ...lifeStoryV2,
+  version: 3,
+  chapters: openTopicCatalog,
+};
+
+// Version 4: emnerne er brede. Hvert emne har tre brede hovedspørgsmål med
+// hver tre idéer, så man ikke står over for hele emnet på første trin
+// (templates/topics-broad.ts). Emnerne vælges som i version 2. Bogen kan
+// skifte til de åbne emner fra version 3 og tilbage (`open`); skiftet gælder
+// emnerne uden svar (docs/STORY_FLOW.md, "To måder at fortælle på").
+export const lifeStoryV4: BookTemplate = {
+  ...lifeStoryV2,
+  version: 4,
+  chapters: broadTopicCatalog,
+  open: openTopicCatalog,
 };

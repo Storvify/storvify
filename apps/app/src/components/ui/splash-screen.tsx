@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+// Kun versionsnummeret hentes, så resten af package.json ikke ender i bundlen.
+import { version } from '../../../package.json';
 import { useI18n } from '../../i18n/i18n';
+import { LOGO_MONO, LOGO_MONO_DARK } from '../../lib/brand';
+import { PageLoader } from './loader';
 
 // Splash, mens appen venter på login og profil: en koral prik kører langs S'et
 // som en pennespids, og ved halen lægger den logoets to prikker af ("Pennen").
@@ -34,13 +38,23 @@ const eio = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3
 const eob = (x: number, s = 1.7) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
 
 // Delt mellem instanser, så et hurtigt skift eller en splash under
-// StartupSplash ikke genstarter animationen.
-let startedAt = 0;
+// StartupSplash ikke genstarter animationen. elapsed er animationens egen tid
+// i sekunder og går højst MAX_STEP frem pr. billede: har appen travlt et
+// øjeblik under opstarten, holder pennen en lille pause i stedet for at
+// springe frem.
+const MAX_STEP = 1 / 30;
+let elapsed = 0;
+let lastFrame = -1;
 let lastUnmount = -Infinity;
 let mounted = 0;
 
-export function SplashScreen() {
+/** onDrawn kaldes én gang, når pennen har tegnet hele logoet. */
+export function SplashScreen({ onDrawn }: { onDrawn?: () => void } = {}) {
   const { t } = useI18n();
+  const onDrawnRef = useRef(onDrawn);
+  useEffect(() => {
+    onDrawnRef.current = onDrawn;
+  }, [onDrawn]);
   const svgRef = useRef<SVGSVGElement>(null);
   const sRef = useRef<SVGPathElement>(null);
   const ballRef = useRef<SVGCircleElement>(null);
@@ -126,33 +140,54 @@ export function SplashScreen() {
       svg.style.opacity = String(fade);
     };
 
-    // Med "reducer bevægelse" vises det færdige logo uden animation.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      render(ANIM, 1);
-      return;
+    if (mounted === 0) {
+      lastFrame = -1;
+      if (performance.now() - lastUnmount > 200) elapsed = 0;
     }
-
-    const mountedAt = performance.now();
-    if (mounted === 0 && mountedAt - lastUnmount > 200) startedAt = mountedAt;
     mounted++;
     let raf = 0;
-    const frame = (ms: number) => {
-      const t = (((ms - startedAt) / 1000) * SPEED) % CYCLE;
-      render(Math.min(t, ANIM), 1 - seg(t, CYCLE - FADE, CYCLE));
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => {
+    let drawn = false;
+    const stop = () => {
       cancelAnimationFrame(raf);
       mounted--;
       lastUnmount = performance.now();
+      // Er der ikke kommet en ny splash efter 200 ms, er appen startet.
+      if (mounted === 0) {
+        setTimeout(() => {
+          if (mounted === 0) bootDone = true;
+        }, 200);
+      }
     };
+
+    // Med "reducer bevægelse" vises det færdige logo uden animation.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      render(ANIM, 1);
+      return stop;
+    }
+
+    const frame = (ms: number) => {
+      // Alle instanser får samme tidsstempel i samme billede, så tiden kun
+      // tælles én gang.
+      if (ms !== lastFrame) {
+        if (lastFrame >= 0) elapsed += Math.min((ms - lastFrame) / 1000, MAX_STEP);
+        lastFrame = ms;
+      }
+      const t = (elapsed * SPEED) % CYCLE;
+      render(Math.min(t, ANIM), 1 - seg(t, CYCLE - FADE, CYCLE));
+      if (!drawn && elapsed * SPEED >= ANIM) {
+        drawn = true;
+        onDrawnRef.current?.();
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return stop;
   }, []);
 
   const dot = { transformBox: 'fill-box', transformOrigin: 'center', opacity: 0 } as const;
 
   return (
-    <main role="status" aria-label={t('splash.loading')} className="grid min-h-dvh place-items-center bg-base-100">
+    <main role="status" aria-label={t('splash.loading')} className="relative grid min-h-dvh place-items-center bg-base-100">
       {/* viewBox er centreret om S'et (midte x = 50,75), ikke om hele logoet, så
           S'et står midt på skærmen, og de to prikker hænger ud til venstre. */}
       <svg ref={svgRef} viewBox="17 10.5 67.5 79.5" width={88} style={{ overflow: 'visible' }} aria-hidden="true">
@@ -179,15 +214,22 @@ export function SplashScreen() {
         <circle ref={trail1Ref} r={R} fill="url(#sv-splash-g)" style={{ opacity: 0 }} />
         <circle ref={ballRef} r={R} fill="url(#sv-splash-g)" style={{ opacity: 0 }} />
       </svg>
+      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1.5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <img src={LOGO_MONO} alt="Storvify" className="h-[18px] dark:hidden" />
+        <img src={LOGO_MONO_DARK} alt="Storvify" className="h-[18px] not-dark:hidden" />
+        <p className="sv-muted text-[13px] tracking-wide">Version {version}</p>
+      </div>
     </main>
   );
 }
 
 // Ligger over appen, til pennen har tegnet hele logoet, og toner så ud. Login
 // tjekkes ofte på under 0,1 sekund, så uden den kan man ikke nå at se
-// splashen. Den vises kun første gang appen åbnes i en fane, så den ikke
-// holder brugeren hen ved hver genindlæsning. Derefter vises splashen kun,
-// mens der faktisk loades. Med "reducer bevægelse" springes den over.
+// splashen. Den vises første gang appen åbnes i en fane og ved hver
+// genindlæsning, så animationen kører færdig i stedet for at blive afbrudt.
+// Kommer man tilbage til appen i samme fane på anden vis (fx fra betalingen),
+// vises splashen kun, mens der faktisk loades. Med "reducer bevægelse"
+// springes den over.
 const SEEN_KEY = 'sv-startup-splash';
 
 function seenThisTab() {
@@ -198,9 +240,26 @@ function seenThisTab() {
   }
 }
 
+function isReload() {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return nav?.type === 'reload';
+}
+
+// Appen starter, når den åbnes første gang i fanen eller genindlæses. Så længe
+// der indlæses i den opstart, vises S'et. Starten er ovre, når der ikke har
+// været en splash på skærmen i 200 ms (sat i SplashScreen); derefter viser
+// sider, der venter på data, den almindelige loader (LoadingScreen).
+let bootDone = seenThisTab() && !isReload();
+
+/** Til en side, der venter på data: S'et under opstarten, ellers den almindelige loader. */
+export function LoadingScreen() {
+  const [boot] = useState(() => !bootDone);
+  return boot ? <SplashScreen /> : <PageLoader />;
+}
+
 export function StartupSplash() {
-  const [phase, setPhase] = useState<'show' | 'fade' | 'gone'>(() =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches || seenThisTab() ? 'gone' : 'show',
+  const [phase, setPhase] = useState<'show' | 'drawn' | 'fade' | 'gone'>(() =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches || bootDone ? 'gone' : 'show',
   );
 
   useEffect(() => {
@@ -211,12 +270,11 @@ export function StartupSplash() {
     }
   }, []);
 
+  // Den toner først ud, når logoet er tegnet færdigt, også hvis animationen
+  // har holdt pause undervejs.
   useEffect(() => {
-    if (phase === 'gone') return;
-    const id = setTimeout(
-      () => setPhase(phase === 'show' ? 'fade' : 'gone'),
-      phase === 'show' ? (ANIM / SPEED + 0.1) * 1000 : 300,
-    );
+    if (phase !== 'drawn' && phase !== 'fade') return;
+    const id = setTimeout(() => setPhase(phase === 'drawn' ? 'fade' : 'gone'), phase === 'drawn' ? 100 : 300);
     return () => clearTimeout(id);
   }, [phase]);
 
@@ -226,7 +284,7 @@ export function StartupSplash() {
       aria-hidden="true"
       className={`fixed inset-0 z-[100] transition-opacity duration-300 ${phase === 'fade' ? 'pointer-events-none opacity-0' : ''}`}
     >
-      <SplashScreen />
+      <SplashScreen onDrawn={() => setPhase('drawn')} />
     </div>
   );
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "interview_messages" ADD COLUMN "unclear_at" timestamp with time zone;

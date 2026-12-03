@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ComponentType, type SVGProps } from '
 import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose } from '../components/ui/drag-to-close';
 import { Link, useLocation } from 'react-router';
+import { useMyCredit } from '@storvify/api-client';
 import { useI18n } from '../i18n/i18n';
+import { formatPrice } from '../lib/price';
 import { supabase } from '../lib/supabase';
 import { Avatar } from '../components/ui/avatar';
-import { ChevronRightIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserPlusIcon } from '../components/icons';
+import { ChevronRightIcon, GiftIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserPlusIcon } from '../components/icons';
 
 type MenuLink = {
   to: string;
@@ -24,8 +26,33 @@ const sections: { title: 'account.section' | 'account.familySection'; links: Men
   { title: 'account.familySection', links: [{ to: '/family', label: 'account.family', icon: UserPlusIcon }] },
 ];
 
+// Kreditten fra gavekort (docs/DOMAIN.md, "Kredit"), hentet hver gang menuen
+// åbner, så den passer efter et køb. Vises kun, når der er noget.
+function CreditRow({ userId, className }: { userId: string; className: string }) {
+  const { t, locale } = useI18n();
+  const credit = useMyCredit(userId).data?.filter((money) => money.amount > 0) ?? [];
+  if (credit.length === 0) return null;
+  return (
+    <div className={`flex items-center border-t border-base-300 font-medium ${className}`}>
+      <GiftIcon className="size-5" />
+      {t('account.credit')}
+      <span className="ml-auto font-bold tabular-nums">{credit.map((money) => formatPrice(money, locale)).join(' + ')}</span>
+    </div>
+  );
+}
+
 // Dropdown fra md og op, bottom sheet på mobil. Lukker ved klik udenfor, Escape og sideskift.
-export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; email: string | null; avatarUrl: string | null }) {
+export function ProfileMenu({
+  userId,
+  name,
+  email,
+  avatarUrl,
+}: {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  avatarUrl: string | null;
+}) {
   const { t } = useI18n();
   const { key } = useLocation();
   // Menuen hører til den navigation, den blev åbnet i. Ved enhver navigation
@@ -108,6 +135,7 @@ export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; e
                 {subline && <span className="sv-muted truncate text-sm">{subline}</span>}
               </div>
             </div>
+            <CreditRow userId={userId} className="min-h-14 gap-3.5 px-3.5" />
             {sections.map((section) => (
               <nav key={section.title} aria-label={t(section.title)} className="flex flex-col border-t border-base-300 py-2">
                 <span className="sv-eyebrow px-3.5 pb-1 pt-1.5 text-xs">{t(section.title)}</span>
@@ -157,6 +185,7 @@ export function ProfileMenu({ name, email, avatarUrl }: { name: string | null; e
                   {subline && <span className="sv-muted truncate text-15">{subline}</span>}
                 </div>
               </div>
+              <CreditRow userId={userId} className="min-h-14 gap-4 px-1" />
               {sections.map((section) => (
                 <nav key={section.title} aria-label={t(section.title)} className="flex flex-col border-t border-base-300 py-2">
                   <span className="sv-eyebrow px-1 pb-0.5 pt-1.5 text-xs">{t(section.title)}</span>

@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import { BadRequestException } from '@nestjs/common';
 import {
+  aiUsage,
   followUpReports,
   followUpThresholds,
   interviewMessages,
@@ -10,12 +11,12 @@ import {
   topicFollowUps,
   type Db,
 } from '@storvify/db';
-import { topicEnoughMinutes, WORDS_PER_MINUTE } from '@storvify/shared';
+import { InterviewAnswerSchema, topicEnoughMinutes, WORDS_PER_MINUTE } from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { AdminFollowUpsService } from './admin-follow-ups.service';
@@ -25,13 +26,18 @@ import { InterviewService } from './interview.service';
 // books.test.ts. Køen er en attrap: transskriberingen kører i workeren.
 
 vi.mock('varlock/env', () => ({
-  ENV: { SUPABASE_URL: 'http://localhost:54321', SUPABASE_SECRET_KEY: 'test' },
+  ENV: {
+    SUPABASE_URL: 'http://localhost:54321',
+    SUPABASE_SECRET_KEY: 'test',
+    ELEVENLABS_API_KEY: 'test',
+  },
 }));
 
 // Lyden lægges i Storage, før svaret gemmes. Her er Storage en attrap.
+const upload = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({}) }) },
+    storage: { from: () => ({ upload, remove: async () => ({}) }) },
   }),
 }));
 
@@ -126,6 +132,40 @@ it('svar gemmes og vises, selv om køen ikke svarer', async () => {
   ]);
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+// Diktering må kun give teksten tilbage: lyden gemmes ikke, og der bliver
+// ikke noget svar, før brugeren selv gemmer teksten.
+it('diktering giver teksten tilbage uden at gemme lyd eller svar', async () => {
+  const scribe = vi.fn(async () => Response.json({ text: ' Vi boede i Ribe. ' }));
+  vi.stubGlobal('fetch', scribe);
+  upload.mockClear();
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    {} as Queue,
+    {} as Queue,
+  );
+
+  const result = await service.dictate(
+    OWNER_ID,
+    bookId,
+    { durationMs: 5_000 },
+    'audio/webm',
+    Buffer.from('lyd'),
+  );
+
+  expect(result).toEqual({ text: 'Vi boede i Ribe.' });
+  expect(scribe).toHaveBeenCalledOnce();
+  expect(upload).not.toHaveBeenCalled();
+  expect(await db.select().from(interviewMessages)).toEqual([]);
+  expect((await db.select({ step: aiUsage.step }).from(aiUsage)).map((r) => r.step)).toEqual([
+    'dictation',
+  ]);
+});
+
 // Køen for nye spørgsmål er en attrap: workeren skriver dem.
 const followUpQueue = { add: async () => undefined } as unknown as Queue;
 
@@ -149,6 +189,30 @@ it('det samme svar sendt to gange giver kun ét svar', async () => {
 
   const topic = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!;
   expect(topic.answers.map((answer) => answer.kind)).toEqual(['text', 'voice']);
+});
+
+// Et lydsvars id regnes ud fra lyden. Appen og workeren tjekker det med
+// z.uuid(), så et id med forkert variantciffer gav "Dit svar blev ikke gemt",
+// selvom svaret var gemt, og svaret blev aldrig skrevet ned.
+it('et lydsvar får et id, appen og workeren godtager', async () => {
+  const service = new InterviewService(
+    db,
+    new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
+    { add: async () => undefined } as unknown as Queue,
+    followUpQueue,
+  );
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+
+  for (let i = 0; i < 10; i++) {
+    const saved = await service.saveAudio(
+      OWNER_ID,
+      bookId,
+      { topicKey, durationMs: 5_000 },
+      'audio/webm',
+      Buffer.from(`lyd ${i}`),
+    );
+    expect(InterviewAnswerSchema.safeParse(saved).success).toBe(true);
+  }
 });
 
 // Spørgsmålet er kontekst for svaret, så det skal følge svaret, og det skal
@@ -218,6 +282,8 @@ it('et svar på et reservespørgsmål tæller som svar på hovedspørgsmålet og
 // det sprog, interviewet vises på.
 it('et reservespørgsmål kommer med sine ledetråde på interviewets sprog', async () => {
   const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  // En bog med tre faste hovedspørgsmål pr. emne ("Ét kapitel af livet").
+  const bookId = (await books.create(OWNER_ID, { templateId: 'one-chapter', topics: { mode: 'custom', topics: ['childhood'] } })).id;
   const book = await books.getAsCreator(OWNER_ID, bookId);
   vi.spyOn(books, 'getAsCreator').mockResolvedValue({
     ...book,
@@ -259,6 +325,8 @@ it('et reservespørgsmål kommer med sine ledetråde på interviewets sprog', as
 // når emnets hovedspørgsmål er besvaret, så de aldrig står imellem dem.
 it('opfølgende spørgsmål vises først efter hovedspørgsmålene og kun, når emnet mangler indhold', async () => {
   const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  // En bog med tre faste hovedspørgsmål pr. emne ("Ét kapitel af livet").
+  const bookId = (await books.create(OWNER_ID, { templateId: 'one-chapter', topics: { mode: 'custom', topics: ['childhood'] } })).id;
   const book = await books.getAsCreator(OWNER_ID, bookId);
   vi.spyOn(books, 'getAsCreator').mockResolvedValue({
     ...book,
@@ -284,6 +352,32 @@ it('opfølgende spørgsmål vises først efter hovedspørgsmålene og kun, når 
   expect((await first()).followUps).toEqual([]);
 });
 
+// Et åbent emne ("Hele mit liv" version 3) har ét hovedspørgsmål, man
+// fortæller frit til. De opfølgende spørgsmål er emnets næste trin, så de
+// vises også, når der er fortalt nok under emnet; ellers ventede interviewet
+// på et spørgsmål, der aldrig kom.
+it('i et åbent emne kommer de opfølgende spørgsmål efter det åbne svar, uanset hvor meget der er fortalt', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  await db.update(schema.books).set({ templateVersion: 3 }).where(eq(schema.books.id, bookId));
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const first = async () => (await books.getStory(OWNER_ID, bookId)).topics[0]!;
+  const { key: topicKey, mainQuestions, followUpMinutes } = await first();
+  expect(mainQuestions).toHaveLength(1);
+  expect(followUpMinutes).toBe(5);
+  await db.insert(topicFollowUps).values({ bookId, topicKey, kind: 'deeper', text: 'Hvem var med?' });
+  expect((await first()).followUps).toEqual([]);
+
+  const goal = topicEnoughMinutes(book.templateId, (await books.getStory(OWNER_ID, bookId)).topics.length, book.extraPages);
+  const enough = Array.from({ length: Math.ceil(goal * WORDS_PER_MINUTE) }, () => 'ord').join(' ');
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: enough, questionIndex: 0 });
+  expect((await first()).followUps.map((question) => question.text)).toEqual(['Hvem var med?']);
+});
+
 // Dine svar viser "Opdateret" ved et afsnit, brugeren har rettet, så man kan
 // se, hvad der er ens egen rettelse.
 it('et rettet svar vises som opdateret, et urørt svar gør ikke', async () => {
@@ -307,6 +401,32 @@ it('et rettet svar vises som opdateret, et urørt svar gør ikke', async () => {
     ['Vi boede uden for Ribe.', true],
     ['Far var bager.', false],
   ]);
+});
+
+// Volapyk-tjekket markerer de svar, vi ikke kunne læse, da bogen skulle gøres
+// klar. Markeringen skal væk, så snart fortælleren har rettet svaret.
+it('et svar, vi ikke kunne læse, er markeret, til det er rettet', async () => {
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  const book = await books.getAsCreator(OWNER_ID, bookId);
+  vi.spyOn(books, 'getAsCreator').mockResolvedValue({
+    ...book,
+    progress: { ...book.progress, stage: 'interview' },
+  });
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
+  const filler = await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Lorem ipsum dolor.' });
+  await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Far var bager.' });
+  await db
+    .update(interviewMessages)
+    .set({ unclearAt: new Date() })
+    .where(eq(interviewMessages.id, filler.id));
+  const unclear = async () =>
+    (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.answers.map((a) => a.unclear);
+  expect(await unclear()).toEqual([true, false]);
+
+  await service.updateAnswer(OWNER_ID, bookId, filler.id, { text: 'Vi boede i Ribe.' });
+
+  expect(await unclear()).toEqual([false, false]);
 });
 
 // Opfølgende spørgsmål bygger på svarene. Rettes eller slettes et svar, skal

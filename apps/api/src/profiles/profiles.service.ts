@@ -13,6 +13,7 @@ import {
   AVATAR_BUCKET,
   AVATAR_MAX_BYTES,
   AVATAR_URL_SECONDS,
+  type MyCredit,
   type Profile,
   type UpdateAnalyticsConsent,
   type UpdateLocale,
@@ -22,6 +23,7 @@ import { createClient } from '@supabase/supabase-js';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { ENV } from 'varlock/env';
+import { creditBalances } from '../credits/credits';
 import { DB } from '../db/db.module';
 
 const columns = {
@@ -49,6 +51,12 @@ export class ProfilesService {
   private readonly avatars = this.supabase.storage.from(AVATAR_BUCKET);
 
   constructor(@Inject(DB) private readonly db: Db) {}
+
+  // Kreditten, som den står nu. Gaver, der mangler kredit, får den først ved
+  // smagsprøven og købet (docs/DOMAIN.md, "Kredit").
+  async credit(userId: string): Promise<MyCredit> {
+    return (await creditBalances(this.db, [userId])).get(userId) ?? [];
+  }
 
   // Profilen oprettes af triggeren on_auth_user_created. Mangler den, er
   // brugeren slettet.

@@ -57,6 +57,40 @@ export function pickSampleAnswers(
   return total >= minSeconds * 1000 ? picked : null;
 }
 
+/**
+ * Hvorfor en stemmeprøve blev afvist: quiet = stemmen er for svag, noisy = for
+ * meget støj i forhold til stemmen. En klon af sådan en prøve lyder dårligt.
+ */
+export const VoiceSampleIssueSchema = z.enum(['quiet', 'noisy']);
+export type VoiceSampleIssue = z.infer<typeof VoiceSampleIssueSchema>;
+
+/** Længden af et måleudsnit i sekunder, når lydniveauet måles. */
+export const VOICE_LEVEL_WINDOW_SECONDS = 0.05;
+
+// Grænserne er et første bud og skal justeres efter rigtige optagelser.
+// Stemmen: de højeste 10 % af udsnittene. Under -40 dBFS er stemmen for svag.
+const MIN_VOICE_DBFS = -40;
+// Støjen: de stilleste 15 % af udsnittene, pauserne mellem ordene. Er stemmen
+// under 15 dB over støjen, er rummet for larmende.
+const MIN_VOICE_OVER_NOISE_DB = 15;
+
+/**
+ * Tjekker stemmeprøvens lydniveau ud fra RMS-niveauet (dBFS) for hvert
+ * udsnit af VOICE_LEVEL_WINDOW_SECONDS. Null, når prøven er god nok. Samme
+ * regel i workeren (prøven fra interviewet) og i appen (den guidede optagelse).
+ */
+export function checkVoiceLevels(levels: number[]): VoiceSampleIssue | null {
+  const sorted = levels.filter((level) => !Number.isNaN(level)).map((level) => Math.max(level, -120));
+  if (sorted.length === 0) return 'quiet';
+  sorted.sort((a, b) => a - b);
+  const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))]!;
+  const voice = at(0.9);
+  const noise = at(0.15);
+  if (voice < MIN_VOICE_DBFS) return 'quiet';
+  if (voice - noise < MIN_VOICE_OVER_NOISE_DB) return 'noisy';
+  return null;
+}
+
 export const BookVoiceSchema = z.object({
   // Brugerens valg for bogen, eller null før der er valgt.
   readAloud: ReadAloudSchema.nullable(),
@@ -66,6 +100,9 @@ export const BookVoiceSchema = z.object({
   extracting: z.boolean(),
   // Brugerens gemte stemmeprøve, eller null. Stemmen hører til brugeren, ikke bogen.
   sample: z.object({ durationMs: z.number().int().min(0) }).nullable(),
+  // Prøven fra interviewet blev afvist i kvalitetstjekket, og der er ingen
+  // prøve; brugeren skal indtale. Mangler i svar fra en ældre api.
+  issue: VoiceSampleIssueSchema.nullable().optional(),
 });
 export type BookVoice = z.infer<typeof BookVoiceSchema>;
 

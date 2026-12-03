@@ -20,7 +20,7 @@ export function mainQuestions(topic: StoryTopic, t: T) {
   const list: StoryTopic['mainQuestions'] =
     topic.mainQuestions.length > 0
       ? topic.mainQuestions
-      : [{ text: topic.question, prompts: topic.prompts, options: [], reserves: [] }];
+      : [{ text: topic.question, subtopic: null, prompts: topic.prompts, options: [], reserves: [] }];
   return list.map((main) => ({ ...main, text: main.text ?? topicQuestion(topic, t) }));
 }
 

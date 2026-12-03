@@ -81,6 +81,10 @@ import {
   CheckoutSchema,
   HealthSchema,
   InterviewAnswerSchema,
+  DictationResultSchema,
+  type Dictation,
+  type DictationResult,
+  MyCreditSchema,
   ProfileSchema,
   QuestionBankSchema,
   QuestionSchema,
@@ -104,6 +108,7 @@ import {
   type BookTemplateId,
   type BookTopics,
   type UpdateTopics,
+  type SetTopicShape,
   type BookVoice,
   type StockVoice,
   type BookPrice,
@@ -137,6 +142,7 @@ import {
   type Health,
   type InterviewAnswer,
   type Locale,
+  type MyCredit,
   type Profile,
   type Question,
   type QuestionBank,
@@ -307,6 +313,7 @@ export function createApiClient(options: ApiClientOptions) {
     },
     me: {
       get: (): Promise<Profile> => request(ProfileSchema, '/me'),
+      credit: (): Promise<MyCredit> => request(MyCreditSchema, '/me/credit'),
       update: (input: UpdateProfile): Promise<Profile> =>
         request(ProfileSchema, '/me', { method: 'PATCH', body: JSON.stringify(input) }),
       updateName: (input: UpdateName): Promise<Profile> =>
@@ -352,6 +359,11 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`),
       updateTopics: (id: string, input: UpdateTopics, locale: Locale): Promise<BookTopics> =>
         request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`, {
+          method: 'PUT',
+          body: JSON.stringify(input),
+        }),
+      setTopicShape: (id: string, input: SetTopicShape, locale: Locale): Promise<BookStory> =>
+        request(BookStorySchema, `/books/${id}/topics/shape?locale=${locale}`, {
           method: 'PUT',
           body: JSON.stringify(input),
         }),
@@ -507,6 +519,17 @@ export function createApiClient(options: ApiClientOptions) {
           `/books/${id}/interview/answers/audio?${new URLSearchParams({
             ...(input.topicKey ? { topicKey: input.topicKey } : {}),
             ...(input.followUpId ? { followUpId: input.followUpId } : {}),
+            ...(input.questionIndex !== undefined ? { questionIndex: String(input.questionIndex) } : {}),
+            ...(input.reserveQuestionId ? { reserveQuestionId: input.reserveQuestionId } : {}),
+            durationMs: String(input.durationMs),
+          })}`,
+          { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
+        ),
+      // Diktering i skriv-svaret: teksten kommer tilbage, intet gemmes.
+      dictate: (id: string, input: Dictation, audio: Blob): Promise<DictationResult> =>
+        request(
+          DictationResultSchema,
+          `/books/${id}/interview/dictation?${new URLSearchParams({
             durationMs: String(input.durationMs),
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },

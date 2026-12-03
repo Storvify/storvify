@@ -64,10 +64,13 @@ lille skala, med samme modeller og prompts:
 4. **Kapitel 1** som fase 4 og 5.
 5. **Stemmeteaser:** når blokken har nok god lyd, og brugeren har givet
    samtykke til stemmekloning, klippes de bedste 1-2 minutter af lydsvarene ud
-   som stemmeprøve og gemmes hos os. Testsætningen og teaseren (kapitlets
-   første 500-1000 tegn) laves hver i et lydjob med en midlertidig klon (se
-   **Oplæsning**). Er lyden ikke god nok, siger brugeren nej, eller kan de ikke
-   lide klonen, bruges den korte guidede optagelse. Derefter slettes den rå lyd
+   som stemmeprøve og gemmes hos os. Teaseren (kapitlets første 500-1000
+   tegn) laves i et lydjob med en midlertidig klon (se **Oplæsning**) og er
+   samtidig testen af klonen: lyder den ikke som brugeren, indtaler de igen
+   ("Lyder det ikke som dig? Indtal igen"), og teaseren laves om med den nye
+   prøve. Er lyden ikke god nok (kvalitetstjekket under "Svarene"), siger
+   brugeren nej, eller kan de ikke lide klonen, bruges den korte guidede
+   optagelse. Derefter slettes den rå lyd
    (`docs/DOMAIN.md`, "Rå lyd").
 
 Efter betaling fortsætter interviewet med de resterende emner. Den fulde story
@@ -198,7 +201,18 @@ spørgsmål ("Hvad husker du bedst …", "Hvordan var det at …") fanger det, d
 næste spørger om, så emnet føles som det samme spørgsmål tre gange. Derfor
 spørger det første til noget bestemt (26. nov. 2026: barndom, skole, teenager
 og hjemmefra fik det åbne fjernet, og barndommens andet blev "pligter" i
-stedet for "en almindelig dag"). I
+stedet for "en almindelig dag"). "Livshistorie" fra version 3 har i stedet
+ét åbent hovedspørgsmål pr. emne og en idéliste, og AI'ens opfølgende
+spørgsmål fylder de to sidste trin (30. nov. 2026, `docs/STORY_FLOW.md`,
+"Åbne emner"); det åbne spørgsmål kan ikke fange de næste, når der ikke er
+flere faste. Fra version 4 har hvert emne tre brede hovedspørgsmål med hver
+tre idéer (`templates/topics-broad.ts`, `docs/STORY_FLOW.md`, "Brede
+emner"); de deler emnet op efter tid eller side, så det første ikke fanger
+de to næste. En bog fra version 4 kan skifte mellem de brede og de åbne
+emner, emne for emne (`docs/STORY_FLOW.md`, "To måder at fortælle på"):
+`bookTopics` giver hvert emne fra det katalog, emnet fortælles efter, så
+`loadBook` i workeren ser de spørgsmål og den minutgrænse, emnet faktisk
+har. I
 `book_prompt_choices` har det første hovedspørgsmål plads 0 og ledetrådene
 pladserne efter; det andet og tredje har -1 og -2 (`promptSlot` i
 `packages/shared/src/prompt-choice.ts`), så tabellens nøgle ikke skulle
@@ -263,6 +277,10 @@ I koden og databasen hedder de sekundære spørgsmål stadig reserver
   første). Koblingen sættes i admin i spørgsmålets panel ("Reserve til"), så
   de sekundære spørgsmål kan rettes, tilføjes og arkiveres uden et deploy.
   Api'en afviser et emne eller nummer, der ikke findes i kataloget.
+- Admin viser øverst på siden antallet af aktive sekundære spørgsmål pr.
+  hovedspørgsmål (koral under tre). Spørgsmål uden kobling er mærket "Ikke i
+  brug", og kortet over kategori og type er foldet sammen, fordi interviewet
+  ikke vælger derfra endnu.
 - Første version (migration `0058_reserve_questions_seed`, 25. nov. 2026)
   koblede de Notion-spørgsmål, der passede, og lagde nye ind med
   `source = 'reserve-v1'` og en engelsk tekst som maskinudkast. Hvert
@@ -284,7 +302,11 @@ I koden og databasen hedder de sekundære spørgsmål stadig reserver
   (`question_translations.prompts`; `source_prompts` er kildens ledetråde ved
   oversættelsen, så en rettelse gør oversættelsen forældet som en rettet
   tekst). Migration `0061_question_prompts_seed` (25. nov. 2026) gav alle 126
-  tre ledetråde på dansk og engelsk, skrevet til netop det spørgsmål.
+  tre ledetråde på dansk og engelsk, skrevet til netop det spørgsmål. Står et
+  sekundært spørgsmål uden ledetråde på et sprog, viser appen faste ledetråde
+  (`STUCK_PROMPTS` i `interview.tsx`), og spørgsmålsbanken i admin mærker det
+  "Mangler ledetråde" og tæller dem over listen, så nye huller bliver opdaget
+  (`missingPrompts` i `packages/shared/src/question.ts`).
 - De sekundære spørgsmål har ingen livsfaser, så de skal
   passe til alle aldre. Et spørgsmål med variabler eller uden tekst på bogens
   sprog vises ikke.
@@ -306,7 +328,11 @@ med `audio_path` og transskription. Interviewet streames over SSE.
 sender lyden som rå body til `POST /books/:id/interview/answers/audio`. Api'en
 lægger den i den private bucket `audio` som `{bogId}/{svarId}.{endelse}` og
 skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højst
-10 minutter og 25 MB pr. svar. Skrevne svar går til
+10 minutter og 25 MB pr. svar. Taler man længere, deler appen optagelsen hvert
+5. minut og gemmer hver del som et svar til samme spørgsmål, mens man taler
+videre (`apps/app/src/lib/answer-parts.ts`). En del ligger på enheden, til
+api'en har den. 5 minutter (ca. 5 MB) er valgt, fordi Cloudflare afbryder en
+upload efter ca. 100 sekunder (524), så en del også når frem på langsomt net. Skrevne svar går til
 `POST /books/:id/interview/answers`.
 
 Når lydsvaret er gemt, lægger api'en et job i køen `transcription` med svarets
@@ -319,16 +345,36 @@ bogens sprog som `language_code` og `no_verbatim`, der fjerner fyldord som
 "øh", gentagelser og falske starter) og gemmer teksten i `content`, kun hvis den
 stadig er tom. Prisen logges i `ai_usage` som trin `transcription`. Fejler
 kaldet, prøver BullMQ igen op til 5 gange. Nøglen `ELEVENLABS_API_KEY` ligger
-kun i workerens pick-liste. Har brugeren samtykke til stemmen, men ingen stemmeprøve, lægger
+i workerens og (til diktering) api'ens pick-liste. Har brugeren samtykke til stemmen, men ingen stemmeprøve, lægger
 transkriptionen et job i køen `voice-sample` (job-id `voice-sample-<userId>`).
 Workeren tager brugerens længste lydsvar først på tværs af bøgerne, højst 120
 sekunder, klipper dem sammen med ffmpeg til én mp3 i bucket'en
-`voice-samples` og sletter bagefter den transskriberede lyd. Under interviewet
+`voice-samples` og sletter bagefter den transskriberede lyd. Før prøven
+gemmes, måles lydniveauet i udsnit af 50 ms (ffmpeg `astats`, før lydstyrken
+normaliseres). `checkVoiceLevels` i `@storvify/shared` afviser prøven, hvis
+stemmen er for svag (de højeste 10 % under -40 dBFS, `quiet`), eller hvis
+stemmen ligger under 15 dB over pauserne (de stilleste 15 %, `noisy`).
+Grænserne er et første bud og justeres efter rigtige optagelser. En afvist
+prøve gemmes ikke; `voices.sample_issue` får grunden, prøven klippes ikke
+igen, og appen beder brugeren indtale guidet. Den rå lyd ligger så til
+7-dages-oprydningen. Den guidede optagelse tjekkes med samme regel i browseren,
+før den kan gemmes, og en ny prøve nulstiller `sample_issue`. Under interviewet
 venter jobbet, til der er 120 sekunders lyd, så prøven ikke låses fast på de
 første svar. I købsboksen på smagsprøven klippes det, der er tilbage, hvis det er mindst
 30 sekunder; ellers laves den guidede optagelse. Har brugeren
 allerede en prøve, sletter transskriptionen lyden lige efter. Ellers sletter
 7-dages-oprydningen den. Trin 2-5 herunder er ikke bygget endnu.
+
+**Diktering i skriv-svaret (bygget).** I skriv-boksen i interviewet står en
+mikrofon ved siden af "Gem". Brugeren taler, trykker stop, og appen sender
+lyden som rå body til `POST /books/:id/interview/dictation`. Api'en kalder
+Scribe direkte med samme indstillinger som lydsvarene (`transcribe` i
+`packages/shared/src/scribe.ts`) og svarer med teksten, som appen sætter ind
+ved markøren. Brugeren retter og gemmer selv svaret som et skrevet svar.
+Lyden gemmes hverken i Storage, i databasen eller som kladde på enheden; kun
+prisen logges i `ai_usage` som trin `dictation`. Api'en kalder Scribe selv i
+stedet for at gå gennem køen, fordi brugeren venter på svaret. Derfor står
+`ELEVENLABS_API_KEY` også i api'ens pick-liste.
 
 **Opfølgende spørgsmål (bygget, første del af #14).** Når et svar under et
 emne har fået tekst (efter transskriptionen, eller når et skrevet svar
@@ -337,7 +383,18 @@ rettes eller slettes i "Dine svar" eller i interviewets ark, så spørgsmålene
 ikke spørger til noget, der ikke står der mere. Dét job har et fast id pr.
 emne og 15 sekunders forsinkelse (`followUpEditJob`), så flere rettelser i
 træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
-(`replaced`), og interviewet viser emnets eget spørgsmål igen. Trinnet er `followUpQuestions` i
+(`replaced`), og interviewet viser emnets eget spørgsmål igen. Brugerens egen
+periode i "Ét kapitel af livet" (`own`, docs/STORY_FLOW.md, "Perioden") får
+først spørgsmål, når der er fortalt 5 minutter under den
+(`OWN_PERIOD_MINUTES`); før det gør jobbet intet,
+og næste svar lægger et nyt. Minimummet tælles med `minimumMinutes`: et
+lydsvar tæller med sin længde, men højst så meget, som ordene rækker til ved
+60 ord i minuttet (`MINIMUM_WORDS_PER_MINUTE`). Ringen om "Færdig" i
+optageren tæller sekunder, så med ord ved 130 i minuttet hoppede den tilbage,
+hver gang en del var transskriberet, når man talte langsomt. Nu går den kun
+tilbage, når der næsten ikke blev sagt noget, og stilhed når aldrig minimum.
+Dele, der er ved at blive sendt, tæller med i ringen. Bogens fremskridt
+tæller stadig ord ved 130 i minuttet. Besluttet 2. dec. 2026. Trinnet er `followUpQuestions` i
 `apps/worker/src/ai/steps.ts`:
 
 - Haiku (`follow-up-questions` v4, mellem indsats) får emnets svar for sig,
@@ -397,8 +454,13 @@ træk giver ét job. Er alle emnets svar slettet, lukkes de åbne spørgsmål
   mindre end `topicEnoughMinutes` (bogens minutter delt på emnerne, samme
   mål som ringen i "Dine svar"); er der nok, er der ingen opfølgende til
   emnet. Workeren laver dem stadig efter hvert svar; de åbne afløses bare af
-  nye. Et emne uden hovedspørgsmål viser dem altid, for dér er de emnets
-  næste trin.
+  nye. Et emne med færre hovedspørgsmål end trin (ingen i bogtyper uden
+  katalog, ét i et åbent emne og i brugerens egen periode) viser dem altid,
+  når hovedspørgsmålene har svar, for dér er de emnets næste trin. Før
+  30. nov. 2026 gjaldt målet også brugerens egen periode, så interviewet
+  ventede forgæves på et spørgsmål, når der var fortalt nok. I de emner
+  skriver workeren dem først, når der er fortalt `followUpMinutes` under
+  emnet.
 - Alle Haikus spørgsmål gemmes med Jevs tre tal (`told`, `assumes`, `hard`;
   M9, #102). Dem, Jev sorterer fra, får status `filtered` og vises aldrig,
   men admin kan se hvad og hvorfor, og de står blandt de stillede, så Haiku
@@ -537,6 +599,37 @@ bud.
   (`topicEnoughMinutes`): 15 pr. emne med 3 emner, 9 med 5, ca. 5½ med 8.
   Hvert emne tæller højst med sit mål. I Fortæl frit de samme 45 minutter. Alle lydsvar skal være transskriberet.
   Knappen "Gør klar til bogen" står i storyflowet og på minder-siden.
+- **Volapyk-tjek (30. nov. 2026):** før Opus læser, tjekker faktajobbet, at
+  der er noget at skrive ud fra. Uden det gik en bog med fyldtekst (lorem
+  ipsum) hele vejen til kapitel 1 og stemmeteaser.
+  - Jev får ét ja/nej pr. svar, ét kald pr. svar og otte ad gangen
+    (`checkReal` i `ai/jev.ts`, trin `answer_check`): er det rigtigt sprog,
+    hvor et menneske fortæller eller svarer på noget? Under 0,5
+    (`UNCLEAR_BELOW`) er svaret uklart.
+  - Fylder de uklare svar mere end 20 % af ordene (`UNCLEAR_SHARE`,
+    `unclearAnswers` i `packages/shared/src/facts.ts`), stopper jobbet før
+    Opus. Et enkelt uklart svar i en ellers god bog stopper ikke noget.
+  - Nettet under Jev, efter Opus: giver svarene færre end 2 fakta pr. 1.000
+    ord (`tooFewFacts`), er der heller ikke nok. Rigtige bøger har givet
+    5-15, fyldtekst 0-1,2. Så markeres de svar, der ikke gav et eneste
+    faktum.
+  - Stopper jobbet, slettes rækken i `story_bibles`, så bogen står i
+    interviewet (eller minderne) igen, og de berørte svar får
+    `interview_messages.unclear_at`. Overblikket viser "Se lige nogle af
+    dine svar igennem" med et link til "Dine svar", hvor svarene er
+    markeret (`docs/STORY_FLOW.md`). Markeringen forsvinder, når svaret
+    rettes, og alle markeringer afløses, næste gang bogen gøres klar. Der
+    sendes ingen mail, og jobbet fejler ikke.
+  - Målt med `pnpm -F @storvify/worker eval:unclear` på opdigtede svar
+    (`unclear-test-da.json` og det lange interview): 38 rigtige svar lå på
+    0,97-0,99, også korte svar, talesprog, dialekt og engelsk, og 11 stykker
+    fyldtekst (lorem ipsum, tastaturtryk, testtekst, tilfældige ord) på
+    0,02-0,24. Andelen på 20 % og de 2 fakta pr. 1.000 ord er første bud og
+    er ikke målt på rigtige interviews. Sammenhængende tekst, der ikke
+    handler om fortælleren, fanger Jev ikke; dér er nettet det eneste.
+  - I Fortæl frit kan et minde hverken rettes eller slettes endnu, så
+    fortælleren kan kun fortælle mere, og de markerede minder tæller stadig
+    med i minutterne.
 - **Udtræk:** jobbet `facts` i workeren (`apps/worker/src/facts`). Alle svar
   og minder får korte mærker ([S1], [S2] …), og Opus (`claude-opus-5-5`,
   effort `high`) returnerer fakta som personer, steder, tidspunkter,
@@ -590,7 +683,7 @@ bud.
   (`inDoubt`). Derefter er trinnet `outline`. Svarenes lyd afspilles ikke:
   den rå lyd er slettet, når den er transskriberet (`docs/RETENTION.md`).
 - **Pris:** logges i `ai_usage` som trin `story_bible` (Opus) og
-  `fact_check` og `fact_doubt` (Jev, ét pr. kald).
+  `answer_check`, `fact_check` og `fact_doubt` (Jev, ét pr. kald).
 
 Betalingsmuren står efter kapitel 1, ikke før story bible (`docs/DOMAIN.md`,
 "Smagsprøve og betaling"). Databehandleraftalen
@@ -860,7 +953,7 @@ samtykke 2 (`docs/DOMAIN.md`, "Samtykke").
 2. **Loft over hele køen** med BullMQ's `queue.setGlobalConcurrency(n)`, som
    gælder på tværs af worker-instanser. `n` er antal pladser minus 1-2 i
    buffer. Resten venter i køen.
-3. **Ét job pr. opgave:** testsætning, teaser, hele bogen (én klon for hele
+3. **Ét job pr. opgave:** teaser (som også er testen af klonen), hele bogen (én klon for hele
    bogen) og genindspilning af et kapitel.
 4. **Oprydning:** et job sletter jævnligt stemmer på kontoen, der ikke hører
    til et job i gang og er ældre end en time, så et nedbrud ikke lækker

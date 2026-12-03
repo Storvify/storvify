@@ -49,7 +49,7 @@ export const AdminTargetSchema = z.enum([
 ]);
 export type AdminTarget = z.infer<typeof AdminTargetSchema>;
 
-const MoneySchema = z.object({ amount: z.number().int(), currency: z.string() });
+export const MoneySchema = z.object({ amount: z.number().int(), currency: z.string() });
 
 /** En konto, som den står ved en gave eller i loggen. */
 export const AdminPersonSchema = z.object({
@@ -96,9 +96,8 @@ export const AdminCustomerSchema = z.object({
   purchases: z.number().int(),
   // Samlet beløb pr. valuta, i mindste enhed.
   spent: z.array(MoneySchema),
-  // Henvendelser (sager) fra brugeren, og hvor mange der står som Ny.
-  threads: z.number().int(),
-  newThreads: z.number().int(),
+  // Tilgængelig kredit pr. valuta, i mindste enhed (docs/DOMAIN.md, "Kredit").
+  credit: z.array(MoneySchema).default([]),
 });
 export type AdminCustomer = z.infer<typeof AdminCustomerSchema>;
 
@@ -276,6 +275,8 @@ export type AdminActionFilter = z.infer<typeof AdminActionFilterSchema>;
 
 export const AdminGiftCardDetailSchema = AdminGiftCardSchema.extend({
   actions: z.array(AdminActionEntrySchema),
+  // Kunden, et udstedt gavekort blev givet til fra kundens side, ellers null.
+  issuedTo: AdminPersonSchema.nullable().default(null),
 });
 export type AdminGiftCardDetail = z.infer<typeof AdminGiftCardDetailSchema>;
 

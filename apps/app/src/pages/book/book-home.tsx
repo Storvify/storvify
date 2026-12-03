@@ -1,9 +1,10 @@
 import { useBook, useBookAudio, useBookChapters } from '@storvify/api-client';
 import { pageCount } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { AudioLinesIcon, BookOpenIcon, ChevronRightIcon, PlayIcon } from '../../components/icons';
+import { AudioLinesIcon, BookOpenIcon, ChevronRightIcon, PlayIcon, UserPlusIcon } from '../../components/icons';
+import { ShareBookDialog } from '../../components/book/share-book-dialog';
 import { FitTitle } from '../../components/book/fit-title';
 import { SoundWave } from '../../components/player/active-player';
 import { usePlayer } from '../../components/player/player-context';
@@ -40,6 +41,7 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
   const first = [...playable.keys()].sort((a, b) => a - b)[0];
   const here = player.bookId === id;
   const { start } = player;
+  const [sharing, setSharing] = useState(false);
 
   // Lyt-knappen på bogkortet i biblioteket åbner afspilleren (?play=1).
   const autoplay = params.has('play') && first !== undefined;
@@ -114,33 +116,50 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
             )}
           </div>
 
-          {first !== undefined ? (
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={listen}
-                className="btn btn-primary h-auto min-h-[52px] flex-[2] text-17 font-bold md:min-h-14 md:flex-none md:px-7"
-              >
-                <PlayIcon className="size-5" />
-                {t('book.player')}
-              </button>
+          <div className="flex gap-3">
+            {first !== undefined ? (
+              <>
+                <button
+                  type="button"
+                  onClick={listen}
+                  className="btn btn-primary h-auto min-h-[52px] flex-[2] text-17 font-bold md:min-h-14 md:flex-none md:px-7"
+                >
+                  <PlayIcon className="size-5" />
+                  {t('book.player')}
+                </button>
+                <Link
+                  to={chapterPath(here ? player.chapterIndex : 0)}
+                  className="btn border-0 h-auto min-h-[52px] flex-1 bg-primary/10 text-17 font-medium text-primary md:min-h-14 md:flex-none md:px-6 hover:bg-primary/15"
+                >
+                  <BookOpenIcon className="size-5" />
+                  {t('book.readChapter')}
+                </Link>
+              </>
+            ) : (
               <Link
-                to={chapterPath(here ? player.chapterIndex : 0)}
-                className="btn border-0 h-auto min-h-[52px] flex-1 bg-primary/10 text-17 font-medium text-primary md:min-h-14 md:flex-none md:px-6 hover:bg-primary/15"
+                to={chapterPath(0)}
+                className="btn btn-primary h-auto min-h-[52px] flex-1 text-17 font-bold md:min-h-14 md:flex-none md:px-7"
               >
                 <BookOpenIcon className="size-5" />
-                {t('book.readChapter')}
+                {t('book.reader')}
               </Link>
-            </div>
-          ) : (
-            <Link
-              to={chapterPath(0)}
-              className="btn btn-primary h-auto min-h-[52px] w-full text-17 font-bold md:min-h-14 md:w-auto md:self-start md:px-7"
-            >
-              <BookOpenIcon className="size-5" />
-              {t('book.reader')}
-            </Link>
-          )}
+            )}
+            {/* Kun skaberen deler bogen (docs/DOMAIN.md, "Adgang til en bog"). Kun ikonet på smalle skærme. */}
+            {book.role === 'creator' && (
+              <button
+                type="button"
+                onClick={() => setSharing(true)}
+                aria-label={t('books.menu.share')}
+                className="btn border-0 h-auto min-h-[52px] min-w-[52px] shrink-0 bg-primary/10 px-4 text-17 font-medium text-primary md:min-h-14 md:px-6 hover:bg-primary/15"
+              >
+                <UserPlusIcon className="size-5" />
+                <span aria-hidden className="hidden sm:inline">
+                  {t('books.menu.share')}
+                </span>
+              </button>
+            )}
+          </div>
+          {sharing && <ShareBookDialog id={id} title={book.title} onClose={() => setSharing(false)} />}
 
           <nav aria-labelledby="kapitler" className="flex flex-col gap-1 md:border-t md:border-base-300 md:pt-6">
             <h2 id="kapitler" className="sv-eyebrow scroll-mt-24 px-1 pb-2 md:scroll-mt-28 md:px-3">

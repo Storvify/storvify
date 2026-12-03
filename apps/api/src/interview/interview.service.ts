@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  aiUsage,
   followUpReports,
   interviewMessages,
   interviewSessions,
@@ -24,10 +25,15 @@ import {
   FOLLOW_UP_JOB,
   followUpEditJob,
   QUEUES,
+  SCRIBE_MODEL,
+  scribeCost,
   storyMethod,
+  transcribe,
   type Answer,
   type AudioMimeType,
   type BookAnswers,
+  type Dictation,
+  type DictationResult,
   type FollowUpJob,
   type FollowUpKind,
   type InterviewAnswer,
@@ -90,9 +96,12 @@ function reserveOf(row: { reserveId: string | null; reserveText: string | null }
 // Et lydsvars id regnes ud fra bogen og selve lyden, så den samme optagelse
 // sendt to gange (fx igen efter at have forladt interviewet, mens den blev
 // gemt) rammer det samme id, og databasen gemmer den kun én gang (#110).
+// Id'et er en UUID version 8, så versions- og variantcifret skal sættes: appen
+// og workeren afviser ellers id'et (z.uuid() kræver variant 8, 9, a eller b).
 function audioAnswerId(bookId: string, audio: Buffer): string {
   const hex = createHash('sha256').update(bookId).update(audio).digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  const variant = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 // Svarets id som job-id, så samme svar aldrig transskriberes to gange.
@@ -257,6 +266,35 @@ export class InterviewService {
   }
 
   /**
+   * Diktering i skriv-svaret. Lyden går direkte til Scribe på bogens sprog og
+   * gemmes hverken i Storage eller i databasen; kun prisen logges.
+   */
+  async dictate(
+    userId: string,
+    bookId: string,
+    input: Dictation,
+    mimeType: AudioMimeType,
+    audio: Buffer,
+  ): Promise<DictationResult> {
+    const book = await this.books.getAsCreator(userId, bookId);
+    const text = await transcribe(
+      ENV.ELEVENLABS_API_KEY,
+      new Blob([audio], { type: mimeType }),
+      `dictation.${EXTENSIONS[mimeType]}`,
+      book.locale,
+    );
+    await this.db.insert(aiUsage).values({
+      bookId,
+      step: 'dictation',
+      model: SCRIBE_MODEL,
+      inputTokens: 0,
+      outputTokens: 0,
+      cost: scribeCost(input.durationMs),
+    });
+    return { text };
+  }
+
+  /**
    * Svarene pr. emne til gennemgangen (designet "Gennemgå dine svar"). Emnernes
    * titler er på appens sprog, når det sendes med, ellers på bogens. Svarene
    * kan rettes, mens bogen er i interviewet; derefter bygger fakta på dem.
@@ -282,6 +320,7 @@ export class InterviewService {
         durationMs: interviewMessages.audioDurationMs,
         createdAt: interviewMessages.createdAt,
         editedAt: interviewMessages.editedAt,
+        unclearAt: interviewMessages.unclearAt,
       })
       .from(interviewMessages)
       .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
@@ -318,6 +357,7 @@ export class InterviewService {
       durationMs: row.durationMs,
       createdAt: row.createdAt.toISOString(),
       editedAt: row.editedAt?.toISOString() ?? null,
+      unclear: row.unclearAt !== null,
     });
     return {
       editable: answersEditable(book),
@@ -366,7 +406,9 @@ export class InterviewService {
     if (row.content === null) throw new ConflictException('The answer is still being transcribed');
     const [updated] = await this.db
       .update(interviewMessages)
-      .set({ content: input.text, editedAt: new Date() })
+      // Et rettet svar er ikke længere markeret som uklart; det læses igen,
+      // næste gang bogen gøres klar.
+      .set({ content: input.text, editedAt: new Date(), unclearAt: null })
       .where(eq(interviewMessages.id, answerId))
       .returning({
         id: interviewMessages.id,
@@ -397,6 +439,7 @@ export class InterviewService {
       durationMs: updated!.durationMs,
       createdAt: updated!.createdAt.toISOString(),
       editedAt: updated!.editedAt?.toISOString() ?? null,
+      unclear: false,
     };
   }
 

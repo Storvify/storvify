@@ -8,7 +8,7 @@ import { ConflictException, GoneException, NotFoundException } from '@nestjs/com
 import { eq, isNotNull, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
-import { creditBalance, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
+import { creditBalance, creditBalances, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
 import { AnalyticsService } from '../analytics/analytics.service';
 import type { SampleService } from '../sample/sample.service';
 import { OrdersService } from '../orders/orders.service';
@@ -134,6 +134,15 @@ describe('kredit', () => {
     expect(await reserve(first.orderId, 30000)).toBe(30000);
     expect(await reserve(second.orderId, 30000)).toBe(19900);
     expect(await creditBalance(db, RECIPIENT, 'dkk')).toBe(0);
+  });
+
+  it('kreditten, admin og profilmenuen viser, er hver brugers egen minus det reserverede', async () => {
+    await gifts.redeem(RECIPIENT, await gift());
+    const { orderId } = await newOrder(RECIPIENT);
+    await reserve(orderId, 20000);
+    const balances = await creditBalances(db, [RECIPIENT, OTHER]);
+    expect(balances.get(RECIPIENT)).toEqual([{ amount: 29900, currency: 'dkk' }]);
+    expect(balances.get(OTHER)).toBeUndefined();
   });
 
   it('et køb, der ikke blev betalt, giver kreditten tilbage', async () => {

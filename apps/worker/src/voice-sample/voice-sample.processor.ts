@@ -7,8 +7,10 @@ import { Inject, Logger } from '@nestjs/common';
 import { books, interviewMessages, interviewSessions, voices, type Db } from '@storvify/db';
 import {
   AUDIO_BUCKET,
+  checkVoiceLevels,
   pickSampleAnswers,
   QUEUES,
+  VOICE_LEVEL_WINDOW_SECONDS,
   VOICE_SAMPLE_BUCKET,
   VOICE_SAMPLE_TARGET_SECONDS,
   VoiceSampleJobSchema,
@@ -18,13 +20,14 @@ import type { Job } from 'bullmq';
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
-import { buildSample } from './ffmpeg';
+import { buildSample, measureLevels } from './ffmpeg';
 
 /**
  * Klipper stemmeprøven ud af brugerens lydsvar (docs/DOMAIN.md, "Rå lyd"):
  * de længste svar fra alle brugerens bøger, højst 120 sekunder, til én mp3 i
  * voice-samples. Bagefter slettes den transskriberede rå lyd. Kun prøven går
- * senere til ElevenLabs, aldrig hele svar.
+ * senere til ElevenLabs, aldrig hele svar. Er stemmen for svag, eller er der
+ * for meget støj (checkVoiceLevels), gemmes ingen prøve, og brugeren indtaler.
  */
 @Processor(QUEUES.voiceSample)
 export class VoiceSampleProcessor extends WorkerHost {
@@ -40,11 +43,11 @@ export class VoiceSampleProcessor extends WorkerHost {
   async process(job: Job): Promise<void> {
     const { userId, full } = VoiceSampleJobSchema.parse(job.data);
     const [voice] = await this.db
-      .select({ samplePath: voices.samplePath })
+      .select({ samplePath: voices.samplePath, sampleIssue: voices.sampleIssue })
       .from(voices)
       .where(eq(voices.userId, userId));
-    // Intet samtykke, eller prøven findes allerede: intet at klippe.
-    if (!voice || voice.samplePath) return;
+    // Intet samtykke, prøven findes allerede, eller lyden er afvist: intet at klippe.
+    if (!voice || voice.samplePath || voice.sampleIssue) return;
 
     const answers = await this.liveAudio(userId);
     // Under interviewet ventes der på hele prøven; den rå lyd slettes bagefter.
@@ -66,6 +69,18 @@ export class VoiceSampleProcessor extends WorkerHost {
         const file = join(dir, `${answer.id}-${answer.audioPath.split('/').pop()}`);
         await writeFile(file, Buffer.from(await data.arrayBuffer()));
         inputs.push(file);
+      }
+      const issue = checkVoiceLevels(
+        await measureLevels(inputs, VOICE_SAMPLE_TARGET_SECONDS, VOICE_LEVEL_WINDOW_SECONDS),
+      );
+      if (issue) {
+        // Den rå lyd bliver liggende til 7-dages-oprydningen, som uden en prøve.
+        await this.db
+          .update(voices)
+          .set({ sampleIssue: issue })
+          .where(and(eq(voices.userId, userId), isNull(voices.samplePath)));
+        this.logger.log(`Rejected the voice sample for user ${userId}: ${issue}`);
+        return;
       }
       const output = join(dir, 'sample.mp3');
       await buildSample(inputs, output, VOICE_SAMPLE_TARGET_SECONDS);

@@ -15,7 +15,8 @@
       der tager over, så snart appen kører. viewBox er lidt større end
       komponentens, fordi et baggrundsbillede ikke kan tegne uden for den, og
       den er ligesom komponentens centreret om S'et (midte x = 50,75), ikke om
-      hele logoet.
+      hele logoet. I bunden står det ensfarvede logo og versionen som i
+      SplashScreen; versionen sættes ind fra package.json af vite.config.ts.
     -->
     <style>
       html {
@@ -37,6 +38,25 @@
           center / contain no-repeat;
         opacity: 0;
         animation: sv-splash 300ms ease-out 450ms forwards;
+      }
+      #root:empty::after {
+        content: 'Version %APP_VERSION%';
+        position: fixed;
+        inset: auto 0 0;
+        /* Logoet (18 px) står over teksten med 6 px luft, som i SplashScreen. */
+        padding: 24px 0 max(1.5rem, env(safe-area-inset-bottom));
+        background: url('/brand/logo/storvify-logo-bordeaux.svg') top center / auto 18px no-repeat;
+        text-align: center;
+        font: 13px / 1.5 'DM Sans', system-ui, sans-serif;
+        letter-spacing: 0.025em;
+        /* Tekstfarven (base-content) ved 72 %, som .sv-muted i index.css. */
+        color: rgb(69 6 42 / 0.72);
+        opacity: 0;
+        animation: sv-splash 300ms ease-out 450ms forwards;
+      }
+      html[data-theme='storvify-dark'] #root:empty::after {
+        background-image: url('/brand/logo/storvify-logo-cream.svg');
+        color: rgb(252 246 234 / 0.72);
       }
       @keyframes sv-splash {
         to {

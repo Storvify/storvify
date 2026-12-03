@@ -128,6 +128,45 @@ export async function checkDoubts(
   return result;
 }
 
+// Svarene er uafhængige af hinanden, så de tjekkes nogle ad gangen. Ellers
+// venter en Livshistorie med 100 svar et halvt minut længere på fakta.
+const REAL_AT_ONCE = 8;
+
+/**
+ * Sandsynligheden for, at hvert svar er en rigtig fortælling og ikke
+ * fyldtekst eller tilfældige ord (docs/BOOK_PIPELINE.md, "Volapyk-tjek"). Ét
+ * kald pr. svar, så et svar ikke farver et andet.
+ */
+export async function checkReal(hooks: AiHooks, input: { answers: string[] }): Promise<number[]> {
+  const result = new Array<number>(input.answers.length);
+  for (let start = 0; start < input.answers.length; start += REAL_AT_ONCE) {
+    await Promise.all(
+      input.answers.slice(start, start + REAL_AT_ONCE).map(async (answer, offset) => {
+        await hooks.before();
+        const response = await client.systemOne({
+          state: { answer },
+          questions: {
+            real: noul('Er `answer` rigtigt sprog, hvor et menneske fortæller eller svarer på noget?', {
+              true: 'Svaret er almindelige sætninger på et rigtigt sprog, hvor en person fortæller, husker eller svarer på noget. Det må gerne være kort, rodet, talesprog eller dialekt.',
+              false:
+                'Svaret er fyldtekst som lorem ipsum, tilfældige bogstaver eller ord, det samme ord igen og igen, testtekst, eller ord uden sammenhæng, som ikke fortæller noget.',
+            }),
+          },
+        });
+        const inputTokens = response.usage.input_tokens ?? 0;
+        await hooks.after('answer_check', {
+          model: response.model,
+          inputTokens,
+          outputTokens: response.usage.output_tokens ?? 0,
+          cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+        });
+        result[start + offset] = response.answers.real.noul;
+      }),
+    );
+  }
+  return result;
+}
+
 /**
  * Sandsynligheden for, at minderne fortæller mindst én konkret episode om
  * hvert punkt (docs/BOOK_PIPELINE.md, fase 1b). Ét kald pr. punkt med de

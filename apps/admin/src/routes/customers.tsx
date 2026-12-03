@@ -18,7 +18,7 @@ import {
   GiftTimeline,
   IssueGiftPanel,
 } from '../components/customer-parts';
-import { GiftIcon, LockIcon, SearchIcon } from '../components/icons';
+import { CheckIcon, CloseIcon, GiftIcon, LockIcon, SearchIcon } from '../components/icons';
 import {
   alertClass,
   badgeClass,
@@ -35,6 +35,11 @@ import { USD_TO_DKK } from '../lib/currency';
 
 function spentText(customer: AdminCustomer, locale: string): string {
   return customer.spent.map((s) => formatMoney(s.amount, s.currency, locale)).join(' + ') || '–';
+}
+
+// Tilgængelig kredit (docs/DOMAIN.md, "Kredit"), udregnet i api'en.
+function creditText(customer: AdminCustomer, locale: string): string {
+  return customer.credit.map((c) => formatMoney(c.amount, c.currency, locale)).join(' + ') || '–';
 }
 
 /** Søgefelt, der først søger, når man trykker Enter eller på knappen. */
@@ -79,34 +84,10 @@ export function SearchBox({
   );
 }
 
-// Antal henvendelser; dem, der står som Ny i Henvendelser, får et mærke.
-function ThreadCount({ customer }: { customer: AdminCustomer }) {
-  const { t } = useI18n();
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      {customer.threads}
-      {customer.newThreads > 0 && (
-        <span className={`${badgeClass} bg-secondary font-medium text-secondary-content`}>
-          {t('customers.newThreads', { count: customer.newThreads })}
-        </span>
-      )}
-    </span>
-  );
-}
-
-// Har fået et gavekort med grunden "Test" og tæller ikke på overblikket.
-function TesterBadge() {
-  const { t } = useI18n();
-  return (
-    <span className={`${badgeClass} shrink-0 bg-accent/25 font-medium`}>
-      {t('customers.tester')}
-    </span>
-  );
-}
-
 // Brugere (#86): alle med en profil, nyeste først. Søgning og filter står i
-// adressen, så de overlever genindlæsning og tilbage-knappen. En tabel fra md
-// og op, rækker på mobil.
+// adressen, så de overlever genindlæsning og tilbage-knappen. En tabel fra lg
+// og op, rækker herunder. Datoerne kommer først med, når der er plads, så
+// tabellen ikke skal rulles sidelæns ved siden af menuen.
 export function Customers() {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -158,17 +139,17 @@ export function Customers() {
           </Card>
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 md:block">
+            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 lg:block">
               <table className="table text-[15px] tabular-nums">
                 <thead>
                   <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
                     <th scope="col" className="pl-6 font-medium">
                       {t('customers.user')}
                     </th>
-                    <th scope="col" className="pl-8 font-medium">
+                    <th scope="col" className="hidden pl-8 font-medium xl:table-cell">
                       {t('customers.createdAt')}
                     </th>
-                    <th scope="col" className="pl-8 font-medium">
+                    <th scope="col" className="hidden pl-8 font-medium 2xl:table-cell">
                       {t('customers.lastSignInAt')}
                     </th>
                     <th scope="col" className="pl-8 font-medium">
@@ -177,8 +158,8 @@ export function Customers() {
                     <th scope="col" className="pl-8 font-medium">
                       {t('customers.purchasesTitle')}
                     </th>
-                    <th scope="col" className="pl-8 font-medium">
-                      {t('customers.threadsColumn')}
+                    <th scope="col" className="pl-8 font-medium text-right">
+                      {t('customers.creditColumn')}
                     </th>
                     <th scope="col" className="pr-6 font-medium text-right">
                       {t('customers.total')}
@@ -191,7 +172,8 @@ export function Customers() {
                       key={customer.id}
                       className="relative transition-colors hover:bg-base-300/50"
                     >
-                      <td className="max-w-80 pl-6">
+                      {/* Tager restpladsen og afkorter navn og mail i stedet for at skubbe tabellen bredere. */}
+                      <td className="w-full max-w-0 pl-6">
                         {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
                         <Link
                           to={`/users/${customer.id}`}
@@ -206,13 +188,12 @@ export function Customers() {
                               {t('customers.kind.anonymous')}
                             </span>
                           )}
-                          {customer.tester && <TesterBadge />}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap pl-8">
+                      <td className="hidden whitespace-nowrap pl-8 xl:table-cell">
                         {formatDate(customer.createdAt, locale)}
                       </td>
-                      <td className="whitespace-nowrap pl-8">
+                      <td className="hidden whitespace-nowrap pl-8 2xl:table-cell">
                         {customer.lastSignInAt ? (
                           formatDate(customer.lastSignInAt, locale)
                         ) : (
@@ -221,8 +202,10 @@ export function Customers() {
                       </td>
                       <td className="pl-8">{customer.books}</td>
                       <td className="pl-8">{customer.purchases}</td>
-                      <td className="pl-8">
-                        <ThreadCount customer={customer} />
+                      <td
+                        className={`whitespace-nowrap pl-8 text-right ${customer.credit.length ? 'font-bold' : 'sv-muted'}`}
+                      >
+                        {creditText(customer, locale)}
                       </td>
                       <td
                         className={`whitespace-nowrap pr-6 text-right ${customer.spent.length ? 'font-bold' : 'sv-muted'}`}
@@ -234,7 +217,7 @@ export function Customers() {
                 </tbody>
               </table>
             </div>
-            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 md:hidden">
+            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 lg:hidden">
               {list.data.items.map((customer) => (
                 <li key={customer.id}>
                   <Link
@@ -242,11 +225,8 @@ export function Customers() {
                     className="block space-y-1 px-4 py-4 hover:bg-base-300/50"
                   >
                     <span className="flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-[15px] font-bold">
-                          {customer.name ?? t('customers.noName')}
-                        </span>
-                        {customer.tester && <TesterBadge />}
+                      <span className="truncate text-[15px] font-bold">
+                        {customer.name ?? t('customers.noName')}
                       </span>
                       <span className="shrink-0 text-[15px] font-medium tabular-nums">
                         {spentText(customer, locale)}
@@ -261,10 +241,8 @@ export function Customers() {
                       </span>
                       <span>{t('customers.books', { count: customer.books })}</span>
                       <span>{t('customers.purchases', { count: customer.purchases })}</span>
-                      {customer.threads > 0 && (
-                        <span className="flex items-center gap-1.5">
-                          {t('customers.threadsColumn')}: <ThreadCount customer={customer} />
-                        </span>
+                      {customer.credit.length > 0 && (
+                        <span>{t('customers.creditChip', { amount: creditText(customer, locale) })}</span>
                       )}
                     </span>
                   </Link>
@@ -347,7 +325,6 @@ export function CustomerDetail() {
     );
   }
   const { customer } = data;
-  const chip = `${badgeClass} h-8 bg-base-300 px-3`;
   const providers = customer.providers
     .map((provider) =>
       provider === 'email' ? t('customers.email') : provider[0]!.toUpperCase() + provider.slice(1),
@@ -358,51 +335,55 @@ export function CustomerDetail() {
     <div className="space-y-6">
       {crumbs}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-3">
-          <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="sv-display text-3xl sm:text-[34px]">
               {customer.name ?? t('customers.noName')}
             </h1>
-            <p className="sv-muted break-words">{customer.email ?? t('customers.noEmail')}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <span className={chip}>
-              {customer.anonymous
-                ? t('customers.kind.anonymous')
-                : t('customers.loginWith', { providers: providers || '–' })}
-            </span>
             {customer.tester && (
-              <span className={`${badgeClass} h-8 bg-accent/25 px-3 font-medium`}>
+              <span className={`${badgeClass} bg-accent/25 font-medium`}>
                 {t('customers.tester')}
               </span>
             )}
-            <span className={chip}>{t(`support.locale.${customer.locale}`)}</span>
-            <span className={chip}>
-              {t('customers.created', { date: formatDate(customer.createdAt, locale) })}
-            </span>
-            <span className={chip}>
-              {t('customers.lastSignIn', {
+          </div>
+          <p className="break-words text-[17px]">{customer.email ?? t('customers.noEmail')}</p>
+          {/* Det praktiske står samlet og dæmpet, så beløbene herunder springer i øjnene. */}
+          <p className="sv-muted text-[15px]">
+            {[
+              customer.anonymous
+                ? t('customers.kind.anonymous')
+                : t('customers.loginWith', { providers: providers || '–' }),
+              t(`support.locale.${customer.locale}`),
+              t('customers.created', { date: formatDate(customer.createdAt, locale) }),
+              t('customers.lastSignIn', {
                 date: customer.lastSignInAt
                   ? formatDateTime(customer.lastSignInAt, locale)
                   : t('customers.never').toLowerCase(),
-              })}
-            </span>
-            {customer.spent.length > 0 && (
-              <span className={chip}>
-                {t('customers.spentChip', { amount: spentText(customer, locale) })}
-              </span>
-            )}
-          </div>
+              }),
+            ].join(' · ')}
+          </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
           <GiftIcon className="size-[18px]" />
           {t('issue.title')}
         </button>
       </div>
-      <p className="flex items-start gap-2.5 rounded-xl bg-base-300 px-4 py-3 text-[15px]">
-        <LockIcon className="mt-0.5 size-[18px] shrink-0" />
-        {t('customers.privacy')}
-      </p>
+      <div className="space-y-3">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <KeyFigure label={t('customers.booksTitle')}>{customer.books}</KeyFigure>
+          <KeyFigure label={t('customers.purchasesTitle')}>{customer.purchases}</KeyFigure>
+          <KeyFigure label={t('customers.total')} empty={customer.spent.length === 0}>
+            {spentText(customer, locale)}
+          </KeyFigure>
+          <KeyFigure label={t('customers.creditColumn')} empty={customer.credit.length === 0}>
+            {creditText(customer, locale)}
+          </KeyFigure>
+        </dl>
+        <p className="sv-muted flex items-start gap-2 text-[13px]">
+          <LockIcon className="mt-px size-4 shrink-0" />
+          {t('customers.privacy')}
+        </p>
+      </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
         <div className="min-w-0 space-y-6">
           <Books data={data} />
@@ -432,20 +413,68 @@ export function CustomerDetail() {
   );
 }
 
+/** Et nøgletal øverst på brugerens og gavekortets side. Et tomt tal står dæmpet. */
+export function KeyFigure({
+  label,
+  empty = false,
+  children,
+}: {
+  label: string;
+  empty?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 rounded-box border border-base-300 bg-base-200 px-5 py-4">
+      <dt className="sv-muted text-[13px] uppercase tracking-[0.08em]">{label}</dt>
+      <dd
+        className={`mt-1 break-words text-2xl font-bold tabular-nums ${empty ? 'sv-muted' : ''}`}
+      >
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+/** Et samtykke med flueben eller kryds foran, så status ses med det samme. */
+function Consent({
+  label,
+  given,
+  children,
+}: {
+  label: string;
+  given: boolean;
+  children: ReactNode;
+}) {
+  const Icon = given ? CheckIcon : CloseIcon;
+  return (
+    <div className="flex gap-3">
+      <span
+        className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${given ? 'bg-accent/25' : 'sv-muted bg-base-300'}`}
+      >
+        <Icon className="size-3.5" />
+      </span>
+      <div className="min-w-0">
+        <dt className="font-medium">{label}</dt>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Consents({ data }: { data: AdminCustomerDetail }) {
   const { t, locale } = useI18n();
   const { story, voice, analytics } = data.consents;
   const no = t('customers.consent.no');
   return (
     <Section title={t('customers.consents')}>
-      <dl className="space-y-3 text-[15px]">
-        <div>
-          <dt className="sv-muted">{t('customers.consent.story')}</dt>
-          <dd>{story ? formatDateTime(story, locale) : no}</dd>
-        </div>
-        <div>
-          <dt className="sv-muted">{t('customers.consent.voice')}</dt>
-          <dd>{voice ? `${formatDateTime(voice.at, locale)} · ${voice.version}` : no}</dd>
+      <dl className="space-y-4 text-[15px]">
+        <Consent label={t('customers.consent.story')} given={story !== null}>
+          <dd className="sv-muted text-[13px]">{story ? formatDateTime(story, locale) : no}</dd>
+        </Consent>
+        <Consent label={t('customers.consent.voice')} given={voice !== null}>
+          <dd className="sv-muted text-[13px]">
+            {voice ? `${formatDateTime(voice.at, locale)} · ${voice.version}` : no}
+          </dd>
           {voice && (
             <dd className="mt-1.5">
               <span
@@ -455,15 +484,14 @@ function Consents({ data }: { data: AdminCustomerDetail }) {
               </span>
             </dd>
           )}
-        </div>
-        <div>
-          <dt className="sv-muted">{t('customers.consent.analytics')}</dt>
-          <dd>
+        </Consent>
+        <Consent label={t('customers.consent.analytics')} given={analytics !== null}>
+          <dd className="sv-muted text-[13px]">
             {analytics
               ? `${formatDateTime(analytics.at, locale)}${analytics.version ? ` · ${analytics.version}` : ''}`
               : no}
           </dd>
-        </div>
+        </Consent>
       </dl>
     </Section>
   );

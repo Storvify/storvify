@@ -28,7 +28,9 @@ import {
   LockIcon,
   PencilIcon,
 } from '../../components/icons';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { approvedChapters } from '../../lib/approved-chapters';
 import { bookPath } from '../../lib/stages';
 import { wordDiff } from '../../lib/word-diff';
 
@@ -70,7 +72,7 @@ export function Review() {
   // sig selv, hvis den ikke er set på denne enhed.
   const [guide, setGuide] = useState<boolean | null>(null);
 
-  if (isPending || chapters.isPending) return null;
+  if (isPending || chapters.isPending) return <LoadingScreen />;
   if (error || chapters.error) return <Navigate to="/" replace />;
   // Før bogen er færdigskrevet, er der intet at læse: bogens indgang viser rejsen.
   if (chapters.data.status !== 'written') return <Navigate to={`/books/${id}`} replace />;
@@ -107,9 +109,15 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
   const { t } = useI18n();
   const navigate = useNavigate();
   const approve = useApproveChapters(id);
-  const [read] = useState(() => new Set(readChapters(id)));
   const { chapters, locked } = text;
-  const readCount = chapters.filter((chapter) => read.has(chapter.index)).length;
+  const [read] = useState(() =>
+    approvedChapters(
+      chapters.map((chapter) => chapter.index),
+      locked,
+      readChapters(id),
+    ),
+  );
+  const readCount = read.size;
   const pages = chapters.reduce((sum, chapter) => sum + pageCount(chapter.wordCount), 0);
   const readLabel = t('review.readCount', { read: readCount, total: chapters.length });
   // Et ønske, der er i gang eller venter på Behold/Fortryd, skal afgøres før låsen.
@@ -214,8 +222,12 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
         >
           <button
             type="button"
+            // Overblikket erstatter kapitellisten, så tilbage ikke fører til
+            // en liste, der er godkendt (#112).
             onClick={() =>
-              approve.mutate(undefined, { onSuccess: () => navigate(bookPath(book)) })
+              approve.mutate(undefined, {
+                onSuccess: () => navigate(bookPath(book), { replace: true }),
+              })
             }
             disabled={approve.isPending || openRequest || !allRead}
             className={FLOW_BUTTON}
@@ -369,7 +381,7 @@ export function ReviewChapter() {
     window.scrollTo(0, 0);
   }, [id, chapter]);
 
-  if (isPending || chapters.isPending) return null;
+  if (isPending || chapters.isPending) return <LoadingScreen />;
   if (error || chapters.error) return <Navigate to="/" replace />;
   if (!chapter) return <Navigate to={`/books/${id}/review`} replace />;
   const total = chapters.data.chapters.length;

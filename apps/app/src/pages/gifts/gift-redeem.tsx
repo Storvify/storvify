@@ -6,7 +6,7 @@ import { ENV } from 'varlock/env';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
-import { SplashScreen } from '../../components/ui/splash-screen';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
 import { getPendingGift, setPendingGift } from '../../lib/pending-gift';
@@ -33,7 +33,7 @@ export function GiftRedeem() {
   const parsed = GiftCodeSchema.safeParse(useParams().code);
 
   if (!parsed.success) return <Notice title={t('giftRedeem.invalid')} signedIn={!!session} />;
-  if (session === undefined) return <SplashScreen />;
+  if (session === undefined) return <LoadingScreen />;
   if (!session) return <SignedOut code={parsed.data} />;
   return <SignedIn code={parsed.data} email={session.user.email} />;
 }
@@ -230,7 +230,7 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
 
   if (preview.isPending) return <Page signedIn>{null}</Page>;
   if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn />;
-  if (autoRedeem && !redeem.isError) return <SplashScreen />;
+  if (autoRedeem && !redeem.isError) return <LoadingScreen />;
   const gift = preview.data;
   const expiredLead = t('giftRedeem.expiredLead', { date: formatDay(gift.expiresOn, locale) });
   if (gift.redeemed === 'byOther') return <Notice title={t('giftRedeem.taken')} signedIn />;

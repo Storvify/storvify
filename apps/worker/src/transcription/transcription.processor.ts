@@ -15,6 +15,9 @@ import {
   TranscribeAnswerJobSchema,
   VOICE_SAMPLE_JOB,
   voiceSampleJobId,
+  SCRIBE_MODEL,
+  scribeCost,
+  transcribe,
   type FollowUpJob,
   type VoiceSampleJob,
 } from '@storvify/shared';
@@ -24,7 +27,6 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BookEventsPublisher } from '../book-events/book-events.publisher';
 import { DB } from '../db/db.module';
-import { SCRIBE_MODEL, scribeCost, transcribe } from './scribe';
 
 /**
  * Transskriberer ét lydsvar med ElevenLabs Scribe og gemmer teksten uændret i
@@ -77,7 +79,12 @@ export class TranscriptionProcessor extends WorkerHost {
     const { data: audio, error } = await this.audio.download(message.audioPath);
     if (error) throw error;
 
-    const text = await transcribe(audio, message.audioPath.split('/').pop()!, message.language);
+    const text = await transcribe(
+      ENV.ELEVENLABS_API_KEY,
+      audio,
+      message.audioPath.split('/').pop()!,
+      message.language,
+    );
 
     // Kun hvis content stadig er tom, så et job der kører to gange ikke
     // overskriver noget.

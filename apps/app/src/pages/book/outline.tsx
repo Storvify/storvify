@@ -9,6 +9,7 @@ import { useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
 import { FLOW_BUTTON, FlowFooter, FlowPage } from '../../components/book/flow';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 
 // Disposition (docs/BOOK_PIPELINE.md, fase 3): Opus lægger kapitlerne i den
@@ -21,7 +22,7 @@ export function Outline() {
   const { data: book, isPending, error } = useBook(id);
   const outline = useBookOutline(id);
 
-  if (isPending || outline.isPending) return null;
+  if (isPending || outline.isPending) return <LoadingScreen />;
   if (error || outline.error) return <Navigate to="/" replace />;
   const { status } = outline.data;
   if (status === null || status === 'chosen' || status === 'drafting') {

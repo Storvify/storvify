@@ -1,5 +1,6 @@
 import { useBook } from '@storvify/api-client';
 import { Link, Navigate, useParams } from 'react-router';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { currentStagePath } from '../../lib/stages';
 
@@ -11,7 +12,7 @@ export function BookEntry() {
   const { t } = useI18n();
   const { data: book, isPending, error } = useBook(id);
 
-  if (isPending) return null;
+  if (isPending) return <LoadingScreen />;
   if (error) return <Navigate to="/" replace />;
   const path = currentStagePath(book);
   if (path) return <Navigate to={path} replace />;

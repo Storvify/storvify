@@ -21,6 +21,9 @@ export interface PromptOption {
   key: string;
   stages?: LifeStage[];
   text: Record<Locale, string>;
+  // Kun i den hjælpende måde (topics-broad.ts): trinnets korte navn
+  // ("Dine allerførste år"), der står over spørgsmålet.
+  subtopic?: Record<Locale, string>;
   // Kun på hovedspørgsmålet: ledetrådene til netop denne formulering. De
   // erstatter emnets `prompts`, så hjælpen passer til det, der bliver spurgt om.
   prompts?: Record<Locale, string>[];
@@ -39,7 +42,9 @@ export type TemplatePrompt = Record<Locale, string> | PromptOption[];
  * interviewet "Fortæl om <titel>" (version 1). `prompts` er 2-3 ledetråde, der
  * hjælper, hvis man går i stå. Har formuleringen af et hovedspørgsmål sine egne
  * ledetråde, bruges de i stedet. `stages` er de livsfaser, emnet passer til;
- * udeladt: alle.
+ * udeladt: alle. `followUpMinutes` er de minutter, der skal være fortalt under
+ * emnet, før der kommer opfølgende spørgsmål: man fortæller frit først
+ * (brugerens egen periode og de åbne emner). Udeladt: ingen grænse.
  */
 export interface TemplateTopic {
   key: string;
@@ -47,6 +52,11 @@ export interface TemplateTopic {
   questions?: TemplatePrompt[];
   prompts: TemplatePrompt[];
   stages?: LifeStage[];
+  followUpMinutes?: number;
+  // Hovedspørgsmålenes ledetråde er korte: stikord i de åbne emner og korte
+  // hjælpespørgsmål i de brede. Appen viser dem som mærkater under "Til
+  // inspiration" i stedet for listen "Hvis du går i stå".
+  ideas?: boolean;
   // Kun i emnekataloget: den del af livet, appen viser emnet under.
   group?: TopicGroup;
 }
@@ -62,12 +72,35 @@ export interface TopicChoice {
   max: number;
 }
 
+/**
+ * Bogen handler om én periode af livet. `periods` er de perioder, man kan
+ * vælge imellem, og `own` er emnet for en periode, brugeren selv finder på og
+ * giver et navn (OWN_PERIOD). Efter perioden kommer de faste kapitler
+ * (`fixed`), som handler om den. Alle nøgler står i skabelonens `chapters`.
+ * `titles` giver de faste kapitler en titel, der passer til den valgte periode
+ * (fx "Hverdagen som barn"), pr. periode og kapitel. En periode eller et
+ * kapitel uden titel her, og brugerens egen periode, beholder kapitlets egen.
+ */
+export interface PeriodChoice {
+  periods: string[];
+  own: string;
+  fixed: string[];
+  titles?: Record<string, Record<string, Record<Locale, string>>>;
+}
+
 export interface BookTemplate {
   id: BookTemplateId;
   version: number;
   name: Record<Locale, string>;
   // Med `choice` er `chapters` kataloget, bogens emner vælges fra, og bogen
-  // har sine egne emner (bookTopics). Uden er de bogens faste emner.
+  // har sine egne emner (bookTopics). Med `period` vælges én periode, og
+  // bogens emner er den og de faste kapitler. Uden begge er `chapters`
+  // bogens faste emner.
   chapters: TemplateTopic[];
+  // De samme emner med ét åbent spørgsmål hver, når bogen kan skifte mellem
+  // de to måder at fortælle på (TopicShape i @storvify/shared). `chapters`
+  // er da de brede. Samme nøgler i begge.
+  open?: TemplateTopic[];
   choice?: TopicChoice;
+  period?: PeriodChoice;
 }

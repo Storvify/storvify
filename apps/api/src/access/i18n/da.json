@@ -1,6 +1,7 @@
 {
   "invite.subject": "{from} har delt sin bog med dig",
   "invite.subjectNoName": "Du er inviteret til at læse en bog på Storvify",
-  "invite.text": "Hej\n\n{fromLine} har delt bogen \"{title}\" med dig på Storvify. Du kan læse den og lytte til den her:\n{url}\n\nDu skal logge ind eller oprette en gratis konto for at åbne bogen.\n\nVenlig hilsen\nStorvify",
+  "invite.textNew": "Hej\n\n{fromLine} har delt bogen \"{title}\" med dig på Storvify, så du kan læse den og lytte til den.\n\nOpret en gratis konto for at åbne bogen. Det tager et øjeblik og koster ingenting:\n{url}\n\nNår du har oprettet dig, ligger bogen i dit bibliotek.\n\nVenlig hilsen\nStorvify",
+  "invite.textMember": "Hej\n\n{fromLine} har delt bogen \"{title}\" med dig på Storvify, så du kan læse den og lytte til den.\n\nLog ind og se bogen her:\n{url}\n\nNår du har sagt ja, ligger bogen i dit bibliotek.\n\nVenlig hilsen\nStorvify",
   "invite.someone": "En fra din familie"
 }

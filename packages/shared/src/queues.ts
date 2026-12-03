@@ -25,6 +25,8 @@ export const QUEUES = {
   followUps: 'follow-ups',
   // Ordrebekræftelsen, når en bog er betalt (docs/DOMAIN.md, "Smagsprøve og betaling").
   orders: 'orders',
+  // Faste rapporter til os, fx antal nye brugere hver morgen.
+  reports: 'reports',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

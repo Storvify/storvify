@@ -5,6 +5,7 @@ import { varlockVitePlugin } from '@varlock/vite-integration';
 import { DEV_HTTPS_PORT } from '@storvify/shared';
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import { version } from './package.json';
 
 // pnpm dev starter appen to gange: på http på 5173 til desktop (localhost tæller
 // som sikker, så mikrofonen virker der) og med DEV_HTTPS=1 på https med et
@@ -19,7 +20,14 @@ const trusted =
     : undefined;
 
 export default defineConfig({
-  plugins: [varlockVitePlugin(), react(), tailwindcss(), ...(https && !trusted ? [basicSsl()] : [])],
+  plugins: [
+    varlockVitePlugin(),
+    react(),
+    tailwindcss(),
+    ...(https && !trusted ? [basicSsl()] : []),
+    // Splashen i index.html viser versionen fra package.json, ligesom SplashScreen.
+    { name: 'app-version', transformIndexHtml: (html) => html.replace('%APP_VERSION%', version) },
+  ],
   server: {
     port: https ? DEV_HTTPS_PORT : 5173,
     strictPort: true,

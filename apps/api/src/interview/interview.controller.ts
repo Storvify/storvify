@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   AudioMimeTypeSchema,
+  DictationSchema,
   LocaleSchema,
   ReportFollowUpSchema,
   SaveAudioAnswerSchema,
@@ -21,6 +22,8 @@ import {
   UpdateAnswerSchema,
   type Answer,
   type BookAnswers,
+  type Dictation,
+  type DictationResult,
   type InterviewAnswer,
   type Locale,
   type ReportFollowUp,
@@ -104,5 +107,24 @@ export class InterviewController {
       throw new BadRequestException('Missing audio');
     }
     return this.interview.saveAudio(userId, id, input, mimeType.data, audio);
+  }
+
+  // Diktering i skriv-svaret: lyden bliver til tekst, som appen sætter ind i
+  // feltet. Intet gemmes; brugeren gemmer selv svaret som tekst bagefter.
+  @Post('dictation')
+  @HttpCode(200)
+  dictate(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Query(new ZodValidationPipe(DictationSchema)) input: Dictation,
+    @Headers('content-type') contentType: string | undefined,
+    @Body() audio: unknown,
+  ): Promise<DictationResult> {
+    const mimeType = AudioMimeTypeSchema.safeParse(contentType?.split(';')[0]?.trim());
+    if (!mimeType.success) throw new BadRequestException('Unsupported audio type');
+    if (!Buffer.isBuffer(audio) || audio.length === 0) {
+      throw new BadRequestException('Missing audio');
+    }
+    return this.interview.dictate(userId, id, input, mimeType.data, audio);
   }
 }

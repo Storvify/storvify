@@ -382,6 +382,14 @@ til `https://api.storvify.com/inbound-mail`.
 - **SSH:** `ssh storvify` (bruger `deploy`, sudo kræver password).
 - **Coolify:** https://server.storvify.com. Port 8000/6001/6002/8080 er
   blokeret udefra af `coolify-port-guard.service`.
+- **Proxy-timeout:** Coolifys Traefik afbryder som standard en request, der
+  ikke er læst færdig efter 60 sekunder, med 502. Et langt lydsvar (op til
+  ca. 25 MB) tager længere tid at sende fra en telefon på mobilnet, så
+  timeouten er hævet i Coolify under Servers → localhost → Proxy →
+  Configuration, i `command` (og proxyen genstartet):
+  `--entrypoints.https.transport.respondingTimeouts.readTimeout=10m` og
+  samme for `http`. Forsvinder linjerne (fx når Coolify nulstiller
+  proxyen), fejler lange indtalinger igen.
 - **Redis:** i Coolify, kun internt netværk, med `maxmemory-policy noeviction`
   (krav fra BullMQ) og `appendonly yes`.
 - **DNS:** Cloudflare, wildcard `*` → VPS. Domænet er registreret hos Simply.

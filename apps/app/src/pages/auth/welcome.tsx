@@ -15,7 +15,7 @@ import { FitTitle } from '../../components/book/fit-title';
 import { FormError } from '../../components/ui/form-error';
 import { LegalModal } from '../../components/ui/legal-modal';
 import { LocaleSync } from '../../layout/locale-sync';
-import { SplashScreen } from '../../components/ui/splash-screen';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
@@ -41,7 +41,7 @@ const YEARS = Array.from({ length: newestYear - 1900 + 1 }, (_, i) => String(new
 export function Welcome() {
   const session = useSession();
 
-  if (session === undefined) return <SplashScreen />;
+  if (session === undefined) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
   return <WelcomeForm user={session.user} />;
 }
@@ -59,7 +59,7 @@ function WelcomeForm({ user }: { user: User }) {
   // Navnet, som det står i feltet lige nu; null til brugeren har skrevet i det.
   const [typedName, setTypedName] = useState<string | null>(null);
 
-  if (isPending) return <SplashScreen />;
+  if (isPending) return <LoadingScreen />;
   if (profile && isProfileComplete(profile)) return <Navigate to="/" replace />;
 
   const [year, month, day] = profile?.birthDate?.split('-') ?? [];

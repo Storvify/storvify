@@ -5,6 +5,7 @@ import {
   UpdateLocaleSchema,
   UpdateNameSchema,
   UpdateProfileSchema,
+  type MyCredit,
   type Profile,
   type UpdateAnalyticsConsent,
   type UpdateDisplay,
@@ -24,6 +25,11 @@ export class ProfilesController {
   @Get()
   get(@UserId() userId: string): Promise<Profile> {
     return this.profiles.get(userId);
+  }
+
+  @Get('credit')
+  credit(@UserId() userId: string): Promise<MyCredit> {
+    return this.profiles.credit(userId);
   }
 
   @Patch()

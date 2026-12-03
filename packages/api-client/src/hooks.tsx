@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  Dictation,
   CheckoutInput,
   AdminActionFilter,
   AdminCustomerFilter,
@@ -48,6 +49,7 @@ import type {
   UpdateQuestion,
   UpdateTranslation,
   UpdateTopics,
+  TopicShape,
   BookStory,
   ReportFollowUp,
   BookTemplateId,
@@ -168,6 +170,11 @@ export function useOpenAdminAttachment() {
 export function useProfile(userId: string) {
   const api = useApiClient();
   return useQuery({ queryKey: queryKeys.me(userId), queryFn: () => api.me.get() });
+}
+
+export function useMyCredit(userId: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.credit(userId), queryFn: () => api.me.credit() });
 }
 
 export function useUpdateProfile(userId: string) {
@@ -382,6 +389,21 @@ export function useUpdateTopics(id: string, locale: Locale) {
   return useMutation({
     mutationFn: (input: UpdateTopics) => api.books.updateTopics(id, input, locale),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+// Bogen skifter måde at fortælle på. Svaret er historien med de nye
+// spørgsmål, så den står med det samme. Resten af bogen hentes igen i
+// baggrunden; skiftet venter ikke på det.
+export function useSetTopicShape(id: string, locale: Locale) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (shape: TopicShape) => api.books.setTopicShape(id, { shape }, locale),
+    onSuccess: (story) => {
+      queryClient.setQueryData<BookStory>(queryKeys.books.story(id, locale), story);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
   });
 }
 
@@ -928,6 +950,15 @@ export function useSaveAudioAnswer(id: string) {
     mutationFn: ({ input, audio }: { input: SaveAudioAnswer; audio: Blob }) =>
       api.books.saveAudioAnswer(id, input, audio),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) }),
+  });
+}
+
+// Ændrer intet på serveren, så intet skal genhentes.
+export function useDictate(id: string) {
+  const api = useApiClient();
+  return useMutation({
+    mutationFn: ({ input, audio }: { input: Dictation; audio: Blob }) =>
+      api.books.dictate(id, input, audio),
   });
 }
 

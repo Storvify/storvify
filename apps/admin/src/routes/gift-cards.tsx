@@ -15,6 +15,7 @@ import {
   formatOrderNumber,
   type AdminGiftCard,
 } from '@storvify/shared';
+import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import {
@@ -34,14 +35,16 @@ import {
   Pager,
   softButton,
 } from '../components/support-parts';
+import { ChevronRightIcon, UserIcon } from '../components/icons';
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
-import { SearchBox } from './customers';
+import { KeyFigure, SearchBox } from './customers';
 
 // Fanen Gavekort under Brugere: alle gavekort, købte og udstedte (#86),
-// nyeste først. Også dem, der endnu ikke hører til en bruger. En tabel fra md
-// og op, rækker på mobil; et gavekort åbnes på sin egen side.
+// nyeste først. Også dem, der endnu ikke hører til en bruger. En tabel fra lg
+// og op (Fra kommer med fra xl), rækker herunder; et gavekort åbnes på sin
+// egen side.
 export function GiftCards() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
@@ -100,17 +103,14 @@ export function GiftCards() {
           </Card>
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 md:block">
+            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 lg:block">
               <table className="table text-[15px] tabular-nums">
                 <thead>
                   <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
                     <th scope="col" className="pl-6 font-medium">
-                      {t('giftCards.code')}
-                    </th>
-                    <th scope="col" className="pl-8 font-medium">
                       {t('giftCards.toColumn')}
                     </th>
-                    <th scope="col" className="pl-8 font-medium">
+                    <th scope="col" className="hidden pl-8 font-medium xl:table-cell">
                       {t('giftCards.from')}
                     </th>
                     <th scope="col" className="pl-8 font-medium">
@@ -127,19 +127,20 @@ export function GiftCards() {
                 <tbody>
                   {list.data.items.map((gift) => (
                     <tr key={gift.id} className="relative transition-colors hover:bg-base-300/50">
-                      <td className="pl-6 whitespace-nowrap">
+                      {/* Tager restpladsen og afkorter i stedet for at skubbe tabellen bredere. */}
+                      <td className="w-full max-w-0 pl-6">
                         {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
                         <Link
                           to={`/users/gift-cards/${gift.id}`}
-                          className={`font-mono font-bold tracking-wider after:absolute after:inset-0 ${gift.status === 'cancelled' ? 'line-through' : ''}`}
+                          className="block truncate font-bold after:absolute after:inset-0"
                         >
-                          {formatGiftCode(gift.code)}
+                          {gift.recipientName}
                         </Link>
+                        <GiftCode gift={gift} />
                       </td>
-                      <td className="max-w-48 truncate pl-8">{gift.recipientName}</td>
-                      <td className="max-w-56 truncate pl-8">{giver(gift)}</td>
-                      <td className="pl-8">
-                        <OriginBadge gift={gift} />
+                      <td className="hidden max-w-56 truncate pl-8 xl:table-cell">{giver(gift)}</td>
+                      <td className="whitespace-nowrap pl-8">
+                        <Origin gift={gift} />
                       </td>
                       <td className="pl-8">
                         <StatusBadge gift={gift} />
@@ -152,27 +153,20 @@ export function GiftCards() {
                 </tbody>
               </table>
             </div>
-            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 md:hidden">
+            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 lg:hidden">
               {list.data.items.map((gift) => (
                 <li key={gift.id}>
                   <Link
                     to={`/users/gift-cards/${gift.id}`}
-                    className="block space-y-1.5 px-4 py-4 hover:bg-base-300/50"
+                    className="block space-y-1 px-4 py-4 hover:bg-base-300/50"
                   >
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="truncate text-[15px] font-bold">
-                        {t('giftCards.to', { name: gift.recipientName })}
-                      </span>
-                      <span className="sv-muted shrink-0 font-mono text-[13px] tracking-wider">
-                        {formatGiftCode(gift.code)}
-                      </span>
-                    </span>
-                    <span className="sv-muted block truncate text-[13px]">
-                      {t('giftCards.fromName', { name: giver(gift) })}
-                    </span>
-                    <span className="flex flex-wrap gap-1.5">
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="truncate text-[15px] font-bold">{gift.recipientName}</span>
                       <StatusBadge gift={gift} />
-                      <OriginBadge gift={gift} />
+                    </span>
+                    <GiftCode gift={gift} />
+                    <span className="sv-muted block truncate text-[13px]">
+                      {t('giftCards.fromName', { name: giver(gift) })} · <Origin gift={gift} inline />
                     </span>
                   </Link>
                 </li>
@@ -196,6 +190,37 @@ function giver(gift: AdminGiftCard): string {
   return gift.purchaser
     ? (gift.purchaser.name ?? gift.purchaser.email ?? gift.fromName)
     : gift.fromName;
+}
+
+/** Koden dæmpet under navnet; et annulleret gavekort er streget over. */
+function GiftCode({ gift }: { gift: AdminGiftCard }) {
+  return (
+    <span
+      className={`sv-muted block font-mono text-[13px] tracking-wider ${gift.status === 'cancelled' ? 'line-through' : ''}`}
+    >
+      {formatGiftCode(gift.code)}
+    </span>
+  );
+}
+
+/**
+ * Oprindelsen som tekst i listen: "Udstedt" over grunden, "Købt" over
+ * ordrenummeret. `inline` sætter det på én linje til rækkerne på mobil.
+ */
+function Origin({ gift, inline = false }: { gift: AdminGiftCard; inline?: boolean }) {
+  const { t } = useI18n();
+  const issued = gift.source === 'issued';
+  const kind = t(issued ? 'giftCards.source.issued' : 'giftCards.source.purchased');
+  const detail = issued
+    ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
+    : formatOrderNumber(gift.number);
+  if (inline) return <>{[kind, detail].filter(Boolean).join(' · ')}</>;
+  return (
+    <>
+      <span className="block">{kind}</span>
+      {detail && <span className="sv-muted block text-[13px]">{detail}</span>}
+    </>
+  );
 }
 
 /** "Udstedt · Kompensation" med kant, "Købt · SV-1060" med fyld. */
@@ -277,14 +302,16 @@ export function GiftCardDetail() {
     );
   }
 
-  const person = (p: AdminGiftCard['purchaser']) =>
-    p ? (
-      <Link to={`/users/${p.id}`} className="link">
-        {p.name ?? p.email}
-      </Link>
-    ) : null;
-  const moment = (iso: string | null) => (iso ? formatDateTime(iso, locale) : null);
   const open = gift.status === 'scheduled' || gift.status === 'sent';
+  // Én række pr. kunde, gavekortet hører til. Samme person vises kun én gang.
+  const customers = [
+    { person: gift.purchaser, label: t('giftCards.goToBuyer') },
+    { person: gift.issuedTo, label: t('giftCards.goToIssuedTo') },
+    { person: gift.redeemedBy, label: t('giftCards.goToRedeemer') },
+  ].filter(
+    (entry, index, all): entry is { person: NonNullable<typeof entry.person>; label: string } =>
+      entry.person !== null && all.findIndex((other) => other.person?.id === entry.person?.id) === index,
+  );
 
   return (
     <div className="space-y-6">
@@ -296,58 +323,77 @@ export function GiftCardDetail() {
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge gift={gift} />
           <OriginBadge gift={gift} />
-          {open && (
-            <span className={`${badgeClass} bg-base-300`}>
-              {t('giftCards.validUntilDate', { date: formatDate(gift.expiresOn, locale) })}
-            </span>
-          )}
         </div>
       </header>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <KeyFigure label={t('giftCards.amount')}>
+          {gift.amount !== null && gift.currency
+            ? formatMoney(gift.amount, gift.currency, locale)
+            : t('giftCards.free')}
+        </KeyFigure>
+        <KeyFigure label={t('giftCards.extraPages')}>{gift.extraPages}</KeyFigure>
+        {/* Fylder hele rækken, når der kun er to kolonner, så der ikke står et hul. */}
+        <div className="col-span-2 grid sm:col-span-1">
+          <KeyFigure label={t('giftCards.validUntil')} empty={!open}>
+            {open ? formatDate(gift.expiresOn, locale) : '–'}
+          </KeyFigure>
+        </div>
+      </dl>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
         <article className="min-w-0 space-y-6 rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
           <GiftTimeline gift={gift} />
           <Facts
             rows={[
-              [
-                gift.source === 'issued' ? t('giftCards.issuedFor') : t('giftCards.purchaser'),
-                gift.source === 'issued'
-                  ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
-                  : person(gift.purchaser),
-              ],
-              [
-                t('giftCards.amount'),
-                gift.amount !== null && gift.currency
-                  ? formatMoney(gift.amount, gift.currency, locale)
-                  : t('giftCards.free'),
-              ],
+              ...(gift.source === 'issued'
+                ? [
+                    [
+                      t('giftCards.issuedFor'),
+                      gift.issueReason && t(`issue.reason.${gift.issueReason}`),
+                    ] satisfies [string, ReactNode],
+                  ]
+                : []),
               [t('giftCards.from'), gift.fromName],
               [t('giftCards.message'), gift.message],
               [
                 t('giftCards.delivery'),
                 gift.delivery === 'email' ? gift.recipientEmail : t('issue.delivery.print'),
               ],
-              [t('giftCards.extraPages'), String(gift.extraPages)],
               [t('customers.locale'), t(`support.locale.${gift.locale}`)],
-              [t('giftCards.paidAt'), moment(gift.paidAt)],
-              [t('giftCards.sentAt'), moment(gift.sentAt)],
-              [t('giftCards.openedAt'), moment(gift.openedAt)],
-              [
-                t('giftCards.redeemedAt'),
-                gift.redeemedAt && (
-                  <>
-                    {moment(gift.redeemedAt)} · {person(gift.redeemedBy)}
-                  </>
-                ),
-              ],
-              [t('giftCards.cancelledAt'), moment(gift.cancelledAt)],
-              [t('giftCards.expiresOn'), formatDate(gift.expiresOn, locale)],
             ]}
           />
           {open && <GiftActions gift={gift} />}
         </article>
-        <Card title={t('customers.history')}>
-          <ActionLog actions={gift.actions} showCustomer />
-        </Card>
+        <div className="min-w-0 space-y-6">
+          {customers.length > 0 && (
+            <Card title={t('giftCards.customers')}>
+              {/* Hver kunde er en hel række, der fører til brugerens side. */}
+              <ul className="-mx-3 space-y-1">
+                {customers.map(({ person, label }) => (
+                  <li key={person.id}>
+                    <Link
+                      to={`/users/${person.id}`}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-base-300/60"
+                    >
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-base-300">
+                        <UserIcon className="size-[18px]" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="sv-muted block text-[13px]">{label}</span>
+                        <span className="block truncate text-[15px] font-medium">
+                          {person.name ?? person.email ?? t('customers.noName')}
+                        </span>
+                      </span>
+                      <ChevronRightIcon className="sv-muted size-[18px] shrink-0" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          <Card title={t('customers.history')}>
+            <ActionLog actions={gift.actions} showCustomer />
+          </Card>
+        </div>
       </div>
     </div>
   );

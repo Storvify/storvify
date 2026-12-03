@@ -5,11 +5,17 @@ import {
   useGiveVoiceConsent,
   useSaveVoiceSample,
 } from '@storvify/api-client';
-import { countWords, MIN_VOICE_SAMPLE_SECONDS, VOICE_CONSENT_VERSION } from '@storvify/shared';
+import {
+  countWords,
+  MIN_VOICE_SAMPLE_SECONDS,
+  VOICE_CONSENT_VERSION,
+  type VoiceSampleIssue,
+} from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { useRecorder } from '../../lib/use-recorder';
+import { checkRecording } from '../../lib/voice-levels';
 import { CheckIcon, ChevronLeftIcon, LockIcon, MicIcon } from '../icons';
 import { RecordingPanel } from '../recording/recording-panel';
 import { FormError } from '../ui/form-error';
@@ -64,6 +70,10 @@ export function OwnVoice({ bookId, available }: { bookId: string; available: boo
   }
 
   if (recording) return <Record bookId={bookId} onBack={() => setRecording(false)} />;
+
+  // Lyden fra interviewet blev afvist i kvalitetstjekket, så brugeren indtaler.
+  // Nej er stadig at vælge Ida eller Mads.
+  if (data.consented && data.issue) return <Record bookId={bookId} issue={data.issue} />;
 
   return (
     <div className="flex flex-col gap-4">
@@ -133,13 +143,60 @@ export function OwnVoice({ bookId, available }: { bookId: string; available: boo
   );
 }
 
+// Teaseren med egen stemme er testen af klonen (docs/STORY_FLOW.md, "Smagsprøve
+// og stemme"). Lyder den ikke som brugeren, indtaler de en ny prøve, og
+// teaseren laves om med den.
+export function RedoOwnVoice({ bookId }: { bookId: string }) {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const [recording, setRecording] = useState(false);
+
+  if (recording) {
+    return (
+      <Record
+        bookId={bookId}
+        redo
+        onBack={() => setRecording(false)}
+        onSaved={() => {
+          setRecording(false);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.books.sample(bookId) });
+        }}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => setRecording(true)}
+      className="link link-hover -ml-1 inline-flex min-h-11 items-center gap-2 self-start text-[15px] sv-muted"
+    >
+      <MicIcon className="size-4" />
+      {t('voice.redo')}
+    </button>
+  );
+}
+
 // Op til ca. 150 ord fra bogens begyndelse: nok til et til to minutters
 // oplæsning, og brugeren læser sine egne ord.
 const SAMPLE_WORDS = 150;
 
-// Der er ikke lyd nok fra interviewet, så brugeren læser et stykke af bogen
-// op. Panelet ligger i afspilleren, så optagelsen står ved siden af teksten.
-function Record({ bookId, onBack }: { bookId: string; onBack: () => void }) {
+// Der er ikke lyd nok fra interviewet, lyden blev afvist (issue), eller
+// brugeren vil indtale igen (redo), så brugeren læser et stykke af bogen op.
+// Panelet ligger i afspilleren, så optagelsen står ved siden af teksten.
+// Optagelsen tjekkes for lydniveau og støj, før den kan gemmes.
+function Record({
+  bookId,
+  onBack,
+  onSaved,
+  issue,
+  redo = false,
+}: {
+  bookId: string;
+  onBack?: () => void;
+  onSaved?: () => void;
+  issue?: VoiceSampleIssue;
+  redo?: boolean;
+}) {
   const { t } = useI18n();
   const chapters = useBookChapters(bookId);
   const recorder = useRecorder();
@@ -172,28 +229,56 @@ function Record({ bookId, onBack }: { bookId: string; onBack: () => void }) {
 
   const tooShort = recording !== null && recording.durationMs < MIN_VOICE_SAMPLE_SECONDS * 1000;
 
+  // undefined: tjekket kører; null: optagelsen er god nok. Resultatet hører
+  // til én optagelse, så en ny optagelse står som "tjekkes", til den er tjekket.
+  const [checked, setChecked] = useState<{ blob: Blob; issue: VoiceSampleIssue | null } | null>(null);
+  const check = recording && checked?.blob === recording.blob ? checked.issue : undefined;
+  useEffect(() => {
+    if (!recording) return;
+    let current = true;
+    void checkRecording(recording.blob).then(
+      (issue) => current && setChecked({ blob: recording.blob, issue }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [recording]);
+  const status = tooShort
+    ? t('voice.tooShort', { seconds: MIN_VOICE_SAMPLE_SECONDS })
+    : check === undefined
+      ? t('voice.checking')
+      : check
+        ? t(`voice.check.${check}`)
+        : t('voice.recorded');
+
   function submit() {
     if (!recording) return;
-    save.mutate({
-      input: { consentVersion: VOICE_CONSENT_VERSION, durationMs: recording.durationMs },
-      audio: recording.blob,
-    });
+    save.mutate(
+      {
+        input: { consentVersion: VOICE_CONSENT_VERSION, durationMs: recording.durationMs },
+        audio: recording.blob,
+      },
+      { onSuccess: () => onSaved?.() },
+    );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <button
-        type="button"
-        onClick={onBack}
-        disabled={recorder.state === 'recording'}
-        className="link link-hover -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-[15px] sv-muted"
-      >
-        <ChevronLeftIcon className="size-4" />
-        {t('voice.back')}
-      </button>
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={recorder.state === 'recording'}
+          className="link link-hover -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-[15px] sv-muted"
+        >
+          <ChevronLeftIcon className="size-4" />
+          {t('voice.back')}
+        </button>
+      )}
       <h3 className="text-xl font-bold leading-snug">{t('voice.recordTitle')}</h3>
       <p className="text-base leading-relaxed sv-muted">
-        {t('voice.recordWhy')} {t('voice.recordLead', { seconds: MIN_VOICE_SAMPLE_SECONDS })}
+        {t(issue ? `voice.issue.${issue}` : redo ? 'voice.redoWhy' : 'voice.recordWhy')}{' '}
+        {t('voice.recordLead', { seconds: MIN_VOICE_SAMPLE_SECONDS })}
       </p>
       <div className="flex flex-col gap-4 rounded-xl bg-base-100 p-4 text-lg leading-[1.7] sm:p-5">
         {passage.map((text, i) => (
@@ -239,9 +324,7 @@ function Record({ bookId, onBack }: { bookId: string; onBack: () => void }) {
         {recorder.state === 'recorded' && audioUrl && (
           <div className="flex w-full flex-col items-center gap-3">
             <p className="text-[17px] font-bold" aria-live="polite">
-              {t(tooShort ? 'voice.tooShort' : 'voice.recorded', {
-                seconds: MIN_VOICE_SAMPLE_SECONDS,
-              })}
+              {status}
             </p>
             <audio controls src={audioUrl} className="w-full" />
             <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-center sm:gap-3">
@@ -256,7 +339,7 @@ function Record({ bookId, onBack }: { bookId: string; onBack: () => void }) {
               <button
                 type="button"
                 onClick={submit}
-                disabled={tooShort || save.isPending}
+                disabled={tooShort || check !== null || save.isPending}
                 className="btn btn-primary btn-lg text-lg font-medium sm:px-8"
               >
                 {save.isPending && <span className="loading loading-spinner loading-sm" />}

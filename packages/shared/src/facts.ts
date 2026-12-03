@@ -110,3 +110,38 @@ export function quoteInSource(quote: string, source: string): boolean {
   const needle = normalize(quote);
   return needle.length > 0 && normalize(source).includes(needle);
 }
+
+/**
+ * Volapyk-tjekket før fakta (docs/BOOK_PIPELINE.md, "Volapyk-tjek"). Jev
+ * giver hvert svar en sandsynlighed for, at det er en rigtig fortælling
+ * (real). Under UNCLEAR_BELOW kan vi ikke læse svaret. Fylder de svar mere end
+ * UNCLEAR_SHARE af ordene, er der for lidt at skrive ud fra, og bogen går
+ * tilbage til fortælleren med svarene markeret. Et enkelt uklart svar i en
+ * ellers god bog stopper ikke noget: Opus springer det bare over.
+ *
+ * Grænsen er målt med eval:unclear (30. nov. 2026) på opdigtede svar: 38
+ * rigtige svar lå på 0,97-0,99 (også korte, dialekt og talesprog), 11 stykker
+ * fyldtekst på 0,02-0,24. Andelen er et første bud.
+ */
+export const UNCLEAR_BELOW = 0.5;
+export const UNCLEAR_SHARE = 0.2;
+
+/** De svar, fortælleren skal se på igen. Tom, når bogen kan fortsætte. */
+export function unclearAnswers(
+  answers: { id: string; words: number; real: number }[],
+): string[] {
+  const unclear = answers.filter((answer) => answer.real < UNCLEAR_BELOW);
+  const words = (list: { words: number }[]) => list.reduce((sum, a) => sum + a.words, 0);
+  return words(unclear) > words(answers) * UNCLEAR_SHARE ? unclear.map((a) => a.id) : [];
+}
+
+/**
+ * Nettet under Jevs tjek: giver svarene næsten ingen fakta, er der intet at
+ * skrive en bog ud fra, uanset hvorfor. Rigtige bøger har givet 5-15 fakta pr.
+ * 1.000 ord, fyldtekst 0-1,2 (målt 30. nov. 2026).
+ */
+export const MIN_FACTS_PER_1000_WORDS = 2;
+
+export function tooFewFacts(facts: number, words: number): boolean {
+  return facts < (words / 1000) * MIN_FACTS_PER_1000_WORDS;
+}

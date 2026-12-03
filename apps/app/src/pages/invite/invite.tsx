@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BookOpenIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
-import { SplashScreen } from '../../components/ui/splash-screen';
+import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { setPendingInvite } from '../../lib/pending-invite';
 import { useSession } from '../../lib/use-session';
@@ -20,7 +20,7 @@ export function Invite() {
   const parsed = InviteTokenSchema.safeParse(useParams().token);
 
   if (!parsed.success) return <Notice title={t('invite.unknown')} signedIn={!!session} />;
-  if (session === undefined) return <SplashScreen />;
+  if (session === undefined) return <LoadingScreen />;
   if (!session) return <SignedOut token={parsed.data} />;
   return <SignedIn token={parsed.data} />;
 }

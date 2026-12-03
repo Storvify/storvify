@@ -11,6 +11,12 @@
 //
 // Kan lageret ikke bruges (fx fuld disk eller blokeret lager), optages der som
 // før, bare uden kladde: alle fejl her sluges, så de aldrig stopper en optagelse.
+//
+// Taler man længere end et svar må være, gemmes optagelsen i dele (useRecorder
+// med onPart). En færdig del ligger her som en del, til api'en har den, så den
+// ikke går tabt, hvis den ikke kan sendes. Delene ryddes op som kladderne.
+
+import type { SaveAudioAnswer } from '@storvify/shared';
 
 const DB_NAME = 'storvify-drafts';
 const DB_VERSION = 1;
@@ -21,8 +27,18 @@ const CHUNKS = 'chunks';
 const MAX_AGE_DAYS = 7;
 
 export type DraftKey = { userId: string; bookId: string; topicKey: string };
-type DraftRow = DraftKey & { id: string; mimeType: string; durationMs: number; updatedAt: number };
+// Det, en del gemmes med, ud over lyden og længden.
+export type PartInput = Omit<SaveAudioAnswer, 'durationMs'>;
+type DraftRow = DraftKey & {
+  id: string;
+  mimeType: string;
+  durationMs: number;
+  updatedAt: number;
+  // Kun på en del, der venter på at blive sendt.
+  part?: PartInput;
+};
 export type Draft = { blob: Blob; durationMs: number };
+export type Part = { id: string; draft: Draft; input: PartInput };
 
 let opening: Promise<IDBDatabase> | null = null;
 
@@ -129,7 +145,7 @@ export async function latestDraftTopic(userId: string, bookId: string): Promise<
     return () => all.result;
   });
   const latest = (rows ?? [])
-    .filter((row) => row.userId === userId && row.bookId === bookId && !expired(row))
+    .filter((row) => row.userId === userId && row.bookId === bookId && !row.part && !expired(row))
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
   return latest?.topicKey ?? null;
 }
@@ -137,6 +153,52 @@ export async function latestDraftTopic(userId: string, bookId: string): Promise<
 export function deleteDraft(key: DraftKey) {
   return transact('readwrite', (drafts, chunks) => {
     remove(drafts, chunks, draftId(key));
+    return () => undefined;
+  });
+}
+
+/** Lægger en færdig del til side, til den er sendt. Svarer med dens id, eller null, hvis lageret fejler. */
+export function savePart(key: DraftKey, draft: Draft, input: PartInput): Promise<string | null> {
+  const id = JSON.stringify([key.userId, key.bookId, key.topicKey, 'part', crypto.randomUUID()]);
+  return transact('readwrite', (drafts, chunks) => {
+    chunks.put(draft.blob, [id, 0]);
+    drafts.put({
+      ...key,
+      id,
+      mimeType: draft.blob.type,
+      durationMs: draft.durationMs,
+      updatedAt: Date.now(),
+      part: input,
+    } satisfies DraftRow);
+    return () => id;
+  });
+}
+
+/** Delene i en bog, der ikke er sendt endnu, de ældste først. */
+export async function loadParts(userId: string, bookId: string): Promise<Part[]> {
+  const found = await transact('readonly', (drafts, chunks) => {
+    const parts: (Part & { at: number })[] = [];
+    const rows = drafts.getAll() as IDBRequest<DraftRow[]>;
+    rows.onsuccess = () => {
+      for (const row of rows.result) {
+        const input = row.part;
+        if (!input || row.userId !== userId || row.bookId !== bookId || expired(row)) continue;
+        const data = chunks.get([row.id, 0]) as IDBRequest<Blob | undefined>;
+        data.onsuccess = () => {
+          if (!data.result) return;
+          const draft = { blob: data.result, durationMs: row.durationMs };
+          parts.push({ id: row.id, draft, input, at: row.updatedAt });
+        };
+      }
+    };
+    return () => parts;
+  });
+  return (found ?? []).sort((a, b) => a.at - b.at).map(({ id, draft, input }) => ({ id, draft, input }));
+}
+
+export function deletePart(id: string) {
+  return transact('readwrite', (drafts, chunks) => {
+    remove(drafts, chunks, id);
     return () => undefined;
   });
 }

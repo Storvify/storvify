@@ -5,13 +5,15 @@ import { Link, useLocation } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { DeleteBookDialog } from './delete-book-dialog';
 import type { BookCoverColor } from '@storvify/shared';
-import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PaletteIcon, PencilIcon, TrashIcon } from '../icons';
+import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PaletteIcon, PencilIcon, TrashIcon, UserPlusIcon } from '../icons';
 import { CoverColorDialog } from './cover-color-dialog';
 import { RenameBookDialog } from './rename-book-dialog';
+import { ShareBookDialog } from './share-book-dialog';
 
 // ⋯-knappen på bogkortet: dropdown fra md og op, bottom sheet på mobil. Lukker
 // ved klik udenfor, Escape og enhver navigation, ligesom profilmenuen.
-// Første punkt fortsætter bogen, indtil den er færdig. Derefter åbner det den.
+// Første punkt fortsætter bogen, indtil den er færdig. Derefter åbner det den,
+// og skaberen kan dele den med familien ("Del bog").
 // "Omdøb", "Skift farve" og "Slet bog" lukker menuen og åbner hver sin dialog. Download har
 // ingen backend endnu, så den vises, men er slået fra.
 export function BookMenu({
@@ -45,6 +47,12 @@ export function BookMenu({
   const setOpen = (value: boolean) => setOpenOn(value ? key : null);
   // Arket på mobil lukkes også ved at trække det langt ned.
   const drag = useDragToClose(() => setOpen(false), { query: '(max-width: 767px)' });
+  const [sharing, setSharing] = useState(false);
+  const askShare = () => {
+    setOpen(false);
+    setSharing(true);
+  };
+  const canShare = creator && ready;
   const [renaming, setRenaming] = useState(false);
   const askRename = () => {
     setOpen(false);
@@ -104,6 +112,12 @@ export function BookMenu({
               <MainIcon className="size-5" />
               {mainLabel}
             </Link>
+            {canShare && (
+              <button type="button" role="menuitem" onClick={askShare} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
+                <UserPlusIcon className="size-5" />
+                {t('books.menu.share')}
+              </button>
+            )}
             {creator && (
               <button type="button" role="menuitem" onClick={askRename} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
                 <PencilIcon className="size-5" />
@@ -157,6 +171,12 @@ export function BookMenu({
                   <MainIcon className="size-[22px]" />
                   {mainLabel}
                 </Link>
+                {canShare && (
+                  <button type="button" role="menuitem" onClick={askShare} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
+                    <UserPlusIcon className="size-[22px]" />
+                    {t('books.menu.share')}
+                  </button>
+                )}
                 {creator && (
                   <button type="button" role="menuitem" onClick={askRename} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
                     <PencilIcon className="size-[22px]" />
@@ -195,6 +215,7 @@ export function BookMenu({
         </>
       )}
 
+      {sharing && <ShareBookDialog id={id} title={title} onClose={() => setSharing(false)} />}
       {renaming && <RenameBookDialog id={id} title={title} onClose={() => setRenaming(false)} />}
       {coloring && <CoverColorDialog id={id} cover={cover} onClose={() => setColoring(false)} />}
       {confirmDelete && <DeleteBookDialog id={id} title={title} onClose={() => setConfirmDelete(false)} />}

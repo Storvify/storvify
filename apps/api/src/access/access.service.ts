@@ -2,7 +2,7 @@ import { BadGatewayException, GoneException, Inject, Injectable, NotFoundExcepti
 import { bookAccess, bookInvites, books, giftCards, profiles, type Db } from '@storvify/db';
 import { type BookAccess, type InviteByEmail, type InvitePreview } from '@storvify/shared';
 import { randomBytes } from 'node:crypto';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { authUsersWithEmail } from '../db/auth-users';
@@ -76,10 +76,23 @@ export class AccessService {
       .insert(bookInvites)
       .values({ bookId, invitedBy: userId, email: input.email, token })
       .returning({ id: bookInvites.id });
-    const [inviter] = await this.db.select({ name: profiles.name }).from(profiles).where(eq(profiles.id, userId));
+    const [[inviter], [member]] = await Promise.all([
+      this.db.select({ name: profiles.name }).from(profiles).where(eq(profiles.id, userId)),
+      // Kun mailens tekst afhænger af det. Skaberen får ikke at vide, om mailen har en konto.
+      this.db
+        .select({ id: authUsersWithEmail.id })
+        .from(authUsersWithEmail)
+        .where(eq(sql`lower(${authUsersWithEmail.email})`, input.email))
+        .limit(1),
+    ]);
     const sent = await this.brevo.send({
       to: input.email,
-      ...inviteMail(book.locale, { from: inviter?.name ?? null, title: book.title, url: inviteUrl(token) }),
+      ...inviteMail(book.locale, {
+        from: inviter?.name ?? null,
+        title: book.title,
+        url: inviteUrl(token),
+        member: member !== undefined,
+      }),
       from: 'noreply',
     });
     // En invitation, der aldrig kom frem, skal ikke stå og vente i oversigten.

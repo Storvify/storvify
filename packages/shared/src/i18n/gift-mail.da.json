@@ -39,10 +39,10 @@
   "test.first3": "Klik først nu på \"Start din test\".",
   "test.guide": "Åbn vejledningen",
   "test.tasksTitle": "Opgaverne",
-  "test.tasksLead": "Forestil dig, at du har fået en bog om dit liv i gave. Sig højt, hvad du tænker undervejs.",
+  "test.tasksLead": "Forestil dig, at du har fået en bog om dit liv i gave.",
   "test.task1": "Åbn dit gavekort med knappen ovenfor, og opret en konto.",
   "test.task2": "Opret din bog, og vælg, hvad du vil fortælle om.",
-  "test.task3": "Fortæl din historie med stemmen, indtil appen lader dig gå videre. Det tager cirka 30 minutter. Mens du svarer, skal du ikke tænke højt, for appen lytter med.",
+  "test.task3": "Fortæl din historie med stemmen, indtil appen lader dig gå videre. Det tager cirka 30 minutter.",
   "test.task4": "Tjek, hvad appen har forstået om dig, og ret det, der er forkert.",
   "test.task5": "Læs første kapitel, og vælg, hvem der skal læse bogen op.",
   "test.task6": "Brug dit gavekort til at få resten af bogen.",
@@ -50,9 +50,8 @@
   "test.gift": "Koden til dit gavekort er",
   "test.giftValid": "Den gælder til og med {expires}.",
   "test.doneTitle": "Når du er færdig",
-  "test.done": "Upload optagelsen, og svar på seks korte spørgsmål. Filen kan fylde over 1 GB, så send den ikke på mail.",
+  "test.done": "Følg trinene i vejledningen, og upload filen her:",
   "test.upload": "Upload din optagelse",
-  "test.privacy": "Kun vi bag Storvify ser optagelsen. Vi bruger den kun til at forbedre appen, og du kan altid bede os slette den.",
   "test.footer": "Du får denne mail, fordi du er med i en brugertest af Storvify.",
-  "test.text": "Hej {recipient}\n\nTak fordi du vil teste Storvify. Testen tager 60-90 minutter. Du optager din skærm og din stemme, mens du prøver appen.\n\nFør du klikker på linket:\n1. Åbn vejledningen. Den ligger også som PDF i mailen:\n{guide}\n2. Start en skærmoptagelse med mikrofonen slået til, som vejledningen viser.\n3. Åbn først nu din test her:\n{url}\n\nOpgaverne\nForestil dig, at du har fået en bog om dit liv i gave. Sig højt, hvad du tænker undervejs.\n1. Åbn dit gavekort med linket ovenfor, og opret en konto.\n2. Opret din bog, og vælg, hvad du vil fortælle om.\n3. Fortæl din historie med stemmen, indtil appen lader dig gå videre. Det tager cirka 30 minutter. Mens du svarer, skal du ikke tænke højt, for appen lytter med.\n4. Tjek, hvad appen har forstået om dig, og ret det, der er forkert.\n5. Læs første kapitel, og vælg, hvem der skal læse bogen op.\n6. Brug dit gavekort til at få resten af bogen.\n\nDu skal ikke betale med dit eget kort. Finder du ikke ud af at bruge gavekortet, så sig det højt, og stop dér.\n\nKoden til dit gavekort er {code}. Den gælder til og med {expires}.\n\nNår du er færdig, uploader du optagelsen og svarer på seks korte spørgsmål her:\n{upload}\nFilen kan fylde over 1 GB, så send den ikke på mail.\n\nKun vi bag Storvify ser optagelsen. Vi bruger den kun til at forbedre appen, og du kan altid bede os slette den.\n\nVenlig hilsen\nStorvify"
+  "test.text": "Hej {recipient}\n\nTak fordi du vil teste Storvify. Testen tager 60-90 minutter. Du optager din skærm og din stemme, mens du prøver appen.\n\nFør du klikker på linket:\n1. Åbn vejledningen. Den ligger også som PDF i mailen:\n{guide}\n2. Start en skærmoptagelse med mikrofonen slået til, som vejledningen viser.\n3. Åbn først nu din test her:\n{url}\n\nOpgaverne\nForestil dig, at du har fået en bog om dit liv i gave.\n1. Åbn dit gavekort med linket ovenfor, og opret en konto.\n2. Opret din bog, og vælg, hvad du vil fortælle om.\n3. Fortæl din historie med stemmen, indtil appen lader dig gå videre. Det tager cirka 30 minutter.\n4. Tjek, hvad appen har forstået om dig, og ret det, der er forkert.\n5. Læs første kapitel, og vælg, hvem der skal læse bogen op.\n6. Brug dit gavekort til at få resten af bogen.\n\nDu skal ikke betale med dit eget kort. Finder du ikke ud af at bruge gavekortet, så sig det højt, og stop dér.\n\nKoden til dit gavekort er {code}. Den gælder til og med {expires}.\n\nNår du er færdig, følger du trinene i vejledningen og uploader filen her:\n{upload}\n\nVenlig hilsen\nStorvify"
 }

@@ -143,6 +143,24 @@ export const QuestionSchema = z.object({
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
+/**
+ * Sprogene, hvor et reservespørgsmål står uden ledetråde: kildesproget og de
+ * sprog, det er oversat til. Dér viser interviewet faste ledetråde i stedet
+ * for spørgsmålets egne (#111). Arkiverede spørgsmål og spørgsmål, der ikke er
+ * reserve, stilles ikke og mangler derfor ingen.
+ */
+export function missingPrompts(
+  question: Pick<
+    Question,
+    'locale' | 'topicKey' | 'topicQuestion' | 'prompts' | 'archivedAt' | 'translations'
+  >,
+): Locale[] {
+  if (!question.topicKey || question.topicQuestion === null || question.archivedAt) return [];
+  return [question, ...question.translations]
+    .filter((text) => text.prompts.length === 0)
+    .map((text) => text.locale);
+}
+
 export const CreateQuestionSchema = z.object({
   text: QuestionTextSchema,
   // Uden sprog bliver det dansk (databasens standard).

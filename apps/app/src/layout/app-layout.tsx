@@ -3,7 +3,7 @@ import { useEffect, useState, type ComponentType, type SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { AnalyticsSync } from './analytics-sync';
 import { DisplaySync } from './display-sync';
-import { BookOpenIcon, ChevronLeftIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/icons';
+import { BooksIcon, GiftIcon, PlusIcon, SettingsIcon } from '../components/icons';
 import { LocaleSync } from './locale-sync';
 import { ProfileMenu } from './profile-menu';
 import { useI18n } from '../i18n/i18n';
@@ -25,7 +25,7 @@ const topNav: { to: string; label: NavLabel; also?: string[] }[] = [
   { to: '/help', label: 'nav.help', also: ['/contact', '/feedback'] },
 ];
 const bottomNav: { to: string; label: NavLabel; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { to: '/', label: 'nav.library', icon: BookOpenIcon },
+  { to: '/', label: 'nav.library', icon: BooksIcon },
   { to: '/gifts', label: 'nav.gifts', icon: GiftIcon },
   { to: '/settings', label: 'account.settings', icon: SettingsIcon },
 ];
@@ -61,8 +61,11 @@ export function AppLayout() {
         {immersive && (
           <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
             <div className="mx-auto flex h-16 max-w-[1440px] items-center px-4 md:h-[84px] md:short:h-16 md:px-6 lg:px-12 xl:px-24">
-              <Link to="/" className="-ml-2 flex min-h-11 items-center gap-1 rounded-field px-2 text-15 font-medium hover:bg-base-200">
-                <ChevronLeftIcon className="size-5" />
+              <Link
+                to="/"
+                className="btn border-0 bg-base-200 hover:bg-base-300 -ml-1 gap-1.5 rounded-full pr-4 pl-3 text-[15px] font-medium whitespace-nowrap"
+              >
+                <BooksIcon className="size-5" />
                 {t('nav.toLibrary')}
               </Link>
             </div>
@@ -136,5 +139,5 @@ export function AppLayout() {
 }
 
 function AccountMenu({ user }: { user: User }) {
-  return <ProfileMenu name={useDisplayName(user)} email={user.email ?? null} avatarUrl={useAvatarUrl(user)} />;
+  return <ProfileMenu userId={user.id} name={useDisplayName(user)} email={user.email ?? null} avatarUrl={useAvatarUrl(user)} />;
 }

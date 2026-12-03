@@ -141,21 +141,34 @@ export class SampleService {
         setWhere: eq(audioTracks.status, 'failed'),
       })
       .returning({ id: audioTracks.id });
-    if (queued) {
-      // Samme job-id for samme bog og stemme, så et dobbeltklik ikke laver lyden to gange.
-      await this.queue.add(
-        'teaser',
-        { bookId, voice },
-        {
-          jobId: `teaser_${bookId}_${voice}`,
-          attempts: 2,
-          backoff: { type: 'exponential', delay: 10_000 },
-          removeOnComplete: true,
-          removeOnFail: true,
-        },
-      );
-    }
+    if (queued) await this.queueTeaser(bookId, voice);
     return this.get(userId, bookId);
+  }
+
+  // Brugeren har indtalt en ny stemmeprøve, fordi teaseren med egen stemme
+  // ikke lød som dem. Er den teaser bestilt, laves den om med den nye prøve.
+  async redoOwnTeaser(bookId: string): Promise<void> {
+    const [queued] = await this.db
+      .update(audioTracks)
+      .set({ status: 'queued', error: null })
+      .where(and(eq(audioTracks.bookId, bookId), eq(audioTracks.voice, 'own')))
+      .returning({ id: audioTracks.id });
+    if (queued) await this.queueTeaser(bookId, 'own');
+  }
+
+  // Samme job-id for samme bog og stemme, så et dobbeltklik ikke laver lyden to gange.
+  private async queueTeaser(bookId: string, voice: SampleVoice) {
+    await this.queue.add(
+      'teaser',
+      { bookId, voice },
+      {
+        jobId: `teaser_${bookId}_${voice}`,
+        attempts: 2,
+        backoff: { type: 'exponential', delay: 10_000 },
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    );
   }
 
   // Køb af bogen. Kreditten reserveres til ordren; dækker den hele prisen,

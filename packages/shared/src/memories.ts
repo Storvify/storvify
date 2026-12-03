@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { storyMethod } from './flow';
 import { bookPages, MAX_EXTRA_PAGES } from './pricing';
 
 /**
@@ -79,6 +80,32 @@ export function memoryMinutes(memory: { content: string | null; durationMs: numb
   return (memory.durationMs ?? 0) / 60_000;
 }
 
+/**
+ * Taletempoet, en optagelse mindst skal holde for at tælle med hele sin
+ * længde mod et emnes minimum (followUpMinutes). Det er under halvdelen af
+ * WORDS_PER_MINUTE, så langsom tale med pauser tæller fuldt, mens en optagelse
+ * af stilhed ikke gør. Besluttet 2. dec. 2026.
+ */
+export const MINIMUM_WORDS_PER_MINUTE = 60;
+
+/**
+ * Minutterne under et emne mod dets minimum (followUpMinutes): et lydsvar
+ * tæller med sin længde, men højst så meget, som ordene rækker til ved
+ * MINIMUM_WORDS_PER_MINUTE. Ringen om "Færdig" tæller optagelsens sekunder,
+ * så den går ikke tilbage, når et svar er transskriberet, medmindre der
+ * næsten ikke blev sagt noget. Er lyden ikke transskriberet, tæller længden.
+ * Et skrevet svar tæller som et minde.
+ */
+export function minimumMinutes(answers: { text: string | null; durationMs: number | null }[]) {
+  return answers.reduce((sum, answer) => {
+    if (!answer.durationMs) return sum + memoryMinutes({ content: answer.text, durationMs: answer.durationMs });
+    const recorded = answer.durationMs / 60_000;
+    if (answer.text === null) return sum + recorded;
+    const words = answer.text.split(/\s+/).filter(Boolean).length;
+    return sum + Math.min(recorded, words / MINIMUM_WORDS_PER_MINUTE);
+  }, 0);
+}
+
 /** Minutterne under et emne: summen af svarene, talt som minder. */
 export function topicMinutes(answers: { text: string | null; durationMs: number | null }[]) {
   return answers.reduce(
@@ -121,11 +148,26 @@ export function enoughForBook(
   );
 }
 
+/**
+ * Omtrent så mange minutter skal man fortælle til bogen, som det vises ved
+ * valget af bogtype: det, der skal til, før den kan samles (minimum i Fortæl
+ * frit og BOOK_ENOUGH_SHARE af en fuld bog i en guidet bog, enoughForBook),
+ * rundet op til nærmeste 10, så tallet aldrig lover for lidt.
+ */
+export function talkMinutes(templateId: string): number {
+  const full = bookMinutes(templateId);
+  const minutes = storyMethod(templateId) === 'free' ? full : full * BOOK_ENOUGH_SHARE;
+  return Math.ceil(minutes / 10) * 10;
+}
+
 export const MemorySchema = z.object({
   id: z.uuid(),
   kind: z.enum(['voice', 'text']),
   minutes: z.number().min(0),
   createdAt: z.iso.datetime(),
+  // Vi kunne ikke læse mindet som en fortælling, da bogen skulle gøres klar
+  // (unclearAnswers i facts.ts). Default, så en ny app tåler en ældre api.
+  unclear: z.boolean().default(false),
 });
 export type Memory = z.infer<typeof MemorySchema>;
 

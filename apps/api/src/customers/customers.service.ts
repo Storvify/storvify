@@ -6,6 +6,7 @@ import {
   books,
   generationJobs,
   giftCards,
+  isTester,
   orders,
   profiles,
   supportThreads,
@@ -47,12 +48,12 @@ import {
 import type { Queue } from 'bullmq';
 import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { authUsersWithEmail as users } from '../db/auth-users';
+import { creditBalances } from '../credits/credits';
 import { DB } from '../db/db.module';
 import { assertDeliverOn, giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
 import { SupportThreadsService } from '../support/support-threads.service';
 import { TesterAccessService } from './tester-access.service';
-import { isTester } from './testers';
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
@@ -81,9 +82,6 @@ const customerColumns = {
   lastSignInAt: users.lastSignInAt,
   books: sql<number>`(select count(*) from ${books} b where b.creator_id = ${profiles.id} and b.deleted_at is null)::int`,
   purchases: sql<number>`(${paidOrders} + ${paidGifts})::int`,
-  // Samme regel for Ny som i Henvendelser: ikke læst og ikke lukket.
-  threads: sql<number>`(select count(*) from ${supportThreads} t where t.user_id = ${profiles.id})::int`,
-  newThreads: sql<number>`(select count(*) from ${supportThreads} t where t.user_id = ${profiles.id} and t.read_at is null and t.closed_at is null)::int`,
   spent: sql<{ amount: number; currency: string }[]>`coalesce((
     select json_agg(json_build_object('amount', s.amount, 'currency', s.currency) order by s.currency)
     from (
@@ -100,14 +98,15 @@ const customerColumns = {
   ), '[]'::json)`,
 };
 
-type CustomerRow = Omit<AdminCustomer, 'createdAt' | 'lastSignInAt'> & {
+type CustomerRow = Omit<AdminCustomer, 'createdAt' | 'lastSignInAt' | 'credit'> & {
   createdAt: Date;
   lastSignInAt: Date | null;
 };
 
-function toCustomer(row: CustomerRow): AdminCustomer {
+function toCustomer(row: CustomerRow, credit: AdminCustomer['credit']): AdminCustomer {
   return {
     ...row,
+    credit,
     createdAt: row.createdAt.toISOString(),
     lastSignInAt: iso(row.lastSignInAt),
   };
@@ -341,7 +340,11 @@ export class CustomersService {
         .innerJoin(users, eq(users.id, profiles.id))
         .where(where),
     ]);
-    return { items: rows.map(toCustomer), total: total?.count ?? 0 };
+    const credit = await creditBalances(
+      this.db,
+      rows.map((row) => row.id),
+    );
+    return { items: rows.map((row) => toCustomer(row, credit.get(row.id) ?? [])), total: total?.count ?? 0 };
   }
 
   async detail(id: string): Promise<AdminCustomerDetail> {
@@ -369,7 +372,7 @@ export class CustomersService {
       ...customer
     } = row;
 
-    const [[voice], bookRows, purchases, given, redeemed, threads, actions] = await Promise.all([
+    const [[voice], bookRows, purchases, given, redeemed, threads, actions, credit] = await Promise.all([
       this.db.select().from(voices).where(eq(voices.userId, id)),
       this.books(id),
       this.purchases(id),
@@ -377,10 +380,11 @@ export class CustomersService {
       this.giftRows(eq(giftCards.redeemedBy, id)),
       this.threads.forCustomer(id),
       this.actionRows(eq(adminActions.customerId, id)),
+      creditBalances(this.db, [id]),
     ]);
 
     return {
-      customer: { ...toCustomer(customer), locale, providers },
+      customer: { ...toCustomer(customer, credit.get(id) ?? []), locale, providers },
       consents: {
         story: iso(termsAcceptedAt),
         voice: voice
@@ -554,7 +558,21 @@ export class CustomersService {
       .from(giftCards)
       .where(and(eq(giftCards.id, id), isNotNull(giftCards.paidAt)));
     if (!row) throw new NotFoundException();
-    return { ...toAdminGift(row), actions: await this.actionRows(eq(adminActions.targetId, id)) };
+    const [actions, issuedTo] = await Promise.all([
+      this.actionRows(eq(adminActions.targetId, id)),
+      row.gift.issueReason ? this.issuedTo(this.db, id) : null,
+    ]);
+    return { ...toAdminGift(row), actions, issuedTo: await this.person(issuedTo) };
+  }
+
+  private async person(id: string | null): Promise<AdminPerson | null> {
+    if (!id) return null;
+    const [row] = await this.db
+      .select({ id: profiles.id, name: profiles.name, email: users.email })
+      .from(profiles)
+      .innerJoin(users, eq(users.id, profiles.id))
+      .where(eq(profiles.id, id));
+    return row ?? null;
   }
 
   // Et gavekort uden betaling. Det sendes med det samme eller på det planlagte

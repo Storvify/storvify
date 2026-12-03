@@ -344,8 +344,8 @@ når der skal laves lyd.
   til brugeren, ikke til bogen. Den er det eneste sted, stemmen findes mellem
   to lydjob.
 - **En klon lever kun i ét lydjob:** klon fra prøven, lav lyden, slet klonen.
-  Testsætning, teaser, hele bogen og genindspilning af et kapitel er hvert sit
-  job. Hele bogen er ét job, så den læses op med én klon.
+  Teaser (som også er testen af klonen), hele bogen og genindspilning af et
+  kapitel er hvert sit job. Hele bogen er ét job, så den læses op med én klon.
 - **Antal pladser begrænser kun, hvor mange job der kører på én gang,** ikke
   hvor mange brugere der har en stemme. Er alle pladser optaget, venter
   jobbet i køen.
@@ -383,7 +383,11 @@ bogen i api'en (`Book.role`).
 - Skaberen inviterer familien fra `/family` (`book_invites`): en **mail** sendes
   via Brevo og kan bruges én gang; et **delelink** sender skaberen selv videre,
   og det virker for alle, til skaberen lukker det. Begge fører til
-  `/invite/{token}`, hvor man logger ind og får `recipient`. At lukke et link
+  `/invite/{token}`, hvor man logger ind og får `recipient`. En færdig bog kan
+  også deles med "Del bog" i bogmenuen og på `/books/:id/read` (en modal med
+  mail og en liste over, hvem der har adgang). Mailen findes i to udgaver: har
+  adressen en konto, står der "log ind og se bogen", ellers "opret en gratis
+  konto". Skaberen ser ikke, hvilken der blev sendt. At lukke et link
   fjerner ikke adgang, der allerede er givet; det gør "Fjern" på personen.
 
 ## Sletning af en bog
@@ -396,6 +400,11 @@ bogen i api'en (`Book.role`).
   transskriptioner, opsætning, jobs og `ai_usage` følger med via cascade. Rå
   lyd er allerede væk efter 7 dage.
 - Stemmen hører til brugeren og ikke til bogen, så den slettes ikke med.
+- **En konto med bøger kan ikke slettes.** `books.creator_id` er `restrict`,
+  så en sletning af brugeren (også fra Supabase-dashboardet) fejler, så længe
+  vedkommende er skaber af en bog, også en slettet, der ikke er purget endnu.
+  Familien må ikke miste en bog uden varsel. Bøgerne skal slettes eller gives
+  videre først. Hvordan man giver en bog videre, er ikke bygget endnu.
 - Ikke afklaret endnu: hvad en modtager af en gave kan (fjerne bogen fra sit
   eget bibliotek?), og om en betalt bog eller en bog givet væk kan slettes.
 

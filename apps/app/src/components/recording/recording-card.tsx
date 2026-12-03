@@ -1,23 +1,57 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { clock } from '../../lib/duration';
-import { CheckIcon, MicIcon, PauseIcon, RetryIcon } from '../icons';
+import { CheckIcon, PauseIcon, PlayIcon, RetryIcon, XIcon } from '../icons';
+import { RestartDialog } from './restart-dialog';
+import {
+  MAIN_CIRCLE,
+  MAIN_ICON,
+  MAIN_LABEL,
+  MAIN_SLOT,
+  SIDE_CIRCLE,
+  SIDE_LABEL,
+  SIDE_SLOT,
+  SLOT,
+  SLOTS,
+} from './slots';
+
+// Efter et tryk med mus eller finger slipper knappen fokus. Ellers tegner
+// browseren fokusringen, fx når knappen skifter (pause / fortsæt), eller en
+// modal giver fokus tilbage. Ringen er til tastaturet, hvor klikket har
+// detail 0, og der bliver fokus stående.
+function dropPointerFocus(event: MouseEvent<HTMLButtonElement>) {
+  if (event.detail > 0) event.currentTarget.blur();
+}
 
 // Ulige antal, så der er én søjle i midten. Bølgen er spejlet: stemmens dybe
 // frekvenser står i midten, de lyse ude mod kanterne.
 const BARS = 34;
-const HALF = (BARS - 1) / 2;
+// Frekvensbåndene fra midten og ud, ca. 90-2800 Hz, hvor talen ligger.
+const BINS = 33;
 // Laveste højde, så bølgen ikke forsvinder, når man tier.
 const REST = 0.12;
-// Er optagelsen længere end det, spørger "Start forfra" først: et forkert tryk
-// må ikke koste flere minutters fortælling (#96).
-const CONFIRM_RESTART_SECONDS = 10;
 
-// Interviewets optagelse (designet I3 og I3.1 i Start/StoryFlow): et mørkt kort
-// med tiden, en mint bølge, der følger stemmen, og pause. På pause skjules
-// bølgen, og man vælger forfra, fortsæt eller færdig. Søjlerne opdateres
-// direkte i DOM'en hver frame, ikke via React, så telefonen ikke skal rendere
-// 60 gange i sekundet.
+// Søjlens afstand fra bølgens midte, fra 0 i midten til 1 yderst.
+function spread(i: number, count: number) {
+  const half = (count - 1) / 2;
+  return Math.abs(i - half) / half;
+}
+
+// Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.
+function resting(distance: number) {
+  return REST + 0.35 * Math.cos((distance * Math.PI) / 2);
+}
+// Midten under optagelsen: pause, fortsæt og behold (ved start forfra) står
+// som sidepladserne.
+const PLAIN = 'border border-base-300 bg-base-100 text-base-content group-hover:border-base-content/20';
+
+// Interviewets optagelse (designet I3 og I3.1 i Start/StoryFlow): et kort i
+// temaets egen flade (som sideknapperne, så det passer i lys, mørk og høj
+// kontrast) med tiden og en mint bølge, der følger stemmen, og under det bundens tre
+// pladser (slots.ts), så knapperne står præcis, hvor svar, mikrofonen og skriv
+// stod: start forfra, pause og færdig. På pause bliver pause til fortsæt, og
+// bølgen dæmpes (#123). Søjlerne opdateres direkte i DOM'en hver frame, ikke
+// via React, så telefonen ikke skal rendere 60 gange i sekundet.
 export function RecordingCard({
   analyser,
   seconds,
@@ -27,23 +61,54 @@ export function RecordingCard({
   onRestart,
   onFinish,
   finishLabel,
+  pausedLabel,
+  progress,
+  minutesLeft,
+  onClose,
 }: {
   analyser: AnalyserNode | null;
   // Optagelsens længde indtil nu.
   seconds: number;
   paused: boolean;
   onPause: () => void;
-  // Uden onResume vises "Fortsæt" ikke, fx når loftet for længden er nået.
+  // Uden onResume er fortsæt slukket på pause, fx når loftet for længden er
+  // nået; svaret kan stadig gemmes med "Færdig".
   onResume?: () => void;
   onRestart: () => void;
   onFinish: () => void;
-  // Knappen, der afslutter. Uden den står der "Færdig med svaret" som i interviewet.
+  // Knappen, der afslutter. Uden den står der "Færdig" som i interviewet.
   finishLabel?: string;
+  // Teksten over tiden på pause. Uden den står der "På pause".
+  pausedLabel?: string;
+  // Hvor langt der er til emnets minimum, fra 0 til 1, med optagelsen, der er
+  // i gang. Under 1 står "Færdig" slukket med en ring, der fyldes, og kan
+  // ikke gemme endnu: et tryk viser et tip midt over knapperne et øjeblik,
+  // mens optagelsen fortsætter. Kan optagelsen ikke fortsætte (uden onResume),
+  // kan man altid gemme, så man aldrig sidder fast. Uden progress kan
+  // "Færdig" altid trykkes.
+  progress?: number;
+  // Minutterne, der mangler til minimum. Står inde i "Færdig" i stedet for
+  // fluebenet, mens den er låst.
+  minutesLeft?: number;
+  // Lukker kortet uden at gemme eller slette: et kryds i hjørnet. Uden den
+  // står der intet kryds.
+  onClose?: () => void;
 }) {
   const { t } = useI18n();
   const bars = useRef<(HTMLSpanElement | null)[]>([]);
-  // "Start forfra" er trykket på en lang optagelse og venter på et ja.
+  // "Start forfra" er trykket og venter på et ja i en modal (RestartDialog),
+  // så et fejltryk ikke sletter optagelsen. Optagelsen holder pause imens.
   const [confirming, setConfirming] = useState(false);
+  const short = progress !== undefined && progress < 1;
+  const locked = short && onResume !== undefined;
+  // "Færdig" er trykket før minimum: tippet står et øjeblik midt over rækken
+  // og forsvinder af sig selv.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(false), 3000);
+    return () => clearTimeout(timer);
+  }, [hint]);
 
   useEffect(() => {
     if (!analyser || paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -51,145 +116,215 @@ export function RecordingCard({
     let frame = 0;
     function draw() {
       analyser!.getByteFrequencyData(data);
-      bars.current.forEach((bar, i) => {
-        if (!bar) return;
-        const distance = Math.abs(i - HALF);
-        // Ca. 90-2800 Hz, hvor talen ligger. Lidt lavere ude mod kanterne.
-        const level = (data[1 + Math.round(distance * 2)] ?? 0) / 255;
-        const scale = REST + (1 - REST) * level * (1 - (distance / HALF) * 0.45);
+      for (let i = 0; i < BARS; i++) {
+        const bar = bars.current[i];
+        if (!bar) continue;
+        const distance = spread(i, BARS);
+        // Lidt lavere ude mod kanterne.
+        const level = (data[1 + Math.round(distance * BINS)] ?? 0) / 255;
+        const scale = REST + (1 - REST) * level * (1 - distance * 0.45);
         bar.style.transform = `scaleY(${scale})`;
-      });
+      }
       frame = requestAnimationFrame(draw);
     }
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [analyser, paused]);
 
-  // Fast minimumshøjde, så kortet ikke hopper, når bølgen og pauseknappen
-  // skifter til knapperne på pause og tilbage. På en kort telefon (fx iPhone
-  // SE) er kortet lavere, så ledetrådene over det kan ses, mens man taler.
-  // På pause står kortet vandret allerede fra md, med "Færdig" kort indtil lg;
-  // det stables først, når knapperne ikke kan stå på én linje. Under
-  // optagelsen skal bølgen have plads, så den venter til lg.
+  // Optagelse, pause og start forfra har samme opbygning (tid, bølge eller
+  // spørgsmål, tre pladser), så intet hopper, når man skifter. Kortet er lige
+  // så smalt på desktop som på mobil. På en kort telefon (fx iPhone SE) er det
+  // lavere, så ledetrådene over det kan ses, mens man taler.
   return (
-    <div
-      className={`sv-recorder flex w-full flex-col items-center gap-6 rounded-3xl bg-primary px-6 py-7 text-primary-content max-sm:[@media(max-height:700px)]:gap-4 max-sm:[@media(max-height:700px)]:py-5 lg:min-h-40 lg:short:min-h-32 lg:flex-row lg:justify-between lg:gap-10 lg:px-10 ${paused ? 'md:flex-row md:justify-between md:gap-8 md:px-8' : ''}`}
-    >
-      <div
-        className={`flex flex-col items-center gap-1.5 lg:w-40 lg:items-start ${paused ? 'md:items-start' : ''}`}
-        aria-live="polite"
-      >
-        <p className="sv-eyebrow flex items-center gap-2 text-primary-content/80">
-          {paused ? (
-            <PauseIcon className="size-3.5" />
-          ) : (
-            <span className="size-2.5 animate-pulse rounded-full bg-accent" aria-hidden />
-          )}
-          {t(paused ? 'interview.paused' : 'interview.recording')}
-        </p>
-        <p className="sv-display text-[44px] leading-none tabular-nums max-sm:[@media(max-height:700px)]:text-[36px] lg:text-4xl">{clock(seconds)}</p>
+    <div className="flex w-full flex-col items-center gap-3">
+      <div className="relative flex w-full max-w-xl flex-col items-center gap-5 rounded-3xl border border-base-300 bg-base-100 px-6 py-6 text-base-content max-sm:short:gap-3 max-sm:short:py-4">
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('interview.closeRecorder')}
+            className="btn btn-ghost btn-circle btn-sm absolute top-3 right-3 sv-muted"
+          >
+            <XIcon className="size-5" />
+          </button>
+        )}
+        <div className="flex flex-col items-center gap-1.5" aria-live="polite">
+          <p className="sv-eyebrow sv-muted flex items-center gap-2">
+            {paused ? (
+              <PauseIcon className="size-3.5" />
+            ) : (
+              <span className="size-2.5 animate-pulse rounded-full bg-accent" aria-hidden />
+            )}
+            {paused ? (pausedLabel ?? t('interview.paused')) : t('interview.recording')}
+          </p>
+          <p className="sv-display text-[44px] leading-none tabular-nums max-sm:short:text-[36px]">
+            {clock(seconds)}
+          </p>
+        </div>
+
+        {/* På pause står bølgen stille og dæmpet, så kortet bevarer sin højde. */}
+        <div
+          className={`flex h-[88px] w-full items-center justify-center transition-opacity max-sm:short:h-14 ${paused ? 'opacity-40' : ''}`}
+          aria-hidden
+        >
+          {/* Fade på søjlerne selv, ikke hele feltet, så den også ses, når feltet er bredere end bølgen. */}
+          <div className="sv-wave-fade flex h-full max-w-full items-center gap-1">
+            {Array.from({ length: BARS }, (_, i) => (
+              <span
+                key={i}
+                ref={(el) => {
+                  bars.current[i] = el;
+                }}
+                className="h-full w-1.5 rounded-full bg-accent transition-transform duration-75 [transform:scaleY(var(--rest))]"
+                style={{ '--rest': resting(spread(i, BARS)) } as CSSProperties}
+              />
+            ))}
+          </div>
+        </div>
       </div>
 
-      {!paused && (
-        <div className="flex h-[88px] w-full items-center justify-center max-sm:[@media(max-height:700px)]:h-14 lg:w-auto lg:flex-1" aria-hidden>
-          {/* Fade på søjlerne selv, ikke hele feltet, så den også ses, når feltet er bredere end bølgen. */}
-          <div className="sv-wave-fade flex h-full items-center gap-1">
-            {Array.from({ length: BARS }, (_, i) => {
-              const distance = Math.abs(i - HALF) / HALF;
-              // Uden lyd (eller med reduceret bevægelse) står en rolig, spejlet bølge.
-              const resting = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
-              return (
-                <span
-                  key={i}
-                  ref={(el) => {
-                    bars.current[i] = el;
-                  }}
-                  className="h-full w-1.5 rounded-full bg-gradient-to-b from-accent to-[#9FEBDD] transition-transform duration-75"
-                  style={{ transform: `scaleY(${resting})` }}
-                />
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {paused && confirming ? (
-        <div role="alertdialog" aria-labelledby="restart-confirm" className="flex w-full flex-col items-center gap-3 sm:w-auto md:items-end">
-          <p id="restart-confirm" className="text-center text-[17px] font-medium md:text-right">
-            {t('interview.restartConfirm')}
-          </p>
-          <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
-            <button
-              type="button"
-              onClick={() => {
-                setConfirming(false);
-                onRestart();
-              }}
-              className="btn btn-ghost btn-lg rounded-full text-base font-medium text-primary-content hover:bg-primary-content/10"
-            >
-              <RetryIcon className="size-5" />
-              {t('interview.restartDelete')}
-            </button>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setConfirming(false)}
-              className="btn btn-lg rounded-full border-0 bg-primary-content text-base font-bold text-primary"
-            >
-              {t('interview.restartKeep')}
-            </button>
-          </div>
-        </div>
-      ) : paused ? (
-        <div className="flex w-full flex-col-reverse gap-2.5 sm:w-auto sm:flex-row sm:items-center">
-          <button
-            type="button"
-            onClick={() => (seconds > CONFIRM_RESTART_SECONDS ? setConfirming(true) : onRestart())}
-            className="btn btn-ghost btn-lg rounded-full text-base font-medium text-primary-content hover:bg-primary-content/10"
+      {confirming && <RestartDialog onClose={() => setConfirming(false)} onRestart={onRestart} />}
+      {/* Start forfra, pause / fortsæt og færdig på svar, mikrofonen og
+          skrivs pladser. "Færdig" ser ud som start forfra, når den kan
+          trykkes; før minimum er den dæmpet med en ring, der fyldes. Uden
+          onResume (loftet for længden er nået) står fortsæt slukket. */}
+      <div className={`relative ${SLOTS}`}>
+        <span aria-live="polite" className="sr-only">
+          {hint && t('interview.notEnough')}
+        </span>
+        <SideButton
+          icon={<RetryIcon className="size-5" />}
+          label={t('interview.restart')}
+          // Optagelsen holder pause, mens man svarer, og bliver på pause,
+          // hvis man beholder den.
+          onClick={() => {
+            if (!paused) onPause();
+            setConfirming(true);
+          }}
+        />
+        {paused ? (
+          <MainButton
+            surface={PLAIN}
+            icon={<PlayIcon className={MAIN_ICON} />}
+            label={t('interview.resume')}
+            onClick={onResume}
+          />
+        ) : (
+          <MainButton
+            surface={PLAIN}
+            icon={<PauseIcon className={MAIN_ICON} />}
+            label={t('interview.pause')}
+            onClick={onPause}
+          />
+        )}
+        {/* Tippet ved en låst "Færdig" står et øjeblik over knappen. På en
+            smal telefon slutter det ved knappens højre kant, så det ikke
+            løber ud over skærmen. */}
+        <div className="relative">
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute bottom-full right-0 mb-1 rounded-xl bg-neutral px-3 py-1.5 text-sm font-medium whitespace-nowrap text-neutral-content transition-opacity duration-200 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 ${hint ? 'opacity-100' : 'opacity-0'}`}
           >
-            <RetryIcon className="size-5" />
-            {t('interview.restart')}
-          </button>
-          {onResume && (
-            <button
-              type="button"
-              onClick={onResume}
-              className="btn btn-accent btn-lg rounded-full text-base font-bold"
-            >
-              <MicIcon className="size-5" />
-              {t('interview.resume')}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onFinish}
-            className="btn btn-lg rounded-full border-0 bg-primary-content text-base font-bold text-primary"
-          >
-            <CheckIcon className="size-5" />
-            {finishLabel ?? (
-              <>
-                <span className="md:max-lg:hidden">{t('interview.finish')}</span>
-                <span className="hidden md:max-lg:inline">{t('interview.finishShort')}</span>
-              </>
-            )}
-          </button>
+            {t('interview.notEnough')}
+          </span>
+          <SideButton
+            progress={short ? progress : undefined}
+            disabled={locked}
+            icon={
+              locked && minutesLeft !== undefined ? (
+                <span className="text-xs font-bold leading-none tabular-nums text-base-content/70">
+                  {t('recorder.minutesLeft', { minutes: minutesLeft })}
+                </span>
+              ) : (
+                <CheckIcon className="size-5" />
+              )
+            }
+            label={finishLabel ?? t('interview.finishShort')}
+            onClick={locked ? () => setHint(true) : onFinish}
+          />
         </div>
-      ) : (
-        // Samme bredde som tiden til venstre, så bølgen står midt i kortet.
-        <div className="flex justify-end lg:w-40">
-          <div className="flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={onPause}
-              aria-label={t('interview.pause')}
-              className="flex size-[68px] items-center justify-center rounded-full bg-primary-content text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-content"
-            >
-              <PauseIcon className="size-7" />
-            </button>
-            <span className="text-[15px] text-primary-content/80">{t('interview.pause')}</span>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
+  );
+}
+
+// Den store knap i midten. Uden onClick er den slukket.
+function MainButton({
+  surface,
+  icon,
+  label,
+  onClick,
+}: {
+  surface: string;
+  icon: ReactNode;
+  label: string;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        dropPointerFocus(event);
+        onClick?.();
+      }}
+      disabled={!onClick}
+      className={`${SLOT} ${MAIN_SLOT} disabled:opacity-40`}
+    >
+      <span className={`${MAIN_CIRCLE} group-disabled:scale-100 ${surface}`}>{icon}</span>
+      <span className={MAIN_LABEL}>{label}</span>
+    </button>
+  );
+}
+
+// En lille knap i siden. Med progress står en
+// ring rundt om cirklen, der fyldes fra toppen og med uret. Slukket
+// (disabled) er den dæmpet, men kan stadig trykkes, så et tip kan vises.
+function SideButton({
+  progress,
+  disabled = false,
+  icon,
+  label,
+  onClick,
+}: {
+  progress?: number;
+  disabled?: boolean;
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        dropPointerFocus(event);
+        onClick?.();
+      }}
+      aria-disabled={disabled || undefined}
+      className={`${SLOT} ${SIDE_SLOT}`}
+    >
+      <span
+        className={`${SIDE_CIRCLE} ${disabled ? 'text-base-content/40 group-hover:border-base-300' : ''}`}
+      >
+        {progress !== undefined && (
+          // -inset-[5px]: cirklen har en kant på 1 px, så ringen bliver 56 px og står midt om den.
+          <svg viewBox="0 0 56 56" className="absolute -inset-[5px] -rotate-90" aria-hidden>
+            <circle cx="28" cy="28" r="26.5" fill="none" strokeWidth="3" className="stroke-base-300" />
+            <circle
+              cx="28"
+              cy="28"
+              r="26.5"
+              pathLength={1}
+              fill="none"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={`${progress} 1`}
+              className="stroke-primary transition-[stroke-dasharray] duration-700 ease-out motion-reduce:transition-none"
+            />
+          </svg>
+        )}
+        {icon}
+      </span>
+      <span className={`whitespace-nowrap ${SIDE_LABEL} ${disabled ? 'opacity-50' : ''}`}>{label}</span>
+    </button>
   );
 }

@@ -1,4 +1,7 @@
 // Brandfilerne ligger i public/brand og serveres fra roden.
 export const LOGO = '/brand/logo/storvify-logo-lys.svg';
 export const LOGO_DARK = '/brand/logo/storvify-logo-mork.svg';
+// Ensfarvede udgaver: bordeaux (næsten sort) på lys, creme på mørk.
+export const LOGO_MONO = '/brand/logo/storvify-logo-bordeaux.svg';
+export const LOGO_MONO_DARK = '/brand/logo/storvify-logo-cream.svg';
 export const SYMBOL = '/brand/symbol/storvify-symbol-lys.svg';

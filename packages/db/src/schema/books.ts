@@ -38,9 +38,11 @@ export const books = pgTable(
     // Kort kode til adresser (BookCodeSchema). Nullable, indtil en senere
     // migration gør den påkrævet (udvid, træk sammen).
     code: text().unique(),
+    // Restrict: en konto med bøger kan ikke slettes, før der er taget stilling
+    // til bøgerne, så familien ikke mister dem uden varsel (docs/DOMAIN.md).
     creatorId: uuid()
       .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
+      .references(() => profiles.id, { onDelete: 'restrict' }),
     title: text().notNull(),
     // Omslagets farve, ens i lyst og mørkt tema. Skaberen kan skifte den.
     coverColor: text().$type<BookCoverColor>().notNull().default('bordeaux'),
