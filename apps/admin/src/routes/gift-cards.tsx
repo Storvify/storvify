@@ -29,7 +29,6 @@ import {
 } from '../components/customer-parts';
 import {
   badgeClass,
-  formatDateTime,
   LoadState,
   PageHeader,
   Pager,
