@@ -512,6 +512,20 @@
       "when": 1796309924485,
       "tag": "0072_story_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796340384583,
+      "tag": "0073_social_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796340385792,
+      "tag": "0074_social_media_bucket",
+      "breakpoints": true
     }
   ]
 }

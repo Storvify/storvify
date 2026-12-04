@@ -17,3 +17,4 @@ export * from './gifts';
 export * from './invites';
 export * from './admin';
 export * from './credits';
+export * from './social';

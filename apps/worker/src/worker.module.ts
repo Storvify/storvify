@@ -12,6 +12,7 @@ import { GiftsModule } from './gifts/gifts.module';
 import { ReportsModule } from './reports/reports.module';
 import { RequestsModule } from './requests/requests.module';
 import { RetentionModule } from './retention/retention.module';
+import { SocialModule } from './social/social.module';
 import { TranscriptionModule } from './transcription/transcription.module';
 import { VoiceSampleModule } from './voice-sample/voice-sample.module';
 import { WritingModule } from './writing/writing.module';
@@ -35,6 +36,7 @@ import { WritingModule } from './writing/writing.module';
     RequestsModule,
     VoiceSampleModule,
     ReportsModule,
+    SocialModule,
   ],
 })
 export class WorkerModule {}

@@ -27,6 +27,8 @@ export const QUEUES = {
   orders: 'orders',
   // Faste rapporter til os, fx antal nye brugere hver morgen.
   reports: 'reports',
+  // Vores egne opslag på Facebook og Instagram, udgivet via Meta Graph API.
+  social: 'social',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
