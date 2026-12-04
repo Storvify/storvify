@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type { BookTopics } from '@storvify/shared';
 import type { DOMAttributes, ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../ui/spaced';
 import { BookOpenIcon, CompassIcon, GripIcon, MicIcon, PencilIcon, XIcon } from '../icons';
 import { SortableKeys } from './topic-order';
 
@@ -181,7 +182,12 @@ function TopicMeter({ count, min, max }: { count: number; min: number; max: numb
     count < min
       ? t('topics.meter.needed', { count: min - count })
       : count < max
-        ? t('topics.meter.room', { count: max - count })
+        ? (
+          <Spaced>
+            {t('topics.meter.ready')}
+            {t('topics.meter.room', { count: max - count })}
+          </Spaced>
+        )
         : t('topics.meter.full');
   return (
     <div className="mt-4">

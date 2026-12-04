@@ -49,8 +49,9 @@ import { TellMoreCard, TellMoreComposer, type TellMoreAbout } from '../../compon
 import { TopicBar, TopicRing } from '../../components/book/topic-progress';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { loadDraft } from '../../lib/answer-draft';
-import { answerSource, answerSourceParts, answerWhen } from '../../lib/answer-source';
+import { answerSourceParts, answerWhen } from '../../lib/answer-source';
 import { answerMainAsk, ASK_BADGE, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../../lib/text-draft';
 import { bookTotals, hasContent } from '../../lib/book-progress';
@@ -1262,28 +1263,21 @@ function AnswerParagraph({
     <div className="group">
       <div className="flex items-start justify-between gap-3">
         <p className="pt-1.5 text-[13px] sv-muted">
-          {answerSource(answer, t, locale)}
-          {/* Et afsnit, brugeren har rettet, siger det, og hvornår. */}
-          {answer.editedAt && (
-            <>
-              {' · '}
+          <Spaced>
+            {answerSourceParts(answer, t, locale)}
+            {/* Et afsnit, brugeren har rettet, siger det, og hvornår. */}
+            {answer.editedAt && (
               <span className="font-medium text-base-content">
                 {t('answers.updated', { when: answerWhen(answer.editedAt, t, locale) })}
               </span>
-            </>
-          )}
-          {answer.unclear && (
-            <>
-              {' · '}
-              <span className="font-medium text-error">{t('answers.unclear')}</span>
-            </>
-          )}
-          {copied && (
-            <span role="status" className="font-medium text-base-content">
-              {' · '}
-              {t('answers.copied')}
-            </span>
-          )}
+            )}
+            {answer.unclear && <span className="font-medium text-error">{t('answers.unclear')}</span>}
+            {copied && (
+              <span role="status" className="font-medium text-base-content">
+                {t('answers.copied')}
+              </span>
+            )}
+          </Spaced>
         </p>
         {!touch && (
           <div className="-mr-2 flex shrink-0 items-center">

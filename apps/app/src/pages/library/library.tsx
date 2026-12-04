@@ -6,11 +6,13 @@ import { Link, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
 import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { useAvatarUrl, useDisplayName } from '../../lib/user';
 import { Avatar } from '../../components/ui/avatar';
 import { bookPath, currentStagePath } from '../../lib/stages';
 import { formatDuration } from '../../lib/duration';
 import { FitTitle } from '../../components/book/fit-title';
+import { DarkModeHint } from '../../components/account/dark-mode-hint';
 import { Onboarding } from '../../components/onboarding/onboarding';
 
 // Visningen huskes pr. enhed, så kunden får den, de bedst kan lide, næste gang.
@@ -59,7 +61,7 @@ type T = ReturnType<typeof useI18n>['t'];
 // Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
 // Den følger trinnet, ikke status: status er allerede 'ready' fra købet, mens
 // resten af bogen skrives, gennemlæses og læses op.
-function cardSubtitle(book: Book, t: T, locale: string): string {
+function cardSubtitle(book: Book, t: T, locale: string): string | string[] {
   const { stage, actor } = book.progress;
   const turn = actor === 'user' ? 'user' : 'storvify';
   switch (stage) {
@@ -88,23 +90,23 @@ function cardSubtitle(book: Book, t: T, locale: string): string {
   }
   // Uden lyd er bogen kun en bog, indtil oplæsningen er bygget.
   if (book.status === 'ready') {
-    return t(book.audioSeconds > 0 ? 'books.bookAndAudio' : 'books.bookOnly', {
-      total: book.chapters.total,
-    });
+    const { total } = book.chapters;
+    return [
+      t(book.audioSeconds > 0 ? 'books.bookAndAudio' : 'books.bookOnly'),
+      t(total === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', { count: total }),
+    ];
   }
   return t(`status.${book.status}`);
 }
 
 // På mobil står hver del af teksten ("Bog og lydbog", "6 kapitler") på sin egen
-// linje, så tallet ikke deles fra sit ord. Fra md står de på én linje med prikken.
-function CardSubtitle({ text }: { text: string }) {
+// linje, så tallet ikke deles fra sit ord. Fra md står de på én linje med luft
+// imellem.
+function CardSubtitle({ text }: { text: string | string[] }) {
   return (
-    <span className="sv-muted flex flex-col text-sm md:block md:text-15">
-      {text.split(' · ').map((part, i) => (
-        <span key={part}>
-          {i > 0 && <span className="max-md:hidden"> · </span>}
-          {part}
-        </span>
+    <span className="sv-muted flex flex-col text-sm md:flex-row md:flex-wrap md:gap-x-3 md:text-15">
+      {[text].flat().map((part) => (
+        <span key={part}>{part}</span>
       ))}
     </span>
   );
@@ -335,6 +337,8 @@ export function Library() {
         </div>
       </section>
 
+      <DarkModeHint userId={session.user.id} />
+
       {/* Uden bøger står et eksempel, så en ny bruger kan se, hvad boksen viser (#120). */}
       {books.length === 0 && <ExampleContinue />}
       {current && (
@@ -366,12 +370,13 @@ export function Library() {
                     før AI'en finder dem. */}
                 {locked
                   ? t('continue.readyLead')
-                  : current[counted(current)].total > 0
-                    ? t(`continue.lastActive.${counted(current)}`, {
-                        ...current[counted(current)],
-                        when: sinceDays(current.updatedAt, locale),
-                      })
-                    : t('continue.lastActiveNoChapters', { when: sinceDays(current.updatedAt, locale) })}
+                  : (
+                    <Spaced>
+                      {current[counted(current)].total > 0 &&
+                        t(`continue.lastActive.${counted(current)}`, current[counted(current)])}
+                      {t('continue.lastActiveWhen', { when: sinceDays(current.updatedAt, locale) })}
+                    </Spaced>
+                  )}
               </p>
             </div>
           </div>
@@ -436,9 +441,13 @@ export function Library() {
         </div>
         {view === 'list' ? (
           <div className="flex flex-col">
-            {books.map((book) => {
+            {books.map((book, i) => {
               return (
-                <div key={book.id} className="flex items-center gap-2 border-t border-base-300 py-3 last:border-b md:gap-3">
+                <div
+                  key={book.id}
+                  data-tour={i === 0 ? 'book' : undefined}
+                  className="flex items-center gap-2 border-t border-base-300 py-3 last:border-b md:gap-3"
+                >
                   <Link to={bookLink(book)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 hover:bg-base-200 md:gap-4">
                     {/* Bogen står på en lille flade som i gittervisningen, så den kan ses på både lys og mørk baggrund. */}
                     <span
@@ -467,6 +476,7 @@ export function Library() {
                 </div>
               );
             })}
+            {books.length === 0 && <ExampleBookRow />}
             <Link to="/books/create" data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
               <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
                 <PlusIcon className="size-5" />
@@ -476,9 +486,10 @@ export function Library() {
           </div>
         ) : (
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 md:short:gap-6 lg:grid-cols-4">
-          {books.map((book) => {
+          {/* Onboardingens tur peger på den første bog (data-tour="book"). */}
+          {books.map((book, i) => {
             return (
-              <div key={book.id} className="relative">
+              <div key={book.id} data-tour={i === 0 ? 'book' : undefined} className="relative">
               <Link to={bookLink(book)} className="group flex flex-col gap-2.5 md:gap-4">
                 {/* Samme luft under omslaget som over knapperne i toppen: 12 px
                     over ⋯ på mobil (BookMenu, top-3), 16 px fra md. Mellem sm og
@@ -506,8 +517,9 @@ export function Library() {
               </div>
             );
           })}
-          <Link to="/books/create" data-tour="new-book" className="flex flex-col gap-2.5 md:gap-4">
-            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center sm:h-[288px] md:gap-3.5 md:rounded-box">
+          {books.length === 0 && <ExampleBookCard />}
+          <Link to="/books/create" data-tour="new-book" className="group flex flex-col gap-2.5 md:gap-4">
+            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center transition-colors group-hover:bg-base-200 group-focus-visible:bg-base-200 sm:h-[288px] md:gap-3.5 md:rounded-box">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
                 <PlusIcon className="size-[22px] md:size-6" />
               </span>
@@ -525,15 +537,77 @@ export function Library() {
   );
 }
 
+// Et bogkort med samme eksempel som "Fortsæt hvor du slap" ("Mit liv") til en
+// bruger uden bøger, så man kan se, hvor bogen kommer til at ligge. Samme
+// udseende som et rigtigt kort, men nedtonet, mærket som et eksempel og uden
+// link. Onboardingens tur peger på det (data-example).
+function ExampleBookCard() {
+  const { t } = useI18n();
+  return (
+    <div data-tour="book" data-example className="relative flex flex-col gap-2.5 md:gap-4">
+      <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-3 sm:h-[288px] sm:pb-6 md:short:h-[240px] md:rounded-box md:pb-4">
+        <div className="flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 opacity-60 sm:h-[200px] sm:w-[140px] sm:rounded-[4px_10px_10px_4px] sm:border-l-[7px] sm:px-4 sm:py-[18px] sv-cover-cream">
+          <span className="sv-display text-[15px] leading-tight tracking-normal sm:text-[19px]">
+            {t('continue.example.title')}
+          </span>
+          <span className="flex gap-[3px]" aria-hidden>
+            <span className="size-[5px] rounded-full bg-(--sv-dot-1) sm:size-1.5" />
+            <span className="size-[5px] rounded-full bg-(--sv-dot-2) sm:size-1.5" />
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-0.5 opacity-60 md:gap-1">
+        <span className="text-base font-bold leading-snug md:text-lg">{t('continue.example.title')}</span>
+        <span className="sv-muted text-sm md:text-15">{t('continue.example.lead')}</span>
+      </div>
+      <span className="absolute left-1.5 top-4 flex h-9 items-center rounded-field border border-base-300 bg-base-100 px-2.5 text-[13px] font-medium md:left-3 md:h-11 md:px-4 md:text-15">
+        {t('continue.example.badge')}
+      </span>
+    </div>
+  );
+}
+
+// Det samme eksempel som en række i listevisningen.
+function ExampleBookRow() {
+  const { t } = useI18n();
+  return (
+    <div
+      data-tour="book"
+      data-example
+      className="flex items-center gap-2 border-y border-base-300 py-3 md:gap-3"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3 p-1 opacity-60 md:gap-4">
+        <span aria-hidden className="flex shrink-0 items-center justify-center rounded-xl bg-base-200 px-3 py-1.5">
+          <span className="flex h-[64px] w-12 items-start rounded-[2px_5px_5px_2px] border-l-4 p-1.5 md:h-[72px] md:w-14 sv-cover-cream">
+            <span className="flex gap-0.5">
+              <span className="size-1 rounded-full bg-(--sv-dot-1)" />
+              <span className="size-1 rounded-full bg-(--sv-dot-2)" />
+            </span>
+          </span>
+        </span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-base font-bold leading-snug md:text-lg">{t('continue.example.title')}</span>
+          <span className="sv-muted text-sm md:text-15">{t('continue.example.lead')}</span>
+        </span>
+      </div>
+      <span className="shrink-0 rounded-field border border-base-300 bg-base-100 px-2.5 py-2 text-[13px] font-medium leading-none md:px-4 md:text-15">
+        {t('continue.example.badge')}
+      </span>
+    </div>
+  );
+}
+
 // "Fortsæt hvor du slap" med dummy-indhold til en bruger uden bøger. Samme
 // udseende som den rigtige boks, men nedtonet og mærket som et eksempel.
-// Knappen starter den første bog.
+// Knappen starter den første bog. Onboardingens tur peger også på den
+// (data-example giver trinnet en tekst, der passer til et eksempel).
 function ExampleContinue() {
   const { t } = useI18n();
   return (
     <section
       aria-labelledby="eksempel"
       data-tour="continue"
+      data-example
       className="sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 md:short:py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:py-7 lg:short:py-5"
     >
       <div className="flex flex-col gap-3 md:gap-4">
@@ -547,7 +621,12 @@ function ExampleContinue() {
           <h2 id="eksempel" className="text-22 font-bold leading-tight md:text-28">
             {t('continue.example.title')}
           </h2>
-          <p className="text-15 text-primary-content/80 md:text-lg">{t('continue.example.lead')}</p>
+          <p className="text-15 text-primary-content/80 md:text-lg">
+            <Spaced>
+              {t('continue.example.lead')}
+              {t('continue.example.when')}
+            </Spaced>
+          </p>
         </div>
       </div>
       <div className="flex lg:justify-end">

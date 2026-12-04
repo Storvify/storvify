@@ -42,9 +42,11 @@ import {
   LuList,
   LuLock,
   LuLogOut,
+  LuMaximize,
   LuMail,
   LuMessageCircle,
   LuMic,
+  LuMinimize,
   LuMonitor,
   LuMonitorSmartphone,
   LuSunMoon,
@@ -97,6 +99,8 @@ export const GridIcon = lucide(LuLayoutGrid);
 export const VolumeIcon = lucide(LuVolume2);
 export const VolumeLowIcon = lucide(LuVolume1);
 export const VolumeOffIcon = lucide(LuVolumeX);
+export const MaximizeIcon = lucide(LuMaximize);
+export const MinimizeIcon = lucide(LuMinimize);
 export const ReceiptIcon = lucide(LuReceipt);
 export const CardIcon = lucide(LuCreditCard);
 export const SettingsIcon = lucide(LuSettings);

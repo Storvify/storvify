@@ -31,6 +31,7 @@ import {
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from '../components/spaced';
 import { USD_TO_DKK } from '../lib/currency';
 
 function spentText(customer: AdminCustomer, locale: string): string {
@@ -349,18 +350,18 @@ export function CustomerDetail() {
           <p className="break-words text-[17px]">{customer.email ?? t('customers.noEmail')}</p>
           {/* Det praktiske står samlet og dæmpet, så beløbene herunder springer i øjnene. */}
           <p className="sv-muted text-[15px]">
-            {[
-              customer.anonymous
+            <Spaced>
+              {customer.anonymous
                 ? t('customers.kind.anonymous')
-                : t('customers.loginWith', { providers: providers || '–' }),
-              t(`support.locale.${customer.locale}`),
-              t('customers.created', { date: formatDate(customer.createdAt, locale) }),
-              t('customers.lastSignIn', {
+                : t('customers.loginWith', { providers: providers || '–' })}
+              {t(`support.locale.${customer.locale}`)}
+              {t('customers.created', { date: formatDate(customer.createdAt, locale) })}
+              {t('customers.lastSignIn', {
                 date: customer.lastSignInAt
                   ? formatDateTime(customer.lastSignInAt, locale)
                   : t('customers.never').toLowerCase(),
-              }),
-            ].join(' · ')}
+              })}
+            </Spaced>
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
@@ -473,7 +474,14 @@ function Consents({ data }: { data: AdminCustomerDetail }) {
         </Consent>
         <Consent label={t('customers.consent.voice')} given={voice !== null}>
           <dd className="sv-muted text-[13px]">
-            {voice ? `${formatDateTime(voice.at, locale)} · ${voice.version}` : no}
+            {voice ? (
+              <Spaced>
+                {formatDateTime(voice.at, locale)}
+                {voice.version}
+              </Spaced>
+            ) : (
+              no
+            )}
           </dd>
           {voice && (
             <dd className="mt-1.5">
@@ -487,9 +495,14 @@ function Consents({ data }: { data: AdminCustomerDetail }) {
         </Consent>
         <Consent label={t('customers.consent.analytics')} given={analytics !== null}>
           <dd className="sv-muted text-[13px]">
-            {analytics
-              ? `${formatDateTime(analytics.at, locale)}${analytics.version ? ` · ${analytics.version}` : ''}`
-              : no}
+            {analytics ? (
+              <Spaced>
+                {formatDateTime(analytics.at, locale)}
+                {analytics.version}
+              </Spaced>
+            ) : (
+              no
+            )}
           </dd>
         </Consent>
       </dl>
@@ -627,8 +640,10 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                   <td className="pl-5 sm:pl-7">
                     <span className="font-medium">{formatOrderNumber(purchase.number)}</span>
                     <span className="sv-muted block text-[13px]">
-                      {formatDate(purchase.paidAt, locale)}
-                      {purchase.paymentMethod && ` · ${purchase.paymentMethod}`}
+                      <Spaced>
+                        {formatDate(purchase.paidAt, locale)}
+                        {purchase.paymentMethod}
+                      </Spaced>
                     </span>
                   </td>
                   <td className="text-center">
@@ -703,15 +718,13 @@ function Gifts({ data }: { data: AdminCustomerDetail }) {
                   {label}
                 </Link>
                 <span className="sv-muted block text-[13px]">
-                  {gift.source === 'issued'
-                    ? [
-                        t('giftCards.source.issued'),
-                        gift.issueReason && t(`issue.reason.${gift.issueReason}`),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : `${t('giftCards.source.purchased')} · ${formatOrderNumber(gift.number)}`}
-                  {` · ${formatGiftCode(gift.code)}`}
+                  <Spaced>
+                    {t(gift.source === 'issued' ? 'giftCards.source.issued' : 'giftCards.source.purchased')}
+                    {gift.source === 'issued'
+                      ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
+                      : formatOrderNumber(gift.number)}
+                    {formatGiftCode(gift.code)}
+                  </Spaced>
                 </span>
               </p>
               <GiftStatusBadge status={gift.status} />
@@ -743,10 +756,13 @@ function Threads({ data }: { data: AdminCustomerDetail }) {
                   {thread.subject || t('contact.noSubject')}
                 </span>
                 <span className="sv-muted block text-[13px]">
-                  #{thread.number} · {formatDateTime(thread.lastMessageAt, locale)} ·{' '}
-                  {t(
-                    `contact.status.${thread.closedAt ? 'closed' : thread.handledAt ? 'handled' : thread.readAt ? 'read' : 'new'}`,
-                  )}
+                  <Spaced>
+                    {`#${thread.number}`}
+                    {formatDateTime(thread.lastMessageAt, locale)}
+                    {t(
+                      `contact.status.${thread.closedAt ? 'closed' : thread.handledAt ? 'handled' : thread.readAt ? 'read' : 'new'}`,
+                    )}
+                  </Spaced>
                 </span>
               </Link>
             </li>

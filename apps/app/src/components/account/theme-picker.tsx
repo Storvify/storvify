@@ -27,8 +27,8 @@ function ThemePreview({ theme }: { theme: 'storvify' | 'storvify-dark' }) {
 }
 
 /**
- * System, Lys og Mørk med et billede af hver. Bruges i Indstillinger og i
- * onboardingen. System viser begge halvdele, fordi det følger enheden.
+ * System, Lys og Mørk med et billede af hver. Bruges i Indstillinger. System
+ * viser begge halvdele, fordi det følger enheden.
  */
 export function ThemePicker({
   name,

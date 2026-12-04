@@ -10,6 +10,7 @@ import {
   GiftIcon,
 } from '../../components/icons';
 import { useI18n, type Key } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { formatMoment } from '../../lib/format-day';
 import { formatPrice } from '../../lib/price';
 import { OrderDetail } from './order-detail';
@@ -264,12 +265,10 @@ export function Orders() {
                         <span className="truncate text-17 leading-snug font-bold md:text-lg">
                           {orderTitle(order, t)}
                         </span>
-                        <span className="sv-muted text-15">
-                          {t('orders.meta', {
-                            number: formatOrderNumber(order.number),
-                            date: formatMoment(order.paidAt, locale),
-                          })}
-                        </span>
+                        <Spaced className="sv-muted text-15">
+                          {t('orders.number', { number: formatOrderNumber(order.number) })}
+                          {t('orders.bought', { date: formatMoment(order.paidAt, locale) })}
+                        </Spaced>
                       </span>
                       <span className="flex flex-col items-end gap-1.5">
                         <OrderBadge order={order} />

@@ -269,6 +269,20 @@
   color: var(--color-secondary-content);
 }
 
+/* daisyUI gør en knap 7 % mørkere, når musen er over den, og det kan ikke
+   ses på bordeaux. Her blandes lidt af tekstfarven i, så knappen bliver
+   lysere i lys visning og lidt mørkere i mørk, hvor primary er creme. Den
+   koral knap i sv-panel får sin flade direkte og fik derfor ingen hover. */
+@media (hover: hover) {
+  .btn-primary:not(:disabled, .btn-disabled):hover {
+    --btn-bg: color-mix(in oklab, var(--color-primary) 92%, var(--color-primary-content));
+  }
+  [data-theme$='-dark'] .sv-panel .btn:not(:disabled, .btn-disabled):hover,
+  .sv-panel.sv-panel-light .btn:not(:disabled, .btn-disabled):hover {
+    background-color: color-mix(in oklab, var(--color-secondary) 85%, var(--color-secondary-content));
+  }
+}
+
 body {
   font-size: var(--text-base);
 }
@@ -453,6 +467,81 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   .sv-step-in {
+    animation: none;
+  }
+}
+
+/* Guidens trin i onboardingen: kortet glider ind (sv-step-in), og titlen og
+   teksten følger lidt efter hinanden. Ikonet har sin egen lille bevægelse pr.
+   trin, og ringen om målet sender to bløde koral ringe ud, når siden er rullet
+   frem til det. */
+.sv-tour-in {
+  animation: sv-step-in 350ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.sv-tour-in-1 {
+  animation-delay: 80ms;
+}
+.sv-tour-in-2 {
+  animation-delay: 160ms;
+}
+@keyframes sv-tour-spin {
+  from {
+    rotate: -90deg;
+    scale: 0.6;
+  }
+}
+@keyframes sv-tour-flip {
+  from {
+    transform: rotateY(90deg);
+  }
+}
+@keyframes sv-tour-tilt {
+  0% {
+    rotate: -14deg;
+    scale: 0.7;
+  }
+  60% {
+    rotate: 6deg;
+  }
+}
+@keyframes sv-tour-pop {
+  0% {
+    scale: 0.5;
+  }
+  70% {
+    scale: 1.12;
+  }
+}
+.sv-tour-spin {
+  animation: sv-tour-spin 450ms cubic-bezier(0.2, 0.8, 0.2, 1) 100ms backwards;
+}
+.sv-tour-flip {
+  animation: sv-tour-flip 450ms ease-out 100ms backwards;
+}
+.sv-tour-tilt {
+  animation: sv-tour-tilt 500ms ease-out 100ms backwards;
+}
+.sv-tour-pop {
+  animation: sv-tour-pop 450ms ease-out 100ms backwards;
+}
+@keyframes sv-tour-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-secondary) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+.sv-tour-pulse {
+  animation: sv-tour-pulse 1.2s ease-out 500ms 2 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-tour-in,
+  .sv-tour-spin,
+  .sv-tour-flip,
+  .sv-tour-tilt,
+  .sv-tour-pop,
+  .sv-tour-pulse {
     animation: none;
   }
 }

@@ -20,6 +20,7 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from './spaced';
 import { useScrollLock } from '../lib/use-scroll-lock';
 import { DatePicker } from './date-picker';
 import { TimePicker } from './time-picker';
@@ -104,16 +105,15 @@ export function ActionLog({
             <span className="sv-muted text-[13px]">{formatDateTime(action.createdAt, locale)}</span>
           </p>
           <p className="sv-muted text-[15px]">
-            {t('log.by', { name: action.staff ?? t('log.deletedStaff') })}
-            {action.reason && ` · ${t(`issue.reason.${action.reason}`)}`}
-            {showCustomer && action.customer && (
-              <>
-                {' · '}
+            <Spaced>
+              {t('log.by', { name: action.staff ?? t('log.deletedStaff') })}
+              {action.reason && t(`issue.reason.${action.reason}`)}
+              {showCustomer && action.customer && (
                 <Link to={`/users/${action.customer.id}`} className="link">
                   {action.customer.name ?? action.customer.email}
                 </Link>
-              </>
-            )}
+              )}
+            </Spaced>
           </p>
           {action.note && <p className="text-[15px]">{action.note}</p>}
         </li>
@@ -490,7 +490,10 @@ export function IssueGiftPanel({
             </div>
             {/* Den samlede værdi: bogen (grundprisen fra Stripe, BASE_PAGES sider) plus de ekstra sider. */}
             <div className="flex items-baseline justify-between gap-3 rounded-xl bg-base-300 px-4 py-3">
-              <span className="text-[15px]">{t('issue.pagesTotal', { pages: BASE_PAGES + extraPages })}</span>
+              <Spaced className="text-[15px]">
+                {t('issue.pagesTotal')}
+                {t('issue.pagesTotalCount', { pages: BASE_PAGES + extraPages })}
+              </Spaced>
               <span className="text-lg font-bold tabular-nums">
                 {basePrice
                   ? formatMoney(basePrice.amount + extraValue * 100, basePrice.currency, uiLocale)

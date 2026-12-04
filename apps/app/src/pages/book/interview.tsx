@@ -83,9 +83,10 @@ import {
 import { TopicBar, TopicMark, TopicRing } from '../../components/book/topic-progress';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { useAnswerParts } from '../../lib/answer-parts';
-import { answerSource } from '../../lib/answer-source';
+import { answerSourceParts } from '../../lib/answer-source';
 import { answerMainAsk, mainAsk, mainCount, mainQuestions, reserveAsk, type Ask } from '../../lib/question';
 import {
   deleteTextDraft,
@@ -807,7 +808,7 @@ function InterviewScreen({
                         </span>
                       </>
                     )}
-                    {/* Kort, så det står på én linje: "2 af 3 · Uddyb" på en
+                    {/* Kort, så det står på én linje: "2 af 3" og "Uddyb" på en
                         smal telefon og den længere slags fra sm. */}
                     <span aria-hidden={!questionLabel && !subtopic} className="flex min-w-0 items-center gap-2">
                       {/* Trinnet, man er på ("2 af 3"), ellers hvor mange der er besvaret. */}
@@ -816,15 +817,10 @@ function InterviewScreen({
                           {t('interview.answeredShort', { done: step ?? answered, total: TOPIC_QUESTIONS })}
                         </span>
                       )}
-                      {/* Trinnets underemne i den hjælpende måde ("1 af 3 ·
-                          Dine allerførste år"); spørgsmålet står under som
+                      {/* Trinnets underemne i den hjælpende måde ("1 af 3" og
+                          "Dine allerførste år"); spørgsmålet står under som
                           overskrift. */}
-                      {subtopic && (
-                        <span className="min-w-0 truncate">
-                          <span aria-hidden>{'· '}</span>
-                          {subtopic}
-                        </span>
-                      )}
+                      {subtopic && <span className="min-w-0 truncate">{subtopic}</span>}
                       {/* Slags spørgsmål som et lille mærke ved siden af trinnet. */}
                       {questionLabel && (
                         <span className="badge badge-soft badge-sm font-bold normal-case tracking-normal">
@@ -1245,7 +1241,12 @@ function Finished({
       <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">
         {t('interview.doneLead', { topics, total })}
       </p>
-      <p className="mt-1 text-[15px] sv-muted">{t('interview.doneStats', { topics, answers })}</p>
+      <p className="mt-1 text-[15px] sv-muted">
+        <Spaced>
+          {t('interview.doneStats.topics', { topics })}
+          {t('interview.doneStats.answers', { answers })}
+        </Spaced>
+      </p>
       <div className="mt-10 flex w-full flex-col items-center gap-5 rounded-3xl border border-base-300 bg-base-200 p-6 sm:p-8 lg:short:p-6">
         <div className="flex flex-col gap-1.5">
           <p className="text-[19px] font-bold">
@@ -1514,15 +1515,14 @@ function ToldSheet({
                           open={open === answer.id}
                           onToggle={() => setOpen(open === answer.id ? null : answer.id)}
                           head={
-                            <span>
-                              {answerSource(answer, t, locale)}
+                            <Spaced>
+                              {answerSourceParts(answer, t, locale)}
                               {copiedId === answer.id && (
                                 <span role="status" className="font-medium text-base-content">
-                                  {' · '}
                                   {t('answers.copied')}
                                 </span>
                               )}
-                            </span>
+                            </Spaced>
                           }
                         >
                           {answer.failed ? (

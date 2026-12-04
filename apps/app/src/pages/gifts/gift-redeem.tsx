@@ -312,9 +312,8 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
                 {email && (
                   <p className="text-center text-base break-all">
                     <span className="sv-muted">{t('giftRedeem.account')}</span>{' '}
-                    <span className="font-bold">{email}</span>
-                    {' · '}
-                    <button type="button" onClick={switchAccount} className="link font-bold">
+                    <span className="font-bold">{email}</span>{' '}
+                    <button type="button" onClick={switchAccount} className="link ml-2 font-bold">
                       {t('giftRedeem.switchAccount')}
                     </button>
                   </p>

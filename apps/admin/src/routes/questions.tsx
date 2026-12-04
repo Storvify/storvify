@@ -27,6 +27,7 @@ import { QuestionEditor, type EditorTarget } from '../components/question-editor
 import { QuestionText } from '../components/question-text';
 import { QuestionsSkeleton } from '../components/skeleton';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from '../components/spaced';
 import {
   needsTranslation,
   stateClass,
@@ -103,11 +104,13 @@ export function Questions() {
     <div className="space-y-6">
       <PageHeader
         title={t('questions.title')}
-        lead={t('questions.summary', {
-          reserves: active.filter(isReserve).length,
-          unused: active.filter((question) => !isReserve(question)).length,
-          archived: questions.length - active.length,
-        })}
+        lead={
+          <Spaced>
+            {t('questions.summary.reserves', { reserves: active.filter(isReserve).length })}
+            {t('questions.summary.unused', { unused: active.filter((question) => !isReserve(question)).length })}
+            {t('questions.summary.archived', { archived: questions.length - active.length })}
+          </Spaced>
+        }
         action={
           <button
             type="button"
@@ -385,7 +388,7 @@ function CoverageMatrix({
                           aria-label={`${t(`category.${category}`)}, ${t(`type.${type}`)}: ${value}`}
                           className={`h-9 w-full rounded-[10px] text-center transition-colors ${cellClass(value, selected)}`}
                         >
-                          {value || '·'}
+                          {value || '–'}
                         </button>
                       </td>
                     );
@@ -459,13 +462,21 @@ function QuestionList({
             { value: undefined, label: t('questions.usageAll') },
             {
               value: 'reserve',
-              label: t('questions.usageReserve', { count: active.filter(isReserve).length }),
+              label: (
+                <Spaced>
+                  {t('questions.usageReserve')}
+                  {active.filter(isReserve).length}
+                </Spaced>
+              ),
             },
             {
               value: 'unused',
-              label: t('questions.usageUnused', {
-                count: active.filter((question) => !isReserve(question)).length,
-              }),
+              label: (
+                <Spaced>
+                  {t('questions.usageUnused')}
+                  {active.filter((question) => !isReserve(question)).length}
+                </Spaced>
+              ),
             },
           ]}
         />
@@ -543,10 +554,12 @@ function QuestionList({
         )}
         {reserveTopic && (
           <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
-            {t('questions.reserve', {
-              topic: topics.find((topic) => topic.key === reserveTopic)?.title ?? reserveTopic,
-              n: Number(reserveQuestion) + 1,
-            })}
+            <Spaced>
+              {t('questions.reserve', {
+                topic: topics.find((topic) => topic.key === reserveTopic)?.title ?? reserveTopic,
+              })}
+              {t('questions.reserveQuestion', { n: Number(reserveQuestion) + 1 })}
+            </Spaced>
           </span>
         )}
         {filters.category && (
@@ -610,7 +623,10 @@ function QuestionList({
                       title={t(`translation.state.${state}`)}
                       className={`${badgeClass} ${stateClass[state]}`}
                     >
-                      {locale.toUpperCase()} · {t(`translation.state.${state}`)}
+                      <Spaced>
+                        {locale.toUpperCase()}
+                        {t(`translation.state.${state}`)}
+                      </Spaced>
                     </span>
                   );
                 })}
@@ -628,10 +644,12 @@ function QuestionList({
                 {/* Reserve til et hovedspørgsmål i interviewet. */}
                 {question.topicKey && question.topicQuestion !== null && (
                   <span className={`${badgeClass} bg-base-300`}>
-                    {t('questions.reserve', {
-                      topic: topics.find((topic) => topic.key === question.topicKey)?.title ?? question.topicKey,
-                      n: question.topicQuestion + 1,
-                    })}
+                    <Spaced>
+                      {t('questions.reserve', {
+                        topic: topics.find((topic) => topic.key === question.topicKey)?.title ?? question.topicKey,
+                      })}
+                      {t('questions.reserveQuestion', { n: question.topicQuestion + 1 })}
+                    </Spaced>
                   </span>
                 )}
                 <MissingPromptsBadge question={question} />
@@ -680,11 +698,10 @@ function MissingPromptsBadge({ question }: { question: Question }) {
   if (locales.length === 0) return null;
   return (
     <span className={`${badgeClass} ${stateClass.missing}`}>
-      {locales.includes(question.locale)
-        ? t('questions.missingPrompts')
-        : t('questions.missingPromptsIn', {
-            locales: locales.map((locale) => locale.toUpperCase()).join(', '),
-          })}
+      <Spaced>
+        {t('questions.missingPrompts')}
+        {!locales.includes(question.locale) && locales.map((locale) => locale.toUpperCase()).join(', ')}
+      </Spaced>
     </span>
   );
 }

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../ui/spaced';
 import { DeleteBookDialog } from './delete-book-dialog';
 import type { BookCoverColor } from '@storvify/shared';
 import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PaletteIcon, PencilIcon, TrashIcon, UserPlusIcon } from '../icons';
@@ -29,7 +30,7 @@ export function BookMenu({
   id: string;
   title: string;
   cover: BookCoverColor;
-  subtitle: string;
+  subtitle: string | string[];
   to: string;
   ready: boolean;
   // Kun skaberen kan omdøbe og slette. Familien og køberen kan kun åbne bogen.
@@ -164,7 +165,7 @@ export function BookMenu({
               </div>
               <div className="flex flex-col pb-3.5">
                 <span className="text-19 font-bold leading-snug [overflow-wrap:anywhere]">{title}</span>
-                <span className="sv-muted text-15">{subtitle}</span>
+                <Spaced className="sv-muted text-15">{subtitle}</Spaced>
               </div>
               <div role="menu" className="flex flex-col border-t border-base-300 pt-1.5">
                 <Link role="menuitem" to={to} className="flex min-h-14 items-center gap-3.5 px-1 font-medium">

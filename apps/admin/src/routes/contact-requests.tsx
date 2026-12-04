@@ -31,6 +31,7 @@ import {
   UnreadDot,
 } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from '../components/spaced';
 
 // Status vises med flade og tekst, ikke statusfarver, som designsystemet ikke har endnu.
 const statusBadge: Record<ContactStatus, string> = {
@@ -326,20 +327,22 @@ function Detail({
           {/* Kun sagsnummeret: emnet står i svarfeltet nedenunder. */}
           <h2 className="text-xl font-bold leading-tight tabular-nums sm:text-2xl">#{item.number}</h2>
           <p className="break-all text-[15px]">
-            {item.customerName && <span className="font-bold">{item.customerName} · </span>}
-            <span className="sv-muted">{item.customerEmail}</span>
-            {item.userId && (
-              <>
-                {' · '}
+            <Spaced>
+              {item.customerName && <span className="font-bold">{item.customerName}</span>}
+              <span className="sv-muted">{item.customerEmail}</span>
+              {item.userId && (
                 <Link to={`/users/${item.userId}`} className="font-medium underline underline-offset-2">
                   {t('contact.openUser')}
                 </Link>
-              </>
-            )}
+              )}
+            </Spaced>
           </p>
           <p className="sv-muted text-sm">
-            {t('contact.received', { date: formatDateTime(item.createdAt, locale) })}
-            {item.locale && ` · ${t('contact.language', { language: t(`support.locale.${item.locale}`).toLowerCase() })}`}
+            <Spaced>
+              {t('contact.received', { date: formatDateTime(item.createdAt, locale) })}
+              {item.locale &&
+                t('contact.language', { language: t(`support.locale.${item.locale}`).toLowerCase() })}
+            </Spaced>
           </p>
         </div>
       </header>

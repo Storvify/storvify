@@ -3,6 +3,7 @@ import type { SupportUnread } from '@storvify/shared';
 import type { ComponentType, SVGProps } from 'react';
 import { NavLink } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from './spaced';
 import {
   AnalyticsIcon,
   CustomersIcon,
@@ -118,7 +119,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <p className="sv-muted px-6 py-4 text-[13px]">
-        © {new Date().getFullYear()} Storvify · Admin
+        <Spaced>
+          {`© ${new Date().getFullYear()} Storvify`}
+          Admin
+        </Spaced>
       </p>
     </div>
   );

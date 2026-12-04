@@ -47,6 +47,11 @@ export function onSystemThemeChange(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
+/** Om enheden er sat til mørk visning, uanset hvad brugeren har valgt i appen. */
+export function useSystemDark() {
+  return useSyncExternalStore(onSystemThemeChange, () => matchMedia(darkQuery).matches);
+}
+
 // Om siden står i et mørkt tema lige nu. Følger data-theme på <html>, så
 // komponenter, der ikke kan bruge CSS (fx Stripes felter), skifter med.
 function subscribeTheme(onChange: () => void) {
