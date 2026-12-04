@@ -28,7 +28,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   da: {
     privacy: {
       title: 'Privatliv',
-      updated: 'Senest opdateret 19. november 2026',
+      updated: 'Senest opdateret 3. december 2026',
       sections: [
         {
           heading: 'Hvem står bag',
@@ -41,13 +41,22 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           body: [
             'Din mail og en krypteret udgave af din adgangskode. Logger du ind med Google eller Apple, får vi din mail og dit navn derfra.',
             'Dit sprogvalg og de historier, du fortæller og skriver i Storvify.',
-            'Optager du din stemme, beder vi om dit samtykke først og fortæller, hvordan stemmen bruges.',
+            'En kort prøve af din stemme, hvis du har sagt ja til, at bogen læses op med den.',
           ],
         },
         {
           heading: 'Hvorfor',
           body: [
             'For at give dig en konto, logge dig ind, gemme dine historier og lave dine bøger. Vi sender kun mails, der handler om din konto, medmindre du selv siger ja til mere.',
+          ],
+        },
+        {
+          heading: 'Dine samtykker',
+          body: [
+            'Nogle ting gør vi kun, fordi du har sagt ja. Hvert samtykke er et flueben for sig, og vi gemmer, hvornår du sagde ja, og til hvilken tekst.',
+            'Din fortælling: Det, du fortæller, rummer ofte personlige oplysninger, fx om helbred eller tro. Vi optager det, skriver det ned og bruger det til din bog, fordi du har givet samtykke til det, da du startede. Samtykket er påkrævet, for uden det kan bogen ikke skrives. Du trækker det tilbage ved at slette din konto, og så sletter vi dine svar og bøger.',
+            'Din stemme: Vil du have bogen læst op med din egen stemme, beder vi om et ekstra samtykke. Vi gemmer en kort prøve af din stemme og laver en kopi af den, som kun findes, mens oplæsningen bliver lavet. Det er frivilligt. Slår du det fra under indstillinger, sletter vi prøven med det samme.',
+            'Hjælp os med at gøre Storvify bedre: Frivilligt. Hvad det dækker, står under Cookies, og du kan ændre det under indstillinger.',
           ],
         },
         {
@@ -61,6 +70,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Cookies',
           body: [
             'Vi bruger ingen cookies til annoncer. Dit login gemmes i din browser, så du forbliver logget ind.',
+            'På vores hjemmeside tæller vi besøgende uden cookies, og intet gemmes i din browser. Vi ser kun, hvilke sider der bliver vist, og hvor besøget kom fra. Det gør vi med PostHog i EU, som laver din IP-adresse og browser om til et id, der skifter hver dag, så vi ikke kan genkende dig. Det sker ud fra vores legitime interesse i at vide, hvor mange der besøger siden.',
             'Siger du ja til at hjælpe os med at gøre Storvify bedre, gemmer vi et id i din browser, så vi kan se, hvordan appen bruges, fx hvor folk stopper op. Det gør vi med PostHog, og data ligger i EU. Vi ser aldrig det, du fortæller: dine svar, din stemme og din bog måles ikke. Du kan altid sige nej under indstillinger.',
           ],
         },
@@ -140,7 +150,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   en: {
     privacy: {
       title: 'Privacy',
-      updated: 'Last updated 19 November 2026',
+      updated: 'Last updated 3 December 2026',
       sections: [
         {
           heading: 'Who we are',
@@ -153,13 +163,22 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           body: [
             'Your email and an encrypted version of your password. If you sign in with Google or Apple, we get your email and name from them.',
             'Your language choice and the stories you tell and write in Storvify.',
-            'If you record your voice, we ask for your consent first and explain how the voice is used.',
+            'A short sample of your voice, if you have agreed to have the book read aloud with it.',
           ],
         },
         {
           heading: 'Why',
           body: [
             'To give you an account, sign you in, keep your stories and make your books. We only send emails about your account unless you agree to more.',
+          ],
+        },
+        {
+          heading: 'Your consents',
+          body: [
+            'Some things we only do because you said yes. Each consent is its own checkbox, and we store when you said yes and to which text.',
+            'Your story: What you tell often includes personal information, such as health or faith. We record it, transcribe it and use it for your book because you consented to this when you started. This consent is required, because the book cannot be written without it. You withdraw it by deleting your account, and we then delete your answers and books.',
+            'Your voice: If you want the book read aloud in your own voice, we ask for a separate consent. We store a short sample of your voice and make a copy of it that only exists while the reading is being made. It is optional. If you turn it off in settings, we delete the sample right away.',
+            'Help us make Storvify better: Optional. What it covers is described under Cookies, and you can change it in settings.',
           ],
         },
         {
@@ -173,6 +192,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Cookies',
           body: [
             'We use no cookies for ads. Your sign-in is stored in your browser so you stay signed in.',
+            'On our website we count visitors without cookies, and nothing is stored in your browser. We only see which pages are viewed and where the visit came from. We use PostHog in the EU for this, which turns your IP address and browser into an id that changes every day, so we cannot recognize you. We do this based on our legitimate interest in knowing how many people visit the site.',
             'If you agree to help us make Storvify better, we store an id in your browser so we can see how the app is used, like where people pause. We use PostHog for this, and the data stays in the EU. We never see what you tell us: your answers, your voice and your book are not measured. You can say no anytime in settings.',
           ],
         },
@@ -248,5 +268,69 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         },
       ],
     },
+  },
+};
+
+// Samtykke 1, fortællingen (docs/DOMAIN.md, "Samtykke"). Fluebenet på
+// velkomsten er kort; den fulde tekst med leverandørerne står her og åbnes i
+// modalen. Ret STORY_CONSENT_VERSION (profile.ts), når teksten ændres.
+export const storyConsent: Record<Locale, Document> = {
+  da: {
+    title: 'Samtykke til din fortælling',
+    updated: 'Senest opdateret 3. december 2026',
+    sections: [
+      {
+        heading: 'Hvad du siger ja til',
+        body: [
+          'Vi optager det, du fortæller, skriver det ned og bruger det til at skrive din bog. Det gælder også personlige oplysninger, fx om helbred, tro eller familie, som en livshistorie næsten altid rummer.',
+          'Din stemme er et andet samtykke, som vi spørger om senere.',
+        ],
+      },
+      {
+        heading: 'Hvem der hjælper os',
+        body: [
+          'ElevenLabs skriver det, du fortæller, ned, og Anthropic hjælper med at skrive bogen. De arbejder på vores vegne og må kun bruge det til at hjælpe os med din bog.',
+        ],
+      },
+      {
+        heading: 'Hvorfor det er påkrævet',
+        body: ['Uden det, du fortæller, kan vi ikke skrive bogen. Derfor kan du ikke bruge Storvify uden dette samtykke.'],
+      },
+      {
+        heading: 'Sådan trækker du det tilbage',
+        body: [
+          'Du trækker samtykket tilbage ved at slette din konto. Så sletter vi dine svar, det, der er skrevet ned, og dine bøger.',
+        ],
+      },
+    ],
+  },
+  en: {
+    title: 'Consent to your story',
+    updated: 'Last updated December 3, 2026',
+    sections: [
+      {
+        heading: 'What you agree to',
+        body: [
+          'We record what you tell, transcribe it and use it to write your book. This includes personal information, such as health, faith or family, which a life story almost always contains.',
+          'Your voice is a separate consent that we ask for later.',
+        ],
+      },
+      {
+        heading: 'Who helps us',
+        body: [
+          'ElevenLabs transcribes what you tell, and Anthropic helps write the book. They work on our behalf and may only use it to help us with your book.',
+        ],
+      },
+      {
+        heading: 'Why it is required',
+        body: ["Without what you tell, we can't write the book. That's why you can't use Storvify without this consent."],
+      },
+      {
+        heading: 'How to withdraw it',
+        body: [
+          'You withdraw your consent by deleting your account. We then delete your answers, the transcripts and your books.',
+        ],
+      },
+    ],
   },
 };

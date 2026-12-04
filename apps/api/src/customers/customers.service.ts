@@ -355,7 +355,7 @@ export class CustomersService {
         providers: sql<
           string[]
         >`coalesce(array(select jsonb_array_elements_text(${users.rawAppMetaData} -> 'providers')), '{}')`,
-        termsAcceptedAt: profiles.termsAcceptedAt,
+        storyConsentAt: profiles.storyConsentAt,
         analyticsConsentAt: profiles.analyticsConsentAt,
         analyticsConsentVersion: profiles.analyticsConsentVersion,
       })
@@ -366,7 +366,7 @@ export class CustomersService {
     const {
       locale,
       providers,
-      termsAcceptedAt,
+      storyConsentAt,
       analyticsConsentAt,
       analyticsConsentVersion,
       ...customer
@@ -386,7 +386,7 @@ export class CustomersService {
     return {
       customer: { ...toCustomer(customer, credit.get(id) ?? []), locale, providers },
       consents: {
-        story: iso(termsAcceptedAt),
+        story: iso(storyConsentAt),
         voice: voice
           ? {
               at: voice.consentAt.toISOString(),

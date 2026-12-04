@@ -20,6 +20,9 @@ export const ProfileSchema = z.object({
   name: z.string().nullable(),
   birthDate: z.iso.date().nullable(),
   termsAccepted: z.boolean(),
+  // Samtykke 1. Default true, så en ny app ikke sender alle til velkomsten mod
+  // en api, der ikke har feltet endnu.
+  storyConsent: z.boolean().default(true),
   // Default, så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
   analyticsConsent: z.boolean().default(false),
   textSize: TextSizeSchema,
@@ -82,20 +85,33 @@ export const UpdateNameSchema = z.object({ name: NameSchema });
 export type UpdateName = z.infer<typeof UpdateNameSchema>;
 
 // Brugeren skal være mindst MIN_AGE år, og fødselsdagen kan ikke ligge
-// urealistisk langt tilbage. Vilkår og privatliv skal accepteres med et flueben;
-// tidspunktet sættes af api. Analyse-samtykket er valgfrit og står som nej,
-// hvis det mangler.
-export const UpdateProfileSchema = z.object({
-  name: NameSchema,
-  birthDate: z.iso.date().refine((d) => d >= '1900-01-01' && d <= latestBirthDate()),
-  acceptTerms: z.literal(true),
-  analyticsConsent: z.boolean().optional(),
-});
+// urealistisk langt tilbage. Samtykke 1 (fortællingen) skal gives med sit eget
+// flueben. Vilkårene accepteres ved at gemme; tidspunkterne sættes af api.
+// Analyse-samtykket er valgfrit og står som nej, hvis det mangler.
+// acceptTerms er det gamle flueben ved vilkårene. Det tages imod, så en app med
+// en ældre bundle stadig kan gemme velkomsten, men det er ikke samtykke 1, så
+// brugeren sendes til velkomsten igen, når appen er opdateret. Fjernes, når de
+// gamle bundles er væk.
+export const UpdateProfileSchema = z
+  .object({
+    name: NameSchema,
+    birthDate: z.iso.date().refine((d) => d >= '1900-01-01' && d <= latestBirthDate()),
+    storyConsent: z.literal(true).optional(),
+    acceptTerms: z.literal(true).optional(),
+    analyticsConsent: z.boolean().optional(),
+  })
+  .refine((input) => input.storyConsent || input.acceptTerms);
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
 /** Sproget styrer appen, når brugeren er logget ind (profiles.locale). */
 export const UpdateLocaleSchema = z.object({ locale: LocaleSchema });
 export type UpdateLocale = z.infer<typeof UpdateLocaleSchema>;
+
+/**
+ * Versionen af teksten til samtykke 1, fortællingen (docs/DOMAIN.md,
+ * "Samtykke"). Ret den, når teksten i velkomsten ændres.
+ */
+export const STORY_CONSENT_VERSION = '2026-12-03-udkast';
 
 /**
  * Versionen af teksten til analyse-samtykket (docs/DOMAIN.md, "Samtykke").
@@ -114,7 +130,7 @@ export const UpdateDisplaySchema = z
   .refine((input) => Object.keys(input).length > 0);
 export type UpdateDisplay = z.infer<typeof UpdateDisplaySchema>;
 
-/** Navn, fødselsdag og accept af vilkår, før brugeren kommer videre i appen. */
+/** Navn, fødselsdag, vilkår og samtykke 1, før brugeren kommer videre i appen. */
 export function isProfileComplete(profile: Profile): boolean {
-  return profile.name !== null && profile.birthDate !== null && profile.termsAccepted;
+  return profile.name !== null && profile.birthDate !== null && profile.termsAccepted && profile.storyConsent;
 }

@@ -24,9 +24,13 @@ export const profiles = pgTable(
     // Udfyldes ved første login, før brugeren kommer videre i appen.
     name: text(),
     birthDate: date(),
-    // Hvornår brugeren sidst satte flueben ved vilkår og privatliv. Uden den
-    // kommer brugeren ikke videre end velkomsten.
+    // Hvornår brugeren sidst accepterede vilkårene (ved at trykke Fortsæt på
+    // velkomsten).
     termsAcceptedAt: timestamp({ withTimezone: true }),
+    // Samtykke 1, fortællingen (docs/DOMAIN.md, "Samtykke"). Påkrævet: uden det
+    // kommer brugeren ikke videre end velkomsten.
+    storyConsentAt: timestamp({ withTimezone: true }),
+    storyConsentVersion: text(),
     // Valgfrit samtykke til at måle, hvordan appen bruges (docs/DOMAIN.md,
     // "Samtykke"). Null betyder nej. Tilbagetrækning sætter begge til null.
     analyticsConsentAt: timestamp({ withTimezone: true }),

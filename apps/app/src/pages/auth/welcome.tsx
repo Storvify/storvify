@@ -26,9 +26,10 @@ import { providerName } from '../../lib/user';
 // (RequireProfile sender hertil), kun at logge ud, og bagefter går man direkte
 // til ny bog. Kommer brugeren fra Google eller Apple, er fornavnet udfyldt.
 // Fødselsdagen vælges i tre lister som i en app; umulige datoer som 31. april
-// afvises af UpdateProfileSchema. Fluebenet ved vilkår og privatliv er påkrævet,
-// og linkene i det åbner teksten i en modal. "Fortsæt" kan først trykkes, når
-// alle felter er udfyldt og fluebenet er sat. På desktop står et bogomslag over
+// afvises af UpdateProfileSchema. Fluebenet for samtykke 1 (fortællingen) er
+// påkrævet og står for sig selv. Vilkårene accepteres med "Fortsæt", og linkene
+// i linjen over knappen åbner teksten i en modal. "Fortsæt" kan først trykkes,
+// når alle felter er udfyldt og fluebenet er sat. På desktop står et bogomslag over
 // overskriften i den farve, brugerens første bog får, og fornavnet står på det,
 // mens det skrives ("Marc fortæller", som på den færdige bog).
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -53,7 +54,7 @@ function WelcomeForm({ user }: { user: User }) {
   const { data: profile, isPending } = useProfile(userId);
   const update = useUpdateProfile(userId);
   const [error, setError] = useState<string | null>(null);
-  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | 'storyConsent' | null>(null);
   // Fluebenet starter tomt, så formularen er aldrig klar fra start.
   const [ready, setReady] = useState(false);
   // Navnet, som det står i feltet lige nu; null til brugeren har skrevet i det.
@@ -74,7 +75,7 @@ function WelcomeForm({ user }: { user: User }) {
     const input = UpdateProfileSchema.safeParse({
       name: form.get('name'),
       birthDate,
-      acceptTerms: form.get('acceptTerms') === 'on',
+      storyConsent: form.get('storyConsent') === 'on',
       analyticsConsent: form.get('analyticsConsent') === 'on',
     });
     if (!input.success) {
@@ -205,38 +206,57 @@ function WelcomeForm({ user }: { user: User }) {
         <p className="text-[15px] leading-normal sv-muted">{t('welcome.note')}</p>
 
         {/* De to samtykker står som rækker under en streg, ikke som kort i kortet. */}
-        <div className="mt-4 flex flex-col gap-4 border-t border-base-300 pt-5 lg:short:pt-4 text-[15px] leading-normal">
-          <label className="flex cursor-pointer items-start gap-3">
-            <input type="checkbox" name="acceptTerms" required className="checkbox checkbox-primary mt-0.5 shrink-0" />
-            <span>
-              {t('welcome.termsBefore')}{' '}
-              <button type="button" className="link font-medium" onClick={() => setLegalDoc('terms')}>
-                {t('welcome.termsLink')}
-              </button>{' '}
-              {t('welcome.termsMiddle')}{' '}
-              <button type="button" className="link font-medium" onClick={() => setLegalDoc('privacy')}>
-                {t('welcome.privacyLink')}
+        <div className="mt-4 flex flex-col gap-4 border-t border-base-300 pt-5 lg:short:pt-4 text-sm leading-normal">
+          {/* Samtykke 1: påkrævet, aldrig sat på forhånd og aldrig en del af
+              vilkårene (docs/DOMAIN.md, "Samtykke"). Kort her; leverandørerne
+              og resten står i modalen. */}
+          <div className="flex items-start gap-3">
+            <input
+              id="welcome-story-consent"
+              type="checkbox"
+              name="storyConsent"
+              required
+              className="checkbox checkbox-primary mt-0.5 shrink-0"
+            />
+            <div>
+              <label htmlFor="welcome-story-consent" className="cursor-pointer">
+                {t('welcome.storyConsent')}
+              </label>{' '}
+              <button type="button" className="link font-medium" onClick={() => setLegalDoc('storyConsent')}>
+                {t('welcome.storyRead')}
               </button>
-              .
-            </span>
-          </label>
+            </div>
+          </div>
 
           {/* Valgfrit og ikke sat på forhånd (docs/DOMAIN.md, "Samtykke"). */}
           <label className="flex cursor-pointer items-start gap-3">
-            <input type="checkbox" name="analyticsConsent" className="checkbox checkbox-primary mt-0.5 shrink-0" />
+            <input type="checkbox" name="analyticsConsent" className="checkbox checkbox-primary shrink-0" />
             <span className="flex flex-col gap-0.5">
               <span className="font-medium">
                 {t('welcome.analytics')} <span className="sv-muted font-normal">{t('welcome.optional')}</span>
               </span>
-              <span className="sv-muted">{t('welcome.analyticsHint')}</span>
+              <span className="sv-muted text-[13px] leading-snug">{t('welcome.analyticsHint')}</span>
             </span>
           </label>
         </div>
 
+        {/* Vilkårene accepteres med knappen; det er kun samtykket, der kræver et flueben. */}
+        <p className="mt-5 lg:short:mt-4 text-sm leading-normal sv-muted">
+          {t('welcome.termsBefore')}{' '}
+          <button type="button" className="link font-medium text-base-content" onClick={() => setLegalDoc('terms')}>
+            {t('welcome.termsLink')}
+          </button>{' '}
+          {t('welcome.termsMiddle')}{' '}
+          <button type="button" className="link font-medium text-base-content" onClick={() => setLegalDoc('privacy')}>
+            {t('welcome.privacyLink')}
+          </button>
+          .
+        </p>
+
         {error && <FormError>{error}</FormError>}
         <button
           type="submit"
-          className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-5 lg:short:mt-4 w-full"
+          className="btn btn-primary btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg mt-2 w-full"
           disabled={!ready || update.isPending}
         >
           {t(update.isPending ? 'welcome.submitting' : 'welcome.submit')}

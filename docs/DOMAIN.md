@@ -268,7 +268,8 @@ udtrykkelige samtykke (art. 9, stk. 2, litra a).
   smagsprøven. Et nej giver en bog læst op af Ida eller Mads.
 - **Hvert samtykke er sit eget flueben,** aldrig sat på forhånd og aldrig en
   del af vilkårene (art. 7(2)). "Ved at fortsætte" er ikke et udtrykkeligt
-  samtykke.
+  samtykke. Vilkårene er en aftale, ikke et samtykke, og accepteres med
+  "Fortsæt" på `/welcome` (besluttet 3. dec. 2026).
 - **Vi gemmer tidspunkt og tekstversion** for hvert samtykke.
 - **Fortælleren giver samtykket,** også når en anden har købt bogen.
 - **Tilbagetrækning sletter det, samtykket dækkede:** samtykke 2 sletter

@@ -30,9 +30,12 @@ login / opret konto
 
 - **`/welcome`** ligger i samme ramme som login (`AuthShell`), så den føles som
   sidste trin af tilmeldingen. Fornavnet er udfyldt fra Google eller Apple,
-  hvis vi har det. Fluebenet ved vilkår og privatlivspolitik er påkrævet, og
-  tidspunktet gemmes i `profiles.terms_accepted_at`. "Fortsæt" er låst, til
-  alt er udfyldt. Der er ingen vej udenom, kun "Log ud". På desktop står et
+  hvis vi har det. Fluebenet for samtykke 1 (fortællingen) er påkrævet og
+  gemmes med tidspunkt og version i `profiles.story_consent_at` og
+  `story_consent_version`. Vilkårene accepteres med "Fortsæt" (linjen over
+  knappen), og tidspunktet gemmes i `profiles.terms_accepted_at`. "Fortsæt" er
+  låst, til alt er udfyldt. En bruger uden samtykke 1 sendes til velkomsten
+  igen. Der er ingen vej udenom, kun "Log ud". På desktop står et
   bogomslag over overskriften i den farve, den første bog får
   (`nextCoverColor(0)`), og fornavnet står på det, mens det skrives ("Marc
   fortæller"). Fødselsdagen står ikke på omslaget.
@@ -862,8 +865,9 @@ tilladelse, og optagelsen er dækket af samtykke 1.
 Skærmene i rækkefølge:
 
 1. **Login / opret konto.** Intet flueben.
-2. **`/welcome`.** Navn, fødselsdag, fluebenet ved vilkår og privatliv (bygget)
-   og **samtykke 1 som sit eget flueben** under det. Under dem et valgfrit
+2. **`/welcome`.** Navn, fødselsdag og **samtykke 1 som sit eget flueben**
+   (bygget 3. dec. 2026). Vilkår og privatliv har intet flueben: de accepteres
+   med "Fortsæt", som linjen over knappen siger. Under samtykke 1 et valgfrit
    flueben til **analyse** (samtykke 3, bygget), som også kan ændres under
    Indstillinger → Privatliv. Det må ikke lægges ind i
    vilkårene eller i fluebenet for dem. "Læs mere" folder kort ud, hvad vi gør

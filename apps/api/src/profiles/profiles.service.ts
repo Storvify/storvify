@@ -13,6 +13,7 @@ import {
   AVATAR_BUCKET,
   AVATAR_MAX_BYTES,
   AVATAR_URL_SECONDS,
+  STORY_CONSENT_VERSION,
   type MyCredit,
   type Profile,
   type UpdateAnalyticsConsent,
@@ -32,6 +33,7 @@ const columns = {
   name: profiles.name,
   birthDate: profiles.birthDate,
   termsAccepted: sql<boolean>`${profiles.termsAcceptedAt} is not null`,
+  storyConsent: sql<boolean>`${profiles.storyConsentAt} is not null`,
   analyticsConsent: sql<boolean>`${profiles.analyticsConsentAt} is not null`,
   textSize: profiles.textSize,
   highContrast: profiles.highContrast,
@@ -66,13 +68,17 @@ export class ProfilesService {
     return this.toProfile(row);
   }
 
-  // Velkomsten: navn og fødselsdag, og accepten gemmes som serverens tidspunkt.
+  // Velkomsten: navn og fødselsdag. Vilkårene og samtykke 1 gemmes som
+  // serverens tidspunkt. Samtykke 1 kun, hvis fluebenet er sat: en ældre app
+  // sender kun acceptTerms (se UpdateProfileSchema).
   // Analyse-samtykket gemmes kun, hvis brugeren har sat fluebenet.
-  complete(userId: string, { name, birthDate, analyticsConsent }: UpdateProfile): Promise<Profile> {
+  complete(userId: string, { name, birthDate, storyConsent, analyticsConsent }: UpdateProfile): Promise<Profile> {
+    const now = new Date();
     return this.update(userId, {
       name,
       birthDate,
-      termsAcceptedAt: new Date(),
+      termsAcceptedAt: now,
+      ...(storyConsent && { storyConsentAt: now, storyConsentVersion: STORY_CONSENT_VERSION }),
       ...(analyticsConsent && analyticsConsentColumns(true)),
     });
   }

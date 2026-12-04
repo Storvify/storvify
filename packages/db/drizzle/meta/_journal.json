@@ -505,6 +505,13 @@
       "when": 1796197310893,
       "tag": "0071_voice_sample_issue",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796309924485,
+      "tag": "0072_story_consent",
+      "breakpoints": true
     }
   ]
 }

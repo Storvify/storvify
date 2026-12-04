@@ -7,6 +7,7 @@ const profile: Profile = {
   name: 'Karen',
   birthDate: '1953-03-14',
   termsAccepted: true,
+  storyConsent: true,
   analyticsConsent: false,
   textSize: 'normal',
   highContrast: false,
@@ -15,21 +16,27 @@ const profile: Profile = {
   avatarUrl: null,
 };
 
-describe('vilkår på velkomsten', () => {
-  it('velkomsten kan ikke gemmes uden flueben ved vilkårene', () => {
+describe('samtykker på velkomsten', () => {
+  it('velkomsten kan ikke gemmes uden fluebenet for samtykke 1', () => {
     const input = { name: 'Karen', birthDate: '1953-03-14' };
     expect(UpdateProfileSchema.safeParse(input).success).toBe(false);
-    expect(UpdateProfileSchema.safeParse({ ...input, acceptTerms: true }).success).toBe(true);
+    expect(UpdateProfileSchema.safeParse({ ...input, storyConsent: true }).success).toBe(true);
+  });
+
+  it('en app med en ældre bundle kan stadig gemme velkomsten med det gamle flueben', () => {
+    const input = { name: 'Karen', birthDate: '1953-03-14', acceptTerms: true };
+    expect(UpdateProfileSchema.safeParse(input).success).toBe(true);
   });
 
   it('analyse-samtykket er valgfrit: velkomsten kan gemmes uden og bliver ikke krævet', () => {
-    const input = { name: 'Karen', birthDate: '1953-03-14', acceptTerms: true };
+    const input = { name: 'Karen', birthDate: '1953-03-14', storyConsent: true };
     expect(UpdateProfileSchema.safeParse(input).success).toBe(true);
     expect(isProfileComplete({ ...profile, analyticsConsent: false })).toBe(true);
   });
 
-  it('en profil uden accepterede vilkår sender brugeren til velkomsten', () => {
+  it('en profil uden vilkår eller samtykke 1 sender brugeren til velkomsten', () => {
     expect(isProfileComplete({ ...profile, termsAccepted: false })).toBe(false);
+    expect(isProfileComplete({ ...profile, storyConsent: false })).toBe(false);
     expect(isProfileComplete(profile)).toBe(true);
   });
 });
