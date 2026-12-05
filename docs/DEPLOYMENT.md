@@ -87,7 +87,7 @@ logget ind på GHCR med et classic token med kun `read:packages`.
 
 Stripe (smagsprøvens betaling): `STRIPE_SECRET_KEY` (begrænset `rk_`-nøgle
 med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Read, Prices:
-Read og Refunds: Write), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
+Read og Charges and Refunds: Write), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
 `STRIPE_PUBLISHABLE_KEY` (`pk_test_` i Development, `pk_live_` i Production;
 appen bundler den til betalingssiden) ligger i Infisical under både
 Development og Production. Webhooken i Stripe peger på
