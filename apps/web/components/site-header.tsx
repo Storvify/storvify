@@ -89,6 +89,7 @@ export async function SiteHeader({
             appLabel={t.toApp}
           />
           <MobileNav
+            locale={locale}
             links={links.map(({ href, label }) => ({ href, label }))}
             cta={{ href: `${app}/signup?lang=${locale}`, label: t.hero.cta }}
             language={{

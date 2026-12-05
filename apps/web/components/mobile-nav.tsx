@@ -2,6 +2,7 @@
 
 import { CloseIcon, GlobeIcon, MenuIcon } from '@/components/icons';
 import { socials } from '@/components/socials';
+import type { Locale } from '@storvify/shared';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 type NavLink = { href: string; label: string };
@@ -16,6 +17,7 @@ type NavLink = { href: string; label: string };
 const panelId = 'mobile-nav';
 
 export function MobileNav({
+  locale,
   links,
   cta,
   language,
@@ -24,6 +26,7 @@ export function MobileNav({
   socialLabel,
   className,
 }: {
+  locale: Locale;
   links: NavLink[];
   cta: NavLink;
   language: NavLink & { lang: string };
@@ -130,7 +133,7 @@ export function MobileNav({
               {language.label}
             </a>
             <ul aria-label={socialLabel} className="-mr-2.5 flex">
-              {socials.map(({ name, href, Icon }) => (
+              {socials(locale).map(({ name, href, Icon }) => (
                 <li key={name}>
                   <a
                     href={href}

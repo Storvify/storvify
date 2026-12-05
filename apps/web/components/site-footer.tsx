@@ -45,7 +45,7 @@ export async function SiteFooterBar({
       </nav>
       <span>{t.footer.copyright}</span>
       <ul aria-label={t.footer.socialLabel} className="flex gap-0.5 xl:-mr-3 xl:justify-self-end">
-        {socials.map(({ name, href, Icon }) => (
+        {socials(locale).map(({ name, href, Icon }) => (
           <li key={name}>
             <a
               href={href}

@@ -1,6 +1,6 @@
 import { CONTROLLER } from './legal';
 import type { Locale } from './locale';
-import { SOCIALS, type SocialId } from './socials';
+import { socialLinks, type SocialId } from './socials';
 
 // Den fælles ramme for vores HTML-mails (gavekort, testmail og
 // ordrebekræftelse): lys top med logo, hvid boks og samme footer med sociale
@@ -69,8 +69,8 @@ function topLogo(): string {
 
 // Ikonerne på en række, hvert med link. Alt-teksten er tom som ved logoet;
 // title giver navnet, når man holder musen over.
-function socialIcons(): string {
-  return SOCIALS.map(
+function socialIcons(locale: Locale): string {
+  return socialLinks(locale).map(
     ({ id, name, href }) =>
       `<a href="${escape(href)}" title="${escape(name)}" style="display:inline-block;margin:0 7px;text-decoration:none"><img src="${escape(mailAsset(mailSocialIcon(id)))}" width="22" height="22" alt="" style="display:block;border:0;outline:none;width:22px;height:22px"></a>`,
   ).join('');
@@ -96,7 +96,7 @@ export function mailHeader(
 /** Footeren i alle mails: sociale medier, hvorfor man får mailen, hjælp og sælgeren. */
 export function mailFooter(locale: Locale, reason: string): string {
   return `<tr><td class="sv-px" align="center" style="background:${ROSA};padding:24px 32px 20px;font:13px/1.5 ${FONT};color:${PLUM};text-align:center">
-    <p style="margin:0 0 16px;line-height:0">${socialIcons()}</p>
+    <p style="margin:0 0 16px;line-height:0">${socialIcons(locale)}</p>
     ${reason}<br>${escape(HELP[locale])}
     <p style="margin:14px 0 0;font:600 12px ${FONT};color:${MUTED}">&copy; ${new Date().getFullYear()} Storvify &middot; ${escape(CONTROLLER)}</p>
   </td></tr>`;

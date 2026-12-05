@@ -1,5 +1,4 @@
 import type { IconBaseProps, IconType } from 'react-icons';
-import { FaLinkedin } from 'react-icons/fa6';
 import {
   LuAlignLeft,
   LuBookOpen,
@@ -27,7 +26,7 @@ import {
   LuTrash,
   LuX,
 } from 'react-icons/lu';
-import { SiBluesky, SiInstagram, SiThreads, SiX } from 'react-icons/si';
+import { SiBluesky, SiFacebook, SiInstagram, SiThreads, SiX } from 'react-icons/si';
 
 // Alle ikoner kommer fra react-icons. Lucide får designsystemets streg på 1.8.
 // Ikonerne er dekorative: knappen eller linket omkring dem bærer navnet.
@@ -80,4 +79,4 @@ export const InstagramIcon = brand(SiInstagram);
 export const BlueskyIcon = brand(SiBluesky);
 export const XIcon = brand(SiX);
 export const ThreadsIcon = brand(SiThreads);
-export const LinkedInIcon = brand(FaLinkedin);
+export const FacebookIcon = brand(SiFacebook);
