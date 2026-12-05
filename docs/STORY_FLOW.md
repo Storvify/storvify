@@ -69,15 +69,26 @@ login / opret konto
   og knappen starter den første bog. Der er ingen redirect til
   `/books/create` længere (ændret 26. nov. 2026, #120).
 - **Onboarding (#119).** Første gang en ny bruger kommer ind i dashboardet
-  (`profiles.onboarded_at` er null): et ark med temaet (Lys valgt på forhånd,
-  System eller Mørk), en tur med tre trin ("Ny bog", "Fortsæt hvor du slap"
-  og profilmenuen) og til sidst modalen "Vil du starte din bog nu?". "Start
-  min bog" går til `/books/create`, "Senere" bliver i dashboardet. Turen kan
-  springes over på hvert trin. `POST /me/onboarded` sættes, når turen
-  springes over, eller modalen lukkes, så det følger brugeren på alle
-  enheder. Brugere fra før 26. nov. 2026 er markeret som onboardet.
-  Komponenten er `components/onboarding/onboarding.tsx`, og målene er
-  elementer med `data-tour`.
+  (`profiles.onboarded_at` er null): en velkomst med en video helt ud til
+  kanten, "Dit liv, fortalt som en bog" og "Sådan bliver din bog til" med de
+  fire trin fra #128 (åben på desktop, sammenklappet på mobil). "Opret min bog" går til
+  `/books/create`. "Ikke nu" viser en kort tur: "Ny bog", "Fortsæt hvor du
+  slap", "Din bog" (den første bog i listen) og profilmenuen. Har brugeren
+  ingen bøger, viser biblioteket eksempelbogen "Mit liv" både i "Fortsæt hvor
+  du slap" og som et nedtonet bogkort mærket "Eksempel", og turen peger på
+  dem med en tekst om, hvad de viser, når man er i gang.
+  Billedet øverst åbner videoen i en stor afspiller, der lukker af sig selv,
+  når videoen er færdig. Betjeningen ligger inde i videoen og er kun
+  afspil/pause, tidslinjen og tiden tilbage. Velkomsten har intet kryds og lukker ikke ved klik
+  udenfor; Escape lukker det hele. Turen kan springes over på hvert trin. Temaet
+  er ikke en del af onboardingen; Lys er standard, og det skiftes under
+  Indstillinger (ændret 4. dec. 2026). `POST /me/onboarded` sættes, når
+  brugeren går videre til en bog, lukker velkomsten, eller turen er slut
+  eller springes over, så det følger brugeren på alle enheder. Brugere fra
+  før 26. nov. 2026 er markeret som onboardet. Komponenten er
+  `components/onboarding/onboarding.tsx`, og målene er elementer med
+  `data-tour`. Videoen er en demovideo fra Pexels i
+  `apps/app/public/onboarding/intro.mp4`, til vi har vores egen.
 - **`/books/:id/facts`** er trinnet `facts` (designet "Tjek fakta"): "Har vi
   forstået det rigtigt?". Mens AI'en læser, venter man i overblikket som ved
   kapitel 1: scenen med bogen står i kortets sted, og trinnet Fakta viser

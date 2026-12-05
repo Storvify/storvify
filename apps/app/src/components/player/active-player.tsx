@@ -3,6 +3,7 @@ import { currentSentence, sentenceStart, sentences, type BookAudio, type Sentenc
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../ui/spaced';
 import { clock, spokenClock } from '../../lib/duration';
 import { useImmersive } from '../../lib/immersive';
 import {
@@ -81,7 +82,7 @@ function DockButton({ bookId }: { bookId: string }) {
 
   const chapter = chapters.data?.chapters[player.chapterIndex];
   const title = chapter
-    ? `${t('player.chapter', { current: player.chapterIndex + 1, total: chapters.data?.chapters.length ?? 0 })} · ${chapter.title}`
+    ? `${t('player.chapter', { current: player.chapterIndex + 1, total: chapters.data?.chapters.length ?? 0 })}, ${chapter.title}`
     : '';
   return (
     <button
@@ -498,7 +499,7 @@ function MiniPlayer({ controls, info, onOpen }: { controls: Controls; info: Info
   const { t } = useI18n();
   const immersive = useImmersive();
   const percent = controls.duration ? Math.min(100, (controls.time / controls.duration) * 100) : 0;
-  const title = `${info.chapterLabel} · ${info.chapterTitle}`;
+  const title = `${info.chapterLabel}, ${info.chapterTitle}`;
   return (
     <div className={`fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 h-[68px] md:flex ${immersive ? 'flex' : 'hidden'} items-center gap-2 sv-book overflow-hidden rounded-[20px] bg-primary pl-2.5 pr-2 text-primary-content md:inset-x-0 md:bottom-0 md:h-24 md:gap-6 md:rounded-none md:px-6`}>
       <button
@@ -670,7 +671,10 @@ function Sheet({
           <div className="flex flex-col gap-1">
             <h2 className="text-22 font-bold leading-tight md:text-26">{info.chapterTitle}</h2>
             <p className="text-15 text-primary-content/80 md:text-base">
-              {info.chapterLabel} · {info.voice}
+              <Spaced>
+                {info.chapterLabel}
+                {info.voice}
+              </Spaced>
             </p>
           </div>
           <Progress controls={controls} />

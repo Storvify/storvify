@@ -19,6 +19,7 @@ import { LegalModal } from '../../components/ui/legal-modal';
 import { GiftIcon, LockIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { Logo } from '../../components/ui/logo';
 import { formatPrice } from '../../lib/price';
 import { useDarkTheme } from '../../lib/theme';
@@ -215,7 +216,10 @@ function BuyForm({
           </div>
           <div className="flex min-w-0 flex-col gap-1">
             <span className="truncate text-xl font-bold">{title}</span>
-            <span className="text-[15px] sv-muted">{t('buy.summary', { pages })}</span>
+            <Spaced className="text-[15px] sv-muted">
+              {t('buy.pages', { pages })}
+              {t('buy.withAudio')}
+            </Spaced>
           </div>
         </div>
         <div className="flex flex-col gap-3 border-t border-base-300 pt-5">

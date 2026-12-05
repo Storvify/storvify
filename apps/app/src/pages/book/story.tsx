@@ -44,6 +44,7 @@ import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TopicBar, TopicMark } from '../../components/book/topic-progress';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { useSession } from '../../lib/use-session';
 import { bookTotals } from '../../lib/book-progress';
 import { mainCount } from '../../lib/question';
@@ -716,7 +717,10 @@ function VoicingProgress({ book }: { book: Book }) {
           aria-label={label}
         />
         <p className="mt-2 text-sm sv-muted">
-          {label} · {t(delayed ? 'voicing.delayed' : 'voicing.lead')}
+          <Spaced>
+            {label}
+            {t(delayed ? 'voicing.delayed' : 'voicing.lead')}
+          </Spaced>
         </p>
       </div>
       <Link to={`${bookPath(book)}/review`} className={JOURNEY_BUTTON}>

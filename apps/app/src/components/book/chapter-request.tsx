@@ -2,6 +2,7 @@ import { useCreateChapterRequest, useDecideChapterRequest } from '@storvify/api-
 import type { ChapterRequest } from '@storvify/shared';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../ui/spaced';
 import type { DraftKey } from '../../lib/answer-draft';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { useRecorder } from '../../lib/use-recorder';
@@ -288,9 +289,10 @@ function RequestForm({
             <VoiceWave analyser={recorder.analyser} />
           </button>
           <p className="text-[15px] sv-muted" aria-live="polite">
-            <span className="tabular-nums">{formatTime(recorder.seconds)}</span>
-            {' · '}
-            {t('interview.stopHint')}
+            <Spaced>
+              <span className="tabular-nums">{formatTime(recorder.seconds)}</span>
+              {t('interview.stopHint')}
+            </Spaced>
           </p>
         </div>
       )}

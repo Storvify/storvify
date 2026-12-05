@@ -9,6 +9,7 @@ import { FitTitle } from '../../components/book/fit-title';
 import { SoundWave } from '../../components/player/active-player';
 import { usePlayer } from '../../components/player/player-context';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { formatDuration } from '../../lib/duration';
 import { bookPath } from '../../lib/stages';
 import { useSession } from '../../lib/use-session';
@@ -102,9 +103,14 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
             <p className="sv-eyebrow hidden md:block">{t('ready.eyebrow')}</p>
             <FitTitle as="h1" title={book.title} className="sv-display text-[30px] leading-tight md:text-[52px] md:leading-[1.1]" />
             <p className="text-15 sv-muted md:text-17">
-              {book.audioSeconds > 0
-                ? t('ready.metaAudio', { chapters: list.length, duration: formatDuration(book.audioSeconds, t) })
-                : t('ready.meta', { chapters: list.length, pages })}
+              <Spaced>
+                {t(list.length === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', {
+                  count: list.length,
+                })}
+                {book.audioSeconds > 0
+                  ? t('ready.audiobook', { duration: formatDuration(book.audioSeconds, t) })
+                  : t(pages === 1 ? 'review.pages.one' : 'review.pages.other', { count: pages })}
+              </Spaced>
             </p>
             {audio.data && first !== undefined && (
               <span className="flex items-center gap-1.5 rounded-selector bg-accent px-3 py-1.5 text-sm font-medium text-accent-content">

@@ -38,6 +38,7 @@ import { ChevronRightIcon, UserIcon } from '../components/icons';
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from '../components/spaced';
 import { KeyFigure, SearchBox } from './customers';
 
 // Fanen Gavekort under Brugere: alle gavekort, købte og udstedte (#86),
@@ -164,8 +165,11 @@ export function GiftCards() {
                       <StatusBadge gift={gift} />
                     </span>
                     <GiftCode gift={gift} />
-                    <span className="sv-muted block truncate text-[13px]">
-                      {t('giftCards.fromName', { name: giver(gift) })} · <Origin gift={gift} inline />
+                    <span className="sv-muted block text-[13px]">
+                      <Spaced>
+                        {t('giftCards.fromName', { name: giver(gift) })}
+                        <Origin gift={gift} inline />
+                      </Spaced>
                     </span>
                   </Link>
                 </li>
@@ -213,7 +217,13 @@ function Origin({ gift, inline = false }: { gift: AdminGiftCard; inline?: boolea
   const detail = issued
     ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
     : formatOrderNumber(gift.number);
-  if (inline) return <>{[kind, detail].filter(Boolean).join(' · ')}</>;
+  if (inline)
+    return (
+      <Spaced>
+        {kind}
+        {detail}
+      </Spaced>
+    );
   return (
     <>
       <span className="block">{kind}</span>
@@ -222,18 +232,22 @@ function Origin({ gift, inline = false }: { gift: AdminGiftCard; inline?: boolea
   );
 }
 
-/** "Udstedt · Kompensation" med kant, "Købt · SV-1060" med fyld. */
+/** "Udstedt" og "Kompensation" med kant, "Købt" og "SV-1060" med fyld. */
 function OriginBadge({ gift }: { gift: AdminGiftCard }) {
   const { t } = useI18n();
   return gift.source === 'issued' ? (
     <span className={`${badgeClass} border border-base-content/60 font-medium`}>
-      {[t('giftCards.source.issued'), gift.issueReason && t(`issue.reason.${gift.issueReason}`)]
-        .filter(Boolean)
-        .join(' · ')}
+      <Spaced>
+        {t('giftCards.source.issued')}
+        {gift.issueReason && t(`issue.reason.${gift.issueReason}`)}
+      </Spaced>
     </span>
   ) : (
     <span className={`${badgeClass} bg-base-300`}>
-      {t('giftCards.source.purchased')} · {formatOrderNumber(gift.number)}
+      <Spaced>
+        {t('giftCards.source.purchased')}
+        {formatOrderNumber(gift.number)}
+      </Spaced>
     </span>
   );
 }

@@ -18,6 +18,7 @@ import { MicLostDialog } from '../../components/recording/mic-lost-dialog';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { loadDraft } from '../../lib/answer-draft';
 import { useAnswerParts } from '../../lib/answer-parts';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
@@ -284,15 +285,12 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
                   ) : (
                     <TypeIcon className="size-5 sv-muted" />
                   )}
-                  <span className="flex-1 text-base">
+                  <Spaced className="flex-1 items-baseline text-base">
                     {t('memories.item', { number: data.memories.length - i })}
                     {memory.unclear && (
-                      <span className="text-sm font-medium text-error">
-                        {' · '}
-                        {t('answers.unclearShort')}
-                      </span>
+                      <span className="text-sm font-medium text-error">{t('answers.unclearShort')}</span>
                     )}
-                  </span>
+                  </Spaced>
                   <span className="text-sm sv-muted">
                     {new Date(memory.createdAt).toLocaleDateString(locale, {
                       day: 'numeric',

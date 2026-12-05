@@ -32,6 +32,15 @@ designsystemet, og den her fil rettes.
   streg-ikoner. Fx spol 15 sekunder (`TbRewindBackward15`,
   `TbRewindForward15`), fordi Lucide ikke har ikoner med tal.
 
+## Dele af en linje
+
+- **Ingen prikker (·) som skilletegn.** Dele af en linje ("12 kapitler" og
+  "140 sider", "Ordre 1042" og "Købt 3. dec.") skilles med luft med
+  `Spaced` fra `components/ui/spaced.tsx`. Hver del er sin egen tekst i
+  oversættelsesfilerne, ikke én tekst med en prik. Besluttet 4. dec. 2026.
+- I tekst, der kun læses op (`aria-label`), skilles delene med komma.
+- Hele sætninger skilles med punktum, ikke med luft.
+
 ## Indlæsning
 
 - **S'et (splashen) vises kun, når appen starter:** første gang den åbnes i
@@ -122,8 +131,10 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
 
 Appen har fire daisyUI-temaer i `index.css`: `storvify` (lys),
 `storvify-dark`, `storvify-contrast` og `storvify-contrast-dark`. Brugeren
-vælger System, Lys eller Mørk under Udseende i Indstillinger og i
-onboardingen (`ThemePicker`); valget gemmes i profilen
+vælger System, Lys eller Mørk under Udseende i Indstillinger
+(`ThemePicker`). Temaet er ikke en del af onboardingen; står enheden i mørk
+visning og appen i lys, spørger biblioteket én gang på enheden, om appen
+skal følge enheden (`DarkModeHint`, 4. dec. 2026). Valget gemmes i profilen
 (`profiles.theme`) og spejles i localStorage (`storvify.theme`), så
 `index.html` kan sætte temaet før appen er hentet. Logikken står i
 `lib/theme.ts`. Besluttet 25. nov. 2026. Lys er standard, også på login,

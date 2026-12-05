@@ -3,12 +3,10 @@ import type { Locale, useI18n } from '../i18n/i18n';
 
 type T = ReturnType<typeof useI18n>['t'];
 
-/** Hvordan et svar blev til: "Indtalt · 4 min · 12. nov." eller "Skrevet · 14. nov.". */
-export function answerSource(answer: Answer, t: T, locale: Locale): string {
-  return answerSourceParts(answer, t, locale).join(' · ');
-}
-
-/** De samme dele hver for sig, til steder der sætter dem med mellemrum i stedet for prikker. */
+/**
+ * Hvordan et svar blev til, i dele: "Indtalt", "4 min", "12. nov." eller
+ * "Skrevet", "14. nov.". Delene vises med luft imellem (Spaced).
+ */
 export function answerSourceParts(answer: Answer, t: T, locale: Locale): string[] {
   const date = answerWhen(answer.createdAt, t, locale);
   if (answer.kind === 'text') return [t('answers.text'), date];

@@ -22,6 +22,7 @@ import { Card } from '../components/card';
 import { RowsSkeleton } from '../components/skeleton';
 import { badgeClass, FilterChips, formatDateTime, LoadState, PageHeader, Pager } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from '../components/spaced';
 
 // Moderering af AI'ens opfølgende spørgsmål (M9, #103). Øverst et overblik pr.
 // promptversion; herunder de spørgsmål, fortællerne har meldt med "Passer
@@ -334,9 +335,9 @@ function Guardrails({ guardrails }: { guardrails: AdminFollowUpGuardrails }) {
                 <li key={row.changedAt} className="flex flex-wrap gap-x-4 gap-y-1 py-2 tabular-nums">
                   <span className="sv-muted">{formatDateTime(row.changedAt, locale)}</span>
                   <span>{row.changedBy ?? t('followUps.guardrails.unknown')}</span>
-                  <span>
-                    {SCORE_KEYS.map((key) => `${t(`followUps.score.${key}`)} ${number(row[key])}`).join(' · ')}
-                  </span>
+                  <Spaced>
+                    {SCORE_KEYS.map((key) => `${t(`followUps.score.${key}`)} ${number(row[key])}`)}
+                  </Spaced>
                 </li>
               ))}
             </ul>

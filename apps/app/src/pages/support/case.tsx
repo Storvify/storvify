@@ -29,6 +29,7 @@ import {
 import { fieldClass, sendErrorKey, SupportPage } from '../../components/support/support-page';
 import { SheetHandle, useDragToClose } from '../../components/ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 
 // Én sag under Hjælp som en ticket: et banner med status øverst, sagens
 // nummer og emne, beskederne i rækkefølge og svarfeltet nederst. Linket står i
@@ -137,7 +138,7 @@ export function Case() {
 }
 
 /** Nummer (kun når det ikke står i emnet), emne og dato. */
-function useMetaParts(item: CustomerCase, date: 'created' | 'last'): string {
+function useMetaParts(item: CustomerCase, date: 'created' | 'last'): (string | null)[] {
   const { t, locale } = useI18n();
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
     new Date(date === 'created' ? item.createdAt : item.lastMessageAt),
@@ -146,9 +147,7 @@ function useMetaParts(item: CustomerCase, date: 'created' | 'last'): string {
     item.subject.includes(`#${item.number}`) ? null : `#${item.number}`,
     item.topic ? t(`contact.topic.${item.topic}`) : t('cases.mail'),
     t(date === 'created' ? 'cases.created' : 'cases.lastMessage', { date: day }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ];
 }
 
 /** Status, emne og dato i listen under Hjælp. */
@@ -163,7 +162,7 @@ export function CaseMeta({
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <StatusBadge status={item.status} />
-      <span>{parts}</span>
+      <Spaced>{parts}</Spaced>
     </span>
   );
 }

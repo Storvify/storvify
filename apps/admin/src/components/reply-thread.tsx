@@ -23,6 +23,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from './spaced';
 import { CloseIcon, FeedbackIcon, ImagePlusIcon, PaperclipIcon, ReplyIcon, SendIcon } from './icons';
 import { MessageActions } from './message-actions';
 import { alertClass, badgeClass, softButton } from './support-parts';
@@ -122,7 +123,12 @@ function MessageItem({ message }: { message: SupportMessage }) {
             : 'rounded-[20px_20px_20px_6px] border border-base-300 bg-base-100'
         }`}
       >
-        <p className="sv-muted text-[13px]">{t('reply.sentBy', { name: who, date: time })}</p>
+        <p className="sv-muted text-[13px]">
+          <Spaced>
+            {who}
+            {time}
+          </Spaced>
+        </p>
         {message.subject && <p className="font-bold">{message.subject}</p>}
         <p className="whitespace-pre-wrap break-words leading-relaxed">
           {full && message.fullText ? message.fullText : message.text}

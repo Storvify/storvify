@@ -24,7 +24,7 @@ export function LoadState({ pending, error, skeleton }: { pending: boolean; erro
   );
 }
 
-export function PageHeader({ title, lead, action }: { title: string; lead?: string; action?: ReactNode }) {
+export function PageHeader({ title, lead, action }: { title: string; lead?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1.5">

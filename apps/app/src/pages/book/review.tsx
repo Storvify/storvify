@@ -30,6 +30,7 @@ import {
 } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { approvedChapters } from '../../lib/approved-chapters';
 import { bookPath } from '../../lib/stages';
 import { wordDiff } from '../../lib/word-diff';
@@ -132,7 +133,13 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
         {/* Sidens navn står i headeren (sidens h1), og ?-knappen forklarer
             siden. Øverst står, hvor langt man er nået. */}
         <p className="text-[17px] leading-relaxed sv-muted">
-          {t('review.meta', { chapters: chapters.length, pages })} · {readLabel}
+          <Spaced>
+            {t(chapters.length === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', {
+              count: chapters.length,
+            })}
+            {t(pages === 1 ? 'review.pages.one' : 'review.pages.other', { count: pages })}
+            {readLabel}
+          </Spaced>
         </p>
         <progress
           className="progress progress-primary mt-3 h-2 w-full"

@@ -79,7 +79,7 @@ export function AppLayout() {
               </Link>
               <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
                 {topNav.map(({ to, label, also }) => {
-                  const className = `rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`;
+                  const className = `rounded-selector px-[18px] py-2 font-medium transition-colors hover:bg-base-200 aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`;
                   return to === '/gifts' && notGifts ? (
                     <Link key={to} to={to} className={className}>
                       {t(label)}

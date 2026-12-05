@@ -492,7 +492,14 @@ function Player({
   const duration = (track?.durationMs ?? 0) / 1000;
   const report = useRef(onTime);
   report.current = onTime;
-  const title = t('sample.nowPlaying', { title: chapterTitle });
+  // "Kapitel 1" og kapitlets titel med luft imellem; titlen forkortes, hvis
+  // der ikke er plads.
+  const title = (
+    <span className="flex min-w-0 gap-x-3 text-[15px] font-medium sm:text-base">
+      <span className="shrink-0">{t('sample.nowPlaying')}</span>
+      <span className="truncate">{chapterTitle}</span>
+    </span>
+  );
 
   // Tiden følges pr. skærmbillede, mens lyden spiller, så ordet fremhæves i takt.
   useEffect(() => {
@@ -526,7 +533,7 @@ function Player({
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[15px] font-medium sm:text-base">{title}</span>
+          {title}
           <span className="truncate text-[13px] text-primary-content/80 sm:text-sm">
             {note ?? t('sample.making')}
           </span>
@@ -571,7 +578,7 @@ function Player({
         )}
       </button>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:max-w-xl sm:gap-2">
-        <span className="truncate text-[15px] font-medium sm:text-base">{title}</span>
+        {title}
         <span className="text-[13px] tabular-nums text-primary-content/80 sm:hidden">
           {clock(time)} / {clock(duration)}
         </span>
