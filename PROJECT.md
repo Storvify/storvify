@@ -20,6 +20,7 @@ Supplerer tabellen i `CLAUDE.md`. Læs kun når udløseren passer.
 | `docs/BOOK_FLOWS.md` | Tilføjer en bogtype eller fortællemetode, eller laver noget, der skal opføre sig forskelligt efter bogtype |
 | `docs/RETENTION.md` | Gemmer eller sender brugerdata på en ny måde (ny tabel, fil, kolonne eller tredjepart), sletter noget, eller trækker en migration sammen |
 | `docs/DEPLOYMENT.md` | Rører env-variabler, Dockerfiles, GitHub Actions, Coolify eller serveren |
+| `docs/MARKETING.md` | Rører opslag, kampagner, udkast til sociale medier, brand-hjernen eller samtykke til markedsføring |
 
 `docs/BACKLOG.md` findes ikke. Backloggen er GitHub-issues (M1-M8 med
 sub-issues) i `Storvify/storvify`. `docs/STYLEGUIDE.md` har klientreglerne,
