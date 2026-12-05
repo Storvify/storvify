@@ -29,6 +29,11 @@ export const QUEUES = {
   reports: 'reports',
   // Vores egne opslag på Facebook og Instagram, udgivet via Meta Graph API.
   social: 'social',
+  // Ugentlige AI-udkast til opslag med grafik fra Remotion. Egen kø, så en
+  // lang rendering ikke holder udgivelsen tilbage.
+  socialDrafts: 'social-drafts',
+  // Tal fra Meta for vores opslag, og ugens bedste opslag som ads-kandidat.
+  socialMetrics: 'social-metrics',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

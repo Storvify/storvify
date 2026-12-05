@@ -3,6 +3,7 @@ import { BookStatusSchema } from './status';
 import { GIFT_MESSAGE_MAX, GiftDeliverySchema, GiftStatusSchema, GiftTimeSchema } from './gift';
 import { LocaleSchema } from './locale';
 import { AdminThreadSchema } from './support';
+import { PurchaseRefundsSchema, RefundReasonSchema, RefundStatusSchema, RefundTargetSchema } from './refunds';
 
 // Kunder og gavekort i admin (#86). Kun for os: api'en kræver en StaffRole.
 // Admin viser aldrig interviewsvar, transskriptioner eller bogtekst.
@@ -19,6 +20,9 @@ export const AdminActionSchema = z.enum([
   'gift_issued',
   'gift_resent',
   'gift_cancelled',
+  'refund_requested',
+  'refund_approved',
+  'refund_rejected',
   'thread_replied',
   'thread_closed',
   'thread_reopened',
@@ -38,9 +42,10 @@ export const AdminActionSchema = z.enum([
 ]);
 export type AdminAction = z.infer<typeof AdminActionSchema>;
 
-/** Hvad en handling ramte. Køb (refusion) kommer senere. */
+/** Hvad en handling ramte. */
 export const AdminTargetSchema = z.enum([
   'gift_card',
+  'refund',
   'support_thread',
   'feedback',
   'question',
@@ -143,6 +148,7 @@ export const AdminPurchaseSchema = z.object({
   receiptUrl: z.string().nullable(),
   // Søgning på betalingen i Stripe-dashboardet.
   stripeUrl: z.string().nullable(),
+  refunds: PurchaseRefundsSchema,
 });
 export type AdminPurchase = z.infer<typeof AdminPurchaseSchema>;
 
@@ -225,6 +231,7 @@ export type AdminActionList = z.infer<typeof AdminActionListSchema>;
 /** Områderne i loggens filter. Hver handling hører til ét område. */
 export const AdminActionAreaSchema = z.enum([
   'gift_card',
+  'refund',
   'support_thread',
   'feedback',
   'question',
@@ -236,6 +243,9 @@ export const ADMIN_ACTION_AREA: Record<AdminAction, AdminActionArea> = {
   gift_issued: 'gift_card',
   gift_resent: 'gift_card',
   gift_cancelled: 'gift_card',
+  refund_requested: 'refund',
+  refund_approved: 'refund',
+  refund_rejected: 'refund',
   thread_replied: 'support_thread',
   thread_closed: 'support_thread',
   thread_reopened: 'support_thread',
@@ -358,3 +368,50 @@ export function stripeDashboardUrl(sessionId: string | null): string | null {
   const test = sessionId.startsWith('cs_test_') ? '/test' : '';
   return `https://dashboard.stripe.com${test}/search?query=${encodeURIComponent(sessionId)}`;
 }
+
+// ---------------------------------------------------------------- Refusioner
+
+export const RefundSchema = z.object({
+  id: z.uuid(),
+  target: RefundTargetSchema,
+  // Ordrenummeret (SV-1001) og bogens titel eller gavens modtager.
+  number: z.number().int(),
+  title: z.string(),
+  customer: AdminPersonSchema.nullable(),
+  amount: z.number().int(),
+  currency: z.string(),
+  // Det, kunden betalte for købet.
+  paid: z.number().int(),
+  // Hele købet er refunderet, når denne går igennem: bogen låses igen, og et
+  // gavekort annulleres.
+  full: z.boolean(),
+  reason: RefundReasonSchema,
+  note: z.string(),
+  status: RefundStatusSchema,
+  // Null, når refusionen er lavet direkte i Stripe-dashboardet.
+  requestedBy: z.string().nullable(),
+  decidedBy: z.string().nullable(),
+  decisionNote: z.string().nullable(),
+  // Stripes forklaring, når refusionen fejlede.
+  failureReason: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  decidedAt: z.iso.datetime().nullable(),
+  succeededAt: z.iso.datetime().nullable(),
+});
+export type Refund = z.infer<typeof RefundSchema>;
+
+export const RefundFilterSchema = z.object({
+  status: RefundStatusSchema.optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+export type RefundFilter = z.infer<typeof RefundFilterSchema>;
+
+export const RefundListSchema = z.object({
+  items: z.array(RefundSchema),
+  total: z.number().int(),
+  // Anmodninger, der venter på en superadmin.
+  waiting: z.number().int(),
+  // Om den, der spørger, er superadmin og kan godkende.
+  canApprove: z.boolean(),
+});
+export type RefundList = z.infer<typeof RefundListSchema>;

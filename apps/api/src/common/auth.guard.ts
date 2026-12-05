@@ -89,3 +89,8 @@ export const SessionId = createParamDecorator(
   (_: unknown, context: ExecutionContext): string =>
     context.switchToHttp().getRequest<AuthedRequest>().sessionId!,
 );
+
+/** Rollen i app_metadata.role fra access tokenet (StaffRole for os, ellers intet). */
+export const UserRole = createParamDecorator(
+  (_: unknown, context: ExecutionContext): unknown => context.switchToHttp().getRequest<AuthedRequest>().role,
+);

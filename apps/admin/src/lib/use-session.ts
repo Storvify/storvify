@@ -16,6 +16,6 @@ export function useSession(): Session | null | undefined {
   return session;
 }
 
-/** Om brugeren har en StaffRole (admin, developer) i app_metadata. */
+/** Om brugeren har en StaffRole (superadmin, admin, developer) i app_metadata. */
 export const isStaff = (session: Session) =>
   StaffRoleSchema.safeParse(session.user.app_metadata?.role).success;

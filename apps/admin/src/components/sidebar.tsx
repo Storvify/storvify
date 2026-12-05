@@ -1,17 +1,22 @@
-import { useSupportUnread } from '@storvify/api-client';
+import { useAdminRefunds, useSupportUnread } from '@storvify/api-client';
 import type { SupportUnread } from '@storvify/shared';
 import type { ComponentType, SVGProps } from 'react';
 import { NavLink } from 'react-router';
 import { useI18n } from '../i18n/i18n';
 import {
   AnalyticsIcon,
+  CostsIcon,
   CustomersIcon,
   FeedbackIcon,
   FlagIcon,
   HistoryIcon,
   InboxIcon,
+  MegaphoneIcon,
   OverviewIcon,
   QuestionsIcon,
+  RefundIcon,
+  ResultsIcon,
+  ShieldIcon,
 } from './icons';
 
 type NavItem = {
@@ -19,21 +24,28 @@ type NavItem = {
   label:
     | 'nav.overview'
     | 'nav.analytics'
+    | 'nav.costs'
     | 'nav.questions'
     | 'nav.followUps'
     | 'nav.feedback'
     | 'nav.contact'
     | 'nav.customers'
-    | 'nav.log';
+    | 'nav.refunds'
+    | 'nav.log'
+    | 'nav.social'
+    | 'nav.results'
+    | 'nav.consents';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
   // Hvilken ulæst-tæller der vises ved punktet.
   unread?: keyof SupportUnread;
+  // Anmodninger om refusion, der venter på en superadmin.
+  waiting?: true;
 };
 
 type NavGroup = {
   // Lille overskrift over gruppen. Den første gruppe har ingen.
-  label?: 'nav.group.customers' | 'nav.group.book' | 'nav.group.product';
+  label?: 'nav.group.customers' | 'nav.group.book' | 'nav.group.marketing' | 'nav.group.product';
   items: NavItem[];
   // Står i bunden af menuen, adskilt med en streg.
   bottom?: boolean;
@@ -46,6 +58,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: '/', label: 'nav.overview', icon: OverviewIcon, end: true },
       { to: '/analytics', label: 'nav.analytics', icon: AnalyticsIcon },
+      { to: '/costs', label: 'nav.costs', icon: CostsIcon },
     ],
   },
   {
@@ -54,6 +67,7 @@ const navGroups: NavGroup[] = [
       { to: '/contact-requests', label: 'nav.contact', icon: InboxIcon, unread: 'contact' },
       // Gavekort er en fane under Brugere (/users/gift-cards).
       { to: '/users', label: 'nav.customers', icon: CustomersIcon },
+      { to: '/refunds', label: 'nav.refunds', icon: RefundIcon, waiting: true },
     ],
   },
   {
@@ -61,6 +75,15 @@ const navGroups: NavGroup[] = [
     items: [
       { to: '/questions', label: 'nav.questions', icon: QuestionsIcon },
       { to: '/follow-ups', label: 'nav.followUps', icon: FlagIcon },
+    ],
+  },
+  {
+    label: 'nav.group.marketing',
+    // Opslag har fanerne til at lave opslag; resultater og samtykker er egne sider.
+    items: [
+      { to: '/social', label: 'nav.social', icon: MegaphoneIcon },
+      { to: '/marketing/results', label: 'nav.results', icon: ResultsIcon },
+      { to: '/marketing/consents', label: 'nav.consents', icon: ShieldIcon },
     ],
   },
   {
@@ -76,6 +99,7 @@ const navGroups: NavGroup[] = [
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
   const unread = useSupportUnread().data;
+  const waitingRefunds = useAdminRefunds({ status: 'requested' }).data?.waiting ?? 0;
 
   return (
     <div className="flex h-full flex-col">
@@ -91,8 +115,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               </p>
             )}
             <ul className="space-y-1">
-              {items.map(({ to, label: itemLabel, icon: Icon, end, unread: counter }) => {
-                const count = counter && unread ? unread[counter] : 0;
+              {items.map(({ to, label: itemLabel, icon: Icon, end, unread: counter, waiting }) => {
+                const count = waiting ? waitingRefunds : counter && unread ? unread[counter] : 0;
                 return (
                   <li key={to}>
                     <NavLink
@@ -106,7 +130,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       {count > 0 && (
                         <span className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-secondary px-2 text-[13px] font-bold tabular-nums text-secondary-content">
                           <span aria-hidden>{count > 99 ? '99+' : count}</span>
-                          <span className="sr-only">{t('nav.unread', { count })}</span>
+                          <span className="sr-only">{t(waiting ? 'nav.waiting' : 'nav.unread', { count })}</span>
                         </span>
                       )}
                     </NavLink>

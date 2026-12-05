@@ -1378,6 +1378,8 @@
   "orders.detail.book": "Bog",
   "orders.detail.payment": "Betaling",
   "orders.detail.paidOn": "Betalt {date}",
+  "orders.detail.refunded": "Refunderet {amount}",
+  "orders.refunded": "Refunderet",
   "orders.detail.code": "Kode",
   "orders.actions": "Handlinger",
   "orders.pdf": "Download",

@@ -1,12 +1,16 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleInit } from '@nestjs/common';
-import { books, marketingConsents, posts, type Db } from '@storvify/db';
-import { POST_PUBLISH_MAX_ATTEMPTS, PUBLISH_DUE_POSTS, QUEUES } from '@storvify/shared';
+import { books, marketingConsents, posts, socialCampaigns, type Db } from '@storvify/db';
+import { POST_PUBLISH_MAX_ATTEMPTS, profileLink, PUBLISH_DUE_POSTS, QUEUES } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, eq, isNull, lte } from 'drizzle-orm';
+import { and, arrayContains, eq, isNull, lte } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 import { notifyGoogleChat } from './google-chat';
+import { ENV } from 'varlock/env';
 import { publishFacebook, publishInstagram } from './meta';
+
+// Landingen pr. profil. linkUrl på opslaget siger kun, at der skal være et link.
+const LANDING = { da: ENV.WEB_URL_DA, en: ENV.WEB_URL_EN };
 
 type Post = typeof posts.$inferSelect;
 
@@ -15,7 +19,8 @@ type Post = typeof posts.$inferSelect;
  * `scheduled_at` er nået, og udgives på deres platforme. Et opslag, der
  * fejler, prøves igen næste gang, op til POST_PUBLISH_MAX_ATTEMPTS, og bliver
  * så `failed` med besked i Google Chat. Et opslag med en bog udgives kun, hvis
- * bogen har et aktivt samtykke i marketing_consents.
+ * bogen har et aktivt samtykke til bogens tekst i marketing_consents.
+ * Facebook-opslaget får linket med UTM til sidst i teksten.
  */
 @Processor(QUEUES.social)
 export class SocialProcessor extends WorkerHost implements OnModuleInit {
@@ -47,16 +52,24 @@ export class SocialProcessor extends WorkerHost implements OnModuleInit {
     if (post.bookId && !(await this.hasConsent(post.bookId))) {
       return this.fail(post, post.attempts, 'Bogen har intet aktivt samtykke i marketing_consents');
     }
-    const media = { caption: post.caption, mediaUrl: post.mediaUrl, mediaType: post.mediaType };
+    const media = {
+      caption: post.caption,
+      mediaUrl: post.mediaUrl,
+      mediaType: post.mediaType,
+      carouselUrls: post.carouselUrls,
+    };
     try {
       // Hvert id gemmes straks, så et nyt forsøg ikke udgiver dobbelt på den
       // platform, der allerede lykkedes.
       if (post.platforms.includes('instagram') && !post.igMediaId) {
-        const igMediaId = await publishInstagram(media);
+        const igMediaId = await publishInstagram(media, post.profile);
         await this.db.update(posts).set({ igMediaId }).where(eq(posts.id, post.id));
       }
       if (post.platforms.includes('facebook') && !post.fbPostId) {
-        const fbPostId = await publishFacebook(media);
+        const caption = post.linkUrl
+          ? `${post.caption}\n\n${profileLink(LANDING, post.profile, 'facebook', post.id, await this.campaignTitle(post.campaignId))}`
+          : post.caption;
+        const fbPostId = await publishFacebook({ ...media, caption }, post.profile);
         await this.db.update(posts).set({ fbPostId }).where(eq(posts.id, post.id));
       }
       await this.db
@@ -79,7 +92,12 @@ export class SocialProcessor extends WorkerHost implements OnModuleInit {
       .from(marketingConsents)
       .innerJoin(books, eq(books.id, marketingConsents.bookId))
       .where(
-        and(eq(marketingConsents.bookId, bookId), isNull(marketingConsents.revokedAt), isNull(books.deletedAt)),
+        and(
+          eq(marketingConsents.bookId, bookId),
+          isNull(marketingConsents.revokedAt),
+          arrayContains(marketingConsents.scopes, ['book']),
+          isNull(books.deletedAt),
+        ),
       )
       .limit(1);
     return Boolean(consent);
@@ -92,5 +110,15 @@ export class SocialProcessor extends WorkerHost implements OnModuleInit {
       .set({ status: 'failed', attempts, lastError: message })
       .where(eq(posts.id, post.id));
     await notifyGoogleChat(`Opslag ${post.id} (planlagt ${post.scheduledAt.toISOString()}) blev ikke udgivet: ${message}`);
+  }
+
+  // Kampagnens navn til utm_campaign; null uden kampagne.
+  private async campaignTitle(id: string | null): Promise<string | null> {
+    if (!id) return null;
+    const [row] = await this.db
+      .select({ title: socialCampaigns.title })
+      .from(socialCampaigns)
+      .where(eq(socialCampaigns.id, id));
+    return row?.title ?? null;
   }
 }

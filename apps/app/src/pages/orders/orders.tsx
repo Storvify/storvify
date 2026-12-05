@@ -274,6 +274,7 @@ export function Orders() {
                       <span className="flex flex-col items-end gap-1.5">
                         <OrderBadge order={order} />
                         {price && <span className="text-15 tabular-nums">{price}</span>}
+                        {order.refunded > 0 && <span className="sv-muted text-13">{t('orders.refunded')}</span>}
                       </span>
                     </Link>
                   );

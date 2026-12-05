@@ -1378,6 +1378,8 @@
   "orders.detail.book": "Book",
   "orders.detail.payment": "Payment",
   "orders.detail.paidOn": "Paid {date}",
+  "orders.detail.refunded": "Refunded {amount}",
+  "orders.refunded": "Refunded",
   "orders.detail.code": "Code",
   "orders.actions": "Actions",
   "orders.pdf": "Download",

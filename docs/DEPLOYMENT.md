@@ -86,16 +86,18 @@ er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
 logget ind på GHCR med et classic token med kun `read:packages`.
 
 Stripe (smagsprøvens betaling): `STRIPE_SECRET_KEY` (begrænset `rk_`-nøgle
-med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Read og Prices:
-Read), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
+med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Read, Prices:
+Read og Refunds: Write), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
 `STRIPE_PUBLISHABLE_KEY` (`pk_test_` i Development, `pk_live_` i Production;
 appen bundler den til betalingssiden) ligger i Infisical under både
 Development og Production. Webhooken i Stripe peger på
 `https://api.storvify.com/stripe/webhook` med hændelserne
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed` og `checkout.session.expired` (de to
-sidste giver reserveret kredit tilbage). Lokalt sender `stripe listen
---events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired
+sidste giver reserveret kredit tilbage) og refusionerne `refund.created`,
+`refund.updated`, `refund.failed` og `charge.refunded` (docs/DOMAIN.md,
+"Refusion"). Lokalt sender `stripe listen
+--events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated,refund.failed,charge.refunded
 --forward-to localhost:4000/stripe/webhook` hændelserne videre og viser sin
 egen `whsec_`, som skal stå i Development. CLI'en skal være logget ind på
 Storvify sandbox (`stripe login`).
@@ -108,15 +110,29 @@ shared, prompts, db, lockfilen eller rodens schema ændres. Det bygger
 `ghcr.io/storvify/storvify-worker:latest` og `:<sha>`. Imaget starter
 `dist/main.js` via `varlock run` og henter værdier fra Infisical ved opstart
 som api. Workeren har ingen HTTP-server, så imaget har ingen healthcheck og
-ingen port. Migrationer kører kun i api'en. Imaget installerer ffmpeg
-(`apk add --no-cache ffmpeg`), som udklippet af stemmeprøven bruger. Lokalt
-kræver udklippet `brew install ffmpeg`.
+ingen port. Migrationer kører kun i api'en. Imaget er Debian
+(`node:22-bookworm-slim`), ikke Alpine, fordi Remotion kræver glibc. Det
+installerer ffmpeg, som udklippet af stemmeprøven bruger, og de biblioteker og
+den Chrome Headless Shell, som Remotion renderer opslagenes grafik med.
+Lokalt kræver udklippet `brew install ffmpeg`; Remotion henter selv sin
+browser første gang.
 
 I Coolify er worker en Docker Image-app (`ghcr.io/storvify/storvify-worker`,
 tag `latest`) i Storvify / production, sat op som api, men uden domæne, uden
 exposed port og med healthcheck slået fra. Env vars er de samme fire
 `INFISICAL_*` som på api. Den skal ligge i samme projekt og netværk som Redis.
 GitHub-secret: `COOLIFY_WORKER_DEPLOY_WEBHOOK` (deploy-URL'en fra appen).
+
+Opslagene udgives på to profiler. `META_PAGE_ID` og `META_IG_USER_ID` er den
+engelske (internationale) side og Instagram-konto, `META_PAGE_ID_DA` og
+`META_IG_USER_ID_DA` den danske. Alle fire ligger kun i workerens pick-liste.
+Samme `META_SYSTEM_USER_TOKEN` bruges til begge, så System User'en skal have
+adgang til begge sider og konti i Business Manager (indhold og indsigt).
+
+AI-udkastene til opslag kalder Claude med `ANTHROPIC_API_KEY_MARKETING` (kun
+worker), ikke med bøgernes `ANTHROPIC_API_KEY`. Marketing kan så have sin egen
+beløbsgrænse i Anthropic Console, og forbruget ses for sig dér. Prisen pr. kald
+logges stadig i `ai_usage` (trinnet `social_drafts`, uden bog).
 
 ### web (storvify.dk og storvify.com)
 

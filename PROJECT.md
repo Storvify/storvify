@@ -69,9 +69,12 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
   fra hinanden.** Tilføj kolonnen, ship kode der skriver begge, fjern den gamle
   i en senere migration. Browsere holder gamle bundles, og App Store-builds
   lever i måneder.
-- **Kun PostHog (EU), og intet før samtykke, der gemmer noget i browseren.**
-  På landingen tæller PostHog besøgende uden cookies (intet gemmes, så intet
-  banner) og kun sidevisninger. I appen kun efter analyse-samtykket (samtykke
+- **Kun PostHog (EU) og Meta Pixel, og intet før samtykke, der gemmer noget
+  i browseren.** På landingen tæller PostHog besøgende uden cookies (intet
+  gemmes) og kun sidevisninger. Meta Pixel og Conversions API (via api'en)
+  kører kun på landingen, efter et ja i cookiebanneret (`sv_marketing`), og
+  kun når `META_PIXEL_ID` er sat; Meta får aldrig mail, navn eller bogens
+  indhold (besluttet 4. dec. 2026). I appen kun efter analyse-samtykket (samtykke
   3, `docs/DOMAIN.md`): tekst maskeret, ingen optagelse af interview,
   transskription, bogtekst, stemmeprøve eller afspiller, og brugeren kendes kun
   på profil-id. Ellers kører der ingen scripts ved siden af brugerens session

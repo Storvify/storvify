@@ -17,6 +17,10 @@ const PRICES: Record<
 
 export const claude = new Anthropic({ apiKey: ENV.ANTHROPIC_API_KEY });
 
+// Marketing (AI-udkast til opslag) har sin egen nøgle, så forbruget kan ses og
+// begrænses for sig i Anthropic Console, adskilt fra kundernes bøger.
+export const marketingClaude = new Anthropic({ apiKey: ENV.ANTHROPIC_API_KEY_MARKETING });
+
 /** Prisen for ét kald i USD, som ai_usage.cost gemmer den. En ukendt model (fallback) prissættes som Opus. */
 export function claudeCost(
   usage: {

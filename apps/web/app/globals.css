@@ -241,3 +241,9 @@ html:not([data-signed-in]) .sv-signed-in {
 main:focus {
   outline: none;
 }
+
+/* Cookiebanneret. data-cookie-prompt sættes af et script i <head>, når der
+   ikke er truffet et valg (lib/cookie-prompt.ts). */
+html:not([data-cookie-prompt]) .sv-cookie-banner {
+  display: none;
+}

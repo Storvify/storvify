@@ -526,6 +526,76 @@
       "when": 1796340385792,
       "tag": "0074_social_media_bucket",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796349434674,
+      "tag": "0075_social_carousel",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796350046297,
+      "tag": "0076_post_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796411493086,
+      "tag": "0077_marketing_week",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796470113711,
+      "tag": "0078_social_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796471485547,
+      "tag": "0079_post_campaign",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796477589513,
+      "tag": "0080_post_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796477595670,
+      "tag": "0081_posts_profile_en",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796478111173,
+      "tag": "0082_ai_usage_no_book",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796480875194,
+      "tag": "0083_cost_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796482561591,
+      "tag": "0084_refunds",
+      "breakpoints": true
     }
   ]
 }

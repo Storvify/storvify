@@ -4,9 +4,21 @@ import {
   LuArchiveRestore,
   LuArrowDown,
   LuArrowUp,
+  LuBookmark,
+  LuCircle,
+  LuCircleCheck,
+  LuEllipsis,
+  LuFacebook,
+  LuHeart,
+  LuInstagram,
+  LuMessageCircle,
+  LuShare2,
+  LuThumbsUp,
+  LuTrash2,
   LuCalendar,
   LuChartNoAxesColumn,
   LuChartPie,
+  LuWallet,
   LuGift,
   LuHistory,
   LuUser,
@@ -15,6 +27,7 @@ import {
   LuLanguages,
   LuSend,
   LuTriangleAlert,
+  LuVideo,
   LuVolume2,
   LuChevronLeft,
   LuChevronRight,
@@ -26,11 +39,13 @@ import {
   LuEyeOff,
   LuFlag,
   LuGlobe,
+  LuImage,
   LuImagePlus,
   LuInbox,
   LuLock,
   LuLogOut,
   LuMail,
+  LuMegaphone,
   LuMenu,
   LuMessageCircleQuestion,
   LuMessageSquareHeart,
@@ -43,7 +58,9 @@ import {
   LuReply,
   LuSearch,
   LuShieldCheck,
+  LuSparkles,
   LuSun,
+  LuTrendingUp,
   LuUndo2,
   LuX,
 } from 'react-icons/lu';
@@ -69,6 +86,8 @@ export const PanelOpenIcon = lucide(LuPanelLeftOpen);
 
 export const OverviewIcon = lucide(LuChartNoAxesColumn);
 export const AnalyticsIcon = lucide(LuChartPie);
+export const CostsIcon = lucide(LuWallet);
+export const RefundIcon = lucide(LuUndo2);
 export const MenuIcon = lucide(LuMenu);
 export const LogoutIcon = lucide(LuLogOut);
 export const LanguageIcon = lucide(LuGlobe);
@@ -101,6 +120,22 @@ export const ChevronLeftIcon = lucide(LuChevronLeft);
 export const ChevronRightIcon = lucide(LuChevronRight);
 export const CopyIcon = lucide(LuCopy);
 export const ArchiveIcon = lucide(LuArchive);
+export const ResultsIcon = lucide(LuTrendingUp);
+export const SparklesIcon = lucide(LuSparkles);
 export const RestoreIcon = lucide(LuArchiveRestore);
 export const FilterIcon = lucide(LuListFilter);
 export const CheckIcon = lucide(LuCheck);
+export const MegaphoneIcon = lucide(LuMegaphone);
+export const ImageIcon = lucide(LuImage);
+export const VideoIcon = lucide(LuVideo);
+export const InstagramIcon = lucide(LuInstagram);
+export const FacebookIcon = lucide(LuFacebook);
+export const HeartIcon = lucide(LuHeart);
+export const CommentIcon = lucide(LuMessageCircle);
+export const BookmarkIcon = lucide(LuBookmark);
+export const LikeIcon = lucide(LuThumbsUp);
+export const ShareIcon = lucide(LuShare2);
+export const MoreIcon = lucide(LuEllipsis);
+export const TrashIcon = lucide(LuTrash2);
+export const CircleIcon = lucide(LuCircle);
+export const CircleCheckIcon = lucide(LuCircleCheck);

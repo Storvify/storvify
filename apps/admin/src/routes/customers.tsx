@@ -3,10 +3,11 @@ import {
   AdminCustomerKindSchema,
   formatGiftCode,
   formatOrderNumber,
+  USD_TO_DKK,
   type AdminCustomer,
   type AdminCustomerDetail,
 } from '@storvify/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import {
@@ -28,10 +29,10 @@ import {
   Pager,
   softButton,
 } from '../components/support-parts';
+import { PurchaseRefund, RefundForm } from '../components/refund-parts';
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
-import { USD_TO_DKK } from '../lib/currency';
 
 function spentText(customer: AdminCustomer, locale: string): string {
   return customer.spent.map((s) => formatMoney(s.amount, s.currency, locale)).join(' + ') || '–';
@@ -598,6 +599,8 @@ function Books({ data }: { data: AdminCustomerDetail }) {
 
 function Purchases({ data }: { data: AdminCustomerDetail }) {
   const { t, locale } = useI18n();
+  // Købet, hvis refusionsformular er åben.
+  const [refunding, setRefunding] = useState<string | null>(null);
   return (
     <Section title={t('customers.purchasesTitle')}>
       {data.purchases.length === 0 ? (
@@ -623,7 +626,8 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
             </thead>
             <tbody>
               {data.purchases.map((purchase) => (
-                <tr key={purchase.id}>
+                <Fragment key={purchase.id}>
+                <tr>
                   <td className="pl-5 sm:pl-7">
                     <span className="font-medium">{formatOrderNumber(purchase.number)}</span>
                     <span className="sv-muted block text-[13px]">
@@ -643,6 +647,7 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                     {purchase.amount !== null && purchase.currency
                       ? formatMoney(purchase.amount, purchase.currency, locale)
                       : '–'}
+                    <PurchaseRefund purchase={purchase} />
                   </td>
                   <td className="pr-5 sm:pr-7 text-right">
                     <span className="flex justify-end gap-2">
@@ -666,9 +671,27 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                           Stripe
                         </a>
                       )}
+                      {purchase.refunds.refundable > 0 && !purchase.refunds.open && (
+                        <button
+                          type="button"
+                          aria-expanded={refunding === purchase.id}
+                          onClick={() => setRefunding(refunding === purchase.id ? null : purchase.id)}
+                          className="btn btn-ghost btn-sm"
+                        >
+                          {t('refunds.refund')}
+                        </button>
+                      )}
                     </span>
                   </td>
                 </tr>
+                {refunding === purchase.id && (
+                  <tr>
+                    <td colSpan={4} className="px-5 sm:px-7">
+                      <RefundForm purchase={purchase} onDone={() => setRefunding(null)} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

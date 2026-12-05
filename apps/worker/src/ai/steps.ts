@@ -131,11 +131,13 @@ export async function parse<T extends z.ZodType>(
     // Haiku kører ellers med lav indsats. Sættes op, når den skal holde mange
     // regler på én gang.
     effort?: 'low' | 'medium';
+    // Klienten (nøglen), kaldet går gennem. Udeladt: bøgernes.
+    client?: Anthropic;
   },
 ) {
   await hooks.before();
   const model = params.haiku ? HAIKU_MODEL : CLAUDE_MODEL;
-  const response = await claude.beta.messages
+  const response = await (params.client ?? claude).beta.messages
     .stream({
       model,
       max_tokens: params.maxTokens ?? 32000,

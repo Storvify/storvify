@@ -42,6 +42,7 @@ export const queryKeys = {
   admin: {
     metrics: ['admin', 'metrics'] as const,
     analytics: ['admin', 'metrics', 'analytics'] as const,
+    costs: ['admin', 'costs'] as const,
     // Alt under kunder, gavekort og loggen; en ændring af et gavekort gør dem alle forældede.
     customers: ['admin', 'customers'] as const,
     customerList: (filter: object) => ['admin', 'customers', 'list', filter] as const,
@@ -50,6 +51,8 @@ export const queryKeys = {
     giftPrice: ['admin', 'gift-price'] as const,
     giftCard: (id: string) => ['admin', 'customers', 'gift-card', id] as const,
     actions: (filter: object) => ['admin', 'customers', 'actions', filter] as const,
+    // Under kunder, fordi en refusion ændrer kundens køb og loggen.
+    refunds: (filter: object) => ['admin', 'customers', 'refunds', filter] as const,
     questions: ['admin', 'questions'] as const,
     translationUsage: ['admin', 'questions', 'usage'] as const,
     support: ['admin', 'support'] as const,
@@ -59,6 +62,14 @@ export const queryKeys = {
     thread: (id: string) => ['admin', 'support', 'threads', id] as const,
     feedbackThread: (feedbackId: string) =>
       ['admin', 'support', 'feedback-thread', feedbackId] as const,
+    // Opslag og samtykker; et nyt samtykke ændrer, hvilke bøger et opslag må bruge.
+    social: ['admin', 'social'] as const,
+    socialPosts: (filter: object) => ['admin', 'social', 'posts', filter] as const,
+    socialConsents: ['admin', 'social', 'consents'] as const,
+    socialIdeas: ['admin', 'social', 'ideas'] as const,
+    socialBooks: (q: string) => ['admin', 'social', 'books', q] as const,
+    socialResults: (days: number, profile?: string) => ['admin', 'social', 'results', days, profile ?? 'all'] as const,
+    socialCampaigns: ['admin', 'social', 'campaigns'] as const,
     followUps: ['admin', 'follow-ups'] as const,
     followUpReports: (filter: object) => ['admin', 'follow-ups', 'reports', filter] as const,
     followUpReportAnswers: (id: string) => ['admin', 'follow-ups', 'answers', id] as const,

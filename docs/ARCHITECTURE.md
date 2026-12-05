@@ -140,8 +140,10 @@ sender den. Kundens mail og login hentes fra
 Admin ligger altid bag Cloudflare Zero Trust (docs/DEPLOYMENT.md). Login i
 admin er mail og adgangskode, ikke Google. Kun brugere med en rolle
 kommer ind; andre logges ud igen. Api'en tjekker rollen igen:
-`app_metadata.role` i Supabase-tokenet (`StaffGuard`), og rollerne er `admin`
-og `developer` (`StaffRoleSchema` i `@storvify/shared`).
+`app_metadata.role` i Supabase-tokenet (`StaffGuard`), og rollerne er
+`superadmin`, `admin` og `developer` (`StaffRoleSchema` i `@storvify/shared`).
+`superadmin` kan det samme som `admin` og godkender desuden refusioner
+(`canApproveRefunds`, docs/DOMAIN.md, "Refusion").
 Kun serveren og Supabase-dashboardet kan sætte `app_metadata`, så en bruger
 kan ikke give sig selv rollen. En ny rolle får man ved at sætte den i
 dashboardet (Authentication → Users) eller med SQL på `auth.users`, og den

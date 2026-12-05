@@ -13,6 +13,8 @@ import { ReportsModule } from './reports/reports.module';
 import { RequestsModule } from './requests/requests.module';
 import { RetentionModule } from './retention/retention.module';
 import { SocialModule } from './social/social.module';
+import { SocialDraftsModule } from './social-drafts/social-drafts.module';
+import { SocialMetricsModule } from './social-metrics/social-metrics.module';
 import { TranscriptionModule } from './transcription/transcription.module';
 import { VoiceSampleModule } from './voice-sample/voice-sample.module';
 import { WritingModule } from './writing/writing.module';
@@ -37,6 +39,8 @@ import { WritingModule } from './writing/writing.module';
     VoiceSampleModule,
     ReportsModule,
     SocialModule,
+    SocialDraftsModule,
+    SocialMetricsModule,
   ],
 })
 export class WorkerModule {}

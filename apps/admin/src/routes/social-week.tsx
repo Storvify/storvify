@@ -1,0 +1,294 @@
+import { ApiError, useAdminPosts, useGenerateDrafts, useRejectPost, useSavePost } from '@storvify/api-client';
+import { WEEKLY_POST_TARGET, type AdminPost, type PostProfile } from '@storvify/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { Card } from '../components/card';
+import { CheckIcon, CloseIcon, PlusIcon, SparklesIcon, VideoIcon, WarningIcon } from '../components/icons';
+import { localDay, PostEditor } from '../components/post-editor';
+import { groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
+import { RowsSkeleton } from '../components/skeleton';
+import { badgeClass, LoadState, softButton } from '../components/support-parts';
+import { useI18n } from '../i18n/i18n';
+import { mondayOf, SocialHeader, weekNumber } from './social';
+
+const SLOTS = ['morning', 'evening'] as const;
+
+/** Morgen eller aften ud fra klokkeslættet (lokal tid). */
+function slotOf(date: Date): (typeof SLOTS)[number] {
+  return date.getHours() < 14 ? 'morning' : 'evening';
+}
+
+/** Tæller med i ugens mål. */
+const counts = (post: AdminPost) => post.status === 'approved' || post.status === 'published';
+
+// Denne uge: det, der kræver handling. Udkast at godkende (med tastaturet),
+// fejlede opslag, og om denne og næste uge når målet, med de ledige tidsrum.
+export function SocialWeek() {
+  const { t, locale } = useI18n();
+  const draftsNow = useGenerateDrafts();
+  const monday = useMemo(() => mondayOf(new Date()), []);
+  const end = useMemo(() => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + 14);
+    return date;
+  }, [monday]);
+  const list = useAdminPosts({ from: monday.toISOString(), to: end.toISOString() });
+  const save = useSavePost();
+  const reject = useRejectPost();
+  const [selected, setSelected] = useState(0);
+  const [editing, setEditing] = useState<{ posts: AdminPost[]; day: string } | null>(null);
+  const [blocked, setBlocked] = useState<string | null>(null);
+
+  const now = new Date();
+  const items = list.data?.items ?? [];
+  // Udkast vises pr. opslag (begge udgaver godkendes sammen); fejl pr. udgave.
+  const profiles = profilesOf(items);
+  const drafts = groupPosts(items).filter((post) => post.status === 'draft' && new Date(post.scheduledAt) >= now);
+  const failed = items.filter((post) => post.status === 'failed');
+  const edit = (post: AdminPost) => setEditing({ posts: siblingsOf(items, post), day: localDay(new Date(post.scheduledAt)) });
+  const current = drafts[Math.min(selected, drafts.length - 1)];
+  const busy = save.isPending || reject.isPending;
+
+  // Api'en godkender den anden udgave med.
+  function approve(post: AdminPost) {
+    setBlocked(null);
+    save.mutate(
+      {
+        id: post.id,
+        input: {
+          status: 'approved',
+          scheduledAt: post.scheduledAt,
+          platforms: post.platforms,
+          caption: post.caption,
+          mediaUrl: post.mediaUrl,
+          mediaType: post.mediaType,
+          carouselUrls: post.carouselUrls,
+          bookId: post.bookId,
+        },
+      },
+      {
+        // En bog uden samtykke kan ikke godkendes. Udkastet bliver stående.
+        onError: (error) => {
+          if (error instanceof ApiError && error.status === 409) setBlocked(post.id);
+        },
+      },
+    );
+  }
+
+  // j/k eller pilene flytter, a godkender, e retter, x afviser. Ikke mens
+  // editoren er åben, eller man skriver i et felt.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (editing || !current || busy || event.metaKey || event.ctrlKey || event.altKey) return;
+      if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+      const key = event.key.toLowerCase();
+      if (key === 'j' || key === 'arrowdown') setSelected((i) => Math.min(i + 1, drafts.length - 1));
+      else if (key === 'k' || key === 'arrowup') setSelected((i) => Math.max(i - 1, 0));
+      else if (key === 'a') approve(current);
+      else if (key === 'e') edit(current);
+      else if (key === 'x') reject.mutate(current.id);
+      else return;
+      event.preventDefault();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const timeFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
+  const today = localDay(now);
+
+  // Målet for denne og næste uge, og de tidsrum fra i dag, der står tomme.
+  const weeks = [0, 7].map((offset) => {
+    const start = new Date(monday);
+    start.setDate(monday.getDate() + offset);
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const day = new Date(start);
+      day.setDate(start.getDate() + i);
+      return day;
+    });
+    const inWeek = items.filter((post) => days.some((day) => localDay(day) === localDay(new Date(post.scheduledAt))));
+    // En gruppe (dansk og engelsk) optager ét tidsrum.
+    const free = days
+      .filter((day) => localDay(day) >= today)
+      .flatMap((day) =>
+        SLOTS.filter(
+          (slot) =>
+            !groupPosts(inWeek).some(
+              (post) =>
+                post.status !== 'rejected' &&
+                localDay(new Date(post.scheduledAt)) === localDay(day) &&
+                slotOf(new Date(post.scheduledAt)) === slot,
+            ),
+        ).map((slot) => ({ day, slot })),
+      );
+    const done = (profile: PostProfile) => inWeek.filter((post) => post.profile === profile && counts(post)).length;
+    return { start, done: { da: done('da'), en: done('en') }, free };
+  });
+
+  return (
+    <div className="space-y-6">
+      <SocialHeader
+        action={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={softButton}
+              disabled={draftsNow.isPending || draftsNow.isSuccess}
+              onClick={() => draftsNow.mutate()}
+            >
+              {draftsNow.isPending ? <span className="loading loading-spinner loading-sm" /> : <SparklesIcon className="size-[18px]" />}
+              {t('social.draftsNow')}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setEditing({ posts: [], day: today })}>
+              <PlusIcon className="size-[18px]" />
+              {t('social.new')}
+            </button>
+          </div>
+        }
+      />
+      {draftsNow.isSuccess && <p className="text-[15px]">{t('social.draftsQueued')}</p>}
+      {draftsNow.isError && <p className="text-[15px] text-error">{t('support.error')}</p>}
+      <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
+      {list.data && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            {weeks.map(({ start, done, free }) => (
+              <Card key={start.toISOString()} title={t('social.week', { week: weekNumber(start) })}>
+                <p className="mb-2 text-[15px]">
+                  {t('social.goalProfiles', { da: done.da, en: done.en, target: WEEKLY_POST_TARGET })}
+                </p>
+                {/* Linjen følger den danske profil, som før der var to. */}
+                <progress
+                  className={`progress w-full ${done.da >= WEEKLY_POST_TARGET ? 'progress-success' : 'progress-primary'}`}
+                  value={Math.min(done.da, WEEKLY_POST_TARGET)}
+                  max={WEEKLY_POST_TARGET}
+                />
+                {done.da < WEEKLY_POST_TARGET && free.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    <p className="sv-muted text-[14px]">{t('social.freeSlots')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {free.map(({ day, slot }) => (
+                        <button
+                          key={`${localDay(day)}-${slot}`}
+                          type="button"
+                          className="btn btn-ghost btn-sm border border-dashed border-base-300"
+                          onClick={() => setEditing({ posts: [], day: localDay(day) })}
+                        >
+                          {dayFormat.format(day)} · {t(`social.slot.${slot}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+
+          {failed.length > 0 && (
+            <Card title={t('social.failedTitle', { count: failed.length })}>
+              <ul className="space-y-2">
+                {failed.map((post) => (
+                  <li key={post.id}>
+                    <button
+                      type="button"
+                      className="flex w-full gap-3 rounded-xl bg-error/10 p-3 text-left"
+                      onClick={() => edit(post)}
+                    >
+                      <WarningIcon className="mt-0.5 size-5 shrink-0" />
+                      <span className="min-w-0 space-y-1">
+                        <span className="block font-medium">
+                          {dayFormat.format(new Date(post.scheduledAt))} {timeFormat.format(new Date(post.scheduledAt))}
+                        </span>
+                        <span className="sv-muted block text-[14px]">{post.lastError}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <Card title={t('social.toApprove', { count: drafts.length })}>
+            {drafts.length === 0 ? (
+              <p className="sv-muted py-6 text-center">{t('social.noDrafts')}</p>
+            ) : (
+              <>
+                <p className="sv-muted mb-4 text-[14px]">{t('social.keys')}</p>
+                <ul className="space-y-2">
+                  {drafts.map((post, index) => {
+                    const at = new Date(post.scheduledAt);
+                    const active = post.id === current?.id;
+                    return (
+                      <li
+                        key={post.id}
+                        aria-current={active || undefined}
+                        onClick={() => setSelected(index)}
+                        className={`flex flex-wrap items-start gap-4 rounded-xl border p-3 ${active ? 'border-selected bg-base-100' : 'border-transparent'}`}
+                      >
+                        {post.mediaType === 'video' ? (
+                          <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-base-300">
+                            <VideoIcon className="sv-muted size-6" />
+                          </span>
+                        ) : (
+                          <img src={post.mediaUrl} alt="" className="size-20 shrink-0 rounded-lg bg-base-300 object-cover" />
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="flex flex-wrap items-center gap-2 text-[14px]">
+                            <span className="font-bold">
+                              {dayFormat.format(at)} {timeFormat.format(at)}
+                            </span>
+                            <span className="sv-muted">{post.platforms.map((p) => t(`social.platform.${p}`)).join(' · ')}</span>
+                            {(profiles.get(post.id) ?? [post.profile]).map((profile) => (
+                              <span key={profile} className={`${badgeClass} bg-base-300`}>
+                                {t(`social.profile.${profile}`)}
+                              </span>
+                            ))}
+                            {post.bookTitle && <span className={`${badgeClass} bg-base-300`}>{post.bookTitle}</span>}
+                          </p>
+                          <p className="line-clamp-3 text-[15px]">{post.caption}</p>
+                          {blocked === post.id && (
+                            <p role="alert" className="text-[14px] text-error">
+                              {t('social.noConsent')}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={busy}
+                            onClick={() => approve(post)}
+                          >
+                            <CheckIcon className="size-4" />
+                            {t('social.approve')}
+                          </button>
+                          <button
+                            type="button"
+                            className={`${softButton} btn-sm`}
+                            onClick={() => edit(post)}
+                          >
+                            {t('social.editShort')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-label={t('social.reject')}
+                            disabled={busy}
+                            onClick={() => reject.mutate(post.id)}
+                          >
+                            <CloseIcon className="size-4" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </Card>
+        </>
+      )}
+      {editing && <PostEditor posts={editing.posts} day={editing.day} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}

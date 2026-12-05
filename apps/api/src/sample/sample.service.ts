@@ -27,6 +27,7 @@ import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.s
 import { BooksService } from '../books/books.service';
 import { creditBalance, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
 import { DB } from '../db/db.module';
+import { RefundsService } from '../refunds/refunds.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
 
 /**
@@ -55,6 +56,7 @@ export class SampleService {
     @InjectQueue(QUEUES.gifts) private readonly gifts: Queue,
     @InjectQueue(QUEUES.orders) private readonly orderMails: Queue,
     private readonly bookAudio: BookAudioService,
+    private readonly refunds: RefundsService,
   ) {}
 
   // Smagsprøven findes, når kapitel 1 er skrevet (get tjekker det), og bliver
@@ -383,6 +385,8 @@ export class SampleService {
     } catch {
       throw new BadRequestException('Invalid signature');
     }
+    // Refusioner (charge.refunded og refund.*) håndteres af RefundsService.
+    if (await this.refunds.webhook(event)) return;
     // Et køb, der ikke blev betalt, giver den reserverede kredit tilbage.
     if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
       const [order] = await this.db

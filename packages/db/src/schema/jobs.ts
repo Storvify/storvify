@@ -43,17 +43,17 @@ export const generationJobs = pgTable(
 ).enableRLS();
 
 /**
- * Ét AI-kald. book_id er påkrævet og job_id valgfri, fordi interviewet kører i
- * api uden job, og loftet pr. bog skal tælle alle kald med.
+ * Ét AI-kald. job_id er valgfri, fordi interviewet kører i api uden job, og
+ * loftet pr. bog skal tælle alle kald med. book_id er null for de få kald, der
+ * ikke hører til en bog, så omkostningerne i admin også tæller dem med (#107).
  * Ingen policies: kun api og worker læser tabellen.
  */
 export const aiUsage = pgTable(
   'ai_usage',
   {
     id: uuid().primaryKey().defaultRandom(),
-    bookId: uuid()
-      .notNull()
-      .references(() => books.id, { onDelete: 'cascade' }),
+    // Null for kald, der ikke hører til en bog (SoMe-udkast, #107).
+    bookId: uuid().references(() => books.id, { onDelete: 'cascade' }),
     jobId: uuid().references(() => generationJobs.id, { onDelete: 'set null' }),
     step: text().notNull(),
     model: text().notNull(),

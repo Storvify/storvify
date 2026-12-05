@@ -4,6 +4,37 @@ import {
   AdminCustomerListSchema,
   AdminGiftCardDetailSchema,
   AdminGiftCardListSchema,
+  AdminCampaignListSchema,
+  AdminCampaignSchema,
+  AdminConsentListSchema,
+  AdminConsentSchema,
+  AdminContentIdeaListSchema,
+  AdminContentIdeaSchema,
+  AdminPostListSchema,
+  AdminPostSchema,
+  SocialBookListSchema,
+  SocialResultsSchema,
+  SocialUploadSchema,
+  type AdminCampaign,
+  type AdminCampaignList,
+  type AdminConsent,
+  type AdminConsentList,
+  type AdminContentIdea,
+  type AdminContentIdeaList,
+  type AdminPost,
+  type AdminPostFilter,
+  type AdminPostList,
+  type CreateCampaign,
+  type CreateConsent,
+  type CreateContentIdea,
+  type RequestSocialUpload,
+  type SavePost,
+  type SavePostGroup,
+  type SetContentIdeaStatus,
+  type SocialBookList,
+  type SocialResults,
+  type SocialResultsFilter,
+  type SocialUpload,
   type AdminActionFilter,
   type AdminActionList,
   type AdminCustomerDetail,
@@ -20,6 +51,19 @@ import {
   type AdminMetrics,
   AdminAnalyticsSchema,
   type AdminAnalytics,
+  AdminCostReportSchema,
+  type AdminCostReport,
+  RefundListSchema,
+  RefundSchema,
+  type Refund,
+  type RefundFilter,
+  type RefundList,
+  type RejectRefund,
+  type RequestRefund,
+  FixedCostSchema,
+  type FixedCost,
+  type SaveFixedCost,
+  type SetCostsFrom,
   BookAccessSchema,
   InvitePreviewSchema,
   type BookAccess,
@@ -539,6 +583,18 @@ export function createApiClient(options: ApiClientOptions) {
     admin: {
       metrics: (): Promise<AdminMetrics> => request(AdminMetricsSchema, '/admin/metrics'),
       analytics: (): Promise<AdminAnalytics> => request(AdminAnalyticsSchema, '/admin/metrics/analytics'),
+      // Omkostninger, dækningsbidrag og faste udgifter (#107).
+      costs: {
+        report: (): Promise<AdminCostReport> => request(AdminCostReportSchema, '/admin/costs'),
+        addFixed: (input: SaveFixedCost): Promise<FixedCost> =>
+          request(FixedCostSchema, '/admin/costs/fixed', { method: 'POST', body: JSON.stringify(input) }),
+        updateFixed: (id: string, input: SaveFixedCost): Promise<FixedCost> =>
+          request(FixedCostSchema, `/admin/costs/fixed/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+        removeFixed: (id: string): Promise<void> =>
+          request(z.undefined(), `/admin/costs/fixed/${id}`, { method: 'DELETE' }),
+        setCountsFrom: (input: SetCostsFrom): Promise<void> =>
+          request(z.undefined(), '/admin/costs/start', { method: 'PUT', body: JSON.stringify(input) }),
+      },
       questions: {
         bank: (): Promise<QuestionBank> => request(QuestionBankSchema, '/admin/questions'),
         create: (input: CreateQuestion): Promise<Question> =>
@@ -615,8 +671,57 @@ export function createApiClient(options: ApiClientOptions) {
         cancel: (id: string, input: CancelGift): Promise<AdminGiftCardDetail> =>
           request(AdminGiftCardDetailSchema, `/admin/gift-cards/${id}/cancel`, { method: 'POST', body: JSON.stringify(input) }),
       },
+      // Vores egne opslag og samtykkerne til at bruge bøger i dem.
+      social: {
+        posts: (filter: AdminPostFilter): Promise<AdminPostList> =>
+          request(AdminPostListSchema, `/admin/social/posts${query(filter)}`),
+        createPost: (input: SavePost): Promise<AdminPost> =>
+          request(AdminPostSchema, '/admin/social/posts', { method: 'POST', body: JSON.stringify(input) }),
+        updatePost: (id: string, input: SavePost): Promise<AdminPost> =>
+          request(AdminPostSchema, `/admin/social/posts/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        savePostGroup: (input: SavePostGroup): Promise<AdminPostList> =>
+          request(AdminPostListSchema, '/admin/social/post-groups', { method: 'POST', body: JSON.stringify(input) }),
+        translate: (text: string): Promise<{ text: string }> =>
+          request(z.object({ text: z.string() }), '/admin/social/translate', { method: 'POST', body: JSON.stringify({ text }) }),
+        rejectPost: (id: string): Promise<AdminPost> =>
+          request(AdminPostSchema, `/admin/social/posts/${id}/reject`, { method: 'POST' }),
+        ideas: (): Promise<AdminContentIdeaList> => request(AdminContentIdeaListSchema, '/admin/social/ideas'),
+        createIdea: (input: CreateContentIdea): Promise<AdminContentIdea> =>
+          request(AdminContentIdeaSchema, '/admin/social/ideas', { method: 'POST', body: JSON.stringify(input) }),
+        setIdeaStatus: (id: string, input: SetContentIdeaStatus): Promise<AdminContentIdea> =>
+          request(AdminContentIdeaSchema, `/admin/social/ideas/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        upload: (input: RequestSocialUpload): Promise<SocialUpload> =>
+          request(SocialUploadSchema, '/admin/social/uploads', { method: 'POST', body: JSON.stringify(input) }),
+        consents: (): Promise<AdminConsentList> => request(AdminConsentListSchema, '/admin/social/consents'),
+        createConsent: (input: CreateConsent): Promise<AdminConsent> =>
+          request(AdminConsentSchema, '/admin/social/consents', { method: 'POST', body: JSON.stringify(input) }),
+        revokeConsent: (id: string): Promise<AdminConsent> =>
+          request(AdminConsentSchema, `/admin/social/consents/${id}/revoke`, { method: 'POST' }),
+        books: (q: string): Promise<SocialBookList> => request(SocialBookListSchema, `/admin/social/books${query({ q })}`),
+        results: (filter: SocialResultsFilter): Promise<SocialResults> =>
+          request(SocialResultsSchema, `/admin/social/results${query(filter)}`),
+        campaigns: (): Promise<AdminCampaignList> => request(AdminCampaignListSchema, '/admin/social/campaigns'),
+        createCampaign: (input: CreateCampaign): Promise<AdminCampaign> =>
+          request(AdminCampaignSchema, '/admin/social/campaigns', { method: 'POST', body: JSON.stringify(input) }),
+        updateCampaign: (id: string, input: CreateCampaign): Promise<AdminCampaign> =>
+          request(AdminCampaignSchema, `/admin/social/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        generateDrafts: (): Promise<undefined> =>
+          request(z.undefined(), '/admin/social/drafts', { method: 'POST' }),
+        deleteCampaign: (id: string): Promise<undefined> =>
+          request(z.undefined(), `/admin/social/campaigns/${id}`, { method: 'DELETE' }),
+      },
       actions: (filter: Partial<AdminActionFilter>): Promise<AdminActionList> =>
         request(AdminActionListSchema, `/admin/actions${query(filter)}`),
+      refunds: {
+        list: (filter: Partial<RefundFilter>): Promise<RefundList> =>
+          request(RefundListSchema, `/admin/refunds${query(filter)}`),
+        request: (input: RequestRefund): Promise<Refund> =>
+          request(RefundSchema, '/admin/refunds', { method: 'POST', body: JSON.stringify(input) }),
+        approve: (id: string): Promise<Refund> =>
+          request(RefundSchema, `/admin/refunds/${id}/approve`, { method: 'POST' }),
+        reject: (id: string, input: RejectRefund): Promise<Refund> =>
+          request(RefundSchema, `/admin/refunds/${id}/reject`, { method: 'POST', body: JSON.stringify(input) }),
+      },
       support: {
         unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),
         feedback: (filter: Partial<AdminFeedbackFilter>): Promise<AdminFeedbackList> =>

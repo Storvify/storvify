@@ -98,7 +98,7 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
 
 1. ✅ **Loft pr. bog.** Bygget: før hvert AI-kald i workeren summeres
    `ai_usage` for bogen (`bookAiHooks` i `apps/worker/src/ai/budget.ts`).
-   Over $15 (`AI_BUDGET_PER_BOOK_USD`) stopper jobbet uden nye forsøg
+   Over $15 (`AI_BUDGET_PER_BOOK_USD` i `packages/shared/src/costs.ts`) stopper jobbet uden nye forsøg
    (`UnrecoverableError`), trinnet får status `failed` med grunden, og
    workeren logger en fejl. Det kald, der krydser loftet, sender også en mail
    til `support@storvify.com` med bog, trin og beløb, så beskeden kommer én

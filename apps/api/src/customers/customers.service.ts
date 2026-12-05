@@ -49,6 +49,7 @@ import type { Queue } from 'bullmq';
 import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { authUsersWithEmail as users } from '../db/auth-users';
 import { creditBalances } from '../credits/credits';
+import { purchaseRefunds, refundTotals } from '../refunds/refund-totals';
 import { DB } from '../db/db.module';
 import { assertDeliverOn, giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
@@ -468,16 +469,27 @@ export class CustomersService {
       receiptUrl: row.receiptUrl,
       stripeUrl: stripeDashboardUrl(row.stripeSessionId),
     });
+    const [bookRefunds, giftRefunds] = await Promise.all([
+      refundTotals(this.db, 'book', bookRows.map(({ order }) => order.id)),
+      refundTotals(this.db, 'gift', giftRows.map((gift) => gift.id)),
+    ]);
     return [
       ...bookRows.map(({ order, title }): AdminPurchase => ({
         ...common(order),
         kind: 'book',
         title,
+        refunds: purchaseRefunds(bookRefunds.get(order.id), order.stripeSessionId ? order.amount : null, null),
       })),
       ...giftRows.map((gift): AdminPurchase => ({
         ...common(gift),
         kind: 'gift',
         title: gift.recipientName,
+        // Et indløst gavekort kan ikke refunderes (docs/DOMAIN.md, "Refusion").
+        refunds: purchaseRefunds(
+          giftRefunds.get(gift.id),
+          gift.stripeSessionId ? gift.amount : null,
+          gift.redeemedAt ? 'redeemed' : null,
+        ),
       })),
     ].sort((a, b) => b.paidAt.localeCompare(a.paidAt));
   }

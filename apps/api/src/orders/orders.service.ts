@@ -4,6 +4,7 @@ import type { Order, Orders } from '@storvify/shared';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 import { toGift, type PaidGift } from '../gifts/gifts.service';
+import { refundTotals } from '../refunds/refund-totals';
 
 type Paid = {
   id: string;
@@ -16,7 +17,7 @@ type Paid = {
 };
 
 // Det, der er fælles for en bog og et gavekort. Kun betalte rækker kommer hertil.
-function base(row: Paid) {
+function base(row: Paid, refunded = 0) {
   return {
     id: row.id,
     number: row.number,
@@ -25,6 +26,7 @@ function base(row: Paid) {
     currency: row.currency,
     paymentMethod: row.paymentMethod,
     receiptUrl: row.receiptUrl,
+    refunded,
   };
 }
 
@@ -48,14 +50,19 @@ export class OrdersService {
         .from(giftCards)
         .where(and(eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt))) as Promise<PaidGift[]>,
     ]);
+    // Kun det, Stripe har sendt tilbage (docs/DOMAIN.md, "Refusion").
+    const [bookRefunds, giftRefunds] = await Promise.all([
+      refundTotals(this.db, 'book', bookRows.map(({ order }) => order.id)),
+      refundTotals(this.db, 'gift', giftRows.map((row) => row.id)),
+    ]);
     const list: Order[] = [
       ...bookRows.map(({ order, title, deletedAt }): Order => ({
-        ...base(order),
+        ...base(order, bookRefunds.get(order.id)?.succeeded),
         kind: 'book',
         // En slettet bog kan ikke åbnes, men købet står der stadig.
         book: { id: deletedAt ? null : order.bookId, title },
       })),
-      ...giftRows.map((row): Order => ({ ...base(row), kind: 'gift', gift: toGift(row) })),
+      ...giftRows.map((row): Order => ({ ...base(row, giftRefunds.get(row.id)?.succeeded), kind: 'gift', gift: toGift(row) })),
     ];
     return { orders: list.sort((a, b) => b.paidAt.localeCompare(a.paidAt)) };
   }

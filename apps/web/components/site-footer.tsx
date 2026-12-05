@@ -1,4 +1,6 @@
 import { CONTACT_EMAIL, legalSlugs, type Locale } from '@storvify/shared';
+import { ENV } from 'varlock/env';
+import { CookieSettingsButton } from '@/components/meta-pixel';
 import { socials } from '@/components/socials';
 import { siteUrls } from '@/lib/app-url';
 import { content } from '@/lib/content';
@@ -36,6 +38,8 @@ export async function SiteFooterBar({
         <a href={`${site[locale]}/${legalSlugs[locale].terms}`} className={link}>
           {t.footer.terms}
         </a>
+        {/* Kun når pixlen kører; uden den er der intet at vælge. */}
+        {ENV.META_PIXEL_ID && <CookieSettingsButton label={t.footer.cookies} className={`${link} cursor-pointer`} />}
         <a href={`mailto:${CONTACT_EMAIL}`} className={link}>
           {t.footer.contact}
         </a>

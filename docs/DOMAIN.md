@@ -247,7 +247,8 @@ Besluttet og bygget 23. nov. 2026. Appen viser kreditten på betalingssiden
 - **Gaven peger på bogen,** kreditten betalte (`gift_cards.book_id`, én gave
   pr. bog), og køberen af gaven får `recipient` (se "Adgang til en bog").
 - **Webhooken i Stripe** skal sende `checkout.session.expired` og
-  `checkout.session.async_payment_failed` ud over de to betalt-hændelser.
+  `checkout.session.async_payment_failed` ud over de to betalt-hændelser, og
+  refusionshændelserne (se "Refusion").
 
 ## Samtykke
 
@@ -514,7 +515,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
 - **Annulleret** (`cancelled_at`), kun fra admin og kun før indløsning: sendes
   ikke, kan ikke indløses (410), og køberen kan ikke ændre den mere (409).
   Status `cancelled` (Annulleret) i appen og admin. Kan ikke fortrydes.
-- **Refusion:** ikke bygget. Venter på refusionspolitikken (#86).
+- **Refusion:** et købt gavekort, der ikke er indløst, kan refunderes. Ved en fuld refusion annulleres det (se "Refusion").
 - **Ikke bygget:** PDF på mail og NFC-kort.
 
 ## Ordrer og gaver
@@ -541,6 +542,50 @@ efter købet (`/gifts/{id}?paid=1`) er uændret.
   gavekortet som PDF (printvinduet, som på gavens side), download
   kvitteringen, og for en bog: åbn bogen. En slettet bog kan ikke åbnes, men
   købet står der stadig.
+
+## Refusion
+
+Besluttet og bygget 5. dec. 2026 (#86). Kun fra admin; kunden kan ikke selv
+anmode i appen.
+
+- **To personer.** Alle fra staff kan anmode om en refusion af et køb (en bog
+  eller et købt gavekort) med beløb, grund og en note. Kun en `superadmin`
+  kan godkende eller afvise, og afvisningen kræver en note. En superadmins
+  egen anmodning godkendes med det samme. Hvert trin står i loggen
+  (`admin_actions`). Rollerne: Marc er `superadmin`, Tobias og Mikkel er
+  `admin` (se docs/ARCHITECTURE.md om roller).
+- **Hvad der kan refunderes:** kun køb med en kortbetaling i Stripe. Et køb
+  betalt helt med kredit og et udstedt gavekort har ingen betaling at
+  refundere. Et indløst gavekort kan ikke refunderes; modtageren beholder
+  sin kredit og sin bog.
+- **Beløbet** er hele det, der er tilbage, som standard, men kan være lavere
+  (delvis). Et køb kan refunderes i flere dele, men kun én refusion ad
+  gangen må være åben (`requested` eller `pending`), og tilsammen højst det,
+  kunden betalte.
+- **Stripe og webhooken.** Først ved godkendelsen kalder api'en
+  `refunds.create` med refusionens id som idempotency key, så et nyt forsøg
+  aldrig sender pengene to gange. Status er `pending`, til webhooken
+  (`refund.created`, `refund.updated`, `refund.failed` eller
+  `charge.refunded`) siger `succeeded` eller `failed`. Webhooken er sandheden
+  og idempotent: følgerne sker kun, når status skifter til `succeeded`, og en
+  gennemført refusion forlades aldrig. Fejler kaldet til Stripe, står
+  refusionen som `failed` med Stripes forklaring og kan anmodes igen.
+- **En fuld refusion af en bog** låser bogen igen (`books.paid_at` sættes til
+  null, så bogen står bag betalingsmuren efter kapitel 1, og skrivning og
+  oplæsning stopper). Det skrevne bliver liggende, så kunden kan købe igen.
+  Kredit, der betalte en del af købet, gives tilbage. En delvis refusion
+  ændrer ikke bogen.
+- **En fuld refusion af et gavekort** annullerer det allerede ved
+  godkendelsen, så det ikke kan nå at blive indløst, mens Stripe sender
+  pengene. Fejler refusionen, gælder gavekortet igen, medmindre en af os har
+  annulleret det for sig.
+- **Refunderet i Stripe-dashboardet:** webhooken finder købet via betalingen
+  og gemmer refusionen (uden anmoder), og følgerne sker som ved en godkendt.
+- **Kunden** ser det refunderede beløb under Ordrer og gaver. Stripe sender
+  kvitteringen for refusionen.
+- **Omkostningerne** (#107) trækker en delvis refusion fra omsætningen uden
+  moms; Stripe beholder gebyret. En helt refunderet bog er ikke betalt mere,
+  så dens AI-forbrug tæller som spild.
 
 ## Delte bøger
 

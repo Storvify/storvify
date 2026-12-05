@@ -1,15 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { aiUsage, type Db } from '@storvify/db';
+import { AI_BUDGET_PER_BOOK_USD } from '@storvify/shared';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { and, eq, ne, sum } from 'drizzle-orm';
 import { sendMail, SUPPORT_EMAIL } from '../mail/mail';
 import type { AiHooks } from './steps';
-
-/**
- * Loftet over AI-kald pr. bog i USD (docs/BOOK_PIPELINE.md). En 20-siders bog
- * koster ca. $4 i tekst, så loftet rammes kun, når noget gentager sig.
- */
-export const AI_BUDGET_PER_BOOK_USD = 15;
 
 const logger = new Logger('AiBudget');
 

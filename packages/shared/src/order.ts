@@ -23,6 +23,9 @@ const OrderBase = z.object({
   paymentMethod: z.string().nullable(),
   // Stripes kvittering. Null for køb fra før, vi gemte den.
   receiptUrl: z.url().nullable(),
+  // Det, Stripe har sendt tilbage til kunden (docs/DOMAIN.md, "Refusion").
+  // Standard 0, så en ny app kan læse svar fra en ældre api.
+  refunded: z.number().int().default(0),
 });
 
 /** Et betalt køb under "Ordrer og gaver": et gavekort eller en bog. */

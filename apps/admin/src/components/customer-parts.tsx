@@ -75,6 +75,7 @@ export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
 // Hvor en handling i loggen fører hen. Feedback og AI-spørgsmål har ingen side pr. række.
 const targetPath: Record<AdminTarget, (id: string) => string> = {
   gift_card: (id) => `/users/gift-cards/${id}`,
+  refund: () => '/refunds',
   support_thread: (id) => `/contact-requests/${id}`,
   feedback: () => '/feedback',
   question: () => '/questions',

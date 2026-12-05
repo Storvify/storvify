@@ -9,6 +9,7 @@ import { BookOpenIcon, CheckIcon, ChevronRightIcon, DownloadIcon, PencilIcon, Re
 import { useI18n } from '../../i18n/i18n';
 import type { OrderOrigin } from '../../lib/order-origin';
 import { formatDay, formatMoment, formatMomentTime, formatTime } from '../../lib/format-day';
+import { formatPrice } from '../../lib/price';
 import { OrderBadge, orderPrice, OrderThumb } from './orders';
 
 type Step = { title: string; text?: string; done: boolean };
@@ -257,6 +258,12 @@ export function OrderDetail({ order }: { order: Order }) {
             {[price, method].filter(Boolean).join(' · ')}
             {price || method ? <br /> : null}
             <span className="sv-muted">{t('orders.detail.paidOn', { date: formatMoment(order.paidAt, locale) })}</span>
+            {order.refunded > 0 && order.currency && (
+              <>
+                <br />
+                {t('orders.detail.refunded', { amount: formatPrice({ amount: order.refunded, currency: order.currency }, locale) })}
+              </>
+            )}
           </Row>
           {gift && (
             <Row label={t('orders.detail.code')}>
