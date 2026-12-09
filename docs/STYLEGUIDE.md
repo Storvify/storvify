@@ -17,10 +17,19 @@ designsystemet, og den her fil rettes.
   og andet, der skal fylde mindst.
 - Reglen går forud for designsystemet, som stadig viser knapper med kant.
   Designsystemet skal rettes.
-- Det samme gælder små vælgerknapper (chips): valgt vises med en tonet flade,
-  ikke en kant.
-- Felter (input, select, tekstfelt) har stadig en kant; det er kun knapper,
-  der ikke har.
+- Det samme gælder alt, man trykker på for at vælge eller skifte: chips,
+  tabs, faneblade, segmenterede kontakter (fx Instagram/Facebook) og deres
+  ramme. Valgt vises med en tonet flade eller `btn-primary`, ikke en kant,
+  og rammen om en tab-række er en flade (`bg-base-200 p-1`) uden kant.
+  Besluttet 7. dec. 2026.
+- Et filter eller en sortering i en værktøjslinje over en liste er en
+  knap, ikke et felt: ingen kant, og fladen er `bg-base-200` (i admin
+  `!border-0 !bg-base-200`, fordi feltreglen i `index.css` ellers vinder).
+- Felter i en formular (input, select, tekstfelt) har stadig en kant; det er
+  kun knapper og vælgere, der ikke har.
+- Fokusringen ved tastatur er ikke en kant og bliver. Sæt ikke `autoFocus` på
+  en knap i en dialog, så ringen ikke ses, hver gang dialogen åbner med
+  musen.
 
 ## Ikoner
 
@@ -104,6 +113,11 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
   bølge, mens der spilles, og 3,6 s og dæmpet på pause. Stopper ved reduceret
   bevægelse. Den bruges i afspillerknappen og på det kapitel i bogsidens
   liste, der er i gang, i stedet for afspil-ikonet.
+- Teksten i afspilleren følger lyden som lyrics: den aktuelle sætning står i
+  midten, og dens ord lyser op ét ad gangen, når de siges. Ordet, der siges,
+  løfter sig 2 px (ikke ved reduceret bevægelse). Læste og kommende ord og
+  sætninger er dæmpede (`primary-content/50`, kun stor tekst). Besluttet
+  7. dec. 2026.
 - "Afslut" øverst til højre i afspilleren (`stop`) stopper lyden og fjerner
   afspilleren helt, også knappen og mini-playeren. Pilen ned lukker kun arket.
 - "Kapitler" i bunden af afspilleren lukker arket og går til kapitellisten

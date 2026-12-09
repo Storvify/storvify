@@ -2,7 +2,7 @@ import { useProfile, useUpdateDisplay } from '@storvify/api-client';
 import { useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { useSystemDark } from '../../lib/theme';
-import { guideSeen, markGuideSeen } from '../book/guide-seen';
+import { guideSeen, markGuideSeen } from '../../lib/guide-seen';
 import { ThemeIcon } from '../icons';
 
 // Temaet er ikke en del af onboardingen (4. dec. 2026). Står enheden i mørk

@@ -1,11 +1,13 @@
 import { useCreateCase, useProfile } from '@storvify/api-client';
-import { ContactTopicSchema, CreateContactRequestSchema, SUPPORT_EMAIL, type ContactTopic } from '@storvify/shared';
+import { ContactTopicSchema, CreateContactRequestSchema, SUPPORT_EMAIL, type ContactTopic, SUPPORT_MESSAGE_MAX, PERSON_NAME_MAX, EMAIL_MAX } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { ChevronRightIcon, HelpIcon, MailIcon, SendIcon } from '../../components/icons';
-import { choiceClass, fieldClass, labelClass, sendErrorKey, SentMessage, SupportPage } from '../../components/support/support-page';
+import { sendErrorKey, SentMessage, SupportPage } from '../../components/support/support-page';
+import { choiceClass, fieldClass, labelClass } from '../../components/ui/field';
 import { useI18n } from '../../i18n/i18n';
+import { casePath } from '../../lib/paths';
 
 const faq = ['record', 'microphone', 'gift'] as const;
 type Field = 'name' | 'email' | 'message';
@@ -37,7 +39,7 @@ export function Contact() {
         <SentMessage
           title={t('contact.sentTitle')}
           text={t('contact.sentText', { email: input.email.trim(), number: send.data.number })}
-          action={{ to: `/help/cases/${send.data.number}`, label: t('contact.viewCase') }}
+          action={{ to: casePath(send.data.number), label: t('contact.viewCase') }}
         />
       </SupportPage>
     );
@@ -130,7 +132,7 @@ export function Contact() {
                 autoComplete="name"
                 value={input.name}
                 onChange={(event) => setName(event.target.value)}
-                maxLength={100}
+                maxLength={PERSON_NAME_MAX}
                 className={`${fieldClass} h-[52px]`}
               />
             ))}
@@ -144,7 +146,7 @@ export function Contact() {
                   autoComplete="email"
                   value={input.email}
                   onChange={(event) => setEmail(event.target.value)}
-                  maxLength={254}
+                  maxLength={EMAIL_MAX}
                   className={`${fieldClass} h-[52px]`}
                 />
               ),
@@ -176,7 +178,7 @@ export function Contact() {
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               placeholder={t('contact.messagePlaceholder')}
-              maxLength={5000}
+              maxLength={SUPPORT_MESSAGE_MAX}
               rows={7}
               className={`${fieldClass} min-h-[200px] resize-none py-3.5 leading-relaxed`}
             />

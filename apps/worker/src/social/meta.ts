@@ -14,15 +14,35 @@ export interface MetaMedia {
   carouselUrls: string[] | null;
 }
 
-async function graph<T>(path: string, params: Record<string, string>, method: 'GET' | 'POST', token: string): Promise<T> {
+/** Fejl fra Graph API med Metas kode og underkode. */
+class MetaError extends Error {
+  constructor(
+    message: string,
+    readonly code: number | null,
+    readonly subcode: number | null,
+  ) {
+    super(message);
+  }
+}
+
+async function graph<T>(
+  path: string,
+  params: Record<string, string>,
+  method: 'GET' | 'POST' | 'DELETE',
+  token: string,
+): Promise<T> {
   const body = new URLSearchParams({ ...params, access_token: token });
   const res =
-    method === 'GET'
-      ? await fetch(`${GRAPH}/${path}?${body}`)
-      : await fetch(`${GRAPH}/${path}`, { method, body });
-  const json = (await res.json()) as T & { error?: { message: string; code: number } };
+    method === 'POST'
+      ? await fetch(`${GRAPH}/${path}`, { method, body })
+      : await fetch(`${GRAPH}/${path}?${body}`, { method });
+  const json = (await res.json()) as T & { error?: { message: string; code: number; error_subcode?: number } };
   if (!res.ok || json.error) {
-    throw new Error(`Meta ${path.split('/').pop()}: ${json.error?.message ?? res.status} (${json.error?.code ?? 'http'})`);
+    throw new MetaError(
+      `Meta ${path.split('/').pop()}: ${json.error?.message ?? res.status} (${json.error?.code ?? 'http'})`,
+      json.error?.code ?? null,
+      json.error?.error_subcode ?? null,
+    );
   }
   return json;
 }
@@ -124,6 +144,32 @@ export async function publishFacebook(media: MetaMedia, profile: PostProfile): P
   return photo.post_id ?? photo.id;
 }
 
+// Kode 100 med underkode 33: objektet findes ikke (fx slettet i hånden).
+const isGone = (error: unknown) => error instanceof MetaError && error.code === 100 && error.subcode === 33;
+
+/**
+ * Sletter et udgivet Instagram-medie (en carousel slettes samlet). Kræver
+ * tilladelsen instagram_manage_contents. Et medie, der allerede er væk,
+ * tæller som slettet.
+ */
+export async function deleteInstagram(mediaId: string): Promise<void> {
+  try {
+    await graph(mediaId, {}, 'DELETE', ENV.META_SYSTEM_USER_TOKEN);
+  } catch (error) {
+    if (!isGone(error)) throw error;
+  }
+}
+
+/** Sletter et opslag på profilens Facebook-side. Et opslag, der allerede er væk, tæller som slettet. */
+export async function deleteFacebook(postId: string, profile: PostProfile): Promise<void> {
+  const token = await pageAccessToken(metaAccount(profile).pageId);
+  try {
+    await graph(postId, {}, 'DELETE', token);
+  } catch (error) {
+    if (!isGone(error)) throw error;
+  }
+}
+
 /** Tal for et opslag. null, når platformen ikke giver tallet. */
 export interface MetaInsights {
   permalink: string | null;
@@ -190,4 +236,80 @@ export async function facebookInsights(postId: string, profile: PostProfile): Pr
     shares: post.shares?.count ?? 0,
     saves: null,
   };
+}
+
+/** En kommentar fra Meta, som den gemmes i post_comments. */
+export interface MetaComment {
+  metaId: string;
+  author: string;
+  body: string;
+  commentedAt: Date;
+}
+
+// Kommentarer pr. opslag i ét kald. Vi får få, så næste side hentes ikke.
+const COMMENT_LIMIT = '100';
+
+/** Brugernavnet på profilens Instagram-konto, så vores egne svar kan springes over. */
+export async function instagramUsername(profile: PostProfile): Promise<string> {
+  const { username } = await graph<{ username: string }>(
+    metaAccount(profile).igUserId,
+    { fields: 'username' },
+    'GET',
+    ENV.META_SYSTEM_USER_TOKEN,
+  );
+  return username;
+}
+
+/** Kommentarer på et Instagram-medie (ikke svar på kommentarer). Kræver instagram_manage_comments. */
+export async function instagramComments(mediaId: string): Promise<MetaComment[]> {
+  const { data } = await graph<{ data: { id: string; text?: string; username?: string; timestamp: string }[] }>(
+    `${mediaId}/comments`,
+    { fields: 'id,text,username,timestamp', limit: COMMENT_LIMIT },
+    'GET',
+    ENV.META_SYSTEM_USER_TOKEN,
+  );
+  return data.map((c) => ({
+    metaId: c.id,
+    author: c.username ?? '',
+    body: c.text ?? '',
+    commentedAt: new Date(c.timestamp),
+  }));
+}
+
+/**
+ * Kommentarer øverst på et Facebook-opslag, uden sidens egne. Navnet kræver
+ * pages_read_user_content; uden det er forfatteren tom.
+ */
+export async function facebookComments(postId: string, profile: PostProfile): Promise<MetaComment[]> {
+  const { pageId } = metaAccount(profile);
+  const token = await pageAccessToken(pageId);
+  const { data } = await graph<{
+    data: { id: string; message?: string; from?: { id: string; name: string }; created_time: string }[];
+  }>(
+    `${postId}/comments`,
+    { fields: 'id,message,from{id,name},created_time', filter: 'toplevel', limit: COMMENT_LIMIT },
+    'GET',
+    token,
+  );
+  return data
+    .filter((c) => c.from?.id !== pageId)
+    .map((c) => ({
+      metaId: c.id,
+      author: c.from?.name ?? '',
+      body: c.message ?? '',
+      commentedAt: new Date(c.created_time),
+    }));
+}
+
+/** Svarer på en Instagram-kommentar. Returnerer svarets id. Kræver instagram_manage_comments. */
+export async function replyInstagram(commentId: string, message: string): Promise<string> {
+  const { id } = await graph<{ id: string }>(`${commentId}/replies`, { message }, 'POST', ENV.META_SYSTEM_USER_TOKEN);
+  return id;
+}
+
+/** Svarer på en Facebook-kommentar som siden. Returnerer svarets id. Kræver pages_manage_engagement. */
+export async function replyFacebook(commentId: string, message: string, profile: PostProfile): Promise<string> {
+  const token = await pageAccessToken(metaAccount(profile).pageId);
+  const { id } = await graph<{ id: string }>(`${commentId}/comments`, { message }, 'POST', token);
+  return id;
 }

@@ -1,8 +1,10 @@
 import {
+  FOLLOW_UP_STEPS,
   LocaleSchema,
   NarratorSchema,
   QuestionCategorySchema,
   QuestionTypeSchema,
+  TOPIC_QUESTIONS,
   TranslationStatusSchema,
   type Locale,
   type Narrator,
@@ -58,7 +60,7 @@ export const questions = pgTable(
     check('questions_locale_check', oneOf('locale', LocaleSchema.options)),
     check(
       'questions_topic_check',
-      sql`(${t.topicKey} is null) = (${t.topicQuestion} is null) and ${t.topicQuestion} between 0 and 2`,
+      sql`(${t.topicKey} is null) = (${t.topicQuestion} is null) and ${t.topicQuestion} between 0 and ${sql.raw(String(TOPIC_QUESTIONS - 1))}`,
     ),
     index('questions_topic_key_idx').on(t.topicKey),
     check('questions_category_check', oneOf('category', QuestionCategorySchema.options)),
@@ -82,7 +84,7 @@ export const followUps = pgTable(
   },
   (t) => [
     check('follow_ups_locale_check', oneOf('locale', LocaleSchema.options)),
-    check('follow_ups_step_check', sql`${t.step} between 1 and 5`),
+    check('follow_ups_step_check', sql`${t.step} between 1 and ${sql.raw(String(FOLLOW_UP_STEPS))}`),
   ],
 ).enableRLS();
 

@@ -13,3 +13,7 @@ onlyBuiltDependencies:
 # Next.js indlæser .env via @next/env – Varlock overtager det, så web bruger samme schema.
 overrides:
   "@next/env": "npm:@varlock/nextjs-integration"
+  # Sikkerhedsrettelser i transitive pakker (pnpm audit --prod). Next låser
+  # postcss til 8.4.31, og Remotion bruger ws 8.21. Fjern, når de selv er fulgt med.
+  "postcss@<8.5.23": "^8.5.23"
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"

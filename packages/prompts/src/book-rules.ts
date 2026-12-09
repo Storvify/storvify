@@ -1,4 +1,4 @@
-import type { BookTemplateId, Locale } from '@storvify/shared';
+import { LENGTH_TOLERANCE, type BookTemplateId, type Locale } from '@storvify/shared';
 
 /**
  * Reglerne og rammerne for, hvordan en bog bygges (docs/BOOK_PIPELINE.md,
@@ -105,8 +105,8 @@ export const BOOK_RULES: BookRule[] = [
     id: 'length',
     check: 'code',
     text: {
-      da: 'Hold kapitlets ordtal inden for 15 %.',
-      en: "Keep the chapter's word count within 15%.",
+      da: `Hold kapitlets ordtal inden for ${LENGTH_TOLERANCE * 100} %.`,
+      en: `Keep the chapter's word count within ${LENGTH_TOLERANCE * 100}%.`,
     },
   },
 ];

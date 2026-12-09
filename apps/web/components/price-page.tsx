@@ -2,9 +2,10 @@ import type { Locale } from '@storvify/shared';
 import { CheckIcon, GiftIcon, MicIcon } from '@/components/icons';
 import { LengthPicker } from '@/components/length-picker';
 import { SiteHeader } from '@/components/site-header';
-import { container, Faq, h2, SubpageFinale, SubpageHero } from '@/components/subpage';
-import { appUrl } from '@/lib/app-url';
+import { Faq, SubpageFinale, SubpageHero } from '@/components/subpage';
+import { appLinks } from '@/lib/app-url';
 import { content, giftPrice } from '@/lib/content';
+import { container, h2 } from '@/lib/layout';
 import { bookPricing, libraryPricing } from '@/lib/pricing';
 
 // "Priser": storvify.dk/priser og storvify.com/pricing.
@@ -12,9 +13,9 @@ import { bookPricing, libraryPricing } from '@/lib/pricing';
 export async function PricePage({ locale }: { locale: Locale }) {
   const t = content[locale];
   const p = t.pricePage;
-  const app = await appUrl();
-  const signupHref = `${app}/signup?lang=${locale}`;
-  const giftBuyHref = `${app}/gifts?lang=${locale}`;
+  const app = await appLinks(locale);
+  const signupHref = app.signup;
+  const giftBuyHref = app.gifts;
   const currency = p.picker.currency;
 
   const libraryTiers = [

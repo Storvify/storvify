@@ -96,8 +96,7 @@ login / opret konto
   bogen" går dertil, og `/facts` sender dertil, så længe der læses (flyttet
   26. nov. 2026). Venter man i overblikket, når fakta bliver klar, går man
   selv videre til `/facts`. Åbnes bogen fra biblioteket, mens fakta venter
-  på at blive tjekket, lander man i overblikket med "Tjek fakta" ved trinnet
-  (30. nov. 2026). Fakta hentes igen hvert 3. sekund. Kan vi ikke få en
+  på at blive tjekket, går den direkte til `/facts` (7. dec. 2026). Fakta hentes igen hvert 3. sekund. Kan vi ikke få en
   historie ud af nok af svarene (volapyk-tjekket, `docs/BOOK_PIPELINE.md`,
   fase 2), går bogen tilbage til interviewet: overblikket viser boksen "Se
   lige nogle af dine svar igennem" øverst med "Se de markerede svar", og i
@@ -121,8 +120,7 @@ login / opret konto
   "Skriver kapitel 1" og "Klar til smagsprøven". Siden opdaterer sig selv
   hvert 5. sekund. Venter man i overblikket, når kapitel 1 er skrevet, går
   man selv videre til `/sample`. Åbnes bogen fra biblioteket, når
-  smagsprøven er klar, lander man i overblikket med knappen til smagsprøven
-  ved trinnet (30. nov. 2026). `/outline` viser kun en fejl, der kan prøves igen, og de
+  smagsprøven er klar, går den direkte til `/sample` (7. dec. 2026). `/outline` viser kun en fejl, der kan prøves igen, og de
   gamle forslagskort; mens der arbejdes, sender den videre til overblikket. Brugeren
   vælger ikke mellem forslag længere; deres indflydelse er emnernes
   rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
@@ -179,7 +177,9 @@ login / opret konto
   begyndelsen af kapitel 1 står på siden (`teaserText`, ca. 480 tegn), og
   teksten toner ud mod købet. Under det omslaget og en afspiller, der læser
   begyndelsen af kapitel 1 op (ca. 35 sekunder, `teaserText`, samme tekst som vises), med teksten
-  ved siden af, hvor det ord, der siges, fremhæves. Lyden laves først, når en
+  ved siden af, hvor det ord, der siges, har en mint markering, der glider
+  fra ord til ord. Tidslinjen er den samme som i afspilleren (`.sv-seek`),
+  så man kan trække i den (7. dec. 2026). Lyden laves først, når en
   stemme vælges (`POST /books/:id/sample/voices/:voice`), og siden viser "Vi
   gør oplæsningen klar …" imens. Under teksten står købsboksen: "Få hele
   bogen" med prisen fra Stripe, stemmevalget og "Køb bogen".
@@ -330,9 +330,9 @@ login / opret konto
   skriver, arbejder trinnet uden knap, og på brugerens tur: læs begyndelsen,
   hør stemmen, køb; samlet 26. nov. 2026) og Bogen gøres færdig (`writing`, `review` og `voicing`
   efter købet). Gennemlæsningen findes stadig; "Gennemlæs bogen" står i det
-  sidste trin, når det er brugerens tur. Knappen ved det aktuelle trin er
-  rolig, og "Næste: …" står fast nederst på mobil og tablet og i venstre
-  kolonne på desktop. Indtil
+  sidste trin, når det er brugerens tur. Det aktuelle trin står i et
+  kort med mærket "Nu", færdige trin er dæmpede, og "Næste: …" står fast
+  nederst på mobil og tablet og i kortet på desktop (7. dec. 2026). Indtil
   interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
   sted: opsætningen, hvis den ikke er færdig, ellers storyflowet.
 

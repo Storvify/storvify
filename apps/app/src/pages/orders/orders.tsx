@@ -9,11 +9,12 @@ import {
   ChevronRightIcon,
   GiftIcon,
 } from '../../components/icons';
-import { useI18n, type Key } from '../../i18n/i18n';
+import { useI18n, type Key, type Translate } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { formatMoment } from '../../lib/format-day';
 import { formatPrice } from '../../lib/price';
 import { OrderDetail } from './order-detail';
+import { orderPath } from '../../lib/paths';
 
 // Flere end det her på én side, og listen bliver lang at scanne. 8 fylder en
 // skærm, uden at man skal scrolle langt forbi panelet.
@@ -26,7 +27,7 @@ const FILTERS = [
 ] as const satisfies { kind: Order['kind'] | null; label: Key }[];
 
 /** Titlen på et køb: "Gavekort til Karen" eller "Bog: Mormors gård". */
-export function orderTitle(order: Order, t: ReturnType<typeof useI18n>['t']): string {
+function orderTitle(order: Order, t: Translate): string {
   return order.kind === 'gift'
     ? t('orders.giftTitle', { name: order.gift.recipientName })
     : t('orders.bookTitle', { title: order.book.title });
@@ -256,7 +257,7 @@ export function Orders() {
                   return (
                     <Link
                       key={order.id}
-                      to={`/orders/${order.id}${query}`}
+                      to={`${orderPath(order.id)}${query}`}
                       aria-current={current ? 'true' : undefined}
                       className={`flex items-center gap-4 rounded-2xl p-3 transition-colors hover:bg-base-200 md:gap-[18px] md:p-4 ${current ? 'lg:bg-base-200' : ''}`}
                     >

@@ -2,8 +2,8 @@ import { Logger } from '@nestjs/common';
 import { books, profiles, type Db } from '@storvify/db';
 import type { Locale } from '@storvify/shared';
 import { eq } from 'drizzle-orm';
-import { createClient } from '@supabase/supabase-js';
 import { ENV } from 'varlock/env';
+import { userEmail } from '../supabase/supabase';
 import da from './i18n/da.json';
 import en from './i18n/en.json';
 import { sendMail } from './mail';
@@ -11,10 +11,6 @@ import { sendMail } from './mail';
 const MESSAGES: Record<Locale, Record<string, string>> = { da, en };
 
 const logger = new Logger('BookMail');
-
-const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
 
 /**
  * Bogens to mails: `written`, når bogen er skrevet og klar til at blive læst
@@ -38,11 +34,10 @@ export async function sendBookMail(db: Db, bookId: string, mail: BookMail): Prom
     .innerJoin(profiles, eq(profiles.id, books.creatorId))
     .where(eq(books.id, bookId));
   if (!row) return;
-  const { data, error } = await supabase.auth.admin.getUserById(row.creatorId);
-  const email = data.user?.email;
+  const { email, reason } = await userEmail(row.creatorId);
   if (!email) {
     // Bogen er allerede videre, så en manglende mail må ikke fejle jobbet.
-    logger.error(`No email for the creator of book ${bookId}: ${error?.message ?? 'no email'}`);
+    logger.error(`No email for the creator of book ${bookId}: ${reason}`);
     return;
   }
 

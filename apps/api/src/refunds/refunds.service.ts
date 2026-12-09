@@ -7,7 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { adminActions, books, giftCards, orders, profiles, refunds, type Db } from '@storvify/db';
+import { adminActions, books, giftCards, isUniqueViolation, orders, profiles, refunds, type Db, type Tx } from '@storvify/db';
 import {
   ADMIN_PAGE_SIZE,
   canApproveRefunds,
@@ -26,9 +26,8 @@ import type Stripe from 'stripe';
 import { z } from 'zod';
 import { releaseCredit } from '../credits/credits';
 import { DB } from '../db/db.module';
-import { STRIPE } from './stripe';
+import { STRIPE } from '../stripe/stripe.module';
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
 type RefundRow = typeof refunds.$inferSelect;
 
@@ -46,9 +45,6 @@ type Purchase = {
   redeemedAt: Date | null;
   cancelledAt: Date | null;
 };
-
-// Postgres' fejlkode for brud på et unikt indeks.
-const UNIQUE_VIOLATION = '23505';
 
 // Stripes egne grunde. Resten står i vores note.
 const STRIPE_REASON: Partial<Record<RefundReason, Stripe.RefundCreateParams.Reason>> = { duplicate: 'duplicate' };
@@ -490,10 +486,5 @@ const targetColumns = (target: RefundTarget) =>
 
 const targetWhere = (target: RefundTarget) =>
   target.kind === 'book' ? eq(refunds.orderId, target.id) : eq(refunds.giftCardId, target.id);
-
-function isUniqueViolation(error: unknown): boolean {
-  const code = (error as { code?: string; cause?: { code?: string } })?.code ?? (error as { cause?: { code?: string } })?.cause?.code;
-  return code === UNIQUE_VIOLATION;
-}
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);

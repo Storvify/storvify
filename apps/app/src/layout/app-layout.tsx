@@ -14,6 +14,7 @@ import { Logo } from '../components/ui/logo';
 import { useImmersive } from '../lib/immersive';
 import { ActivePlayer, DockPlayer, PlayerSpacer } from '../components/player/active-player';
 import { PlayerProvider } from '../components/player/player-context';
+import { newBookPath } from '../lib/paths';
 
 type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'account.settings';
 
@@ -92,7 +93,7 @@ export function AppLayout() {
                 })}
               </nav>
               <div className="ml-auto flex items-center gap-3">
-                <Link to="/books/create" data-tour="new-book" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
+                <Link to={newBookPath()} data-tour="new-book" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
                   <PlusIcon className="size-5" />
                   {t('newBook')}
                 </Link>

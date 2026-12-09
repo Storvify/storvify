@@ -1,5 +1,6 @@
 import { animate, useDragControls, useMotionValue, useTransform, type PanInfo } from 'motion/react';
-import { useCallback, useRef, useSyncExternalStore, type PointerEvent } from 'react';
+import { useCallback, useRef, type PointerEvent } from 'react';
+import { useMedia } from '../../lib/use-media';
 
 // Et ark skal trækkes langt ned, før det lukker, så et kort træk, et hurtigt
 // slag eller en rulning ikke lukker det ved et uheld: mindst 25 % af arkets
@@ -12,18 +13,6 @@ const MIN_PX = 120;
 const BUFFER = 16;
 // Her starter et træk aldrig: felter, tidslinjen og indhold, der selv ruller.
 const NO_DRAG = 'input, textarea, select, [data-no-drag]';
-
-export function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (change) => {
-      const list = window.matchMedia(query);
-      list.addEventListener('change', change);
-      return () => list.removeEventListener('change', change);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
 
 // Slippes fingeren over en knap efter et træk, må knappen ikke trykkes. Klikket
 // kommer lige efter pointerup, så lytteren lever kun til næste tick og kan

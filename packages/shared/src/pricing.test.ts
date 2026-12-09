@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { bookMinutes } from './memories';
-import { bookExtraPrice, bookPages, extraPagesPrice, writingWords } from './pricing';
+import { BASE_PAGES, bookPages, extraPagesPrice, writingWords } from './pricing';
 
 describe('pris efter sidetal', () => {
   it('koster intet ekstra for grundproduktets 10 sider', () => {
-    expect(bookExtraPrice('one-chapter')).toBe(0);
+    expect(extraPagesPrice(bookPages('one-chapter') - BASE_PAGES)).toBe(0);
   });
 
   it('lægger 10 sider mere til Livshistoriens 20 sider', () => {
-    expect(bookExtraPrice('life-story')).toBe(49);
+    expect(extraPagesPrice(bookPages('life-story') - BASE_PAGES)).toBe(49);
   });
 
   it('vælger den billigste kombination af trin', () => {

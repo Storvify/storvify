@@ -5,6 +5,7 @@ import {
   OWN_PERIOD_MINUTES,
   topicEnoughMinutes,
   type BookTopics,
+  OWN_TITLE_MAX,
 } from '@storvify/shared';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { useI18n } from '../../i18n/i18n';
@@ -101,7 +102,7 @@ export function PeriodPicker({
                 type="text"
                 value={name}
                 onChange={(event) => onName(event.target.value)}
-                maxLength={60}
+                maxLength={OWN_TITLE_MAX}
                 autoFocus
                 placeholder={t('flow.period.own.placeholder')}
                 className="input input-lg w-full bg-base-100 text-[17px]"

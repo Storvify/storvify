@@ -1,4 +1,6 @@
+import { danishHour } from './time';
 import { z } from 'zod';
+import { MoneySchema } from './admin-customers';
 
 /**
  * Storvifys egne opslag på Facebook og Instagram. Workeren udgiver godkendte
@@ -7,6 +9,15 @@ import { z } from 'zod';
 // rejected: et udkast, vi har sagt nej til. Det udgives aldrig, men bliver
 // liggende, så det kan ses, hvad der blev fravalgt.
 export const PostStatusSchema = z.enum(['draft', 'approved', 'published', 'failed', 'rejected']);
+
+/** De statusser, et opslag kan gemmes med fra admin: kladde eller godkendt. */
+export const SavePostStatusSchema = PostStatusSchema.extract(['draft', 'approved']);
+
+/** Flest billeder i en karrusel (Meta tillader 10). */
+export const POST_CAROUSEL_MAX = 10;
+
+/** UTM-parameteren, opslagets id står i på linket (postLink), så besøget kan føres tilbage til opslaget. */
+export const POST_UTM_PARAM = 'utm_content';
 export type PostStatus = z.infer<typeof PostStatusSchema>;
 
 export const PostPlatformSchema = z.enum(['instagram', 'facebook']);
@@ -34,6 +45,14 @@ export const WEEKLY_DRAFTS = 8;
 
 /** Jobbet i social-køen, der udgiver de opslag, hvis tidspunkt er nået. */
 export const PUBLISH_DUE_POSTS = 'publish-due-posts';
+
+/**
+ * Jobbet i social-køen, der sletter udgivne opslag om en bog hos Meta, når
+ * bogen ikke længere har et aktivt samtykke til bogens tekst (trukket
+ * tilbage, eller bogen er slettet). Kører hver time, og api'en lægger det i
+ * køen, så snart et samtykke trækkes tilbage (docs/MARKETING.md).
+ */
+export const TAKE_DOWN_POSTS = 'take-down-posts';
 
 /**
  * Filtyper, admin må uploade til et opslag. Instagram udgiver kun JPEG som
@@ -64,7 +83,7 @@ export function postLink(linkUrl: string, platform: PostPlatform, postId: string
   url.searchParams.set('utm_source', platform);
   url.searchParams.set('utm_medium', 'social');
   url.searchParams.set('utm_campaign', (campaign && campaignSlug(campaign)) || 'organic');
-  url.searchParams.set('utm_content', postId);
+  url.searchParams.set(POST_UTM_PARAM, postId);
   return url.toString();
 }
 
@@ -131,6 +150,9 @@ export const AdminPostSchema = z.object({
   profile: PostProfileSchema,
   // De to udgaver (da og en) af samme opslag deler et id. Null: kun én udgave.
   groupId: z.uuid().nullable(),
+  // Fotoet fra biblioteket, og grafikken med originalfotoet, hvis det er redigeret.
+  photoId: z.uuid().nullable(),
+  uneditedMediaUrl: z.string().nullable(),
   // Er det sat, får Facebook-opslaget et link til profilens landing (profileLink). Null: intet link.
   linkUrl: z.string().nullable(),
   igMediaId: z.string().nullable(),
@@ -158,14 +180,14 @@ export const SavePostSchema = z.object({
   mediaUrl: z.url(),
   mediaType: PostMediaTypeSchema,
   // Slides i en carousel, i rækkefølge (2-10). Null for billede og video.
-  carouselUrls: z.array(z.url()).min(2).max(10).nullable().default(null),
+  carouselUrls: z.array(z.url()).min(2).max(POST_CAROUSEL_MAX).nullable().default(null),
   bookId: z.uuid().nullable(),
   // Linket i Facebook-opslaget. Udeladt: et eksisterende link bevares.
   linkUrl: z.url().nullable().optional(),
   // Kampagnen, opslaget hører til. Udeladt: den eksisterende bevares.
   campaignId: z.uuid().nullable().optional(),
   // Kun kladde eller godkendt; published og failed sætter workeren.
-  status: z.enum(['draft', 'approved']),
+  status: SavePostStatusSchema,
 });
 export type SavePost = z.infer<typeof SavePostSchema>;
 
@@ -176,7 +198,10 @@ export const PostVariantSchema = z.object({
   caption: z.string().trim().min(1).max(POST_CAPTION_MAX),
   mediaUrl: z.url(),
   mediaType: PostMediaTypeSchema,
-  carouselUrls: z.array(z.url()).min(2).max(10).nullable().default(null),
+  carouselUrls: z.array(z.url()).min(2).max(POST_CAROUSEL_MAX).nullable().default(null),
+  // Fra et AI-forslag: fotoet og grafikken med originalfotoet. Kun for en ny udgave.
+  photoId: z.uuid().nullable().optional(),
+  uneditedMediaUrl: z.url().nullable().optional(),
 });
 export type PostVariant = z.infer<typeof PostVariantSchema>;
 
@@ -189,7 +214,9 @@ export const SavePostGroupSchema = z.object({
   platforms: z.array(PostPlatformSchema).min(1),
   bookId: z.uuid().nullable(),
   campaignId: z.uuid().nullable(),
-  status: z.enum(['draft', 'approved']),
+  // Idéen fra Idébanken, et nyt opslag bygger på. Den markeres brugt.
+  ideaId: z.uuid().nullable().optional(),
+  status: SavePostStatusSchema,
   variants: z
     .array(PostVariantSchema)
     .min(1)
@@ -202,6 +229,10 @@ export type SavePostGroup = z.infer<typeof SavePostGroupSchema>;
 /** Den danske tekst, der skal oversættes til engelsk (DeepL, kun uden bog). */
 export const TranslatePostSchema = z.object({ text: z.string().trim().min(1).max(POST_CAPTION_MAX) });
 export type TranslatePost = z.infer<typeof TranslatePostSchema>;
+
+/** Den oversatte tekst. */
+export const TranslatedPostSchema = z.object({ text: z.string() });
+export type TranslatedPost = z.infer<typeof TranslatedPostSchema>;
 
 /** Svar på en upload-anmodning: filen sendes direkte til Storage med token. */
 export const SocialUploadSchema = z.object({
@@ -237,9 +268,12 @@ export type AdminConsent = z.infer<typeof AdminConsentSchema>;
 export const AdminConsentListSchema = z.object({ items: z.array(AdminConsentSchema) });
 export type AdminConsentList = z.infer<typeof AdminConsentListSchema>;
 
+/** Højst så mange tegn i "givet af" på et samtykke. */
+export const CONSENT_GIVEN_BY_MAX = 200;
+
 export const CreateConsentSchema = z.object({
   bookId: z.uuid(),
-  givenBy: z.string().trim().min(1).max(200),
+  givenBy: z.string().trim().min(1).max(CONSENT_GIVEN_BY_MAX),
   // "YYYY-MM-DD": dagen, det skriftlige ja blev givet.
   givenOn: z.iso.date(),
   scopes: z.array(ConsentScopeSchema).min(1),
@@ -282,9 +316,12 @@ export type AdminContentIdea = z.infer<typeof AdminContentIdeaSchema>;
 export const AdminContentIdeaListSchema = z.object({ items: z.array(AdminContentIdeaSchema) });
 export type AdminContentIdeaList = z.infer<typeof AdminContentIdeaListSchema>;
 
+/** Højst så mange tegn i en idé i Idébanken. */
+export const CONTENT_IDEA_MAX = 2000;
+
 export const CreateContentIdeaSchema = z.object({
   kind: ContentIdeaKindSchema,
-  body: z.string().trim().min(1).max(2000),
+  body: z.string().trim().min(1).max(CONTENT_IDEA_MAX),
   bookId: z.uuid().nullable(),
 });
 export type CreateContentIdea = z.infer<typeof CreateContentIdeaSchema>;
@@ -314,10 +351,14 @@ export type AdminCampaign = z.infer<typeof AdminCampaignSchema>;
 export const AdminCampaignListSchema = z.object({ items: z.array(AdminCampaignSchema) });
 export type AdminCampaignList = z.infer<typeof AdminCampaignListSchema>;
 
+/** Højst så mange tegn i en kampagnes titel og beskrivelse. */
+export const CAMPAIGN_TITLE_MAX = 120;
+export const CAMPAIGN_BRIEF_MAX = 2000;
+
 export const CreateCampaignSchema = z
   .object({
-    title: z.string().trim().min(1).max(120),
-    brief: z.string().trim().min(1).max(2000),
+    title: z.string().trim().min(1).max(CAMPAIGN_TITLE_MAX),
+    brief: z.string().trim().min(1).max(CAMPAIGN_BRIEF_MAX),
     startsOn: z.iso.date(),
     endsOn: z.iso.date(),
     // Profilerne, kampagnen gælder for. Mors dag ligger fx ikke samme dag i UK.
@@ -336,12 +377,31 @@ export const SocialResultsFilterSchema = z.object({
   days: z.coerce.number().pipe(z.literal(SOCIAL_RESULT_DAYS)).default(30),
   // Udeladt: begge profiler.
   profile: PostProfileSchema.optional(),
+  // Udeladt: alle opslag, med og uden kampagne.
+  campaign: z.uuid().optional(),
 });
 export type SocialResultsFilter = z.infer<typeof SocialResultsFilterSchema>;
 
 /** Et tidsrum i POST_SLOTS: morgen eller aften. */
 export const PostSlotSchema = z.enum(['morning', 'evening']);
 export type PostSlot = z.infer<typeof PostSlotSchema>;
+
+/** Morgen eller aften (POST_SLOTS) ud fra klokkeslættet i dansk tid. */
+export function postSlotOf(date: Date): PostSlot {
+  return danishHour(date) < 14 ? 'morning' : 'evening';
+}
+
+/**
+ * Besøg og salg fra et opslag. Besøg er besøgende på landingen med opslagets
+ * id i utm_content (PostHog, kun Facebook har links); null, hvis PostHog ikke
+ * svarede. Køb er betalte bøger og gavekort fra brugere, der kom fra opslaget,
+ * da de oprettede kontoen (profiles.source_post_id), og beløbet pr. valuta.
+ */
+const SalesFields = {
+  visits: z.number().int().nullable(),
+  purchases: z.number().int(),
+  revenue: z.array(MoneySchema),
+};
 
 const ResultGroupSchema = z.object({
   posts: z.number().int(),
@@ -361,6 +421,7 @@ export const SocialResultPostSchema = z.object({
   interactions: z.number(),
   reach: z.number(),
   permalinks: z.array(z.string()),
+  ...SalesFields,
 });
 export type SocialResultPost = z.infer<typeof SocialResultPostSchema>;
 
@@ -374,9 +435,62 @@ export const SocialResultsSchema = z.object({
   posts: z.number().int(),
   reach: z.number(),
   interactions: z.number(),
+  ...SalesFields,
   byFormat: z.array(ResultGroupSchema.extend({ mediaType: PostMediaTypeSchema })),
   bySlot: z.array(ResultGroupSchema.extend({ slot: PostSlotSchema })),
   // Flest interaktioner først. Den første er kandidaten til en annonce.
   top: z.array(SocialResultPostSchema),
 });
 export type SocialResults = z.infer<typeof SocialResultsSchema>;
+
+/** Jobbet i social-comments-køen, der henter nye kommentarer på vores opslag hvert kvarter. */
+export const FETCH_POST_COMMENTS = 'fetch-post-comments';
+/** Jobbet i social-comments-køen, der sender vores svar på én kommentar ({ commentId }). */
+export const REPLY_POST_COMMENT = 'reply-post-comment';
+/** Kommentarer hentes på opslag udgivet de seneste så mange dage. */
+export const POST_COMMENT_DAYS = 30;
+/** En håndteret kommentar (besvaret eller lagt væk) slettes efter så mange dage. */
+export const POST_COMMENT_KEEP_DAYS = 90;
+
+/**
+ * En kommentar: open venter på os, sending er lagt i køen, replied er besvaret
+ * hos Meta, dismissed kræver intet svar, failed kunne Meta ikke tage imod.
+ */
+export const PostCommentStatusSchema = z.enum(['open', 'sending', 'replied', 'dismissed', 'failed']);
+export type PostCommentStatus = z.infer<typeof PostCommentStatusSchema>;
+
+/** Kommentarer, der venter på os: åbne, fejlede og dem på vej til Meta. */
+export const ACTIVE_COMMENT_STATUSES = ['open', 'failed', 'sending'] as const satisfies readonly PostCommentStatus[];
+
+/** En kommentar på et af vores opslag i admin, med Claudes forslag til svar. */
+export const AdminPostCommentSchema = z.object({
+  id: z.uuid(),
+  postId: z.uuid(),
+  postCaption: z.string(),
+  profile: PostProfileSchema,
+  platform: PostPlatformSchema,
+  // Navnet på Facebook eller brugernavnet på Instagram.
+  author: z.string(),
+  body: z.string(),
+  commentedAt: z.iso.datetime(),
+  // Tom, når Claude mener, at kommentaren ikke behøver et svar.
+  suggestion: z.string().nullable(),
+  status: PostCommentStatusSchema,
+  reply: z.string().nullable(),
+  lastError: z.string().nullable(),
+});
+export type AdminPostComment = z.infer<typeof AdminPostCommentSchema>;
+
+/** De åbne (og dem, der fejlede eller er på vej), og de seneste håndterede. */
+export const AdminPostCommentListSchema = z.object({
+  items: z.array(AdminPostCommentSchema),
+  // Kommentarer, der venter på os (open og failed). Tallet i menuen.
+  waiting: z.number().int(),
+});
+export type AdminPostCommentList = z.infer<typeof AdminPostCommentListSchema>;
+
+/** Højst så mange tegn i et svar på en kommentar. */
+export const POST_COMMENT_REPLY_MAX = 2000;
+
+export const ReplyPostCommentSchema = z.object({ text: z.string().trim().min(1).max(POST_COMMENT_REPLY_MAX) });
+export type ReplyPostComment = z.infer<typeof ReplyPostCommentSchema>;

@@ -7,9 +7,12 @@ import {
 import {
   NarratorSchema,
   QUESTION_PROMPTS_MAX,
+  QUESTION_TEXT_MAX,
+  QUESTION_TEXT_MIN,
   QUESTION_VARIABLES,
   LATER_QUESTION_CATEGORIES,
   QuestionCategorySchema,
+  QuestionPromptsSchema,
   QuestionTypeSchema,
   sameVariables,
   translationLocales,
@@ -42,10 +45,8 @@ const fromLines = (value: string) =>
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '');
-// Højst tre, hver 3-150 tegn og uden variabler (QuestionPromptsSchema i shared).
-const promptsValid = (prompts: readonly string[]) =>
-  prompts.length <= QUESTION_PROMPTS_MAX &&
-  prompts.every((p) => p.length >= 3 && p.length <= 150 && !/\{[^{}]+\}/.test(p));
+// Samme regel som api'en: højst tre, korte og uden variabler.
+const promptsValid = (prompts: readonly string[]) => QuestionPromptsSchema.safeParse(prompts).success;
 
 // Hints, der stopper gem eller peger på en dublet, vises som advarsler.
 function blocking(kind: string) {
@@ -101,7 +102,7 @@ export function QuestionEditor({
 
   const hints = questionHints(text, bank, editing?.id);
   const blocked =
-    text.trim().length < 3 ||
+    text.trim().length < QUESTION_TEXT_MIN ||
     hints.some((hint) => hint.kind === 'unknownVariable') ||
     !promptsValid(prompts);
 
@@ -171,7 +172,7 @@ export function QuestionEditor({
               id="question-text"
               ref={textRef}
               value={text}
-              maxLength={300}
+              maxLength={QUESTION_TEXT_MAX}
               onChange={(event) => setText(event.target.value)}
               rows={3}
               className={`${field} mt-2 text-lg leading-relaxed`}
@@ -185,7 +186,7 @@ export function QuestionEditor({
                   key={name}
                   type="button"
                   onClick={() => insert(name)}
-                  className="inline-flex h-9 items-center rounded-full border border-base-300 bg-base-200 px-3 font-mono text-sm hover:bg-base-300"
+                  className="inline-flex h-9 items-center rounded-full bg-base-200 px-3 font-mono text-sm hover:bg-base-300"
                 >
                   {`{${name}}`}
                 </button>
@@ -306,7 +307,7 @@ export function QuestionEditor({
               {QuestionTypeSchema.options.map((option) => (
                 <label
                   key={option}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center rounded-selector border border-base-300 bg-base-200 px-3.5 text-[15px] has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:font-medium has-[:checked]:text-primary-content has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-base-content"
+                  className="inline-flex h-10 cursor-pointer items-center justify-center rounded-selector bg-base-200 px-3.5 text-[15px] has-[:checked]:bg-primary has-[:checked]:font-medium has-[:checked]:text-primary-content has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-base-content"
                 >
                   <input
                     type="radio"
@@ -328,7 +329,7 @@ export function QuestionEditor({
               {NarratorSchema.options.map((option) => (
                 <label
                   key={option}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center rounded-selector border border-base-300 bg-base-200 px-3.5 text-[15px] has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:font-medium has-[:checked]:text-primary-content has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-base-content"
+                  className="inline-flex h-10 cursor-pointer items-center justify-center rounded-selector bg-base-200 px-3.5 text-[15px] has-[:checked]:bg-primary has-[:checked]:font-medium has-[:checked]:text-primary-content has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-base-content"
                 >
                   <input
                     type="radio"
@@ -421,7 +422,7 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
         id={id}
         lang={locale}
         value={text}
-        maxLength={300}
+        maxLength={QUESTION_TEXT_MAX}
         rows={2}
         onChange={(event) => setText(event.target.value)}
         className={`${field} mt-2 leading-relaxed`}
@@ -467,7 +468,7 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
           }
           disabled={
             pending ||
-            text.trim().length < 3 ||
+            text.trim().length < QUESTION_TEXT_MIN ||
             !promptsValid(prompts) ||
             !sameVariables(question.text, text) ||
             (!changed && state === 'reviewed')

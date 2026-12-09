@@ -5,7 +5,8 @@ import { Link, useLocation } from 'react-router';
 import { ChevronRightIcon, MailIcon, MessageIcon, ShieldIcon, TypeIcon } from '../../components/icons';
 import { legalPageUrl } from '../../components/ui/legal-modal';
 import { useI18n } from '../../i18n/i18n';
-import { CaseMeta } from './case';
+import { CaseMeta } from '../../components/support/case-meta';
+import { casePath } from '../../lib/paths';
 
 // Hjælp: genveje med ikoner øverst, kundens sager, korte svar på det, folk
 // spørger om, og links til privatliv og vilkår på landingen. Kontakt og feedback er hver sin
@@ -131,7 +132,7 @@ function Cases() {
       <ul className="mt-4">
         {cases.map((item) => (
           <li key={item.number} className="border-t border-base-300 last:border-b">
-            <Link to={`/help/cases/${item.number}`} className="flex items-center gap-3 py-[18px]">
+            <Link to={casePath(item.number)} className="flex items-center gap-3 py-[18px]">
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="flex items-center gap-2 text-[17px] font-bold">
                   {item.unread && (

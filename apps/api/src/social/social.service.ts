@@ -1,9 +1,13 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { books, contentIdeas, marketingConsents, posts, socialCampaigns, topPosts, type Db } from '@storvify/db';
+import { activeBookTextConsent, books, contentIdeas, marketingConsents, postSales, posts, socialCampaigns, topPosts, type Db } from '@storvify/db';
 import {
+  addMoney,
   GENERATE_WEEKLY_DRAFTS,
+  PostSlotSchema,
+  postSlotOf,
   QUEUES,
+  TAKE_DOWN_POSTS,
   socialMediaType,
   type AdminCampaign,
   type AdminCampaignList,
@@ -18,7 +22,6 @@ import {
   type CreateConsent,
   type CreateContentIdea,
   type PostMediaType,
-  type PostSlot,
   type RequestSocialUpload,
   type SavePost,
   type SavePostGroup,
@@ -29,11 +32,12 @@ import {
   type SocialResultsFilter,
   type SocialUpload,
 } from '@storvify/shared';
-import { and, arrayContains, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../db/db.module';
 import { TranslationService } from '../translation/translation.service';
+import { PostVisitsService } from './post-visits.service';
 import { SocialStorage } from './social-storage';
 
 const EXTENSION: Record<RequestSocialUpload['mimeType'], string> = {
@@ -45,7 +49,7 @@ const EXTENSION: Record<RequestSocialUpload['mimeType'], string> = {
 // Kun disse kan rettes. Et udgivet opslag ligger allerede hos Meta.
 const EDITABLE = ['draft', 'approved', 'failed'] as const;
 
-const postColumns = {
+export const postColumns = {
   id: posts.id,
   status: posts.status,
   scheduledAt: posts.scheduledAt,
@@ -60,6 +64,8 @@ const postColumns = {
   campaignTitle: socialCampaigns.title,
   profile: posts.profile,
   groupId: posts.groupId,
+  photoId: posts.photoId,
+  uneditedMediaUrl: posts.uneditedMediaUrl,
   linkUrl: posts.linkUrl,
   igMediaId: posts.igMediaId,
   fbPostId: posts.fbPostId,
@@ -74,7 +80,7 @@ type PostRow = {
     : (typeof posts.$inferSelect)[Exclude<K, 'bookTitle' | 'campaignTitle'>];
 };
 
-function toPost(row: PostRow): AdminPost {
+export function toPost(row: PostRow): AdminPost {
   return {
     ...row,
     scheduledAt: row.scheduledAt.toISOString(),
@@ -112,14 +118,6 @@ const campaignColumns = {
 // Alle udgivne opslag med tal, til kampagnernes tal. Langt over det, vi udgiver.
 const ALL_POSTS = 10_000;
 
-/** Morgen eller aften (POST_SLOTS) ud fra udgivelsens klokkeslæt i dansk tid. */
-function slotOf(publishedAt: Date): PostSlot {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', hour: '2-digit', hourCycle: 'h23' }).format(publishedAt),
-  );
-  return hour < 14 ? 'morning' : 'evening';
-}
-
 /** Antal og gennemsnit for en gruppe opslag. */
 function group(items: SocialResultPost[]) {
   const avg = (pick: (p: SocialResultPost) => number) =>
@@ -143,6 +141,8 @@ export class SocialService {
     private readonly storage: SocialStorage,
     @InjectQueue(QUEUES.socialDrafts) private readonly drafts: Queue,
     private readonly translation: TranslationService,
+    @InjectQueue(QUEUES.social) private readonly social: Queue,
+    private readonly visits: PostVisitsService,
   ) {}
 
   /**
@@ -177,7 +177,7 @@ export class SocialService {
     // allerede lykkedes, springes over (ig_media_id/fb_post_id bevares).
     const [row] = await this.db
       .update(posts)
-      .set({ ...this.values(input), attempts: 0, lastError: null })
+      .set({ ...this.values(input), uneditedMediaUrl: keepUnedited(input.mediaUrl), attempts: 0, lastError: null })
       .where(and(eq(posts.id, id), inArray(posts.status, [...EDITABLE])))
       .returning({ id: posts.id });
     if (!row) throw new NotFoundException();
@@ -246,7 +246,7 @@ export class SocialService {
           // linkUrl på en eksisterende udgave (fx et AI-udkast) røres ikke.
           const [row] = await tx
             .update(posts)
-            .set({ ...values, attempts: 0, lastError: null })
+            .set({ ...values, uneditedMediaUrl: keepUnedited(variant.mediaUrl), attempts: 0, lastError: null })
             .where(and(eq(posts.id, variant.id), inArray(posts.status, [...EDITABLE])))
             .returning({ id: posts.id });
           if (row) {
@@ -261,10 +261,23 @@ export class SocialService {
           if (!published) throw new NotFoundException();
           saved.push(published.id);
         } else {
-          // Et nyt opslag fra editoren har intet link, som i dag.
-          const [row] = await tx.insert(posts).values(values).returning({ id: posts.id });
+          // Et nyt opslag fra editoren har intet link, som i dag. Fra et
+          // AI-forslag følger fotoet og grafikken med originalfotoet med.
+          const [row] = await tx
+            .insert(posts)
+            .values({
+              ...values,
+              ideaId: input.ideaId ?? null,
+              photoId: variant.photoId ?? null,
+              uneditedMediaUrl: variant.uneditedMediaUrl ?? null,
+            })
+            .returning({ id: posts.id });
           saved.push(row!.id);
         }
+      }
+      // Idéen er brugt, når et opslag bygger på den.
+      if (input.ideaId) {
+        await tx.update(contentIdeas).set({ status: 'used' }).where(eq(contentIdeas.id, input.ideaId));
       }
       return saved;
     });
@@ -350,6 +363,9 @@ export class SocialService {
       .where(and(eq(marketingConsents.id, id), isNull(marketingConsents.revokedAt)))
       .returning({ id: marketingConsents.id });
     if (!row) throw new NotFoundException();
+    // Udgivne opslag om bogen slettes hos Meta nu, ikke først ved næste
+    // timekørsel (docs/MARKETING.md).
+    await this.social.add(TAKE_DOWN_POSTS, {}, { removeOnComplete: true, removeOnFail: true });
     return this.consent(id);
   }
 
@@ -393,21 +409,36 @@ export class SocialService {
 
   /** Tal for de udgivne opslag i perioden: i alt, pr. format, pr. tidsrum og de bedste. */
   async results(filter: SocialResultsFilter): Promise<SocialResults> {
-    const rows = await topPosts(this.db, new Date(Date.now() - filter.days * DAY_MS), RESULT_POSTS, filter.profile);
+    const rows = await topPosts(
+      this.db,
+      new Date(Date.now() - filter.days * DAY_MS),
+      RESULT_POSTS,
+      filter.profile,
+      filter.campaign,
+    );
+    const [visits, sales] = await Promise.all([
+      this.visits.byPost(filter.days),
+      postSales(this.db, rows.map((row) => row.id)),
+    ]);
     const items: SocialResultPost[] = rows.map((row) => ({
       ...row,
       publishedAt: row.publishedAt!.toISOString(),
-      slot: slotOf(row.publishedAt!),
+      slot: postSlotOf(row.publishedAt!),
+      visits: visits ? (visits.get(row.id) ?? 0) : null,
+      purchases: sales.get(row.id)?.purchases ?? 0,
+      revenue: sales.get(row.id)?.revenue ?? [],
     }));
     const formats: PostMediaType[] = ['image', 'video', 'carousel'];
-    const slots: PostSlot[] = ['morning', 'evening'];
     return {
       days: filter.days,
       posts: items.length,
       reach: items.reduce((sum, p) => sum + p.reach, 0),
       interactions: items.reduce((sum, p) => sum + p.interactions, 0),
+      visits: visits ? items.reduce((sum, p) => sum + (p.visits ?? 0), 0) : null,
+      purchases: items.reduce((sum, p) => sum + p.purchases, 0),
+      revenue: addMoney(items.flatMap((p) => p.revenue)),
       byFormat: formats.map((mediaType) => ({ mediaType, ...group(items.filter((p) => p.mediaType === mediaType)) })),
-      bySlot: slots.map((slot) => ({ slot, ...group(items.filter((p) => p.slot === slot)) })),
+      bySlot: PostSlotSchema.options.map((slot) => ({ slot, ...group(items.filter((p) => p.slot === slot)) })),
       top: items.slice(0, TOP_POSTS),
     };
   }
@@ -478,14 +509,7 @@ export class SocialService {
       .select({ id: marketingConsents.id })
       .from(marketingConsents)
       .innerJoin(books, eq(books.id, marketingConsents.bookId))
-      .where(
-        and(
-          eq(marketingConsents.bookId, bookId),
-          isNull(marketingConsents.revokedAt),
-          arrayContains(marketingConsents.scopes, ['book']),
-          isNull(books.deletedAt),
-        ),
-      )
+      .where(and(eq(marketingConsents.bookId, bookId), activeBookTextConsent))
       .limit(1);
     return Boolean(consent);
   }
@@ -556,6 +580,12 @@ export class SocialService {
     if (!row) throw new NotFoundException();
     return toConsent(row);
   }
+}
+
+// Skifter man selv grafikken, hører AI'ens grafik med originalfotoet ikke
+// længere til, og "Brug originalfoto" må ikke lægge den over det nye billede.
+function keepUnedited(mediaUrl: string) {
+  return sql<string | null>`case when ${posts.mediaUrl} = ${mediaUrl} then ${posts.uneditedMediaUrl} end`;
 }
 
 function toConsent(row: {

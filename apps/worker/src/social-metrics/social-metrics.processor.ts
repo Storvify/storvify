@@ -5,14 +5,15 @@ import {
   FETCH_POST_METRICS,
   POST_METRICS_DAYS,
   QUEUES,
+  TIME_ZONE,
   WEEKLY_ADS_CANDIDATE,
+  danishDay,
   type PostPlatform,
 } from '@storvify/shared';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, gte } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
-import { copenhagenDay } from '../social-drafts/drafts';
 import { notifyGoogleChat } from '../social/google-chat';
 import { facebookInsights, instagramInsights, type MetaInsights } from '../social/meta';
 
@@ -36,7 +37,7 @@ export class SocialMetricsProcessor extends WorkerHost implements OnModuleInit {
   }
 
   async onModuleInit() {
-    const tz = 'Europe/Copenhagen';
+    const tz = TIME_ZONE;
     await this.queue.upsertJobScheduler(FETCH_POST_METRICS, { pattern: '0 4 * * *', tz });
     // Efter nattens tal, så ugen er med.
     await this.queue.upsertJobScheduler(WEEKLY_ADS_CANDIDATE, { pattern: '0 8 * * 1', tz });
@@ -86,7 +87,7 @@ export class SocialMetricsProcessor extends WorkerHost implements OnModuleInit {
       [
         `Ugens bedste opslag, kandidat til en annonce: ${best.interactions} interaktioner, rækkevidde ${best.reach}.`,
         ...best.permalinks,
-        `Admin: ${ENV.ADMIN_URL}/social/calendar?week=${copenhagenDay(best.publishedAt!)}`,
+        `Admin: ${ENV.ADMIN_URL}/calendar?week=${danishDay(best.publishedAt!)}`,
       ].join('\n'),
     );
   }

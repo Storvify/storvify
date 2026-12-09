@@ -13,9 +13,10 @@ import {
   ShieldIcon,
 } from '@/components/icons';
 import { SiteHeader } from '@/components/site-header';
-import { container, Faq, h2, SubpageFinale, SubpageHero } from '@/components/subpage';
+import { Faq, SubpageFinale, SubpageHero } from '@/components/subpage';
 import { siteUrls } from '@/lib/app-url';
 import { content, pageSlug } from '@/lib/content';
+import { container, h2 } from '@/lib/layout';
 
 // "Sådan virker det": storvify.dk/saadan-virker-det og storvify.com/how-it-works.
 

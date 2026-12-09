@@ -14,8 +14,10 @@ import { PhonePlayer } from '@/components/phone-player';
 import { SiteFooterBar } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { WaveEdge } from '@/components/wave-edge';
-import { appUrl, siteUrls } from '@/lib/app-url';
+import { LogoS } from '@/components/wordmark';
+import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, giftSlug } from '@/lib/content';
+import { container, h2 } from '@/lib/layout';
 import Image from 'next/image';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
@@ -42,19 +44,13 @@ function StoreBadges({
 
 const trustIcons = [ShieldIcon, MicIcon, PenIcon, LockIcon, GlobeIcon, HomeIcon];
 
-// Fælles bredde og sidekant for alle sektioner.
-const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
-const h2 =
-  'text-[clamp(32px,4vw,44px)] leading-[1.15] font-bold tracking-[-0.02em] max-sm:text-balance';
-
 // Appen kender ikke landingens domæne, så sproget sendes med i linket.
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const locale = LocaleSchema.parse((await params).locale);
   const t = content[locale];
   const otherLocale = locale === 'da' ? 'en' : 'da';
-  const app = await appUrl();
   const site = await siteUrls();
-  const signupHref = `${app}/signup?lang=${locale}`;
+  const signupHref = (await appLinks(locale)).signup;
   const giftPageHref = `${site[locale]}/${giftSlug[locale]}`;
 
   return (
@@ -112,13 +108,13 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <div aria-hidden="true" className="relative mx-auto flex-[0_0_auto] max-lg:hidden">
             <div className="relative rotate-[4deg] transition-transform duration-500 ease-out hover:rotate-[1deg]">
               {/* Sideskår: papirets kant stikker ud til højre og forneden. */}
-              <span className="absolute inset-0 translate-x-[7px] translate-y-[6px] rounded-[6px_14px_14px_6px] bg-[repeating-linear-gradient(90deg,#fcf6ea_0_2px,#e9dcc6_2px_3px)] shadow-[0_40px_70px_-30px_rgba(69,6,42,0.55)]" />
+              <span className="absolute inset-0 translate-x-[7px] translate-y-[6px] rounded-[6px_14px_14px_6px] bg-[repeating-linear-gradient(90deg,var(--color-base-100)_0_2px,var(--color-base-300)_2px_3px)] shadow-[0_40px_70px_-30px_rgba(69,6,42,0.55)]" />
               <span className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-[6px_16px_16px_6px] bg-[#f5ecdc]" />
 
               {/* Bogmærkebånd, der hænger ud forneden. */}
               <span className="absolute right-9 -bottom-7 h-14 w-3.5 bg-accent [clip-path:polygon(0_0,100%_0,100%_100%,50%_78%,0_100%)]" />
 
-              <div className="relative flex h-[320px] w-[236px] flex-col items-center overflow-hidden rounded-[8px_18px_18px_8px] bg-linear-to-br from-[#ff665e] via-[#a41d4b] to-[#45062a] px-8 pt-14 pb-7 text-center text-[#fcf6ea]">
+              <div className="relative flex h-[320px] w-[236px] flex-col items-center overflow-hidden rounded-[8px_18px_18px_8px] bg-linear-to-br from-[#ff665e] via-[#a41d4b] to-primary px-8 pt-14 pb-7 text-center text-primary-content">
                 {/* Ryggen: skygge, fals og et lys langs kanten. */}
                 <span className="absolute inset-y-0 left-0 w-6 bg-linear-to-r from-black/35 to-transparent" />
                 <span className="absolute inset-y-0 left-3 w-px bg-white/30" />
@@ -126,36 +122,27 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 {/* Glans hen over omslaget. */}
                 <span className="absolute inset-0 bg-linear-to-br from-white/20 via-transparent via-40% to-transparent" />
                 {/* Prægning: en tynd ramme med små hjørnepunkter. */}
-                <span className="absolute inset-y-3 right-3 left-6 rounded-[10px] border border-[#fcf6ea]/25" />
-                <span className="absolute top-[18px] left-[30px] size-1 rounded-full bg-[#fcf6ea]/50" />
-                <span className="absolute top-[18px] right-[18px] size-1 rounded-full bg-[#fcf6ea]/50" />
-                <span className="absolute bottom-[18px] left-[30px] size-1 rounded-full bg-[#fcf6ea]/50" />
+                <span className="absolute inset-y-3 right-3 left-6 rounded-[10px] border border-primary-content/25" />
+                <span className="absolute top-[18px] left-[30px] size-1 rounded-full bg-primary-content/50" />
+                <span className="absolute top-[18px] right-[18px] size-1 rounded-full bg-primary-content/50" />
+                <span className="absolute bottom-[18px] left-[30px] size-1 rounded-full bg-primary-content/50" />
 
                 <span className="relative flex gap-1.5">
-                  <span className="size-1 rounded-full bg-[#fcf6ea]/60" />
-                  <span className="size-1 rounded-full bg-[#fcf6ea]/60" />
-                  <span className="size-1 rounded-full bg-[#fcf6ea]/60" />
+                  <span className="size-1 rounded-full bg-primary-content/60" />
+                  <span className="size-1 rounded-full bg-primary-content/60" />
+                  <span className="size-1 rounded-full bg-primary-content/60" />
                 </span>
                 <span className="relative mt-5 font-display text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-balance drop-shadow-[0_1px_0_rgba(0,0,0,0.15)]">
                   {t.hero.bookTitle}
                 </span>
-                <span className="relative mt-5 h-px w-12 bg-[#fcf6ea]/50" />
+                <span className="relative mt-5 h-px w-12 bg-primary-content/50" />
 
                 {/* S'et fra logoet som forlagsmærke i nederste højre hjørne. */}
-                <svg
+                <LogoS
                   className="absolute right-[26px] bottom-[24px] h-5 w-auto opacity-80"
-                  viewBox="12.5 10.5 65 79.5"
-                >
-                  <path
-                    d="M 72 25 C 66 17, 55 14, 45 15.5 C 32 17.5, 26 28, 31.5 37 C 37 46, 63 47.5, 69 58.5 C 75 69.5, 67 83.5, 51.5 84.5 C 42 85, 35 82, 30 77.5"
-                    fill="none"
-                    stroke="#fcf6ea"
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                  />
-                  <circle cx="21.6" cy="69.6" r="5.4" fill="#fcf6ea" />
-                  <circle cx="14.8" cy="60.6" r="3.5" fill="#fcf6ea" opacity="0.65" />
-                </svg>
+                  stroke="var(--color-primary-content)"
+                  strokeWidth={11}
+                />
               </div>
             </div>
             <span className="absolute -bottom-5 -left-8 flex size-20 items-center justify-center rounded-full bg-accent text-accent-content shadow-[0_20px_40px_-15px_rgba(24,216,182,0.7)]">

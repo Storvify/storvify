@@ -3,13 +3,16 @@ import { formatOrderNumber, RefundStatusSchema, type Refund, type RefundStatus }
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Card } from '../components/card';
-import { formatMoney } from '../components/customer-parts';
 import { RefundDecision, RefundStatusBadge } from '../components/refund-parts';
 import { RowsSkeleton } from '../components/skeleton';
-import { FilterChips, formatDateTime, LoadState, PageHeader, Pager } from '../components/support-parts';
+import { FilterChips, formatDateTime, LoadState, Pager } from '../components/support-parts';
+import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
+import { paths } from '../lib/paths';
+import { formatMoney } from '../lib/format';
+import { Spaced } from '../components/spaced';
 
-// Refusioner (#86, docs/DOMAIN.md, "Refusion"). Alle fra staff ser dem; kun en
+// Refusioner (#86, docs/DOMAIN.md, "Refusion"), en fane under Brugere. Alle fra staff ser dem; kun en
 // superadmin kan godkende og afvise. Nye anmodninger står øverst.
 export function Refunds() {
   const { t } = useI18n();
@@ -20,7 +23,8 @@ export function Refunds() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('refunds.title')} lead={t('refunds.lead')} />
+      <UsersHeader />
+      <p className="sv-muted text-[15px]">{t('refunds.lead')}</p>
       <FilterChips
         label={t('refunds.filter')}
         value={status}
@@ -82,15 +86,15 @@ function RefundCard({ refund, canApprove }: { refund: Refund; canApprove: boolea
               </span>
             </p>
             <p className="text-[15px]">
-              {formatOrderNumber(refund.number)} · {what}
-              {refund.customer && (
-                <>
-                  {' · '}
-                  <Link to={`/users/${refund.customer.id}`} className="link">
+              <Spaced>
+                {formatOrderNumber(refund.number)}
+                {what}
+                {refund.customer && (
+                  <Link to={paths.user(refund.customer.id)} className="link">
                     {refund.customer.name ?? refund.customer.email}
                   </Link>
-                </>
-              )}
+                )}
+              </Spaced>
             </p>
           </div>
           <RefundStatusBadge status={refund.status} />

@@ -6,13 +6,12 @@ import { WaveEdge } from '@/components/wave-edge';
 import { siteUrls } from '@/lib/app-url';
 import { content, giftSlug } from '@/lib/content';
 import { localeFromHost } from '@/lib/host-locale';
+import { container } from '@/lib/layout';
 import { LOGO } from '@/lib/brand';
 
 // 404 for alt under [locale]. En not-found får ingen params, så sproget læses
 // af domænet som i middleware.ts. Opbygningen følger forsiden: hvid top med
 // logo og stemmebølger, bordeaux bund.
-
-const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
 
 async function locale() {
   return localeFromHost((await headers()).get('host') ?? '');

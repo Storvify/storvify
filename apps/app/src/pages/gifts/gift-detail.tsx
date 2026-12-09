@@ -1,5 +1,5 @@
 import { GIFT_PAID_POLLS, queryKeys, useGifts } from '@storvify/api-client';
-import { formatGiftCode, giftSendsNow, type Gift } from '@storvify/shared';
+import { formatGiftCode, giftSendsNow, isGiftOpen, type Gift } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -18,6 +18,7 @@ import { useI18n } from '../../i18n/i18n';
 import { formatDay, formatTime } from '../../lib/format-day';
 import { saveGiftDraft } from '../../lib/gift-draft';
 import { orderOrigin } from '../../lib/order-origin';
+import { orderPath } from '../../lib/paths';
 
 // Et gavekort (designet "Gavekort - købsflow", kvitteringen): kortet med
 // QR-koden, PDF'en og hvordan modtageren indløser det. Stripe sender køberen
@@ -100,7 +101,7 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
     // hover-3d 0 bredt i Chrome.
     <div className="mx-auto flex w-full max-w-[680px] flex-col items-center gap-8 text-center md:gap-9">
       <Link
-        to={fromOrder ? `/orders/${fromOrder}` : '/gifts'}
+        to={fromOrder ? orderPath(fromOrder) : '/gifts'}
         className="btn btn-ghost -mb-4 h-11 gap-2 self-start px-3 text-base font-bold md:-mb-5"
       >
         <ArrowLeftIcon className="size-5" />
@@ -148,7 +149,7 @@ function GiftReceipt({ gift, paid }: { gift: Gift; paid: boolean }) {
         </button>
       </div>
       <p className="sv-muted -mt-5 text-15 md:-mt-6">{t('gifts.print.hint')}</p>
-      {(gift.status === 'scheduled' || gift.status === 'sent') && (
+      {isGiftOpen(gift.status) && (
         <p className="flex max-w-[640px] gap-3 rounded-[18px] bg-base-200 px-5 py-4 text-left text-base">
           <InfoIcon className="mt-0.5 size-5 shrink-0" />
           <span>

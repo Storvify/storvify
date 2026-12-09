@@ -1,5 +1,5 @@
 import { useBook, useBookSample, useCheckout, useWaiveWithdrawal } from '@storvify/api-client';
-import { pagesPrice, PAGE_STEP, type BookCoverColor, type BookSample, type LegalDoc } from '@storvify/shared';
+import { BASE_PAGES, pagesPrice, PAGE_STEP, type BookCoverColor, type BookSample, type LegalDoc } from '@storvify/shared';
 import {
   CheckoutElementsProvider,
   ExpressCheckoutElement,
@@ -23,6 +23,7 @@ import { Spaced } from '../../components/ui/spaced';
 import { Logo } from '../../components/ui/logo';
 import { formatPrice } from '../../lib/price';
 import { useDarkTheme } from '../../lib/theme';
+import { bookPath } from '../../lib/paths';
 
 // Betalingssiden (designet "Smagsprøve og køb", Betaling): længden vælges
 // mellem bogtypens og den anbefalede, kreditten fra et gavekort trækkes fra,
@@ -38,13 +39,13 @@ export function Buy() {
   const sample = useBookSample(id);
 
   if (isPending || sample.isPending) return <LoadingScreen />;
-  if (error || sample.error) return <Navigate to={`/books/${id}`} replace />;
-  if (sample.data.paid) return <Navigate to={`/books/${id}/sample`} replace />;
+  if (error || sample.error) return <Navigate to={bookPath(id)} replace />;
+  if (sample.data.paid) return <Navigate to={bookPath(id, 'sample')} replace />;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar
-        to={`/books/${id}/sample`}
+        to={bookPath(id, 'sample')}
         label={t('buy.back')}
         width={STORY_WIDTH}
         // Logoet og "Betaling" på én linje i midten, så man kan se, hvem man
@@ -104,9 +105,9 @@ function BuyForm({
   const covered = useCredit ? Math.min(sample.credit, total) : 0;
   const due = total - covered;
   const lines = [
-    { label: t('buy.base', { pages: 10 }), amount: money(base.amount) },
-    ...(pages > 10
-      ? [{ label: t('buy.extra', { pages: pages - 10 }), amount: money(total - base.amount) }]
+    { label: t('buy.base', { pages: BASE_PAGES }), amount: money(base.amount) },
+    ...(pages > BASE_PAGES
+      ? [{ label: t('buy.extra', { pages: pages - BASE_PAGES }), amount: money(total - base.amount) }]
       : []),
     ...(covered > 0 ? [{ label: t('buy.gift'), amount: `−${money(covered)}`, credit: true }] : []),
   ];

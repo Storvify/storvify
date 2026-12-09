@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { supabase } from '../../lib/supabase';
+import { PASSWORD_MIN_LENGTH, supabase } from '../../lib/supabase';
 import { FormError } from '../ui/form-error';
 
 // Mailen til nulstilling viser kun koden (supabase/templates/reset-password.html).
@@ -118,12 +118,12 @@ export function NewPassword({ onDone }: { onDone: () => void }) {
             name="password"
             type="password"
             autoComplete="new-password"
-            minLength={6}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             autoFocus
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
           />
-          <p className="label">{t('signup.passwordHint')}</p>
+          <p className="label">{t('signup.passwordHint', { min: PASSWORD_MIN_LENGTH })}</p>
         </fieldset>
         {error && (
           <div className="mt-2">

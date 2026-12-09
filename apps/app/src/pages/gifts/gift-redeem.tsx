@@ -1,18 +1,18 @@
-import { ApiError, useGiftPreview, usePublicGift, useRedeemGift } from '@storvify/api-client';
-import { GiftCodeSchema, onPageHost } from '@storvify/shared';
+import { hasStatus, useGiftPreview, usePublicGift, useRedeemGift } from '@storvify/api-client';
+import { GiftCodeSchema } from '@storvify/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ENV } from 'varlock/env';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
 import { LoadingScreen } from '../../components/ui/splash-screen';
-import { useI18n } from '../../i18n/i18n';
+import { useI18n, type Translate } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
 import { getPendingGift, setPendingGift } from '../../lib/pending-gift';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
-import { Logo } from '../../components/ui/logo';
+import { PublicNotice, PublicPage, type PublicNoticeProps } from '../../components/ui/public-page';
+import { giftRedeemPath, newBookPath } from '../../lib/paths';
 
 interface ShownGift {
   recipientName: string;
@@ -38,74 +38,14 @@ export function GiftRedeem() {
   return <SignedIn code={parsed.data} email={session.user.email} />;
 }
 
-/**
- * Siderne for modtageren, der kan åbnes uden login: logo og evt. "Log ind".
- * Med `about` står "Hvad er Storvify?" i stedet, for gavesiden har allerede
- * "Log ind" under knappen, og modtageren har ikke selv valgt Storvify.
- */
-export function Page({
-  signedIn,
-  about,
-  children,
-}: {
-  signedIn: boolean;
-  about?: boolean;
-  children: ReactNode;
-}) {
-  const { locale, t } = useI18n();
-  return (
-    <div className="flex min-h-dvh flex-col">
-      {/* Stregen går helt ud, men logoet står på linje med indholdet. */}
-      <header className="border-b border-base-300">
-        <div className="mx-auto flex h-16 w-full max-w-[600px] items-center justify-between px-4 sm:px-8">
-          <Link to="/" aria-label={t('giftRedeem.home')}>
-            <Logo className="h-6 md:h-7" />
-          </Link>
-          {!signedIn && about && (
-            // Ny fane, så gaven stadig er åben, når man har læst.
-            <a
-              href={onPageHost(locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA)}
-              target="_blank"
-              rel="noopener"
-              className="btn btn-ghost h-11 px-3 text-base font-bold"
-            >
-              {t('giftRedeem.about')}
-            </a>
-          )}
-          {!signedIn && !about && (
-            <Link to="/login" className="btn btn-ghost h-11 px-3 text-base font-bold">
-              {t('giftRedeem.signIn')}
-            </Link>
-          )}
-        </div>
-      </header>
-      <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col gap-7 px-4 pt-7 pb-10 sm:px-8 sm:pt-12">
-        {children}
-      </main>
-    </div>
-  );
-}
-
 /** En gave, der ikke kan indløses (ukendt, brugt, udløbet), eller en fejl. */
-function Notice({ title, lead, signedIn }: { title: string; lead?: string; signedIn: boolean }) {
-  const { t } = useI18n();
-  return (
-    <Page signedIn={signedIn}>
-      <GiftIcon className="size-10 text-primary" />
-      <div className="flex flex-col gap-2">
-        <h1 className="sv-display text-34 leading-tight sm:text-5xl">{title}</h1>
-        {lead && <p className="sv-muted text-19">{lead}</p>}
-      </div>
-      <Link to="/" className="btn border-0 bg-base-200 hover:bg-base-300 h-14 self-start rounded-full px-7 text-17 font-bold">
-        {t(signedIn ? 'nav.toLibrary' : 'giftRedeem.toFront')}
-      </Link>
-    </Page>
-  );
+function Notice(props: Omit<PublicNoticeProps, 'icon'>) {
+  return <PublicNotice icon={GiftIcon} {...props} />;
 }
 
-function errorTitle(error: unknown, t: ReturnType<typeof useI18n>['t']): string {
-  if (error instanceof ApiError && error.status === 429) return t('giftRedeem.tooMany');
-  if (error instanceof ApiError && error.status === 404) return t('giftRedeem.unknown');
+function errorTitle(error: unknown, t: Translate): string {
+  if (hasStatus(error, 429)) return t('giftRedeem.tooMany');
+  if (hasStatus(error, 404)) return t('giftRedeem.unknown');
   return t('giftRedeem.error');
 }
 
@@ -162,7 +102,7 @@ function SignedOut({ code }: { code: string }) {
     if (giftLocale) setLocale(giftLocale);
   }, [giftLocale, setLocale]);
 
-  if (preview.isPending) return <Page signedIn={false}>{null}</Page>;
+  if (preview.isPending) return <PublicPage signedIn={false}>{null}</PublicPage>;
   if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn={false} />;
   const gift = preview.data;
   if (gift.state === 'redeemed')
@@ -183,7 +123,7 @@ function SignedOut({ code }: { code: string }) {
   }
 
   return (
-    <Page signedIn={false} about>
+    <PublicPage signedIn={false} about>
       <Landing
         code={code}
         gift={gift}
@@ -205,7 +145,7 @@ function SignedOut({ code }: { code: string }) {
           </div>
         }
       />
-    </Page>
+    </PublicPage>
   );
 }
 
@@ -223,12 +163,12 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
   useEffect(() => {
     if (!autoRedeem || started.current) return;
     started.current = true;
-    redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') });
+    redeem.mutate(undefined, { onSuccess: () => navigate(newBookPath()) });
   }, [autoRedeem, redeem, navigate]);
   // Siden er set, så RequireProfile skal ikke sende brugeren hertil igen.
   useEffect(() => setPendingGift(null), []);
 
-  if (preview.isPending) return <Page signedIn>{null}</Page>;
+  if (preview.isPending) return <PublicPage signedIn>{null}</PublicPage>;
   if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn />;
   if (autoRedeem && !redeem.isError) return <LoadingScreen />;
   const gift = preview.data;
@@ -238,14 +178,14 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
     return <Notice title={t('giftRedeem.cancelled')} lead={t('giftRedeem.cancelledLead')} signedIn />;
   if (gift.redeemed === 'expired')
     return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
-  if (redeem.error instanceof ApiError && redeem.error.status === 410) {
+  if (hasStatus(redeem.error, 410)) {
     return <Notice title={t('giftRedeem.expired')} lead={expiredLead} signedIn />;
   }
   if (gift.redeemed === 'byYou') return <Yours code={code} gift={gift} />;
 
   const onRedeem = () => {
     if (redeem.isPending) return;
-    redeem.mutate(undefined, { onSuccess: () => navigate('/books/create') });
+    redeem.mutate(undefined, { onSuccess: () => navigate(newBookPath()) });
   };
   // Logger kun ud her i browseren. Siden viser så gaven uden login og husker
   // koden, så man kommer tilbage hertil efter login på den rigtige konto.
@@ -257,13 +197,13 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
     setPendingGift(code);
     await supabase.auth.signOut({ scope: 'local' });
     navigate(gift.sentToHasAccount ? '/login' : '/signup', {
-      state: { email: gift.sentTo ?? '', from: `/gift/${code}` },
+      state: { email: gift.sentTo ?? '', from: giftRedeemPath(code) },
     });
   };
   const spinner = redeem.isPending && <span className="loading loading-spinner loading-sm" />;
 
   return (
-    <Page signedIn>
+    <PublicPage signedIn>
       <Landing
         code={code}
         gift={gift}
@@ -323,7 +263,7 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
           </div>
         }
       />
-    </Page>
+    </PublicPage>
   );
 }
 
@@ -331,7 +271,7 @@ function SignedIn({ code, email }: { code: string; email: string | undefined }) 
 function Yours({ code, gift }: { code: string; gift: ShownGift }) {
   const { t } = useI18n();
   return (
-    <Page signedIn>
+    <PublicPage signedIn>
       <div className="flex flex-col gap-2">
         <h1 className="sv-display text-34 leading-tight sm:text-5xl">{t('giftRedeem.yours')}</h1>
         <p className="sv-muted text-19">{t('giftRedeem.yoursLead', { from: gift.fromName })}</p>
@@ -345,7 +285,7 @@ function Yours({ code, gift }: { code: string; gift: ShownGift }) {
       />
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link
-          to="/books/create"
+          to={newBookPath()}
           className="btn btn-primary h-14 flex-1 rounded-full text-17 font-bold"
         >
           {t('giftRedeem.start')}
@@ -354,6 +294,6 @@ function Yours({ code, gift }: { code: string; gift: ShownGift }) {
           {t('giftRedeem.library')}
         </Link>
       </div>
-    </Page>
+    </PublicPage>
   );
 }

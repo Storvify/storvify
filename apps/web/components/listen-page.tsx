@@ -2,9 +2,10 @@ import type { Locale } from '@storvify/shared';
 import { ExamplePlayer } from '@/components/example-player';
 import { ShieldIcon } from '@/components/icons';
 import { SiteHeader } from '@/components/site-header';
-import { container, h2, SubpageFinale, SubpageHero } from '@/components/subpage';
+import { SubpageFinale, SubpageHero } from '@/components/subpage';
 import { siteUrls } from '@/lib/app-url';
 import { content, giftSlug } from '@/lib/content';
+import { container, h2 } from '@/lib/layout';
 
 // "Hør et eksempel": storvify.dk/hoer-et-eksempel og storvify.com/hear-an-example.
 

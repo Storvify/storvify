@@ -1,0 +1,2 @@
+ALTER TABLE "stock_photos" DROP CONSTRAINT "stock_photos_source_check";--> statement-breakpoint
+ALTER TABLE "stock_photos" ADD CONSTRAINT "stock_photos_source_check" CHECK (source in ('pexels', 'unsplash', 'istock', 'own', 'other'));

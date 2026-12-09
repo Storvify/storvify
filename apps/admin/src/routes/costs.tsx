@@ -1,14 +1,16 @@
 import { useAdminCosts, useRemoveFixedCost, useSaveFixedCost, useSetCostsFrom } from '@storvify/api-client';
-import { BookTemplateIdSchema, type AdminCostReport, type FixedCost } from '@storvify/shared';
+import { FIXED_COST_NAME_MAX, BookTemplateIdSchema, type AdminCostReport, type FixedCost } from '@storvify/shared';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { BarList } from '../components/bar-list';
 import { Card } from '../components/card';
-import { formatMoney } from '../components/customer-parts';
 import { OverviewSkeleton } from '../components/skeleton';
 import { StatTile } from '../components/stat-tile';
-import { formatDateTime, LoadState, PageHeader, softButton } from '../components/support-parts';
+import { formatDateTime, LoadState, MutationError, PageHeader, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
+import { paths } from '../lib/paths';
+import { formatMoney, toOre } from '../lib/format';
+import { Spaced } from '../components/spaced';
 
 // Hvad en bog koster os, og hvad vi tjener på den (#107), fra
 // GET /admin/costs. De faste udgifter rettes her.
@@ -45,7 +47,12 @@ export function Costs() {
         <StatTile
           label={t('costs.net')}
           value={money(perBook.net)}
-          hint={t('costs.netHint', { paid: money(perBook.paid), books: perBook.books })}
+          hint={
+            <Spaced>
+              {t('costs.netHint.paid', { paid: money(perBook.paid) })}
+              {t('costs.netHint.books', { books: perBook.books })}
+            </Spaced>
+          }
         />
         <StatTile label={t('costs.cost')} value={money(perBook.cost)} />
         <StatTile label={t('costs.margin')} value={money(perBook.margin)} />
@@ -175,7 +182,7 @@ function Losses({ losses }: { losses: AdminCostReport['losses'] }) {
           {losses.map((book) => (
             <tr key={book.bookId}>
               <td>
-                <Link to={`/users/${book.userId}`} className="link">
+                <Link to={paths.user(book.userId)} className="link">
                   {templateName(book.template)}
                 </Link>
               </td>
@@ -226,7 +233,7 @@ function CountsFrom({ countsFrom }: { countsFrom: string | null }) {
           </button>
         )}
       </div>
-      {save.isError && <p className="text-error text-[15px]">{t('support.error')}</p>}
+      <MutationError show={save.isError} />
     </form>
   );
 }
@@ -290,7 +297,7 @@ function FixedCosts({ fixed, total }: { fixed: FixedCost[]; total: number }) {
           {t('costs.add')}
         </button>
       )}
-      {remove.isError && <p className="text-error text-[15px]">{t('support.error')}</p>}
+      <MutationError show={remove.isError} />
     </div>
   );
 }
@@ -301,7 +308,7 @@ function FixedCostForm({ cost, onDone }: { cost?: FixedCost; onDone: () => void 
   const save = useSaveFixedCost();
   const [name, setName] = useState(cost?.name ?? '');
   const [kroner, setKroner] = useState(cost ? String(cost.amount / 100) : '');
-  const amount = Math.round(Number(kroner.replace(',', '.')) * 100);
+  const amount = toOre(kroner);
   const valid = name.trim() !== '' && kroner.trim() !== '' && Number.isFinite(amount) && amount >= 0;
 
   return (
@@ -317,7 +324,7 @@ function FixedCostForm({ cost, onDone }: { cost?: FixedCost; onDone: () => void 
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
-          maxLength={100}
+          maxLength={FIXED_COST_NAME_MAX}
           placeholder={t('costs.fixedNamePlaceholder')}
           className="input w-full"
         />
@@ -339,7 +346,7 @@ function FixedCostForm({ cost, onDone }: { cost?: FixedCost; onDone: () => void 
           {t('costs.cancel')}
         </button>
       </div>
-      {save.isError && <p className="text-error w-full text-[15px]">{t('support.error')}</p>}
+      <MutationError show={save.isError} className="w-full" />
     </form>
   );
 }

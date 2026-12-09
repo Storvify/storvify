@@ -1,8 +1,8 @@
 import { useBook, useBookAudio, useBookChapters, useChapterTrack } from '@storvify/api-client';
-import { currentSentence, sentenceStart, sentences, type BookAudio, type Sentence } from '@storvify/shared';
+import { currentSentence, sentenceStart, sentences, type BookAudio, type ChapterWord, type Sentence } from '@storvify/shared';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useI18n } from '../../i18n/i18n';
+import { useI18n, type Translate } from '../../i18n/i18n';
 import { Spaced } from '../ui/spaced';
 import { clock, spokenClock } from '../../lib/duration';
 import { useImmersive } from '../../lib/immersive';
@@ -26,6 +26,7 @@ import {
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useNavigate } from 'react-router';
 import { usePlayer } from './player-context';
+import { bookPath } from '../../lib/paths';
 
 const RATES = [1, 1.25, 1.5, 0.75];
 const SKIP = 15;
@@ -244,6 +245,7 @@ function Loaded({ id }: { id: string }) {
         info={info}
         lines={lines}
         sentence={sentence}
+        words={words}
         onJump={(line) => {
           const start = sentenceStart(line, words);
           if (start !== null) controls.seek(start);
@@ -253,9 +255,7 @@ function Loaded({ id }: { id: string }) {
   );
 }
 
-type T = ReturnType<typeof useI18n>['t'];
-
-function voiceLabel(voice: BookAudio['voice'], t: T): string {
+function voiceLabel(voice: BookAudio['voice'], t: Translate): string {
   return voice === 'own'
     ? t('player.ownVoice')
     : t('player.stockVoice', { name: t(`sample.voices.${voice}`) });
@@ -552,12 +552,14 @@ function Sheet({
   info,
   lines,
   sentence,
+  words,
   onJump,
 }: {
   controls: Controls;
   info: Info;
   lines: Sentence[];
   sentence: number;
+  words: ChapterWord[];
   onJump: (line: Sentence) => void;
 }) {
   const { t } = useI18n();
@@ -566,7 +568,7 @@ function Sheet({
   // Lukker arket og går til kapitellisten på bogsiden (bogsiden ruller selv derned).
   const toChapters = () => {
     setOpen(false);
-    navigate(`/books/${bookId}/read#kapitler`);
+    navigate(`${bookPath(bookId ?? '', 'read')}#kapitler`);
   };
   const closeRef = useRef<HTMLButtonElement>(null);
   // Træk ned hvor som helst i arket for at lukke (mobil), undtagen i teksten,
@@ -702,7 +704,7 @@ function Sheet({
             <AudioLinesIcon className="size-4 text-accent" />
             {t('player.following')}
           </p>
-          <Lyrics lines={lines} sentence={sentence} onJump={onJump} active={open} view={view} />
+          <Lyrics lines={lines} sentence={sentence} words={words} time={controls.time} onJump={onJump} active={open} view={view} />
           <div className="flex flex-col gap-3 px-6 pb-7 pt-2 md:hidden">
             <Progress controls={controls} />
             <div className="flex items-center gap-2">
@@ -718,23 +720,39 @@ function Sheet({
   );
 }
 
-// Sætningerne som lyrics: den aktuelle står fuldt, læste og kommende dæmpet.
-// Et tryk på en sætning springer lyden derhen. Læste sætninger er mindst 24
+// Sætningerne som lyrics: læste og kommende står dæmpet. I den aktuelle
+// lyser ordene op ét ad gangen, når de siges, og ordet, der siges, løfter sig
+// lidt. Et tryk på en sætning springer lyden derhen. Læste sætninger er mindst 24
 // px og fede, fordi cream/50 på bordeaux kun består som stor tekst (4,46:1).
 function Lyrics({
   lines,
   sentence,
+  words,
+  time,
   onJump,
   active,
   view,
 }: {
   lines: Sentence[];
   sentence: number;
+  words: ChapterWord[];
+  time: number;
   onJump: (line: Sentence) => void;
   active: boolean;
   view: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = lines[sentence];
+  // Ordene i den aktuelle sætning, og hvilket af dem der siges nu (-1 før det første).
+  const inLine = useMemo(
+    () =>
+      current
+        ? words.filter((w) => w.paragraphId === current.paragraphId && w.from >= current.from && w.from < current.to)
+        : [],
+    [current, words],
+  );
+  // Ordene står i tidsorden, så det sidste, der er begyndt, er antallet minus 1.
+  const spoken = inLine.filter((w) => time >= w.start).length - 1;
 
   // Også når teksten bliver synlig (arket åbnes, eller man skifter til Tekst).
   useEffect(() => {
@@ -763,10 +781,40 @@ function Lyrics({
                   : 'text-primary-content/62'
             }`}
           >
-            {line.text}
+            {index === sentence && inLine.length > 0 ? <SpokenWords line={line} words={inLine} spoken={spoken} /> : line.text}
           </button>
         ))}
       </div>
     </div>
+  );
+}
+
+// Den aktuelle sætning ord for ord. Mellemrum og tegn mellem ordene står som
+// i teksten, så sætningen ser ens ud, før og mens den læses.
+function SpokenWords({ line, words, spoken }: { line: Sentence; words: ChapterWord[]; spoken: number }) {
+  const end = (word: ChapterWord | undefined) => (word ? word.to - line.from : 0);
+  return (
+    <>
+      {words.map((word, i) => {
+        const from = word.from - line.from;
+        return (
+          <span key={word.from}>
+            {line.text.slice(end(words[i - 1]), from)}
+            <span
+              className={`inline-block transition-[color,translate] duration-300 ease-out motion-reduce:transition-none ${
+                i === spoken
+                  ? '-translate-y-0.5 text-primary-content motion-reduce:translate-y-0'
+                  : i < spoken
+                    ? 'text-primary-content'
+                    : 'text-primary-content/50'
+              }`}
+            >
+              {line.text.slice(from, end(word))}
+            </span>
+          </span>
+        );
+      })}
+      {line.text.slice(end(words.at(-1)))}
+    </>
   );
 }

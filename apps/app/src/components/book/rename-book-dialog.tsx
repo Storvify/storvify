@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
+import { BOOK_TITLE_MAX } from '@storvify/shared';
 
 // Omdøbning af en bog. Samme ramme som slet-dialogen: i midten på desktop og
 // som et ark fra bunden på mobil. Feltet er udfyldt med titlen og markeret, så
@@ -62,7 +63,7 @@ export function RenameBookDialog({
             id="rename-book-input"
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            maxLength={200}
+            maxLength={BOOK_TITLE_MAX}
             className="input input-lg w-full text-[17px]"
           />
         </fieldset>

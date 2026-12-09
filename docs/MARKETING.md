@@ -58,10 +58,11 @@ navn, fotos, stemmen, anmeldelser og beskeder til os.
 - Den, der får beskeden, trækker samtykket tilbage i admin samme dag. Så
   kan opslag med bogen ikke længere gemmes eller udgives, heller ikke dem,
   der allerede er godkendt.
-- **Udgivne opslag skal slettes i hånden** på Facebook og Instagram, på både
-  den danske og den engelske profil. Admin gør det ikke selv endnu
-  (`docs/RETENTION.md`, "Plan").
-- Slettes bogen, gælder det samme.
+- Workeren sletter straks de udgivne opslag om bogen hos Meta, på både
+  Facebook og Instagram og på begge profiler, og så opslaget og filerne i
+  admin. Det samme sker inden for en time, når bogen slettes.
+- Kan Meta ikke slette et opslag, kommer der en besked i Google Chat med et
+  link. Så slettes det i hånden, og workeren rydder op ved næste kørsel.
 - Vi svarer fortælleren, når det er gjort.
 
 ## Fiktivt indhold
@@ -73,7 +74,14 @@ med en rigtig kunde.
   det. Brug "Eksempel fra en Storvify-bog" eller lignende.
 - Opdigt aldrig anmeldelser, tal eller antal kunder.
 - Claude må ikke opfinde citater i udkast (brand-hjernen) og citerer kun
-  ordret fra bøger med samtykke.
+  ordret fra bøger med samtykke. Claude nævner ikke fortællerens navn, citerer
+  kun steder uden andre genkendelige personer og bruger intet følsomt fra
+  bogen.
+- Ugens lyd-reel ("Lyt med") er et opdigtet uddrag i første person, læst op
+  af en af vores faste stemmer (Ida eller Mads), aldrig en kundes klonede
+  stemme. Videoen siger "Eksempel fra en Storvify-bog", og teksten til
+  opslaget siger, at det er et eksempel. Ingen navne, alder eller noget
+  følsomt i uddraget.
 
 ## Musik, skrifter, billeder og video
 
@@ -81,12 +89,59 @@ med en rigtig kunde.
   materiale med en licens, der tillader det, og musik fra Metas eget
   bibliotek eller en tjeneste med kommerciel licens.
 - Skrifterne fra designsystemet (`docs/STYLEGUIDE.md`).
-- Gem licensen eller kilden sammen med filen.
+- Gem licensen eller kilden sammen med filen. Fotos i biblioteket (Marketing
+  → Bibliotek, fanen Fotos) har kilde og evt. link; en grafik, AI'en har lavet
+  med et foto, har fotoets id i filnavnet (`ai-<id>-…`).
+- AI'ens grafik bruger kun fotos fra vores eget bibliotek. Vi uploader dem
+  selv; Unsplash og Pexels er sat på pause. Et billede og en reel har altid
+  et foto (besluttet 7. dec. 2026); en karrusel har et på første slide, når
+  et passer. Lydopslag får aldrig foto.
+  Fotos markeret premium (stjernen i admin) vælger AI'en hellere end andre,
+  når de passer lige så godt, men aldrig et, der passer dårligere.
+  Købte fotos fra iStock er premium fra start; læg linket til købet i
+  fotoets link-felt, så licensen kan findes.
+  Styling (fade, beskæring, farvetone) sker i grafikken; fotoet selv ændres
+  ikke. Grafikken lægger teksten i den modsatte side af fotoets fokus, og
+  faden kommer fra tekstens side.
+- Flux må kun fjerne en forstyrrende ting, udvide billedet til formatet eller
+  justere lys eller årstid, aldrig på et foto med mennesker. Et ægthedstjek
+  afviser redigeringer, der ændrer for meget eller ligner AI; så bruges
+  originalen. Det gør den også, hvis redigeringen fejler teknisk. Google
+  Chat-beskeden skelner mellem de to. I admin kan man skifte tilbage til
+  originalen.
+- Mennesker på fotos er tilladt, men en person på et foto er aldrig en
+  kunde: intet navn, ingen alder, intet citat, og teksten antyder det ikke.
 - Personer, der medvirker i en video eller på et foto, giver skriftligt
   samtykke før optagelsen, på samme måde som en fortæller (#144).
 - Ingen AI-genererede billeder af mennesker, der kan forveksles med kunder.
 
+### Logoer og elementer
+
+Bibliotek har også fanerne **Logoer** og **Elementer** (`brand_assets`,
+filerne i `social-media` under `brand/`). Den, der uploader, skriver
+beskrivelsen og vælger baggrund (lys, mørk, begge) og for elementer
+placering: **accent** (lille, hvor den koralfarvede streg står) eller
+**backdrop** (stort og svagt bag teksten, kun uden foto). Claude vælger
+logovariant og evt. elementer pr. opslag; koden bruger altid et logo, der kan
+ses på baggrunden, og ignorerer et valg, der ikke passer. Claude vælger også,
+hvor tydeligt et element står, i faste trin: accenten 50, 75 eller 100 %,
+backdrop 12, 18 eller 28 % (standard 100 % og 18 %). Uden logoer står
+"Storvify" som tekst. Bucket'en tillader `image/svg+xml` (migrationen
+`0091_brand_assets_svg`). En SVG åbnet direkte fra bucket'en kan køre scripts
+på Supabase-domænet; det accepteres, fordi kun vi uploader, og domænet ikke har
+app-cookies.
+
 ## Tone og tekst
+
+- Overskriften er krogen: en genkendelig situation, et konkret spørgsmål
+  eller en lille overraskelse. Aldrig vores navn eller en floskel.
+- Én idé pr. opslag, og konkret frem for abstrakt (det første job,
+  køkkenbordet) i stedet for "minder" i al almindelighed.
+- Få ord på grafikken. Teksten under opslaget forklarer, og dens første
+  sætning skal kunne stå alene; slut med et spørgsmål eller en blid
+  opfordring.
+- En reel viser én linje ad gangen under overskriften, med accent øverst og
+  logo nederst hele vejen.
 
 - Varm, rolig, ærlig og nærværende. Rørende uden at være sentimental.
 - Man fortæller med stemmen, og AI skriver bogen. Skriv aldrig noget, der
@@ -102,9 +157,32 @@ med en rigtig kunde.
 
 - Claude laver udkast hver torsdag. Et menneske godkender hvert opslag i
   admin, før det udgives; intet udgives automatisk uden godkendelse.
+- Claude skriver tre bud på hvert opslag. Koden og Jev sorterer dem fra, der
+  har tankestreger, flere end tre hashtags, "70+", lyder som reklame,
+  presser, antyder at fortælleren skriver selv, eller nævner noget følsomt.
+  Af resten vælger Jev det, en voksen, der tænker på en gave til sin mor eller
+  far, mest ville stoppe op ved. Består intet bud, står det i beskeden i
+  Google Chat. Det er et net under brand-hjernen, ikke en erstatning for
+  godkendelsen.
 - Den, der godkender, tjekker opslaget mod reglerne her, også den engelske
   udgave.
 - Er man i tvivl, udgives opslaget ikke, før gruppen har set det.
+- Kommentarer på opslagene hentes hvert kvarter til admin (Sociale medier,
+  Kommentarer), hvor Claude har foreslået et svar. En af os retter forslaget
+  og trykker "Svar", eller trykker "Intet svar". Intet svar sendes
+  automatisk. Claude lover intet, der ikke står i brand-hjernen, og henviser
+  til support@storvify.com; spørg aldrig om kontaktoplysninger i en
+  offentlig kommentar.
+
+### Lav med AI i editoren
+
+"Nyt opslag" starter med **Lav med AI**: skriv en idé, vælg evt. format
+(billede, reel, karrusel), og tryk **Lav indhold**. Workeren laver ét opslag
+med samme brand-hjerne, tre bud, Jev og fotobibliotek som ugens udkast
+(1-2 minutter). Editoren fyldes ud, og vi retter, vælger tid (**Næste ledige
+tid** foreslår næste tomme tidsrum) og gemmer som altid. **Upload selv** er
+den gamle editor. I Idébanken åbner **Lav opslag** editoren med idéen
+udfyldt; idéen markeres brugt, når opslaget gemmes. Ingen audio herfra.
 
 ## Åbne spørgsmål
 

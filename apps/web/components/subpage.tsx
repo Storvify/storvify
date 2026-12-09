@@ -3,15 +3,12 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
-import { appUrl, siteUrls } from '@/lib/app-url';
+import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, pageSlug, siteUrl, type Subpage } from '@/lib/content';
+import { container, h2 } from '@/lib/layout';
 
 // Det fælles for undersiderne (Sådan virker det, Hør et eksempel, Priser):
 // bordeaux-toppen fra gavesiden, afslutningen med bølgen og metadata.
-
-export const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
-export const h2 =
-  'text-[clamp(32px,4vw,44px)] leading-[1.15] font-bold tracking-[-0.02em] max-sm:text-balance';
 
 export function subpageMetadata(
   locale: Locale,
@@ -81,7 +78,7 @@ export async function SubpageFinale({
   const t = content[locale];
   const otherLocale = locale === 'da' ? 'en' : 'da';
   const site = await siteUrls();
-  const signupHref = `${await appUrl()}/signup?lang=${locale}`;
+  const signupHref = (await appLinks(locale)).signup;
   return (
     <footer className="relative bg-primary text-primary-content">
       <WaveEdge position="top" />

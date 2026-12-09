@@ -2,15 +2,17 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import type { Db } from '@storvify/db';
-import type { SavePost } from '@storvify/shared';
+import { TAKE_DOWN_POSTS, type SavePost } from '@storvify/shared';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import type { Queue } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CommentsService } from './comments.service';
 import { SocialService } from './social.service';
 import type { SocialStorage } from './social-storage';
 import type { TranslationService } from '../translation/translation.service';
+import type { PostVisitsService } from './post-visits.service';
 
 // Forældresamtykke: en bog må ikke bruges i et opslag uden et aktivt samtykke.
 
@@ -21,6 +23,7 @@ const BOOK = '00000000-0000-4000-8000-0000000000b1';
 
 let social: SocialService;
 let db: Db;
+let socialQueue: { add: ReturnType<typeof vi.fn> };
 
 beforeEach(async () => {
   const client = new PGlite();
@@ -41,7 +44,10 @@ beforeEach(async () => {
     insert into books (id, creator_id, title, template, language) values ('${BOOK}', '${STAFF}', 'Mormors liv', 'life-story', 'da');
   `);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
-  social = new SocialService(db, {} as SocialStorage, {} as Queue, {} as TranslationService);
+  socialQueue = { add: vi.fn() };
+  // PostHog er ikke med i testen: ingen besøg.
+  const visits = { byPost: async () => null } as unknown as PostVisitsService;
+  social = new SocialService(db, {} as SocialStorage, {} as Queue, {} as TranslationService, socialQueue as unknown as Queue, visits);
 });
 
 const post: SavePost = {
@@ -66,6 +72,15 @@ describe('opslag med en bog', () => {
 
     await social.revokeConsent(consent.id);
     await expect(social.update(created.id, post)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('sendes til sletning hos Meta, så snart samtykket trækkes tilbage', async () => {
+    const consent = await social.createConsent(STAFF, { bookId: BOOK, givenBy: 'Forælder', givenOn: '2026-12-01', scopes: ['book'] });
+    expect(socialQueue.add).not.toHaveBeenCalled();
+
+    await social.revokeConsent(consent.id);
+
+    expect(socialQueue.add).toHaveBeenCalledWith(TAKE_DOWN_POSTS, {}, expect.anything());
   });
 
   it('afvises, når samtykket ikke dækker bogens tekst', async () => {
@@ -134,6 +149,44 @@ describe('resultater', () => {
     const results = await social.results({ days: 30, profile: 'en' });
 
     expect(results.top.map((p) => [p.id, p.profile])).toEqual([[en.id, 'en']]);
+  });
+
+  it('kan begrænses til én kampagne', async () => {
+    const campaign = await social.createCampaign(STAFF, {
+      title: 'Jul 2026',
+      brief: 'Gaven',
+      startsOn: '2026-12-01',
+      endsOn: '2026-12-24',
+      profiles: ['da'],
+    });
+    const inCampaign = await social.create({ ...post, bookId: null });
+    const outside = await social.create({ ...post, bookId: null });
+    await db.update(schema.posts).set({ campaignId: campaign.id }).where(eq(schema.posts.id, inCampaign.id));
+    for (const id of [inCampaign.id, outside.id]) {
+      await db.update(schema.posts).set({ status: 'published', publishedAt: new Date() }).where(eq(schema.posts.id, id));
+      await db.insert(schema.postMetrics).values({ postId: id, platform: 'instagram', likes: 1, fetchedAt: new Date() });
+    }
+
+    const results = await social.results({ days: 30, campaign: campaign.id });
+
+    expect(results.top.map((p) => p.id)).toEqual([inCampaign.id]);
+  });
+  it('tæller betalte køb fra brugere, der kom fra opslaget, men ikke et gavekort udstedt fra admin', async () => {
+    const published = await social.create({ ...post, bookId: null });
+    await db.update(schema.posts).set({ status: 'published', publishedAt: new Date() }).where(eq(schema.posts.id, published.id));
+    await db.insert(schema.postMetrics).values({ postId: published.id, platform: 'facebook', likes: 1, fetchedAt: new Date() });
+    await db.update(schema.profiles).set({ sourcePostId: published.id }).where(eq(schema.profiles.id, STAFF));
+    const gift = { recipientName: 'Mor', fromName: 'Os', locale: 'da' as const, deliverOn: '2026-12-24', purchaserId: STAFF };
+    await db.insert(schema.orders).values({ bookId: BOOK, userId: STAFF, amount: 49900, currency: 'dkk', paidAt: new Date() });
+    await db.insert(schema.orders).values({ bookId: BOOK, userId: STAFF, amount: 49900, currency: 'dkk' });
+    await db.insert(schema.giftCards).values([
+      { ...gift, code: 'GAVE0001', stripeSessionId: 'cs_1', amount: 59900, currency: 'dkk', paidAt: new Date() },
+      { ...gift, code: 'GAVE0002', paidAt: new Date(), issueReason: 'press' },
+    ]);
+
+    const [top] = (await social.results({ days: 30 })).top;
+
+    expect([top!.purchases, top!.revenue]).toEqual([2, [{ currency: 'dkk', amount: 109800 }]]);
   });
 });
 
@@ -214,5 +267,25 @@ describe('opslag med to udgaver', () => {
     const kept = await social.saveGroup({ ...group, variants: [variant('da', da.id)], removeIds: [en.id] });
     expect(kept.items.map((p) => [p.profile, p.groupId])).toEqual([['da', null]]);
     expect((await social.list(december)).items).toHaveLength(1);
+  });
+});
+
+describe('kommentarer', () => {
+  it('kan kun besvares én gang, og et svar på vej venter ikke på os', async () => {
+    const published = await social.create({ ...post, bookId: null });
+    const [comment] = await db
+      .insert(schema.postComments)
+      .values({ postId: published.id, platform: 'instagram', metaId: 'ig_1', author: 'mette', body: 'Hvordan virker det?', commentedAt: new Date() })
+      .returning();
+    const queue = { add: vi.fn() };
+    const comments = new CommentsService(db, queue as unknown as Queue);
+    expect((await comments.list()).waiting).toBe(1);
+
+    await comments.reply(STAFF, comment!.id, { text: 'Man fortæller med stemmen.' });
+
+    expect(queue.add).toHaveBeenCalledTimes(1);
+    expect((await comments.list()).waiting).toBe(0);
+    await expect(comments.reply(STAFF, comment!.id, { text: 'Igen' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(comments.dismiss(STAFF, comment!.id)).rejects.toBeInstanceOf(NotFoundException);
   });
 });

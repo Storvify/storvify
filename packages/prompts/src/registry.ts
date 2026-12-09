@@ -1,5 +1,4 @@
 import { topicShape, type LifeStage, type Locale, type StoredTopicShapes } from '@storvify/shared';
-import { chapterWriterDaV1, chapterWriterEnV1 } from './chapter-writer';
 import {
   followUpQuestionsDaV1,
   followUpQuestionsDaV2,
@@ -11,8 +10,6 @@ import {
   followUpQuestionsEnV4,
 } from './follow-ups';
 import {
-  bookReadDaV1,
-  bookReadEnV1,
   bookReadDaV2,
   bookReadEnV2,
   chapterJudgeDaV1,
@@ -50,8 +47,6 @@ import type { BookTemplate, PromptDefinition, TemplateTopic } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const prompts: PromptDefinition<any>[] = [
-  chapterWriterDaV1,
-  chapterWriterEnV1,
   storyBibleDaV1,
   storyBibleEnV1,
   storyBibleDaV2,
@@ -74,8 +69,6 @@ const prompts: PromptDefinition<any>[] = [
   chapterJudgeEnV1,
   paragraphReviseDaV1,
   paragraphReviseEnV1,
-  bookReadDaV1,
-  bookReadEnV1,
   bookReadDaV2,
   bookReadEnV2,
   chapterRequestDaV1,
@@ -194,8 +187,4 @@ export function suggestedTopics(template: BookTemplate, stage: LifeStage): strin
   return template.chapters
     .filter((topic) => suggested.includes(topic.key) && fitsStage(topic, stage))
     .map((topic) => topic.key);
-}
-
-export function listTemplates() {
-  return templates;
 }

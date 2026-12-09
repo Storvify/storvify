@@ -1,7 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { SOCIAL_MEDIA_BUCKET } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
-import { ENV } from 'varlock/env';
+import { SUPABASE, type Supabase } from '../db/db.module';
 
 /**
  * Bucket'en med medierne til vores opslag. Admin uploader direkte til Storage
@@ -10,13 +9,24 @@ import { ENV } from 'varlock/env';
  */
 @Injectable()
 export class SocialStorage {
-  private readonly bucket = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(SOCIAL_MEDIA_BUCKET);
+  constructor(@Inject(SUPABASE) private readonly supabase: Supabase) {}
+
+  private get bucket() {
+    return this.supabase.storage.from(SOCIAL_MEDIA_BUCKET);
+  }
 
   async signedUpload(path: string): Promise<{ token: string; publicUrl: string }> {
     const { data, error } = await this.bucket.createSignedUploadUrl(path);
     if (error || !data) throw new Error(`Signeret upload fejlede: ${error?.message ?? 'ingen data'}`);
     return { token: data.token, publicUrl: this.bucket.getPublicUrl(path).data.publicUrl };
+  }
+
+  publicUrl(path: string): string {
+    return this.bucket.getPublicUrl(path).data.publicUrl;
+  }
+
+  async remove(path: string): Promise<void> {
+    const { error } = await this.bucket.remove([path]);
+    if (error) throw new Error(`Sletning fejlede: ${error.message}`);
   }
 }

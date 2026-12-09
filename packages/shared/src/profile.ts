@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MoneySchema } from './admin-customers';
 import { LocaleSchema } from './locale';
+import { PERSON_NAME_MAX } from './support';
 
 /** Tekststørrelse i appen. Hele siden zoomes, ikke kun teksten. */
 export const TextSizeSchema = z.enum(['normal', 'large', 'xlarge']);
@@ -78,7 +79,7 @@ export function lifeStage(birthDate: string, today = new Date()): LifeStage {
 }
 
 /** Navnet, der vises overalt i appen. Det samme på velkomsten og i indstillinger. */
-const NameSchema = z.string().trim().min(1).max(100);
+const NameSchema = z.string().trim().min(1).max(PERSON_NAME_MAX);
 
 /** Nyt navn fra indstillinger. */
 export const UpdateNameSchema = z.object({ name: NameSchema });

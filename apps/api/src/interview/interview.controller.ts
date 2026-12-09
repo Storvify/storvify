@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -13,7 +12,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  AudioMimeTypeSchema,
   DictationSchema,
   LocaleSchema,
   ReportFollowUpSchema,
@@ -32,6 +30,7 @@ import {
   type UpdateAnswer,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
+import { rawAudio } from '../common/raw-audio';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { InterviewService } from './interview.service';
 import { BookIdPipe } from '../books/book-id.pipe';
@@ -99,14 +98,10 @@ export class InterviewController {
     @Param('id', BookIdPipe) id: string,
     @Query(new ZodValidationPipe(SaveAudioAnswerSchema)) input: SaveAudioAnswer,
     @Headers('content-type') contentType: string | undefined,
-    @Body() audio: unknown,
+    @Body() body: unknown,
   ): Promise<InterviewAnswer> {
-    const mimeType = AudioMimeTypeSchema.safeParse(contentType?.split(';')[0]?.trim());
-    if (!mimeType.success) throw new BadRequestException('Unsupported audio type');
-    if (!Buffer.isBuffer(audio) || audio.length === 0) {
-      throw new BadRequestException('Missing audio');
-    }
-    return this.interview.saveAudio(userId, id, input, mimeType.data, audio);
+    const { mimeType, audio } = rawAudio(contentType, body);
+    return this.interview.saveAudio(userId, id, input, mimeType, audio);
   }
 
   // Diktering i skriv-svaret: lyden bliver til tekst, som appen sætter ind i
@@ -118,13 +113,9 @@ export class InterviewController {
     @Param('id', BookIdPipe) id: string,
     @Query(new ZodValidationPipe(DictationSchema)) input: Dictation,
     @Headers('content-type') contentType: string | undefined,
-    @Body() audio: unknown,
+    @Body() body: unknown,
   ): Promise<DictationResult> {
-    const mimeType = AudioMimeTypeSchema.safeParse(contentType?.split(';')[0]?.trim());
-    if (!mimeType.success) throw new BadRequestException('Unsupported audio type');
-    if (!Buffer.isBuffer(audio) || audio.length === 0) {
-      throw new BadRequestException('Missing audio');
-    }
-    return this.interview.dictate(userId, id, input, mimeType.data, audio);
+    const { mimeType, audio } = rawAudio(contentType, body);
+    return this.interview.dictate(userId, id, input, mimeType, audio);
   }
 }

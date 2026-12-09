@@ -6,6 +6,7 @@ import {
   nextCoverColor,
   UpdateProfileSchema,
   type LegalDoc,
+  PERSON_NAME_MAX,
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useState, type FormEvent } from 'react';
@@ -20,6 +21,7 @@ import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 import { providerName } from '../../lib/user';
+import { newBookPath } from '../../lib/paths';
 
 // Første skærm efter login: navn og fødselsdag, i samme ramme som login og opret
 // konto (men uden billedet), så det føles som sidste trin af tilmeldingen. Der er ingen vej udenom
@@ -85,7 +87,7 @@ function WelcomeForm({ user }: { user: User }) {
     }
     setError(null);
     update.mutate(input.data, {
-      onSuccess: () => navigate('/books/create', { replace: true }),
+      onSuccess: () => navigate(newBookPath(), { replace: true }),
       onError: () => setError(t('welcome.errorGeneric')),
     });
   }
@@ -141,7 +143,7 @@ function WelcomeForm({ user }: { user: User }) {
             name="name"
             autoComplete="given-name"
             required
-            maxLength={100}
+            maxLength={PERSON_NAME_MAX}
             defaultValue={name}
             onChange={(event) => setTypedName(event.currentTarget.value)}
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"

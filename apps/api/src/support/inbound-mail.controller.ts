@@ -18,7 +18,7 @@ import { hasInboundSecret } from './inbound-secret';
 
 /** Kun Cloudflare-Workeren kender INBOUND_MAIL_SECRET. */
 @Injectable()
-export class InboundMailGuard implements CanActivate {
+class InboundMailGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     if (!hasInboundSecret(req.headers.authorization, ENV.INBOUND_MAIL_SECRET)) throw new UnauthorizedException();

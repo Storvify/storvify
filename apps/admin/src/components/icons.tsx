@@ -15,6 +15,9 @@ import {
   LuShare2,
   LuThumbsUp,
   LuTrash2,
+  LuExternalLink,
+  LuPencil,
+  LuStar,
   LuCalendar,
   LuChartNoAxesColumn,
   LuChartPie,
@@ -60,7 +63,6 @@ import {
   LuShieldCheck,
   LuSparkles,
   LuSun,
-  LuTrendingUp,
   LuUndo2,
   LuX,
 } from 'react-icons/lu';
@@ -87,7 +89,6 @@ export const PanelOpenIcon = lucide(LuPanelLeftOpen);
 export const OverviewIcon = lucide(LuChartNoAxesColumn);
 export const AnalyticsIcon = lucide(LuChartPie);
 export const CostsIcon = lucide(LuWallet);
-export const RefundIcon = lucide(LuUndo2);
 export const MenuIcon = lucide(LuMenu);
 export const LogoutIcon = lucide(LuLogOut);
 export const LanguageIcon = lucide(LuGlobe);
@@ -120,7 +121,6 @@ export const ChevronLeftIcon = lucide(LuChevronLeft);
 export const ChevronRightIcon = lucide(LuChevronRight);
 export const CopyIcon = lucide(LuCopy);
 export const ArchiveIcon = lucide(LuArchive);
-export const ResultsIcon = lucide(LuTrendingUp);
 export const SparklesIcon = lucide(LuSparkles);
 export const RestoreIcon = lucide(LuArchiveRestore);
 export const FilterIcon = lucide(LuListFilter);
@@ -137,5 +137,8 @@ export const LikeIcon = lucide(LuThumbsUp);
 export const ShareIcon = lucide(LuShare2);
 export const MoreIcon = lucide(LuEllipsis);
 export const TrashIcon = lucide(LuTrash2);
+export const ExternalLinkIcon = lucide(LuExternalLink);
+export const PencilIcon = lucide(LuPencil);
+export const StarIcon = lucide(LuStar);
 export const CircleIcon = lucide(LuCircle);
 export const CircleCheckIcon = lucide(LuCircleCheck);

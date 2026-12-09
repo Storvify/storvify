@@ -32,17 +32,20 @@ export const RefundTargetSchema = z.object({
 });
 export type RefundTarget = z.infer<typeof RefundTargetSchema>;
 
+/** Højst så mange tegn i noten på en anmodning eller en afvisning. */
+export const REFUND_NOTE_MAX = 500;
+
 /** Anmod om en refusion. Beløbet er i mindste enhed (øre). */
 export const RequestRefundSchema = z.object({
   target: RefundTargetSchema,
   amount: z.number().int().positive(),
   reason: RefundReasonSchema,
-  note: z.string().trim().min(1).max(500),
+  note: z.string().trim().min(1).max(REFUND_NOTE_MAX),
 });
 export type RequestRefund = z.infer<typeof RequestRefundSchema>;
 
 /** Afvis en anmodning. Grunden står i loggen og ses af den, der anmodede. */
-export const RejectRefundSchema = z.object({ note: z.string().trim().min(1).max(500) });
+export const RejectRefundSchema = z.object({ note: z.string().trim().min(1).max(REFUND_NOTE_MAX) });
 export type RejectRefund = z.infer<typeof RejectRefundSchema>;
 
 /** Refusionen af et køb, som kundens side i admin viser den. */

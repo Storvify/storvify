@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -10,7 +9,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  AudioMimeTypeSchema,
   ChooseStockVoiceSchema,
   SaveVoiceConsentSchema,
   SaveVoiceSampleSchema,
@@ -20,6 +18,7 @@ import {
   type SaveVoiceSample,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
+import { rawAudio } from '../common/raw-audio';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { VoiceService } from './voice.service';
 import { BookIdPipe } from '../books/book-id.pipe';
@@ -65,13 +64,9 @@ export class VoiceController {
     @Param('id', BookIdPipe) id: string,
     @Query(new ZodValidationPipe(SaveVoiceSampleSchema)) input: SaveVoiceSample,
     @Headers('content-type') contentType: string | undefined,
-    @Body() audio: unknown,
+    @Body() body: unknown,
   ): Promise<BookVoice> {
-    const mimeType = AudioMimeTypeSchema.safeParse(contentType?.split(';')[0]?.trim());
-    if (!mimeType.success) throw new BadRequestException('Unsupported audio type');
-    if (!Buffer.isBuffer(audio) || audio.length === 0) {
-      throw new BadRequestException('Missing audio');
-    }
-    return this.voice.saveSample(userId, id, input, mimeType.data, audio);
+    const { mimeType, audio } = rawAudio(contentType, body);
+    return this.voice.saveSample(userId, id, input, mimeType, audio);
   }
 }

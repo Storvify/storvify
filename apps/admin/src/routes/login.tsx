@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
+import { DK, GB } from 'country-flag-icons/react/3x2';
 import logoCream from '../assets/storvify-logo-cream.svg';
 import logoLys from '../assets/storvify-logo-lys.svg';
 import {
@@ -14,6 +15,7 @@ import { alertClass } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { isStaff, useSession } from '../lib/use-session';
+import { paths } from '../lib/paths';
 
 // Login med mail og adgangskode, kun for os. Siden ligger bag Cloudflare Access
 // (docs/DEPLOYMENT.md), og kun brugere med en StaffRole i app_metadata kommer
@@ -21,7 +23,7 @@ import { isStaff, useSession } from '../lib/use-session';
 // Siden er kun for os, så den er bare logoet og formularen.
 export function Login() {
   const session = useSession();
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [error, setError] = useState<'login.error' | 'login.denied' | null>(null);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +35,7 @@ export function Login() {
   }, [session]);
 
   if (session === undefined) return null;
-  if (session && isStaff(session)) return <Navigate to="/" replace />;
+  if (session && isStaff(session)) return <Navigate to={paths.overview} replace />;
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,10 +117,22 @@ export function Login() {
           </fieldset>
         </form>
 
-        <p className="sv-muted mt-10 flex items-center gap-2 text-[15px]">
-          <ShieldIcon className="size-4" />
-          {t('login.protected')}
-        </p>
+        <div className="mt-10 flex items-center justify-between gap-4">
+          <p className="sv-muted flex items-center gap-2 text-[15px]">
+            <ShieldIcon className="size-4" />
+            {t('login.protected')}
+          </p>
+          {/* Flaget viser sproget, man skifter til. */}
+          <button
+            type="button"
+            onClick={() => setLocale(locale === 'da' ? 'en' : 'da')}
+            aria-label={t('locale.switch')}
+            title={t('locale.switch')}
+            className="shrink-0 opacity-80 transition-opacity hover:opacity-100"
+          >
+            {locale === 'da' ? <GB className="block h-3 w-[18px] rounded-[2px]" /> : <DK className="block h-3 w-[18px] rounded-[2px]" />}
+          </button>
+        </div>
       </div>
     </main>
   );

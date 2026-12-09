@@ -1,15 +1,16 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks, useProfile } from '@storvify/api-client';
-import { BOOK_STAGES, type Book, type BookStatus, type SentBookStage } from '@storvify/shared';
+import { BOOK_STAGES, type Book, type SentBookStage } from '@storvify/shared';
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
 import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
-import { useI18n } from '../../i18n/i18n';
+import { useI18n, type Translate } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { useAvatarUrl, useDisplayName } from '../../lib/user';
 import { Avatar } from '../../components/ui/avatar';
-import { bookPath, currentStagePath } from '../../lib/stages';
+import { currentStagePath } from '../../lib/stages';
+import { bookPath, newBookPath } from '../../lib/paths';
 import { formatDuration } from '../../lib/duration';
 import { FitTitle } from '../../components/book/fit-title';
 import { DarkModeHint } from '../../components/account/dark-mode-hint';
@@ -40,28 +41,23 @@ function useView(): [View, (view: View) => void] {
   return [view, choose];
 }
 
-const inProgress: BookStatus[] = ['draft', 'interviewing'];
-
 // Trin, hvor brugeren taler, så knappen viser en mikrofon.
 const talking: SentBookStage[] = ['interview', 'memories'];
 
 function bookLink(book: Book): string {
-  // Bøger, der stadig laves, åbnes på deres aktuelle trin (routes/book-entry.tsx).
-  if (book.setupStep || inProgress.includes(book.status)) return bookPath(book);
-  if (book.status === 'editing') return `${bookPath(book)}/edit`;
-  return `${bookPath(book)}/read`;
+  // Færdige bøger åbnes på bogsiden. Bøger, der stadig laves, åbnes på deres
+  // aktuelle trin (pages/book/book-entry.tsx).
+  return book.progress.stage === 'ready' ? bookPath(book, 'read') : bookPath(book);
 }
 
 function sinceDays(iso: string, locale: string): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
 }
 
-type T = ReturnType<typeof useI18n>['t'];
-
 // Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
 // Den følger trinnet, ikke status: status er allerede 'ready' fra købet, mens
 // resten af bogen skrives, gennemlæses og læses op.
-function cardSubtitle(book: Book, t: T, locale: string): string | string[] {
+function cardSubtitle(book: Book, t: Translate, locale: string): string | string[] {
   const { stage, actor } = book.progress;
   const turn = actor === 'user' ? 'user' : 'storvify';
   switch (stage) {
@@ -151,7 +147,7 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
   // 'ready' fra købet, så det er trinnet, der siger, om bogen er færdig.
   if (book.progress.stage === 'review') {
     return (
-      <Link to={`${bookPath(book)}/review`} aria-label={t('books.review', { title: book.title })} className={base}>
+      <Link to={bookPath(book, 'review')} aria-label={t('books.review', { title: book.title })} className={base}>
         <span aria-hidden className={dot}>
           <BookOpenIcon className="size-3 md:size-4" />
         </span>
@@ -161,7 +157,7 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
   }
   if (book.progress.stage === 'ready' && book.audioSeconds === 0) {
     return (
-      <Link to={`${bookPath(book)}/read`} aria-label={t('books.read', { title: book.title })} className={base}>
+      <Link to={bookPath(book, 'read')} aria-label={t('books.read', { title: book.title })} className={base}>
         <span aria-hidden className={dot}>
           <BookOpenIcon className="size-3 md:size-4" />
         </span>
@@ -172,7 +168,7 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
   if (book.progress.stage === 'ready') {
     const duration = formatDuration(book.audioSeconds, t);
     return (
-      <Link to={`${bookPath(book)}/read?play=1`} aria-label={t('books.listen', { title: book.title, duration })} className={base}>
+      <Link to={`${bookPath(book, 'read')}?play=1`} aria-label={t('books.listen', { title: book.title, duration })} className={base}>
         <span className={dot}>
           <PlayIcon className="ml-px size-2 md:size-3" />
         </span>
@@ -477,7 +473,7 @@ export function Library() {
               );
             })}
             {books.length === 0 && <ExampleBookRow />}
-            <Link to="/books/create" data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
+            <Link to={newBookPath()} data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
               <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
                 <PlusIcon className="size-5" />
               </span>
@@ -518,7 +514,7 @@ export function Library() {
             );
           })}
           {books.length === 0 && <ExampleBookCard />}
-          <Link to="/books/create" data-tour="new-book" className="group flex flex-col gap-2.5 md:gap-4">
+          <Link to={newBookPath()} data-tour="new-book" className="group flex flex-col gap-2.5 md:gap-4">
             <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center transition-colors group-hover:bg-base-200 group-focus-visible:bg-base-200 sm:h-[288px] md:gap-3.5 md:rounded-box">
               <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
                 <PlusIcon className="size-[22px] md:size-6" />
@@ -631,7 +627,7 @@ function ExampleContinue() {
       </div>
       <div className="flex lg:justify-end">
         <Link
-          to="/books/create"
+          to={newBookPath()}
           className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
         >
           <PlusIcon className="size-5" />

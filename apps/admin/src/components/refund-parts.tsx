@@ -1,9 +1,11 @@
 import { useAdminRefunds, useChangeRefund } from '@storvify/api-client';
-import { RefundReasonSchema, type AdminPurchase, type RefundReason, type RefundStatus } from '@storvify/shared';
+import { REFUND_NOTE_MAX, RefundReasonSchema, type AdminPurchase, type RefundReason, type RefundStatus } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { Field, formatMoney } from './customer-parts';
+import { Field } from './customer-parts';
 import { alertClass, badgeClass, softButton } from './support-parts';
+import { formatMoney, toOre } from '../lib/format';
+import { Spaced } from './spaced';
 
 const refundBadge: Record<RefundStatus, string> = {
   requested: 'bg-secondary text-secondary-content',
@@ -19,12 +21,9 @@ export function RefundStatusBadge({ status }: { status: RefundStatus }) {
 }
 
 /** Om den, der er logget ind, er superadmin. api'en afgør det; admin spørger bare. */
-export function useCanApproveRefunds(): boolean {
+function useCanApproveRefunds(): boolean {
   return useAdminRefunds({ status: 'requested' }).data?.canApprove ?? false;
 }
-
-// Kroner som tekst til øre. "249", "249,5" og "249.50" er gyldige.
-const toOre = (kroner: string) => Math.round(Number(kroner.trim().replace(',', '.')) * 100);
 
 /**
  * Refusionen af et køb på kundens side: hvad der er refunderet, og om en
@@ -36,13 +35,10 @@ export function PurchaseRefund({ purchase }: { purchase: AdminPurchase }) {
   const currency = purchase.currency ?? 'dkk';
   return (
     <span className="sv-muted block text-[13px]">
-      {refunds.refunded > 0 && t('refunds.refunded', { amount: formatMoney(refunds.refunded, currency, locale) })}
-      {refunds.open && (
-        <>
-          {refunds.refunded > 0 && ' · '}
-          {t(`refunds.open.${refunds.open}`)}
-        </>
-      )}
+      <Spaced>
+        {refunds.refunded > 0 && t('refunds.refunded', { amount: formatMoney(refunds.refunded, currency, locale) })}
+        {refunds.open && t(`refunds.open.${refunds.open}`)}
+      </Spaced>
     </span>
   );
 }
@@ -105,7 +101,7 @@ export function RefundForm({ purchase, onDone }: { purchase: AdminPurchase; onDo
           className="textarea w-full"
           rows={2}
           required
-          maxLength={500}
+          maxLength={REFUND_NOTE_MAX}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -186,7 +182,7 @@ export function RefundDecision({ id, amount }: { id: string; amount: string }) {
               className="textarea w-full"
               rows={2}
               required
-              maxLength={500}
+              maxLength={REFUND_NOTE_MAX}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />

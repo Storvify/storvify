@@ -22,6 +22,7 @@ import { SiteFooterBar } from '@/components/site-footer';
 import { Wordmark } from '@/components/wordmark';
 import { siteUrls } from '@/lib/app-url';
 import { content, siteUrl } from '@/lib/content';
+import { container } from '@/lib/layout';
 
 // Privatliv og vilkår med samme tekst som modalen i appen (@storvify/shared).
 // Adressen følger domænets sprog: /privatliv og /vilkaar på .dk, /privacy og
@@ -35,8 +36,6 @@ const highlightIcons: Record<LegalDoc, (typeof ShieldIcon)[]> = {
   privacy: [ShieldIcon, GlobeIcon, LockIcon, TrashIcon],
   terms: [BookIcon, MicIcon, HeartIcon, HomeIcon],
 };
-
-const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
 
 export function generateStaticParams(): { locale: Locale; doc: string }[] {
   return LocaleSchema.options.flatMap((locale) =>

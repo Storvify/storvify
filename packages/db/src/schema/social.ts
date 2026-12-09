@@ -1,24 +1,38 @@
 import {
+  BrandAssetKindSchema,
+  BrandAssetStatusSchema,
+  BrandBackgroundSchema,
+  BrandPlacementSchema,
   ConsentScopeSchema,
   ContentIdeaKindSchema,
   ContentIdeaStatusSchema,
   PostMediaTypeSchema,
+  PostCommentStatusSchema,
   PostPlatformSchema,
   PostProfileSchema,
   PostStatusSchema,
+  StockPhotoSourceSchema,
+  StockPhotoStatusSchema,
+  type BrandAssetKind,
+  type BrandAssetStatus,
+  type BrandBackground,
+  type BrandPlacement,
   type ConsentScope,
   type ContentIdeaKind,
   type ContentIdeaStatus,
+  type PostCommentStatus,
   type PostMediaType,
   type PostPlatform,
   type PostProfile,
   type PostStatus,
+  type StockPhotoSource,
+  type StockPhotoStatus,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
-import { check, date, index, integer, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { authUsers } from 'drizzle-orm/supabase';
 import { books } from './books';
-import { createdAt, oneOf, updatedAt } from './columns';
+import { createdAt, oneOf, subsetOf, updatedAt } from './columns';
 
 /**
  * Samtykke til, at en bog, eller navnet på den, bogen handler om, må bruges i
@@ -53,9 +67,7 @@ export const marketingConsents = pgTable(
     index('marketing_consents_book_id_idx').on(t.bookId),
     check(
       'marketing_consents_scopes_check',
-      sql.raw(
-        `cardinality(scopes) > 0 and scopes <@ array[${ConsentScopeSchema.options.map((v) => `'${v}'`).join(', ')}]::text[]`,
-      ),
+      subsetOf('scopes', ConsentScopeSchema.options),
     ),
   ],
 ).enableRLS();
@@ -79,9 +91,72 @@ export const contentIdeas = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [
+  () => [
     check('content_ideas_kind_check', oneOf('kind', ContentIdeaKindSchema.options)),
     check('content_ideas_status_check', oneOf('status', ContentIdeaStatusSchema.options)),
+  ],
+).enableRLS();
+
+/**
+ * Vores fotobibliotek: håndvalgte fotos, AI-udkastene lægger bag teksten.
+ * Filen ligger i social-media under library/. Kun api og worker læser og
+ * skriver, så RLS er slået til uden policies.
+ */
+export const stockPhotos = pgTable(
+  'stock_photos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // Stien i bucket'en (library/<uuid>.jpg).
+    path: text().notNull(),
+    // Hvad fotoet viser og stemningen. Tom, mens Claude beskriver.
+    description: text().notNull().default(''),
+    // Mennesker på fotoet. Så redigerer Flux det aldrig.
+    hasPeople: boolean().notNull().default(false),
+    // Fotos, vi helst vil bruge. Claude vælger dem frem for andre, når de passer.
+    isPremium: boolean().notNull().default(false),
+    source: text().$type<StockPhotoSource>().notNull(),
+    // Fotoets side hos kilden, fx på Pexels (docs/MARKETING.md: gem kilden).
+    sourceUrl: text(),
+    status: text().$type<StockPhotoStatus>().notNull().default('describing'),
+    createdBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  () => [
+    check('stock_photos_source_check', oneOf('source', StockPhotoSourceSchema.options)),
+    check('stock_photos_status_check', oneOf('status', StockPhotoStatusSchema.options)),
+  ],
+).enableRLS();
+
+/**
+ * Logoer og grafiske elementer, grafikken bruger på faste pladser. Filen
+ * ligger i social-media under brand/. Kun api og worker læser og skriver, så
+ * RLS er slået til uden policies.
+ */
+export const brandAssets = pgTable(
+  'brand_assets',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    kind: text().$type<BrandAssetKind>().notNull(),
+    // Stien i bucket'en (brand/<uuid>.png eller .svg).
+    path: text().notNull(),
+    // Skrevet af den, der uploader. Claude vælger ud fra den.
+    description: text().notNull(),
+    // Baggrunden, filen kan ses på: light, dark eller any.
+    background: text().$type<BrandBackground>().notNull(),
+    // Kun elementer: accent eller backdrop. null for et logo.
+    placement: text().$type<BrandPlacement>(),
+    status: text().$type<BrandAssetStatus>().notNull().default('ready'),
+    createdBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('brand_assets_kind_check', oneOf('kind', BrandAssetKindSchema.options)),
+    check('brand_assets_background_check', oneOf('background', BrandBackgroundSchema.options)),
+    check('brand_assets_placement_check', sql`${t.placement} is null or ${oneOf('placement', BrandPlacementSchema.options)}`),
+    check('brand_assets_status_check', oneOf('status', BrandAssetStatusSchema.options)),
+    check('brand_assets_placement_kind_check', sql`(${t.kind} = 'logo') = (${t.placement} is null)`),
   ],
 ).enableRLS();
 
@@ -120,6 +195,12 @@ export const posts = pgTable(
     profile: text().$type<PostProfile>().notNull().default('da'),
     // De to udgaver (da og en) af samme opslag deler et id. Null: kun én udgave.
     groupId: uuid(),
+    // Fotoet fra biblioteket, grafikken bygger på. Slettes fotoet, bliver
+    // opslaget uden (grafikken er allerede renderet).
+    photoId: uuid().references((): AnyPgColumn => stockPhotos.id, { onDelete: 'set null' }),
+    // Grafikken med originalfotoet, når fotoet er redigeret med Flux, så
+    // admin kan skifte tilbage. Null ellers.
+    uneditedMediaUrl: text(),
     // Et id pr. platform, så et nyt forsøg springer den over, der lykkedes.
     igMediaId: text(),
     fbPostId: text(),
@@ -134,9 +215,7 @@ export const posts = pgTable(
     check('posts_media_type_check', oneOf('media_type', PostMediaTypeSchema.options)),
     check(
       'posts_platforms_check',
-      sql.raw(
-        `cardinality(platforms) > 0 and platforms <@ array[${PostPlatformSchema.options.map((v) => `'${v}'`).join(', ')}]::text[]`,
-      ),
+      subsetOf('platforms', PostPlatformSchema.options),
     ),
     check('posts_profile_check', oneOf('profile', PostProfileSchema.options)),
     // Publisheren leder efter godkendte opslag, hvis tid er nået.
@@ -176,6 +255,49 @@ export const postMetrics = pgTable(
 ).enableRLS();
 
 /**
+ * Kommentarer på vores udgivne opslag fra Meta, med Claudes forslag til et
+ * svar. Workeren henter nye hvert kvarter i POST_COMMENT_DAYS efter
+ * udgivelsen; vi svarer eller lægger dem væk i admin, og workeren sender
+ * svaret. Kommentatorens navn og tekst er personoplysninger: de slettes
+ * POST_COMMENT_KEEP_DAYS efter, de er håndteret, og med opslaget
+ * (docs/RETENTION.md). Kun api og worker læser og skriver, så RLS er slået
+ * til uden policies.
+ */
+export const postComments = pgTable(
+  'post_comments',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    postId: uuid()
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    platform: text().$type<PostPlatform>().notNull(),
+    // Kommentarens id hos Meta. Unikt, så en kommentar kun hentes én gang.
+    metaId: text().notNull().unique(),
+    // Navnet på Facebook eller brugernavnet på Instagram.
+    author: text().notNull(),
+    body: text().notNull(),
+    commentedAt: timestamp({ withTimezone: true }).notNull(),
+    // Claudes forslag. Tomt, når kommentaren ikke behøver et svar; null, til
+    // forslaget er lavet.
+    suggestion: text(),
+    status: text().$type<PostCommentStatus>().notNull().default('open'),
+    // Vores svar, som det blev sendt, og dets id hos Meta.
+    reply: text(),
+    replyMetaId: text(),
+    lastError: text(),
+    handledBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
+    handledAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('post_comments_platform_check', oneOf('platform', PostPlatformSchema.options)),
+    check('post_comments_status_check', oneOf('status', PostCommentStatusSchema.options)),
+    index('post_comments_status_idx').on(t.status),
+    index('post_comments_post_id_idx').on(t.postId),
+  ],
+).enableRLS();
+
+/**
  * Kampagner, fx julen eller mors dag: et tema i en periode, som de ugentlige
  * AI-udkast bygger på, når ugen ligger i perioden. Vores egen tekst, intet om
  * kunder. Kun api og worker læser og skriver, så RLS er slået til uden
@@ -205,9 +327,7 @@ export const socialCampaigns = pgTable(
     check('social_campaigns_dates_check', sql`${t.endsOn} >= ${t.startsOn}`),
     check(
       'social_campaigns_profiles_check',
-      sql.raw(
-        `cardinality(profiles) > 0 and profiles <@ array[${PostProfileSchema.options.map((v) => `'${v}'`).join(', ')}]::text[]`,
-      ),
+      subsetOf('profiles', PostProfileSchema.options),
     ),
   ],
 ).enableRLS();

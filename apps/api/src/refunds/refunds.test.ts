@@ -184,6 +184,7 @@ describe('refusion', () => {
       db,
       { basePrice: async () => ({ amount: 24900, currency: 'dkk' }) } as unknown as SampleService,
       { add: vi.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
     );
 
     await service.request(MARC, 'superadmin', { target: { kind: 'gift', id: gift.id }, amount: 24900, reason: 'duplicate', note: 'Købt to gange' });

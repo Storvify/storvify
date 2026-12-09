@@ -2,9 +2,14 @@ import { MAX_ANSWER_SECONDS } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { deleteDraft, saveDraftChunk, type Draft, type DraftKey } from './answer-draft';
 
-export type RecorderState = 'idle' | 'recording' | 'paused' | 'recorded';
-export type RecorderError = 'denied' | 'failed';
+type RecorderState = 'idle' | 'recording' | 'paused' | 'recorded';
+type RecorderError = 'denied' | 'failed';
 export type Recording = Draft;
+
+/** Teksten til en fejl fra optageren: mikrofonen blev nægtet, eller den virkede ikke. */
+export function recorderErrorKey(error: RecorderError | null) {
+  return error === 'denied' ? 'interview.micDenied' : 'interview.micFailed';
+}
 
 // Safari optager kun mp4; de andre foretrækker webm eller ogg med opus.
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];

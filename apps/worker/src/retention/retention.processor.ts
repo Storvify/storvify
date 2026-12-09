@@ -20,12 +20,11 @@ import {
   SUPPORT_ATTACHMENT_BUCKET,
   VOICE_SAMPLE_BUCKET,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
 import { and, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
 import { deleteVoice, listClones } from '../audio/elevenlabs';
 import { DB } from '../db/db.module';
+import { supabase } from '../supabase/supabase';
 
 const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
 const PURGE_DELETED_BOOKS = 'purge-deleted-books';
@@ -45,9 +44,7 @@ const BATCH = 1000;
 @Processor(QUEUES.retention)
 export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   private readonly logger = new Logger(RetentionProcessor.name);
-  private readonly storage = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage;
+  private readonly storage = supabase.storage;
   private readonly audio = this.storage.from(AUDIO_BUCKET);
 
   constructor(

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { books, interviewMessages, interviewSessions, voices, type Db } from '@storvify/db';
+import { interviewMessages, liveAudioAnswers, voices, type Db } from '@storvify/db';
 import {
   AUDIO_BUCKET,
   checkVoiceLevels,
@@ -15,11 +15,10 @@ import {
   VOICE_SAMPLE_TARGET_SECONDS,
   VoiceSampleJobSchema,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Job } from 'bullmq';
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { DB } from '../db/db.module';
+import { supabase } from '../supabase/supabase';
 import { buildSample, measureLevels } from './ffmpeg';
 
 /**
@@ -32,9 +31,7 @@ import { buildSample, measureLevels } from './ffmpeg';
 @Processor(QUEUES.voiceSample)
 export class VoiceSampleProcessor extends WorkerHost {
   private readonly logger = new Logger(VoiceSampleProcessor.name);
-  private readonly storage = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage;
+  private readonly storage = supabase.storage;
 
   constructor(@Inject(DB) private readonly db: Db) {
     super();
@@ -49,7 +46,7 @@ export class VoiceSampleProcessor extends WorkerHost {
     // Intet samtykke, prøven findes allerede, eller lyden er afvist: intet at klippe.
     if (!voice || voice.samplePath || voice.sampleIssue) return;
 
-    const answers = await this.liveAudio(userId);
+    const answers = await liveAudioAnswers(this.db, userId);
     // Under interviewet ventes der på hele prøven; den rå lyd slettes bagefter.
     const picked = pickSampleAnswers(answers, full ? VOICE_SAMPLE_TARGET_SECONDS : undefined);
     if (!picked) return;
@@ -113,34 +110,6 @@ export class VoiceSampleProcessor extends WorkerHost {
     this.logger.log(`Cut a ${durationMs} ms voice sample for user ${userId}`);
 
     await this.deleteTranscribedAudio(answers);
-  }
-
-  // Lydsvar, der stadig ligger i Storage, fra alle brugerens bøger.
-  // Samme regel som hasEnoughAudio i apps/api/src/voice/voice.service.ts – ret begge steder.
-  private async liveAudio(userId: string) {
-    const rows = await this.db
-      .select({
-        id: interviewMessages.id,
-        audioPath: interviewMessages.audioPath,
-        durationMs: interviewMessages.audioDurationMs,
-        transcribed: sql<boolean>`${interviewMessages.content} is not null`,
-      })
-      .from(interviewMessages)
-      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
-      .innerJoin(books, eq(books.id, interviewSessions.bookId))
-      .where(
-        and(
-          eq(books.creatorId, userId),
-          isNull(books.deletedAt),
-          isNotNull(interviewMessages.audioPath),
-          isNull(interviewMessages.audioDeletedAt),
-        ),
-      );
-    return rows.flatMap((row) =>
-      row.audioPath
-        ? [{ id: row.id, audioPath: row.audioPath, durationMs: row.durationMs ?? 0, transcribed: row.transcribed }]
-        : [],
-    );
   }
 
   // Svar, der ikke er transskriberet endnu, bliver liggende; transskriptionen

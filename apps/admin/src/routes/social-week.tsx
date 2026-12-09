@@ -1,21 +1,24 @@
-import { ApiError, useAdminPosts, useGenerateDrafts, useRejectPost, useSavePost } from '@storvify/api-client';
-import { WEEKLY_POST_TARGET, type AdminPost, type PostProfile } from '@storvify/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { hasStatus, useGenerateDrafts, useRejectPost, useSavePost, useSwapPhoto } from '@storvify/api-client';
+import {
+  POST_SLOTS,
+  PostProfileSchema,
+  PostSlotSchema,
+  WEEKLY_POST_TARGET,
+  postSlotOf,
+  type AdminPost,
+  type PostProfile,
+} from '@storvify/shared';
+import { useEffect, useState } from 'react';
 import { Card } from '../components/card';
-import { CheckIcon, CloseIcon, PlusIcon, SparklesIcon, VideoIcon, WarningIcon } from '../components/icons';
-import { localDay, PostEditor } from '../components/post-editor';
+import { CheckIcon, CloseIcon, MoonIcon, PlusIcon, SparklesIcon, SunIcon, VideoIcon, WarningIcon } from '../components/icons';
+import { PostEditor } from '../components/post-editor';
 import { groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
 import { RowsSkeleton } from '../components/skeleton';
-import { badgeClass, LoadState, softButton } from '../components/support-parts';
+import { badgeClass, LoadState, MutationError, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
-import { mondayOf, SocialHeader, weekNumber } from './social';
-
-const SLOTS = ['morning', 'evening'] as const;
-
-/** Morgen eller aften ud fra klokkeslættet (lokal tid). */
-function slotOf(date: Date): (typeof SLOTS)[number] {
-  return date.getHours() < 14 ? 'morning' : 'evening';
-}
+import { draftsToApprove, SocialHeader, useWeekPosts } from '../components/social-header';
+import { localDay, weekNumber } from '../lib/dates';
+import { Spaced } from '../components/spaced';
 
 /** Tæller med i ugens mål. */
 const counts = (post: AdminPost) => post.status === 'approved' || post.status === 'published';
@@ -25,24 +28,19 @@ const counts = (post: AdminPost) => post.status === 'approved' || post.status ==
 export function SocialWeek() {
   const { t, locale } = useI18n();
   const draftsNow = useGenerateDrafts();
-  const monday = useMemo(() => mondayOf(new Date()), []);
-  const end = useMemo(() => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + 14);
-    return date;
-  }, [monday]);
-  const list = useAdminPosts({ from: monday.toISOString(), to: end.toISOString() });
+  const { monday, list } = useWeekPosts();
   const save = useSavePost();
   const reject = useRejectPost();
+  const swap = useSwapPhoto();
   const [selected, setSelected] = useState(0);
-  const [editing, setEditing] = useState<{ posts: AdminPost[]; day: string } | null>(null);
+  const [editing, setEditing] = useState<{ posts: AdminPost[]; day: string; time?: string } | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
 
   const now = new Date();
   const items = list.data?.items ?? [];
   // Udkast vises pr. opslag (begge udgaver godkendes sammen); fejl pr. udgave.
   const profiles = profilesOf(items);
-  const drafts = groupPosts(items).filter((post) => post.status === 'draft' && new Date(post.scheduledAt) >= now);
+  const drafts = draftsToApprove(items, now);
   const failed = items.filter((post) => post.status === 'failed');
   const edit = (post: AdminPost) => setEditing({ posts: siblingsOf(items, post), day: localDay(new Date(post.scheduledAt)) });
   const current = drafts[Math.min(selected, drafts.length - 1)];
@@ -68,7 +66,7 @@ export function SocialWeek() {
       {
         // En bog uden samtykke kan ikke godkendes. Udkastet bliver stående.
         onError: (error) => {
-          if (error instanceof ApiError && error.status === 409) setBlocked(post.id);
+          if (hasStatus(error, 409)) setBlocked(post.id);
         },
       },
     );
@@ -95,6 +93,7 @@ export function SocialWeek() {
 
   const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' });
   const timeFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
+  const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'short' });
   const today = localDay(now);
 
   // Målet for denne og næste uge, og de tidsrum fra i dag, der står tomme.
@@ -107,22 +106,24 @@ export function SocialWeek() {
       return day;
     });
     const inWeek = items.filter((post) => days.some((day) => localDay(day) === localDay(new Date(post.scheduledAt))));
-    // En gruppe (dansk og engelsk) optager ét tidsrum.
-    const free = days
-      .filter((day) => localDay(day) >= today)
-      .flatMap((day) =>
-        SLOTS.filter(
-          (slot) =>
-            !groupPosts(inWeek).some(
-              (post) =>
-                post.status !== 'rejected' &&
-                localDay(new Date(post.scheduledAt)) === localDay(day) &&
-                slotOf(new Date(post.scheduledAt)) === slot,
-            ),
-        ).map((slot) => ({ day, slot })),
-      );
+    // Hvert tidsrum i ugen: forbi, optaget eller ledigt. En gruppe (dansk og
+    // engelsk) optager ét tidsrum.
+    const grid = days.map((day) => ({
+      day,
+      slots: PostSlotSchema.options.map((slot) => {
+        const past = localDay(day) < today;
+        const taken = groupPosts(inWeek).some(
+          (post) =>
+            post.status !== 'rejected' &&
+            localDay(new Date(post.scheduledAt)) === localDay(day) &&
+            postSlotOf(new Date(post.scheduledAt)) === slot,
+        );
+        return { slot, state: past ? 'past' : taken ? 'taken' : 'free' } as const;
+      }),
+    }));
+    const free = grid.flatMap(({ slots }) => slots).filter(({ state }) => state === 'free').length;
     const done = (profile: PostProfile) => inWeek.filter((post) => post.profile === profile && counts(post)).length;
-    return { start, done: { da: done('da'), en: done('en') }, free };
+    return { start, done: { da: done('da'), en: done('en') } satisfies Record<PostProfile, number>, grid, free };
   });
 
   return (
@@ -147,35 +148,74 @@ export function SocialWeek() {
         }
       />
       {draftsNow.isSuccess && <p className="text-[15px]">{t('social.draftsQueued')}</p>}
-      {draftsNow.isError && <p className="text-[15px] text-error">{t('support.error')}</p>}
+      <MutationError show={draftsNow.isError} />
       <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
       {list.data && (
         <>
           <div className="grid gap-4 md:grid-cols-2">
-            {weeks.map(({ start, done, free }) => (
+            {weeks.map(({ start, done, grid, free }) => (
               <Card key={start.toISOString()} title={t('social.week', { week: weekNumber(start) })}>
-                <p className="mb-2 text-[15px]">
-                  {t('social.goalProfiles', { da: done.da, en: done.en, target: WEEKLY_POST_TARGET })}
-                </p>
-                {/* Linjen følger den danske profil, som før der var to. */}
-                <progress
-                  className={`progress w-full ${done.da >= WEEKLY_POST_TARGET ? 'progress-success' : 'progress-primary'}`}
-                  value={Math.min(done.da, WEEKLY_POST_TARGET)}
-                  max={WEEKLY_POST_TARGET}
-                />
-                {done.da < WEEKLY_POST_TARGET && free.length > 0 && (
-                  <div className="mt-4 space-y-2">
+                {/* Hver profil har sit eget mål. */}
+                <div className="space-y-3">
+                  {PostProfileSchema.options.map((profile) => (
+                    <div key={profile} className="space-y-1">
+                      <p className="flex justify-between text-[15px]">
+                        <span>{t(`social.profileName.${profile}`)}</span>
+                        <span className="tabular-nums">
+                          {t('social.goalOf', { done: done[profile], target: WEEKLY_POST_TARGET })}
+                        </span>
+                      </p>
+                      <progress
+                        aria-label={t(`social.profileName.${profile}`)}
+                        className={`progress w-full ${done[profile] >= WEEKLY_POST_TARGET ? 'progress-success' : 'progress-primary'}`}
+                        value={Math.min(done[profile], WEEKLY_POST_TARGET)}
+                        max={WEEKLY_POST_TARGET}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {Math.min(done.da, done.en) < WEEKLY_POST_TARGET && free > 0 && (
+                  <div className="mt-5 space-y-2">
                     <p className="sv-muted text-[14px]">{t('social.freeSlots')}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {free.map(({ day, slot }) => (
-                        <button
-                          key={`${localDay(day)}-${slot}`}
-                          type="button"
-                          className="btn btn-ghost btn-sm border border-dashed border-base-300"
-                          onClick={() => setEditing({ posts: [], day: localDay(day) })}
-                        >
-                          {dayFormat.format(day)} · {t(`social.slot.${slot}`)}
-                        </button>
+                    {/* Ugen som en strimmel: én kolonne pr. dag, morgen øverst og aften nederst. */}
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {grid.map(({ day, slots }) => (
+                        <div key={localDay(day)} className={`space-y-1.5 ${localDay(day) < today ? 'opacity-40' : ''}`}>
+                          <p className="text-center leading-tight">
+                            <span className="sv-muted block text-[12px]">{weekdayFormat.format(day)}</span>
+                            <span className={`block text-[15px] font-bold ${localDay(day) === today ? 'text-primary' : ''}`}>
+                              {day.getDate()}
+                            </span>
+                          </p>
+                          {slots.map(({ slot, state }) => {
+                            const Icon = slot === 'morning' ? SunIcon : MoonIcon;
+                            const label = `${dayFormat.format(day)}, ${t(`social.slot.${slot}`)}`;
+                            return state === 'free' ? (
+                              <button
+                                key={slot}
+                                type="button"
+                                title={label}
+                                aria-label={label}
+                                className="group grid h-10 w-full place-items-center rounded-lg bg-base-300 transition-colors hover:bg-primary/25"
+                                // Aftenen starter ved tidsrummets begyndelse; morgenen kl. 07.00.
+                                onClick={() =>
+                                  setEditing({ posts: [], day: localDay(day), time: slot === 'evening' ? POST_SLOTS[1].from : undefined })
+                                }
+                              >
+                                <Icon className="sv-muted size-4 group-hover:hidden" />
+                                <PlusIcon className="hidden size-4 text-primary group-hover:block" />
+                              </button>
+                            ) : (
+                              <span
+                                key={slot}
+                                title={label}
+                                className={`grid h-10 place-items-center rounded-lg ${state === 'taken' ? 'bg-primary/15 text-primary' : 'bg-base-300'}`}
+                              >
+                                {state === 'taken' && <CheckIcon className="size-4" />}
+                              </span>
+                            );
+                          })}
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -237,7 +277,7 @@ export function SocialWeek() {
                             <span className="font-bold">
                               {dayFormat.format(at)} {timeFormat.format(at)}
                             </span>
-                            <span className="sv-muted">{post.platforms.map((p) => t(`social.platform.${p}`)).join(' · ')}</span>
+                            <Spaced className="sv-muted">{post.platforms.map((p) => t(`social.platform.${p}`))}</Spaced>
                             {(profiles.get(post.id) ?? [post.profile]).map((profile) => (
                               <span key={profile} className={`${badgeClass} bg-base-300`}>
                                 {t(`social.profile.${profile}`)}
@@ -278,6 +318,16 @@ export function SocialWeek() {
                           >
                             <CloseIcon className="size-4" />
                           </button>
+                          {post.uneditedMediaUrl && post.status !== 'published' && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={swap.isPending}
+                              onClick={() => swap.mutate(post.id)}
+                            >
+                              {t('photos.swap')}
+                            </button>
+                          )}
                         </div>
                       </li>
                     );
@@ -288,7 +338,7 @@ export function SocialWeek() {
           </Card>
         </>
       )}
-      {editing && <PostEditor posts={editing.posts} day={editing.day} onClose={() => setEditing(null)} />}
+      {editing && <PostEditor posts={editing.posts} day={editing.day} time={editing.time} onClose={() => setEditing(null)} />}
     </div>
   );
 }

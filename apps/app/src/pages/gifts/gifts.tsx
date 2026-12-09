@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftRow, GiftTile } from '../../components/gifts/gift-row';
 import { GiftIcon, ReceiptIcon } from '../../components/icons';
-import { fieldClass } from '../../components/support/support-page';
+import { fieldClass } from '../../components/ui/field';
 import { useI18n } from '../../i18n/i18n';
 import { useGiftCode } from '../../lib/use-gift-code';
 

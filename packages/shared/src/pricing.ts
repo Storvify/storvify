@@ -64,7 +64,3 @@ export function writingWords(templateId: string, extraPages = 0): number {
   return Math.ceil((bookPages(templateId, extraPages) * WORDS_PER_PAGE) / (1 - LENGTH_TOLERANCE));
 }
 
-/** Det, bogtypen koster oven i grundprisen, i hele kroner. */
-export function bookExtraPrice(templateId: string): number {
-  return extraPagesPrice(bookPages(templateId) - BASE_PAGES);
-}

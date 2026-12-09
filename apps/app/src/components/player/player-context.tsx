@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-export type PlayerView = 'listen' | 'text';
+type PlayerView = 'listen' | 'text';
 
 interface Player {
   // Elementet, der spiller. Det ligger i layoutet, så lyden fortsætter mellem siderne.

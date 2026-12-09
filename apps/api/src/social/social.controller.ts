@@ -1,9 +1,18 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import {
   AdminPostFilterSchema,
+  RequestAiDraftSchema,
+  type AiDraftJob,
+  type AiDraftStatus,
+  type RequestAiDraft,
   CreateCampaignSchema,
+  CreateBrandAssetSchema,
   CreateConsentSchema,
   CreateContentIdeaSchema,
+  CreateStockPhotoSchema,
+  ReplyPostCommentSchema,
+  RequestBrandUploadSchema,
+  RequestPhotoUploadSchema,
   RequestSocialUploadSchema,
   SavePostGroupSchema,
   SavePostSchema,
@@ -11,6 +20,10 @@ import {
   SocialBookSearchSchema,
   SocialResultsFilterSchema,
   TranslatePostSchema,
+  UpdateBrandAssetSchema,
+  UpdateStockPhotoSchema,
+  type AdminBrandAsset,
+  type AdminBrandAssetList,
   type AdminCampaign,
   type AdminCampaignList,
   type AdminConsent,
@@ -19,10 +32,19 @@ import {
   type AdminContentIdeaList,
   type AdminPost,
   type AdminPostFilter,
+  type AdminPostComment,
+  type AdminPostCommentList,
   type AdminPostList,
+  type AdminStockPhoto,
+  type AdminStockPhotoList,
+  type CreateBrandAsset,
   type CreateCampaign,
   type CreateConsent,
   type CreateContentIdea,
+  type CreateStockPhoto,
+  type ReplyPostComment,
+  type RequestBrandUpload,
+  type RequestPhotoUpload,
   type RequestSocialUpload,
   type SavePost,
   type SavePostGroup,
@@ -32,16 +54,29 @@ import {
   type SocialResultsFilter,
   type SocialUpload,
   type TranslatePost,
+  type TranslatedPost,
+  type UpdateBrandAsset,
+  type UpdateStockPhoto,
 } from '@storvify/shared';
 import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { AiDraftsService } from './ai-drafts.service';
+import { BrandAssetsService } from './brand-assets.service';
+import { CommentsService } from './comments.service';
+import { PhotosService } from './photos.service';
 import { SocialService } from './social.service';
 
 // Opslagene, idébanken og samtykkerne i admin. Kun for os (StaffGuard).
 @Controller('admin/social')
 @UseGuards(AuthGuard, StaffGuard)
 export class SocialController {
-  constructor(private readonly social: SocialService) {}
+  constructor(
+    private readonly social: SocialService,
+    private readonly comments: CommentsService,
+    private readonly photos: PhotosService,
+    private readonly aiDrafts: AiDraftsService,
+    private readonly brand: BrandAssetsService,
+  ) {}
 
   @Get('posts')
   list(@Query(new ZodValidationPipe(AdminPostFilterSchema)) filter: AdminPostFilter): Promise<AdminPostList> {
@@ -61,6 +96,69 @@ export class SocialController {
     return this.social.update(id, input);
   }
 
+  @Get('photos')
+  listPhotos(): Promise<AdminStockPhotoList> {
+    return this.photos.list();
+  }
+
+  @Post('photos/uploads')
+  uploadPhoto(@Body(new ZodValidationPipe(RequestPhotoUploadSchema)) input: RequestPhotoUpload): Promise<SocialUpload> {
+    return this.photos.requestUpload(input);
+  }
+
+  @Post('photos')
+  createPhoto(
+    @UserId() staffId: string,
+    @Body(new ZodValidationPipe(CreateStockPhotoSchema)) input: CreateStockPhoto,
+  ): Promise<AdminStockPhoto> {
+    return this.photos.create(staffId, input);
+  }
+
+  @Patch('photos/:id')
+  updatePhoto(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(UpdateStockPhotoSchema)) input: UpdateStockPhoto,
+  ): Promise<AdminStockPhoto> {
+    return this.photos.update(id, input);
+  }
+
+  @Delete('photos/:id')
+  @HttpCode(204)
+  removePhoto(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.photos.remove(id);
+  }
+
+  @Get('brand-assets')
+  listBrandAssets(): Promise<AdminBrandAssetList> {
+    return this.brand.list();
+  }
+
+  @Post('brand-assets/uploads')
+  uploadBrandAsset(@Body(new ZodValidationPipe(RequestBrandUploadSchema)) input: RequestBrandUpload): Promise<SocialUpload> {
+    return this.brand.requestUpload(input);
+  }
+
+  @Post('brand-assets')
+  createBrandAsset(
+    @UserId() staffId: string,
+    @Body(new ZodValidationPipe(CreateBrandAssetSchema)) input: CreateBrandAsset,
+  ): Promise<AdminBrandAsset> {
+    return this.brand.create(staffId, input);
+  }
+
+  @Patch('brand-assets/:id')
+  updateBrandAsset(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(UpdateBrandAssetSchema)) input: UpdateBrandAsset,
+  ): Promise<AdminBrandAsset> {
+    return this.brand.update(id, input);
+  }
+
+  @Post('posts/:id/swap-photo')
+  swapPhoto(@Param('id', ParseUUIDPipe) id: string): Promise<AdminPost> {
+    return this.photos.swap(id);
+  }
+
   @Post('posts/:id/reject')
   reject(@Param('id', ParseUUIDPipe) id: string): Promise<AdminPost> {
     return this.social.reject(id);
@@ -72,7 +170,7 @@ export class SocialController {
   }
 
   @Post('translate')
-  translate(@Body(new ZodValidationPipe(TranslatePostSchema)) { text }: TranslatePost): Promise<{ text: string }> {
+  translate(@Body(new ZodValidationPipe(TranslatePostSchema)) { text }: TranslatePost): Promise<TranslatedPost> {
     return this.social.translate(text);
   }
 
@@ -97,6 +195,25 @@ export class SocialController {
   @Post('consents/:id/revoke')
   revokeConsent(@Param('id', ParseUUIDPipe) id: string): Promise<AdminConsent> {
     return this.social.revokeConsent(id);
+  }
+
+  @Get('comments')
+  listComments(): Promise<AdminPostCommentList> {
+    return this.comments.list();
+  }
+
+  @Post('comments/:id/reply')
+  replyComment(
+    @UserId() staffId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ReplyPostCommentSchema)) input: ReplyPostComment,
+  ): Promise<AdminPostComment> {
+    return this.comments.reply(staffId, id, input);
+  }
+
+  @Post('comments/:id/dismiss')
+  dismissComment(@UserId() staffId: string, @Param('id', ParseUUIDPipe) id: string): Promise<AdminPostComment> {
+    return this.comments.dismiss(staffId, id);
   }
 
   @Get('ideas')
@@ -156,6 +273,17 @@ export class SocialController {
   @HttpCode(202)
   generateDrafts(): Promise<void> {
     return this.social.generateDraftsNow();
+  }
+
+  @Post('ai-drafts')
+  @HttpCode(202)
+  startAiDraft(@Body(new ZodValidationPipe(RequestAiDraftSchema)) input: RequestAiDraft): Promise<AiDraftJob> {
+    return this.aiDrafts.start(input);
+  }
+
+  @Get('ai-drafts/:jobId')
+  aiDraft(@Param('jobId') jobId: string): Promise<AiDraftStatus> {
+    return this.aiDrafts.status(jobId);
   }
 
   @Get('books')

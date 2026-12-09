@@ -43,11 +43,14 @@ export type FollowUpStatus = z.infer<typeof FollowUpStatusSchema>;
 export const FollowUpReportReasonSchema = z.enum(['not_true', 'cant_remember', 'too_personal', 'other']);
 export type FollowUpReportReason = z.infer<typeof FollowUpReportReasonSchema>;
 
+/** Længste tekst til en melding med grunden "Andet". */
+export const FOLLOW_UP_REPORT_NOTE_MAX = 500;
+
 /** Fortælleren melder, at et opfølgende spørgsmål ikke passer. */
 export const ReportFollowUpSchema = z.object({
   reason: FollowUpReportReasonSchema,
   // Kun til "Andet". Brugerens egne ord (docs/RETENTION.md).
-  note: z.string().trim().max(500).optional(),
+  note: z.string().trim().max(FOLLOW_UP_REPORT_NOTE_MAX).optional(),
 });
 export type ReportFollowUp = z.infer<typeof ReportFollowUpSchema>;
 
@@ -254,12 +257,6 @@ export function answeredQuestions(answers: readonly CountedAnswer[], mains: numb
   );
   const spare = Math.max(0, TOPIC_QUESTIONS - mains);
   return Math.min(TOPIC_QUESTIONS, answeredMainQuestions(answers).size + Math.min(followUps.size, spare));
-}
-
-/** Det første af emnets hovedspørgsmål, der ikke er svaret på, eller undefined, når alle er. */
-export function nextMainQuestion(answers: readonly CountedAnswer[], mains: number): number | undefined {
-  const answered = answeredMainQuestions(answers);
-  return Array.from({ length: mains }, (_, i) => i).find((i) => !answered.has(i));
 }
 
 /**

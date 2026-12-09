@@ -1,3 +1,4 @@
+import type { Locale } from '@storvify/shared';
 import {
   BackIcon,
   ChevronDownIcon,
@@ -9,21 +10,13 @@ import {
   PreviousIcon,
   TextIcon,
 } from '@/components/icons';
+import type { content } from '@/lib/content';
 
 // Lydbogsafspilleren, som den ser ud åben på en telefon (designet
 // "Lydbogsafspiller", Mobil · Afspiller åben, Lyt). Tegnet i designets egne mål
 // (390 px bred) og skaleret ned, så den passer i daisyUI's telefon på 300 px.
 
-export interface PhonePlayerText {
-  playingFrom: string;
-  listen: string;
-  text: string;
-  chapterTitle: string;
-  chapterMeta: string;
-  showText: string;
-  // Linjen, der læses op nu, og den næste.
-  lines: readonly string[];
-}
+type PhonePlayerText = (typeof content)[Locale]['app']['player'];
 
 // Skærmen inde i telefonen er 278 px bred: 300 minus kant og luft.
 const SCALE = 278 / 390;

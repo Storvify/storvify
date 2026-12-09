@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { onPageHost } from '@storvify/shared';
 import { ENV } from 'varlock/env';
+import { DK, GB } from 'country-flag-icons/react/3x2';
 import { useI18n } from '../../i18n/i18n';
 import type { LegalDoc } from '@storvify/shared';
 import { LegalModal } from '../ui/legal-modal';
@@ -83,13 +84,16 @@ export function AuthShell({
           <button type="button" className="link link-hover" onClick={() => setLegalDoc('terms')}>
             {t('auth.terms')}
           </button>
+          {/* Flaget viser sproget, man skifter til. */}
           <button
             type="button"
-            className="link link-hover"
+            className="opacity-80 transition-opacity hover:opacity-100"
             lang={locale === 'da' ? 'en' : 'da'}
+            aria-label={t('auth.switchLocale')}
+            title={t('auth.switchLocale')}
             onClick={() => setLocale(locale === 'da' ? 'en' : 'da')}
           >
-            {t('auth.switchLocale')}
+            {locale === 'da' ? <GB className="block h-3 w-[18px] rounded-[2px]" /> : <DK className="block h-3 w-[18px] rounded-[2px]" />}
           </button>
         </footer>
         {legalDoc && <LegalModal doc={legalDoc} onClose={closeLegal} />}

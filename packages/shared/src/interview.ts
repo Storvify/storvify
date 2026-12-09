@@ -74,17 +74,21 @@ export type Dictation = z.infer<typeof DictationSchema>;
 export const DictationResultSchema = z.object({ text: z.string() });
 export type DictationResult = z.infer<typeof DictationResultSchema>;
 
+/** Et svar er indtalt eller skrevet. */
+export const AnswerKindSchema = z.enum(['voice', 'text']);
+export type AnswerKind = z.infer<typeof AnswerKindSchema>;
+
 export const InterviewAnswerSchema = z.object({
   id: z.uuid(),
   topicKey: z.string().nullable(),
-  kind: z.enum(['voice', 'text']),
+  kind: AnswerKindSchema,
 });
 export type InterviewAnswer = z.infer<typeof InterviewAnswerSchema>;
 
 /** Et svar, som brugeren ser det i gennemgangen (designet "Gennemgå dine svar"). */
 export const AnswerSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(['voice', 'text']),
+  kind: AnswerKindSchema,
   // Teksten, eller null mens et lydsvar skrives ned.
   text: z.string().nullable(),
   // Det opfølgende spørgsmål, svaret er givet til. Null for svar på emnets

@@ -1,11 +1,12 @@
 import { PGlite } from '@electric-sql/pglite';
-import { adminActions, contactRequests, feedback, profiles, supportAttachments, supportMessages, supportThreads, type Db } from '@storvify/db';
+import * as schema from '@storvify/db';
+import { feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { replyAddress, type InboundMail } from '@storvify/shared';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { BrevoService } from './brevo.service';
+import type { BrevoService } from '../mail/brevo.service';
 import { InboundMailService } from './inbound-mail.service';
 import { hasInboundSecret } from './inbound-secret';
 import { SupportThreadsService } from './support-threads.service';
@@ -52,14 +53,15 @@ beforeEach(async () => {
     create table auth.users (id uuid primary key, email text);
     -- profiles har RLS-policies, der bruger Supabases rolle og auth.uid().
     create role authenticated;
+    create role anon;
+    create role service_role;
     create function auth.uid() returns uuid language sql as 'select null::uuid';
     insert into auth.users values ('${USER_ID}', 'Kunde@Example.com'), ('${STAFF_ID}', 'os@storvify.com');
   `);
   // Tabellerne laves fra Drizzle-skemaet med samme casing som createDb.
-  const tables = { profiles, feedback, contactRequests, supportThreads, supportMessages, supportAttachments, adminActions };
   const statements = await generateMigration(
     generateDrizzleJson({}),
-    generateDrizzleJson(tables, undefined, undefined, 'snake_case'),
+    generateDrizzleJson(schema as Record<string, unknown>, undefined, undefined, 'snake_case'),
   );
   for (const statement of statements) await client.exec(statement);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;

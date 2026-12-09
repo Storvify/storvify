@@ -1,6 +1,7 @@
 import { DEV_HTTPS_PORT, isLocalDevHost, onHost, type Locale } from '@storvify/shared';
 import { headers } from 'next/headers';
 import { ENV } from 'varlock/env';
+import { appPaths } from '@/lib/app-paths';
 import { siteUrl } from '@/lib/content';
 
 /**
@@ -23,6 +24,20 @@ export async function appUrl(): Promise<string> {
   if (!host) return ENV.APP_URL;
   if (host === 'localhost' || host === '127.0.0.1') return onHost(ENV.APP_URL, host);
   return `https://${host}:${DEV_HTTPS_PORT}`;
+}
+
+/**
+ * Links til appen. Appen kender ikke landingens domæne, så sproget sendes med.
+ */
+export async function appLinks(locale: Locale) {
+  const app = await appUrl();
+  const link = (path: string) => `${app}${path}?lang=${locale}`;
+  return {
+    home: link(appPaths.home),
+    login: link(appPaths.login),
+    signup: link(appPaths.signup),
+    gifts: link(appPaths.gifts),
+  };
 }
 
 /**

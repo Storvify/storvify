@@ -12,12 +12,14 @@ import {
 } from '@nestjs/common';
 import { giftCards, profiles, type Db } from '@storvify/db';
 import {
+  canEditGreeting,
   GIFT_CODE_ALPHABET,
   GIFT_CODE_LENGTH,
-  giftLastDeliverOn,
   extraPagesPrice,
   giftExpiresOn,
   giftToday,
+  isGiftDeliverOnValid,
+  JOB_NAMES,
   QUEUES,
   type Checkout,
   type CreateGift,
@@ -30,13 +32,16 @@ import {
   type UpdateGiftDelivery,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import { randomInt, randomUUID } from 'node:crypto';
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
 import { grantGiftCredit } from '../credits/credits';
 import { ENV } from 'varlock/env';
+import { userIdByEmail } from '../db/auth-users';
 import { DB } from '../db/db.module';
 import { SampleService } from '../sample/sample.service';
+import { extraPagesLine } from '../stripe/checkout-lines';
+import { STRIPE } from '../stripe/stripe.module';
 import { sendDueGiftsNow } from './send-now';
 
 // Rate-limit på opslag af koder (docs/DOMAIN.md, "Gavekort"): højst så mange
@@ -51,8 +56,7 @@ export function newCode(): string {
 
 // Leveringsdagen er tidligst i dag og højst et år frem (dansk dato).
 export function assertDeliverOn(deliverOn: string): void {
-  const today = giftToday();
-  if (deliverOn < today || deliverOn > giftLastDeliverOn(today)) {
+  if (!isGiftDeliverOnValid(deliverOn)) {
     throw new BadRequestException('The delivery date is out of range');
   }
 }
@@ -105,7 +109,6 @@ export function toGift(row: PaidGift): Gift {
  */
 @Injectable()
 export class GiftsService {
-  private readonly stripe = new Stripe(ENV.STRIPE_SECRET_KEY);
   private readonly logger = new Logger(GiftsService.name);
   private readonly misses = new Map<string, { count: number; since: number }>();
 
@@ -113,6 +116,7 @@ export class GiftsService {
     @Inject(DB) private readonly db: Db,
     private readonly sample: SampleService,
     @InjectQueue(QUEUES.gifts) private readonly queue: Queue,
+    @Inject(STRIPE) private readonly stripe: Stripe,
   ) {}
 
   // Kun betalte gavebeviser. En afbrudt betaling efterlader en række, som
@@ -140,7 +144,7 @@ export class GiftsService {
 
     const id = randomUUID();
     const code = newCode();
-    // Ekstra sider er en linje mere med beløbet fra koden, som i SampleService.checkout.
+    // Ekstra sider er en linje mere med beløbet fra koden (extraPagesLine).
     const extra = extraPagesPrice(input.extraPages);
     const base = extra > 0 ? await this.sample.basePrice() : null;
     if (extra > 0 && !base) throw new Error('Could not fetch the book price');
@@ -148,23 +152,7 @@ export class GiftsService {
       mode: 'payment',
       line_items: [
         { price: ENV.STRIPE_PRICE_ID, quantity: 1 },
-        ...(extra > 0 && base
-          ? [
-              {
-                price_data: {
-                  currency: base.currency,
-                  unit_amount: extra * 100,
-                  product_data: {
-                    name:
-                      profile.locale === 'da'
-                        ? `${input.extraPages} sider mere`
-                        : `${input.extraPages} more pages`,
-                  },
-                },
-                quantity: 1,
-              },
-            ]
-          : []),
+        ...(base ? extraPagesLine(profile.locale, input.extraPages, base.currency) : []),
       ],
 success_url: `${appUrl}/gifts/${id}?paid=1`,
       cancel_url: `${appUrl}/gifts/new?step=4`,
@@ -222,10 +210,16 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     throw new ConflictException('The gift is already sent or redeemed');
   }
 
-  // Køberen retter hilsenen og afsenderen. En mail-gave kun indtil den er
-  // sendt; en print-gave indtil den er indløst (den printede ændrer sig ikke).
+  // Køberen retter hilsenen og afsenderen, så længe canEditGreeting siger ja.
+  // Betingelserne i where gentager reglen, så en ændring ikke vinder over
+  // workeren eller en indløsning, der sker imens.
   async updateGreeting(userId: string, id: string, input: GiftGreeting): Promise<void> {
     const mine = and(eq(giftCards.id, id), eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt));
+    const [gift] = await this.db.select().from(giftCards).where(mine);
+    if (!gift) throw new NotFoundException();
+    if (!canEditGreeting({ status: giftStatus(gift as PaidGift), delivery: gift.delivery })) {
+      throw new ConflictException('The gift is already sent, redeemed or expired');
+    }
     const [updated] = await this.db
       .update(giftCards)
       .set({ fromName: input.fromName, message: input.message || null })
@@ -238,10 +232,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
         ),
       )
       .returning({ id: giftCards.id });
-    if (updated) return;
-    const [exists] = await this.db.select({ id: giftCards.id }).from(giftCards).where(mine);
-    if (!exists) throw new NotFoundException();
-    throw new ConflictException('The gift is already sent or redeemed');
+    if (!updated) throw new ConflictException('The gift is already sent or redeemed');
   }
 
   async preview(userId: string, code: string, email?: string): Promise<GiftPreview> {
@@ -306,7 +297,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
   // det ellers hænge.
   private thank(giftId: string): void {
     this.queue
-      .add('gift-redeemed', { giftId })
+      .add(JOB_NAMES.giftRedeemed, { giftId })
       .catch((error: unknown) => this.logger.error(`Takkemail for gave ${giftId} kom ikke i kø`, error));
   }
 
@@ -362,13 +353,6 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
   // Om der findes en konto med mailen, så "Skift konto" kan sende modtageren
   // til login i stedet for opret konto.
   private async hasAccount(email: string): Promise<boolean> {
-    const [found] = await this.db
-      .select({ id: profiles.id })
-      .from(profiles)
-      .where(
-        sql`${profiles.id} in (select id from auth.users where lower(email) = ${email.toLowerCase()} and is_anonymous is not true)`,
-      )
-      .limit(1);
-    return !!found;
+    return (await userIdByEmail(this.db, email.toLowerCase(), { excludeAnonymous: true })) !== null;
   }
 }

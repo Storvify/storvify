@@ -3,12 +3,11 @@ import { AccountLink } from '@/components/account-link';
 import { MobileNav } from '@/components/mobile-nav';
 import { StickyBar } from '@/components/sticky-bar';
 import { Wordmark } from '@/components/wordmark';
-import { appUrl, siteUrls } from '@/lib/app-url';
+import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, giftSlug, pageSlug, type Subpage } from '@/lib/content';
+import { container } from '@/lib/layout';
 import Image from 'next/image';
 import { LOGO } from '@/lib/brand';
-
-const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
 
 // Toplinjen på alle landingens sider. Den sidder fast, gemmer sig når man
 // ruller ned, og kommer igen når man ruller op (StickyBar). På forsiden står
@@ -24,7 +23,7 @@ export async function SiteHeader({
 }) {
   const t = content[locale];
   const otherLocale = locale === 'da' ? 'en' : 'da';
-  const app = await appUrl();
+  const app = await appLinks(locale);
   const site = await siteUrls();
   const slugs = { gift: giftSlug, ...pageSlug };
   const pageHref = (key: keyof typeof slugs, l: Locale = locale) => `${site[l]}/${slugs[key][l]}`;
@@ -83,15 +82,15 @@ export async function SiteHeader({
             </a>
           ))}
           <AccountLink
-            loginHref={`${app}/login?lang=${locale}`}
-            appHref={`${app}/?lang=${locale}`}
+            loginHref={app.login}
+            appHref={app.home}
             loginLabel={t.login}
             appLabel={t.toApp}
           />
           <MobileNav
             locale={locale}
             links={links.map(({ href, label }) => ({ href, label }))}
-            cta={{ href: `${app}/signup?lang=${locale}`, label: t.hero.cta }}
+            cta={{ href: app.signup, label: t.hero.cta }}
             language={{
               href: page === 'home' ? site[otherLocale] : pageHref(page, otherLocale),
               label: t.footer.otherLanguage,

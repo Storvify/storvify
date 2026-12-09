@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { Card } from './card';
 import { ArrowDownIcon, ArrowUpIcon } from './icons';
 
-type Props = { label: string; value: string; delta?: number; hint?: string };
+type Props = { label: string; value: string; delta?: number; hint?: ReactNode };
 
 // Retningen vises med en pil og tekst, ikke med farve alene.
 export function StatTile({ label, value, delta, hint }: Props) {

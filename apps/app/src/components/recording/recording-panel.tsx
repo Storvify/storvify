@@ -36,7 +36,8 @@ export function RecordingPanel({
         // Ca. 90-2800 Hz, hvor talen ligger. Lidt lavere ude mod kanterne.
         const level = (data[1 + Math.round(distance * 2)] ?? 0) / 255;
         const scale = REST + (1 - REST) * level * (1 - (distance / HALF) * 0.45);
-        bar.style.transform = `scaleY(${scale})`;
+        // Højden, ikke scaleY, så søjlens runde ender ikke klemmes flade.
+        bar.style.height = `${scale * 100}%`;
       });
       frame = requestAnimationFrame(draw);
     }
@@ -63,9 +64,9 @@ export function RecordingPanel({
               ref={(el) => {
                 bars.current[i] = el;
               }}
-              className="h-full w-1.5 rounded-full transition-transform duration-75"
+              className="w-1.5 rounded-full transition-[height] duration-75"
               style={{
-                transform: `scaleY(${resting})`,
+                height: `${resting * 100}%`,
                 // Bordeaux i midten, koral ude mod kanterne. Begge står tydeligt
                 // på den cremefarvede bund.
                 background: `color-mix(in oklab, var(--color-primary) ${Math.round(100 - distance * 100)}%, var(--color-secondary))`,

@@ -2,12 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { feedback, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { normalizeMessageId, parseReplyToken, type InboundMail } from '@storvify/shared';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { authUsersWithEmail } from '../db/auth-users';
+import { userIdByEmail } from '../db/auth-users';
 import { DB } from '../db/db.module';
 import { SupportThreadsService, type Tx } from './support-threads.service';
 
 /** Hvad der skete med en indgående mail. */
-export type InboundResult = 'duplicate' | 'token' | 'reply' | 'open' | 'new';
+type InboundResult = 'duplicate' | 'token' | 'reply' | 'open' | 'new';
 
 class Duplicate extends Error {}
 
@@ -105,16 +105,12 @@ export class InboundMailService {
       .limit(1);
     if (open) return { threadId: open.id, result: 'open' };
 
-    const [user] = await tx
-      .select({ id: authUsersWithEmail.id })
-      .from(authUsersWithEmail)
-      .where(sql`lower(${authUsersWithEmail.email}) = ${email}`)
-      .limit(1);
+    const userId = await userIdByEmail(tx, email);
     const thread = await this.threads.create(tx, {
       origin: 'mail',
       customerEmail: email,
       customerName: mail.fromName,
-      userId: user?.id ?? null,
+      userId,
       subject: mail.subject.trim(),
     });
     return { threadId: thread.id, result: 'new' };

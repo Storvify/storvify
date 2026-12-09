@@ -19,6 +19,7 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
+import type { Supabase } from '../db/db.module';
 import { AdminFollowUpsService } from './admin-follow-ups.service';
 import { InterviewService } from './interview.service';
 
@@ -27,19 +28,15 @@ import { InterviewService } from './interview.service';
 
 vi.mock('varlock/env', () => ({
   ENV: {
-    SUPABASE_URL: 'http://localhost:54321',
-    SUPABASE_SECRET_KEY: 'test',
     ELEVENLABS_API_KEY: 'test',
   },
 }));
 
 // Lyden lægges i Storage, før svaret gemmes. Her er Storage en attrap.
-const upload = vi.hoisted(() => vi.fn(async () => ({ error: null })));
-vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({
-    storage: { from: () => ({ upload, remove: async () => ({}) }) },
-  }),
-}));
+const upload = vi.fn(async () => ({ error: null }));
+const supabase = {
+  storage: { from: () => ({ upload, remove: async () => ({}) }) },
+} as unknown as Supabase;
 
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -79,7 +76,7 @@ it('viser et lydsvar som fejlet, når transskriberingen er opgivet', async () =>
     getJob: async (id: string) =>
       jobs[id] ? { isFailed: async () => jobs[id] === 'failed' } : undefined,
   } as unknown as Queue;
-  const service = new InterviewService(db, new BooksService(db, {} as Queue, new AnalyticsService(db, null)), queue, {} as Queue);
+  const service = new InterviewService(db, new BooksService(db, {} as Queue, new AnalyticsService(db, null)), queue, {} as Queue, supabase);
   const answers = await service.listAnswers(OWNER_ID, bookId);
   const topicKey = answers.topics[0]!.key;
 
@@ -113,6 +110,7 @@ it('svar gemmes og vises, selv om køen ikke svarer', async () => {
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     silent,
     silent,
+    supabase,
   );
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
 
@@ -147,6 +145,7 @@ it('diktering giver teksten tilbage uden at gemme lyd eller svar', async () => {
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     {} as Queue,
     {} as Queue,
+    supabase,
   );
 
   const result = await service.dictate(
@@ -177,6 +176,7 @@ it('det samme svar sendt to gange giver kun ét svar', async () => {
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     { add: async () => undefined, getJob: async () => ({ isFailed: async () => false }) } as unknown as Queue,
     followUpQueue,
+    supabase,
   );
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
   const text = { topicKey, text: 'Vi boede i Ribe.', questionIndex: 0 };
@@ -200,6 +200,7 @@ it('et lydsvar får et id, appen og workeren godtager', async () => {
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     { add: async () => undefined } as unknown as Queue,
     followUpQueue,
+    supabase,
   );
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
 
@@ -223,6 +224,7 @@ it('et svar på et opfølgende spørgsmål gør spørgsmålet besvaret og vises 
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     {} as Queue,
     followUpQueue,
+    supabase,
   );
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
   const [question] = await db
@@ -252,6 +254,7 @@ it('et svar på et reservespørgsmål tæller som svar på hovedspørgsmålet og
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     {} as Queue,
     followUpQueue,
+    supabase,
   );
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
   const [reserve] = await db
@@ -332,7 +335,7 @@ it('opfølgende spørgsmål vises først efter hovedspørgsmålene og kun, når 
     ...book,
     progress: { ...book.progress, stage: 'interview' },
   });
-  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue, supabase);
   const first = async () => (await books.getStory(OWNER_ID, bookId)).topics[0]!;
   const { key: topicKey, mainQuestions } = await first();
   await db.insert(topicFollowUps).values({ bookId, topicKey, kind: 'deeper', text: 'Hvem var med?' });
@@ -364,7 +367,7 @@ it('i et åbent emne kommer de opfølgende spørgsmål efter det åbne svar, uan
     ...book,
     progress: { ...book.progress, stage: 'interview' },
   });
-  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue, supabase);
   const first = async () => (await books.getStory(OWNER_ID, bookId)).topics[0]!;
   const { key: topicKey, mainQuestions, followUpMinutes } = await first();
   expect(mainQuestions).toHaveLength(1);
@@ -389,7 +392,7 @@ it('et rettet svar vises som opdateret, et urørt svar gør ikke', async () => {
     ...book,
     progress: { ...book.progress, stage: 'interview' },
   });
-  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue, supabase);
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
   const edited = await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Vi boede i Ribe.' });
   await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Far var bager.' });
@@ -412,7 +415,7 @@ it('et svar, vi ikke kunne læse, er markeret, til det er rettet', async () => {
     ...book,
     progress: { ...book.progress, stage: 'interview' },
   });
-  const service = new InterviewService(db, books, {} as Queue, followUpQueue);
+  const service = new InterviewService(db, books, {} as Queue, followUpQueue, supabase);
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
   const filler = await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Lorem ipsum dolor.' });
   await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Far var bager.' });
@@ -444,7 +447,7 @@ it('en rettelse og en sletning af et svar lægger nye spørgsmål til emnet i k�
       jobs.push(data);
     },
   } as unknown as Queue;
-  const service = new InterviewService(db, books, {} as Queue, queue);
+  const service = new InterviewService(db, books, {} as Queue, queue, supabase);
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
   const answer = await service.saveText(OWNER_ID, bookId, { topicKey, text: 'Vi boede i Ribe.' });
   jobs.length = 0;
@@ -464,6 +467,7 @@ it('et opfølgende spørgsmål fra et andet emne afvises', async () => {
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     {} as Queue,
     followUpQueue,
+    supabase,
   );
   const [first, second] = (await service.listAnswers(OWNER_ID, bookId)).topics;
   const [question] = await db
@@ -489,6 +493,7 @@ it('et meldt opfølgende spørgsmål forsvinder, og der bedes om nye, når emnet
     new BooksService(db, {} as Queue, new AnalyticsService(db, null)),
     {} as Queue,
     { add } as unknown as Queue,
+    supabase,
   );
   const topicKey = (await service.listAnswers(OWNER_ID, bookId)).topics[0]!.key;
   const [first, second] = await db

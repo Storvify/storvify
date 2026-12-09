@@ -14,12 +14,11 @@ import {
   type Paragraph,
   type SampleVoice,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { and, asc, eq, ne, sum } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
-import { isFinalFailure } from '../ai/budget';
+import { errorMessage, isFinalFailure } from '../ai/budget';
 import { DB } from '../db/db.module';
+import { supabase } from '../supabase/supabase';
 import { sendBookMail } from '../mail/book-mail';
 import { sendMail, SUPPORT_EMAIL } from '../mail/mail';
 import { MODEL, speak, STOCK_VOICE_IDS, toWords, withOwnClone } from './elevenlabs';
@@ -41,9 +40,7 @@ interface PendingChapter {
 @Injectable()
 export class BookVoicing {
   private readonly logger = new Logger(BookVoicing.name);
-  private readonly storage = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage;
+  private readonly storage = supabase.storage;
 
   constructor(@Inject(DB) private readonly db: Db) {}
 
@@ -155,7 +152,7 @@ export class BookVoicing {
 
   // Sidste forsøg: kapitlerne uden lyd bliver failed, og support får besked.
   private async fail(bookId: string, err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     await this.db
       .update(chapterAudio)
       .set({ status: 'failed', error: message })

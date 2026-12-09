@@ -1,5 +1,5 @@
 import { BadRequestException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
-import { supportAttachments, type Db } from '@storvify/db';
+import { supportAttachments, type Db, type Tx } from '@storvify/db';
 import { SUPPORT_ATTACHMENT_MAX_BYTES, type SupportAttachment, type SupportAttachmentMime } from '@storvify/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -13,8 +13,6 @@ export interface UploadedFile {
   mimeType: string;
   file: Buffer;
 }
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Filnavnet står URL-encodet i X-File-Name, fordi headere kun må have ASCII. */
 function decodeFileName(name: string | undefined): string {

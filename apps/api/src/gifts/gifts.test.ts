@@ -49,7 +49,7 @@ beforeEach(async () => {
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: BUYER }, { id: RECIPIENT }, { id: OTHER }]);
   queue = { add: vi.fn().mockResolvedValue(undefined) };
-  gifts = new GiftsService(db, { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService, queue as never);
+  gifts = new GiftsService(db, { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService, queue as never, {} as never);
   booksService = new BooksService(db, {} as never, new AnalyticsService(db, null));
 });
 
@@ -283,6 +283,12 @@ describe('gavebeviser', () => {
     expect((await gifts.list(BUYER)).gifts[0]).toMatchObject({ fromName: 'Sofie og Jonas', message: 'Til lykke' });
     await expect(gifts.updateGreeting(OTHER, row!.id, { fromName: 'X', message: null })).rejects.toThrow(NotFoundException);
     await gifts.redeem(RECIPIENT, 'PAIDCODE2345');
+    await expect(gifts.updateGreeting(BUYER, row!.id, { fromName: 'X', message: null })).rejects.toThrow(ConflictException);
+  });
+
+  it('køberen kan ikke rette hilsenen på en udløbet print-gave', async () => {
+    await gift({ delivery: 'print', recipientEmail: null, paidAt: new Date('2020-01-01T10:00:00Z') });
+    const [row] = await db.select().from(giftCards);
     await expect(gifts.updateGreeting(BUYER, row!.id, { fromName: 'X', message: null })).rejects.toThrow(ConflictException);
   });
 

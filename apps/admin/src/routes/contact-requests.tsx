@@ -1,8 +1,9 @@
-import { ApiError, useAdminThread, useAdminThreads, useUpdateThread } from '@storvify/api-client';
+import { hasStatus, useAdminThread, useAdminThreads, useUpdateThread } from '@storvify/api-client';
 import {
   ContactStatusSchema,
   ContactTopicSchema,
   ThreadOriginFilterSchema,
+  contactStatusOf,
   type AdminThread,
   type ContactStatus,
 } from '@storvify/shared';
@@ -32,6 +33,7 @@ import {
 } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { Spaced } from '../components/spaced';
+import { paths } from '../lib/paths';
 
 // Status vises med flade og tekst, ikke statusfarver, som designsystemet ikke har endnu.
 const statusBadge: Record<ContactStatus, string> = {
@@ -41,13 +43,6 @@ const statusBadge: Record<ContactStatus, string> = {
   closed: 'border border-dashed border-base-content',
 };
 
-// Samme regel som api'ens filter: lukket vinder over ulæst, der vinder over
-// besvaret. Besvaret sættes af et sendt svar, aldrig i hånden.
-function statusOf(item: AdminThread): ContactStatus {
-  if (item.closedAt) return 'closed';
-  if (!item.readAt) return 'new';
-  return item.handledAt ? 'handled' : 'read';
-}
 
 // Emnet, editoren foreslår: henvendelsens eget ("Din henvendelse #1042"), ellers "Re: <emne>".
 function replySubject(item: AdminThread): string {
@@ -195,12 +190,12 @@ function shortTime(iso: string, locale: string): string {
 
 function ListRow({ item, selected, search }: { item: AdminThread; selected: boolean; search: string }) {
   const { t, locale } = useI18n();
-  const status = statusOf(item);
+  const status = contactStatusOf(item);
   const isNew = status === 'new';
   return (
     <li>
       <Link
-        to={`/contact-requests/${item.id}${search}`}
+        to={`${paths.contactRequest(item.id)}${search}`}
         aria-current={selected ? 'page' : undefined}
         className="flex items-start gap-3 px-4 py-4 hover:bg-base-300/50 aria-[current=page]:bg-base-300 aria-[current=page]:shadow-[inset_4px_0_0_var(--color-secondary)] sm:px-5"
       >
@@ -258,16 +253,16 @@ function Detail({
   }, [unread, id, mutate]);
 
   const markUnread = () =>
-    update.mutate({ id, input: { read: false } }, { onSuccess: () => navigate(`/contact-requests${search}`) });
+    update.mutate({ id, input: { read: false } }, { onSuccess: () => navigate(`${paths.contactRequests}${search}`) });
 
   const back = (
-    <Link to={`/contact-requests${search}`} className="btn btn-ghost btn-sm -ml-2 xl:hidden">
+    <Link to={`${paths.contactRequests}${search}`} className="btn btn-ghost btn-sm -ml-2 xl:hidden">
       <ChevronLeftIcon className="size-4" />
       {t('contact.back')}
     </Link>
   );
 
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (hasStatus(query.error, 404)) {
     return (
       <div className="space-y-3">
         {back}
@@ -287,7 +282,7 @@ function Detail({
     );
   }
 
-  const status = statusOf(item);
+  const status = contactStatusOf(item);
   const closed = item.closedAt !== null;
 
   return (
@@ -331,7 +326,7 @@ function Detail({
               {item.customerName && <span className="font-bold">{item.customerName}</span>}
               <span className="sv-muted">{item.customerEmail}</span>
               {item.userId && (
-                <Link to={`/users/${item.userId}`} className="font-medium underline underline-offset-2">
+                <Link to={paths.user(item.userId)} className="font-medium underline underline-offset-2">
                   {t('contact.openUser')}
                 </Link>
               )}

@@ -1,5 +1,5 @@
-import { ApiError, useFeedbackFromMessage } from '@storvify/api-client';
-import { FeedbackTopicSchema, type FeedbackTopic, type SupportMessage } from '@storvify/shared';
+import { hasStatus, useFeedbackFromMessage } from '@storvify/api-client';
+import { FEEDBACK_MESSAGE_MAX, FeedbackTopicSchema, type FeedbackTopic, type SupportMessage } from '@storvify/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { useScrollLock } from '../lib/use-scroll-lock';
@@ -94,7 +94,7 @@ function CreateFeedbackPanel({ message, onClose }: { message: SupportMessage; on
     create.mutate({ topics, message: text.trim() }, { onSuccess: onClose });
   };
 
-  const duplicate = create.error instanceof ApiError && create.error.status === 409;
+  const duplicate = hasStatus(create.error, 409);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="presentation">
@@ -128,7 +128,7 @@ function CreateFeedbackPanel({ message, onClose }: { message: SupportMessage; on
             <span className="text-[15px] font-medium">{t('message.feedbackText')}</span>
             <textarea
               required
-              maxLength={5000}
+              maxLength={FEEDBACK_MESSAGE_MAX}
               value={text}
               onChange={(event) => setText(event.target.value)}
               className="textarea max-h-80 min-h-32 w-full text-base leading-relaxed field-sizing-content"

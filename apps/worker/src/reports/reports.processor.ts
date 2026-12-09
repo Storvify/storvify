@@ -1,7 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { books, giftCards, isTester, orders, profiles, realBook, type Db } from '@storvify/db';
-import { QUEUES } from '@storvify/shared';
+import { QUEUES, TIME_ZONE } from '@storvify/shared';
 import { Queue } from 'bullmq';
 import { and, eq, gte, lt, not, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
@@ -10,7 +10,6 @@ import { sendMail } from '../mail/mail';
 
 const DAILY_REPORT = 'daily-signups';
 const REPORT_EMAIL = 'mail@arzonic.com';
-const TIME_ZONE = 'Europe/Copenhagen';
 
 interface Day {
   start: Date;

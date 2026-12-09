@@ -1,14 +1,12 @@
 import { answeredMainQuestions, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
-import type { useI18n } from '../i18n/i18n';
+import type { Translate } from '../i18n/i18n';
 
 type StoryTopic = BookStory['topics'][number];
-type T = ReturnType<typeof useI18n>['t'];
-
 /**
  * Emnets hovedspørgsmål, som det blev stillet i interviewet. Bøger fra før
  * hovedspørgsmålene har intet, så står der "Fortæl om <titel>".
  */
-function topicQuestion(topic: { title: string; question: string | null }, t: T): string {
+function topicQuestion(topic: { title: string; question: string | null }, t: Translate): string {
   return topic.question ?? t('interview.question', { topic: lowerFirst(topic.title) });
 }
 
@@ -16,7 +14,7 @@ function topicQuestion(topic: { title: string; question: string | null }, t: T):
  * Emnets hovedspørgsmål i den rækkefølge, de stilles, med tekst. En ældre api
  * sender ikke listen; så er det emnets ene spørgsmål.
  */
-export function mainQuestions(topic: StoryTopic, t: T) {
+export function mainQuestions(topic: StoryTopic, t: Translate) {
   const list: StoryTopic['mainQuestions'] =
     topic.mainQuestions.length > 0
       ? topic.mainQuestions
@@ -36,7 +34,7 @@ export function mainCount(topic: StoryTopic | undefined): number {
  * reservespørgsmål fra banken står i stedet for hovedspørgsmålet `main` og
  * tæller som svar på det; `reserveId` er dets id i banken.
  */
-export type MainAsk = { id: string; kind: 'main'; main: number; text: string; reserveId?: string };
+type MainAsk = { id: string; kind: 'main'; main: number; text: string; reserveId?: string };
 export type Ask = TopicFollowUp | MainAsk;
 
 export const mainAsk = (main: number, text: string): MainAsk => ({ id: `main-${main}`, kind: 'main', main, text });
@@ -49,6 +47,17 @@ export const reserveAsk = (main: number, reserveId: string, text: string): MainA
   reserveId,
 });
 
+/** Felterne i et nyt svar, der siger, hvilket spørgsmål det er givet til. */
+export function askInput(ask: Ask | null | undefined): {
+  followUpId: string | undefined;
+  questionIndex: number | undefined;
+  reserveQuestionId: string | undefined;
+} {
+  return ask?.kind === 'main'
+    ? { followUpId: undefined, questionIndex: ask.main, reserveQuestionId: ask.reserveId }
+    : { followUpId: ask?.id, questionIndex: undefined, reserveQuestionId: undefined };
+}
+
 /** Spørgsmålet, et svar er givet til, når det er et hovedspørgsmål eller en reserve til det. */
 export function answerMainAsk(
   answer: { reserve: { id: string; text: string } | null },
@@ -59,13 +68,13 @@ export function answerMainAsk(
 }
 
 /** Emnets hovedspørgsmål uden svar, i rækkefølge. */
-export function openMainAsks(topic: StoryTopic, answers: BookAnswers['topics'][number]['answers'], t: T): MainAsk[] {
+export function openMainAsks(topic: StoryTopic, answers: BookAnswers['topics'][number]['answers'], t: Translate): MainAsk[] {
   const answered = answeredMainQuestions(answers);
   return mainQuestions(topic, t).flatMap((main, i) => (answered.has(i) ? [] : [mainAsk(i, main.text)]));
 }
 
 /** Mærket over et spørgsmål: "Spørgsmål 2" eller slagsen for et opfølgende. */
-export function askLabel(ask: Ask, t: T): string {
+export function askLabel(ask: Ask, t: Translate): string {
   return ask.kind === 'main'
     ? t('interview.mainQuestionN', { n: ask.main + 1 })
     : t(`interview.followUp.${ask.kind}`);

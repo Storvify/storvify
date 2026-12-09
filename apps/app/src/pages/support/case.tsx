@@ -1,5 +1,5 @@
 import {
-  ApiError,
+  hasStatus,
   useCase,
   useOpenAttachment,
   useReplyCase,
@@ -10,9 +10,9 @@ import {
   SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_ATTACHMENTS_PER_MESSAGE,
   SupportAttachmentMimeSchema,
-  type CustomerCase,
   type CustomerCaseMessage,
   type SupportAttachment,
+  SUPPORT_MESSAGE_MAX,
 } from '@storvify/shared';
 import { motion } from 'motion/react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -26,10 +26,11 @@ import {
   UserIcon,
   XIcon,
 } from '../../components/icons';
-import { fieldClass, sendErrorKey, SupportPage } from '../../components/support/support-page';
+import { sendErrorKey, SupportPage } from '../../components/support/support-page';
+import { fieldClass } from '../../components/ui/field';
 import { SheetHandle, useDragToClose } from '../../components/ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
-import { Spaced } from '../../components/ui/spaced';
+import { StatusBadge } from '../../components/support/case-meta';
 
 // Én sag under Hjælp som en ticket: et banner med status øverst, sagens
 // nummer og emne, beskederne i rækkefølge og svarfeltet nederst. Linket står i
@@ -53,8 +54,7 @@ export function Case() {
   if (query.isPending)
     return <span className="loading loading-spinner loading-lg mx-auto my-16 text-primary" />;
   if (query.isError) {
-    const missing =
-      query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 400);
+    const missing = hasStatus(query.error, 404, 400);
     return (
       <SupportPage
         title={missing ? t('cases.notFoundTitle') : t('nav.help')}
@@ -134,49 +134,6 @@ export function Case() {
         </div>
       </section>
     </div>
-  );
-}
-
-/** Nummer (kun når det ikke står i emnet), emne og dato. */
-function useMetaParts(item: CustomerCase, date: 'created' | 'last'): (string | null)[] {
-  const { t, locale } = useI18n();
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-    new Date(date === 'created' ? item.createdAt : item.lastMessageAt),
-  );
-  return [
-    item.subject.includes(`#${item.number}`) ? null : `#${item.number}`,
-    item.topic ? t(`contact.topic.${item.topic}`) : t('cases.mail'),
-    t(date === 'created' ? 'cases.created' : 'cases.lastMessage', { date: day }),
-  ];
-}
-
-/** Status, emne og dato i listen under Hjælp. */
-export function CaseMeta({
-  item,
-  date = 'created',
-}: {
-  item: CustomerCase;
-  date?: 'created' | 'last';
-}) {
-  const parts = useMetaParts(item, date);
-  return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <StatusBadge status={item.status} />
-      <Spaced>{parts}</Spaced>
-    </span>
-  );
-}
-
-const badgeClass: Record<CustomerCase['status'], string> = {
-  waiting: 'badge-neutral',
-  answered: 'badge-primary',
-  closed: 'badge-ghost',
-};
-
-export function StatusBadge({ status }: { status: CustomerCase['status'] }) {
-  const { t } = useI18n();
-  return (
-    <span className={`badge ${badgeClass[status]} font-bold`}>{t(`cases.status.${status}`)}</span>
   );
 }
 
@@ -371,7 +328,7 @@ function ReplyForm({
       value={body}
       onChange={(event) => setBody(event.target.value)}
       placeholder={t('cases.replyPlaceholder')}
-      maxLength={5000}
+      maxLength={SUPPORT_MESSAGE_MAX}
       rows={5}
       className={`${fieldClass} resize-none py-4 text-lg leading-relaxed ${
         drag.mobile ? 'min-h-[200px] flex-1 border-2 border-primary' : 'min-h-[150px]'

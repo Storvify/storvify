@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 // Kun versionsnummeret hentes, så resten af package.json ikke ender i bundlen.
 import { version } from '../../../package.json';
 import { useI18n } from '../../i18n/i18n';
-import { LOGO_MONO, LOGO_MONO_DARK } from '../../lib/brand';
+import { LOGO_BOTTOM, LOGO_DOT, LOGO_MONO, LOGO_MONO_DARK, LOGO_TOP } from '../../lib/brand';
 import { PageLoader } from './loader';
 
 // Splash, mens appen venter på login og profil: en koral prik kører langs S'et
@@ -16,9 +16,6 @@ const SD =
   'M 72 25 C 66 17, 55 14, 45 15.5 C 32 17.5, 26 28, 31.5 37 C 37 46, 63 47.5, 69 58.5 C 75 69.5, 67 83.5, 51.5 84.5 C 42 85, 35 82, 30 77.5';
 const SW = 12.5; // stregtykkelse
 const R = SW / 2; // pennespidsens radius
-const TOP = '#FF665E'; // koral
-const BOT = '#C4234F'; // crimson
-const DOT2 = '#DE3F4B'; // lille prik
 const D1 = { x: 20.1, y: 68.2, r: 5.4 };
 const D2 = { x: 13.5, y: 59.5, r: 3.5 };
 
@@ -114,7 +111,7 @@ export function SplashScreen({ onDrawn }: { onDrawn?: () => void } = {}) {
       ball.setAttribute('cy', now.y.toFixed(2));
       ball.setAttribute('r', now.r.toFixed(2));
       ball.style.opacity = landed ? '0' : '1';
-      ball.style.fill = now.k > 0 ? BOT : '';
+      ball.style.fill = now.k > 0 ? LOGO_BOTTOM : '';
 
       trails.forEach((el, i) => {
         const b = tip(t - 0.035 * (i + 1));
@@ -193,8 +190,8 @@ export function SplashScreen({ onDrawn }: { onDrawn?: () => void } = {}) {
       <svg ref={svgRef} viewBox="17 10.5 67.5 79.5" width={88} style={{ overflow: 'visible' }} aria-hidden="true">
         <defs>
           <linearGradient id="sv-splash-g" gradientUnits="userSpaceOnUse" x1="72" y1="20" x2="26" y2="80">
-            <stop offset="0" stopColor={TOP} />
-            <stop offset="1" stopColor={BOT} />
+            <stop offset="0" stopColor={LOGO_TOP} />
+            <stop offset="1" stopColor={LOGO_BOTTOM} />
           </linearGradient>
         </defs>
         <path
@@ -208,8 +205,8 @@ export function SplashScreen({ onDrawn }: { onDrawn?: () => void } = {}) {
           strokeLinejoin="round"
           style={{ strokeDasharray: '1 1', strokeDashoffset: 1, opacity: 0 }}
         />
-        <circle ref={d1Ref} cx={D1.x} cy={D1.y} r={D1.r} fill={BOT} style={dot} />
-        <circle ref={d2Ref} cx={D2.x} cy={D2.y} r={D2.r} fill={DOT2} fillOpacity={0.8} style={dot} />
+        <circle ref={d1Ref} cx={D1.x} cy={D1.y} r={D1.r} fill={LOGO_BOTTOM} style={dot} />
+        <circle ref={d2Ref} cx={D2.x} cy={D2.y} r={D2.r} fill={LOGO_DOT} fillOpacity={0.8} style={dot} />
         <circle ref={trail2Ref} r={R} fill="url(#sv-splash-g)" style={{ opacity: 0 }} />
         <circle ref={trail1Ref} r={R} fill="url(#sv-splash-g)" style={{ opacity: 0 }} />
         <circle ref={ballRef} r={R} fill="url(#sv-splash-g)" style={{ opacity: 0 }} />

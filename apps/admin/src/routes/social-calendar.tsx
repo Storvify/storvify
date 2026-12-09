@@ -1,6 +1,6 @@
 import { useAdminPosts, useSavePost } from '@storvify/api-client';
 import { POST_SLOTS, type AdminPost, type PostProfile } from '@storvify/shared';
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   ChevronLeftIcon,
@@ -11,11 +11,12 @@ import {
   PlusIcon,
   VideoIcon,
 } from '../components/icons';
-import { inSlot, localDay, PostEditor } from '../components/post-editor';
+import { inSlot, PostEditor } from '../components/post-editor';
 import { groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
 import { LoadState, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
-import { mondayOf, SocialHeader, weekNumber } from './social';
+import { CalendarHeader } from '../components/social-header';
+import { localDay, mondayOf, weekNumber } from '../lib/dates';
 
 type View = 'month' | 'week' | 'day';
 const VIEWS = ['month', 'week', 'day'] as const;
@@ -35,7 +36,11 @@ const statusStyle: Record<AdminPost['status'], { bar: string; dot: string; card:
   approved: { bar: 'border-info', dot: 'bg-info', card: 'bg-base-100' },
   published: { bar: 'border-success', dot: 'bg-success', card: 'bg-base-100' },
   failed: { bar: 'border-error', dot: 'bg-error', card: 'bg-error/10' },
-  rejected: { bar: 'border-base-300', dot: 'bg-base-300', card: 'bg-base-100 opacity-55 line-through' },
+  rejected: {
+    bar: 'border-base-300',
+    dot: 'bg-base-300',
+    card: 'bg-base-100 opacity-55 line-through',
+  },
 };
 
 // Kun kladder og godkendte kan flyttes; de andre sætter workeren.
@@ -121,11 +126,16 @@ export function SocialCalendar() {
   const [params, setParams] = useSearchParams();
   const view: View = VIEWS.find((v) => v === params.get('view')) ?? 'week';
   const dateParam = params.get('date');
-  const anchor = useMemo(() => (dateParam ? new Date(`${dateParam}T12:00:00`) : new Date()), [dateParam]);
+  const anchor = useMemo(
+    () => (dateParam ? new Date(`${dateParam}T12:00:00`) : new Date()),
+    [dateParam],
+  );
   const { start, end } = useMemo(() => rangeOf(view, anchor), [view, anchor]);
   const list = useAdminPosts({ from: start.toISOString(), to: end.toISOString() });
   const save = useSavePost();
-  const [editing, setEditing] = useState<{ posts: AdminPost[]; day: string } | null>(null);
+  const [editing, setEditing] = useState<{ posts: AdminPost[]; day: string; time?: string } | null>(
+    null,
+  );
   const now = useNow();
   const today = localDay(now);
 
@@ -137,7 +147,9 @@ export function SocialCalendar() {
   const items = useMemo(
     () =>
       groupPosts(all)
-        .map((post) => (post.id === moving?.id ? { ...post, scheduledAt: moving.input.scheduledAt } : post))
+        .map((post) =>
+          post.id === moving?.id ? { ...post, scheduledAt: moving.input.scheduledAt } : post,
+        )
         .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
     [all, moving],
   );
@@ -156,7 +168,8 @@ export function SocialCalendar() {
     setParams({ view: nextView, ...(nextDate ? { date: nextDate } : {}) });
   };
   const step = (by: -1 | 1) => {
-    if (view === 'month') go({ date: new Date(anchor.getFullYear(), anchor.getMonth() + by, 1, 12) });
+    if (view === 'month')
+      go({ date: new Date(anchor.getFullYear(), anchor.getMonth() + by, 1, 12) });
     else go({ date: addDays(anchor, view === 'week' ? by * 7 : by) });
   };
 
@@ -183,7 +196,13 @@ export function SocialCalendar() {
     if (editing) return;
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
-      if (event.metaKey || event.ctrlKey || event.altKey || target.closest('input, textarea, select, [contenteditable]')) return;
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        target.closest('input, textarea, select, [contenteditable]')
+      )
+        return;
       if (event.key === 'ArrowLeft') step(-1);
       else if (event.key === 'ArrowRight') step(1);
       else if (event.key === 't' || event.key === 'T') go({ date: null });
@@ -197,11 +216,23 @@ export function SocialCalendar() {
   const monday = mondayOf(anchor);
   const title =
     view === 'month'
-      ? capitalize(new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(anchor))
+      ? capitalize(
+          new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(anchor),
+        )
       : view === 'week'
         ? t('social.week', { week: weekNumber(monday) })
-        : capitalize(new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(anchor));
-  const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+        : capitalize(
+            new Intl.DateTimeFormat(locale, {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            }).format(anchor),
+          );
+  const range = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
   const subtitle =
     view === 'week'
       ? range.formatRange(monday, addDays(monday, 6))
@@ -209,30 +240,66 @@ export function SocialCalendar() {
         ? String(anchor.getFullYear())
         : '';
   const planned = items.filter(
-    (p) => (p.status === 'approved' || p.status === 'published') && new Date(p.scheduledAt) >= monday && new Date(p.scheduledAt) < addDays(monday, 7),
+    (p) =>
+      (p.status === 'approved' || p.status === 'published') &&
+      new Date(p.scheduledAt) >= monday &&
+      new Date(p.scheduledAt) < addDays(monday, 7),
   ).length;
 
-  const shared = { byDay, profiles, loaded: !!list.data, today, now, onOpen: (post: AdminPost) => setEditing({ posts: siblingsOf(all, post), day: localDay(new Date(post.scheduledAt)) }), onNew: (day: string) => setEditing({ posts: [], day }), onMove: move };
+  const shared = {
+    byDay,
+    profiles,
+    loaded: !!list.data,
+    today,
+    now,
+    onOpen: (post: AdminPost) =>
+      setEditing({ posts: siblingsOf(all, post), day: localDay(new Date(post.scheduledAt)) }),
+    onNew: (day: string, time?: string) => setEditing({ posts: [], day, time }),
+    onMove: move,
+  };
 
   return (
     <div className="space-y-5">
-      <SocialHeader
+      <CalendarHeader
         action={
-          <button type="button" className="btn btn-primary" onClick={() => setEditing({ posts: [], day: view === 'day' ? localDay(anchor) : today })}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() =>
+              setEditing({ posts: [], day: view === 'day' ? localDay(anchor) : today })
+            }
+          >
             <PlusIcon className="size-[18px]" />
             {t('social.new')}
           </button>
         }
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-ghost" onClick={() => go({ date: null })} title="T">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => go({ date: null })}
+          title="T"
+        >
           {t('social.today')}
         </button>
         <div className="flex gap-1">
-          <button type="button" className={`${softButton} btn-square`} aria-label={t('social.prev')} title="←" onClick={() => step(-1)}>
+          <button
+            type="button"
+            className={`${softButton} btn-square`}
+            aria-label={t('social.prev')}
+            title="←"
+            onClick={() => step(-1)}
+          >
             <ChevronLeftIcon className="size-5" />
           </button>
-          <button type="button" className={`${softButton} btn-square`} aria-label={t('social.next')} title="→" onClick={() => step(1)}>
+          <button
+            type="button"
+            className={`${softButton} btn-square`}
+            aria-label={t('social.next')}
+            title="→"
+            onClick={() => step(1)}
+          >
             <ChevronRightIcon className="size-5" />
           </button>
         </div>
@@ -240,8 +307,14 @@ export function SocialCalendar() {
           {title}
           {subtitle && <span className="sv-muted ml-2 text-[15px] font-normal">{subtitle}</span>}
         </h2>
-        {(list.isFetching || save.isPending) && <span className="loading loading-spinner loading-sm sv-muted" />}
-        <div role="group" aria-label={t('social.views')} className="ml-auto inline-flex rounded-full bg-base-200 p-1">
+        {(list.isFetching || save.isPending) && (
+          <span className="loading loading-spinner loading-sm sv-muted" />
+        )}
+        <div
+          role="group"
+          aria-label={t('social.views')}
+          className="ml-auto inline-flex rounded-full bg-base-200 p-1"
+        >
           {VIEWS.map((v) => (
             <button
               key={v}
@@ -264,18 +337,41 @@ export function SocialCalendar() {
         ))}
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-4 rounded-sm bg-secondary/25" />
-          {t('social.slots', { morning: `${POST_SLOTS[0].from}-${POST_SLOTS[0].to}`, evening: `${POST_SLOTS[1].from}-${POST_SLOTS[1].to}` })}
+          {t('social.slots', {
+            morning: `${POST_SLOTS[0].from}-${POST_SLOTS[0].to}`,
+            evening: `${POST_SLOTS[1].from}-${POST_SLOTS[1].to}`,
+          })}
         </span>
-        {view === 'week' && <span className="ml-auto">{t('social.planned', { count: planned })}</span>}
+        {view === 'week' && (
+          <span className="ml-auto">{t('social.planned', { count: planned })}</span>
+        )}
       </div>
       {save.isError && <p className="text-[14px] text-error">{t('social.moveError')}</p>}
       <LoadState pending={false} error={list.error} skeleton={null} />
       {view === 'month' ? (
-        <MonthView {...shared} start={start} end={end} month={anchor.getMonth()} onDay={(day) => go({ view: 'day', date: day })} onWeek={(day) => go({ view: 'week', date: day })} />
+        <MonthView
+          {...shared}
+          start={start}
+          end={end}
+          month={anchor.getMonth()}
+          onDay={(day) => go({ view: 'day', date: day })}
+          onWeek={(day) => go({ view: 'week', date: day })}
+        />
       ) : (
-        <TimeGrid {...shared} days={view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(start, i)) : [start]} onDay={(day) => go({ view: 'day', date: day })} />
+        <TimeGrid
+          {...shared}
+          days={view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(start, i)) : [start]}
+          onDay={(day) => go({ view: 'day', date: day })}
+        />
       )}
-      {editing && <PostEditor posts={editing.posts} day={editing.day} onClose={() => setEditing(null)} />}
+      {editing && (
+        <PostEditor
+          posts={editing.posts}
+          day={editing.day}
+          time={editing.time}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
@@ -289,7 +385,8 @@ type Shared = {
   today: string;
   now: Date;
   onOpen: (post: AdminPost) => void;
-  onNew: (day: string) => void;
+  // Et nyt opslag den dag, evt. på det klokkeslæt ("hh:mm"), man klikkede på.
+  onNew: (day: string, time?: string) => void;
   onMove: (post: AdminPost, to: Date) => void;
 };
 
@@ -325,7 +422,13 @@ function dragProps(post: AdminPost) {
   };
 }
 
-function PlatformIcons({ post, profiles }: { post: AdminPost; profiles: PostProfile[] | undefined }) {
+function PlatformIcons({
+  post,
+  profiles,
+}: {
+  post: AdminPost;
+  profiles: PostProfile[] | undefined;
+}) {
   const { t } = useI18n();
   return (
     <span className="sv-muted inline-flex shrink-0 items-center gap-0.5">
@@ -349,7 +452,13 @@ function Thumb({ post, size }: { post: AdminPost; size: string }) {
     );
   }
   return post.mediaUrl ? (
-    <img src={post.mediaUrl} alt="" loading="lazy" draggable={false} className={`${size} shrink-0 rounded-lg bg-base-300 object-cover`} />
+    <img
+      src={post.mediaUrl}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      className={`${size} shrink-0 rounded-lg bg-base-300 object-cover`}
+    />
   ) : (
     <span className={`${size} grid shrink-0 place-items-center rounded-lg bg-base-300`}>
       <ImageIcon className="sv-muted size-4" />
@@ -368,12 +477,12 @@ function usePostLabel() {
         t(`social.status.${post.status}`),
         post.platforms.map((p) => t(`social.platform.${p}`)).join(', '),
         post.caption.slice(0, 80),
-      ].join(' · '),
+      ].join(', '),
   };
 }
 
 // Måned: hele uger fra mandag. Opslag kan trækkes til en anden dag og
-// beholder deres klokkeslæt.
+// beholder deres klokkeslæt. Et klik på en tom plads giver et nyt opslag.
 function MonthView({
   byDay,
   profiles,
@@ -386,12 +495,22 @@ function MonthView({
   onMove,
   onDay,
   onWeek,
-}: Shared & { start: Date; end: Date; month: number; onDay: (day: Date) => void; onWeek: (day: Date) => void }) {
+}: Shared & {
+  start: Date;
+  end: Date;
+  month: number;
+  onDay: (day: Date) => void;
+  onWeek: (day: Date) => void;
+}) {
   const { t, locale } = useI18n();
   const { time, label } = usePostLabel();
   const [over, setOver] = useState<string | null>(null);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-  const longDay = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const longDay = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   const weeks: Date[] = [];
   for (let monday = start; monday < end; monday = addDays(monday, 7)) weeks.push(monday);
 
@@ -415,7 +534,10 @@ function MonthView({
           ))}
         </div>
         {weeks.map((monday) => (
-          <div key={localDay(monday)} className="grid grid-cols-[40px_repeat(7,minmax(0,1fr))] border-b border-base-300 last:border-b-0">
+          <div
+            key={localDay(monday)}
+            className="grid grid-cols-[40px_repeat(7,minmax(0,1fr))] border-b border-base-300 last:border-b-0"
+          >
             <button
               type="button"
               onClick={() => onWeek(monday)}
@@ -448,16 +570,25 @@ function MonthView({
                     const to = target(date);
                     if (dragged && to) onMove(dragged.post, to);
                   }}
+                  // Et klik på dagens tomme plads giver et nyt opslag den dag.
+                  // Med tastaturet bruges plusknappen.
+                  onClick={(event) => {
+                    if (!past && !(event.target as HTMLElement).closest('button')) onNew(day);
+                  }}
                   className={`group flex min-h-32 flex-col gap-1 border-l border-base-300 p-1.5 transition-colors ${
                     over === day ? 'bg-primary/10' : outside ? 'bg-base-100/40' : ''
-                  }`}
+                  } ${past ? '' : 'cursor-pointer hover:bg-base-300/30'}`}
                 >
                   <header className="flex items-center justify-between px-1">
                     <button
                       type="button"
                       onClick={() => onDay(date)}
                       className={`grid size-7 place-items-center rounded-full text-[14px] tabular-nums transition-colors ${
-                        isToday ? 'bg-primary font-bold text-primary-content' : outside ? 'sv-muted hover:bg-base-300' : 'font-medium hover:bg-base-300'
+                        isToday
+                          ? 'bg-primary font-bold text-primary-content'
+                          : outside
+                            ? 'sv-muted hover:bg-base-300'
+                            : 'font-medium hover:bg-base-300'
                       }`}
                     >
                       {date.getDate()}
@@ -485,13 +616,21 @@ function MonthView({
                         movable(post) ? 'cursor-grab active:cursor-grabbing' : ''
                       }`}
                     >
-                      <span className={`font-bold tabular-nums ${offSlot(post) ? 'text-warning' : ''}`}>{time(post)}</span>
+                      <span
+                        className={`font-bold tabular-nums ${offSlot(post) ? 'text-warning' : ''}`}
+                      >
+                        {time(post)}
+                      </span>
                       <span className="min-w-0 flex-1 truncate">{post.caption}</span>
                       <PlatformIcons post={post} profiles={profiles.get(post.id)} />
                     </button>
                   ))}
                   {posts.length > shown.length && (
-                    <button type="button" onClick={() => onDay(date)} className="sv-muted rounded-md px-1.5 text-left text-[13px] font-medium hover:text-base-content">
+                    <button
+                      type="button"
+                      onClick={() => onDay(date)}
+                      className="sv-muted rounded-md px-1.5 text-left text-[13px] font-medium hover:text-base-content"
+                    >
                       {t('social.more', { count: posts.length - shown.length })}
                     </button>
                   )}
@@ -507,23 +646,45 @@ function MonthView({
 
 // Uge og dag: et tidsgitter med døgnets timer, de faste tidsrum fremhævet og
 // en linje for "nu". Opslag kan trækkes til en anden dag og et andet
-// tidspunkt (hele kvarterer).
-function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, onMove, onDay }: Shared & { days: Date[]; onDay: (day: Date) => void }) {
+// tidspunkt (hele kvarterer). Et klik på en tom plads giver et nyt opslag på
+// det kvarter, man klikkede på.
+function TimeGrid({
+  days,
+  byDay,
+  profiles,
+  today,
+  now,
+  loaded,
+  onOpen,
+  onNew,
+  onMove,
+  onDay,
+}: Shared & { days: Date[]; onDay: (day: Date) => void }) {
   const { t, locale } = useI18n();
   const { time, label } = usePostLabel();
   const scroller = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState<{ day: string; minutes: number } | null>(null);
+  // Det kvarter, musen står over, hvor et klik laver et nyt opslag.
+  const [hover, setHover] = useState<{ day: string; minutes: number } | null>(null);
   const single = days.length === 1;
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-  const longDay = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const longDay = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   const hourFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
-  const cols = single ? 'grid-cols-[56px_minmax(0,1fr)]' : 'grid-cols-[56px_repeat(7,minmax(0,1fr))]';
+  const cols = single
+    ? 'grid-cols-[56px_minmax(0,1fr)]'
+    : 'grid-cols-[56px_repeat(7,minmax(0,1fr))]';
 
   // Rul til periodens første opslag, ellers til morgenens tidsrum. Kun når
   // perioden skifter, ikke når et opslag flyttes.
   const firstDay = localDay(days[0]!);
   const earliest = Math.min(
-    ...days.flatMap((date) => (byDay.get(localDay(date)) ?? []).map((post) => minutesOf(new Date(post.scheduledAt)))),
+    ...days.flatMap((date) =>
+      (byDay.get(localDay(date)) ?? []).map((post) => minutesOf(new Date(post.scheduledAt))),
+    ),
   );
   const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
@@ -533,13 +694,30 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
     scroller.current.scrollTop = (minutes / 60 - 1) * HOUR_HEIGHT;
   }, [loaded, firstDay, earliest]);
 
-  function target(day: string, event: DragEvent<HTMLElement>): { minutes: number; to: Date } | null {
+  function target(
+    day: string,
+    event: DragEvent<HTMLElement>,
+  ): { minutes: number; to: Date } | null {
     if (!dragged) return null;
     const y = event.clientY - event.currentTarget.getBoundingClientRect().top - dragged.grabY;
     const raw = (y / HOUR_HEIGHT) * 60;
-    const minutes = Math.min(24 * 60 - SNAP_MINUTES, Math.max(0, Math.round(raw / SNAP_MINUTES) * SNAP_MINUTES));
+    const minutes = Math.min(
+      24 * 60 - SNAP_MINUTES,
+      Math.max(0, Math.round(raw / SNAP_MINUTES) * SNAP_MINUTES),
+    );
     const to = at(day, minutes);
     return to > new Date() ? { minutes, to } : null;
+  }
+
+  /** Kvarteret under musen, hvis det ikke er gået, og musen ikke står på et opslag. */
+  function spot(day: string, event: MouseEvent<HTMLElement>): number | null {
+    if ((event.target as HTMLElement).closest('button')) return null;
+    const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
+    const minutes = Math.min(
+      24 * 60 - SNAP_MINUTES,
+      Math.max(0, Math.floor(((y / HOUR_HEIGHT) * 60) / SNAP_MINUTES) * SNAP_MINUTES),
+    );
+    return at(day, minutes) > new Date() ? minutes : null;
   }
 
   return (
@@ -551,7 +729,10 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
             const day = localDay(date);
             const isToday = day === today;
             return (
-              <div key={day} className="flex items-center justify-between gap-1 border-l border-base-300 px-2 py-2">
+              <div
+                key={day}
+                className="flex items-center justify-between gap-1 border-l border-base-300 px-2 py-2"
+              >
                 <button
                   type="button"
                   onClick={() => onDay(date)}
@@ -563,7 +744,9 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
                   >
                     {date.getDate()}
                   </span>
-                  <span className="sv-muted text-[13px] uppercase tracking-wider">{weekday.format(date).replace('.', '')}</span>
+                  <span className="sv-muted text-[13px] uppercase tracking-wider">
+                    {weekday.format(date).replace('.', '')}
+                  </span>
                 </button>
                 {day >= today && (
                   <button
@@ -601,15 +784,32 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
                   key={day}
                   role="group"
                   aria-label={longDay.format(date)}
-                  className={`relative border-l border-base-300 ${past ? 'bg-base-100/40' : ''}`}
+                  className={`relative border-l border-base-300 ${past ? 'bg-base-100/40' : ''} ${hover?.day === day ? 'cursor-pointer' : ''}`}
+                  onMouseMove={(event) => {
+                    const minutes = spot(day, event);
+                    if (minutes === null) return setHover(null);
+                    if (hover?.day !== day || hover.minutes !== minutes) setHover({ day, minutes });
+                  }}
+                  onMouseLeave={() => setHover(null)}
+                  onClick={(event) => {
+                    const minutes = spot(day, event);
+                    if (minutes === null) return;
+                    setHover(null);
+                    onNew(
+                      day,
+                      `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
+                    );
+                  }}
                   onDragOver={(event) => {
                     const hit = target(day, event);
                     if (!hit) return setOver(null);
                     event.preventDefault();
-                    if (over?.day !== day || over.minutes !== hit.minutes) setOver({ day, minutes: hit.minutes });
+                    if (over?.day !== day || over.minutes !== hit.minutes)
+                      setOver({ day, minutes: hit.minutes });
                   }}
                   onDragLeave={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                      setOver(null);
                   }}
                   onDrop={(event) => {
                     event.preventDefault();
@@ -619,7 +819,11 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
                   }}
                 >
                   {Array.from({ length: 24 }, (_, i) => (
-                    <div key={i} className="border-b border-base-300/70" style={{ height: HOUR_HEIGHT }} />
+                    <div
+                      key={i}
+                      className="border-b border-base-300/70"
+                      style={{ height: HOUR_HEIGHT }}
+                    />
                   ))}
                   {POST_SLOTS.map((slot) => {
                     const from = toMinutes(slot.from);
@@ -628,7 +832,10 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
                         key={slot.from}
                         aria-hidden
                         className="pointer-events-none absolute inset-x-0 bg-secondary/7"
-                        style={{ top: (from / 60) * HOUR_HEIGHT, height: ((toMinutes(slot.to) - from) / 60) * HOUR_HEIGHT }}
+                        style={{
+                          top: (from / 60) * HOUR_HEIGHT,
+                          height: ((toMinutes(slot.to) - from) / 60) * HOUR_HEIGHT,
+                        }}
                       />
                     );
                   })}
@@ -648,6 +855,16 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
                       style={{ top: (over.minutes / 60) * HOUR_HEIGHT, height: CARD_HEIGHT }}
                     >
                       {hourFormat.format(at(day, over.minutes))}
+                    </div>
+                  )}
+                  {hover?.day === day && !over && (
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-1 z-10 flex items-start gap-1 rounded-lg border-2 border-dashed border-primary/40 px-2 py-1 text-[13px] font-bold tabular-nums"
+                      style={{ top: (hover.minutes / 60) * HOUR_HEIGHT, height: CARD_HEIGHT }}
+                    >
+                      <PlusIcon className="mt-0.5 size-3.5" />
+                      {hourFormat.format(at(day, hover.minutes))}
                     </div>
                   )}
                   {layout(byDay.get(day) ?? []).map(({ post, top, lane, lanes }) => {
@@ -674,11 +891,23 @@ function TimeGrid({ days, byDay, profiles, today, now, loaded, onOpen, onNew, on
                         {!compact && <Thumb post={post} size={single ? 'size-11' : 'size-10'} />}
                         <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
                           <span className="flex items-center gap-1.5 text-[13px]">
-                            <span className={`font-bold tabular-nums ${offSlot(post) ? 'text-warning' : ''}`}>{time(post)}</span>
-                            {!compact && <PlatformIcons post={post} profiles={profiles.get(post.id)} />}
-                            {single && <span className="sv-muted ml-auto">{t(`social.status.${post.status}`)}</span>}
+                            <span
+                              className={`font-bold tabular-nums ${offSlot(post) ? 'text-warning' : ''}`}
+                            >
+                              {time(post)}
+                            </span>
+                            {!compact && (
+                              <PlatformIcons post={post} profiles={profiles.get(post.id)} />
+                            )}
+                            {single && (
+                              <span className="sv-muted ml-auto">
+                                {t(`social.status.${post.status}`)}
+                              </span>
+                            )}
                           </span>
-                          <span className={`text-[13px] ${single ? 'line-clamp-1' : 'truncate'}`}>{post.caption}</span>
+                          <span className={`text-[13px] ${single ? 'line-clamp-1' : 'truncate'}`}>
+                            {post.caption}
+                          </span>
                         </span>
                       </button>
                     );

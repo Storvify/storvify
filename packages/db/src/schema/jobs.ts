@@ -1,4 +1,4 @@
-import { JobStatusSchema, type JobStatus } from '@storvify/shared';
+import { JobStatusSchema, type AiStep, type JobStatus } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -55,7 +55,7 @@ export const aiUsage = pgTable(
     // Null for kald, der ikke hører til en bog (SoMe-udkast, #107).
     bookId: uuid().references(() => books.id, { onDelete: 'cascade' }),
     jobId: uuid().references(() => generationJobs.id, { onDelete: 'set null' }),
-    step: text().notNull(),
+    step: text().$type<AiStep>().notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull(),
     outputTokens: integer().notNull(),

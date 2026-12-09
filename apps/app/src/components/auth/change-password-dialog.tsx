@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { hasPassword, updateWithCurrentPassword } from '../../lib/current-password';
-import { supabase } from '../../lib/supabase';
+import { PASSWORD_MIN_LENGTH, supabase } from '../../lib/supabase';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { FormError } from '../ui/form-error';
 
@@ -93,12 +93,12 @@ export function ChangePasswordDialog({ user, onClose, onSaved }: { user: User; o
             name="password"
             type="password"
             autoComplete="new-password"
-            minLength={6}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             autoFocus={create}
             className="input input-lg w-full text-[17px]"
           />
-          <p className="label">{t('signup.passwordHint')}</p>
+          <p className="label">{t('signup.passwordHint', { min: PASSWORD_MIN_LENGTH })}</p>
         </fieldset>
         {error && (
           <div className="mt-3">

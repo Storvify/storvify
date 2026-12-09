@@ -589,8 +589,9 @@ anmode i appen.
 
 ## Delte bøger
 
-Privat (standard), kun med link, eller offentlig. Vises på
-`storvify.com/b/{slug}`.
+Privat (standard), kun med link, eller offentlig. Skal vises på
+`storvify.com/b/{slug}`. Ikke bygget endnu: api'en har intet endpoint til det,
+og ruten i `apps/web` er fjernet, indtil featuren bygges (M10, #108).
 
 ## Sager
 

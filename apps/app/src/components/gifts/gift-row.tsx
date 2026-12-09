@@ -1,8 +1,9 @@
 import type { Gift } from '@storvify/shared';
 import { Link } from 'react-router';
-import { useI18n } from '../../i18n/i18n';
+import { useI18n, type Translate } from '../../i18n/i18n';
 import { formatDay, formatMoment, formatTime } from '../../lib/format-day';
 import { GIFT_PLUM, GiftCard } from './gift-card';
+import { giftPath } from '../../lib/paths';
 
 /** Farven på mærket med en gaves status. */
 export const GIFT_BADGE: Record<Gift['status'], string> = {
@@ -14,7 +15,7 @@ export const GIFT_BADGE: Record<Gift['status'], string> = {
 };
 
 /** Hvor gaven står, i én linje: sendes, sendt, klar til print, indløst eller udløbet. */
-export function giftStatusLine(gift: Gift, locale: string, t: ReturnType<typeof useI18n>['t']): string {
+export function giftStatusLine(gift: Gift, locale: string, t: Translate): string {
   switch (gift.status) {
     case 'scheduled':
       return t('gifts.row.scheduled', {
@@ -38,7 +39,7 @@ export function GiftRow({ gift }: { gift: Gift }) {
   const { locale, t } = useI18n();
   return (
     <Link
-      to={`/gifts/${gift.id}`}
+      to={giftPath(gift.id)}
       className="flex items-center gap-4 border-t border-base-300 py-3.5 transition-colors hover:bg-base-200 focus-visible:bg-base-200"
     >
       <span aria-hidden="true" className="flex h-[45px] w-[72px] shrink-0 items-end gap-[3px] rounded-lg p-[7px]" style={{ background: GIFT_PLUM }}>
@@ -60,7 +61,7 @@ export function GiftRow({ gift }: { gift: Gift }) {
 export function GiftTile({ gift }: { gift: Gift }) {
   const { locale, t } = useI18n();
   return (
-    <Link to={`/gifts/${gift.id}`} className="group flex flex-col gap-4 rounded-box bg-base-200 p-4">
+    <Link to={giftPath(gift.id)} className="group flex flex-col gap-4 rounded-box bg-base-200 p-4">
       <GiftCard
         recipientName={gift.recipientName}
         fromName={gift.fromName}

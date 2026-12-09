@@ -33,7 +33,10 @@ import {
   CheckIcon,
   ChevronRightIcon,
   HelpIcon,
+  ListIcon,
   LockIcon,
+  MessageIcon,
+  MicIcon,
   PencilIcon,
   PlusIcon,
 } from '../../components/icons';
@@ -48,13 +51,13 @@ import { Spaced } from '../../components/ui/spaced';
 import { useSession } from '../../lib/use-session';
 import { bookTotals } from '../../lib/book-progress';
 import { mainCount } from '../../lib/question';
-import { bookPath } from '../../lib/stages';
+import { bookPath } from '../../lib/paths';
 
 // Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie" (vises som "Overblik").
 // Til venstre hvor langt interviewet er og knappen videre; til højre en lodret
 // tidslinje over hele bogens rejse, hvor interviewets emner ligger i det
 // aktuelle trin. På mobil står de under hinanden. Knappen går til interviewet
-// (routes/interview.tsx).
+// (pages/book/interview.tsx).
 export function Story() {
   const { id = '' } = useParams();
   const session = useSession();
@@ -90,7 +93,7 @@ function StoryOverview({ id }: { id: string }) {
   useEffect(() => {
     if (stage !== 'facts' && stage !== 'sample') return;
     if (actor !== 'storvify' && waitedFor === stage && book) {
-      navigate(`${bookPath(book)}/${stage}`, { replace: true });
+      navigate(bookPath(book, stage), { replace: true });
     }
   }, [stage, actor, waitedFor, book, navigate]);
 
@@ -99,7 +102,7 @@ function StoryOverview({ id }: { id: string }) {
   // Fortæl frit har ingen emner; mens der fortælles, hører bogen til sine minder.
   // En færdig bog viser ikke sin konstruktion igen.
   if (book.setupStep || book.progress.stage === 'memories' || book.progress.stage === 'ready') {
-    return <Navigate to={`/books/${id}`} replace />;
+    return <Navigate to={bookPath(id)} replace />;
   }
 
   const { topics, answerCount } = story.data;
@@ -126,7 +129,7 @@ function StoryOverview({ id }: { id: string }) {
   // Der er fortalt nok til en bog (enoughForBook): næste skridt er at gøre
   // klar til bogen (fakta).
   const ready = telling && story.data.enough;
-  // Det emne, interviewet fortsætter med: det første uden svar (routes/interview.tsx).
+  // Det emne, interviewet fortsætter med: det første uden svar (pages/book/interview.tsx).
   const nextTopic = telling ? topics.find((topic) => topic.status !== 'done') : undefined;
   // Alle emner har et svar, men der mangler lidt: runde 2 i interviewet.
   const needMore = telling && !ready && topics.length > 0 && done === topics.length;
@@ -166,7 +169,10 @@ function StoryOverview({ id }: { id: string }) {
           {scene ? (
             <WritingScene id={id} fallback={topics.map((topic) => topic.title)} />
           ) : !telling ? (
-            <BookCover title={book.title} cover={book.coverColor} />
+            <>
+              <BookCover title={book.title} cover={book.coverColor} />
+              <BookStats chapters={book.chapters.total} totals={totals} />
+            </>
           ) : (
             <section className="card border border-base-300 bg-base-200">
               <div className="card-body gap-0 p-5">
@@ -230,7 +236,6 @@ function StoryOverview({ id }: { id: string }) {
               </div>
             </div>
           )}
-          {next && <NextStepButton step={next} className="mt-6 hidden w-full lg:flex" />}
         </div>
 
         <section aria-labelledby="rejsen" className="flex flex-col">
@@ -286,7 +291,7 @@ function StartButton({
   if (ready) return <StartFactsButton id={id} />;
   return (
     <Link
-      to={`/books/${id}/interview${more ? '?more=1' : ''}`}
+      to={`${bookPath(id, 'interview')}${more ? '?more=1' : ''}`}
       className="btn btn-primary btn-lg w-full text-lg font-medium"
     >
       {t(more ? 'story.tellMore' : answerCount > 0 ? 'story.continue' : 'story.start')}
@@ -306,7 +311,7 @@ function AnswersButton({ book, className }: { book: Book; className: string }) {
   const { t } = useI18n();
   return (
     <Link
-      to={`${bookPath(book)}/answers`}
+      to={bookPath(book, 'answers')}
       className={`btn border-0 bg-base-200 hover:bg-base-300 btn-lg text-[17px] font-medium ${className}`}
     >
       {answersEditable(book) && <PencilIcon className="size-5" />}
@@ -328,11 +333,50 @@ function nextStep(
 ): { to: string; label: 'journey.checkFacts' | 'journey.readBook' | 'journey.hearSample' } | null {
   const { stage, actor } = book.progress;
   if (stage === 'facts' && actor !== 'storvify')
-    return { to: `${bookPath(book)}/facts`, label: 'journey.checkFacts' };
-  if (stage === 'review') return { to: `${bookPath(book)}/review`, label: 'journey.readBook' };
+    return { to: bookPath(book, 'facts'), label: 'journey.checkFacts' };
+  if (stage === 'review') return { to: bookPath(book, 'review'), label: 'journey.readBook' };
   if (stage === 'sample' && actor !== 'storvify')
-    return { to: `${bookPath(book)}/sample`, label: 'journey.hearSample' };
+    return { to: bookPath(book, 'sample'), label: 'journey.hearSample' };
   return null;
+}
+
+// Tal om bogen under omslaget, når interviewet er slut. Et tal vises kun,
+// når der er noget at vise (kapitlerne fx først, når de er lagt).
+function BookStats({
+  chapters,
+  totals,
+}: {
+  chapters: number;
+  totals: { told: number; minutes: number } | null;
+}) {
+  const { t } = useI18n();
+  const stats = [
+    chapters > 0 && { icon: ListIcon, text: t('story.stats.chapters', { count: chapters }) },
+    totals &&
+      totals.told > 0 && {
+        icon: MessageIcon,
+        text: t('story.stats.topics', { count: totals.told }),
+      },
+    totals &&
+      totals.minutes > 0 && {
+        icon: MicIcon,
+        text: t('story.stats.minutes', { minutes: totals.minutes }),
+      },
+  ].filter((stat) => !!stat);
+  if (stats.length === 0) return null;
+  return (
+    <ul className="mt-4 flex flex-wrap gap-2 lg:mt-5 lg:gap-3">
+      {stats.map(({ icon: Icon, text }) => (
+        <li
+          key={text}
+          className="flex items-center gap-1.5 rounded-full bg-base-200 px-3 py-1.5 text-sm lg:gap-2 lg:px-4 lg:py-2 lg:text-base"
+        >
+          <Icon className="size-4 sv-muted lg:size-5" />
+          {text}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function NextStepButton({
@@ -351,7 +395,6 @@ function NextStepButton({
   );
 }
 
-// Når teksten er låst: videre til oplæsningen (routes/voice.tsx).
 type StageState = 'done' | 'current' | 'upcoming';
 
 // Rejsen, som brugeren ser den. Backendens trin samles: dispositionen, kapitel
@@ -403,6 +446,7 @@ function Journey({
   const { t } = useI18n();
   const steps = journeySteps(book);
   const current = currentJourneyStep(book);
+  const next = nextStep(book);
   // En færdig bog har klaret hele rejsen.
   const currentIndex =
     book.progress.stage === 'ready' ? steps.length : current ? steps.indexOf(current) : -1;
@@ -436,19 +480,27 @@ function Journey({
                 }
               />
             </div>
+            {/* Det aktuelle trin står i et kort med sin knap, så man kan se,
+                hvor man er. Færdige trin er dæmpede. */}
             <div
-              className={
-                index < steps.length - 1
-                  ? 'timeline-end mb-4 w-full pl-1 lg:mb-7'
-                  : 'timeline-end w-full pl-1'
-              }
+              className={`timeline-end w-full ${index < steps.length - 1 ? 'mb-4 lg:mb-7' : ''} ${
+                state === 'current' ? 'ml-2 rounded-3xl bg-base-200 p-4 lg:p-5' : 'pl-1'
+              }`}
             >
-              <p className="sr-only">{t(`journey.state.${state}`)}</p>
+              {state === 'current' ? (
+                <p className="float-right ml-3 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-content">
+                  {t('journey.state.current')}
+                </p>
+              ) : (
+                <p className="sr-only">{t(`journey.state.${state}`)}</p>
+              )}
               <h3
                 className={
-                  state === 'upcoming'
-                    ? 'text-[17px] leading-snug sv-muted'
-                    : 'text-[17px] font-bold leading-snug'
+                  state === 'current'
+                    ? 'text-lg font-bold leading-snug'
+                    : state === 'done'
+                      ? 'text-[17px] font-medium leading-snug'
+                      : 'text-[17px] leading-snug sv-muted'
                 }
               >
                 {t(`journey.step.${step}`)}
@@ -479,7 +531,7 @@ function Journey({
                 <SampleProgress book={book} />
               )}
               {step === 'interview' && state === 'current' && topics.length > 0 && (
-                <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-200 px-4 py-1">
+                <ul className="mt-3 flex flex-col rounded-box border border-base-300 bg-base-100 px-4 py-1">
                   {topics.map((topic, i) => {
                     const status = topic.key === nextKey ? 'next' : topic.status;
                     const told = answerTopics.find((a) => a.key === topic.key)?.answers ?? [];
@@ -490,7 +542,7 @@ function Journey({
                       // interviewet med næste emne uden svar.
                       <li key={topic.key} className="border-b border-base-300 last:border-b-0">
                         <Link
-                          to={`${bookPath(book)}/interview?topic=${topic.key}`}
+                          to={`${bookPath(book, 'interview')}?topic=${topic.key}`}
                           className="-mx-2 flex min-h-11 items-center gap-3 rounded-field px-2 py-2.5 transition-colors hover:bg-base-300/60"
                         >
                           {/* Fluebenet kommer først, når emnets tre spørgsmål er
@@ -525,8 +577,14 @@ function Journey({
                   })}
                 </ul>
               )}
+              {state === 'current' && next && (
+                <NextStepButton step={next} className="mt-4 hidden lg:inline-flex" />
+              )}
               {step === 'interview' && state === 'current' && editable && !(enough && full) && (
-                <Link to={`${bookPath(book)}/topics`} className={JOURNEY_BUTTON}>
+                <Link
+                  to={bookPath(book, 'topics')}
+                  className="btn mt-3 gap-1.5 rounded-full border-0 bg-base-100 px-5 text-[15px] font-medium hover:bg-base-300"
+                >
                   {enough ? <PlusIcon className="size-4" /> : <PencilIcon className="size-4" />}
                   {t(enough ? 'story.addTopic' : 'story.editTopics')}
                 </Link>
@@ -558,7 +616,7 @@ function UnclearNotice({ book, topics }: { book: Book; topics: BookAnswers['topi
         {t('unclear.title')}
       </h2>
       <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">{t('unclear.lead')}</p>
-      <Link to={`${bookPath(book)}/answers`} className={JOURNEY_BUTTON}>
+      <Link to={bookPath(book, 'answers')} className={JOURNEY_BUTTON}>
         {t('unclear.action')}
         <ChevronRightIcon className="size-4" />
       </Link>
@@ -583,7 +641,7 @@ function DraftingFailed({ book }: { book: Book }) {
         {t('drafting.failed')}
       </h2>
       <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">{t('drafting.failedLead')}</p>
-      <Link to={`${bookPath(book)}/outline`} className={JOURNEY_BUTTON}>
+      <Link to={bookPath(book, 'outline')} className={JOURNEY_BUTTON}>
         {t('outline.retry')}
         <ChevronRightIcon className="size-4" />
       </Link>
@@ -608,7 +666,7 @@ function SampleProgress({ book }: { book: Book }) {
     Date.parse(data.startedAt) - (writing ? OUTLINE_SECONDS * 1000 : 0),
   ).toISOString();
   return (
-    <div className="mt-3 rounded-box border border-base-300 bg-base-200 p-4">
+    <div className="mt-3 rounded-box border border-base-300 bg-base-100 p-4">
       <WaitingProgress
         key={start}
         steps={[
@@ -648,7 +706,7 @@ function FactsProgress({ book }: { book: Book }) {
   }, [status, id, queryClient]);
   if (!facts.data) return null;
   return (
-    <div className="mt-3 rounded-box border border-base-300 bg-base-200 p-4">
+    <div className="mt-3 rounded-box border border-base-300 bg-base-100 p-4">
       <WaitingProgress
         steps={[
           { label: t('facts.step.read'), from: 0 },
@@ -667,7 +725,7 @@ function FactsProgress({ book }: { book: Book }) {
 function WritingProgress({ done, total }: { done: number; total: number }) {
   const { t } = useI18n();
   return (
-    <div className="mt-3 rounded-box border border-base-300 bg-base-200 p-4">
+    <div className="mt-3 rounded-box border border-base-300 bg-base-100 p-4">
       <p role="status" className="text-base font-bold">
         {done < total
           ? t('journey.writingProgress', { current: done + 1, total })
@@ -706,7 +764,7 @@ function VoicingProgress({ book }: { book: Book }) {
   const label = t('voicing.progress', { done, total });
   return (
     <>
-      <div className="mt-3 rounded-box border border-base-300 bg-base-200 p-4">
+      <div className="mt-3 rounded-box border border-base-300 bg-base-100 p-4">
         <p role="status" className="text-base font-bold">
           {t(`voicing.title.${audio.data.voice}`)}
         </p>
@@ -723,7 +781,7 @@ function VoicingProgress({ book }: { book: Book }) {
           </Spaced>
         </p>
       </div>
-      <Link to={`${bookPath(book)}/review`} className={JOURNEY_BUTTON}>
+      <Link to={bookPath(book, 'review')} className={JOURNEY_BUTTON}>
         <BookOpenIcon className="size-4" />
         {t('voicing.read')}
       </Link>

@@ -25,3 +25,29 @@ export const MetaEventSchema = z.object({
   fbc: z.string().max(500).optional(),
 });
 export type MetaEvent = z.infer<typeof MetaEventSchema>;
+
+/**
+ * Salg pr. opslag. Kun efter et ja til markedsføringscookies: kommer den
+ * besøgende fra et opslag (utm_content er opslagets id), gemmer landingen id'et
+ * i denne cookie og sætter det som ?post= på links til appen. Appen sender det
+ * til api'en, når kontoen er oprettet, og api'en gemmer det én gang på
+ * profilen (profiles.source_post_id). Intet af det sendes til Meta.
+ */
+export const SOURCE_POST_COOKIE = 'sv_post';
+export const SOURCE_POST_DAYS = 30;
+export const SOURCE_POST_PARAM = 'post';
+
+export const SetSourcePostSchema = z.object({ postId: z.uuid() });
+
+/** Om værdien kan være et opslags id (fra ?post= eller utm_content). */
+export function isPostId(value: string): boolean {
+  return SetSourcePostSchema.shape.postId.safeParse(value).success;
+}
+
+/**
+ * Appen sætter cookien under .storvify.com, når brugeren er logget ind, så
+ * landingen kan vise "Gå til appen" i stedet for "Log ind". Den siger kun ja
+ * eller nej, intet om hvem.
+ */
+export const SIGNED_IN_COOKIE = 'sv_signed_in';
+export type SetSourcePost = z.infer<typeof SetSourcePostSchema>;

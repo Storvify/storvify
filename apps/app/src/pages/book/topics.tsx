@@ -8,6 +8,7 @@ import { BookSummary, BookSummaryBar } from '../../components/book/topic-overvie
 import { FormError } from '../../components/ui/form-error';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { bookPath } from '../../lib/paths';
 
 // "Ret emner" fra storyflowet, i samme opbygning som opsætningens "Jeg vælger
 // selv": kataloget og "Din bog" side om side, hvor emnerne trækkes i bogens
@@ -24,7 +25,7 @@ export function Topics() {
   const [selected, setSelected] = useState<string[] | null>(null);
 
   if (catalog.isPending) return <LoadingScreen />;
-  if (catalog.error || !catalog.data.editable) return <Navigate to={`/books/${id}`} replace />;
+  if (catalog.error || !catalog.data.editable) return <Navigate to={bookPath(id)} replace />;
   const { topics, min, max } = catalog.data;
   const chosen =
     selected ??
@@ -38,7 +39,7 @@ export function Topics() {
     <div className="flex min-h-dvh flex-col">
       {/* Titlen står i headeren, så siden starter med emnerne. */}
       <FlowBackBar
-        to={`/books/${id}/story`}
+        to={bookPath(id, 'story')}
         label={t('topics.back')}
         width={STORY_WIDTH}
         title={t(enough ? 'topics.addTitle' : 'topics.title')}
@@ -72,7 +73,7 @@ export function Topics() {
             type="button"
             disabled={!valid || update.isPending}
             onClick={() =>
-              update.mutate({ topics: chosen }, { onSuccess: () => navigate(`/books/${id}/story`) })
+              update.mutate({ topics: chosen }, { onSuccess: () => navigate(bookPath(id, 'story')) })
             }
             className="btn btn-primary btn-lg w-full text-lg font-medium lg:w-auto lg:px-10"
           >

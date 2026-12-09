@@ -13,10 +13,10 @@ const reach = sql<number>`sum(coalesce(${postMetrics.reach}, 0))`.mapWith(Number
 
 /**
  * De bedste opslag udgivet siden `since`, flest interaktioner først, evt. kun
- * på én profil. Bruges af workeren (udkast og ugens annoncekandidat) og af
- * api'en (Resultater i admin).
+ * på én profil eller i én kampagne. Bruges af workeren (udkast og ugens
+ * annoncekandidat) og af api'en (Resultater i admin).
  */
-export function topPosts(db: Db, since: Date, limit: number, profile?: PostProfile) {
+export function topPosts(db: Db, since: Date, limit: number, profile?: PostProfile, campaignId?: string) {
   return db
     .select({
       id: posts.id,
@@ -40,6 +40,7 @@ export function topPosts(db: Db, since: Date, limit: number, profile?: PostProfi
         isNotNull(posts.publishedAt),
         gte(posts.publishedAt, since),
         profile ? eq(posts.profile, profile) : undefined,
+        campaignId ? eq(posts.campaignId, campaignId) : undefined,
       ),
     )
     .groupBy(posts.id, socialCampaigns.id)

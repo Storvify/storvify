@@ -4,16 +4,15 @@ import { CheckIcon, ClockIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/
 import { SiteFooterBar } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { WaveEdge } from '@/components/wave-edge';
-import { appUrl, siteUrls } from '@/lib/app-url';
+import { LogoS } from '@/components/wordmark';
+import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, giftPrice, giftSlug, siteUrl } from '@/lib/content';
+import { container, h2 } from '@/lib/layout';
 import { LOGO } from '@/lib/brand';
 
 // Gavesiden til den, der giver: storvify.dk/gave og storvify.com/gift.
 // Tekst i [klammer] er forretningsregler, der ikke er afgjort endnu.
 
-const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
-const h2 =
-  'text-[clamp(32px,4vw,44px)] leading-[1.15] font-bold tracking-[-0.02em] max-sm:text-balance';
 const easyIcons = [MicIcon, PhoneIcon, ClockIcon, PenIcon];
 // Kun til tegningen af gavebeviset. Rigtige koder er lange og tilfældige.
 const sampleCode = 'K7Q2-9XMF-4T8P';
@@ -72,21 +71,12 @@ function GiftCard({ locale }: { locale: Locale }) {
           style={{ background: GIFT_FRONT }}
         >
           {/* Det store S fra logoet som vandmærke. */}
-          <svg
-            aria-hidden="true"
+          <LogoS
             className="absolute -top-[6.25cqw] -right-[23.4cqw] size-[72cqw] opacity-[0.08]"
             viewBox="-10 -5 110 110"
-          >
-            <path
-              d="M 72 25 C 66 17, 55 14, 45 15.5 C 32 17.5, 26 28, 31.5 37 C 37 46, 63 47.5, 69 58.5 C 75 69.5, 67 83.5, 51.5 84.5 C 42 85, 35 82, 30 77.5"
-              fill="none"
-              stroke="#FFD0CB"
-              strokeWidth="12.5"
-              strokeLinecap="round"
-            />
-            <circle cx="21.6" cy="69.6" r="5.4" fill="#FFD0CB" />
-            <circle cx="14.8" cy="60.6" r="3.5" fill="#FFD0CB" />
-          </svg>
+            stroke="#FFD0CB"
+            dotOpacity={1}
+          />
           <div className="relative flex h-full flex-col justify-between px-[6.9cqw] py-[6.25cqw]">
             <div className="flex items-center justify-between">
               {/* Logoet som maske, så det får den lyse gradient til mørk flade. */}
@@ -138,7 +128,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
   const g = t.giftPage;
   const otherLocale = locale === 'da' ? 'en' : 'da';
   const site = await siteUrls();
-  const buyHref = `${await appUrl()}/gifts?lang=${locale}`;
+  const buyHref = (await appLinks(locale)).gifts;
   const buy = (
     <a href={buyHref} className="btn btn-secondary btn-lg h-14 px-8 font-bold max-sm:w-full">
       {g.buy}

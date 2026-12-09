@@ -60,11 +60,15 @@ export function questionVariables(text: string): string[] {
   return [...new Set([...text.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1]!))];
 }
 
+/** Et spørgsmåls tekst skal have mindst og højst så mange tegn. */
+export const QUESTION_TEXT_MIN = 3;
+export const QUESTION_TEXT_MAX = 300;
+
 const QuestionTextSchema = z
   .string()
   .trim()
-  .min(3)
-  .max(300)
+  .min(QUESTION_TEXT_MIN)
+  .max(QUESTION_TEXT_MAX)
   .refine(
     (text) =>
       questionVariables(text).every((name) =>
@@ -202,12 +206,15 @@ export const TranslateMissingResultSchema = z.object({
 });
 export type TranslateMissingResult = z.infer<typeof TranslateMissingResultSchema>;
 
+/** Trinene på opfølgningsstigen, fra 1 (konkret) til 5 (mening). */
+export const FOLLOW_UP_STEPS = 5;
+
 /** Generiske opfølgninger på opfølgningsstigen, trin 1 (konkret) til 5 (mening). */
 export const FollowUpSchema = z.object({
   id: z.uuid(),
   text: z.string(),
   locale: LocaleSchema,
-  step: z.number().int().min(1).max(5),
+  step: z.number().int().min(1).max(FOLLOW_UP_STEPS),
   translations: z.array(TranslationSchema),
 });
 export type FollowUp = z.infer<typeof FollowUpSchema>;

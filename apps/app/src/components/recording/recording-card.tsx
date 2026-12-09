@@ -123,7 +123,8 @@ export function RecordingCard({
         // Lidt lavere ude mod kanterne.
         const level = (data[1 + Math.round(distance * BINS)] ?? 0) / 255;
         const scale = REST + (1 - REST) * level * (1 - distance * 0.45);
-        bar.style.transform = `scaleY(${scale})`;
+        // Højden, ikke scaleY, så søjlens runde ender ikke klemmes flade.
+        bar.style.height = `${scale * 100}%`;
       }
       frame = requestAnimationFrame(draw);
     }
@@ -175,7 +176,7 @@ export function RecordingCard({
                 ref={(el) => {
                   bars.current[i] = el;
                 }}
-                className="h-full w-1.5 rounded-full bg-accent transition-transform duration-75 [transform:scaleY(var(--rest))]"
+                className="h-[calc(var(--rest)*100%)] w-1.5 rounded-full bg-accent transition-[height] duration-75"
                 style={{ '--rest': resting(spread(i, BARS)) } as CSSProperties}
               />
             ))}

@@ -1,20 +1,18 @@
 import { BadGatewayException, GoneException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { bookAccess, bookInvites, books, giftCards, profiles, type Db } from '@storvify/db';
 import { type BookAccess, type InviteByEmail, type InvitePreview } from '@storvify/shared';
-import { randomBytes } from 'node:crypto';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
-import { authUsersWithEmail } from '../db/auth-users';
+import { authUsersWithEmail, userIdByEmail } from '../db/auth-users';
+import { randomToken } from '../common/random-token';
 import { DB } from '../db/db.module';
-import { BrevoService } from '../support/brevo.service';
+import { BrevoService } from '../mail/brevo.service';
 import { inviteMail } from './access-mail';
-
-const TOKEN_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 // 24 tegn giver over 120 bit, så et link kan ikke gættes.
 function newToken(): string {
-  return Array.from(randomBytes(24), (byte) => TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length]).join('');
+  return randomToken(24);
 }
 
 /**
@@ -76,14 +74,10 @@ export class AccessService {
       .insert(bookInvites)
       .values({ bookId, invitedBy: userId, email: input.email, token })
       .returning({ id: bookInvites.id });
-    const [[inviter], [member]] = await Promise.all([
+    const [[inviter], member] = await Promise.all([
       this.db.select({ name: profiles.name }).from(profiles).where(eq(profiles.id, userId)),
       // Kun mailens tekst afhænger af det. Skaberen får ikke at vide, om mailen har en konto.
-      this.db
-        .select({ id: authUsersWithEmail.id })
-        .from(authUsersWithEmail)
-        .where(eq(sql`lower(${authUsersWithEmail.email})`, input.email))
-        .limit(1),
+      userIdByEmail(this.db, input.email),
     ]);
     const sent = await this.brevo.send({
       to: input.email,
@@ -91,7 +85,7 @@ export class AccessService {
         from: inviter?.name ?? null,
         title: book.title,
         url: inviteUrl(token),
-        member: member !== undefined,
+        member: member !== null,
       }),
       from: 'noreply',
     });

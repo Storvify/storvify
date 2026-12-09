@@ -1,6 +1,7 @@
 import { GiftCodeSchema } from '@storvify/shared';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { giftRedeemPath } from './paths';
 
 // Feltet til gavekoden. Koden læses uanset store og små bogstaver, mellemrum
 // og bindestreger; en gyldig kode sender videre til gavens side (/gift/:code).
@@ -17,7 +18,7 @@ export function useGiftCode(inputId: string) {
       document.getElementById(inputId)?.focus();
       return;
     }
-    navigate(`/gift/${parsed.data}`);
+    navigate(giftRedeemPath(parsed.data));
   };
 
   return {

@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: Object.values(networkInterfaces())
     .flat()
     .flatMap((net) => (net?.family === 'IPv4' && !net.internal ? [net.address] : [])),
+  // Midlertidigt indtil lancering: landingen må ikke komme i søgemaskiner.
+  // Headeren dækker alle sider, også gavelinks og delte bøger. Fjern den ved
+  // lancering.
+  async headers() {
+    return [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }];
+  },
 };
 
 export default withVarlock(nextConfig);

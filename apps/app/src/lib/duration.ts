@@ -1,6 +1,4 @@
-import type { useI18n } from '../i18n/i18n';
-
-type T = ReturnType<typeof useI18n>['t'];
+import type { Translate } from '../i18n/i18n';
 
 /** En tid i lyden som m:ss. */
 export function clock(seconds: number): string {
@@ -9,7 +7,7 @@ export function clock(seconds: number): string {
 }
 
 /** En lydbogs længde som "3 t 40 min" eller "40 min". */
-export function formatDuration(seconds: number, t: T): string {
+export function formatDuration(seconds: number, t: Translate): string {
   const minutes = Math.round(seconds / 60);
   const hours = Math.floor(minutes / 60);
   return hours > 0
@@ -18,7 +16,7 @@ export function formatDuration(seconds: number, t: T): string {
 }
 
 /** En tid i lyden, som en skærmlæser læser den op: "2 minutter, 10 sekunder". */
-export function spokenClock(seconds: number, t: T): string {
+export function spokenClock(seconds: number, t: Translate): string {
   const whole = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(whole / 60);
   const rest = whole % 60;

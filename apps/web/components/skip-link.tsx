@@ -14,7 +14,7 @@ export function SkipLink({ label }: { label: string }) {
         main.tabIndex = -1;
         main.focus();
       }}
-      className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-[#45062a] focus:px-5 focus:py-3 focus:font-bold focus:text-[#fcf6ea]"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:font-bold focus:text-primary-content"
     >
       {label}
     </a>

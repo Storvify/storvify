@@ -1,13 +1,11 @@
-import type { Answer } from '@storvify/shared';
-import type { Locale, useI18n } from '../i18n/i18n';
-
-type T = ReturnType<typeof useI18n>['t'];
+import type { Answer, Locale } from '@storvify/shared';
+import type { Translate } from '../i18n/i18n';
 
 /**
  * Hvordan et svar blev til, i dele: "Indtalt", "4 min", "12. nov." eller
  * "Skrevet", "14. nov.". Delene vises med luft imellem (Spaced).
  */
-export function answerSourceParts(answer: Answer, t: T, locale: Locale): string[] {
+export function answerSourceParts(answer: Answer, t: Translate, locale: Locale): string[] {
   const date = answerWhen(answer.createdAt, t, locale);
   if (answer.kind === 'text') return [t('answers.text'), date];
   const minutes =
@@ -21,7 +19,7 @@ export function answerSourceParts(answer: Answer, t: T, locale: Locale): string[
  * Tidspunktet så nært som muligt: "i dag kl. 13.29" og "i går kl. 9.05",
  * ellers datoen, og året kun når det ikke er i år.
  */
-export function answerWhen(iso: string, t: T, locale: Locale): string {
+export function answerWhen(iso: string, t: Translate, locale: Locale): string {
   const at = new Date(iso);
   const today = new Date();
   const days = Math.round(

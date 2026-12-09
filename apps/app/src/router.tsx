@@ -3,7 +3,6 @@ import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useMatches, u
 import { SkipLink } from './components/ui/skip-link';
 import { useI18n, type Key } from './i18n/i18n';
 import { AppLayout } from './layout/app-layout';
-import { BookPage } from './pages/book/book-page';
 import { Case } from './pages/support/case';
 import { Contact } from './pages/support/contact';
 import { Feedback } from './pages/support/feedback';
@@ -18,7 +17,6 @@ import { Invite } from './pages/invite/invite';
 import { Library } from './pages/library/library';
 import { Login } from './pages/auth/login';
 import { Orders } from './pages/orders/orders';
-import { PlaceholderPage } from './pages/placeholder-page';
 import { RequireProfile } from './layout/require-profile';
 import { ResetPassword } from './pages/auth/reset-password';
 import { RouteError } from './layout/route-error';
@@ -38,36 +36,37 @@ import { Buy } from './pages/book/buy';
 import { Story } from './pages/book/story';
 import { Topics } from './pages/book/topics';
 import { Welcome } from './pages/auth/welcome';
+import { bookPath, casePath, giftPath, giftRedeemPath, invitePath, newBookPath, orderPath } from './lib/paths';
 
 const routes: RouteObject[] = [
   { path: '/login', element: <Login />, handle: { title: 'login.title' } },
   { path: '/signup', element: <Signup />, handle: { title: 'signup.title' } },
   { path: '/reset-password', element: <ResetPassword />, handle: { title: 'newPassword.title' } },
-  { path: '/gift/:code', element: <GiftRedeem />, handle: { title: 'giftRedeem.title' } },
+  { path: giftRedeemPath(':code'), element: <GiftRedeem />, handle: { title: 'giftRedeem.title' } },
   { path: '/gifts/redeem', element: <GiftCode />, handle: { title: 'giftCode.title' } },
-  { path: '/invite/:token', element: <Invite />, handle: { title: 'invite.title' } },
+  { path: invitePath(':token'), element: <Invite />, handle: { title: 'invite.title' } },
   { path: '/welcome', element: <Welcome />, handle: { title: 'welcome.title' } },
   {
     element: <RequireProfile />,
     children: [
-      { path: '/books/create', element: <BookSetupFlow />, handle: { title: 'newBook' } },
-      { path: '/books/create/:step', element: <BookSetupFlow />, handle: { title: 'newBook' } },
-      { path: '/books/:id', element: <BookEntry /> },
-      { path: '/books/:id/setup/:step', element: <BookSetupFlow />, handle: { title: 'journey.step.setup' } },
-      { path: '/books/:id/story', element: <Story />, handle: { title: 'story.title' } },
-      { path: '/books/:id/interview', element: <Interview />, handle: { title: 'journey.step.interview' } },
-      { path: '/books/:id/topics', element: <Topics />, handle: { title: 'topics.title' } },
-      { path: '/books/:id/memories', element: <Memories />, handle: { title: 'memories.title' } },
-      { path: '/books/:id/facts', element: <Facts />, handle: { title: 'facts.pageTitle' } },
-      { path: '/books/:id/outline', element: <Outline />, handle: { title: 'outline.title' } },
-      { path: '/books/:id/review', element: <Review />, handle: { title: 'review.title' } },
-      { path: '/books/:id/review/:number', element: <ReviewChapter />, handle: { title: 'review.title' } },
-      { path: '/books/:id/answers', element: <Answers />, handle: { title: 'answers.title' } },
-      { path: '/books/:id/answers/:topic', element: <AnswerTopic />, handle: { title: 'answers.title' } },
-      { path: '/books/:id/sample', element: <Sample />, handle: { title: 'sample.pageTitle' } },
-      { path: '/books/:id/buy', element: <Buy />, handle: { title: 'buy.title' } },
+      { path: newBookPath(), element: <BookSetupFlow />, handle: { title: 'newBook' } },
+      { path: newBookPath(':step'), element: <BookSetupFlow />, handle: { title: 'newBook' } },
+      { path: bookPath(':id'), element: <BookEntry /> },
+      { path: bookPath(':id', 'setup', ':step'), element: <BookSetupFlow />, handle: { title: 'journey.step.setup' } },
+      { path: bookPath(':id', 'story'), element: <Story />, handle: { title: 'story.title' } },
+      { path: bookPath(':id', 'interview'), element: <Interview />, handle: { title: 'journey.step.interview' } },
+      { path: bookPath(':id', 'topics'), element: <Topics />, handle: { title: 'topics.title' } },
+      { path: bookPath(':id', 'memories'), element: <Memories />, handle: { title: 'memories.title' } },
+      { path: bookPath(':id', 'facts'), element: <Facts />, handle: { title: 'facts.pageTitle' } },
+      { path: bookPath(':id', 'outline'), element: <Outline />, handle: { title: 'outline.title' } },
+      { path: bookPath(':id', 'review'), element: <Review />, handle: { title: 'review.title' } },
+      { path: bookPath(':id', 'review', ':number'), element: <ReviewChapter />, handle: { title: 'review.title' } },
+      { path: bookPath(':id', 'answers'), element: <Answers />, handle: { title: 'answers.title' } },
+      { path: bookPath(':id', 'answers', ':topic'), element: <AnswerTopic />, handle: { title: 'answers.title' } },
+      { path: bookPath(':id', 'sample'), element: <Sample />, handle: { title: 'sample.pageTitle' } },
+      { path: bookPath(':id', 'buy'), element: <Buy />, handle: { title: 'buy.title' } },
       // Oplæsningen havde sin egen side; gamle links sendes til bogens trin.
-      { path: '/books/:id/voicing', element: <BookEntry /> },
+      { path: bookPath(':id', 'voicing'), element: <BookEntry /> },
       {
         element: <AppLayout />,
         children: [
@@ -78,14 +77,13 @@ const routes: RouteObject[] = [
               { index: true, element: <Library />, handle: { title: 'nav.library' } },
               { path: '/gifts', element: <Gifts />, handle: { title: 'nav.gifts' } },
               { path: '/gifts/new', element: <GiftBuy />, handle: { title: 'gifts.giveTitle' } },
-              { path: '/gifts/:id', element: <GiftDetail />, handle: { title: 'nav.gifts' } },
+              { path: giftPath(':id'), element: <GiftDetail />, handle: { title: 'nav.gifts' } },
               { path: '/help', element: <Help />, handle: { title: 'nav.help' } },
-              { path: '/help/cases/:number', element: <Case />, handle: { title: 'help.casesTitle' } },
+              { path: casePath(':number'), element: <Case />, handle: { title: 'help.casesTitle' } },
               { path: '/contact', element: <Contact />, handle: { title: 'contact.title' } },
               { path: '/feedback', element: <Feedback />, handle: { title: 'feedback.title' } },
               { path: '/orders', element: <Orders />, handle: { title: 'account.orders' } },
-              { path: '/orders/:id', element: <Orders />, handle: { title: 'account.orders' } },
-              { path: '/payment', element: <PlaceholderPage title="account.payment" />, handle: { title: 'account.payment' } },
+              { path: orderPath(':id'), element: <Orders />, handle: { title: 'account.orders' } },
               { path: '/settings', element: <Settings />, handle: { title: 'settings.title' } },
               { path: '/settings/account', element: <SettingsDetail section="account" />, handle: { title: 'settings.account.title' } },
               { path: '/settings/display', element: <SettingsDetail section="display" />, handle: { title: 'settings.display.title' } },
@@ -93,10 +91,9 @@ const routes: RouteObject[] = [
               { path: '/settings/privacy', element: <SettingsDetail section="privacy" />, handle: { title: 'settings.privacy.title' } },
               { path: '/settings/devices', element: <SettingsDetail section="devices" />, handle: { title: 'settings.devices.title' } },
               { path: '/family', element: <Family />, handle: { title: 'account.family' } },
-              { path: '/books/:id/edit', element: <BookPage section="editor" />, handle: { title: 'book.editor' } },
               // Bogsiden. Afspilleren åbnes herfra (fase 2), så lyt-links lander her.
-              { path: '/books/:id/read', element: <BookHome />, handle: { immersive: true, title: 'flow.topics.book' } },
-              { path: '/books/:id/listen', element: <ToBookHome /> },
+              { path: bookPath(':id', 'read'), element: <BookHome />, handle: { immersive: true, title: 'flow.topics.book' } },
+              { path: bookPath(':id', 'listen'), element: <ToBookHome /> },
             ],
           },
         ],
@@ -109,7 +106,7 @@ const routes: RouteObject[] = [
 
 function ToBookHome() {
   const { id = '' } = useParams();
-  return <Navigate to={`/books/${id}/read`} replace />;
+  return <Navigate to={bookPath(id, 'read')} replace />;
 }
 
 // En ny side starter altid øverst, også når man kom fra bunden af den forrige

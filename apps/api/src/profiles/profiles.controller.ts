@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Headers, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import {
+  SetSourcePostSchema,
   UpdateAnalyticsConsentSchema,
   UpdateDisplaySchema,
   UpdateLocaleSchema,
@@ -7,6 +8,7 @@ import {
   UpdateProfileSchema,
   type MyCredit,
   type Profile,
+  type SetSourcePost,
   type UpdateAnalyticsConsent,
   type UpdateDisplay,
   type UpdateLocale,
@@ -92,5 +94,15 @@ export class ProfilesController {
     @Body(new ZodValidationPipe(UpdateAnalyticsConsentSchema)) input: UpdateAnalyticsConsent,
   ): Promise<Profile> {
     return this.profiles.updateAnalyticsConsent(userId, input);
+  }
+
+  // Opslaget, en ny bruger kom fra (SOURCE_POST_COOKIE). Svarer altid 204.
+  @Post('source-post')
+  @HttpCode(204)
+  setSourcePost(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(SetSourcePostSchema)) input: SetSourcePost,
+  ): Promise<void> {
+    return this.profiles.setSourcePost(userId, input.postId);
   }
 }

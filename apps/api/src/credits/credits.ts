@@ -1,4 +1,4 @@
-import { bookAccess, creditEntries, giftCards, type Db } from '@storvify/db';
+import { bookAccess, creditEntries, giftCards, type Db, type Tx } from '@storvify/db';
 import { extraPagesPrice, giftExpiresOn, giftToday, type BookSample } from '@storvify/shared';
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -10,7 +10,6 @@ import { authUsersWithEmail } from '../db/auth-users';
  * øre. Hovedbogen står i credit_entries.
  */
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Exec = Db | Tx;
 type Price = NonNullable<BookSample['price']>;
 

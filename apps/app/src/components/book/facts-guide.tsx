@@ -1,6 +1,6 @@
 import { useI18n } from '../../i18n/i18n';
 import { CheckIcon } from '../icons';
-import { guideSeen } from './guide-seen';
+import { guideSeen } from '../../lib/guide-seen';
 import { HelpSheet } from './help-sheet';
 
 const SEEN_KEY = 'storvify.factsGuideSeen';

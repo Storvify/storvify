@@ -1,5 +1,4 @@
 export const queryKeys = {
-  health: ['health'] as const,
   // Pr. bruger, så et nyt login ikke ser den forriges profil fra cachen.
   me: (userId: string) => ['me', userId] as const,
   sessions: (userId: string) => ['me', userId, 'sessions'] as const,
@@ -19,6 +18,8 @@ export const queryKeys = {
     sample: (id: string) => ['books', id, 'sample'] as const,
     audio: (id: string) => ['books', id, 'audio'] as const,
     chapterTrack: (id: string, chapterId: string) => ['books', id, 'audio', chapterId] as const,
+    // Svarene på alle sprog, til invalidering.
+    answersAll: (id: string) => ['books', id, 'answers'] as const,
     answers: (id: string, locale: string) => ['books', id, 'answers', locale] as const,
   },
   // Uden for 'books', så en ny bog ikke henter kataloget igen.
@@ -38,7 +39,6 @@ export const queryKeys = {
     all: ['cases'] as const,
     detail: (number: number) => ['cases', number] as const,
   },
-  shared: (slug: string) => ['shared', slug] as const,
   admin: {
     metrics: ['admin', 'metrics'] as const,
     analytics: ['admin', 'metrics', 'analytics'] as const,
@@ -68,8 +68,12 @@ export const queryKeys = {
     socialConsents: ['admin', 'social', 'consents'] as const,
     socialIdeas: ['admin', 'social', 'ideas'] as const,
     socialBooks: (q: string) => ['admin', 'social', 'books', q] as const,
-    socialResults: (days: number, profile?: string) => ['admin', 'social', 'results', days, profile ?? 'all'] as const,
+    socialResults: (filter: object) => ['admin', 'social', 'results', filter] as const,
     socialCampaigns: ['admin', 'social', 'campaigns'] as const,
+    socialPhotos: ['admin', 'social', 'photos'] as const,
+    socialBrandAssets: ['admin', 'social', 'brand-assets'] as const,
+    socialComments: ['admin', 'social', 'comments'] as const,
+    socialAiDraft: (jobId: string) => ['admin', 'social', 'ai-draft', jobId] as const,
     followUps: ['admin', 'follow-ups'] as const,
     followUpReports: (filter: object) => ['admin', 'follow-ups', 'reports', filter] as const,
     followUpReportAnswers: (id: string) => ['admin', 'follow-ups', 'answers', id] as const,

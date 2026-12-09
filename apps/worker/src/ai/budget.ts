@@ -7,6 +7,7 @@ import { sendMail, SUPPORT_EMAIL } from '../mail/mail';
 import type { AiHooks } from './steps';
 
 const logger = new Logger('AiBudget');
+const marketingLogger = new Logger('MarketingAi');
 
 /**
  * Hooks til en bogs AI-kald i workeren: før hvert kald tjekkes loftet, og
@@ -37,6 +38,21 @@ export function bookAiHooks(db: Db, bookId: string): AiHooks {
   };
 }
 
+/**
+ * Hooks til marketings AI-kald (SoMe-udkast, fotos og kommentarer). De hører
+ * ikke til en bog: prisen gemmes uden book_id, så den tæller med i
+ * omkostningerne (#107), men ikke i loftet pr. bog. Ingen loft før kaldet.
+ */
+export function marketingAiHooks(db: Db): AiHooks {
+  return {
+    before: async () => undefined,
+    async after(step, call) {
+      await db.insert(aiUsage).values({ bookId: null, step, ...call });
+      marketingLogger.log(`${step}: ${call.model}, $${call.cost}`);
+    },
+  };
+}
+
 // Loftet gælder teksten. Hele bogens lyd har sit eget loft (book-voicing.ts).
 async function spentOn(db: Db, bookId: string): Promise<number> {
   const [row] = await db
@@ -49,4 +65,9 @@ async function spentOn(db: Db, bookId: string): Promise<number> {
 /** Sidste forsøg: loftet er nået, eller der er ikke flere forsøg tilbage. */
 export function isFinalFailure(job: Job, err: unknown): boolean {
   return err instanceof UnrecoverableError || job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+}
+
+/** Fejlen som tekst til trinnets error-kolonne. */
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

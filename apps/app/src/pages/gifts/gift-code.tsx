@@ -1,12 +1,12 @@
 import { Link } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { ArrowLeftIcon } from '../../components/icons';
-import { fieldClass, labelClass } from '../../components/support/support-page';
+import { fieldClass, labelClass } from '../../components/ui/field';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { useGiftCode } from '../../lib/use-gift-code';
 import { useSession } from '../../lib/use-session';
-import { Page } from './gift-redeem';
+import { PublicPage } from '../../components/ui/public-page';
 
 // Skriv koden fra gavekortet (designet "Gavekort - indløsning", Indløs 2).
 // Siden fra QR-koden tager over derfra. Kræver ikke login: storvify.com/indlos
@@ -18,7 +18,7 @@ export function GiftCode() {
 
   if (session === undefined) return <LoadingScreen />;
   return (
-    <Page signedIn={!!session}>
+    <PublicPage signedIn={!!session}>
       {session && (
         <Link to="/gifts" className="btn btn-ghost h-11 gap-2 self-start px-3 text-base font-bold">
           <ArrowLeftIcon className="size-5" />
@@ -55,6 +55,6 @@ export function GiftCode() {
           {t('giftCode.submit')}
         </button>
       </form>
-    </Page>
+    </PublicPage>
   );
 }

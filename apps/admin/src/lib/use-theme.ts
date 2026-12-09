@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export type Theme = 'light' | 'dark';
+type Theme = 'light' | 'dark';
 
 // Samme nøgle som scriptet i index.html, der sætter temaet ved indlæsning.
 const STORAGE_KEY = 'storvify-admin-theme';

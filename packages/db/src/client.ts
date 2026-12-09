@@ -20,3 +20,15 @@ export function createDb(url: string) {
 }
 
 export type Db = ReturnType<typeof createDb>;
+
+/** En åben transaktion, som `db.transaction` giver sin callback. */
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** Postgres' fejlkode for brud på en unik nøgle. */
+const UNIQUE_VIOLATION = '23505';
+
+/** Om fejlen er et brud på en unik nøgle. Drizzle lægger tit Postgres' fejl i `cause`. */
+export function isUniqueViolation(error: unknown): boolean {
+  const code = (e: unknown) => (e as { code?: string } | null)?.code;
+  return code(error) === UNIQUE_VIOLATION || code((error as { cause?: unknown } | null)?.cause) === UNIQUE_VIOLATION;
+}

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import { books, interviewMessages, interviewSessions, voices, type Db } from '@storvify/db';
+import { books, liveAudioAnswers, voices, type Db } from '@storvify/db';
 import {
   MIN_VOICE_SAMPLE_SECONDS,
   pickSampleAnswers,
@@ -17,13 +17,11 @@ import {
   type SaveVoiceSample,
   type VoiceSampleJob,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Queue } from 'bullmq';
-import { ENV } from 'varlock/env';
 import { BookAudioService } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
-import { DB } from '../db/db.module';
+import { DB, SUPABASE, type Supabase } from '../db/db.module';
 import { SampleService } from '../sample/sample.service';
 
 // En gavebog er betalt på forhånd, så den er klar, når oplæsningen er valgt.
@@ -44,18 +42,19 @@ const EXTENSIONS: Record<AudioMimeType, string> = {
  */
 @Injectable()
 export class VoiceService {
-  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
-  private readonly samples = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(VOICE_SAMPLE_BUCKET);
-
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.voiceSample) private readonly voiceSample: Queue<VoiceSampleJob>,
     private readonly bookAudio: BookAudioService,
     private readonly sample: SampleService,
+    @Inject(SUPABASE) private readonly supabase: Supabase,
   ) {}
+
+  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
+  private get samples() {
+    return this.supabase.storage.from(VOICE_SAMPLE_BUCKET);
+  }
 
   async get(userId: string, bookId: string): Promise<BookVoice> {
     await this.books.getAsCreator(userId, bookId);
@@ -147,29 +146,9 @@ export class VoiceService {
     return this.get(userId, bookId);
   }
 
-  // Samme regel som liveAudio i apps/worker/src/voice-sample/voice-sample.processor.ts
-  // – ret begge steder: lydsvar, der stadig ligger i Storage, fra alle brugerens
-  // bøger, undtagen slettede.
+  // Lydsvar, der stadig ligger i Storage, fra alle brugerens bøger (liveAudioAnswers).
   private async hasEnoughAudio(userId: string, minSeconds: number): Promise<boolean> {
-    const answers = await this.db
-      .select({ id: interviewMessages.id, durationMs: interviewMessages.audioDurationMs })
-      .from(interviewMessages)
-      .innerJoin(interviewSessions, eq(interviewSessions.id, interviewMessages.sessionId))
-      .innerJoin(books, eq(books.id, interviewSessions.bookId))
-      .where(
-        and(
-          eq(books.creatorId, userId),
-          isNull(books.deletedAt),
-          isNotNull(interviewMessages.audioPath),
-          isNull(interviewMessages.audioDeletedAt),
-        ),
-      );
-    return (
-      pickSampleAnswers(
-        answers.map((a) => ({ id: a.id, durationMs: a.durationMs ?? 0 })),
-        minSeconds,
-      ) !== null
-    );
+    return pickSampleAnswers(await liveAudioAnswers(this.db, userId), minSeconds) !== null;
   }
 
   // Samtykke 2 og stemmeprøven gemmes sammen. Filen uploades før rækken, så

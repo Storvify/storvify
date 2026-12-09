@@ -1,8 +1,8 @@
+import { LocaleSchema, type Locale } from '@storvify/shared';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import da from './da.json';
 import en from './en.json';
 
-export type Locale = 'da' | 'en';
 export type Key = keyof typeof da;
 
 // en skal have præcis de samme nøgler som da; typecheck fanger en manglende.
@@ -14,6 +14,9 @@ type I18n = {
   t: (key: Key, vars?: Record<string, string | number>) => string;
 };
 
+/** Oversætteren fra useI18n, når den sendes videre til en funktion. */
+export type Translate = I18n['t'];
+
 const I18nContext = createContext<I18n | null>(null);
 
 const STORAGE_KEY = 'storvify.locale';
@@ -23,18 +26,18 @@ const STORAGE_KEY = 'storvify.locale';
 // et tidligere valg i sprogskiftet, og til sidst browserens sprog. Lageret kan
 // være spærret (privat vindue).
 function initialLocale(): Locale {
-  const fromLanding = new URLSearchParams(window.location.search).get('lang');
-  if (fromLanding === 'da' || fromLanding === 'en') {
+  const fromLanding = LocaleSchema.safeParse(new URLSearchParams(window.location.search).get('lang'));
+  if (fromLanding.success) {
     try {
-      localStorage.setItem(STORAGE_KEY, fromLanding);
+      localStorage.setItem(STORAGE_KEY, fromLanding.data);
     } catch {
       // Valget gælder så kun, til siden lukkes.
     }
-    return fromLanding;
+    return fromLanding.data;
   }
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'da' || saved === 'en') return saved;
+    const saved = LocaleSchema.safeParse(localStorage.getItem(STORAGE_KEY));
+    if (saved.success) return saved.data;
   } catch {
     // Intet gemt valg; browserens sprog bruges.
   }

@@ -1,7 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { SUPPORT_ATTACHMENT_BUCKET } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
-import { ENV } from 'varlock/env';
+import { SUPABASE, type Supabase } from '../db/db.module';
 
 /** Så længe en signeret URL til en vedhæftning virker. */
 const SIGNED_URL_SECONDS = 60;
@@ -12,9 +11,11 @@ const SIGNED_URL_SECONDS = 60;
  */
 @Injectable()
 export class SupportStorage {
-  private readonly bucket = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(SUPPORT_ATTACHMENT_BUCKET);
+  constructor(@Inject(SUPABASE) private readonly supabase: Supabase) {}
+
+  private get bucket() {
+    return this.supabase.storage.from(SUPPORT_ATTACHMENT_BUCKET);
+  }
 
   async upload(path: string, file: Buffer, mimeType: string): Promise<void> {
     const { error } = await this.bucket.upload(path, file, { contentType: mimeType });

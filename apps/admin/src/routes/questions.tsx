@@ -1,5 +1,5 @@
 import {
-  ApiError,
+  hasStatus,
   useQuestionBank,
   useTranslateMissing,
   useTranslationUsage,
@@ -81,7 +81,7 @@ export function Questions() {
     return <QuestionsSkeleton />;
   }
   if (bank.error) {
-    const forbidden = bank.error instanceof ApiError && bank.error.status === 403;
+    const forbidden = hasStatus(bank.error, 403);
     return (
       <Card>
         <p>{t(forbidden ? 'questions.forbidden' : 'questions.error')}</p>

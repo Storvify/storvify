@@ -18,16 +18,16 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@next/eslint-plugin-next": "^15.5.28",
-    "eslint": "^10.13.0",
-    "eslint-config-prettier": "^10.1.8",
+    "@next/eslint-plugin-next": "^15.5.29",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.13.0",
-    "prettier": "^3.6.0",
-    "turbo": "^2.5.0",
-    "typescript": "~5.9.0",
-    "typescript-eslint": "^8.72.1",
-    "varlock": "^1.24.0"
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "varlock": "^1.25.0"
   },
   "dependencies": {
     "@varlock/infisical-plugin": "^2.1.3"

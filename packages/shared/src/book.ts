@@ -38,13 +38,16 @@ export function nextCoverColor(booksBefore: number): BookCoverColor {
   return colors[booksBefore % colors.length]!;
 }
 
+/** Længste titel på en bog. */
+export const BOOK_TITLE_MAX = 200;
+
 export const BookSchema = z.object({
   id: z.uuid(),
   // Default for en api, der ikke sender rollen endnu.
   role: BookRoleSchema.default('creator'),
   // Null, indtil alle bøger har fået en kode, og for en api, der ikke sender den.
   code: BookCodeSchema.nullable().default(null),
-  title: z.string().min(1).max(200),
+  title: z.string().min(1).max(BOOK_TITLE_MAX),
   // Default, så en ny app tåler en api, der endnu ikke sender feltet.
   coverColor: BookCoverColorSchema.default('bordeaux'),
   locale: LocaleSchema,
@@ -86,7 +89,7 @@ export const CreateBookSchema = z.object({
 export type CreateBook = z.infer<typeof CreateBookSchema>;
 
 /** Ny titel fra brugeren. Samme grænse som bogens titel. */
-export const RenameBookSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export const RenameBookSchema = z.object({ title: z.string().trim().min(1).max(BOOK_TITLE_MAX) });
 export type RenameBook = z.infer<typeof RenameBookSchema>;
 
 /** Ny farve på omslaget fra bogens menu. */
@@ -95,13 +98,3 @@ export type UpdateBookCover = z.infer<typeof UpdateBookCoverSchema>;
 
 /** En slettet bog skjules straks og slettes helt af workeren efter så mange dage. */
 export const DELETED_BOOK_PURGE_DAYS = 30;
-
-/** Offentlig visning af en delt bog (storvify.com/b/{slug}). */
-export const SharedBookSchema = z.object({
-  slug: z.string(),
-  title: z.string(),
-  locale: LocaleSchema,
-  excerpt: z.string().nullable(),
-  coverUrl: z.url().nullable(),
-});
-export type SharedBook = z.infer<typeof SharedBookSchema>;

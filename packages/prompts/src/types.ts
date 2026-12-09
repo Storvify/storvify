@@ -13,6 +13,14 @@ export interface PromptDefinition<Vars extends Record<string, string> = Record<s
 }
 
 /**
+ * Promptens id og version, som de gemmes i `prompt_version` (fx
+ * "chapter-writer@2"), så vi kan se, hvilken prompt et resultat kom fra.
+ */
+export function promptTag(prompt: Pick<PromptDefinition, 'id' | 'version'>): string {
+  return `${prompt.id}@${prompt.version}`;
+}
+
+/**
  * Én formulering af en ledetråd. `stages` er de livsfaser, den passer til;
  * uden `stages` passer den til alle. `key` er det, en bogs valg gemmes under
  * (`book_prompt_choices`), så den ændres ikke, når teksten rettes.

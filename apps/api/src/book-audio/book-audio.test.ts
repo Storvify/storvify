@@ -44,7 +44,7 @@ beforeEach(async () => {
     },
   } as unknown as Queue;
   const bookService = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
-  service = new BookAudioService(db, bookService, queue);
+  service = new BookAudioService(db, bookService, queue, {} as never);
   bookId = (await bookService.create(OWNER_ID, { templateId: 'life-story' })).id;
   await db.insert(bookChapters).values(
     ['Bageriet', 'Fjorden'].map((title, index) => ({

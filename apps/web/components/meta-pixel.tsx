@@ -1,15 +1,21 @@
 'use client';
 
 import {
+  isPostId,
   MARKETING_CONSENT_COOKIE,
   MARKETING_CONSENT_DAYS,
+  POST_UTM_PARAM,
+  SOURCE_POST_COOKIE,
+  SOURCE_POST_DAYS,
+  SOURCE_POST_PARAM,
   type MetaEvent,
   type MetaEventName,
 } from '@storvify/shared';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { CloseIcon } from '@/components/icons';
-import type { content } from '@/lib/content';
+import { appPaths } from '@/lib/app-paths';
+import { giftSlug, pageSlug, type content } from '@/lib/content';
 
 // Meta Pixel og Conversions API. Intet hentes og intet gemmes, før den
 // besøgende har sagt ja til markedsføringscookies. Valget (sv_marketing) er
@@ -26,12 +32,14 @@ declare global {
 }
 
 /** Knappen i footeren åbner valget igen med denne hændelse. */
-export const COOKIE_SETTINGS_EVENT = 'sv:cookie-settings';
+const COOKIE_SETTINGS_EVENT = 'sv:cookie-settings';
 // Sendes, når valget er skrevet, så komponenten læser cookien igen.
 const CONSENT_CHANGED_EVENT = 'sv:marketing-consent';
 
 // Sider, der viser produktet og prisen.
-const PRODUCT_PAGE = /\/(priser|pricing|gave|gift)(\/|$)/;
+const PRODUCT_PAGE = new RegExp(
+  `/(${[...Object.values(pageSlug.price), ...Object.values(giftSlug)].join('|')})(/|$)`,
+);
 
 function readCookie(name: string): string | undefined {
   return document.cookie
@@ -51,8 +59,8 @@ function writeConsent(granted: boolean) {
   const maxAge = MARKETING_CONSENT_DAYS * 24 * 60 * 60;
   document.cookie = `${MARKETING_CONSENT_COOKIE}=${granted ? '1' : '0'}; max-age=${maxAge}; path=/; SameSite=Lax; Secure${cookieDomain()}`;
   if (!granted) {
-    // Metas egne cookies fjernes, når et ja trækkes tilbage.
-    for (const name of ['_fbp', '_fbc']) document.cookie = `${name}=; max-age=0; path=/${cookieDomain()}`;
+    // Metas egne cookies og opslaget, man kom fra, fjernes, når et ja trækkes tilbage.
+    for (const name of ['_fbp', '_fbc', SOURCE_POST_COOKIE]) document.cookie = `${name}=; max-age=0; path=/${cookieDomain()}`;
   }
   // Skjuler banneret (lib/cookie-prompt.ts).
   delete document.documentElement.dataset.cookiePrompt;
@@ -68,6 +76,16 @@ function subscribe(onChange: () => void) {
 function consentSnapshot(): string {
   const value = readCookie(MARKETING_CONSENT_COOKIE);
   return value === '1' || value === '0' ? value : 'unset';
+}
+
+// Kommer den besøgende fra et af vores opslag (utm_content er opslagets id,
+// postLink i @storvify/shared), huskes opslaget i 30 dage, så et køb senere
+// kan tælles på opslaget. Kun efter et ja.
+function rememberSourcePost() {
+  const id = new URLSearchParams(location.search).get(POST_UTM_PARAM);
+  if (!id || !isPostId(id)) return;
+  const maxAge = SOURCE_POST_DAYS * 24 * 60 * 60;
+  document.cookie = `${SOURCE_POST_COOKIE}=${id}; max-age=${maxAge}; path=/; SameSite=Lax; Secure${cookieDomain()}`;
 }
 
 function loadPixel(pixelId: string) {
@@ -144,20 +162,29 @@ export function MetaPixel({
   useEffect(() => {
     if (!granted) return;
     loadPixel(pixelId);
+    rememberSourcePost();
     track(apiUrl, 'PageView');
     if (PRODUCT_PAGE.test(pathname)) track(apiUrl, 'ViewContent');
   }, [granted, pathname, pixelId, apiUrl]);
 
   // Et klik videre til appen: gavekøb er InitiateCheckout, en ny konto er Lead.
+  // Opslaget, den besøgende kom fra, følger med som ?post=, så appen kan gemme
+  // det på den nye konto.
   useEffect(() => {
     if (!granted) return;
     const app = new URL(appUrl).origin;
     function onClick(event: MouseEvent) {
       const link = (event.target as Element | null)?.closest?.('a');
       if (!link?.href.startsWith(app)) return;
+      const post = readCookie(SOURCE_POST_COOKIE);
+      if (post && isPostId(post)) {
+        const url = new URL(link.href);
+        url.searchParams.set(SOURCE_POST_PARAM, post);
+        link.href = url.toString();
+      }
       const path = new URL(link.href).pathname;
-      if (path.startsWith('/gifts')) track(apiUrl, 'InitiateCheckout');
-      else if (path.startsWith('/signup')) track(apiUrl, 'Lead');
+      if (path.startsWith(appPaths.gifts)) track(apiUrl, 'InitiateCheckout');
+      else if (path.startsWith(appPaths.signup)) track(apiUrl, 'Lead');
     }
     document.addEventListener('click', onClick, { capture: true });
     return () => document.removeEventListener('click', onClick, { capture: true });

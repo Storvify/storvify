@@ -10,7 +10,7 @@ import { GiftIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { getPendingGift } from '../../lib/pending-gift';
-import { supabase } from '../../lib/supabase';
+import { PASSWORD_MIN_LENGTH, supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 
 // Opret konto med Google, Apple eller mail og adgangskode. Med mail sender
@@ -124,11 +124,11 @@ export function Signup() {
             name="password"
             type="password"
             autoComplete="new-password"
-            minLength={6}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
           />
-          <p className="label">{t('signup.passwordHint')}</p>
+          <p className="label">{t('signup.passwordHint', { min: PASSWORD_MIN_LENGTH })}</p>
         </fieldset>
         {error && (
           <div className="mt-2">

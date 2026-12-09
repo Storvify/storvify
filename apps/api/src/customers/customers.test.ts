@@ -73,6 +73,7 @@ beforeEach(async () => {
     db,
     { basePrice: async () => ({ amount: 49900, currency: 'dkk' }) } as unknown as SampleService,
     { add: vi.fn().mockResolvedValue(undefined) } as never,
+    {} as never,
   );
 });
 

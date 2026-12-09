@@ -9,6 +9,10 @@ import type {
   CreateCampaign,
   CreateConsent,
   CreateContentIdea,
+  CreateStockPhoto,
+  CreateBrandAsset,
+  UpdateStockPhoto,
+  UpdateBrandAsset,
   SavePost,
   SavePostGroup,
   SetContentIdeaStatus,
@@ -30,7 +34,6 @@ import type {
   SetCostsFrom,
   UpdateAdminThread,
   CreateBook,
-  CreateContactRequest,
   CreateCase,
   ReplyCase,
   CreateFeedback,
@@ -66,6 +69,7 @@ import type {
   RefundFilter,
   RejectRefund,
   RequestRefund,
+  RequestAiDraft,
 } from '@storvify/shared';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { ApiError, type ApiClient } from './client';
@@ -89,19 +93,9 @@ export function useApiClient(): ApiClient {
   return client;
 }
 
-export function useHealth() {
-  const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.health, queryFn: () => api.health() });
-}
-
 export function useSendFeedback() {
   const api = useApiClient();
   return useMutation({ mutationFn: (input: CreateFeedback) => api.support.feedback(input) });
-}
-
-export function useSendContactRequest() {
-  const api = useApiClient();
-  return useMutation({ mutationFn: (input: CreateContactRequest) => api.support.contact(input) });
 }
 
 export function useCases() {
@@ -585,7 +579,7 @@ export function useUpdateAnswer(id: string) {
       api.books.updateAnswer(id, answerId, input),
     // Svarene findes pr. sprog, så alle udgaver genhentes.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.books.answersAll(id) }),
   });
 }
 
@@ -595,7 +589,7 @@ export function useRetryTranscription(id: string) {
   return useMutation({
     mutationFn: (answerId: string) => api.books.retryTranscription(id, answerId),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.books.answersAll(id) }),
   });
 }
 
@@ -1148,7 +1142,6 @@ export function useFeedbackThread(feedbackId: string) {
   });
 }
 
-// Læst og besvaret ændrer lister og badge, så alt under support hentes igen.
 // Admins moderering af AI'ens opfølgende spørgsmål (M9, #103).
 export function useAdminFollowUpReports(filter: Partial<AdminFollowUpReportFilter>) {
   const api = useApiClient();
@@ -1259,6 +1252,7 @@ export function useSendSupportMessage(target: MessageTarget) {
   });
 }
 
+// Læst og besvaret ændrer lister og badge, så alt under support hentes igen.
 export function useUpdateThread() {
   const api = useApiClient();
   const queryClient = useQueryClient();
@@ -1531,9 +1525,35 @@ export function useSocialBookSearch(q: string) {
 export function useSocialResults(filter: SocialResultsFilter) {
   const api = useApiClient();
   return useQuery({
-    queryKey: queryKeys.admin.socialResults(filter.days, filter.profile),
+    queryKey: queryKeys.admin.socialResults(filter),
     queryFn: () => api.admin.social.results(filter),
   });
+}
+
+/**
+ * Kommentarer på vores opslag med Claudes svarforslag. Hentes igen hvert
+ * minut, så et svar, workeren har sendt, skifter status uden genindlæsning.
+ */
+export function usePostComments() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialComments,
+    queryFn: () => api.admin.social.comments(),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useHandleComment() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialComments });
+  return {
+    reply: useMutation({
+      mutationFn: ({ id, text }: { id: string; text: string }) => api.admin.social.replyComment(id, { text }),
+      onSuccess,
+    }),
+    dismiss: useMutation({ mutationFn: (id: string) => api.admin.social.dismissComment(id), onSuccess }),
+  };
 }
 
 /** Kampagnerne, som AI-udkastene bygger på, nyeste først. */
@@ -1563,4 +1583,78 @@ export function useChangeCampaign() {
 export function useGenerateDrafts() {
   const api = useApiClient();
   return useMutation({ mutationFn: () => api.admin.social.generateDrafts() });
+}
+
+/** Start et opslag med AI. Svaret er jobbets id; resultatet hentes med useAiDraft. */
+export function useStartAiDraft() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: RequestAiDraft) => api.admin.social.startAiDraft(input) });
+}
+
+/** Status på et AI-forslag. Spørger hvert 3. sekund, til det er færdigt, fejlet eller væk. */
+export function useAiDraft(jobId: string | null) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialAiDraft(jobId ?? ''),
+    queryFn: () => api.admin.social.aiDraft(jobId!),
+    enabled: !!jobId,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.status === 'error' || (query.state.data && query.state.data.state !== 'running') ? false : 3000,
+  });
+}
+
+export function useStockPhotos() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialPhotos,
+    queryFn: () => api.admin.social.photos(),
+    // Claudes beskrivelse dukker op af sig selv, mens et foto venter på den.
+    refetchInterval: (query) => (query.state.data?.items.some((p) => p.status === 'describing') ? 5000 : false),
+  });
+}
+
+export function useChangeStockPhoto() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialPhotos });
+  return {
+    create: useMutation({ mutationFn: (input: CreateStockPhoto) => api.admin.social.createPhoto(input), onSuccess }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: UpdateStockPhoto }) => api.admin.social.updatePhoto(id, input),
+      onSuccess,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => api.admin.social.deletePhoto(id), onSuccess }),
+  };
+}
+
+export function useBrandAssets() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialBrandAssets,
+    queryFn: () => api.admin.social.brandAssets(),
+  });
+}
+
+export function useChangeBrandAsset() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialBrandAssets });
+  return {
+    create: useMutation({ mutationFn: (input: CreateBrandAsset) => api.admin.social.createBrandAsset(input), onSuccess }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: UpdateBrandAsset }) => api.admin.social.updateBrandAsset(id, input),
+      onSuccess,
+    }),
+  };
+}
+
+/** Skifter et opslags grafik mellem det redigerede foto og originalen. */
+export function useSwapPhoto() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => api.admin.social.swapPhoto(postId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
+  });
 }

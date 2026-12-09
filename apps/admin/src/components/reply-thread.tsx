@@ -5,6 +5,8 @@ import {
   type MessageTarget,
 } from '@storvify/api-client';
 import {
+  SUPPORT_SUBJECT_MAX,
+  SUPPORT_REPLY_MAX,
   StaffAttachmentMimeSchema,
   SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_ATTACHMENTS_PER_MESSAGE,
@@ -329,7 +331,7 @@ export function ReplyComposer({
       {editSubject && (
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">{t('reply.subject')}</span>
-          <input required maxLength={200} value={subject} onChange={(event) => setSubject(event.target.value)} className="input w-full" />
+          <input required maxLength={SUPPORT_SUBJECT_MAX} value={subject} onChange={(event) => setSubject(event.target.value)} className="input w-full" />
         </label>
       )}
       <label className="block">
@@ -337,7 +339,7 @@ export function ReplyComposer({
         <textarea
           required
           rows={3}
-          maxLength={20000}
+          maxLength={SUPPORT_REPLY_MAX}
           value={body}
           onChange={(event) => setBody(event.target.value)}
           onKeyDown={onKeyDown}

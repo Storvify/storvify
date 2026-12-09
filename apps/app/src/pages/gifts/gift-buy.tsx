@@ -1,20 +1,24 @@
 import { useGiftCheckout, useGifts, useProfile } from '@storvify/api-client';
 import {
   CreateGiftSchema,
-  extraPagesPrice,
   GIFT_DEFAULT_SEND_TIME,
   giftLastDeliverOn,
   GIFT_EXTRA_PAGES,
   PAGE_STEPS,
   giftSendsNow,
   giftToday,
+  GIFT_NAME_MAX,
+  EMAIL_MAX,
+  isGiftDeliverOnValid,
+  pagesPrice,
+  BASE_PAGES,
 } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useOutletContext, useSearchParams } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { CheckIcon, LockIcon, MailIcon, PrinterIcon } from '../../components/icons';
-import { fieldClass, labelClass } from '../../components/support/support-page';
+import { fieldClass, labelClass } from '../../components/ui/field';
 import { FormError } from '../../components/ui/form-error';
 import { DatePicker } from '../../components/ui/date-picker';
 import { TimePicker } from '../../components/ui/time-picker';
@@ -102,8 +106,7 @@ export function GiftBuy() {
   const invalid = new Set<Field>(
     parsed.success ? [] : parsed.error.issues.map((issue) => issue.path[0] as Field),
   );
-  if (byEmail && (draft.deliverOn < today || draft.deliverOn > giftLastDeliverOn(today)))
-    invalid.add('deliverOn');
+  if (byEmail && !isGiftDeliverOnValid(draft.deliverOn, today)) invalid.add('deliverOn');
   const firstInvalidStep = Math.min(4, ...[...invalid].map((field) => FIELD_STEP[field])) as Step;
 
   // Afsenderens navn kommer fra profilen; vent på den, før trinnene tjekkes.
@@ -180,7 +183,7 @@ export function GiftBuy() {
   // Grundprisen fra Stripe plus de ekstra sider, som api'en lægger til i købet.
   const base = gifts?.price ?? null;
   const priceText = base
-    ? formatPrice({ ...base, amount: base.amount + extraPagesPrice(draft.extraPages) * 100 }, locale)
+    ? formatPrice({ ...base, amount: pagesPrice(base.amount, BASE_PAGES + draft.extraPages) }, locale)
     : null;
   const inputClass = `${fieldClass} h-[52px]`;
 
@@ -207,7 +210,7 @@ export function GiftBuy() {
                     type="text"
                     value={draft.recipientName}
                     onChange={(e) => update({ recipientName: e.target.value })}
-                    maxLength={80}
+                    maxLength={GIFT_NAME_MAX}
                     className={inputClass}
                   />
                 ),
@@ -239,7 +242,7 @@ export function GiftBuy() {
                     autoComplete="name"
                     value={fromName}
                     onChange={(e) => update({ fromName: e.target.value })}
-                    maxLength={80}
+                    maxLength={GIFT_NAME_MAX}
                     className={inputClass}
                   />
                 ),
@@ -298,7 +301,7 @@ export function GiftBuy() {
                         autoComplete="off"
                         value={draft.recipientEmail}
                         onChange={(e) => update({ recipientEmail: e.target.value })}
-                        maxLength={254}
+                        maxLength={EMAIL_MAX}
                         className={inputClass}
                       />
                     ),

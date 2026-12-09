@@ -15,7 +15,8 @@ import {
   type SampleWord,
 } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { preconnect } from 'react-dom';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
@@ -42,7 +43,8 @@ import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { formatPrice } from '../../lib/price';
 import { BookCover } from '../../components/book/book-cover';
-import { clock } from '../../lib/duration';
+import { clock, spokenClock } from '../../lib/duration';
+import { bookPath } from '../../lib/paths';
 
 // Smagsprøven og købet (designet "Smagsprøve og køb"): omslaget og
 // stemmevalget til venstre, teksten læst med og lås-op-boksen til højre.
@@ -69,7 +71,7 @@ export function Sample() {
   }, [paid, id, queryClient]);
 
   if (isPending || sample.isPending) return <LoadingScreen />;
-  if (error || sample.error) return <Navigate to={`/books/${id}`} replace />;
+  if (error || sample.error) return <Navigate to={bookPath(id)} replace />;
 
   // Er bogen ikke betalt, åbner browseren forbindelsen til Stripe i forvejen,
   // så betalingssiden kommer hurtigere frem. Det er kun DNS og TLS: intet af
@@ -292,7 +294,7 @@ function Listen({
             </span>
           )}
           {ready ? (
-            <Link to={`/books/${id}`} className={action}>
+            <Link to={bookPath(id)} className={action}>
               {t('sample.open')}
             </Link>
           ) : (
@@ -336,7 +338,7 @@ function useBuy(id: string, voice: SampleVoice, gift: boolean) {
     error,
     submit: () => {
       const done = {
-        onSuccess: () => navigate(gift ? `/books/${id}` : `/books/${id}/buy`),
+        onSuccess: () => navigate(gift ? bookPath(id) : bookPath(id, 'buy')),
       };
       // Ida eller Mads sendes med, så oplæsningen bruger den valgte stemme.
       if (voice === 'own') chooseOwn.mutate(undefined, done);
@@ -549,6 +551,14 @@ function Player({
     else element.pause();
   }
 
+  function seek(seconds: number) {
+    const element = audio.current;
+    if (!element) return;
+    element.currentTime = seconds;
+    setTime(seconds);
+    report.current(seconds);
+  }
+
   const percent = duration ? Math.min(100, (time / duration) * 100) : 0;
 
   return (
@@ -561,10 +571,6 @@ function Player({
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
-      {/* Mobil: fremskridtet er en tynd linje i toppen af bunden. */}
-      <div aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-primary-content/20 sm:hidden">
-        <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
-      </div>
       <button
         type="button"
         onClick={toggle}
@@ -579,16 +585,23 @@ function Player({
       </button>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:max-w-xl sm:gap-2">
         {title}
-        <span className="text-[13px] tabular-nums text-primary-content/80 sm:hidden">
-          {clock(time)} / {clock(duration)}
-        </span>
-        <div className="hidden items-center gap-3 text-[13px] tabular-nums text-primary-content/80 sm:flex">
+        {/* Samme tidslinje som afspilleren (.sv-seek), så man kan trække i den. */}
+        <div className="flex items-center gap-2.5 text-[13px] tabular-nums text-primary-content/80 sm:gap-3">
           <span>{clock(time)}</span>
-          <progress
-            className="progress progress-accent h-1 flex-1"
-            value={time}
+          <input
+            type="range"
+            min={0}
             max={duration || 1}
+            step={0.1}
+            value={Math.min(time, duration || 1)}
+            onChange={(event) => seek(Number(event.currentTarget.value))}
             aria-label={t('sample.progress')}
+            aria-valuetext={t('player.progressValue', {
+              elapsed: spokenClock(time, t),
+              total: spokenClock(duration, t),
+            })}
+            className="sv-seek w-full min-w-0 flex-1"
+            style={{ '--progress': `${percent}%` } as CSSProperties}
           />
           <span>{clock(duration)}</span>
         </div>
@@ -598,11 +611,13 @@ function Player({
 }
 
 // Teksten deles i afsnit med ordenes placering bevaret, så tiderne fra
-// lydjobbet kan pege på hvert ord. Læste ord står fuldt, det aktuelle
-// fremhæves, og de kommende er dæmpede. Før afspilning står alt fuldt.
+// lydjobbet kan pege på hvert ord. Læste ord står fuldt, det aktuelle har en
+// mint markering, der glider fra ord til ord (motion, layoutId), og de
+// kommende er dæmpede. Før afspilning står alt fuldt.
 // Smagsprøven er kun begyndelsen af kapitel 1 (teaserText, samme tekst som
 // læses op), og teksten toner ud mod købet.
 function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; time: number }) {
+  const reduce = useReducedMotion();
   const current = words.findIndex((word) => time < word.end);
   const paragraphs: { from: number; to: number }[] = [];
   let from = 0;
@@ -633,12 +648,22 @@ function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; t
                   <span
                     className={
                       state === 'now'
-                        ? '-mx-0.5 rounded-md bg-accent px-0.5'
+                        ? 'relative isolate'
                         : state === 'next'
                           ? 'sv-muted'
                           : undefined
                     }
                   >
+                    {state === 'now' && (
+                      <motion.span
+                        aria-hidden
+                        layoutId="sv-read-along"
+                        transition={
+                          reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }
+                        }
+                        className="absolute -inset-x-1 inset-y-0 -z-10 rounded-md bg-accent"
+                      />
+                    )}
                     {text.slice(word.from, word.to)}
                   </span>
                 </span>
@@ -716,7 +741,7 @@ function Thanks({
           )}
           {paid && (
             <Link
-              to={`/books/${id}`}
+              to={bookPath(id)}
               className="btn btn-primary btn-lg mt-6 w-full text-lg font-medium sm:w-auto sm:self-start sm:px-10"
             >
               <BookOpenIcon className="size-5" />

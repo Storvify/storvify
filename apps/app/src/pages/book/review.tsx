@@ -32,8 +32,9 @@ import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { approvedChapters } from '../../lib/approved-chapters';
-import { bookPath } from '../../lib/stages';
 import { wordDiff } from '../../lib/word-diff';
+import { bookPath } from '../../lib/paths';
+import { guideSeen, markGuideSeen } from '../../lib/guide-seen';
 
 // Gennemlæsningen (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"), designet
 // "Læs og godkend": kapitlerne som kort med nummer, titel og sidetal, og
@@ -76,7 +77,7 @@ export function Review() {
   if (isPending || chapters.isPending) return <LoadingScreen />;
   if (error || chapters.error) return <Navigate to="/" replace />;
   // Før bogen er færdigskrevet, er der intet at læse: bogens indgang viser rejsen.
-  if (chapters.data.status !== 'written') return <Navigate to={`/books/${id}`} replace />;
+  if (chapters.data.status !== 'written') return <Navigate to={bookPath(id)} replace />;
 
   return (
     <FlowPage
@@ -160,7 +161,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
             return (
               <li key={chapter.index}>
                 <Link
-                  to={`/books/${id}/review/${chapter.index + 1}`}
+                  to={bookPath(id, 'review', chapter.index + 1)}
                   className="group -mx-3 my-1 flex items-center gap-4 rounded-2xl px-3 py-4 transition-colors hover:bg-base-200 focus-visible:bg-base-200 lg:gap-6 lg:py-5"
                 >
                   <span
@@ -253,23 +254,6 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
 // trykker på knappen, ikke når siden åbnes. Er teksten låst, eller venter et
 // ønske om en ændring, går knappen bare videre.
 const MARK_HINT_KEY = 'storvify.markHintSeen';
-
-// Lageret kan være spærret (privat vindue); så står vinket bare igen.
-function markHintSeen() {
-  try {
-    return localStorage.getItem(MARK_HINT_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function rememberMarkHint() {
-  try {
-    localStorage.setItem(MARK_HINT_KEY, '1');
-  } catch {
-    // Intet gemt; vinket står igen næste gang.
-  }
-}
 
 // Hvor længe musen skal hvile over et afsnit, før vinket ved den kommer frem.
 const TIP_DELAY_MS = 700;
@@ -365,7 +349,7 @@ export function ReviewChapter() {
   const [pickKey, setPickKey] = useState<string | null>(null);
   const picking = pickKey === markKey && marked === null;
   // Vinket "Tryk på et afsnit" står på mobil, til man har markeret et afsnit én gang.
-  const [hintSeen, setHintSeen] = useState(markHintSeen);
+  const [hintSeen, setHintSeen] = useState(() => guideSeen(MARK_HINT_KEY));
   const text = useRef<HTMLDivElement>(null);
   const tip = useRestTip();
   const { headerHidden, progress, reachedEnd } = useReadingScroll(
@@ -376,7 +360,7 @@ export function ReviewChapter() {
     setMark(paragraphId === null ? null : { key: markKey, paragraphId });
     if (paragraphId === null) return;
     setPickKey(null);
-    rememberMarkHint();
+    markGuideSeen(MARK_HINT_KEY);
     setHintSeen(true);
   };
   const startPicking = () => {
@@ -390,16 +374,16 @@ export function ReviewChapter() {
 
   if (isPending || chapters.isPending) return <LoadingScreen />;
   if (error || chapters.error) return <Navigate to="/" replace />;
-  if (!chapter) return <Navigate to={`/books/${id}/review`} replace />;
+  if (!chapter) return <Navigate to={bookPath(id, 'review')} replace />;
   const total = chapters.data.chapters.length;
   // En færdig bog læses fra bogsiden, så vejen tilbage går dertil.
   const back =
-    book.progress.stage === 'ready' ? `${bookPath(book)}/read` : `${bookPath(book)}/review`;
+    book.progress.stage === 'ready' ? bookPath(book, 'read') : bookPath(book, 'review');
   const approving = !chapters.data.locked && !isOpenRequest(chapter);
   const readToEnd = reachedEnd || readChapters(id).includes(chapter.index);
   const last = index + 1 === total;
-  const next = last ? back : `/books/${id}/review/${index + 2}`;
-  const previous = index > 0 ? `/books/${id}/review/${index}` : back;
+  const next = last ? back : bookPath(id, 'review', index + 2);
+  const previous = index > 0 ? bookPath(id, 'review', index) : back;
   const request = chapter.request;
   // Et åbent ønske til ét afsnit vises under afsnittet, ikke nederst.
   const inlineRequest =

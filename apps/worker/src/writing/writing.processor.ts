@@ -12,12 +12,13 @@ import {
 import type { Job } from 'bullmq';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { loadAnswers, loadBook, loadFacts } from '../ai/book-context';
-import { bookAiHooks, isFinalFailure } from '../ai/budget';
+import { bookAiHooks, errorMessage, isFinalFailure } from '../ai/budget';
 import { factCheck, polishChapter, readBook } from '../ai/review';
 import {
   bookContext,
   BriefSchema,
   chapterCodeCheck,
+  chapterWords,
   wordCount,
   writeBrief,
   writeChapter,
@@ -50,7 +51,7 @@ export class WritingProcessor extends WorkerHost {
       if (isFinalFailure(job, err)) {
         await this.db
           .update(bookWritings)
-          .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
+          .set({ status: 'failed', error: errorMessage(err) })
           .where(eq(bookWritings.bookId, bookId));
       }
       throw err;
@@ -105,9 +106,12 @@ export class WritingProcessor extends WorkerHost {
       .orderBy(asc(bookChapters.index));
 
     const chapterInput = (index: number) => {
-      const words =
-        brief.chapters[index]?.words ??
-        Math.round(writingWords(template, book.extraPages) / proposal.chapters.length);
+      const words = chapterWords(
+        brief,
+        index,
+        writingWords(template, book.extraPages),
+        proposal.chapters.length,
+      );
       return {
         chapter: proposal.chapters[index]!,
         words,

@@ -5,7 +5,7 @@ import { and, inArray, sql } from 'drizzle-orm';
 type Exec = Pick<Db, 'select'>;
 
 /** Refunderet og åben refusion pr. køb, til lister over køb. */
-export type RefundTotals = { refunded: number; succeeded: number; open: PurchaseRefunds['open'] };
+type RefundTotals = { refunded: number; succeeded: number; open: PurchaseRefunds['open'] };
 
 /**
  * Det, der er refunderet (sendt til Stripe eller gennemført), det, Stripe har

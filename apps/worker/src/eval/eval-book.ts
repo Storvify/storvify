@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   bookContext,
   chapterCodeCheck,
+  chapterWords,
   wordCount,
   draftOutline,
   extractFacts,
@@ -125,8 +126,7 @@ async function main() {
   }[] = [];
   for (const [index, chapter] of proposal.chapters.entries()) {
     console.log(`Kapitel ${index + 1} af ${proposal.chapters.length} …`);
-    const words =
-      brief.chapters[index]?.words ?? Math.round(targetWords / proposal.chapters.length);
+    const words = chapterWords(brief, index, targetWords, proposal.chapters.length);
     const written = await writeChapter(hooks, {
       locale: interview.locale,
       context,

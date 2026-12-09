@@ -44,8 +44,9 @@ export const COST_STAGES = [
 export const CostStageSchema = z.enum(COST_STAGES);
 export type CostStage = z.infer<typeof CostStageSchema>;
 
-// ai_usage.step pr. trin. Et trin, der ikke står her, tæller som 'other'.
-const STAGE_OF_STEP: Record<string, CostStage> = {
+// ai_usage.step pr. trin. Hvert trin, der skrives i ai_usage, står her
+// (AiStep). Et ukendt trin fra en gammel række tæller som 'other'.
+const STAGE_OF_STEP = {
   follow_up_questions: 'interview',
   follow_up_check: 'interview',
   memory_overview: 'interview',
@@ -69,9 +70,20 @@ const STAGE_OF_STEP: Record<string, CostStage> = {
   book_read: 'review',
   book_audio: 'audio',
   preview_teaser: 'audio',
-};
+  // Marketing: kald uden bog.
+  social_drafts: 'other',
+  social_draft: 'other',
+  social_draft_check: 'other',
+  comment_replies: 'other',
+  photo_describe: 'other',
+  photo_authenticity: 'other',
+} as const satisfies Record<string, CostStage>;
 
-export const costStage = (step: string): CostStage => STAGE_OF_STEP[step] ?? 'other';
+/** Et trin i ai_usage.step. */
+export type AiStep = keyof typeof STAGE_OF_STEP;
+
+export const costStage = (step: string): CostStage =>
+  (STAGE_OF_STEP as Record<string, CostStage>)[step] ?? 'other';
 
 /** En fast udgift pr. måned, fx serveren eller et abonnement. */
 export const FixedCostSchema = z.object({
@@ -82,8 +94,11 @@ export const FixedCostSchema = z.object({
 });
 export type FixedCost = z.infer<typeof FixedCostSchema>;
 
+/** Højst så mange tegn i en fast omkostnings navn. */
+export const FIXED_COST_NAME_MAX = 100;
+
 export const SaveFixedCostSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(FIXED_COST_NAME_MAX),
   amount: z.number().int().min(0),
 });
 export type SaveFixedCost = z.infer<typeof SaveFixedCostSchema>;

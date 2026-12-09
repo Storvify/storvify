@@ -128,11 +128,22 @@ engelske (internationale) side og Instagram-konto, `META_PAGE_ID_DA` og
 `META_IG_USER_ID_DA` den danske. Alle fire ligger kun i workerens pick-liste.
 Samme `META_SYSTEM_USER_TOKEN` bruges til begge, så System User'en skal have
 adgang til begge sider og konti i Business Manager (indhold og indsigt).
+Tokenet skal have `instagram_basic`, `instagram_content_publish`,
+`instagram_manage_insights`, `instagram_manage_contents` (sletning af
+opslag om en bog, hvis samtykke trækkes tilbage), `pages_show_list`,
+`pages_read_engagement` og `pages_manage_posts`. Kommentarerne på opslagene
+kræver desuden `instagram_manage_comments` (læse og svare på Instagram),
+`pages_read_user_content` (læse på Facebook) og `pages_manage_engagement`
+(svare på Facebook). Mangler de, logger workeren fejlen pr. opslag, og
+fanen Kommentarer i admin forbliver tom.
 
 AI-udkastene til opslag kalder Claude med `ANTHROPIC_API_KEY_MARKETING` (kun
 worker), ikke med bøgernes `ANTHROPIC_API_KEY`. Marketing kan så have sin egen
 beløbsgrænse i Anthropic Console, og forbruget ses for sig dér. Prisen pr. kald
 logges stadig i `ai_usage` (trinnet `social_drafts`, uden bog).
+
+`BFL_API_KEY` er Black Forest Labs (bfl.ai), betaling efter forbrug; kun
+workeren. Den bruges til Flux-redigering af fotos i biblioteket.
 
 ### web (storvify.dk og storvify.com)
 
@@ -233,10 +244,16 @@ som med Sentry.
   tæller sidevisningernes unikke besøgende på de to landingsdomæner med
   PostHogs query-API og genbruger tallet i 10 minutter. En besøgende tæller én
   gang pr. dag, fordi hashet skifter dagligt. Nøglen er
-  `POSTHOG_PERSONAL_API_KEY` (`phx_…`, hemmelig, kun i `apps/api`): en personlig
+  `POSTHOG_PERSONAL_API_KEY` (`phx_…`, hemmelig, kun i `apps/api` og
+  `apps/worker`): en personlig
   API-nøgle med kun `query:read` og kun adgang til Storvify-projektet. Den skal
   ligge i Infisical under både Development og Production, ellers starter api'en
   ikke.
+- **Besøg pr. opslag** (`packages/shared/src/posthog-query.ts`): samme nøgle.
+  Api'en viser besøgende pr. opslag under Statistik → Opslag i admin, og workeren
+  giver tallet til Claude med ugens bedste opslag. Et opslags link har
+  `utm_content` = opslagets id. Fejler PostHog, vises "–", og udkastene laves
+  uden tallet.
 - **Api'en** (`apps/api/src/analytics/`) sender `book_stage_reached` med trin og
   bogtype, når skaberens bog har nået et nyt trin. `books.tracked_stage` husker
   det sidst målte, så hvert trin sendes én gang. Trinnet udregnes, når bogen
@@ -410,6 +427,6 @@ til `https://api.storvify.com/inbound-mail`.
   (krav fra BullMQ) og `appendonly yes`.
 - **DNS:** Cloudflare, wildcard `*` → VPS. Domænet er registreret hos Simply.
 - **Backups:** Coolify-backup hver nat kl. 3 til R2 `storvify-backups` (EU,
-  30 dages lifecycle). Medier i R2 `storvify-media`.
+  30 dages lifecycle). Filer ligger i Supabase Storage, ikke i R2.
 - **Secrets til selve serveren:** Infisical-projektet `Storvify-VPS`.
 - **Overvågning:** UptimeRobot.

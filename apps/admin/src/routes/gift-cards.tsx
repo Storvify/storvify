@@ -1,5 +1,5 @@
 import {
-  ApiError,
+  hasStatus,
   useAdminActions,
   useAdminGiftCard,
   useAdminGiftCards,
@@ -13,6 +13,7 @@ import {
   AdminGiftSourceSchema,
   formatGiftCode,
   formatOrderNumber,
+  isGiftOpen,
   type AdminGiftCard,
 } from '@storvify/shared';
 import type { ReactNode } from 'react';
@@ -21,11 +22,11 @@ import { Card } from '../components/card';
 import {
   ActionLog,
   Facts,
-  formatDate,
-  formatMoney,
   GiftActions,
   GiftStatusBadge,
   GiftTimeline,
+  KeyFigure,
+  SearchBox,
 } from '../components/customer-parts';
 import {
   badgeClass,
@@ -39,7 +40,8 @@ import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
 import { Spaced } from '../components/spaced';
-import { KeyFigure, SearchBox } from './customers';
+import { paths } from '../lib/paths';
+import { formatDate, formatMoney } from '../lib/format';
 
 // Fanen Gavekort under Brugere: alle gavekort, købte og udstedte (#86),
 // nyeste først. Også dem, der endnu ikke hører til en bruger. En tabel fra lg
@@ -79,7 +81,7 @@ export function GiftCards() {
           <div
             role="group"
             aria-label={t('giftCards.filterSource')}
-            className="inline-flex rounded-full border border-base-300 bg-base-200 p-1"
+            className="inline-flex rounded-full bg-base-200 p-1"
           >
             {sources.map((value) => (
               <button
@@ -131,7 +133,7 @@ export function GiftCards() {
                       <td className="w-full max-w-0 pl-6">
                         {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
                         <Link
-                          to={`/users/gift-cards/${gift.id}`}
+                          to={paths.giftCard(gift.id)}
                           className="block truncate font-bold after:absolute after:inset-0"
                         >
                           {gift.recipientName}
@@ -157,7 +159,7 @@ export function GiftCards() {
               {list.data.items.map((gift) => (
                 <li key={gift.id}>
                   <Link
-                    to={`/users/gift-cards/${gift.id}`}
+                    to={paths.giftCard(gift.id)}
                     className="block space-y-1 px-4 py-4 hover:bg-base-300/50"
                   >
                     <span className="flex items-center justify-between gap-3">
@@ -266,7 +268,7 @@ function StatusBadge({ gift }: { gift: AdminGiftCard }) {
 /** Udløbsdatoen, så længe gavekortet kan indløses. */
 function ValidUntil({ gift }: { gift: AdminGiftCard }) {
   const { locale } = useI18n();
-  return gift.status === 'scheduled' || gift.status === 'sent' ? (
+  return isGiftOpen(gift.status) ? (
     <>{formatDate(gift.expiresOn, locale)}</>
   ) : (
     <span className="sv-muted">–</span>
@@ -283,7 +285,7 @@ export function GiftCardDetail() {
 
   const crumbs = (
     <nav aria-label={t('customers.breadcrumb')} className="flex items-center gap-2 text-[15px]">
-      <Link to="/users/gift-cards" className="link link-hover sv-muted">
+      <Link to={paths.giftCards} className="link link-hover sv-muted">
         {t('users.tab.giftCards')}
       </Link>
       {gift && (
@@ -296,7 +298,7 @@ export function GiftCardDetail() {
       )}
     </nav>
   );
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (hasStatus(query.error, 404)) {
     return (
       <div className="space-y-3">
         {crumbs}
@@ -315,7 +317,7 @@ export function GiftCardDetail() {
     );
   }
 
-  const open = gift.status === 'scheduled' || gift.status === 'sent';
+  const open = isGiftOpen(gift.status);
   // Én række pr. kunde, gavekortet hører til. Samme person vises kun én gang.
   const customers = [
     { person: gift.purchaser, label: t('giftCards.goToBuyer') },
@@ -384,7 +386,7 @@ export function GiftCardDetail() {
                 {customers.map(({ person, label }) => (
                   <li key={person.id}>
                     <Link
-                      to={`/users/${person.id}`}
+                      to={paths.user(person.id)}
                       className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-base-300/60"
                     >
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-base-300">

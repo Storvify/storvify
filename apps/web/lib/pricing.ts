@@ -1,4 +1,10 @@
-import { BASE_PAGES, PAGE_STEPS } from '@storvify/shared';
+import {
+  BASE_PAGES,
+  bookPages,
+  BookTemplateIdSchema,
+  MAX_EXTRA_PAGES,
+  PAGE_STEPS,
+} from '@storvify/shared';
 import { giftPrice } from '@/lib/content';
 
 export { extraPagesPrice } from '@storvify/shared';
@@ -16,5 +22,12 @@ export const bookPricing = {
 
 export const libraryPricing = { monthly: 29, yearly: 228 } as const;
 
-// Længderne, man kan vælge mellem på prissiden.
-export const bookLengths = [10, 20, 30, 40] as const;
+// Længderne, man kan vælge mellem på prissiden: fra BASE_PAGES i spring på 10
+// op til den længste bog, der kan købes (den længste bogtype plus
+// MAX_EXTRA_PAGES, docs/DOMAIN.md, "Sider og pris").
+const maxPages =
+  Math.max(...BookTemplateIdSchema.options.map((id) => bookPages(id))) + MAX_EXTRA_PAGES;
+export const bookLengths = Array.from(
+  { length: Math.floor((maxPages - BASE_PAGES) / 10) + 1 },
+  (_, i) => BASE_PAGES + i * 10,
+);

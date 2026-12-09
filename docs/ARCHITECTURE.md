@@ -7,7 +7,7 @@ senere. Node 22.
 
 | Workspace | Hvad | Domæne |
 | --- | --- | --- |
-| `apps/web` | Next.js landingpage (SSG, SEO, priser, FAQ). Gave-URL'er `/g/{code}` sendes videre til app. Delte bøger `/b/{slug}` server-renderes for link-preview | storvify.dk (da), storvify.com (en) |
+| `apps/web` | Next.js landingpage (SSG, SEO, priser, FAQ). Gave-URL'er `/g/{code}` sendes videre til app. Delte bøger `/b/{slug}` skal server-renderes for link-preview (ikke bygget endnu) | storvify.dk (da), storvify.com (en) |
 | `apps/app` | React + Vite SPA: onboarding, bibliotek, interview, editor, læser, afspiller | my.storvify.com |
 | `apps/api` | NestJS REST API. Eneste indgang til forretningslogik | api.storvify.com |
 | `apps/worker` | NestJS worker (BullMQ). AI-skrivning og lyd som jobs | ingen |
@@ -38,9 +38,9 @@ Supabase Studio og Bull Board til drift.
 
 ## Stack
 
-- **Web:** Next.js, next-intl med domæne-routing (.dk = da, .com = en),
-  hreflang.
-- **App:** React, Vite, TanStack Router, TanStack Query, Tailwind + daisyUI,
+- **Web:** Next.js med egne tekster i `lib/content.ts` og domæne-routing i
+  `middleware.ts` (.dk = da, .com = en), hreflang.
+- **App:** React, Vite, React Router, TanStack Query, Tailwind + daisyUI,
   i18n fra dag ét (da.json / en.json).
 - **API:** NestJS, Drizzle ORM mod Supabase Postgres (`packages/db`),
   zod-validering.
@@ -58,7 +58,9 @@ Supabase Studio og Bull Board til drift.
 - **Betaling:** Stripe Checkout + Billing.
 - **Mail:** Brevo til afsendelse (transaktionel og nyhedsbreve fra subdomæne),
   Cloudflare Email Routing til modtagelse.
-- **Lager:** Cloudflare R2 (EU) til medier og backups.
+- **Lager:** Supabase Storage til alle filer (lyd, stemmeprøver, billeder,
+  vedhæftninger). Cloudflare R2 (EU) kun til backups. Bogens lyd skal
+  flyttes til R2 (#149).
 - **Drift:** Coolify på Webdock-VPS. Detaljer → `docs/DEPLOYMENT.md`.
 - **Env:** varlock + Infisical. Detaljer → `docs/DEPLOYMENT.md`.
 
@@ -81,8 +83,8 @@ Supabase Studio og Bull Board til drift.
 ## Domæner og sprog
 
 - `storvify.dk`: landing på dansk (DKK).
-- `storvify.com`: landing på engelsk (EUR/USD). Delte bøger på
-  `storvify.com/b/{slug}`.
+- `storvify.com`: landing på engelsk, med priser i DKK indtil videre. Delte
+  bøger skal ligge på `storvify.com/b/{slug}` (ikke bygget endnu).
 - `my.storvify.com`: appen (`apps/app`). Login, smagsprøve, story flow og
   indløsning af gave. Sproget i appen styres af `profiles.locale`, ikke af
   domænet.

@@ -35,6 +35,7 @@ import {
 } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { bookPath } from '../../lib/paths';
 
 // Story bible (docs/BOOK_PIPELINE.md, fase 2), designet "D11 Tjek fakta":
 // AI'en har læst svarene, og brugeren tjekker navne, steder og tidspunkter,
@@ -55,9 +56,9 @@ export function Facts() {
   if (isPending || facts.isPending) return <LoadingScreen />;
   if (error || facts.error) return <Navigate to="/" replace />;
   const { status } = facts.data;
-  if (status === null || status === 'approved') return <Navigate to={`/books/${id}`} replace />;
+  if (status === null || status === 'approved') return <Navigate to={bookPath(id)} replace />;
   // Mens vi læser svarene, står ventetiden i overblikket (som kapitel 1).
-  if (status === 'extracting') return <Navigate to={`/books/${id}/story`} replace />;
+  if (status === 'extracting') return <Navigate to={bookPath(id, 'story')} replace />;
 
   const review = status === 'review';
   return (
@@ -194,7 +195,7 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
       >
         <button
           type="button"
-          onClick={() => approve.mutate(undefined, { onSuccess: () => navigate(`/books/${id}`) })}
+          onClick={() => approve.mutate(undefined, { onSuccess: () => navigate(bookPath(id)) })}
           disabled={approve.isPending || open.length > 0}
           className={FLOW_BUTTON}
         >

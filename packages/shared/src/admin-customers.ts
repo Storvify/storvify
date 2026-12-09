@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BookStatusSchema } from './status';
-import { GIFT_MESSAGE_MAX, GiftDeliverySchema, GiftStatusSchema, GiftTimeSchema } from './gift';
+import { GIFT_MESSAGE_MAX, GIFT_NAME_MAX, GiftDeliverySchema, GiftStatusSchema, GiftTimeSchema } from './gift';
 import { LocaleSchema } from './locale';
 import { AdminThreadSchema } from './support';
 import { PurchaseRefundsSchema, RefundReasonSchema, RefundStatusSchema, RefundTargetSchema } from './refunds';
@@ -55,6 +55,14 @@ export const AdminTargetSchema = z.enum([
 export type AdminTarget = z.infer<typeof AdminTargetSchema>;
 
 export const MoneySchema = z.object({ amount: z.number().int(), currency: z.string() });
+export type Money = z.infer<typeof MoneySchema>;
+
+/** Beløb lagt sammen pr. valuta. */
+export function addMoney(amounts: Money[]): Money[] {
+  const sums = new Map<string, number>();
+  for (const { currency, amount } of amounts) sums.set(currency, (sums.get(currency) ?? 0) + amount);
+  return [...sums].map(([currency, amount]) => ({ currency, amount }));
+}
 
 /** En konto, som den står ved en gave eller i loggen. */
 export const AdminPersonSchema = z.object({
@@ -125,7 +133,8 @@ export const AdminCustomerBookSchema = z.object({
   extraPages: z.number().int(),
   // AI-forbrug i USD.
   aiCost: z.number(),
-  // Det seneste job, der fejlede.
+  // Altid null: generation_jobs skrives aldrig. Fjernes sammen med tabellen
+  // i næste deploy (M10, #108).
   failedJob: z
     .object({ step: z.string(), error: z.string().nullable(), at: z.iso.datetime() })
     .nullable(),
@@ -318,7 +327,10 @@ export type AdminCustomerDetail = z.infer<typeof AdminCustomerDetailSchema>;
 
 // ---------------------------------------------------------------- Handlinger
 
-const NoteSchema = z.string().trim().max(500);
+/** Højst så mange tegn i noten på en handling i admin. */
+export const ADMIN_NOTE_MAX = 500;
+
+const NoteSchema = z.string().trim().max(ADMIN_NOTE_MAX);
 
 /** Højst så mange ekstra sider på et gavekort, vi udsteder i admin. */
 export const ISSUED_GIFT_EXTRA_PAGES_MAX = 50;
@@ -328,9 +340,9 @@ export const IssueGiftSchema = z
   .object({
     // Kunden, gaven gives til, så den står på kundens side.
     customerId: z.uuid().nullable(),
-    recipientName: z.string().trim().min(1).max(80),
+    recipientName: z.string().trim().min(1).max(GIFT_NAME_MAX),
     recipientEmail: z.email().trim().toLowerCase().nullable(),
-    fromName: z.string().trim().min(1).max(80).default('Storvify'),
+    fromName: z.string().trim().min(1).max(GIFT_NAME_MAX).default('Storvify'),
     message: z.string().trim().max(GIFT_MESSAGE_MAX).nullable(),
     delivery: GiftDeliverySchema,
     // Sproget, mailen og gavekortet skrives på.

@@ -10,6 +10,7 @@ import {
 import {
   AdminFollowUpReportFilterSchema,
   FOLLOW_UP_DEFAULTS,
+  FollowUpThresholdsSchema,
   type AdminFollowUpGuardrails,
   type AdminFollowUpReport,
   type AdminFollowUpStats,
@@ -20,7 +21,7 @@ import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import { RowsSkeleton } from '../components/skeleton';
-import { badgeClass, FilterChips, formatDateTime, LoadState, PageHeader, Pager } from '../components/support-parts';
+import { badgeClass, FilterChips, formatDateTime, LoadState, MutationError, PageHeader, Pager } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { Spaced } from '../components/spaced';
 
@@ -202,7 +203,7 @@ function ReportRow({ item, limits }: { item: AdminFollowUpReport; limits: Follow
               {t('followUps.markNotReasonable')}
             </button>
           </div>
-          {review.isError && <p className="text-error text-[15px]">{t('support.error')}</p>}
+          <MutationError show={review.isError} />
         </div>
       )}
     </li>
@@ -236,7 +237,7 @@ function Scores({ question, limits }: { question: AdminFollowUpReport['question'
   );
 }
 
-const SCORE_KEYS = ['told', 'assumes', 'hard'] as const;
+const SCORE_KEYS = FollowUpThresholdsSchema.keyof().options;
 
 // Guardrails for opfølgende spørgsmål (#104). Promptens regler kan kun ses:
 // de ændres i koden med en ny version og eval. Jevs tre grænser kan rettes.
@@ -247,7 +248,7 @@ function Guardrails({ guardrails }: { guardrails: AdminFollowUpGuardrails }) {
   const [draft, setDraft] = useState<FollowUpThresholds>(guardrails.thresholds);
   const save = useSetFollowUpThresholds();
   const changed = SCORE_KEYS.some((key) => draft[key] !== guardrails.thresholds[key]);
-  const valid = SCORE_KEYS.every((key) => draft[key] >= 0 && draft[key] <= 1);
+  const valid = FollowUpThresholdsSchema.safeParse(draft).success;
   // Forhåndsvisningen følger tallene uden at spørge ved hvert tastetryk.
   const deferred = useDeferredValue(draft);
   const preview = useFollowUpThresholdPreview(deferred, changed && valid);
@@ -324,7 +325,7 @@ function Guardrails({ guardrails }: { guardrails: AdminFollowUpGuardrails }) {
               {t('followUps.guardrails.reset')}
             </button>
           </div>
-          {save.isError && <p className="text-error text-[15px]">{t('support.error')}</p>}
+          <MutationError show={save.isError} />
         </form>
 
         {guardrails.history.length > 0 && (

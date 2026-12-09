@@ -39,7 +39,8 @@ import {
   XIcon,
 } from '../../components/icons';
 import { AnswerMenu, DeleteAnswerDialog, UnsavedDialog, useLongPress } from '../../components/book/answer-actions';
-import { SheetHandle, useDragToClose, useMedia } from '../../components/ui/drag-to-close';
+import { SheetHandle, useDragToClose } from '../../components/ui/drag-to-close';
+import { useMedia } from '../../lib/use-media';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { ThreadRow } from '../../components/book/thread-row';
 import { AnswersGuide, answersGuideSeen } from '../../components/book/answers-guide';
@@ -52,10 +53,11 @@ import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { loadDraft } from '../../lib/answer-draft';
 import { answerSourceParts, answerWhen } from '../../lib/answer-source';
-import { answerMainAsk, ASK_BADGE, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
+import { answerMainAsk, ASK_BADGE, askInput, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../../lib/text-draft';
 import { bookTotals, hasContent } from '../../lib/book-progress';
-import { bookOverviewPath, bookPath } from '../../lib/stages';
+import { bookOverviewPath } from '../../lib/stages';
+import { bookPath } from '../../lib/paths';
 
 type Topic = BookAnswers['topics'][number];
 
@@ -81,7 +83,7 @@ export function Answers() {
   if (isPending || answers.isPending || story.isPending) return <LoadingScreen />;
   if (error || answers.error || story.error) return <Navigate to="/" replace />;
   // Fortæl frit har ingen emner; minderne har deres egen side.
-  if (book.flow.includes('memories')) return <Navigate to={`/books/${id}/memories`} replace />;
+  if (book.flow.includes('memories')) return <Navigate to={bookPath(id, 'memories')} replace />;
 
   const { topics, editable } = answers.data;
   // Bogens tal (lib/book-progress.ts), de samme som i "Overblik". Tidslinjen
@@ -96,7 +98,7 @@ export function Answers() {
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar
-        to={ready ? `${bookPath(book)}/read` : bookOverviewPath(book)}
+        to={ready ? bookPath(book, 'read') : bookOverviewPath(book)}
         label={t(ready ? 'book.toBook' : 'book.toOverview')}
         width={STORY_WIDTH}
         // Titlen står i headeren og ?-knappen til højre. Ved titlen står, hvor
@@ -200,7 +202,7 @@ export function Answers() {
                   )}
                 </p>
                 <Link
-                  to={`${bookPath(book)}/interview?${next ? `topic=${next.key}` : 'more=1'}`}
+                  to={`${bookPath(book, 'interview')}?${next ? `topic=${next.key}` : 'more=1'}`}
                   className="btn border-0 bg-base-200 hover:bg-base-300 mt-3.5 rounded-full font-medium"
                 >
                   <MicIcon className="size-4" />
@@ -433,7 +435,7 @@ function TopicRow({
       <div className={`timeline-end w-full min-w-0 pl-2 sm:pl-3 max-sm:pl-0 ${last ? '' : 'mb-3'}`}>
         {told ? (
           <Link
-            to={`${bookPath(book)}/answers/${topic.key}`}
+            to={bookPath(book, 'answers', topic.key)}
             className="relative flex flex-col gap-3 rounded-3xl border border-base-300 bg-base-200 px-5 py-5 hover:border-base-content/20 focus-visible:border-base-content/20 max-sm:rounded-2xl max-sm:px-4 max-sm:py-4 sm:flex-row sm:items-center sm:gap-6 lg:px-6"
           >
             <div className="min-w-0 flex-1">
@@ -553,7 +555,7 @@ function EmptyTopic({
   if (!editable) return <div className={card}>{body}</div>;
   return (
     <Link
-      to={`${bookPath(book)}/interview?topic=${topic.key}`}
+      to={`${bookPath(book, 'interview')}?topic=${topic.key}`}
       className={`${card} hover:border-base-content/20 focus-visible:border-base-content/20`}
     >
       {body}
@@ -608,7 +610,7 @@ export function AnswerTopic() {
   if (isPending || answers.isPending || story.isPending) return <LoadingScreen />;
   if (error || answers.error || story.error) return <Navigate to="/" replace />;
   const topic = answers.data.topics.find((item) => item.key === key);
-  if (!topic || topic.answers.length === 0) return <Navigate to={`/books/${id}/answers`} replace />;
+  if (!topic || topic.answers.length === 0) return <Navigate to={bookPath(id, 'answers')} replace />;
 
   // Det næste emne, der er fortalt om, så man kan læse svarene igennem ét for ét.
   const { topics } = answers.data;
@@ -692,7 +694,7 @@ function TopicEditor({
     };
   }, [userId, book.id, topic.key]);
   function ask(next: TellMoreAbout) {
-    if (hasDraft) navigate(`${bookPath(book)}/interview?topic=${topic.key}`);
+    if (hasDraft) navigate(`${bookPath(book, 'interview')}?topic=${topic.key}`);
     else {
       setAbout(next);
       // Spørgsmålet bliver stående åbent, så det nye afsnit kan ses bagefter.
@@ -719,7 +721,7 @@ function TopicEditor({
   async function save() {
     if (!(await persist())) return;
     leaving.current = true;
-    navigate(`${bookPath(book)}/answers`);
+    navigate(bookPath(book, 'answers'));
   }
 
   // Rettelser, der ikke er gemt, ligger kun her på siden. Går man fra emnet
@@ -791,7 +793,7 @@ function TopicEditor({
   // ikke står tomme felter midt i teksten.
   const written = topic.answers.filter((answer) => answer.text !== null && answer.text.trim() !== '');
   const failed = topic.answers.filter((answer) => answer.failed);
-  const list = `${bookPath(book)}/answers`;
+  const list = bookPath(book, 'answers');
 
   // Tråden samlet under spørgsmålene: hvert af emnets hovedspørgsmål og hvert
   // opfølgende spørgsmål med de afsnit, der er fortalt til det, ældste først,
@@ -844,7 +846,7 @@ function TopicEditor({
   // Et nyt spørgsmål besvares i interviewet, åbnet på netop det spørgsmål.
   // Siden her er til at rette og tilføje til det, der allerede er fortalt.
   const interviewAt = (question: Ask) =>
-    `${bookPath(book)}/interview?topic=${topic.key}&${question.kind === 'main' ? `main=${question.main}` : `question=${question.id}`}`;
+    `${bookPath(book, 'interview')}?topic=${topic.key}&${question.kind === 'main' ? `main=${question.main}` : `question=${question.id}`}`;
   function record(question: Ask | null) {
     setWritingTo(null);
     setAutoStart((count) => count + 1);
@@ -1565,9 +1567,7 @@ function AddText({
             {
               topicKey: draftKey.topicKey,
               text,
-              followUpId: ask && ask.kind !== 'main' ? ask.id : undefined,
-              questionIndex: ask?.kind === 'main' ? ask.main : undefined,
-              reserveQuestionId: ask?.kind === 'main' ? ask.reserveId : undefined,
+              ...askInput(ask),
             },
             {
               onSuccess: () => {

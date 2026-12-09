@@ -4,8 +4,8 @@ import { CookieSettingsButton } from '@/components/meta-pixel';
 import { socials } from '@/components/socials';
 import { siteUrls } from '@/lib/app-url';
 import { content } from '@/lib/content';
+import { container } from '@/lib/layout';
 
-const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
 const link = 'link-hover inline-flex min-h-11 items-center';
 
 // Footerens bundlinje på alle landingens sider: links til venstre, copyright i

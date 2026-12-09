@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
+import { LOGO_BOTTOM, LOGO_DOT, LOGO_TOP } from '../../lib/brand';
 
 // Loaderen i appen, når man går videre og venter på data. Samme streg og
 // farver som logoets S: en bue fra koral (forrest) til crimson (bagerst), med
@@ -9,10 +10,6 @@ import { useI18n } from '../../i18n/i18n';
 //   <Loader />                 32 px, inline
 //   <Loader size={20} />       fx i en knap
 //   <PageLoader />             centreret på en hel side
-
-const TOP = '#FF665E'; // koral
-const BOT = '#C4234F'; // crimson
-const DOT2 = '#DE3F4B'; // lille prik
 
 // Et punkt på cirklen (centrum 24,24, radius 18) ved vinkel a i grader.
 const on = (a: number) => {
@@ -27,7 +24,7 @@ type Props = {
   label?: boolean;
 };
 
-export function Loader({ size = 32, className, label = true }: Props) {
+function Loader({ size = 32, className, label = true }: Props) {
   const { t } = useI18n();
   const id = useId();
   const g = `sv-loader-${id}`;
@@ -44,14 +41,14 @@ export function Loader({ size = 32, className, label = true }: Props) {
     >
       <defs>
         <linearGradient id={g} gradientUnits="userSpaceOnUse" x1="10.84" y1="11.72" x2="42" y2="24">
-          <stop offset="0" stopColor={TOP} />
-          <stop offset="1" stopColor={BOT} />
+          <stop offset="0" stopColor={LOGO_TOP} />
+          <stop offset="1" stopColor={LOGO_BOTTOM} />
         </linearGradient>
       </defs>
       {/* Buen går med uret fra 0° (halen) til 223° (hovedet), så hovedet fører, når den drejer. */}
       <path d="M 42 24 A 18 18 0 1 1 10.84 11.72" fill="none" stroke={`url(#${g})`} strokeWidth={7} strokeLinecap="round" />
-      <circle {...on(-28)} r={3.6} fill={BOT} />
-      <circle {...on(-52)} r={2.4} fill={DOT2} fillOpacity={0.8} />
+      <circle {...on(-28)} r={3.6} fill={LOGO_BOTTOM} />
+      <circle {...on(-52)} r={2.4} fill={LOGO_DOT} fillOpacity={0.8} />
     </svg>
   );
 }

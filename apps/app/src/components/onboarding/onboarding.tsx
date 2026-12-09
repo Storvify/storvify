@@ -6,6 +6,8 @@ import { useNavigate } from 'react-router';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { BookOpenIcon, BooksIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, PlusIcon, UserIcon, XIcon } from '../icons';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
+import { newBookPath } from '../../lib/paths';
+import { clock } from '../../lib/duration';
 
 // Onboardingen i dashboardet for en ny bruger (#119): først en velkomst med
 // en video og "Sådan bliver din bog til" (#128). "Opret min bog" går til
@@ -31,7 +33,7 @@ export function Onboarding({ userId }: { userId: string }) {
       <Welcome
         onCreate={() => {
           finish();
-          navigate('/books/create');
+          navigate(newBookPath());
         }}
         onLater={() => setPhase('tour')}
         onClose={finish}
@@ -57,12 +59,6 @@ const how: Key[] = [
 ];
 
 type Choice = 'create' | 'later';
-
-// 31,5 sekunder bliver til 0:32.
-function formatSeconds(seconds: number): string {
-  const total = Math.round(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 // Et bundark på mobil og en dialog midt på skærmen fra sm. Den lukker ikke ved
 // klik udenfor; "Ikke nu" går til turen, og Escape og træk ned lukker hele
@@ -139,7 +135,7 @@ function Welcome({
             {duration !== null && (
               <span className="absolute right-4 bottom-3.5 flex gap-1.5 rounded-full bg-primary px-2.5 py-1 text-13 font-medium text-primary-content">
                 {t('onboarding.welcome.watch')}
-                <span className="tabular-nums opacity-75">{formatSeconds(duration)}</span>
+                <span className="tabular-nums opacity-75">{clock(duration)}</span>
               </span>
             )}
           </button>
@@ -291,7 +287,7 @@ function Player({ onClose }: { onClose: () => void }) {
             className="sv-seek min-w-0 flex-1"
             style={{ '--progress': `${duration ? Math.min(100, (time / duration) * 100) : 0}%` } as CSSProperties}
           />
-          <span className="w-10">-{formatSeconds(Math.max(0, duration - time))}</span>
+          <span className="w-10">-{clock(Math.max(0, duration - time))}</span>
           {document.fullscreenEnabled && (
             <button
               type="button"
