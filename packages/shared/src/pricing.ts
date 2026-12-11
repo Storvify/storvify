@@ -27,6 +27,20 @@ export function extraPagesPrice(extraPages: number): number {
 }
 
 /**
+ * Et gavekorts værdi i øre (docs/DOMAIN.md, "Kredit"): det, køberen betalte,
+ * eller for et udstedt gavekort grundprisen plus prisen for de ekstra sider.
+ * Null, når et udstedt gavekort ikke kan værdisættes uden grundprisen.
+ */
+export function giftValue(
+  gift: { amount: number | null; currency: string | null; extraPages: number },
+  base: { amount: number; currency: string } | null,
+): { amount: number; currency: string } | null {
+  if (gift.amount !== null && gift.currency) return { amount: gift.amount, currency: gift.currency };
+  if (!base) return null;
+  return { amount: base.amount + extraPagesPrice(gift.extraPages) * 100, currency: base.currency };
+}
+
+/**
  * Sider, en gave kan gøres længere med (docs/DOMAIN.md, "Gavekort"). Køberen
  * af gavekortet kan vælge hvert trin i PAGE_STEPS for sig og begge, så
  * modtagerens bog skrives op til 15 sider længere.

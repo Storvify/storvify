@@ -40,7 +40,7 @@ export function DeliveryEditor({ gift, onClose }: { gift: Gift; onClose: () => v
             min={today}
             max={giftLastDeliverOn(today)}
             onChange={setDeliverOn}
-            className={`${fieldClass} h-[52px]`}
+            className={`${fieldClass} h-12`}
           />
         </div>
         <div className="flex min-w-0 flex-col gap-2">

@@ -4,7 +4,7 @@ import { MobileNav } from '@/components/mobile-nav';
 import { StickyBar } from '@/components/sticky-bar';
 import { Wordmark } from '@/components/wordmark';
 import { appLinks, siteUrls } from '@/lib/app-url';
-import { content, giftSlug, pageSlug, type Subpage } from '@/lib/content';
+import { content, giftSlug, pageSlug, redeemHash, type Subpage } from '@/lib/content';
 import { container } from '@/lib/layout';
 import Image from 'next/image';
 import { LOGO } from '@/lib/brand';
@@ -91,6 +91,7 @@ export async function SiteHeader({
             locale={locale}
             links={links.map(({ href, label }) => ({ href, label }))}
             cta={{ href: app.signup, label: t.hero.cta }}
+            redeem={{ href: `#${redeemHash[locale]}`, label: t.redeem.link }}
             language={{
               href: page === 'home' ? site[otherLocale] : pageHref(page, otherLocale),
               label: t.footer.otherLanguage,

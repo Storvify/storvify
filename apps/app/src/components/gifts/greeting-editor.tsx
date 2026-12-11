@@ -30,7 +30,7 @@ export function GreetingEditor({ gift, onClose }: { gift: Gift; onClose: () => v
           value={fromName}
           maxLength={GIFT_NAME_MAX}
           onChange={(e) => setFromName(e.target.value)}
-          className={`${fieldClass} h-[52px]`}
+          className={`${fieldClass} h-12`}
         />
       </label>
       {/* En printet gave ændrer sig ikke, når navnet rettes her. */}

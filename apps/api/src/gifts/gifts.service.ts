@@ -35,7 +35,7 @@ import type { Queue } from 'bullmq';
 import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import { randomInt, randomUUID } from 'node:crypto';
 import type Stripe from 'stripe';
-import { grantGiftCredit } from '../credits/credits';
+import { giftCreditLeft, grantGiftCredit } from '../credits/credits';
 import { ENV } from 'varlock/env';
 import { userIdByEmail } from '../db/auth-users';
 import { DB } from '../db/db.module';
@@ -121,14 +121,37 @@ export class GiftsService {
 
   // Kun betalte gavebeviser. En afbrudt betaling efterlader en række, som
   // køberen ikke skal se.
+  // Med de gavekort, brugeren har fået og indløst, og hvad der er tilbage af
+  // deres kredit.
   async list(userId: string): Promise<Gifts> {
     const rows = (await this.db
       .select()
       .from(giftCards)
       .where(and(eq(giftCards.purchaserId, userId), isNotNull(giftCards.paidAt)))
       .orderBy(desc(giftCards.createdAt))) as PaidGift[];
+    const received = (await this.db
+      .select()
+      .from(giftCards)
+      .where(and(eq(giftCards.redeemedBy, userId), isNotNull(giftCards.paidAt), isNotNull(giftCards.redeemedAt)))
+      .orderBy(desc(giftCards.redeemedAt))) as (PaidGift & { redeemedAt: Date })[];
+    const left = await giftCreditLeft(
+      this.db,
+      received.map((gift) => gift.id),
+    );
     return {
       gifts: rows.map(toGift),
+      received: received.map((gift) => {
+        const credit = left.get(gift.id);
+        return {
+          code: gift.code,
+          recipientName: gift.recipientName,
+          fromName: gift.fromName,
+          message: gift.message,
+          redeemedAt: gift.redeemedAt.toISOString(),
+          expiresOn: giftExpiresOn(gift.paidAt, gift.issueReason),
+          left: credit && credit.amount > 0 ? credit : null,
+        };
+      }),
       price: await this.sample.basePrice(),
     };
   }

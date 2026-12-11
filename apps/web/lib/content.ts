@@ -9,6 +9,10 @@ export const siteUrl: Record<Locale, string> = {
 // Gavesidens adresse pr. sprog. Mappenavnene under app/[locale] skal hedde det samme.
 export const giftSlug: Record<Locale, string> = { da: 'gave', en: 'gift' };
 
+// Ankeret, der åbner indløs-modalen på alle landingens sider (#indlos).
+// storvify.dk/indlos og storvify.com/redeem sender hertil.
+export const redeemHash: Record<Locale, string> = { da: 'indlos', en: 'redeem' };
+
 // Undersidernes adresser pr. sprog, efter samme regel som giftSlug.
 export const pageSlug = {
   how: { da: 'saadan-virker-det', en: 'how-it-works' },
@@ -437,6 +441,30 @@ export const content = {
       },
       finalHeading: 'Enhver historie fortjener at leve videre.',
     },
+    redeem: {
+      link: 'Indløs gavekort',
+      giftPagePrompt: 'Har du fået et gavekort?',
+      giftPageLink: 'Indløs',
+      close: 'Luk',
+      title: 'Indløs dit gavekort',
+      lead: 'Koden står nederst på gavekortet eller i mailen, du har fået.',
+      label: 'Kode fra gavekortet',
+      hint: 'Store og små bogstaver er lige gode.',
+      submit: 'Vis gaven',
+      invalid: 'Koden har 12 tegn, fx ABCD-EFGH-2345.',
+      unknown: 'Vi kan ikke finde den kode. Tjek, at den er skrevet rigtigt.',
+      tooMany: 'For mange forsøg. Prøv igen om en time.',
+      error: 'Noget gik galt. Prøv igen om lidt.',
+      taken: 'Gavekortet er allerede indløst.',
+      cancelled: 'Gavekortet er annulleret og kan ikke indløses.',
+      expired: 'Gavekortet udløb {date}.',
+      giftTitle: 'En gave til dig',
+      cardLabel: 'Gavekort til {to} fra {from}',
+      validUntil: 'Kan indløses til og med {date}.',
+      redeem: 'Indløs gaven',
+      next: 'Derefter logger du ind eller opretter en konto.',
+      back: 'Prøv en anden kode',
+    },
     footer: {
       heading: 'Din historie venter på at blive fortalt',
       copyright: '© 2026 Storvify. Alle rettigheder forbeholdes.',
@@ -444,7 +472,6 @@ export const content = {
       socialLabel: 'Storvify på sociale medier',
       privacy: 'Privatliv',
       terms: 'Vilkår',
-      contact: 'Kontakt',
       otherLanguage: 'English',
       cookies: 'Cookies',
     },
@@ -907,6 +934,30 @@ export const content = {
       },
       finalHeading: 'Every story deserves to live on.',
     },
+    redeem: {
+      link: 'Redeem a gift card',
+      giftPagePrompt: 'Received a gift card?',
+      giftPageLink: 'Redeem',
+      close: 'Close',
+      title: 'Redeem your gift card',
+      lead: "The code is at the bottom of the gift card or in the email you received.",
+      label: 'Code from the gift card',
+      hint: 'Upper and lower case both work.',
+      submit: 'Show the gift',
+      invalid: 'The code has 12 characters, e.g. ABCD-EFGH-2345.',
+      unknown: "We can't find that code. Check that it's typed correctly.",
+      tooMany: 'Too many attempts. Please try again in an hour.',
+      error: 'Something went wrong. Please try again shortly.',
+      taken: 'This gift card has already been redeemed.',
+      cancelled: 'This gift card has been cancelled and cannot be redeemed.',
+      expired: 'This gift card expired on {date}.',
+      giftTitle: 'A gift for you',
+      cardLabel: 'Gift card for {to} from {from}',
+      validUntil: 'Can be redeemed until {date}.',
+      redeem: 'Redeem the gift',
+      next: "Next, you'll log in or create an account.",
+      back: 'Try another code',
+    },
     footer: {
       heading: 'Your story is waiting to be told',
       copyright: '© 2026 Storvify. All rights reserved.',
@@ -914,7 +965,6 @@ export const content = {
       socialLabel: 'Storvify on social media',
       privacy: 'Privacy',
       terms: 'Terms',
-      contact: 'Contact',
       otherLanguage: 'Dansk',
       cookies: 'Cookies',
     },

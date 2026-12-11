@@ -1,7 +1,7 @@
 import { hasStatus, useGiftPreview, usePublicGift, useRedeemGift } from '@storvify/api-client';
 import { GiftCodeSchema } from '@storvify/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftIcon, MicIcon, BookOpenIcon, UsersIcon } from '../../components/icons';
 import { FormError } from '../../components/ui/form-error';
@@ -21,7 +21,8 @@ interface ShownGift {
 }
 
 // Indløsning af et gavekort (designet "Gavekort - indløsning", Indløs 3 og 5;
-// docs/DOMAIN.md, "Gavekort"). QR-koden, mailen og /gifts/redeem lander her.
+// docs/DOMAIN.md, "Gavekort"). QR-koden, mailen, /gifts/redeem og landingens
+// indløs-modal lander her.
 // Uden login vises gaven fra det offentlige opslag, og koden gemmes, så en ny
 // bruger kommer tilbage hertil efter konto og profil (RequireProfile). Med
 // login indløses den direkte, modtagerens næste nye bog er betalt, og man
@@ -94,15 +95,22 @@ function SignedOut({ code }: { code: string }) {
   const { locale, setLocale, t } = useI18n();
   const navigate = useNavigate();
   const preview = usePublicGift(code);
+  // Fra landingens indløs-modal (?redeem=1) har man allerede set kortet og
+  // trykket Indløs, så en gave, der kan indløses, går direkte til opret konto.
+  const fromLanding = useSearchParams()[0].get('redeem') === '1';
+  const skip = fromLanding && preview.data?.state === 'open';
   // Koden huskes, så signup eller login kommer tilbage hertil (RequireProfile).
-  useEffect(() => setPendingGift(code), [code]);
+  useEffect(() => {
+    setPendingGift(code);
+    if (skip) navigate('/signup', { replace: true });
+  }, [code, skip, navigate]);
   // Modtageren møder gaven på køberens sprog, og signup fortsætter på det.
   const giftLocale = preview.data?.locale;
   useEffect(() => {
     if (giftLocale) setLocale(giftLocale);
   }, [giftLocale, setLocale]);
 
-  if (preview.isPending) return <PublicPage signedIn={false}>{null}</PublicPage>;
+  if (preview.isPending || skip) return <PublicPage signedIn={false}>{null}</PublicPage>;
   if (preview.isError) return <Notice title={errorTitle(preview.error, t)} signedIn={false} />;
   const gift = preview.data;
   if (gift.state === 'redeemed')

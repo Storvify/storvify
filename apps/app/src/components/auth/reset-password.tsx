@@ -53,7 +53,7 @@ export function ForgotPassword({ onBack, onSent }: { onBack: () => void; onSent:
             autoComplete="email"
             required
             autoFocus
-            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            className="input input-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
         </fieldset>
@@ -121,7 +121,7 @@ export function NewPassword({ onDone }: { onDone: () => void }) {
             minLength={PASSWORD_MIN_LENGTH}
             required
             autoFocus
-            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            className="input input-lg w-full"
           />
           <p className="label">{t('signup.passwordHint', { min: PASSWORD_MIN_LENGTH })}</p>
         </fieldset>

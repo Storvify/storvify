@@ -1,7 +1,9 @@
 import { useOrders } from '@storvify/api-client';
 import { formatOrderNumber, type Order } from '@storvify/shared';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { GIFT_FRONT } from '../../components/gifts/gift-card';
+import { GiftCodeDialog } from '../../components/gifts/gift-code-dialog';
 import { GIFT_BADGE } from '../../components/gifts/gift-row';
 import {
   BookOpenIcon,
@@ -85,6 +87,7 @@ const EXAMPLE_STEPS = [
 // ordre med forløb, så man forstår siden før første køb.
 function OrdersEmpty() {
   const { t } = useI18n();
+  const [redeeming, setRedeeming] = useState(false);
   return (
     <section
       aria-labelledby="orders-empty"
@@ -108,13 +111,15 @@ function OrdersEmpty() {
             {t('orders.empty.library')}
           </Link>
         </div>
-        <Link
-          to="/gifts/redeem"
-          className="flex min-h-11 items-center gap-2 self-start text-base font-bold underline underline-offset-[3px]"
+        <button
+          type="button"
+          onClick={() => setRedeeming(true)}
+          className="flex min-h-11 cursor-pointer items-center gap-2 self-start text-base font-bold underline underline-offset-[3px]"
         >
           <GiftIcon className="size-[18px]" />
           {t('orders.empty.redeem')}
-        </Link>
+        </button>
+        {redeeming && <GiftCodeDialog onClose={() => setRedeeming(false)} />}
       </div>
 
       <div

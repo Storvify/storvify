@@ -3,6 +3,7 @@ import {
   useAdminActions,
   useAdminGiftCard,
   useAdminGiftCards,
+  useAdminGiftPrice,
 } from '@storvify/api-client';
 import {
   ADMIN_ACTION_AREA,
@@ -13,6 +14,7 @@ import {
   AdminGiftSourceSchema,
   formatGiftCode,
   formatOrderNumber,
+  giftValue,
   isGiftOpen,
   type AdminGiftCard,
 } from '@storvify/shared';
@@ -282,6 +284,7 @@ export function GiftCardDetail() {
   const { id = '' } = useParams();
   const query = useAdminGiftCard(id);
   const gift = query.data;
+  const basePrice = useAdminGiftPrice().data ?? null;
 
   const crumbs = (
     <nav aria-label={t('customers.breadcrumb')} className="flex items-center gap-2 text-[15px]">
@@ -318,6 +321,8 @@ export function GiftCardDetail() {
   }
 
   const open = isGiftOpen(gift.status);
+  // Det, gavekortet er værd: betalt, eller for et udstedt grundprisen plus siderne.
+  const value = giftValue(gift, basePrice);
   // Én række pr. kunde, gavekortet hører til. Samme person vises kun én gang.
   const customers = [
     { person: gift.purchaser, label: t('giftCards.goToBuyer') },
@@ -341,10 +346,8 @@ export function GiftCardDetail() {
         </div>
       </header>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <KeyFigure label={t('giftCards.amount')}>
-          {gift.amount !== null && gift.currency
-            ? formatMoney(gift.amount, gift.currency, locale)
-            : t('giftCards.free')}
+        <KeyFigure label={t('giftCards.amount')} empty={!value}>
+          {value ? formatMoney(value.amount, value.currency, locale) : '–'}
         </KeyFigure>
         <KeyFigure label={t('giftCards.extraPages')}>{gift.extraPages}</KeyFigure>
         {/* Fylder hele rækken, når der kun er to kolonner, så der ikke står et hul. */}

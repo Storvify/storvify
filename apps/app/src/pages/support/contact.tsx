@@ -133,7 +133,7 @@ export function Contact() {
                 value={input.name}
                 onChange={(event) => setName(event.target.value)}
                 maxLength={PERSON_NAME_MAX}
-                className={`${fieldClass} h-[52px]`}
+                className={`${fieldClass} h-12`}
               />
             ))}
             {field(
@@ -147,7 +147,7 @@ export function Contact() {
                   value={input.email}
                   onChange={(event) => setEmail(event.target.value)}
                   maxLength={EMAIL_MAX}
-                  className={`${fieldClass} h-[52px]`}
+                  className={`${fieldClass} h-12`}
                 />
               ),
               t('contact.emailHint'),

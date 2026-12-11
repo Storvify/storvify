@@ -1,4 +1,4 @@
-import { DEV_HTTPS_PORT, isLocalDevHost, onHost, type Locale } from '@storvify/shared';
+import { isLocalDevHost, onHost, type Locale } from '@storvify/shared';
 import { headers } from 'next/headers';
 import { ENV } from 'varlock/env';
 import { appPaths } from '@/lib/app-paths';
@@ -16,14 +16,12 @@ async function devHost(): Promise<string | undefined> {
 
 /**
  * Appens adresse til landingens links. I dev følger den hosten, landingen er
- * åbnet på: localhost får appen på http, og maskinens IP (en telefon) får
- * appens https-server, så mikrofonen virker.
+ * åbnet på (localhost eller maskinens IP), på APP_URL's port: 5173 med pnpm
+ * dev, appens https-server (5443) med pnpm dev:phone.
  */
 export async function appUrl(): Promise<string> {
   const host = await devHost();
-  if (!host) return ENV.APP_URL;
-  if (host === 'localhost' || host === '127.0.0.1') return onHost(ENV.APP_URL, host);
-  return `https://${host}:${DEV_HTTPS_PORT}`;
+  return host ? onHost(ENV.APP_URL, host) : ENV.APP_URL;
 }
 
 /**

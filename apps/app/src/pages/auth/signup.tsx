@@ -1,12 +1,10 @@
-import { usePublicGift } from '@storvify/api-client';
-import { formatGiftCode } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthShell } from '../../components/auth/auth-shell';
 import { FormError } from '../../components/ui/form-error';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../../components/auth/verify-code';
-import { GiftIcon } from '../../components/icons';
+import { GiftEntry } from '../../components/gifts/gift-entry';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { getPendingGift } from '../../lib/pending-gift';
@@ -26,8 +24,9 @@ export function Signup() {
   const location = useLocation();
   const [typedEmail, setTypedEmail] = useState((location.state as { email?: string } | null)?.email ?? '');
   // Kommer brugeren fra en gave (designet Indløs 4), vises gaven over formularen.
-  const [giftCode] = useState(getPendingGift);
-  const gift = usePublicGift(giftCode);
+  // Kommer man med koden fra et gavekort (mailen eller kortet øverst), står gaven
+  // øverst (GiftEntry).
+  const [giftCode, setGiftCode] = useState(getPendingGift);
 
   if (session === undefined) return <LoadingScreen />;
   if (session) return <Navigate to="/" replace />;
@@ -61,6 +60,11 @@ export function Signup() {
 
   return (
     <AuthShell
+      switchLink={
+        <Link to="/login" state={{ email: typedEmail }} className="inline-flex h-9 items-center rounded-full border border-base-content/20 px-4 text-15 font-bold transition-colors hover:bg-base-200">
+          {t('login.title')}
+        </Link>
+      }
       footer={
         <>
           {t('signup.haveAccount')}{' '}
@@ -74,18 +78,7 @@ export function Signup() {
         {t(giftCode ? 'giftRedeem.signupTitle' : 'signup.title')}
       </h1>
       <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t(giftCode ? 'giftRedeem.signupLead' : 'signup.lead')}</p>
-      {giftCode && gift.data && (
-        <div className="mt-5 flex items-center gap-3 rounded-box bg-base-200 px-4 py-3">
-          <GiftIcon className="size-6 shrink-0 text-primary" />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-bold">{t('giftRedeem.signupGift', { from: gift.data.fromName })}</span>
-            <span className="sv-muted font-mono text-15 tracking-[0.14em]">{formatGiftCode(giftCode)}</span>
-          </div>
-          {gift.data.state === 'open' && (
-            <span className="rounded-full bg-confirm px-3 py-0.5 text-13 font-medium text-confirm-content">{t('giftRedeem.valid')}</span>
-          )}
-        </div>
-      )}
+      <GiftEntry code={giftCode} onCode={setGiftCode} />
 
       <div className="mt-6 sm:mt-8">
         <ProviderButtons
@@ -111,7 +104,7 @@ export function Signup() {
             required
             value={typedEmail}
             onChange={(e) => setTypedEmail(e.target.value)}
-            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            className="input input-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
         </fieldset>
@@ -126,7 +119,7 @@ export function Signup() {
             autoComplete="new-password"
             minLength={PASSWORD_MIN_LENGTH}
             required
-            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            className="input input-lg w-full"
           />
           <p className="label">{t('signup.passwordHint', { min: PASSWORD_MIN_LENGTH })}</p>
         </fieldset>

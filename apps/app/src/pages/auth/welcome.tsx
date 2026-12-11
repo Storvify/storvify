@@ -146,7 +146,7 @@ function WelcomeForm({ user }: { user: User }) {
             maxLength={PERSON_NAME_MAX}
             defaultValue={name}
             onChange={(event) => setTypedName(event.currentTarget.value)}
-            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            className="input input-lg w-full"
           />
         </fieldset>
         <fieldset className="fieldset">

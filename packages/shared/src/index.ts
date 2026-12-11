@@ -2,6 +2,7 @@ export * from './locale';
 export * from './status';
 export * from './book';
 export * from './gift';
+export * from './gift-code-input';
 export * from './order';
 export * from './profile';
 export * from './template';

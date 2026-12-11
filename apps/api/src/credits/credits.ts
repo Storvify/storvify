@@ -1,5 +1,5 @@
 import { bookAccess, creditEntries, giftCards, type Db, type Tx } from '@storvify/db';
-import { extraPagesPrice, giftExpiresOn, giftToday, type BookSample } from '@storvify/shared';
+import { giftExpiresOn, giftValue, giftToday, type BookSample } from '@storvify/shared';
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { authUsersWithEmail } from '../db/auth-users';
@@ -86,15 +86,14 @@ export async function grantGiftCredit(db: Exec, userId: string, base: Price | nu
   for (const gift of gifts) {
     // Uden grundprisen kan et udstedt gavekort ikke værdisættes. Så prøves
     // det igen næste gang.
-    const amount = gift.amount ?? (base ? base.amount + extraPagesPrice(gift.extraPages) * 100 : null);
-    const currency = gift.currency ?? base?.currency;
-    if (!amount || !currency) continue;
+    const value = giftValue(gift, base);
+    if (!value?.amount) continue;
     await db
       .insert(creditEntries)
       .values({
         userId,
-        amount,
-        currency,
+        amount: value.amount,
+        currency: value.currency,
         expiresOn: giftExpiresOn(gift.paidAt!, gift.issueReason),
         giftCardId: gift.id,
       })
@@ -126,6 +125,11 @@ async function openGrants(db: Exec, userIds: string[], currency?: string, lock =
     )
     .orderBy(asc(creditEntries.expiresOn), asc(creditEntries.createdAt));
   const grants = lock ? await query.for('update') : await query;
+  return (await withLeft(db, grants)).filter((grant) => grant.left > 0);
+}
+
+// Det, der er tilbage af hver tildeling: tildelingen plus dens forbrug.
+async function withLeft<T extends { id: string; amount: number }>(db: Exec, grants: T[]) {
   if (grants.length === 0) return [];
   const uses = await db
     .select({ grantId: creditEntries.grantId, used: sql<number>`sum(${creditEntries.amount})::int` })
@@ -138,9 +142,31 @@ async function openGrants(db: Exec, userIds: string[], currency?: string, lock =
     )
     .groupBy(creditEntries.grantId);
   const used = new Map(uses.map((use) => [use.grantId, use.used]));
-  return grants
-    .map((grant) => ({ ...grant, left: grant.amount + (used.get(grant.id) ?? 0) }))
-    .filter((grant) => grant.left > 0);
+  return grants.map((grant) => ({ ...grant, left: grant.amount + (used.get(grant.id) ?? 0) }));
+}
+
+/**
+ * Kreditten, der er tilbage fra hvert af gavekortene, i øre. Et gavekort, der
+ * ikke har givet kredit, er ikke med. Udløbet kredit er med; den kan bare
+ * ikke bruges.
+ */
+export async function giftCreditLeft(
+  db: Exec,
+  giftCardIds: string[],
+): Promise<Map<string, { amount: number; currency: string }>> {
+  if (giftCardIds.length === 0) return new Map();
+  const grants = await db
+    .select({
+      id: creditEntries.id,
+      giftCardId: creditEntries.giftCardId,
+      amount: creditEntries.amount,
+      currency: creditEntries.currency,
+    })
+    .from(creditEntries)
+    .where(and(inArray(creditEntries.giftCardId, giftCardIds), gt(creditEntries.amount, 0)));
+  return new Map(
+    (await withLeft(db, grants)).map((grant) => [grant.giftCardId!, { amount: grant.left, currency: grant.currency }]),
+  );
 }
 
 /** Brugerens kredit i øre i valutaen. */

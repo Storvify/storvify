@@ -459,7 +459,27 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   `XXXX-XXXX-XXXX`; små bogstaver, mellemrum og bindestreger ignoreres.
 - **Indløsning** på `my.storvify.com/gift/{code}` (QR-koden og mailen peger
   hertil; `storvify.dk/g/{code}` viderestiller). Koden kan også skrives på
-  `/gifts/redeem` (`storvify.com/indlos` og `/redeem` viderestiller).
+  `/gifts/redeem` uden et eksempel på kortet, på Gaver-siden og, uden køb, i
+  en modal fra "Indløs det her" under Ordrer og gaver (bygget 10. dec. 2026).
+  Feltet sætter selv en bindestreg efter hvert fjerde tegn.
+  Opret konto og login har øverst et lille kort, "Har du fået et
+  gavekort?", der åbner samme modal: koden slås op uden login, og en gyldig
+  gave huskes, og kortet bliver til gaven på samme plads, som når man kommer
+  fra mailen. Efter konto eller login sendes man til gaven, som indløses med
+  det samme.
+- **Indløs på landingen** (bygget 10. dec. 2026): "Indløs gavekort" står på
+  gavesiden og i mobilmenuen (ikke i footeren, hvor linkene ellers brækker
+  i to rækker) og åbner en modal (`#indlos`,
+  `#redeem` på engelsk) på alle landingens sider; den fylder hele skærmen på
+  mobil. `storvify.com/indlos` og `/redeem` (adressen i gavemailen) åbner
+  forsiden med modalen. Koden slås op uden login i api'en
+  (`GET /gifts/public/{code}`, samme rate-limit pr. IP), og modalen skifter
+  til gavekortet med til, fra, hilsen og sidste dag. "Indløs gaven" går til
+  `my.storvify.com/gift/{code}?redeem=1`; uden login sendes man direkte til
+  opret konto (med gaven øverst og "Log ind" for dem med en konto) og kommer
+  tilbage til gaven bagefter. Med login vises gavens side med kontoen og
+  "Skift konto" som ellers. Intet udfyldes med modtagerens mail, og koden
+  kommer aldrig i landingens adresse.
   Siden viser gaven uden login (navne og hilsen); indløsningen kræver login,
   og en ny bruger kommer tilbage til gaven efter konto og profil. Efter
   indløsningen sendes modtageren direkte til `/books/create`; åbnes linket
@@ -480,6 +500,11 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   Ordrer og gaver.
 - **Tak:** første gang en gave indløses, mailer workeren køberen, at gaven er
   indløst.
+- **Modtagne gavekort** (bygget 10. dec. 2026): Gaver-siden viser de
+  gavekort, brugeren har indløst (også dem, der lå på kontoens mail), med
+  hvem de er fra, kreditten, der er tilbage, og sidste dag. Et tryk åbner
+  gavens side med hilsenen. Sektionen vises kun, når der er nogen. De står
+  ikke under Ordrer og gaver, som kun er brugerens egne køb.
 - **Modtageren laver sin egen bog** og er dens skaber. Gaven er kredit, som
   betaler bogen helt eller delvis ved købet (se "Kredit").
 - **Udstedt fra admin** (bygget 19. nov. 2026, #86): vi kan give et gavekort

@@ -14,15 +14,19 @@ import { Logo } from '../ui/logo';
 // fylder højre side; billedet hentes kun, når det vises (public/auth.jpg). Med
 // `intro` (velkomsten) er der intet billede: intro'en står til venstre i hele
 // kolonnens bredde og formularen i et kort til højre.
-// Logoet og linket øverst fører tilbage til landingen på brugerens sprog, og
-// bunden åbner privatliv og vilkår i en modal.
+// Logoet og linket øverst fører tilbage til landingen på brugerens sprog (på
+// mobil kun logoet), og bunden åbner privatliv og vilkår i en modal.
+// `switchLink` (login og opret konto) er skiftet til den anden side: på mobil
+// står det øverst til højre i stedet for `footer`, fra sm står footer som før.
 export function AuthShell({
   children,
   footer,
+  switchLink,
   intro,
 }: {
   children: ReactNode;
   footer?: ReactNode;
+  switchLink?: ReactNode;
   intro?: ReactNode;
 }) {
   const { locale, setLocale, t } = useI18n();
@@ -43,11 +47,12 @@ export function AuthShell({
           </a>
           <a
             href={landing}
-            className="link link-hover inline-flex items-center gap-1.5 text-[15px] sv-muted sm:text-base"
+            className="link link-hover inline-flex items-center gap-1.5 text-[15px] sv-muted max-sm:hidden sm:text-base"
           >
             <ChevronLeftIcon strokeWidth={2} className="size-4" />
             {t('auth.toLanding')}
           </a>
+          {switchLink && <div className="sm:hidden">{switchLink}</div>}
         </header>
         <div
           className={
@@ -69,7 +74,7 @@ export function AuthShell({
               <p
                 className={`mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:short:mt-4 lg:text-base 2xl:text-lg ${
                   intro ? '' : 'lg:max-w-sm 2xl:max-w-md'
-                }`}
+                } ${switchLink ? 'max-sm:hidden' : ''}`}
               >
                 {footer}
               </p>

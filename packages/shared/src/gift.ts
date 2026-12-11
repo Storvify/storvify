@@ -143,8 +143,26 @@ export function canEditGreeting(gift: Pick<Gift, 'status' | 'delivery'>): boolea
   return gift.status === 'scheduled' || (gift.delivery === 'print' && gift.status === 'sent');
 }
 
+/**
+ * Et gavekort, brugeren har fået og indløst, som modtageren ser det under
+ * Gaver. `left` er kreditten, der er tilbage fra gaven (samme form som en
+ * pris); null, når den er brugt, eller gaven ikke har givet kredit.
+ */
+export const ReceivedGiftSchema = z.object({
+  code: GiftCodeSchema,
+  recipientName: z.string(),
+  fromName: z.string(),
+  message: z.string().nullable(),
+  redeemedAt: z.iso.datetime(),
+  expiresOn: z.iso.date(),
+  left: BookPriceSchema,
+});
+export type ReceivedGift = z.infer<typeof ReceivedGiftSchema>;
+
 export const GiftsSchema = z.object({
   gifts: z.array(GiftSchema),
+  // Tom, når appen er nyere end api'en.
+  received: z.array(ReceivedGiftSchema).default([]),
   price: BookPriceSchema,
 });
 export type Gifts = z.infer<typeof GiftsSchema>;

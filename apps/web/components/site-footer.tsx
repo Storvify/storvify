@@ -1,4 +1,5 @@
-import { CONTACT_EMAIL, legalSlugs, type Locale } from '@storvify/shared';
+import { legalSlugs, type Locale } from '@storvify/shared';
+import { DK, GB } from 'country-flag-icons/react/3x2';
 import { ENV } from 'varlock/env';
 import { CookieSettingsButton } from '@/components/meta-pixel';
 import { socials } from '@/components/socials';
@@ -40,11 +41,19 @@ export async function SiteFooterBar({
         </a>
         {/* Kun når pixlen kører; uden den er der intet at vælge. */}
         {ENV.META_PIXEL_ID && <CookieSettingsButton label={t.footer.cookies} className={`${link} cursor-pointer`} />}
-        <a href={`mailto:${CONTACT_EMAIL}`} className={link}>
-          {t.footer.contact}
-        </a>
-        <a href={otherLocaleHref} lang={otherLocale} className={link}>
-          {t.footer.otherLanguage}
+        {/* Flaget viser sproget, man skifter til, som på appens login. */}
+        <a
+          href={otherLocaleHref}
+          lang={otherLocale}
+          aria-label={t.footer.otherLanguage}
+          title={t.footer.otherLanguage}
+          className={`${link} opacity-80 transition-opacity hover:opacity-100`}
+        >
+          {otherLocale === 'en' ? (
+            <GB className="block h-3 w-[18px] rounded-[2px]" />
+          ) : (
+            <DK className="block h-3 w-[18px] rounded-[2px]" />
+          )}
         </a>
       </nav>
       <span>{t.footer.copyright}</span>

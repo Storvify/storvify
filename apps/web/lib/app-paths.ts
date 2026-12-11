@@ -6,6 +6,5 @@ export const appPaths = {
   login: '/login',
   signup: '/signup',
   gifts: '/gifts',
-  redeem: '/gifts/redeem',
   gift: (code: string) => `/gift/${code}`,
 } as const;

@@ -256,6 +256,18 @@ describe('gavebeviser', () => {
     expect((await gifts.list(BUYER)).gifts[0]!.status).toBe('sent');
   });
 
+  it('modtageren ser den indløste gave under Gaver med den kredit, der er tilbage', async () => {
+    const code = await gift();
+    await gifts.redeem(RECIPIENT, code);
+    const { orderId } = await newOrder(RECIPIENT);
+    await reserve(orderId, 10000);
+    expect((await gifts.list(RECIPIENT)).received).toEqual([
+      expect.objectContaining({ code, fromName: 'Sofie', left: { amount: 39900, currency: 'dkk' } }),
+    ]);
+    // Køberen har ikke fået den.
+    expect((await gifts.list(BUYER)).received).toEqual([]);
+  });
+
   it('beder workeren takke køberen, når gaven indløses første gang', async () => {
     await gift();
     await gifts.redeem(RECIPIENT, 'PAIDCODE2345');

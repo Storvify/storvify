@@ -185,7 +185,7 @@ export function GiftBuy() {
   const priceText = base
     ? formatPrice({ ...base, amount: pagesPrice(base.amount, BASE_PAGES + draft.extraPages) }, locale)
     : null;
-  const inputClass = `${fieldClass} h-[52px]`;
+  const inputClass = `${fieldClass} h-12`;
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
