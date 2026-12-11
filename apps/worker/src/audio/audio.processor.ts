@@ -4,16 +4,16 @@ import { audioTracks, bookChapters, type Db } from '@storvify/db';
 import {
   AUDIO_PRICE_PER_1000_CHARS,
   BOOK_AUDIO_BUCKET,
+  JOB_NAMES,
   QUEUES,
   TeaserAudioJobSchema,
   teaserText,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
 import { and, asc, eq } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
-import { bookAiHooks, isFinalFailure } from '../ai/budget';
+import { bookAiHooks, errorMessage, isFinalFailure } from '../ai/budget';
 import { DB } from '../db/db.module';
+import { supabase } from '../supabase/supabase';
 import { BookVoicing } from './book-voicing';
 import { MODEL, speak, STOCK_VOICE_IDS, toWords, withOwnClone } from './elevenlabs';
 
@@ -31,9 +31,7 @@ export const AUDIO_CONCURRENCY = 3;
 @Processor(QUEUES.audio)
 export class AudioProcessor extends WorkerHost implements OnModuleInit {
   private readonly logger = new Logger(AudioProcessor.name);
-  private readonly storage = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage;
+  private readonly storage = supabase.storage;
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -48,7 +46,7 @@ export class AudioProcessor extends WorkerHost implements OnModuleInit {
   }
 
   async process(job: Job): Promise<void> {
-    if (job.name === 'book') return this.bookVoicing.run(job);
+    if (job.name === JOB_NAMES.bookAudio) return this.bookVoicing.run(job);
     return this.teaser(job);
   }
 
@@ -105,7 +103,7 @@ export class AudioProcessor extends WorkerHost implements OnModuleInit {
       if (isFinalFailure(job, err)) {
         await this.db
           .update(audioTracks)
-          .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
+          .set({ status: 'failed', error: errorMessage(err) })
           .where(eq(audioTracks.id, track.id));
       }
       throw err;

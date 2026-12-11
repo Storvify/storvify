@@ -11,6 +11,7 @@ import { FormError } from '../../components/ui/form-error';
 import { FLOW_BUTTON, FlowFooter, FlowPage } from '../../components/book/flow';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { bookPath } from '../../lib/paths';
 
 // Disposition (docs/BOOK_PIPELINE.md, fase 3): Opus lægger kapitlerne i den
 // rækkefølge, brugeren gav emnerne, og bogen skrives med det samme. Ventetiden
@@ -26,7 +27,7 @@ export function Outline() {
   if (error || outline.error) return <Navigate to="/" replace />;
   const { status } = outline.data;
   if (status === null || status === 'chosen' || status === 'drafting') {
-    return <Navigate to={`/books/${id}`} replace />;
+    return <Navigate to={bookPath(id)} replace />;
   }
 
   return (
@@ -177,7 +178,7 @@ function Choose({ id, proposals }: { id: string; proposals: OutlineProposal[] })
       >
         <button
           type="button"
-          onClick={() => choose.mutate(selected, { onSuccess: () => navigate(`/books/${id}`) })}
+          onClick={() => choose.mutate(selected, { onSuccess: () => navigate(bookPath(id)) })}
           disabled={choose.isPending}
           className={FLOW_BUTTON}
         >

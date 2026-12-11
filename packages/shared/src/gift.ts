@@ -1,8 +1,10 @@
+import { danishDay, TIME_ZONE } from './time';
 import { z } from 'zod';
 import type { GiftIssueReason } from './admin-customers';
 import { LocaleSchema } from './locale';
 import { GIFT_EXTRA_PAGES } from './pricing';
 import { BookPriceSchema } from './sample';
+import { EMAIL_MAX } from './support';
 
 /**
  * Kort gavekode som bruges i storvify.dk/g/{code}. Koden skrives af fra et
@@ -47,8 +49,11 @@ export const GiftDeliverySchema = z.enum(['email', 'print']);
 export type GiftDelivery = z.infer<typeof GiftDeliverySchema>;
 
 /** Hilsenen på gavekortet og hvem den er fra. Kan rettes efter købet. */
+/** Længste navn på giver og modtager af et gavekort. */
+export const GIFT_NAME_MAX = 80;
+
 export const GiftGreetingSchema = z.object({
-  fromName: z.string().trim().min(1).max(80),
+  fromName: z.string().trim().min(1).max(GIFT_NAME_MAX),
   message: z.string().trim().max(GIFT_MESSAGE_MAX).nullable(),
 });
 export type GiftGreeting = z.infer<typeof GiftGreetingSchema>;
@@ -59,11 +64,11 @@ export type GiftGreeting = z.infer<typeof GiftGreetingSchema>;
  */
 export const CreateGiftSchema = z
   .object({
-    recipientName: z.string().trim().min(1).max(80),
+    recipientName: z.string().trim().min(1).max(GIFT_NAME_MAX),
     ...GiftGreetingSchema.shape,
     // Defaults, så app-versioner fra før levering og kopi stadig kan købe.
     delivery: GiftDeliverySchema.default('email'),
-    recipientEmail: z.email().trim().toLowerCase().nullable(),
+    recipientEmail: z.email().max(EMAIL_MAX).trim().toLowerCase().nullable(),
     deliverOn: z.iso.date(),
     // Default, så app-versioner fra før klokkeslættet stadig kan købe.
     deliverTime: GiftTimeSchema.default(GIFT_DEFAULT_SEND_TIME),
@@ -120,8 +125,44 @@ export const GiftSchema = z.object({
 });
 export type Gift = z.infer<typeof GiftSchema>;
 
+/**
+ * Om gavekortet stadig er åbent: planlagt eller sendt, og hverken indløst,
+ * udløbet eller annulleret. Kun et åbent gavekort kan indløses, gensendes
+ * eller annulleres.
+ */
+export function isGiftOpen(status: GiftStatus): boolean {
+  return status === 'scheduled' || status === 'sent';
+}
+
+/**
+ * Om køberen stadig kan rette hilsenen og afsenderen: en mail-gave indtil den
+ * er sendt, en print-gave indtil den er indløst (den printede ændrer sig ikke).
+ * En udløbet eller annulleret gave kan ikke rettes. Bruges af både api og app.
+ */
+export function canEditGreeting(gift: Pick<Gift, 'status' | 'delivery'>): boolean {
+  return gift.status === 'scheduled' || (gift.delivery === 'print' && gift.status === 'sent');
+}
+
+/**
+ * Et gavekort, brugeren har fået og indløst, som modtageren ser det under
+ * Gaver. `left` er kreditten, der er tilbage fra gaven (samme form som en
+ * pris); null, når den er brugt, eller gaven ikke har givet kredit.
+ */
+export const ReceivedGiftSchema = z.object({
+  code: GiftCodeSchema,
+  recipientName: z.string(),
+  fromName: z.string(),
+  message: z.string().nullable(),
+  redeemedAt: z.iso.datetime(),
+  expiresOn: z.iso.date(),
+  left: BookPriceSchema,
+});
+export type ReceivedGift = z.infer<typeof ReceivedGiftSchema>;
+
 export const GiftsSchema = z.object({
   gifts: z.array(GiftSchema),
+  // Tom, når appen er nyere end api'en.
+  received: z.array(ReceivedGiftSchema).default([]),
   price: BookPriceSchema,
 });
 export type Gifts = z.infer<typeof GiftsSchema>;
@@ -161,7 +202,7 @@ export type PublicGift = z.infer<typeof PublicGiftSchema>;
  * både api'en (validering) og workeren (afsendelse) tæller dage herfra.
  */
 export function giftToday(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Copenhagen' }).format(now);
+  return danishDay(now);
 }
 
 /** Sidste dag, en gave kan sendes (dansk dato): højst et år frem fra i dag. */
@@ -169,6 +210,11 @@ export function giftLastDeliverOn(today: string): string {
   const date = new Date(`${today}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + GIFT_MAX_DAYS_AHEAD);
   return date.toISOString().slice(0, 10);
+}
+
+/** Om leveringsdagen er gyldig: tidligst i dag og højst GIFT_MAX_DAYS_AHEAD frem (dansk dato). */
+export function isGiftDeliverOnValid(deliverOn: string, today = giftToday()): boolean {
+  return deliverOn >= today && deliverOn <= giftLastDeliverOn(today);
 }
 
 /**
@@ -194,7 +240,7 @@ export function giftTimeNow(now = new Date()): string {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-    timeZone: 'Europe/Copenhagen',
+    timeZone: TIME_ZONE,
   }).format(now);
 }
 

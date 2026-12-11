@@ -1,8 +1,8 @@
+import { LocaleSchema, type Locale } from '@storvify/shared';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import da from './da.json';
 import en from './en.json';
 
-export type Locale = 'da' | 'en';
 export type Key = keyof typeof da;
 
 // en skal have præcis de samme nøgler som da; typecheck fanger en manglende.
@@ -19,8 +19,8 @@ const I18nContext = createContext<I18n | null>(null);
 
 function initialLocale(): Locale {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'da' || stored === 'en') return stored;
+    const stored = LocaleSchema.safeParse(localStorage.getItem(STORAGE_KEY));
+    if (stored.success) return stored.data;
   } catch {
     // Privat vindue eller blokeret storage: fald tilbage til dansk.
   }

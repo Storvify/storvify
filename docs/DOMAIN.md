@@ -247,7 +247,8 @@ Besluttet og bygget 23. nov. 2026. Appen viser kreditten på betalingssiden
 - **Gaven peger på bogen,** kreditten betalte (`gift_cards.book_id`, én gave
   pr. bog), og køberen af gaven får `recipient` (se "Adgang til en bog").
 - **Webhooken i Stripe** skal sende `checkout.session.expired` og
-  `checkout.session.async_payment_failed` ud over de to betalt-hændelser.
+  `checkout.session.async_payment_failed` ud over de to betalt-hændelser, og
+  refusionshændelserne (se "Refusion").
 
 ## Samtykke
 
@@ -268,7 +269,8 @@ udtrykkelige samtykke (art. 9, stk. 2, litra a).
   smagsprøven. Et nej giver en bog læst op af Ida eller Mads.
 - **Hvert samtykke er sit eget flueben,** aldrig sat på forhånd og aldrig en
   del af vilkårene (art. 7(2)). "Ved at fortsætte" er ikke et udtrykkeligt
-  samtykke.
+  samtykke. Vilkårene er en aftale, ikke et samtykke, og accepteres med
+  "Fortsæt" på `/welcome` (besluttet 3. dec. 2026).
 - **Vi gemmer tidspunkt og tekstversion** for hvert samtykke.
 - **Fortælleren giver samtykket,** også når en anden har købt bogen.
 - **Tilbagetrækning sletter det, samtykket dækkede:** samtykke 2 sletter
@@ -457,7 +459,27 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   `XXXX-XXXX-XXXX`; små bogstaver, mellemrum og bindestreger ignoreres.
 - **Indløsning** på `my.storvify.com/gift/{code}` (QR-koden og mailen peger
   hertil; `storvify.dk/g/{code}` viderestiller). Koden kan også skrives på
-  `/gifts/redeem` (`storvify.com/indlos` og `/redeem` viderestiller).
+  `/gifts/redeem` uden et eksempel på kortet, på Gaver-siden og, uden køb, i
+  en modal fra "Indløs det her" under Ordrer og gaver (bygget 10. dec. 2026).
+  Feltet sætter selv en bindestreg efter hvert fjerde tegn.
+  Opret konto og login har øverst et lille kort, "Har du fået et
+  gavekort?", der åbner samme modal: koden slås op uden login, og en gyldig
+  gave huskes, og kortet bliver til gaven på samme plads, som når man kommer
+  fra mailen. Efter konto eller login sendes man til gaven, som indløses med
+  det samme.
+- **Indløs på landingen** (bygget 10. dec. 2026): "Indløs gavekort" står på
+  gavesiden og i mobilmenuen (ikke i footeren, hvor linkene ellers brækker
+  i to rækker) og åbner en modal (`#indlos`,
+  `#redeem` på engelsk) på alle landingens sider; den fylder hele skærmen på
+  mobil. `storvify.com/indlos` og `/redeem` (adressen i gavemailen) åbner
+  forsiden med modalen. Koden slås op uden login i api'en
+  (`GET /gifts/public/{code}`, samme rate-limit pr. IP), og modalen skifter
+  til gavekortet med til, fra, hilsen og sidste dag. "Indløs gaven" går til
+  `my.storvify.com/gift/{code}?redeem=1`; uden login sendes man direkte til
+  opret konto (med gaven øverst og "Log ind" for dem med en konto) og kommer
+  tilbage til gaven bagefter. Med login vises gavens side med kontoen og
+  "Skift konto" som ellers. Intet udfyldes med modtagerens mail, og koden
+  kommer aldrig i landingens adresse.
   Siden viser gaven uden login (navne og hilsen); indløsningen kræver login,
   og en ny bruger kommer tilbage til gaven efter konto og profil. Efter
   indløsningen sendes modtageren direkte til `/books/create`; åbnes linket
@@ -478,6 +500,11 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   Ordrer og gaver.
 - **Tak:** første gang en gave indløses, mailer workeren køberen, at gaven er
   indløst.
+- **Modtagne gavekort** (bygget 10. dec. 2026): Gaver-siden viser de
+  gavekort, brugeren har indløst (også dem, der lå på kontoens mail), med
+  hvem de er fra, kreditten, der er tilbage, og sidste dag. Et tryk åbner
+  gavens side med hilsenen. Sektionen vises kun, når der er nogen. De står
+  ikke under Ordrer og gaver, som kun er brugerens egne køb.
 - **Modtageren laver sin egen bog** og er dens skaber. Gaven er kredit, som
   betaler bogen helt eller delvis ved købet (se "Kredit").
 - **Udstedt fra admin** (bygget 19. nov. 2026, #86): vi kan give et gavekort
@@ -513,7 +540,7 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
 - **Annulleret** (`cancelled_at`), kun fra admin og kun før indløsning: sendes
   ikke, kan ikke indløses (410), og køberen kan ikke ændre den mere (409).
   Status `cancelled` (Annulleret) i appen og admin. Kan ikke fortrydes.
-- **Refusion:** ikke bygget. Venter på refusionspolitikken (#86).
+- **Refusion:** et købt gavekort, der ikke er indløst, kan refunderes. Ved en fuld refusion annulleres det (se "Refusion").
 - **Ikke bygget:** PDF på mail og NFC-kort.
 
 ## Ordrer og gaver
@@ -541,10 +568,55 @@ efter købet (`/gifts/{id}?paid=1`) er uændret.
   kvitteringen, og for en bog: åbn bogen. En slettet bog kan ikke åbnes, men
   købet står der stadig.
 
+## Refusion
+
+Besluttet og bygget 5. dec. 2026 (#86). Kun fra admin; kunden kan ikke selv
+anmode i appen.
+
+- **To personer.** Alle fra staff kan anmode om en refusion af et køb (en bog
+  eller et købt gavekort) med beløb, grund og en note. Kun en `superadmin`
+  kan godkende eller afvise, og afvisningen kræver en note. En superadmins
+  egen anmodning godkendes med det samme. Hvert trin står i loggen
+  (`admin_actions`). Rollerne: Marc er `superadmin`, Tobias og Mikkel er
+  `admin` (se docs/ARCHITECTURE.md om roller).
+- **Hvad der kan refunderes:** kun køb med en kortbetaling i Stripe. Et køb
+  betalt helt med kredit og et udstedt gavekort har ingen betaling at
+  refundere. Et indløst gavekort kan ikke refunderes; modtageren beholder
+  sin kredit og sin bog.
+- **Beløbet** er hele det, der er tilbage, som standard, men kan være lavere
+  (delvis). Et køb kan refunderes i flere dele, men kun én refusion ad
+  gangen må være åben (`requested` eller `pending`), og tilsammen højst det,
+  kunden betalte.
+- **Stripe og webhooken.** Først ved godkendelsen kalder api'en
+  `refunds.create` med refusionens id som idempotency key, så et nyt forsøg
+  aldrig sender pengene to gange. Status er `pending`, til webhooken
+  (`refund.created`, `refund.updated`, `refund.failed` eller
+  `charge.refunded`) siger `succeeded` eller `failed`. Webhooken er sandheden
+  og idempotent: følgerne sker kun, når status skifter til `succeeded`, og en
+  gennemført refusion forlades aldrig. Fejler kaldet til Stripe, står
+  refusionen som `failed` med Stripes forklaring og kan anmodes igen.
+- **En fuld refusion af en bog** låser bogen igen (`books.paid_at` sættes til
+  null, så bogen står bag betalingsmuren efter kapitel 1, og skrivning og
+  oplæsning stopper). Det skrevne bliver liggende, så kunden kan købe igen.
+  Kredit, der betalte en del af købet, gives tilbage. En delvis refusion
+  ændrer ikke bogen.
+- **En fuld refusion af et gavekort** annullerer det allerede ved
+  godkendelsen, så det ikke kan nå at blive indløst, mens Stripe sender
+  pengene. Fejler refusionen, gælder gavekortet igen, medmindre en af os har
+  annulleret det for sig.
+- **Refunderet i Stripe-dashboardet:** webhooken finder købet via betalingen
+  og gemmer refusionen (uden anmoder), og følgerne sker som ved en godkendt.
+- **Kunden** ser det refunderede beløb under Ordrer og gaver. Stripe sender
+  kvitteringen for refusionen.
+- **Omkostningerne** (#107) trækker en delvis refusion fra omsætningen uden
+  moms; Stripe beholder gebyret. En helt refunderet bog er ikke betalt mere,
+  så dens AI-forbrug tæller som spild.
+
 ## Delte bøger
 
-Privat (standard), kun med link, eller offentlig. Vises på
-`storvify.com/b/{slug}`.
+Privat (standard), kun med link, eller offentlig. Skal vises på
+`storvify.com/b/{slug}`. Ikke bygget endnu: api'en har intet endpoint til det,
+og ruten i `apps/web` er fjernet, indtil featuren bygges (M10, #108).
 
 ## Sager
 

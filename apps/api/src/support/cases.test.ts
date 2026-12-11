@@ -9,14 +9,13 @@ import {
 } from '@nestjs/common';
 import {
   adminActions,
-  contactRequests,
   feedback,
   profiles,
-  supportAttachments,
   supportMessages,
   supportThreads,
   type Db,
 } from '@storvify/db';
+import * as schema from '@storvify/db';
 import {
   SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_EMAIL,
@@ -29,7 +28,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminSupportService } from './admin-support.service';
-import type { BrevoService, SupportMail } from './brevo.service';
+import type { BrevoService, SupportMail } from '../mail/brevo.service';
 import { CasesService } from './cases.service';
 import { SupportThreadsService } from './support-threads.service';
 import type { SupportStorage } from './support-storage';
@@ -85,21 +84,14 @@ beforeEach(async () => {
     create schema auth;
     create table auth.users (id uuid primary key, email text);
     create role authenticated;
+    create role anon;
+    create role service_role;
     create function auth.uid() returns uuid language sql as 'select null::uuid';
     insert into auth.users values ('${ANNA}', 'anna@example.com'), ('${BO}', 'bo@example.com'), ('${STAFF}', 'os@storvify.com');
   `);
-  const tables = {
-    adminActions,
-    profiles,
-    feedback,
-    contactRequests,
-    supportThreads,
-    supportMessages,
-    supportAttachments,
-  };
   const statements = await generateMigration(
     generateDrizzleJson({}),
-    generateDrizzleJson(tables, undefined, undefined, 'snake_case'),
+    generateDrizzleJson(schema as Record<string, unknown>, undefined, undefined, 'snake_case'),
   );
   for (const statement of statements) await client.exec(statement);
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;

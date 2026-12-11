@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
 import { useAnswerParts } from '../../lib/answer-parts';
-import { ASK_BADGE, askLabel, type Ask } from '../../lib/question';
-import { useRecorder, type Recording } from '../../lib/use-recorder';
+import { ASK_BADGE, askInput, askLabel, type Ask } from '../../lib/question';
+import { recorderErrorKey, useRecorder, type Recording } from '../../lib/use-recorder';
 import { MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
 import { RecordingCard } from '../recording/recording-card';
 
@@ -153,10 +153,7 @@ export function TellMoreComposer({
   const recording = recorder.state;
   const saving = saveAudio.isPending;
   const busy = recording !== 'idle' || saving;
-  const followUpId = about.question?.kind === 'main' ? undefined : about.question?.id;
-  const questionIndex = about.question?.kind === 'main' ? about.question.main : undefined;
-  const reserveQuestionId = about.question?.kind === 'main' ? about.question.reserveId : undefined;
-  const input = { topicKey: draftKey.topicKey, followUpId, questionIndex, reserveQuestionId };
+  const input = { topicKey: draftKey.topicKey, ...askInput(about.question) };
   function start() {
     return recorder.start(draftKey, { onPart: (part) => void parts.add(draftKey, part, input) });
   }
@@ -223,13 +220,7 @@ export function TellMoreComposer({
 
       {(recorder.error || saveAudio.isError) && (
         <div role="alert" className="alert alert-error alert-soft text-[15px]">
-          {t(
-            saveAudio.isError
-              ? 'interview.saveError'
-              : recorder.error === 'denied'
-                ? 'interview.micDenied'
-                : 'interview.micFailed',
-          )}
+          {t(saveAudio.isError ? 'interview.saveError' : recorderErrorKey(recorder.error))}
         </div>
       )}
 

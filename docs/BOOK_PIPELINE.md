@@ -98,7 +98,7 @@ Derfor bygges der ikke mere pipeline, før vi har set en bog. Rækkefølgen:
 
 1. ✅ **Loft pr. bog.** Bygget: før hvert AI-kald i workeren summeres
    `ai_usage` for bogen (`bookAiHooks` i `apps/worker/src/ai/budget.ts`).
-   Over $15 (`AI_BUDGET_PER_BOOK_USD`) stopper jobbet uden nye forsøg
+   Over $15 (`AI_BUDGET_PER_BOOK_USD` i `packages/shared/src/costs.ts`) stopper jobbet uden nye forsøg
    (`UnrecoverableError`), trinnet får status `failed` med grunden, og
    workeren logger en fejl. Det kald, der krydser loftet, sender også en mail
    til `support@storvify.com` med bog, trin og beløb, så beskeden kommer én
@@ -1016,7 +1016,33 @@ begrænser. `GET /v1/user/subscription` viser det.
 | Svar konkret nok | Score | God, test på dansk |
 | Næste emne | Valg | God, test på dansk |
 | Gentagelse mellem afsnit | Ja/nej | God |
+| Tjek af SoMe-udkast (reklame, pres, skriver selv, følsomt, opdigtede kunder) og valg af det bedste af tre bud (køberen stopper op; `draft-check.ts`, egen nøgle) | Ja/nej | Ikke testet på dansk endnu |
 | Tone, fortællebue, helhed | Score | Ikke Jev: Opus eller brugeren |
+
+SoMe-fotos: Claude Haiku (vision) beskriver nye fotos i biblioteket
+(`photo_describe`) og ægthedstjekker Flux-redigeringer (`photo_authenticity`).
+Flux (FLUX.2 [pro], Black Forest Labs) redigerer kun, når udkastet beder om
+det. Fejler beskrivelsen, bliver fotoet i `describing`, til den, der uploadede,
+skriver den i admin; workeren overskriver den ikke. Et foto markeret premium
+står som `[premium]` i listen til Claude, som vælger det frem for andre, når
+det passer lige så godt (`socialDraftsDaV9` og senere). Fra
+`socialDraftsDaV10` må en overskrift have et linjeskift (`\n`), hvor den
+naturligt deler sig; grafikken bryder der og ellers i lige lange linjer
+(`text-wrap: balance`). Fra `socialDraftsDaV11` vælger Claude også logovariant
+og elementer (`logoId`, `accentId`, `backdropId`); `brandFor` i
+`packages/shared` afgør, hvad der står på pladserne. Fra `socialDraftsDaV12`
+vælger Claude elementernes synlighed i faste trin (`accentLevel`,
+`backdropLevel`: soft, medium eller strong). Fra `socialDraftsDaV13` har et
+billede og en reel altid et foto, og prompten har en fast opskrift på et
+opslag, der fanger (krog, én idé, konkret, opbygning pr. format). Se
+`docs/superpowers/specs/2026-12-07-fotobibliotek-design.md`.
+
+- `socialDraftDaV6` (`packages/prompts/src/social-draft.ts`): ét opslag om en
+  idé fra editoren, jobbet `GENERATE_SINGLE_DRAFT` i `social-drafts`-køen.
+  Deler systemteksten med `socialDraftsDaV13`; tre bud, `bestDraft`, foto og
+  render som ugens udkast, men intet indsættes: resultatet er jobbets
+  returværdi (beholdes 1 time). Prisen gemmes i `ai_usage` som
+  `social_draft` uden bog.
 
 ## Før vi bygger på Jev: dansk-test
 

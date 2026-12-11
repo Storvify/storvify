@@ -27,6 +27,16 @@ export const QUEUES = {
   orders: 'orders',
   // Faste rapporter til os, fx antal nye brugere hver morgen.
   reports: 'reports',
+  // Vores egne opslag på Facebook og Instagram, udgivet via Meta Graph API.
+  social: 'social',
+  // Ugentlige AI-udkast til opslag med grafik fra Remotion. Egen kø, så en
+  // lang rendering ikke holder udgivelsen tilbage.
+  socialDrafts: 'social-drafts',
+  // Tal fra Meta for vores opslag, og ugens bedste opslag som ads-kandidat.
+  socialMetrics: 'social-metrics',
+  // Kommentarer på vores opslag: hentes hvert kvarter med et svarforslag fra
+  // Claude, og vores svar fra admin sendes til Meta.
+  socialComments: 'social-comments',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -36,6 +46,34 @@ export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
  * sendes nu (betalt, udstedt, gensendt eller flyttet), så den ikke venter.
  */
 export const SEND_DUE_GIFTS = 'send-due-gifts';
+
+/**
+ * Navnene på de job, api'en lægger i køen. Workeren skelner mellem nogle af
+ * dem i samme kø, så et navn, der staves forskelligt de to steder, giver et
+ * job, workeren stille springer over.
+ */
+export const JOB_NAMES = {
+  // writing-køen: hele bogen (WriteBookJob).
+  writeBook: 'write-book',
+  // audio-køen: hele bogen læst op (BookAudioJob). Andre navne er teaseren.
+  bookAudio: 'book',
+  // gifts-køen: takkemail til køberen, når gaven indløses (GiftRedeemedJob).
+  giftRedeemed: 'gift-redeemed',
+  // orders-køen: ordrebekræftelsen (OrderPaidJob).
+  orderPaid: 'order-paid',
+  // transcription-køen: tale til tekst for ét lydsvar (TranscribeAnswerJob).
+  transcribe: 'transcribe',
+} as const;
+
+export const GiftRedeemedJobSchema = z.object({
+  giftId: z.uuid(),
+});
+export type GiftRedeemedJob = z.infer<typeof GiftRedeemedJobSchema>;
+
+export const OrderPaidJobSchema = z.object({
+  orderId: z.uuid(),
+});
+export type OrderPaidJob = z.infer<typeof OrderPaidJobSchema>;
 
 /**
  * Redis-kanalen for "bogen er ændret". Beskeden er bogens id eller korte kode.
@@ -52,6 +90,13 @@ export const WriteBookJobSchema = z.object({
 });
 export type WriteBookJob = z.infer<typeof WriteBookJobSchema>;
 
+// Både når dispositionen vælges (api og worker), og når resten skrives efter købet.
+export const WRITE_BOOK_JOB = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 60_000 },
+  removeOnComplete: true,
+} as const;
+
 // Smagsprøvens teaser med én stemme (docs/BOOK_PIPELINE.md, "Oplæsning").
 export const TeaserAudioJobSchema = z.object({
   bookId: z.uuid(),
@@ -63,6 +108,13 @@ export const TranscribeAnswerJobSchema = z.object({
   messageId: z.uuid(),
 });
 export type TranscribeAnswerJob = z.infer<typeof TranscribeAnswerJobSchema>;
+
+// Svarets id som job-id, så samme svar aldrig transskriberes to gange.
+export const TRANSCRIBE_JOB = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 30_000 },
+  removeOnComplete: true,
+} as const;
 
 export const ExtractFactsJobSchema = z.object({
   bookId: z.uuid(),

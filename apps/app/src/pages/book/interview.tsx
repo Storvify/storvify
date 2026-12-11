@@ -23,18 +23,21 @@ import {
   followUpQueue,
   mainQuestionOf,
   TOPIC_QUESTIONS,
+  FollowUpReportReasonSchema,
   type FollowUpReportReason,
   type TopicFollowUp,
   type TopicShape,
   type Answer,
   type BookAnswers,
   type BookStory,
+  FOLLOW_UP_REPORT_NOTE_MAX,
 } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { SheetHandle, useDragToClose, useMedia } from '../../components/ui/drag-to-close';
+import { SheetHandle, useDragToClose } from '../../components/ui/drag-to-close';
+import { useMedia } from '../../lib/use-media';
 import { DeleteAnswerDialog } from '../../components/book/answer-actions';
 import { DictateButton, type DictateState } from '../../components/book/dictate-button';
 import {
@@ -83,10 +86,11 @@ import {
 import { TopicBar, TopicMark, TopicRing } from '../../components/book/topic-progress';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { useAnswerParts } from '../../lib/answer-parts';
-import { answerSource } from '../../lib/answer-source';
-import { answerMainAsk, mainAsk, mainCount, mainQuestions, reserveAsk, type Ask } from '../../lib/question';
+import { answerSourceParts } from '../../lib/answer-source';
+import { answerMainAsk, askInput, mainAsk, mainCount, mainQuestions, reserveAsk, type Ask } from '../../lib/question';
 import {
   deleteTextDraft,
   deleteTopicTextDrafts,
@@ -95,8 +99,9 @@ import {
   type TextDraftKey,
 } from '../../lib/text-draft';
 import { skipUnderway } from '../../lib/topic-skip';
-import { useRecorder, type Recording } from '../../lib/use-recorder';
+import { recorderErrorKey, useRecorder, type Recording } from '../../lib/use-recorder';
 import { useVisualViewport } from '../../lib/use-visual-viewport';
+import { bookPath } from '../../lib/paths';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
 // Start/StoryFlow, I2-I5). Ét emne ad gangen: emnets hovedspørgsmål stort,
@@ -132,7 +137,7 @@ export function Interview() {
   // Fortæl frit har ingen emner; den bog hører til sine minder. En færdig bog
   // viser ikke sin konstruktion igen.
   if (book.setupStep || book.flow.includes('memories') || book.progress.stage === 'ready') {
-    return <Navigate to={`/books/${id}`} replace />;
+    return <Navigate to={bookPath(id)} replace />;
   }
   return (
     <InterviewScreen
@@ -611,9 +616,8 @@ function InterviewScreen({
         input: {
           topicKey: topic.key,
           durationMs,
-          followUpId: loose ? undefined : followUp?.id,
-          questionIndex: loose ? undefined : main,
-          reserveQuestionId: loose ? undefined : reserveId,
+          // Uden spørgsmål hører svaret til det første hovedspørgsmål.
+          ...askInput(loose ? undefined : (current ?? mainAsk(0, ''))),
         },
         audio: blob,
       },
@@ -628,7 +632,7 @@ function InterviewScreen({
     if (!topic) return Promise.resolve(false);
     const key = { userId, bookId, topicKey: topic.key };
     const asked = current;
-    const input = { topicKey: topic.key, followUpId: followUp?.id, questionIndex: main, reserveQuestionId: reserveId };
+    const input = { topicKey: topic.key, ...askInput(current ?? mainAsk(0, '')) };
     return recorder.start(key, {
       offsetSeconds,
       onPart: (part) => {
@@ -699,7 +703,7 @@ function InterviewScreen({
               på én linje. Fra sm står teksten ved krydset, på samme flade som
               tilbage-knappen (FlowBackBar i components/book/flow.tsx). */}
           <Link
-            to={`/books/${id}/story`}
+            to={bookPath(id, 'story')}
             aria-label={t('interview.close')}
             title={t('interview.close')}
             className="btn border-0 bg-base-200 hover:bg-base-300 btn-circle -ml-1 shrink-0 sm:hidden"
@@ -707,7 +711,7 @@ function InterviewScreen({
             <XIcon className="size-5" />
           </Link>
           <Link
-            to={`/books/${id}/story`}
+            to={bookPath(id, 'story')}
             className="btn border-0 bg-base-200 hover:bg-base-300 -ml-1 shrink-0 gap-1.5 rounded-full pr-4 pl-3 text-[15px] font-medium whitespace-nowrap max-sm:hidden"
           >
             <XIcon className="size-5" />
@@ -807,7 +811,7 @@ function InterviewScreen({
                         </span>
                       </>
                     )}
-                    {/* Kort, så det står på én linje: "2 af 3 · Uddyb" på en
+                    {/* Kort, så det står på én linje: "2 af 3" og "Uddyb" på en
                         smal telefon og den længere slags fra sm. */}
                     <span aria-hidden={!questionLabel && !subtopic} className="flex min-w-0 items-center gap-2">
                       {/* Trinnet, man er på ("2 af 3"), ellers hvor mange der er besvaret. */}
@@ -816,15 +820,10 @@ function InterviewScreen({
                           {t('interview.answeredShort', { done: step ?? answered, total: TOPIC_QUESTIONS })}
                         </span>
                       )}
-                      {/* Trinnets underemne i den hjælpende måde ("1 af 3 ·
-                          Dine allerførste år"); spørgsmålet står under som
+                      {/* Trinnets underemne i den hjælpende måde ("1 af 3" og
+                          "Dine allerførste år"); spørgsmålet står under som
                           overskrift. */}
-                      {subtopic && (
-                        <span className="min-w-0 truncate">
-                          <span aria-hidden>{'· '}</span>
-                          {subtopic}
-                        </span>
-                      )}
+                      {subtopic && <span className="min-w-0 truncate">{subtopic}</span>}
                       {/* Slags spørgsmål som et lille mærke ved siden af trinnet. */}
                       {questionLabel && (
                         <span className="badge badge-soft badge-sm font-bold normal-case tracking-normal">
@@ -982,13 +981,7 @@ function InterviewScreen({
                 role="alert"
                 className="alert alert-error alert-soft max-w-3xl text-[15px]"
               >
-                {t(
-                  saveFailed
-                    ? 'interview.saveError'
-                    : recorder.error === 'denied'
-                      ? 'interview.micDenied'
-                      : 'interview.micFailed',
-                )}
+                {t(saveFailed ? 'interview.saveError' : recorderErrorKey(recorder.error))}
               </div>
             )}
 
@@ -1245,7 +1238,12 @@ function Finished({
       <p className="mt-3 text-[17px] leading-relaxed sv-muted lg:text-xl">
         {t('interview.doneLead', { topics, total })}
       </p>
-      <p className="mt-1 text-[15px] sv-muted">{t('interview.doneStats', { topics, answers })}</p>
+      <p className="mt-1 text-[15px] sv-muted">
+        <Spaced>
+          {t('interview.doneStats.topics', { topics })}
+          {t('interview.doneStats.answers', { answers })}
+        </Spaced>
+      </p>
       <div className="mt-10 flex w-full flex-col items-center gap-5 rounded-3xl border border-base-300 bg-base-200 p-6 sm:p-8 lg:short:p-6">
         <div className="flex flex-col gap-1.5">
           <p className="text-[19px] font-bold">
@@ -1269,7 +1267,7 @@ function Finished({
             </button>
           )}
           <Link
-            to={`/books/${id}/answers`}
+            to={bookPath(id, 'answers')}
             className={
               enough
                 ? 'btn btn-primary btn-lg w-full rounded-full px-10 text-lg font-medium sm:w-auto'
@@ -1282,7 +1280,7 @@ function Finished({
             <button
               type="button"
               onClick={() =>
-                start.mutate(undefined, { onSuccess: () => navigate(`/books/${id}/facts`) })
+                start.mutate(undefined, { onSuccess: () => navigate(bookPath(id, 'facts')) })
               }
               disabled={start.isPending}
               className="btn btn-ghost btn-lg text-base font-medium"
@@ -1482,7 +1480,7 @@ function ToldSheet({
                 <span className="badge badge-soft badge-sm font-bold tracking-normal">{answers.length}</span>
               </h3>
               <Link
-                to={`/books/${id}/answers/${topic.key}`}
+                to={bookPath(id, 'answers', topic.key)}
                 aria-label={t('interview.toldEdit')}
                 title={t('interview.toldEdit')}
                 className="btn btn-ghost btn-sm -mr-2 shrink-0 gap-1.5 text-[15px] font-medium max-sm:btn-circle"
@@ -1514,15 +1512,14 @@ function ToldSheet({
                           open={open === answer.id}
                           onToggle={() => setOpen(open === answer.id ? null : answer.id)}
                           head={
-                            <span>
-                              {answerSource(answer, t, locale)}
+                            <Spaced>
+                              {answerSourceParts(answer, t, locale)}
                               {copiedId === answer.id && (
                                 <span role="status" className="font-medium text-base-content">
-                                  {' · '}
                                   {t('answers.copied')}
                                 </span>
                               )}
-                            </span>
+                            </Spaced>
                           }
                         >
                           {answer.failed ? (
@@ -1791,9 +1788,7 @@ function WriteCard({
       .mutateAsync({
         topicKey: draftKey.topicKey,
         text,
-        followUpId: current.kind === 'main' ? undefined : current.id,
-        questionIndex: current.kind === 'main' ? current.main : undefined,
-        reserveQuestionId: current.kind === 'main' ? current.reserveId : undefined,
+        ...askInput(current),
       })
       .then(
         () => {
@@ -2063,7 +2058,7 @@ function TopicSheet({
 
 // "Passer ikke?" (M9): hvorfor spørgsmålet ikke passer. Grunden gemmes til
 // admin, og spørgsmålet forsvinder fra emnet. Kun "Andet" har et tekstfelt.
-const REPORT_REASONS: FollowUpReportReason[] = ['not_true', 'cant_remember', 'too_personal', 'other'];
+// Grundene står i skemaets rækkefølge.
 
 function ReportSheet({
   question,
@@ -2116,7 +2111,7 @@ function ReportSheet({
           </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="sr-only">{t('interview.report.title')}</legend>
-            {REPORT_REASONS.map((option) => (
+            {FollowUpReportReasonSchema.options.map((option) => (
               <label
                 key={option}
                 className="flex cursor-pointer items-center gap-3 rounded-2xl border border-base-300 px-4 py-3 text-[17px] has-checked:border-selected has-checked:bg-base-200"
@@ -2136,7 +2131,7 @@ function ReportSheet({
             <textarea
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              maxLength={500}
+              maxLength={FOLLOW_UP_REPORT_NOTE_MAX}
               rows={3}
               placeholder={t('interview.report.notePlaceholder')}
               className="textarea w-full rounded-xl text-[17px]"

@@ -1,6 +1,6 @@
 import { useI18n } from '../../i18n/i18n';
 import { MessageIcon } from '../icons';
-import { guideSeen } from './guide-seen';
+import { guideSeen } from '../../lib/guide-seen';
 import { HelpBookIcon, HelpSheet } from './help-sheet';
 import { TopicRing } from './topic-progress';
 

@@ -17,6 +17,9 @@ import { FactsModule } from './facts/facts.module';
 import { GapsModule } from './gaps/gaps.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { InterviewModule } from './interview/interview.module';
+import { MetaModule } from './meta/meta.module';
+import { CostsModule } from './costs/costs.module';
+import { RefundsModule } from './refunds/refunds.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { OrdersModule } from './orders/orders.module';
 import { OutlineModule } from './outline/outline.module';
@@ -24,6 +27,7 @@ import { ProfilesModule } from './profiles/profiles.module';
 import { QuestionsModule } from './questions/questions.module';
 import { SampleModule } from './sample/sample.module';
 import { SessionsModule } from './sessions/sessions.module';
+import { SocialModule } from './social/social.module';
 import { SupportModule } from './support/support.module';
 import { VoiceModule } from './voice/voice.module';
 
@@ -45,7 +49,10 @@ import { VoiceModule } from './voice/voice.module';
     ChaptersModule,
     GiftsModule,
     InterviewModule,
+    MetaModule,
     MetricsModule,
+    CostsModule,
+    RefundsModule,
     FactsModule,
     GapsModule,
     OrdersModule,
@@ -54,6 +61,7 @@ import { VoiceModule } from './voice/voice.module';
     QuestionsModule,
     SampleModule,
     SessionsModule,
+    SocialModule,
     SupportModule,
     VoiceModule,
   ],

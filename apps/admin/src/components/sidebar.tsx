@@ -1,39 +1,60 @@
-import { useSupportUnread } from '@storvify/api-client';
+import {
+  useAdminFollowUpReports,
+  useAdminRefunds,
+  usePostComments,
+  useSupportUnread,
+} from '@storvify/api-client';
 import type { SupportUnread } from '@storvify/shared';
 import type { ComponentType, SVGProps } from 'react';
 import { NavLink } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { draftsToApprove, useWeekPosts } from './social-header';
+import { CountBadge } from './count-badge';
+import { Spaced } from './spaced';
 import {
   AnalyticsIcon,
+  CalendarIcon,
+  CostsIcon,
   CustomersIcon,
   FeedbackIcon,
   FlagIcon,
   HistoryIcon,
+  ImageIcon,
   InboxIcon,
+  MegaphoneIcon,
   OverviewIcon,
   QuestionsIcon,
 } from './icons';
+import { paths } from '../lib/paths';
 
 type NavItem = {
   to: string;
   label:
     | 'nav.overview'
     | 'nav.analytics'
+    | 'nav.costs'
     | 'nav.questions'
     | 'nav.followUps'
     | 'nav.feedback'
     | 'nav.contact'
     | 'nav.customers'
-    | 'nav.log';
+    | 'nav.log'
+    | 'nav.social'
+    | 'nav.calendar'
+    | 'nav.library';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
   // Hvilken ulæst-tæller der vises ved punktet.
   unread?: keyof SupportUnread;
+  // Det, der venter på os: refusioner, en superadmin skal godkende, eller
+  // udkast til opslag, der skal godkendes, og kommentarer, der venter på svar,
+  // eller meldinger om AI'ens spørgsmål ("Passer ikke?"), der ikke er vurderet.
+  waiting?: 'refunds' | 'social' | 'followUps';
 };
 
 type NavGroup = {
   // Lille overskrift over gruppen. Den første gruppe har ingen.
-  label?: 'nav.group.customers' | 'nav.group.book' | 'nav.group.product';
+  label?: 'nav.group.customers' | 'nav.group.book' | 'nav.group.marketing' | 'nav.group.product';
   items: NavItem[];
   // Står i bunden af menuen, adskilt med en streg.
   bottom?: boolean;
@@ -44,31 +65,46 @@ type NavGroup = {
 const navGroups: NavGroup[] = [
   {
     items: [
-      { to: '/', label: 'nav.overview', icon: OverviewIcon, end: true },
-      { to: '/analytics', label: 'nav.analytics', icon: AnalyticsIcon },
+      { to: paths.overview, label: 'nav.overview', icon: OverviewIcon, end: true },
+      { to: paths.analytics, label: 'nav.analytics', icon: AnalyticsIcon },
+      { to: paths.costs, label: 'nav.costs', icon: CostsIcon },
     ],
   },
   {
     label: 'nav.group.customers',
     items: [
-      { to: '/contact-requests', label: 'nav.contact', icon: InboxIcon, unread: 'contact' },
-      // Gavekort er en fane under Brugere (/users/gift-cards).
-      { to: '/users', label: 'nav.customers', icon: CustomersIcon },
+      { to: paths.contactRequests, label: 'nav.contact', icon: InboxIcon, unread: 'contact' },
+      // Gavekort og refusioner er faner under Brugere (/users/gift-cards og
+      // /users/refunds). Tallet er de refusioner, der venter på godkendelse.
+      { to: paths.users, label: 'nav.customers', icon: CustomersIcon, waiting: 'refunds' },
     ],
   },
   {
     label: 'nav.group.book',
     items: [
-      { to: '/questions', label: 'nav.questions', icon: QuestionsIcon },
-      { to: '/follow-ups', label: 'nav.followUps', icon: FlagIcon },
+      { to: paths.questions, label: 'nav.questions', icon: QuestionsIcon },
+      // Tallet er meldingerne fra fortællerne, der venter på en vurdering.
+      { to: paths.followUps, label: 'nav.followUps', icon: FlagIcon, waiting: 'followUps' },
+    ],
+  },
+  {
+    label: 'nav.group.marketing',
+    // Opslag har fanerne til at lave opslag; Kalender har kalenderen og
+    // kampagnerne. Resultaterne står under Statistik.
+    // Tallet er udkastene, der venter på godkendelse (Denne uge), og
+    // kommentarerne, der venter på svar (Kommentarer).
+    items: [
+      { to: paths.social, label: 'nav.social', icon: MegaphoneIcon, waiting: 'social' },
+      { to: paths.calendar, label: 'nav.calendar', icon: CalendarIcon },
+      { to: paths.library, label: 'nav.library', icon: ImageIcon },
     ],
   },
   {
     label: 'nav.group.product',
     bottom: true,
     items: [
-      { to: '/feedback', label: 'nav.feedback', icon: FeedbackIcon, unread: 'feedback' },
-      { to: '/log', label: 'nav.log', icon: HistoryIcon },
+      { to: paths.feedback, label: 'nav.feedback', icon: FeedbackIcon, unread: 'feedback' },
+      { to: paths.log, label: 'nav.log', icon: HistoryIcon },
     ],
   },
 ];
@@ -76,6 +112,11 @@ const navGroups: NavGroup[] = [
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
   const unread = useSupportUnread().data;
+  const waitingRefunds = useAdminRefunds({ status: 'requested' }).data?.waiting ?? 0;
+  const drafts = draftsToApprove(useWeekPosts().list.data?.items ?? [], new Date()).length;
+  const comments = usePostComments().data?.waiting ?? 0;
+  const followUps = useAdminFollowUpReports({ verdict: 'new' }).data?.total ?? 0;
+  const waitingFor = { refunds: waitingRefunds, social: drafts + comments, followUps };
 
   return (
     <div className="flex h-full flex-col">
@@ -91,8 +132,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               </p>
             )}
             <ul className="space-y-1">
-              {items.map(({ to, label: itemLabel, icon: Icon, end, unread: counter }) => {
-                const count = counter && unread ? unread[counter] : 0;
+              {items.map(({ to, label: itemLabel, icon: Icon, end, unread: counter, waiting }) => {
+                const count = waiting
+                  ? waitingFor[waiting]
+                  : counter && unread
+                    ? unread[counter]
+                    : 0;
                 return (
                   <li key={to}>
                     <NavLink
@@ -103,12 +148,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     >
                       <Icon className="size-[18px] shrink-0" />
                       <span className="truncate">{t(itemLabel)}</span>
-                      {count > 0 && (
-                        <span className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-secondary px-2 text-[13px] font-bold tabular-nums text-secondary-content">
-                          <span aria-hidden>{count > 99 ? '99+' : count}</span>
-                          <span className="sr-only">{t('nav.unread', { count })}</span>
-                        </span>
-                      )}
+                      <CountBadge
+                        count={count}
+                        kind={waiting ? 'waiting' : 'unread'}
+                        className="ml-auto"
+                      />
                     </NavLink>
                   </li>
                 );
@@ -118,7 +162,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <p className="sv-muted px-6 py-4 text-[13px]">
-        © {new Date().getFullYear()} Storvify · Admin
+        <Spaced>
+          {`© ${new Date().getFullYear()} Storvify`}
+          Admin
+        </Spaced>
       </p>
     </div>
   );

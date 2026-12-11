@@ -1,7 +1,15 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { legal, legalSlugs, onPageHost, type LegalDoc, type LegalSection, type Locale } from '@storvify/shared';
+import {
+  legal,
+  legalSlugs,
+  onPageHost,
+  storyConsent,
+  type LegalDoc,
+  type LegalSection,
+  type Locale,
+} from '@storvify/shared';
 import { ENV } from 'varlock/env';
 import { XIcon } from '../icons';
 import { SheetHandle, useDragToClose } from './drag-to-close';
@@ -17,12 +25,14 @@ export function legalPageUrl(locale: Locale, doc: LegalDoc) {
 // udenfor, og fokus går tilbage til knappen, der åbnede den. "Se hele siden"
 // åbner landingens side i en ny fane, så man ikke mister det, man var i gang med.
 // Med section åbner den rullet ned til det afsnit, fx fortrydelsesretten.
+// Samtykket til fortællingen (velkomsten) har ingen side på landingen, så
+// her er der kun "Færdig".
 export function LegalModal({
   doc,
   section,
   onClose,
 }: {
-  doc: LegalDoc;
+  doc: LegalDoc | 'storyConsent';
   section?: LegalSection;
   onClose: () => void;
 }) {
@@ -30,7 +40,7 @@ export function LegalModal({
   const closeRef = useRef<HTMLButtonElement>(null);
   // På mobil fylder modalen skærmen; træk toppen langt ned for at lukke.
   const drag = useDragToClose(onClose);
-  const content = legal[locale][doc];
+  const content = doc === 'storyConsent' ? storyConsent[locale] : legal[locale][doc];
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -103,14 +113,16 @@ export function LegalModal({
         </div>
 
         <footer className="flex flex-col-reverse gap-2 border-t border-base-300 px-6 py-4 sm:flex-row sm:px-8">
-          <a
-            href={legalPageUrl(locale, doc)}
-            target="_blank"
-            rel="noopener"
-            className="btn btn-ghost sm:flex-1"
-          >
-            {t('legal.fullPage')}
-          </a>
+          {doc !== 'storyConsent' && (
+            <a
+              href={legalPageUrl(locale, doc)}
+              target="_blank"
+              rel="noopener"
+              className="btn btn-ghost sm:flex-1"
+            >
+              {t('legal.fullPage')}
+            </a>
+          )}
           <button type="button" className="btn btn-primary sm:flex-1" onClick={onClose}>
             {t('legal.done')}
           </button>

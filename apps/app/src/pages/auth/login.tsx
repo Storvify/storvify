@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AuthShell } from '../../components/auth/auth-shell';
+import { GiftEntry } from '../../components/gifts/gift-entry';
 import { FormError } from '../../components/ui/form-error';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { ForgotPassword, NewPassword } from '../../components/auth/reset-password';
 import { SIGNUP_EMAIL_KEY, usePendingEmail, VerifyCode } from '../../components/auth/verify-code';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { getPendingGift } from '../../lib/pending-gift';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 
@@ -18,7 +20,8 @@ const RESET_EMAIL_KEY = 'storvify.resetEmail';
 // ikke, foreslår fejlen også at oprette en konto, da Supabase ikke siger, om
 // mailen findes. Glemt adgangskode skifter visning
 // på samme side: mail, kode, ny adgangskode. Anonym smagsprøve kommer i sin
-// egen ændring.
+// egen ændring. Øverst kan man indløse et gavekort (GiftEntry, som på opret
+// konto); efter login sender RequireProfile en til gaven, som så indløses.
 export function Login() {
   const session = useSession();
   const location = useLocation();
@@ -32,6 +35,8 @@ export function Login() {
   const from = state?.from ?? '/';
   const [typedEmail, setTypedEmail] = useState(state?.email ?? '');
   const [noMatch, setNoMatch] = useState(false);
+  // Gaven, der venter (fra mailen via gavens side eller kortet øverst).
+  const [giftCode, setGiftCode] = useState(getPendingGift);
 
   if (session === undefined) return <LoadingScreen />;
 
@@ -106,6 +111,11 @@ export function Login() {
 
   return (
     <AuthShell
+      switchLink={
+        <Link to="/signup" state={{ email: typedEmail }} className="inline-flex h-9 items-center rounded-full border border-base-content/20 px-4 text-15 font-bold transition-colors hover:bg-base-200">
+          {t('signup.title')}
+        </Link>
+      }
       footer={
         <>
           {t('login.noAccount')}{' '}
@@ -115,8 +125,9 @@ export function Login() {
         </>
       }
     >
-      <h1 className="sv-display text-4xl lg:text-3xl 2xl:text-4xl">{t('login.title')}</h1>
-      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t('login.lead')}</p>
+      <h1 className="sv-display text-3xl sm:text-4xl lg:text-3xl 2xl:text-4xl">{t('login.title')}</h1>
+      <p className="mt-2 text-lg sv-muted lg:text-base 2xl:text-lg">{t(giftCode ? 'giftRedeem.loginLead' : 'login.lead')}</p>
+      <GiftEntry code={giftCode} onCode={setGiftCode} />
 
       <div className="mt-6 sm:mt-8">
         <ProviderButtons
@@ -142,7 +153,7 @@ export function Login() {
             required
             value={typedEmail}
             onChange={(e) => setTypedEmail(e.target.value)}
-            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            className="input input-lg w-full"
             placeholder={t('login.emailPlaceholder')}
           />
         </fieldset>
@@ -156,7 +167,7 @@ export function Login() {
             type="password"
             autoComplete="current-password"
             required
-            className="input input-lg lg:input-md lg:text-base 2xl:input-lg 2xl:text-lg w-full"
+            className="input input-lg w-full"
           />
           <button type="button" className="link link-hover label justify-self-end" disabled={pending} onClick={() => setForgot(true)}>
             {t('login.forgot')}

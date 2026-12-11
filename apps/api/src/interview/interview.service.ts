@@ -24,11 +24,13 @@ import {
   AUDIO_BUCKET,
   FOLLOW_UP_JOB,
   followUpEditJob,
+  JOB_NAMES,
   QUEUES,
   SCRIBE_MODEL,
   scribeCost,
   storyMethod,
   transcribe,
+  TRANSCRIBE_JOB,
   type Answer,
   type AudioMimeType,
   type BookAnswers,
@@ -45,12 +47,11 @@ import {
   type TranscribeAnswerJob,
   type UpdateAnswer,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
-import { DB } from '../db/db.module';
+import { DB, SUPABASE, type Supabase } from '../db/db.module';
 
 const EXTENSIONS: Record<AudioMimeType, string> = {
   'audio/webm': 'webm',
@@ -104,13 +105,6 @@ function audioAnswerId(bookId: string, audio: Buffer): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-// Svarets id som job-id, så samme svar aldrig transskriberes to gange.
-const TRANSCRIBE_JOB = {
-  attempts: 5,
-  backoff: { type: 'exponential', delay: 30_000 },
-  removeOnComplete: true,
-} as const;
-
 // Så længe "Dine svar" venter på køen for at se, om en transskribering er
 // fejlet. Redis svarer på millisekunder; uden Redis svarer køen aldrig.
 const QUEUE_WAIT_MS = 1_000;
@@ -119,17 +113,18 @@ const QUEUE_WAIT_MS = 1_000;
 export class InterviewService {
   private readonly logger = new Logger(InterviewService.name);
 
-  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
-  private readonly audio = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(AUDIO_BUCKET);
-
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.transcription) private readonly transcription: Queue<TranscribeAnswerJob>,
     @InjectQueue(QUEUES.followUps) private readonly followUps: Queue<FollowUpJob>,
+    @Inject(SUPABASE) private readonly supabase: Supabase,
   ) {}
+
+  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
+  private get audio() {
+    return this.supabase.storage.from(AUDIO_BUCKET);
+  }
 
   async saveText(userId: string, bookId: string, input: SaveTextAnswer): Promise<InterviewAnswer> {
     const sessionId = await this.session(userId, bookId, input.topicKey);
@@ -258,7 +253,7 @@ export class InterviewService {
     // beholdt appen optagelsen som kladde, selvom svaret var gemt. Kommer
     // jobbet ikke i kø, viser "Dine svar" svaret som fejlet med "Prøv igen".
     this.transcription
-      .add('transcribe', { messageId: id }, { ...TRANSCRIBE_JOB, jobId: id })
+      .add(JOB_NAMES.transcribe, { messageId: id }, { ...TRANSCRIBE_JOB, jobId: id })
       .catch((error: unknown) =>
         this.logger.error(`Transskribering af svar ${id} kom ikke i kø`, error),
       );
@@ -466,7 +461,7 @@ export class InterviewService {
     const job = await this.transcription.getJob(answerId);
     if (!job) {
       await this.transcription.add(
-        'transcribe',
+        JOB_NAMES.transcribe,
         { messageId: answerId },
         { ...TRANSCRIBE_JOB, jobId: answerId },
       );

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
+import { MailModule } from '../mail/mail.module';
 import { AdminSupportController } from './admin-support.controller';
 import { AdminSupportService } from './admin-support.service';
-import { BrevoService } from './brevo.service';
 import { CasesController } from './cases.controller';
 import { CasesService } from './cases.service';
 import { InboundMailController } from './inbound-mail.controller';
@@ -12,8 +12,9 @@ import { SupportController } from './support.controller';
 import { SupportService } from './support.service';
 
 @Module({
+  imports: [MailModule],
   controllers: [SupportController, CasesController, AdminSupportController, InboundMailController],
-  providers: [SupportService, AdminSupportService, BrevoService, SupportThreadsService, InboundMailService, CasesService, SupportStorage],
+  providers: [SupportService, AdminSupportService, SupportThreadsService, InboundMailService, CasesService, SupportStorage],
   // Kundens side i admin viser kundens tråde.
   exports: [SupportThreadsService],
 })

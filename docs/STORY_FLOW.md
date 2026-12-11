@@ -30,9 +30,12 @@ login / opret konto
 
 - **`/welcome`** ligger i samme ramme som login (`AuthShell`), så den føles som
   sidste trin af tilmeldingen. Fornavnet er udfyldt fra Google eller Apple,
-  hvis vi har det. Fluebenet ved vilkår og privatlivspolitik er påkrævet, og
-  tidspunktet gemmes i `profiles.terms_accepted_at`. "Fortsæt" er låst, til
-  alt er udfyldt. Der er ingen vej udenom, kun "Log ud". På desktop står et
+  hvis vi har det. Fluebenet for samtykke 1 (fortællingen) er påkrævet og
+  gemmes med tidspunkt og version i `profiles.story_consent_at` og
+  `story_consent_version`. Vilkårene accepteres med "Fortsæt" (linjen over
+  knappen), og tidspunktet gemmes i `profiles.terms_accepted_at`. "Fortsæt" er
+  låst, til alt er udfyldt. En bruger uden samtykke 1 sendes til velkomsten
+  igen. Der er ingen vej udenom, kun "Log ud". På desktop står et
   bogomslag over overskriften i den farve, den første bog får
   (`nextCoverColor(0)`), og fornavnet står på det, mens det skrives ("Marc
   fortæller"). Fødselsdagen står ikke på omslaget.
@@ -66,15 +69,26 @@ login / opret konto
   og knappen starter den første bog. Der er ingen redirect til
   `/books/create` længere (ændret 26. nov. 2026, #120).
 - **Onboarding (#119).** Første gang en ny bruger kommer ind i dashboardet
-  (`profiles.onboarded_at` er null): et ark med temaet (Lys valgt på forhånd,
-  System eller Mørk), en tur med tre trin ("Ny bog", "Fortsæt hvor du slap"
-  og profilmenuen) og til sidst modalen "Vil du starte din bog nu?". "Start
-  min bog" går til `/books/create`, "Senere" bliver i dashboardet. Turen kan
-  springes over på hvert trin. `POST /me/onboarded` sættes, når turen
-  springes over, eller modalen lukkes, så det følger brugeren på alle
-  enheder. Brugere fra før 26. nov. 2026 er markeret som onboardet.
-  Komponenten er `components/onboarding/onboarding.tsx`, og målene er
-  elementer med `data-tour`.
+  (`profiles.onboarded_at` er null): en velkomst med en video helt ud til
+  kanten, "Dit liv, fortalt som en bog" og "Sådan bliver din bog til" med de
+  fire trin fra #128 (åben på desktop, sammenklappet på mobil). "Opret min bog" går til
+  `/books/create`. "Ikke nu" viser en kort tur: "Ny bog", "Fortsæt hvor du
+  slap", "Din bog" (den første bog i listen) og profilmenuen. Har brugeren
+  ingen bøger, viser biblioteket eksempelbogen "Mit liv" både i "Fortsæt hvor
+  du slap" og som et nedtonet bogkort mærket "Eksempel", og turen peger på
+  dem med en tekst om, hvad de viser, når man er i gang.
+  Billedet øverst åbner videoen i en stor afspiller, der lukker af sig selv,
+  når videoen er færdig. Betjeningen ligger inde i videoen og er kun
+  afspil/pause, tidslinjen og tiden tilbage. Velkomsten har intet kryds og lukker ikke ved klik
+  udenfor; Escape lukker det hele. Turen kan springes over på hvert trin. Temaet
+  er ikke en del af onboardingen; Lys er standard, og det skiftes under
+  Indstillinger (ændret 4. dec. 2026). `POST /me/onboarded` sættes, når
+  brugeren går videre til en bog, lukker velkomsten, eller turen er slut
+  eller springes over, så det følger brugeren på alle enheder. Brugere fra
+  før 26. nov. 2026 er markeret som onboardet. Komponenten er
+  `components/onboarding/onboarding.tsx`, og målene er elementer med
+  `data-tour`. Videoen er en demovideo fra Pexels i
+  `apps/app/public/onboarding/intro.mp4`, til vi har vores egen.
 - **`/books/:id/facts`** er trinnet `facts` (designet "Tjek fakta"): "Har vi
   forstået det rigtigt?". Mens AI'en læser, venter man i overblikket som ved
   kapitel 1: scenen med bogen står i kortets sted, og trinnet Fakta viser
@@ -82,8 +96,7 @@ login / opret konto
   bogen" går dertil, og `/facts` sender dertil, så længe der læses (flyttet
   26. nov. 2026). Venter man i overblikket, når fakta bliver klar, går man
   selv videre til `/facts`. Åbnes bogen fra biblioteket, mens fakta venter
-  på at blive tjekket, lander man i overblikket med "Tjek fakta" ved trinnet
-  (30. nov. 2026). Fakta hentes igen hvert 3. sekund. Kan vi ikke få en
+  på at blive tjekket, går den direkte til `/facts` (7. dec. 2026). Fakta hentes igen hvert 3. sekund. Kan vi ikke få en
   historie ud af nok af svarene (volapyk-tjekket, `docs/BOOK_PIPELINE.md`,
   fase 2), går bogen tilbage til interviewet: overblikket viser boksen "Se
   lige nogle af dine svar igennem" øverst med "Se de markerede svar", og i
@@ -107,8 +120,7 @@ login / opret konto
   "Skriver kapitel 1" og "Klar til smagsprøven". Siden opdaterer sig selv
   hvert 5. sekund. Venter man i overblikket, når kapitel 1 er skrevet, går
   man selv videre til `/sample`. Åbnes bogen fra biblioteket, når
-  smagsprøven er klar, lander man i overblikket med knappen til smagsprøven
-  ved trinnet (30. nov. 2026). `/outline` viser kun en fejl, der kan prøves igen, og de
+  smagsprøven er klar, går den direkte til `/sample` (7. dec. 2026). `/outline` viser kun en fejl, der kan prøves igen, og de
   gamle forslagskort; mens der arbejdes, sender den videre til overblikket. Brugeren
   vælger ikke mellem forslag længere; deres indflydelse er emnernes
   rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
@@ -165,7 +177,9 @@ login / opret konto
   begyndelsen af kapitel 1 står på siden (`teaserText`, ca. 480 tegn), og
   teksten toner ud mod købet. Under det omslaget og en afspiller, der læser
   begyndelsen af kapitel 1 op (ca. 35 sekunder, `teaserText`, samme tekst som vises), med teksten
-  ved siden af, hvor det ord, der siges, fremhæves. Lyden laves først, når en
+  ved siden af, hvor det ord, der siges, har en mint markering, der glider
+  fra ord til ord. Tidslinjen er den samme som i afspilleren (`.sv-seek`),
+  så man kan trække i den (7. dec. 2026). Lyden laves først, når en
   stemme vælges (`POST /books/:id/sample/voices/:voice`), og siden viser "Vi
   gør oplæsningen klar …" imens. Under teksten står købsboksen: "Få hele
   bogen" med prisen fra Stripe, stemmevalget og "Køb bogen".
@@ -316,9 +330,9 @@ login / opret konto
   skriver, arbejder trinnet uden knap, og på brugerens tur: læs begyndelsen,
   hør stemmen, køb; samlet 26. nov. 2026) og Bogen gøres færdig (`writing`, `review` og `voicing`
   efter købet). Gennemlæsningen findes stadig; "Gennemlæs bogen" står i det
-  sidste trin, når det er brugerens tur. Knappen ved det aktuelle trin er
-  rolig, og "Næste: …" står fast nederst på mobil og tablet og i venstre
-  kolonne på desktop. Indtil
+  sidste trin, når det er brugerens tur. Det aktuelle trin står i et
+  kort med mærket "Nu", færdige trin er dæmpede, og "Næste: …" står fast
+  nederst på mobil og tablet og i kortet på desktop (7. dec. 2026). Indtil
   interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
   sted: opsætningen, hvis den ikke er færdig, ellers storyflowet.
 
@@ -862,8 +876,9 @@ tilladelse, og optagelsen er dækket af samtykke 1.
 Skærmene i rækkefølge:
 
 1. **Login / opret konto.** Intet flueben.
-2. **`/welcome`.** Navn, fødselsdag, fluebenet ved vilkår og privatliv (bygget)
-   og **samtykke 1 som sit eget flueben** under det. Under dem et valgfrit
+2. **`/welcome`.** Navn, fødselsdag og **samtykke 1 som sit eget flueben**
+   (bygget 3. dec. 2026). Vilkår og privatliv har intet flueben: de accepteres
+   med "Fortsæt", som linjen over knappen siger. Under samtykke 1 et valgfrit
    flueben til **analyse** (samtykke 3, bygget), som også kan ændres under
    Indstillinger → Privatliv. Det må ikke lægges ind i
    vilkårene eller i fluebenet for dem. "Læs mere" folder kort ud, hvad vi gør

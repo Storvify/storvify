@@ -5,6 +5,18 @@ import type {
   AdminActionFilter,
   AdminCustomerFilter,
   AdminGiftCardFilter,
+  AdminPostFilter,
+  CreateCampaign,
+  CreateConsent,
+  CreateContentIdea,
+  CreateStockPhoto,
+  CreateBrandAsset,
+  UpdateStockPhoto,
+  UpdateBrandAsset,
+  SavePost,
+  SavePostGroup,
+  SetContentIdeaStatus,
+  SocialResultsFilter,
   CancelGift,
   IssueGift,
   ResendGift,
@@ -18,9 +30,10 @@ import type {
   AdminFollowUpReportFilter,
   FollowUpReportVerdict,
   FollowUpThresholds,
+  SaveFixedCost,
+  SetCostsFrom,
   UpdateAdminThread,
   CreateBook,
-  CreateContactRequest,
   CreateCase,
   ReplyCase,
   CreateFeedback,
@@ -53,6 +66,10 @@ import type {
   BookStory,
   ReportFollowUp,
   BookTemplateId,
+  RefundFilter,
+  RejectRefund,
+  RequestRefund,
+  RequestAiDraft,
 } from '@storvify/shared';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { ApiError, type ApiClient } from './client';
@@ -76,19 +93,9 @@ export function useApiClient(): ApiClient {
   return client;
 }
 
-export function useHealth() {
-  const api = useApiClient();
-  return useQuery({ queryKey: queryKeys.health, queryFn: () => api.health() });
-}
-
 export function useSendFeedback() {
   const api = useApiClient();
   return useMutation({ mutationFn: (input: CreateFeedback) => api.support.feedback(input) });
-}
-
-export function useSendContactRequest() {
-  const api = useApiClient();
-  return useMutation({ mutationFn: (input: CreateContactRequest) => api.support.contact(input) });
 }
 
 export function useCases() {
@@ -572,7 +579,7 @@ export function useUpdateAnswer(id: string) {
       api.books.updateAnswer(id, answerId, input),
     // Svarene findes pr. sprog, så alle udgaver genhentes.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.books.answersAll(id) }),
   });
 }
 
@@ -582,7 +589,7 @@ export function useRetryTranscription(id: string) {
   return useMutation({
     mutationFn: (answerId: string) => api.books.retryTranscription(id, answerId),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: [...queryKeys.books.detail(id), 'answers'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.books.answersAll(id) }),
   });
 }
 
@@ -991,6 +998,43 @@ export function useAdminAnalytics() {
   });
 }
 
+export function useAdminCosts() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.costs,
+    queryFn: () => api.admin.costs.report(),
+  });
+}
+
+/** Tilføj, ret eller slet en fast udgift. Rapporten hentes igen bagefter. */
+export function useSaveFixedCost() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: SaveFixedCost }) =>
+      id ? api.admin.costs.updateFixed(id, input) : api.admin.costs.addFixed(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.costs }),
+  });
+}
+
+export function useRemoveFixedCost() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.admin.costs.removeFixed(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.costs }),
+  });
+}
+
+export function useSetCostsFrom() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SetCostsFrom) => api.admin.costs.setCountsFrom(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.costs }),
+  });
+}
+
 export function useQuestionBank() {
   const api = useApiClient();
   return useQuery({
@@ -1098,7 +1142,6 @@ export function useFeedbackThread(feedbackId: string) {
   });
 }
 
-// Læst og besvaret ændrer lister og badge, så alt under support hentes igen.
 // Admins moderering af AI'ens opfølgende spørgsmål (M9, #103).
 export function useAdminFollowUpReports(filter: Partial<AdminFollowUpReportFilter>) {
   const api = useApiClient();
@@ -1209,6 +1252,7 @@ export function useSendSupportMessage(target: MessageTarget) {
   });
 }
 
+// Læst og besvaret ændrer lister og badge, så alt under support hentes igen.
 export function useUpdateThread() {
   const api = useApiClient();
   const queryClient = useQueryClient();
@@ -1349,4 +1393,268 @@ export function useChangeGiftCard() {
       onSuccess,
     }),
   };
+}
+
+/** Refusionerne i admin. Tjekkes hvert minut, så menuen viser nye anmodninger. */
+export function useAdminRefunds(filter: Partial<RefundFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.refunds(filter),
+    queryFn: () => api.admin.refunds.list(filter),
+    refetchInterval: 60_000,
+  });
+}
+
+/** Anmod, godkend eller afvis. Kunderne, loggen og omkostningerne hentes igen. */
+export function useChangeRefund() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.admin.costs }),
+    ]);
+  };
+  return {
+    request: useMutation({ mutationFn: (input: RequestRefund) => api.admin.refunds.request(input), onSuccess }),
+    approve: useMutation({ mutationFn: (id: string) => api.admin.refunds.approve(id), onSuccess }),
+    reject: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: RejectRefund }) => api.admin.refunds.reject(id, input),
+      onSuccess,
+    }),
+  };
+}
+
+/** Opslagene i et tidsrum (kalenderens uge). */
+export function useAdminPosts(filter: AdminPostFilter) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialPosts(filter),
+    queryFn: () => api.admin.social.posts(filter),
+  });
+}
+
+/** Gem et opslag: nyt uden id, ellers rettes det. */
+export function useSavePost() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string | null; input: SavePost }) =>
+      id ? api.admin.social.updatePost(id, input) : api.admin.social.createPost(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
+  });
+}
+
+/** Gem et opslag med én eller to udgaver (dansk og engelsk) på én gang. */
+export function useSavePostGroup() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SavePostGroup) => api.admin.social.savePostGroup(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
+  });
+}
+
+/** Den danske tekst på engelsk (DeepL). Kun for opslag uden bog. */
+export function useTranslatePost() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (text: string) => api.admin.social.translate(text) });
+}
+
+/** Afvis et udkast. Det bliver liggende, men udgives aldrig. */
+export function useRejectPost() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.admin.social.rejectPost(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
+  });
+}
+
+/** Idébanken, nyeste først. */
+export function useContentIdeas() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialIdeas,
+    queryFn: () => api.admin.social.ideas(),
+  });
+}
+
+export function useChangeContentIdea() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialIdeas });
+  return {
+    create: useMutation({ mutationFn: (input: CreateContentIdea) => api.admin.social.createIdea(input), onSuccess }),
+    setStatus: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: SetContentIdeaStatus }) => api.admin.social.setIdeaStatus(id, input),
+      onSuccess,
+    }),
+  };
+}
+
+export function useAdminConsents() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialConsents,
+    queryFn: () => api.admin.social.consents(),
+  });
+}
+
+export function useChangeConsent() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social });
+  return {
+    create: useMutation({ mutationFn: (input: CreateConsent) => api.admin.social.createConsent(input), onSuccess }),
+    revoke: useMutation({ mutationFn: (id: string) => api.admin.social.revokeConsent(id), onSuccess }),
+  };
+}
+
+/** Bøger at registrere samtykke for. Søger først fra to tegn. */
+export function useSocialBookSearch(q: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialBooks(q),
+    queryFn: () => api.admin.social.books(q),
+    enabled: q.trim().length >= 2,
+  });
+}
+
+/** Tal for de udgivne opslag i perioden (Resultater). */
+export function useSocialResults(filter: SocialResultsFilter) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialResults(filter),
+    queryFn: () => api.admin.social.results(filter),
+  });
+}
+
+/**
+ * Kommentarer på vores opslag med Claudes svarforslag. Hentes igen hvert
+ * minut, så et svar, workeren har sendt, skifter status uden genindlæsning.
+ */
+export function usePostComments() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialComments,
+    queryFn: () => api.admin.social.comments(),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useHandleComment() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialComments });
+  return {
+    reply: useMutation({
+      mutationFn: ({ id, text }: { id: string; text: string }) => api.admin.social.replyComment(id, { text }),
+      onSuccess,
+    }),
+    dismiss: useMutation({ mutationFn: (id: string) => api.admin.social.dismissComment(id), onSuccess }),
+  };
+}
+
+/** Kampagnerne, som AI-udkastene bygger på, nyeste først. */
+export function useCampaigns() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialCampaigns,
+    queryFn: () => api.admin.social.campaigns(),
+  });
+}
+
+export function useChangeCampaign() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialCampaigns });
+  return {
+    create: useMutation({ mutationFn: (input: CreateCampaign) => api.admin.social.createCampaign(input), onSuccess }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: CreateCampaign }) => api.admin.social.updateCampaign(id, input),
+      onSuccess,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => api.admin.social.deleteCampaign(id), onSuccess }),
+  };
+}
+
+/** Laver næste uges udkast nu. Svaret venter ikke på dem; de kommer om et par minutter. */
+export function useGenerateDrafts() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: () => api.admin.social.generateDrafts() });
+}
+
+/** Start et opslag med AI. Svaret er jobbets id; resultatet hentes med useAiDraft. */
+export function useStartAiDraft() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: RequestAiDraft) => api.admin.social.startAiDraft(input) });
+}
+
+/** Status på et AI-forslag. Spørger hvert 3. sekund, til det er færdigt, fejlet eller væk. */
+export function useAiDraft(jobId: string | null) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialAiDraft(jobId ?? ''),
+    queryFn: () => api.admin.social.aiDraft(jobId!),
+    enabled: !!jobId,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.status === 'error' || (query.state.data && query.state.data.state !== 'running') ? false : 3000,
+  });
+}
+
+export function useStockPhotos() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialPhotos,
+    queryFn: () => api.admin.social.photos(),
+    // Claudes beskrivelse dukker op af sig selv, mens et foto venter på den.
+    refetchInterval: (query) => (query.state.data?.items.some((p) => p.status === 'describing') ? 5000 : false),
+  });
+}
+
+export function useChangeStockPhoto() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialPhotos });
+  return {
+    create: useMutation({ mutationFn: (input: CreateStockPhoto) => api.admin.social.createPhoto(input), onSuccess }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: UpdateStockPhoto }) => api.admin.social.updatePhoto(id, input),
+      onSuccess,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => api.admin.social.deletePhoto(id), onSuccess }),
+  };
+}
+
+export function useBrandAssets() {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.socialBrandAssets,
+    queryFn: () => api.admin.social.brandAssets(),
+  });
+}
+
+export function useChangeBrandAsset() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.socialBrandAssets });
+  return {
+    create: useMutation({ mutationFn: (input: CreateBrandAsset) => api.admin.social.createBrandAsset(input), onSuccess }),
+    update: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: UpdateBrandAsset }) => api.admin.social.updateBrandAsset(id, input),
+      onSuccess,
+    }),
+  };
+}
+
+/** Skifter et opslags grafik mellem det redigerede foto og originalen. */
+export function useSwapPhoto() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => api.admin.social.swapPhoto(postId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
+  });
 }

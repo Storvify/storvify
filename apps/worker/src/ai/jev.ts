@@ -1,5 +1,12 @@
-import type { ChapterRequestAction } from '@storvify/shared';
-import { choice, noul, TypeSafeClient } from '@typesafe-ai/sdk';
+import type { AiStep, ChapterRequestAction } from '@storvify/shared';
+import {
+  choice,
+  noul,
+  TypeSafeClient,
+  type Questions,
+  type SystemOneRequest,
+  type SystemOneResult,
+} from '@typesafe-ai/sdk';
 import { ENV } from 'varlock/env';
 import type { AiHooks } from './steps';
 
@@ -12,6 +19,32 @@ const PRICE_INPUT = 0.042;
 export const SUPPORTED = 0.7;
 
 const client = new TypeSafeClient({ apiKey: ENV.TYPESAFE_API_KEY_BOOK });
+
+// Marketing (tjek af SoMe-udkast og valg af foto) har sin egen nøgle, så
+// forbruget ses adskilt fra kundernes bøger.
+export const marketingJev = new TypeSafeClient({ apiKey: ENV.TYPESAFE_API_KEY_MARKETING });
+
+/**
+ * Ét kald til Jev, som parse() er for Claude: loftet tjekkes før kaldet, og
+ * prisen logges efter. Udeladt jev: bøgernes nøgle.
+ */
+export async function ask<const Q extends Questions>(
+  hooks: AiHooks,
+  step: AiStep,
+  request: SystemOneRequest<Q>,
+  jev: TypeSafeClient = client,
+): Promise<SystemOneResult<Q>> {
+  await hooks.before();
+  const response = await jev.systemOne(request);
+  const inputTokens = response.usage.input_tokens ?? 0;
+  await hooks.after(step, {
+    model: response.model,
+    inputTokens,
+    outputTokens: response.usage.output_tokens ?? 0,
+    cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
+  });
+  return response;
+}
 
 export interface Claim {
   text: string;
@@ -36,7 +69,6 @@ export async function checkClaims(
 
   const result = new Array<number>(input.claims.length);
   for (const indexes of groups.values()) {
-    await hooks.before();
     const questions = Object.fromEntries(
       indexes.map((i) => [
         `c${i}`,
@@ -50,16 +82,9 @@ export async function checkClaims(
         ),
       ]),
     );
-    const response = await client.systemOne({
+    const response = await ask(hooks, 'fact_check', {
       state: { narrator: input.narrator, answers: input.claims[indexes[0]!]!.sources },
       questions,
-    });
-    const inputTokens = response.usage.input_tokens ?? 0;
-    await hooks.after('fact_check', {
-      model: response.model,
-      inputTokens,
-      outputTokens: response.usage.output_tokens ?? 0,
-      cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
     });
     for (const i of indexes) result[i] = response.answers[`c${i}`]!.noul;
   }
@@ -86,9 +111,8 @@ export async function checkDoubts(
 ): Promise<{ conflict: number; best: number; probability: number }[]> {
   const result: { conflict: number; best: number; probability: number }[] = [];
   for (const doubt of input.doubts) {
-    await hooks.before();
     const options = Object.fromEntries(doubt.options.map((option, i) => [`o${i}`, option]));
-    const response = await client.systemOne({
+    const response = await ask(hooks, 'fact_doubt', {
       state: {
         narrator: input.narrator,
         question: doubt.question,
@@ -110,13 +134,6 @@ export async function checkDoubts(
           options,
         ),
       },
-    });
-    const inputTokens = response.usage.input_tokens ?? 0;
-    await hooks.after('fact_doubt', {
-      model: response.model,
-      inputTokens,
-      outputTokens: response.usage.output_tokens ?? 0,
-      cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
     });
     const { conflict, best } = response.answers;
     result.push({
@@ -142,8 +159,7 @@ export async function checkReal(hooks: AiHooks, input: { answers: string[] }): P
   for (let start = 0; start < input.answers.length; start += REAL_AT_ONCE) {
     await Promise.all(
       input.answers.slice(start, start + REAL_AT_ONCE).map(async (answer, offset) => {
-        await hooks.before();
-        const response = await client.systemOne({
+        const response = await ask(hooks, 'answer_check', {
           state: { answer },
           questions: {
             real: noul('Er `answer` rigtigt sprog, hvor et menneske fortæller eller svarer på noget?', {
@@ -152,13 +168,6 @@ export async function checkReal(hooks: AiHooks, input: { answers: string[] }): P
                 'Svaret er fyldtekst som lorem ipsum, tilfældige bogstaver eller ord, det samme ord igen og igen, testtekst, eller ord uden sammenhæng, som ikke fortæller noget.',
             }),
           },
-        });
-        const inputTokens = response.usage.input_tokens ?? 0;
-        await hooks.after('answer_check', {
-          model: response.model,
-          inputTokens,
-          outputTokens: response.usage.output_tokens ?? 0,
-          cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
         });
         result[start + offset] = response.answers.real.noul;
       }),
@@ -178,8 +187,7 @@ export async function hasEpisode(
 ): Promise<number[]> {
   const result: number[] = [];
   for (const point of input.points) {
-    await hooks.before();
-    const response = await client.systemOne({
+    const response = await ask(hooks, 'gap_check', {
       state: { narrator: input.narrator, memories: point.sources },
       questions: {
         episode: noul(
@@ -191,13 +199,6 @@ export async function hasEpisode(
           },
         ),
       },
-    });
-    const inputTokens = response.usage.input_tokens ?? 0;
-    await hooks.after('gap_check', {
-      model: response.model,
-      inputTokens,
-      outputTokens: response.usage.output_tokens ?? 0,
-      cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
     });
     result.push(response.answers.episode.noul);
   }
@@ -221,7 +222,6 @@ export async function checkFollowUps(
   },
 ): Promise<{ told: number; assumes: number; hard: number }[]> {
   if (input.questions.length === 0) return [];
-  await hooks.before();
   const questions = Object.fromEntries(
     input.questions.flatMap((question, i) => [
       [
@@ -259,16 +259,9 @@ export async function checkFollowUps(
       ],
     ]),
   );
-  const response = await client.systemOne({
+  const response = await ask(hooks, 'follow_up_check', {
     state: { narrator: input.narrator, answers: input.answers },
     questions,
-  });
-  const inputTokens = response.usage.input_tokens ?? 0;
-  await hooks.after('follow_up_check', {
-    model: response.model,
-    inputTokens,
-    outputTokens: response.usage.output_tokens ?? 0,
-    cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
   });
   const answers = response.answers as Record<string, { noul: number }>;
   return input.questions.map((_, i) => ({
@@ -291,7 +284,6 @@ export async function routeRequest(
   hooks: AiHooks,
   input: { narrator: string; wish: string; paragraphs: { id: string; text: string }[] },
 ): Promise<{ action: ChapterRequestAction; paragraphIds: string[] } | null> {
-  await hooks.before();
   const questions = {
     action: choice('Hvad beder `wish` om at få ændret i `chapter`?', {
       shorten: 'Gøre teksten kortere eller fjerne noget.',
@@ -312,16 +304,9 @@ export async function routeRequest(
       ]),
     ),
   };
-  const response = await client.systemOne({
+  const response = await ask(hooks, 'chapter_request_route', {
     state: { narrator: input.narrator, wish: input.wish, chapter: input.paragraphs },
     questions,
-  });
-  const inputTokens = response.usage.input_tokens ?? 0;
-  await hooks.after('chapter_request_route', {
-    model: response.model,
-    inputTokens,
-    outputTokens: response.usage.output_tokens ?? 0,
-    cost: ((inputTokens * PRICE_INPUT) / 1_000_000).toFixed(6),
   });
 
   const answers = response.answers as Record<string, { noul: number }> & {

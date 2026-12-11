@@ -1,12 +1,12 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { audioTracks, bookChapters, books, creditEntries, giftCards, orders, voices, type Db } from '@storvify/db';
+import { audioTracks, bookChapters, books, creditEntries, giftCards, orders, voices, type Db, type Tx } from '@storvify/db';
 import {
   BOOK_AUDIO_BUCKET,
   bookPages,
   BASE_PAGES,
-  extraPagesPrice,
   isPageChoice,
+  JOB_NAMES,
   pagesPrice,
   recommendedPages,
   QUEUES,
@@ -18,16 +18,18 @@ import {
   type SampleVoice,
   type TeaserAudioJob,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
 import { and, desc, eq, exists, isNotNull, isNull } from 'drizzle-orm';
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
 import { ENV } from 'varlock/env';
 import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
 import { creditBalance, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
-import { DB } from '../db/db.module';
+import { DB, SUPABASE, type Supabase } from '../db/db.module';
+import { RefundsService } from '../refunds/refunds.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
+import { creditCouponName, extraPagesLine } from '../stripe/checkout-lines';
+import { STRIPE } from '../stripe/stripe.module';
 
 /**
  * Smagsprøven og købet (docs/DOMAIN.md, "Smagsprøve og betaling"): brugeren
@@ -40,11 +42,6 @@ import { sendDueGiftsNow } from '../gifts/send-now';
 @Injectable()
 export class SampleService {
   private readonly logger = new Logger(SampleService.name);
-  private readonly stripe = new Stripe(ENV.STRIPE_SECRET_KEY);
-  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
-  private readonly audio = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(BOOK_AUDIO_BUCKET);
   // Prisen ændres sjældent, så den hentes én gang pr. proces.
   private price: Promise<BookSample['price']> | null = null;
 
@@ -55,7 +52,15 @@ export class SampleService {
     @InjectQueue(QUEUES.gifts) private readonly gifts: Queue,
     @InjectQueue(QUEUES.orders) private readonly orderMails: Queue,
     private readonly bookAudio: BookAudioService,
+    private readonly refunds: RefundsService,
+    @Inject(STRIPE) private readonly stripe: Stripe,
+    @Inject(SUPABASE) private readonly supabase: Supabase,
   ) {}
+
+  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
+  private get audio() {
+    return this.supabase.storage.from(BOOK_AUDIO_BUCKET);
+  }
 
   // Smagsprøven findes, når kapitel 1 er skrevet (get tjekker det), og bliver
   // ved efter købet, mens resten skrives og læses.
@@ -195,7 +200,6 @@ export class SampleService {
     }
     // Grundprisen er Stripe-prisen. En længere bog får en linje mere med det,
     // siderne ud over grundprisens koster.
-    const extra = extraPagesPrice(chosen - BASE_PAGES);
     const extraPages = chosen - BASE_PAGES;
     const bookExtraPages = chosen - bookPages(book.templateId);
     const base = await this.basePrice();
@@ -239,7 +243,7 @@ export class SampleService {
                     currency: base.currency,
                     duration: 'once',
                     max_redemptions: 1,
-                    name: book.locale === 'da' ? 'Din kredit' : 'Your credit',
+                    name: creditCouponName(book.locale),
                   })
                 ).id,
               },
@@ -249,23 +253,7 @@ export class SampleService {
         mode: 'payment',
         line_items: [
           { price: ENV.STRIPE_PRICE_ID, quantity: 1 },
-          ...(extra > 0
-            ? [
-                {
-                  price_data: {
-                    currency: base.currency,
-                    unit_amount: extra * 100,
-                    product_data: {
-                      name:
-                        book.locale === 'da'
-                          ? `${extraPages} sider mere`
-                          : `${extraPages} more pages`,
-                    },
-                  },
-                  quantity: 1,
-                },
-              ]
-            : []),
+          ...extraPagesLine(book.locale, extraPages, base.currency),
         ],
         discounts,
         // Reserveret kredit holdes kun en halv time (Stripes korteste), så en
@@ -296,7 +284,7 @@ export class SampleService {
   private async grantCredit(userId: string, base: BookSample['price']): Promise<void> {
     for (const giftId of await grantGiftCredit(this.db, userId, base)) {
       this.gifts
-        .add('gift-redeemed', { giftId })
+        .add(JOB_NAMES.giftRedeemed, { giftId })
         .catch((error: unknown) => this.logger.error(`Takkemail for gave ${giftId} kom ikke i kø`, error));
     }
   }
@@ -339,7 +327,7 @@ export class SampleService {
   }
 
   private async markBookPaid(
-    tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+    tx: Tx,
     orderId: string,
     bookId: string,
     userId: string,
@@ -362,7 +350,7 @@ export class SampleService {
     // Ordrebekræftelsen (workeren). Samme job-id pr. ordre, og jobbet bliver
     // liggende en uge, så en gentaget hændelse fra Stripe ikke sender den igen.
     await this.orderMails.add(
-      'order-paid',
+      JOB_NAMES.orderPaid,
       { orderId },
       {
         jobId: `order-paid_${orderId}`,
@@ -383,6 +371,8 @@ export class SampleService {
     } catch {
       throw new BadRequestException('Invalid signature');
     }
+    // Refusioner (charge.refunded og refund.*) håndteres af RefundsService.
+    if (await this.refunds.webhook(event)) return;
     // Et køb, der ikke blev betalt, giver den reserverede kredit tilbage.
     if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
       const [order] = await this.db

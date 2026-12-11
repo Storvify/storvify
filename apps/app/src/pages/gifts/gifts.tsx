@@ -2,16 +2,18 @@ import { useGifts } from '@storvify/api-client';
 import { Link } from 'react-router';
 import { GiftCard } from '../../components/gifts/gift-card';
 import { GiftRow, GiftTile } from '../../components/gifts/gift-row';
+import { ReceivedGiftRow, ReceivedGiftTile } from '../../components/gifts/received-gift';
 import { GiftIcon, ReceiptIcon } from '../../components/icons';
-import { fieldClass } from '../../components/support/support-page';
+import { fieldClass } from '../../components/ui/field';
 import { useI18n } from '../../i18n/i18n';
 import { useGiftCode } from '../../lib/use-gift-code';
 
-// Gaver: to veje ind, giv en bog eller indløs et gavekort, og de gavekort, man
-// har givet (docs/DOMAIN.md, "Gavekort"). Selve gavekortet bærer siden: et
-// blikfang til at give, kodefeltet direkte på siden og de givne gavekort som
-// små kort, der åbner gavens side. Kvitteringer og forløb står under Ordrer og
-// gaver. På mobil ligger det hele i én kolonne, og de givne gavekort er en liste.
+// Gaver: to veje ind, giv en bog eller indløs et gavekort, de gavekort, man
+// har fået, og dem, man har givet (docs/DOMAIN.md, "Gavekort"). Selve
+// gavekortet bærer siden: et blikfang til at give, kodefeltet direkte på
+// siden og gavekortene som små kort, der åbner gavens side. Kvitteringer og
+// forløb står under Ordrer og gaver. På mobil ligger det hele i én kolonne,
+// og gavekortene er lister.
 export function Gifts() {
   const { t } = useI18n();
   const { data } = useGifts();
@@ -94,12 +96,12 @@ export function Gifts() {
                   {...inputProps}
                   placeholder="ABCD-EFGH-2345"
                   aria-describedby={invalid ? 'gifts-code-error' : undefined}
-                  className={`${fieldClass} h-13 font-mono tracking-[0.14em] uppercase placeholder:opacity-40`}
+                  className={`${fieldClass} h-12 font-mono tracking-[0.14em] uppercase placeholder:opacity-40`}
                 />
               </div>
               <button
                 type="submit"
-                className="btn btn-primary h-13 rounded-full px-7 text-17 font-bold"
+                className="btn btn-primary h-12 rounded-full px-7 text-17 font-bold"
               >
                 {t('gifts.redeemShort')}
               </button>
@@ -112,6 +114,21 @@ export function Gifts() {
           </form>
         </section>
       </div>
+
+      {/* Kun når man har fået et gavekort; ellers fylder sektionen ikke. */}
+      {data && data.received.length > 0 && (
+        <section aria-labelledby="gifts-received" className="flex flex-col md:mt-2">
+          <h2 id="gifts-received" className="mb-1.5 text-xl font-medium md:mb-5">
+            {t('gifts.received')}
+          </h2>
+          <div className="flex flex-col md:hidden">
+            {data.received.map((gift) => <ReceivedGiftRow key={gift.code} gift={gift} />)}
+          </div>
+          <div className="hidden grid-cols-2 gap-x-6 gap-y-8 md:grid lg:grid-cols-3">
+            {data.received.map((gift) => <ReceivedGiftTile key={gift.code} gift={gift} />)}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="gifts-mine" className="flex flex-col md:mt-2">
         <h2 id="gifts-mine" className="mb-1.5 text-xl font-medium md:mb-5">

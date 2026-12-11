@@ -17,10 +17,19 @@ designsystemet, og den her fil rettes.
   og andet, der skal fylde mindst.
 - Reglen går forud for designsystemet, som stadig viser knapper med kant.
   Designsystemet skal rettes.
-- Det samme gælder små vælgerknapper (chips): valgt vises med en tonet flade,
-  ikke en kant.
-- Felter (input, select, tekstfelt) har stadig en kant; det er kun knapper,
-  der ikke har.
+- Det samme gælder alt, man trykker på for at vælge eller skifte: chips,
+  tabs, faneblade, segmenterede kontakter (fx Instagram/Facebook) og deres
+  ramme. Valgt vises med en tonet flade eller `btn-primary`, ikke en kant,
+  og rammen om en tab-række er en flade (`bg-base-200 p-1`) uden kant.
+  Besluttet 7. dec. 2026.
+- Et filter eller en sortering i en værktøjslinje over en liste er en
+  knap, ikke et felt: ingen kant, og fladen er `bg-base-200` (i admin
+  `!border-0 !bg-base-200`, fordi feltreglen i `index.css` ellers vinder).
+- Felter i en formular (input, select, tekstfelt) har stadig en kant; det er
+  kun knapper og vælgere, der ikke har.
+- Fokusringen ved tastatur er ikke en kant og bliver. Sæt ikke `autoFocus` på
+  en knap i en dialog, så ringen ikke ses, hver gang dialogen åbner med
+  musen.
 
 ## Ikoner
 
@@ -31,6 +40,15 @@ designsystemet, og den her fil rettes.
 - Mangler Lucide et ikon, bruges Tabler (`react-icons/tb`), som også er
   streg-ikoner. Fx spol 15 sekunder (`TbRewindBackward15`,
   `TbRewindForward15`), fordi Lucide ikke har ikoner med tal.
+
+## Dele af en linje
+
+- **Ingen prikker (·) som skilletegn.** Dele af en linje ("12 kapitler" og
+  "140 sider", "Ordre 1042" og "Købt 3. dec.") skilles med luft med
+  `Spaced` fra `components/ui/spaced.tsx`. Hver del er sin egen tekst i
+  oversættelsesfilerne, ikke én tekst med en prik. Besluttet 4. dec. 2026.
+- I tekst, der kun læses op (`aria-label`), skilles delene med komma.
+- Hele sætninger skilles med punktum, ikke med luft.
 
 ## Indlæsning
 
@@ -95,6 +113,11 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
   bølge, mens der spilles, og 3,6 s og dæmpet på pause. Stopper ved reduceret
   bevægelse. Den bruges i afspillerknappen og på det kapitel i bogsidens
   liste, der er i gang, i stedet for afspil-ikonet.
+- Teksten i afspilleren følger lyden som lyrics: den aktuelle sætning står i
+  midten, og dens ord lyser op ét ad gangen, når de siges. Ordet, der siges,
+  løfter sig 2 px (ikke ved reduceret bevægelse). Læste og kommende ord og
+  sætninger er dæmpede (`primary-content/50`, kun stor tekst). Besluttet
+  7. dec. 2026.
 - "Afslut" øverst til højre i afspilleren (`stop`) stopper lyden og fjerner
   afspilleren helt, også knappen og mini-playeren. Pilen ned lukker kun arket.
 - "Kapitler" i bunden af afspilleren lukker arket og går til kapitellisten
@@ -122,8 +145,10 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
 
 Appen har fire daisyUI-temaer i `index.css`: `storvify` (lys),
 `storvify-dark`, `storvify-contrast` og `storvify-contrast-dark`. Brugeren
-vælger System, Lys eller Mørk under Udseende i Indstillinger og i
-onboardingen (`ThemePicker`); valget gemmes i profilen
+vælger System, Lys eller Mørk under Udseende i Indstillinger
+(`ThemePicker`). Temaet er ikke en del af onboardingen; står enheden i mørk
+visning og appen i lys, spørger biblioteket én gang på enheden, om appen
+skal følge enheden (`DarkModeHint`, 4. dec. 2026). Valget gemmes i profilen
 (`profiles.theme`) og spejles i localStorage (`storvify.theme`), så
 `index.html` kan sætte temaet før appen er hentet. Logikken står i
 `lib/theme.ts`. Besluttet 25. nov. 2026. Lys er standard, også på login,

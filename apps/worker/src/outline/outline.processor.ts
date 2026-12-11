@@ -1,11 +1,17 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
-import { bookOutlines, bookWritings, type Db } from '@storvify/db';
-import { DraftOutlineJobSchema, QUEUES, type WriteBookJob } from '@storvify/shared';
+import { bookOutlines, startBookWriting, type Db } from '@storvify/db';
+import {
+  DraftOutlineJobSchema,
+  JOB_NAMES,
+  QUEUES,
+  WRITE_BOOK_JOB,
+  type WriteBookJob,
+} from '@storvify/shared';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, ne } from 'drizzle-orm';
 import { loadBook, loadFacts } from '../ai/book-context';
-import { bookAiHooks, isFinalFailure } from '../ai/budget';
+import { bookAiHooks, errorMessage, isFinalFailure } from '../ai/budget';
 import { draftOutline } from '../ai/steps';
 import { DB } from '../db/db.module';
 
@@ -34,7 +40,7 @@ export class OutlineProcessor extends WorkerHost {
       if (isFinalFailure(job, err)) {
         await this.db
           .update(bookOutlines)
-          .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
+          .set({ status: 'failed', error: errorMessage(err) })
           .where(eq(bookOutlines.bookId, bookId));
       }
       throw err;
@@ -60,22 +66,8 @@ export class OutlineProcessor extends WorkerHost {
       .where(and(eq(bookOutlines.bookId, bookId), ne(bookOutlines.status, 'chosen')))
       .returning({ bookId: bookOutlines.bookId });
     if (chosen.length === 0) return;
-    // Som startWriting i api'en: én skrivning ad gangen, og en fejlet startes igen.
-    const started = await this.db
-      .insert(bookWritings)
-      .values({ bookId, status: 'writing' })
-      .onConflictDoUpdate({
-        target: bookWritings.bookId,
-        set: { status: 'writing', error: null },
-        setWhere: eq(bookWritings.status, 'failed'),
-      })
-      .returning({ bookId: bookWritings.bookId });
-    if (started.length > 0) {
-      await this.writing.add(
-        'write-book',
-        { bookId },
-        { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: true },
-      );
+    if (await startBookWriting(this.db, bookId)) {
+      await this.writing.add(JOB_NAMES.writeBook, { bookId }, WRITE_BOOK_JOB);
     }
     this.logger.log(`Drafted the outline for book ${bookId} and started writing`);
   }

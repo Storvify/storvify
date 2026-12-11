@@ -18,10 +18,13 @@ import { MicLostDialog } from '../../components/recording/mic-lost-dialog';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { loadDraft } from '../../lib/answer-draft';
 import { useAnswerParts } from '../../lib/answer-parts';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
-import { useRecorder, type Recording } from '../../lib/use-recorder';
+import { recorderErrorKey, useRecorder, type Recording } from '../../lib/use-recorder';
+import { bookPath } from '../../lib/paths';
+import { MAIN_CIRCLE, MAIN_ICON, MAIN_LABEL, MAIN_SLOT, SIDE_CIRCLE, SIDE_LABEL, SIDE_SLOT, SLOT, SLOTS } from '../../components/recording/slots';
 
 // Fortæl frit (docs/STORY_FLOW.md): ingen emner, kun minder. Øverst hvor meget
 // der er fortalt i forhold til minimum, så en idé og listen over minder, og
@@ -36,7 +39,7 @@ export function Memories() {
   if (error || memories.error) return <Navigate to="/" replace />;
   // En færdig bog viser ikke sin konstruktion igen.
   if (!book.flow.includes('memories') || book.setupStep || book.progress.stage === 'ready') {
-    return <Navigate to={`/books/${id}`} replace />;
+    return <Navigate to={bookPath(id)} replace />;
   }
   return <MemoriesScreen id={id} bookId={book.id} data={memories.data} />;
 }
@@ -284,15 +287,12 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
                   ) : (
                     <TypeIcon className="size-5 sv-muted" />
                   )}
-                  <span className="flex-1 text-base">
+                  <Spaced className="flex-1 items-baseline text-base">
                     {t('memories.item', { number: data.memories.length - i })}
                     {memory.unclear && (
-                      <span className="text-sm font-medium text-error">
-                        {' · '}
-                        {t('answers.unclearShort')}
-                      </span>
+                      <span className="text-sm font-medium text-error">{t('answers.unclearShort')}</span>
                     )}
-                  </span>
+                  </Spaced>
                   <span className="text-sm sv-muted">
                     {new Date(memory.createdAt).toLocaleDateString(locale, {
                       day: 'numeric',
@@ -320,13 +320,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
           {recorder.micLost && <MicLostDialog onClose={recorder.dismissMicLost} />}
           {(recorder.error || saveAudio.isError) && (
             <div role="alert" className="alert alert-error alert-soft w-full text-[15px]">
-              {t(
-                saveAudio.isError
-                  ? 'memories.saveError'
-                  : recorder.error === 'denied'
-                    ? 'interview.micDenied'
-                    : 'interview.micFailed',
-              )}
+              {t(saveAudio.isError ? 'memories.saveError' : recorderErrorKey(recorder.error))}
             </div>
           )}
 
@@ -358,13 +352,13 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
           )}
 
           {recording === 'idle' && !writing && (
-            <div className="grid w-full max-w-sm grid-cols-[1fr_auto_1fr] items-start justify-items-center">
+            <div className={SLOTS}>
               <span />
-              <button type="button" onClick={startRecording} className={`${SLOT} gap-3`}>
-                <span className="flex size-[88px] items-center justify-center rounded-full bg-accent text-accent-content shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] transition group-hover:brightness-95 group-active:scale-95 lg:size-24">
-                  <MicIcon className="size-9 lg:size-10" />
+              <button type="button" onClick={startRecording} className={`${SLOT} ${MAIN_SLOT}`}>
+                <span className={`${MAIN_CIRCLE} bg-accent text-accent-content shadow-[0_12px_30px_-12px_rgba(24,216,182,0.8)] group-hover:brightness-95`}>
+                  <MicIcon className={MAIN_ICON} />
                 </span>
-                <span className="text-[19px] font-medium">{t('interview.record')}</span>
+                <span className={MAIN_LABEL}>{t('interview.record')}</span>
               </button>
               <button
                 type="button"
@@ -375,7 +369,7 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
                 <span className={SIDE_CIRCLE}>
                   <KeyboardIcon className="size-5" />
                 </span>
-                <span className="text-[13px] font-medium sv-muted">{t('interview.write')}</span>
+                <span className={SIDE_LABEL}>{t('interview.write')}</span>
               </button>
             </div>
           )}
@@ -422,15 +416,6 @@ function MemoriesScreen({ id, bookId, data }: { id: string; bookId: string; data
     </div>
   );
 }
-
-// Pladserne i bunden, som i interviewet (pages/book/interview.tsx): hver plads
-// er ét trykfelt med cirklen og teksten under den, og "Skriv" er mindre og står
-// ud for mikrofonens midte.
-const SLOT =
-  'group flex flex-col items-center rounded-2xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content';
-const SIDE_SLOT = 'mt-5 gap-1.5 lg:mt-6';
-const SIDE_CIRCLE =
-  'relative flex size-12 items-center justify-center rounded-full border border-base-300 bg-base-100 transition-colors group-hover:border-base-content/20 group-active:scale-95';
 
 // Bunden, når man skriver et minde i stedet for at tale: samme plads og farver
 // som WriteCard i interviewet (sv-recorder: bordeaux i lys, appens flade i

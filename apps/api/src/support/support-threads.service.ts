@@ -8,6 +8,7 @@ import {
   supportMessages,
   supportThreads,
   type Db,
+  type Tx as Transaction,
 } from '@storvify/db';
 import {
   ADMIN_PAGE_SIZE,
@@ -29,16 +30,16 @@ import {
   type UpdateAdminThread,
 } from '@storvify/shared';
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
-import { randomBytes } from 'node:crypto';
 import EmailReplyParser from 'email-reply-parser';
+import { randomToken } from '../common/random-token';
 import { DB } from '../db/db.module';
 import { attachToMessage, saveAttachment, type UploadedFile } from './attachments';
-import { BrevoService } from './brevo.service';
+import { BrevoService } from '../mail/brevo.service';
 import { SupportStorage } from './support-storage';
 import { replyFooter } from './support-mail';
 
 /** Db eller en transaktion fra db.transaction(). */
-export type Tx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
+export type Tx = Db | Transaction;
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
@@ -71,11 +72,9 @@ function searchWhere(q: string): SQL | undefined {
   );
 }
 
-const TOKEN_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
-
 /** 12 tegn a-z0-9 (REPLY_TOKEN_PATTERN). */
 function newReplyToken(): string {
-  return Array.from(randomBytes(12), (byte) => TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length]).join('');
+  return randomToken(12);
 }
 
 const threadColumns = {
@@ -88,7 +87,7 @@ const threadColumns = {
   ), '')`,
 };
 
-export interface NewThread {
+interface NewThread {
   origin: SupportThreadOrigin;
   customerEmail: string;
   customerName?: string | null;

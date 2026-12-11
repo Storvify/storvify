@@ -1,16 +1,11 @@
 'use client';
 
+import type { Locale } from '@storvify/shared';
 import { useState } from 'react';
+import type { content } from '@/lib/content';
 import { bookLengths, bookPricing, extraPagesPrice } from '@/lib/pricing';
 
-export interface LengthPickerText {
-  label: string;
-  pages: string;
-  currency: string;
-  base: string;
-  breakdown: string;
-  note: string;
-}
+type LengthPickerText = (typeof content)[Locale]['pricePage']['picker'];
 
 // Vælg bogens længde, og prisen regnes ud. Starter på grundprisen (10 sider).
 export function LengthPicker({ t }: { t: LengthPickerText }) {

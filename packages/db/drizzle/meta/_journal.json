@@ -505,6 +505,146 @@
       "when": 1796197310893,
       "tag": "0071_voice_sample_issue",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796309924485,
+      "tag": "0072_story_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796340384583,
+      "tag": "0073_social_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796340385792,
+      "tag": "0074_social_media_bucket",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796349434674,
+      "tag": "0075_social_carousel",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796350046297,
+      "tag": "0076_post_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796411493086,
+      "tag": "0077_marketing_week",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796470113711,
+      "tag": "0078_social_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796471485547,
+      "tag": "0079_post_campaign",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796477589513,
+      "tag": "0080_post_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796477595670,
+      "tag": "0081_posts_profile_en",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796478111173,
+      "tag": "0082_ai_usage_no_book",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796480875194,
+      "tag": "0083_cost_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796482561591,
+      "tag": "0084_refunds",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796572984912,
+      "tag": "0085_profiles_source_post",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796573396471,
+      "tag": "0086_post_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796625065039,
+      "tag": "0087_stock_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796635913722,
+      "tag": "0088_stock_photos_premium",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796636724501,
+      "tag": "0089_stock_photos_istock",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796644547699,
+      "tag": "0090_brand_assets",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796645236746,
+      "tag": "0091_brand_assets_svg",
+      "breakpoints": true
     }
   ]
 }

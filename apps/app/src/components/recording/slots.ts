@@ -1,6 +1,7 @@
 // Bundens tre pladser i interviewet: før optagelsen (svar, mikrofon, skriv) og
 // under den (start forfra, pause / fortsæt, færdig) i RecordingCard. Begge
 // bruger målene her, så knapperne står præcis samme sted, når man skifter.
+// Minderne i Fortæl frit (pages/book/memories.tsx) har samme bund.
 
 // Rækken: midten følger knappen, siderne deler resten.
 export const SLOTS = 'grid w-full max-w-sm grid-cols-[1fr_auto_1fr] items-start justify-items-center';

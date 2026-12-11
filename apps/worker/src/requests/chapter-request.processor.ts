@@ -1,7 +1,6 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import {
-  aiUsage,
   bookChapters,
   bookOutlines,
   bookWritings,
@@ -19,16 +18,22 @@ import {
   transcribe,
   writingWords,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Job } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { loadAnswers, loadBook, loadFacts } from '../ai/book-context';
-import { bookAiHooks, isFinalFailure } from '../ai/budget';
+import { bookAiHooks, errorMessage, isFinalFailure } from '../ai/budget';
 import { routeRequest } from '../ai/jev';
 import { factCheck, rewriteForRequest } from '../ai/review';
-import { bookContext, BriefSchema, chapterCodeCheck } from '../ai/steps';
+import {
+  bookContext,
+  BriefSchema,
+  chapterCodeCheck,
+  chapterWords,
+  type AiHooks,
+} from '../ai/steps';
 import { DB } from '../db/db.module';
+import { supabase } from '../supabase/supabase';
 
 /**
  * Et ønske om en ændring i ét kapitel (docs/BOOK_PIPELINE.md, "Gennemlæsning
@@ -40,9 +45,7 @@ import { DB } from '../db/db.module';
 @Processor(QUEUES.chapterRequests)
 export class ChapterRequestProcessor extends WorkerHost {
   private readonly logger = new Logger(ChapterRequestProcessor.name);
-  private readonly audio = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(AUDIO_BUCKET);
+  private readonly audio = supabase.storage.from(AUDIO_BUCKET);
 
   constructor(@Inject(DB) private readonly db: Db) {
     super();
@@ -56,7 +59,7 @@ export class ChapterRequestProcessor extends WorkerHost {
       if (isFinalFailure(job, err)) {
         const [request] = await this.db
           .update(chapterRequests)
-          .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
+          .set({ status: 'failed', error: errorMessage(err) })
           .where(and(eq(chapterRequests.id, requestId), eq(chapterRequests.status, 'pending')))
           .returning({ audioPath: chapterRequests.audioPath });
         if (request?.audioPath) await this.removeAudio(requestId, request.audioPath);
@@ -81,7 +84,7 @@ export class ChapterRequestProcessor extends WorkerHost {
     const hooks = bookAiHooks(this.db, bookId);
 
     let wish = request.wish;
-    if (wish === null) wish = await this.transcribeWish(requestId, bookId, request, book.language);
+    if (wish === null) wish = await this.transcribeWish(hooks, requestId, request, book.language);
 
     // Har brugeren markeret et afsnit, får Jev kun det, så kun det kan ændres.
     // Er afsnittet væk (kapitlet er skrevet om siden), vælger Jev i hele kapitlet.
@@ -141,9 +144,12 @@ export class ChapterRequestProcessor extends WorkerHost {
     // 5a på hele kapitlet med ønsket som et svar, så navne og årstal fra
     // ønsket kendes. Kun fund på det ændrede og længden gemmes.
     const wishSource = { id: requestId, label: 'Ønske', topic: null, question: null, content: wish };
-    const words =
-      brief.chapters[chapter.index]?.words ??
-      Math.round(writingWords(template, book.extraPages) / proposal.chapters.length);
+    const words = chapterWords(
+      brief,
+      chapter.index,
+      writingWords(template, book.extraPages),
+      proposal.chapters.length,
+    );
     const codeIssues = chapterCodeCheck({
       narrator: book.narrator,
       chapter: outlineChapter,
@@ -178,8 +184,8 @@ export class ChapterRequestProcessor extends WorkerHost {
 
   /** Transskriberer et indtalt ønske, gemmer teksten og sletter lyden. */
   private async transcribeWish(
+    hooks: AiHooks,
     requestId: string,
-    bookId: string,
     request: typeof chapterRequests.$inferSelect,
     language: Parameters<typeof transcribe>[3],
   ): Promise<string> {
@@ -196,9 +202,7 @@ export class ChapterRequestProcessor extends WorkerHost {
       .update(chapterRequests)
       .set({ wish })
       .where(eq(chapterRequests.id, requestId));
-    await this.db.insert(aiUsage).values({
-      bookId,
-      step: 'chapter_request_transcription',
+    await hooks.after('chapter_request_transcription', {
       model: SCRIBE_MODEL,
       inputTokens: 0,
       outputTokens: 0,

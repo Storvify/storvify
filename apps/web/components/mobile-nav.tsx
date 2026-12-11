@@ -1,14 +1,15 @@
 'use client';
 
-import { CloseIcon, GlobeIcon, MenuIcon } from '@/components/icons';
+import { CloseIcon, GiftIcon, GlobeIcon, MenuIcon } from '@/components/icons';
 import { socials } from '@/components/socials';
+import type { Locale } from '@storvify/shared';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 type NavLink = { href: string; label: string };
 
 // Menuknap til mobil. Under md er sidens links skjult i toplinjen, og knappen
 // åbner en menu, der fylder hele skærmen under toplinjen: sidens links i stor
-// skrift, knappen til at begynde og nederst sprogskift og sociale medier. Menuen lukker ved
+// skrift, indløs gavekort, knappen til at begynde og nederst sprogskift og sociale medier. Menuen lukker ved
 // tryk på et link, på krydset eller Escape, og siden bagved kan hverken rulles
 // eller nås med Tab imens. className er sidens gutter.
 // Fast id: der er én menu pr. side, og useId gav et andet id i browseren end
@@ -16,16 +17,21 @@ type NavLink = { href: string; label: string };
 const panelId = 'mobile-nav';
 
 export function MobileNav({
+  locale,
   links,
   cta,
+  redeem,
   language,
   openLabel,
   closeLabel,
   socialLabel,
   className,
 }: {
+  locale: Locale;
   links: NavLink[];
   cta: NavLink;
+  // Åbner indløs-modalen (#indlos); menuen lukker først.
+  redeem: NavLink;
   language: NavLink & { lang: string };
   openLabel: string;
   closeLabel: string;
@@ -115,6 +121,14 @@ export function MobileNav({
           style={{ '--i': links.length } as CSSProperties}
         >
           <a
+            href={redeem.href}
+            onClick={() => setOpen(false)}
+            className="-ml-1 flex min-h-11 items-center gap-2 px-1 text-[17px] font-semibold text-[#fcf6ea]"
+          >
+            <GiftIcon className="size-5" />
+            {redeem.label}
+          </a>
+          <a
             href={cta.href}
             className="flex h-14 items-center justify-center rounded-full bg-[#ff665e] text-[17px] font-bold text-[#45062a]"
           >
@@ -130,7 +144,7 @@ export function MobileNav({
               {language.label}
             </a>
             <ul aria-label={socialLabel} className="-mr-2.5 flex">
-              {socials.map(({ name, href, Icon }) => (
+              {socials(locale).map(({ name, href, Icon }) => (
                 <li key={name}>
                   <a
                     href={href}

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { appUrl } from '@/lib/app-url';
+import { siteUrls } from '@/lib/app-url';
+import { redeemHash } from '@/lib/content';
 
-/** storvify.com/indlos → my.storvify.com/gifts/redeem, hvor koden fra gavekortet skrives. */
+/** storvify.com/indlos → forsiden på dansk med indløs-modalen åben (#indlos). Adressen står i gavemailen. */
 export async function GET() {
-  return NextResponse.redirect(new URL('/gifts/redeem', await appUrl()), 307);
+  return NextResponse.redirect(`${(await siteUrls()).da}/#${redeemHash.da}`, 307);
 }

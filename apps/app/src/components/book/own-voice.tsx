@@ -14,11 +14,12 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { useRecorder } from '../../lib/use-recorder';
+import { recorderErrorKey, useRecorder } from '../../lib/use-recorder';
 import { checkRecording } from '../../lib/voice-levels';
 import { CheckIcon, ChevronLeftIcon, LockIcon, MicIcon } from '../icons';
 import { RecordingPanel } from '../recording/recording-panel';
 import { FormError } from '../ui/form-error';
+import { clock } from '../../lib/duration';
 
 // Egen stemme ved afspilleren på smagsprøven (docs/STORY_FLOW.md, "Samtykke",
 // skærm 6). Brugeren har valgt "Din stemme", men der er ingen stemmeprøve
@@ -288,13 +289,7 @@ function Record({
 
       {(recorder.error || save.isError) && (
         <div role="alert" className="alert alert-error alert-soft text-[15px]">
-          {t(
-            save.isError
-              ? 'voice.saveError'
-              : recorder.error === 'denied'
-                ? 'interview.micDenied'
-                : 'interview.micFailed',
-          )}
+          {t(save.isError ? 'voice.saveError' : recorderErrorKey(recorder.error))}
         </div>
       )}
 
@@ -316,7 +311,7 @@ function Record({
         {recorder.state === 'recording' && (
           <RecordingPanel
             analyser={recorder.analyser}
-            time={formatTime(recorder.seconds)}
+            time={clock(recorder.seconds)}
             onStop={() => recorder.stop()}
           />
         )}
@@ -351,8 +346,4 @@ function Record({
       </div>
     </div>
   );
-}
-
-function formatTime(total: number) {
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }

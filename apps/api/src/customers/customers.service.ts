@@ -4,7 +4,6 @@ import {
   adminActions,
   aiUsage,
   books,
-  generationJobs,
   giftCards,
   isTester,
   orders,
@@ -49,6 +48,7 @@ import type { Queue } from 'bullmq';
 import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { authUsersWithEmail as users } from '../db/auth-users';
 import { creditBalances } from '../credits/credits';
+import { purchaseRefunds, refundTotals } from '../refunds/refund-totals';
 import { DB } from '../db/db.module';
 import { assertDeliverOn, giftStatus, newCode, type PaidGift } from '../gifts/gifts.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
@@ -355,7 +355,7 @@ export class CustomersService {
         providers: sql<
           string[]
         >`coalesce(array(select jsonb_array_elements_text(${users.rawAppMetaData} -> 'providers')), '{}')`,
-        termsAcceptedAt: profiles.termsAcceptedAt,
+        storyConsentAt: profiles.storyConsentAt,
         analyticsConsentAt: profiles.analyticsConsentAt,
         analyticsConsentVersion: profiles.analyticsConsentVersion,
       })
@@ -366,7 +366,7 @@ export class CustomersService {
     const {
       locale,
       providers,
-      termsAcceptedAt,
+      storyConsentAt,
       analyticsConsentAt,
       analyticsConsentVersion,
       ...customer
@@ -386,7 +386,7 @@ export class CustomersService {
     return {
       customer: { ...toCustomer(customer, credit.get(id) ?? []), locale, providers },
       consents: {
-        story: iso(termsAcceptedAt),
+        story: iso(storyConsentAt),
         voice: voice
           ? {
               at: voice.consentAt.toISOString(),
@@ -415,16 +415,11 @@ export class CustomersService {
         book: books,
         byGift: sql<boolean>`exists (select 1 from ${giftCards} g where g.book_id = ${books}.id)`,
         aiCost: sql<string>`coalesce((select sum(u.cost) from ${aiUsage} u where u.book_id = ${books}.id), 0)`,
-        failedJob: sql<{ step: string; error: string | null; at: string } | null>`(
-          select json_build_object('step', j.step, 'error', j.error, 'at', j.updated_at)
-          from ${generationJobs} j
-          where j.book_id = ${books}.id and j.status = 'failed'
-          order by j.updated_at desc limit 1)`,
       })
       .from(books)
       .where(eq(books.creatorId, userId))
       .orderBy(desc(books.createdAt));
-    return rows.map(({ book, byGift, aiCost, failedJob }) => ({
+    return rows.map(({ book, byGift, aiCost }) => ({
       id: book.id,
       title: book.title,
       template: book.template,
@@ -433,7 +428,9 @@ export class CustomersService {
       pages: bookPages(book.template, book.extraPages),
       extraPages: book.extraPages,
       aiCost: Number(aiCost),
-      failedJob: failedJob && { ...failedJob, at: new Date(failedJob.at).toISOString() },
+      // generation_jobs skrives aldrig. Feltet sendes tomt, til gamle admin-bundles
+      // er væk, og fjernes sammen med tabellen (M10, #108).
+      failedJob: null,
       createdAt: book.createdAt.toISOString(),
       deletedAt: iso(book.deletedAt),
     }));
@@ -468,16 +465,27 @@ export class CustomersService {
       receiptUrl: row.receiptUrl,
       stripeUrl: stripeDashboardUrl(row.stripeSessionId),
     });
+    const [bookRefunds, giftRefunds] = await Promise.all([
+      refundTotals(this.db, 'book', bookRows.map(({ order }) => order.id)),
+      refundTotals(this.db, 'gift', giftRows.map((gift) => gift.id)),
+    ]);
     return [
       ...bookRows.map(({ order, title }): AdminPurchase => ({
         ...common(order),
         kind: 'book',
         title,
+        refunds: purchaseRefunds(bookRefunds.get(order.id), order.stripeSessionId ? order.amount : null, null),
       })),
       ...giftRows.map((gift): AdminPurchase => ({
         ...common(gift),
         kind: 'gift',
         title: gift.recipientName,
+        // Et indløst gavekort kan ikke refunderes (docs/DOMAIN.md, "Refusion").
+        refunds: purchaseRefunds(
+          giftRefunds.get(gift.id),
+          gift.stripeSessionId ? gift.amount : null,
+          gift.redeemedAt ? 'redeemed' : null,
+        ),
       })),
     ].sort((a, b) => b.paidAt.localeCompare(a.paidAt));
   }

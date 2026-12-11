@@ -14,6 +14,7 @@ import { Logo } from '../components/ui/logo';
 import { useImmersive } from '../lib/immersive';
 import { ActivePlayer, DockPlayer, PlayerSpacer } from '../components/player/active-player';
 import { PlayerProvider } from '../components/player/player-context';
+import { newBookPath } from '../lib/paths';
 
 type NavLabel = 'nav.library' | 'nav.gifts' | 'nav.help' | 'account.settings';
 
@@ -79,7 +80,7 @@ export function AppLayout() {
               </Link>
               <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
                 {topNav.map(({ to, label, also }) => {
-                  const className = `rounded-selector px-[18px] py-2 font-medium aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`;
+                  const className = `rounded-selector px-[18px] py-2 font-medium transition-colors hover:bg-base-200 aria-[current=page]:bg-base-200 aria-[current=page]:font-bold ${also?.includes(location.pathname) ? 'bg-base-200 font-bold' : ''}`;
                   return to === '/gifts' && notGifts ? (
                     <Link key={to} to={to} className={className}>
                       {t(label)}
@@ -92,7 +93,7 @@ export function AppLayout() {
                 })}
               </nav>
               <div className="ml-auto flex items-center gap-3">
-                <Link to="/books/create" data-tour="new-book" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
+                <Link to={newBookPath()} data-tour="new-book" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
                   <PlusIcon className="size-5" />
                   {t('newBook')}
                 </Link>

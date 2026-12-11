@@ -77,8 +77,11 @@ export function switchTopicShape(
   };
 }
 
+/** Længste navn på en periode, brugeren selv finder på. */
+export const OWN_TITLE_MAX = 60;
+
 /** Navnet på en periode, brugeren selv finder på. */
-export const OwnTitleSchema = z.string().trim().min(1).max(60);
+export const OwnTitleSchema = z.string().trim().min(1).max(OWN_TITLE_MAX);
 
 export const SetupAnswersSchema = {
   type: z.object({ templateId: BookTemplateIdSchema }),

@@ -7,7 +7,8 @@ import { ENV } from 'varlock/env';
 const TARGET: Record<Locale, TargetLanguageCode> = { da: 'da', en: 'en-GB' };
 
 /**
- * Oversættelse med DeepL, kun til vores egne tekster (spørgsmålsbanken). På
+ * Oversættelse med DeepL, kun til vores egne tekster (spørgsmålsbanken og
+ * opslag uden bog). På
  * Developer-planen må DeepL gemme det, der sendes, så brugernes indhold må
  * aldrig herigennem.
  */

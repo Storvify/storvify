@@ -14,6 +14,7 @@ import { ReplyThread } from '../components/reply-thread';
 import { FeedbackSkeleton } from '../components/skeleton';
 import { badgeClass, FilterChips, formatDateTime, LoadState, PageHeader, Pager, UnreadDot } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
+import { paths } from '../lib/paths';
 
 // Feedback fra appens /feedback, hvor emne og tekst er påkrævet. Øverst tal og
 // emner over al feedback; herunder listen med filter på emne. Filteret står i
@@ -186,7 +187,7 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
       {open && item.source && (
         <p className="-mt-1 px-4 pb-5 sm:px-6">
           <Link
-            to={`/contact-requests/${item.source.threadId}`}
+            to={paths.contactRequest(item.source.threadId)}
             className="text-sm font-medium underline underline-offset-4 hover:opacity-80"
           >
             {t('feedback.openThread', { number: item.source.threadNumber })}

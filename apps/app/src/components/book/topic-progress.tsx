@@ -6,10 +6,11 @@ const RING = 2 * Math.PI * 12;
 
 /**
  * Hvor langt et emne er, op til emnets mål i minutter (topicEnoughMinutes i
- * shared: bogens minutter delt på emnerne). Er alle svar under emnet skrevet, tælles i ord i stedet for minutter. Bruges af ringen på
- * kortene i "Dine svar" og af bjælken over mikrofonen i interviewet.
+ * shared: bogens minutter delt på emnerne). Er alle svar under emnet skrevet,
+ * tælles i ord i stedet for minutter. Bruges kun af ringen nedenfor
+ * (TopicRing); bjælken (TopicBar) tæller spørgsmål.
  */
-export function topicProgress(minutes: number, written: boolean, goal: number) {
+function topicProgress(minutes: number, written: boolean, goal: number) {
   const share = Math.min(1, minutes / goal);
   const words = Math.round(minutes * WORDS_PER_MINUTE);
   const goalWords = Math.round(goal * WORDS_PER_MINUTE);

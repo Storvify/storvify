@@ -1,4 +1,4 @@
-import { ApiError } from '@storvify/api-client';
+import { hasStatus } from '@storvify/api-client';
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
@@ -70,16 +70,7 @@ export function SentMessage({
   );
 }
 
-/** Pille til et valg (radio eller checkbox), som i designet. */
-export const choiceClass =
-  'group relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-field border border-base-content/50 px-[18px] text-base font-medium has-checked:border-primary has-checked:bg-primary has-checked:font-bold has-checked:text-primary-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary';
-
-export const fieldClass =
-  'w-full rounded-[12px] border border-base-content/50 bg-base-100 px-4 text-17 aria-invalid:border-error focus:outline-2 focus:outline-offset-2 focus:outline-primary';
-
-export const labelClass = 'text-base font-bold leading-snug';
-
 /** Fejlteksten efter en mislykket afsendelse. 429 er api'ens rate-limit. */
 export function sendErrorKey(error: unknown): 'support.tooMany' | 'support.error' {
-  return error instanceof ApiError && error.status === 429 ? 'support.tooMany' : 'support.error';
+  return hasStatus(error, 429) ? 'support.tooMany' : 'support.error';
 }

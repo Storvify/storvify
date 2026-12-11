@@ -1,11 +1,12 @@
-import { ApiError, useUpdateGiftDelivery } from '@storvify/api-client';
-import { giftLastDeliverOn, giftToday, UpdateGiftDeliverySchema, type Gift } from '@storvify/shared';
+import { hasStatus, useUpdateGiftDelivery } from '@storvify/api-client';
+import { giftLastDeliverOn, giftToday, isGiftDeliverOnValid, UpdateGiftDeliverySchema, type Gift } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { fieldClass, labelClass } from '../support/support-page';
+import { fieldClass, labelClass } from '../ui/field';
 import { DatePicker } from '../ui/date-picker';
 import { FormError } from '../ui/form-error';
 import { TimePicker } from '../ui/time-picker';
+import { EditorButtons, editorClass } from './gift-editor';
 
 /** "Skift tidspunkt": køberen flytter en planlagt gave til en anden dag eller et andet klokkeslæt. */
 export function DeliveryEditor({ gift, onClose }: { gift: Gift; onClose: () => void }) {
@@ -15,11 +16,9 @@ export function DeliveryEditor({ gift, onClose }: { gift: Gift; onClose: () => v
   const [deliverTime, setDeliverTime] = useState(gift.deliverTime);
   const today = giftToday();
   const valid =
-    UpdateGiftDeliverySchema.safeParse({ deliverOn, deliverTime }).success &&
-    deliverOn >= today &&
-    deliverOn <= giftLastDeliverOn(today);
+    UpdateGiftDeliverySchema.safeParse({ deliverOn, deliverTime }).success && isGiftDeliverOnValid(deliverOn, today);
   // 409: gaven er sendt i mellemtiden.
-  const sent = update.error instanceof ApiError && update.error.status === 409;
+  const sent = hasStatus(update.error, 409);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -41,7 +40,7 @@ export function DeliveryEditor({ gift, onClose }: { gift: Gift; onClose: () => v
             min={today}
             max={giftLastDeliverOn(today)}
             onChange={setDeliverOn}
-            className={`${fieldClass} h-[52px]`}
+            className={`${fieldClass} h-12`}
           />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
@@ -59,23 +58,5 @@ export function DeliveryEditor({ gift, onClose }: { gift: Gift; onClose: () => v
       {update.isError && <FormError>{sent ? t('gifts.detail.editSent') : t('gifts.detail.editError')}</FormError>}
       <EditorButtons pending={update.isPending} disabled={!valid} onClose={onClose} />
     </form>
-  );
-}
-
-// Fælles for formularerne, der retter en gave efter købet.
-export const editorClass = '@container flex w-full max-w-[640px] flex-col gap-4 rounded-[18px] bg-base-200 p-5 text-left';
-
-export function EditorButtons({ pending, disabled, onClose }: { pending: boolean; disabled: boolean; onClose: () => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="flex gap-3">
-      <button type="submit" disabled={disabled || pending} className="btn btn-primary h-12 rounded-full px-6 text-17 font-bold">
-        {pending && <span className="loading loading-spinner loading-sm" />}
-        {t('gifts.detail.editSave')}
-      </button>
-      <button type="button" onClick={onClose} className="btn btn-ghost h-12 rounded-full px-6 text-17 font-bold">
-        {t('gifts.detail.editCancel')}
-      </button>
-    </div>
   );
 }

@@ -1,21 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import type { Locale } from '@storvify/shared';
 import { BackIcon, ForwardIcon, PauseIcon, PlayIcon } from '@/components/icons';
+import { SKIP_SECONDS, type content } from '@/lib/content';
 
-export interface ExamplePlayerText {
-  chapter: string;
-  title: string;
-  narrator: string;
-  play: string;
-  pause: string;
-  back: string;
-  forward: string;
-  position: string;
-  missing: string;
-}
-
-const SKIP_SECONDS = 15;
+type ExamplePlayerText = (typeof content)[Locale]['listenPage']['player'];
 
 function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

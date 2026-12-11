@@ -56,9 +56,13 @@ beforeEach(async () => {
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
 
   const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
-  service = new ChaptersService(db, books, { add: vi.fn() } as unknown as Queue, {
-    start: vi.fn(),
-  } as unknown as BookAudioService);
+  service = new ChaptersService(
+    db,
+    books,
+    { add: vi.fn() } as unknown as Queue,
+    { start: vi.fn() } as unknown as BookAudioService,
+    {} as never,
+  );
   bookId = (await books.create(OWNER_ID, { templateId: 'life-story' })).id;
   await db.insert(bookWritings).values({ bookId, status: 'written' });
   const [chapter] = await db

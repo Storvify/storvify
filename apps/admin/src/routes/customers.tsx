@@ -1,26 +1,29 @@
-import { ApiError, useAdminCustomer, useAdminCustomers } from '@storvify/api-client';
+import { hasStatus, useAdminCustomer, useAdminCustomers } from '@storvify/api-client';
 import {
   AdminCustomerKindSchema,
+  contactStatusOf,
   formatGiftCode,
   formatOrderNumber,
+  isGiftOpen,
+  USD_TO_DKK,
+  usdToOre,
   type AdminCustomer,
   type AdminCustomerDetail,
 } from '@storvify/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import {
   ActionLog,
-  formatDate,
-  formatMoney,
   GiftActions,
   GiftStatusBadge,
   GiftTimeline,
   IssueGiftPanel,
+  KeyFigure,
+  SearchBox,
 } from '../components/customer-parts';
-import { CheckIcon, CloseIcon, GiftIcon, LockIcon, SearchIcon } from '../components/icons';
+import { CheckIcon, CloseIcon, GiftIcon, LockIcon } from '../components/icons';
 import {
-  alertClass,
   badgeClass,
   FilterButton,
   formatDateTime,
@@ -28,10 +31,13 @@ import {
   Pager,
   softButton,
 } from '../components/support-parts';
+import { PurchaseRefund, RefundForm } from '../components/refund-parts';
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
-import { USD_TO_DKK } from '../lib/currency';
+import { Spaced } from '../components/spaced';
+import { paths } from '../lib/paths';
+import { formatDate, formatMoney } from '../lib/format';
 
 function spentText(customer: AdminCustomer, locale: string): string {
   return customer.spent.map((s) => formatMoney(s.amount, s.currency, locale)).join(' + ') || '–';
@@ -40,48 +46,6 @@ function spentText(customer: AdminCustomer, locale: string): string {
 // Tilgængelig kredit (docs/DOMAIN.md, "Kredit"), udregnet i api'en.
 function creditText(customer: AdminCustomer, locale: string): string {
   return customer.credit.map((c) => formatMoney(c.amount, c.currency, locale)).join(' + ') || '–';
-}
-
-/** Søgefelt, der først søger, når man trykker Enter eller på knappen. */
-export function SearchBox({
-  value,
-  label,
-  onSearch,
-}: {
-  value: string;
-  label: string;
-  onSearch: (q: string) => void;
-}) {
-  const [text, setText] = useState(value);
-  // Følger med, når søgningen ændres udefra (nulstil, tilbage-knappen), men
-  // ikke når det bare er ens egen tekst, der er kommet med i adressen.
-  const [shown, setShown] = useState(value);
-  if (value !== shown) {
-    setShown(value);
-    if (value !== text.trim()) setText(value);
-  }
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  // Søger, når man holder en kort pause i skrivningen. Ingen knap og ingen Enter.
-  function change(next: string) {
-    setText(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => onSearch(next.trim()), 300);
-  }
-  return (
-    <form role="search" onSubmit={(event) => event.preventDefault()}>
-      <label className="input w-full sm:max-w-md">
-        <SearchIcon className="size-4 opacity-60" />
-        <span className="sr-only">{label}</span>
-        <input
-          type="search"
-          value={text}
-          placeholder={label}
-          onChange={(event) => change(event.target.value)}
-        />
-      </label>
-    </form>
-  );
 }
 
 // Brugere (#86): alle med en profil, nyeste først. Søgning og filter står i
@@ -176,7 +140,7 @@ export function Customers() {
                       <td className="w-full max-w-0 pl-6">
                         {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
                         <Link
-                          to={`/users/${customer.id}`}
+                          to={paths.user(customer.id)}
                           className="block truncate font-bold after:absolute after:inset-0"
                         >
                           {customer.name ?? t('customers.noName')}
@@ -221,7 +185,7 @@ export function Customers() {
               {list.data.items.map((customer) => (
                 <li key={customer.id}>
                   <Link
-                    to={`/users/${customer.id}`}
+                    to={paths.user(customer.id)}
                     className="block space-y-1 px-4 py-4 hover:bg-base-300/50"
                   >
                     <span className="flex items-center justify-between gap-3">
@@ -293,7 +257,7 @@ export function CustomerDetail() {
 
   const crumbs = (
     <nav aria-label={t('customers.breadcrumb')} className="flex items-center gap-2 text-[15px]">
-      <Link to="/users" className="link link-hover sv-muted">
+      <Link to={paths.users} className="link link-hover sv-muted">
         {t('customers.title')}
       </Link>
       {data && (
@@ -306,7 +270,7 @@ export function CustomerDetail() {
       )}
     </nav>
   );
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (hasStatus(query.error, 404)) {
     return (
       <div className="space-y-3">
         {crumbs}
@@ -349,18 +313,18 @@ export function CustomerDetail() {
           <p className="break-words text-[17px]">{customer.email ?? t('customers.noEmail')}</p>
           {/* Det praktiske står samlet og dæmpet, så beløbene herunder springer i øjnene. */}
           <p className="sv-muted text-[15px]">
-            {[
-              customer.anonymous
+            <Spaced>
+              {customer.anonymous
                 ? t('customers.kind.anonymous')
-                : t('customers.loginWith', { providers: providers || '–' }),
-              t(`support.locale.${customer.locale}`),
-              t('customers.created', { date: formatDate(customer.createdAt, locale) }),
-              t('customers.lastSignIn', {
+                : t('customers.loginWith', { providers: providers || '–' })}
+              {t(`support.locale.${customer.locale}`)}
+              {t('customers.created', { date: formatDate(customer.createdAt, locale) })}
+              {t('customers.lastSignIn', {
                 date: customer.lastSignInAt
                   ? formatDateTime(customer.lastSignInAt, locale)
                   : t('customers.never').toLowerCase(),
-              }),
-            ].join(' · ')}
+              })}
+            </Spaced>
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
@@ -413,28 +377,6 @@ export function CustomerDetail() {
   );
 }
 
-/** Et nøgletal øverst på brugerens og gavekortets side. Et tomt tal står dæmpet. */
-export function KeyFigure({
-  label,
-  empty = false,
-  children,
-}: {
-  label: string;
-  empty?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="min-w-0 rounded-box border border-base-300 bg-base-200 px-5 py-4">
-      <dt className="sv-muted text-[13px] uppercase tracking-[0.08em]">{label}</dt>
-      <dd
-        className={`mt-1 break-words text-2xl font-bold tabular-nums ${empty ? 'sv-muted' : ''}`}
-      >
-        {children}
-      </dd>
-    </div>
-  );
-}
-
 /** Et samtykke med flueben eller kryds foran, så status ses med det samme. */
 function Consent({
   label,
@@ -473,7 +415,14 @@ function Consents({ data }: { data: AdminCustomerDetail }) {
         </Consent>
         <Consent label={t('customers.consent.voice')} given={voice !== null}>
           <dd className="sv-muted text-[13px]">
-            {voice ? `${formatDateTime(voice.at, locale)} · ${voice.version}` : no}
+            {voice ? (
+              <Spaced>
+                {formatDateTime(voice.at, locale)}
+                {voice.version}
+              </Spaced>
+            ) : (
+              no
+            )}
           </dd>
           {voice && (
             <dd className="mt-1.5">
@@ -487,9 +436,14 @@ function Consents({ data }: { data: AdminCustomerDetail }) {
         </Consent>
         <Consent label={t('customers.consent.analytics')} given={analytics !== null}>
           <dd className="sv-muted text-[13px]">
-            {analytics
-              ? `${formatDateTime(analytics.at, locale)}${analytics.version ? ` · ${analytics.version}` : ''}`
-              : no}
+            {analytics ? (
+              <Spaced>
+                {formatDateTime(analytics.at, locale)}
+                {analytics.version}
+              </Spaced>
+            ) : (
+              no
+            )}
           </dd>
         </Consent>
       </dl>
@@ -527,7 +481,7 @@ function AiCost({ usd }: { usd: number }) {
       className={`tooltip cursor-help underline decoration-dotted underline-offset-4 ${open ? 'tooltip-open' : ''}`}
       data-tip={tip}
     >
-      {formatMoney(Math.round(usd * USD_TO_DKK * 100), 'dkk', locale)}
+      {formatMoney(usdToOre(usd), 'dkk', locale)}
     </button>
   );
 }
@@ -576,19 +530,6 @@ function Books({ data }: { data: AdminCustomerDetail }) {
               </Stat>
               <Stat label={t('customers.createdAt')}>{formatDate(book.createdAt, locale)}</Stat>
             </div>
-            {book.failedJob && (
-              <div className={alertClass}>
-                <p className="min-w-0">
-                  {t('customers.failedJob', {
-                    step: book.failedJob.step,
-                    date: formatDateTime(book.failedJob.at, locale),
-                  })}
-                  {book.failedJob.error && (
-                    <span className="sv-muted block break-words">{book.failedJob.error}</span>
-                  )}
-                </p>
-              </div>
-            )}
           </article>
         ))
       )}
@@ -598,6 +539,8 @@ function Books({ data }: { data: AdminCustomerDetail }) {
 
 function Purchases({ data }: { data: AdminCustomerDetail }) {
   const { t, locale } = useI18n();
+  // Købet, hvis refusionsformular er åben.
+  const [refunding, setRefunding] = useState<string | null>(null);
   return (
     <Section title={t('customers.purchasesTitle')}>
       {data.purchases.length === 0 ? (
@@ -623,12 +566,15 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
             </thead>
             <tbody>
               {data.purchases.map((purchase) => (
-                <tr key={purchase.id}>
+                <Fragment key={purchase.id}>
+                <tr>
                   <td className="pl-5 sm:pl-7">
                     <span className="font-medium">{formatOrderNumber(purchase.number)}</span>
                     <span className="sv-muted block text-[13px]">
-                      {formatDate(purchase.paidAt, locale)}
-                      {purchase.paymentMethod && ` · ${purchase.paymentMethod}`}
+                      <Spaced>
+                        {formatDate(purchase.paidAt, locale)}
+                        {purchase.paymentMethod}
+                      </Spaced>
                     </span>
                   </td>
                   <td className="text-center">
@@ -643,6 +589,7 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                     {purchase.amount !== null && purchase.currency
                       ? formatMoney(purchase.amount, purchase.currency, locale)
                       : '–'}
+                    <PurchaseRefund purchase={purchase} />
                   </td>
                   <td className="pr-5 sm:pr-7 text-right">
                     <span className="flex justify-end gap-2">
@@ -666,9 +613,27 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                           Stripe
                         </a>
                       )}
+                      {purchase.refunds.refundable > 0 && !purchase.refunds.open && (
+                        <button
+                          type="button"
+                          aria-expanded={refunding === purchase.id}
+                          onClick={() => setRefunding(refunding === purchase.id ? null : purchase.id)}
+                          className="btn btn-ghost btn-sm"
+                        >
+                          {t('refunds.refund')}
+                        </button>
+                      )}
                     </span>
                   </td>
                 </tr>
+                {refunding === purchase.id && (
+                  <tr>
+                    <td colSpan={4} className="px-5 sm:px-7">
+                      <RefundForm purchase={purchase} onDone={() => setRefunding(null)} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -699,25 +664,23 @@ function Gifts({ data }: { data: AdminCustomerDetail }) {
           <article key={`${gift.id}-${label}`} className={itemClass}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <p className="min-w-0 text-[15px]">
-                <Link to={`/users/gift-cards/${gift.id}`} className="link font-bold">
+                <Link to={paths.giftCard(gift.id)} className="link font-bold">
                   {label}
                 </Link>
                 <span className="sv-muted block text-[13px]">
-                  {gift.source === 'issued'
-                    ? [
-                        t('giftCards.source.issued'),
-                        gift.issueReason && t(`issue.reason.${gift.issueReason}`),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : `${t('giftCards.source.purchased')} · ${formatOrderNumber(gift.number)}`}
-                  {` · ${formatGiftCode(gift.code)}`}
+                  <Spaced>
+                    {t(gift.source === 'issued' ? 'giftCards.source.issued' : 'giftCards.source.purchased')}
+                    {gift.source === 'issued'
+                      ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
+                      : formatOrderNumber(gift.number)}
+                    {formatGiftCode(gift.code)}
+                  </Spaced>
                 </span>
               </p>
               <GiftStatusBadge status={gift.status} />
             </div>
             <GiftTimeline gift={gift} />
-            {(gift.status === 'scheduled' || gift.status === 'sent') && <GiftActions gift={gift} />}
+            {isGiftOpen(gift.status) && <GiftActions gift={gift} />}
           </article>
         ))
       )}
@@ -736,17 +699,18 @@ function Threads({ data }: { data: AdminCustomerDetail }) {
           {data.threads.map((thread) => (
             <li key={thread.id}>
               <Link
-                to={thread.origin === 'feedback' ? '/feedback' : `/contact-requests/${thread.id}`}
+                to={thread.origin === 'feedback' ? paths.feedback : paths.contactRequest(thread.id)}
                 className="block rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-[15px] transition-colors hover:border-base-content/40"
               >
                 <span className="block font-medium">
                   {thread.subject || t('contact.noSubject')}
                 </span>
                 <span className="sv-muted block text-[13px]">
-                  #{thread.number} · {formatDateTime(thread.lastMessageAt, locale)} ·{' '}
-                  {t(
-                    `contact.status.${thread.closedAt ? 'closed' : thread.handledAt ? 'handled' : thread.readAt ? 'read' : 'new'}`,
-                  )}
+                  <Spaced>
+                    {`#${thread.number}`}
+                    {formatDateTime(thread.lastMessageAt, locale)}
+                    {t(`contact.status.${contactStatusOf(thread)}`)}
+                  </Spaced>
                 </span>
               </Link>
             </li>

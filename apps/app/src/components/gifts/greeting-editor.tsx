@@ -1,18 +1,10 @@
-import { ApiError, useUpdateGiftGreeting } from '@storvify/api-client';
-import { GiftGreetingSchema, type Gift } from '@storvify/shared';
+import { hasStatus, useUpdateGiftGreeting } from '@storvify/api-client';
+import { GiftGreetingSchema, type Gift, GIFT_NAME_MAX } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { fieldClass, labelClass } from '../support/support-page';
+import { fieldClass, labelClass } from '../ui/field';
 import { FormError } from '../ui/form-error';
-import { EditorButtons, editorClass } from './delivery-editor';
-
-/**
- * Om køberen stadig kan skifte afsender: en mail-gave indtil den er sendt, en
- * print-gave indtil den er indløst (samme regel som api'en).
- */
-export function canEditGreeting(gift: Gift): boolean {
-  return gift.status === 'scheduled' || (gift.delivery === 'print' && gift.status === 'sent');
-}
+import { EditorButtons, editorClass } from './gift-editor';
 
 /** "Skift afsender": navnet nederst på kortet. */
 export function GreetingEditor({ gift, onClose }: { gift: Gift; onClose: () => void }) {
@@ -20,7 +12,7 @@ export function GreetingEditor({ gift, onClose }: { gift: Gift; onClose: () => v
   const update = useUpdateGiftGreeting(gift.id);
   const [fromName, setFromName] = useState(gift.fromName);
   const valid = GiftGreetingSchema.safeParse({ fromName, message: gift.message }).success;
-  const sent = update.error instanceof ApiError && update.error.status === 409;
+  const sent = hasStatus(update.error, 409);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -36,9 +28,9 @@ export function GreetingEditor({ gift, onClose }: { gift: Gift; onClose: () => v
           type="text"
           autoComplete="name"
           value={fromName}
-          maxLength={80}
+          maxLength={GIFT_NAME_MAX}
           onChange={(e) => setFromName(e.target.value)}
-          className={`${fieldClass} h-[52px]`}
+          className={`${fieldClass} h-12`}
         />
       </label>
       {/* En printet gave ændrer sig ikke, når navnet rettes her. */}

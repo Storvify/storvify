@@ -1,13 +1,15 @@
 import { useCreateChapterRequest, useDecideChapterRequest } from '@storvify/api-client';
-import type { ChapterRequest } from '@storvify/shared';
+import { type ChapterRequest, MAX_WISH_CHARS } from '@storvify/shared';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../ui/spaced';
 import type { DraftKey } from '../../lib/answer-draft';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
-import { useRecorder } from '../../lib/use-recorder';
+import { recorderErrorKey, useRecorder } from '../../lib/use-recorder';
 import { wordDiff } from '../../lib/word-diff';
 import { FormError } from '../ui/form-error';
 import { KeyboardIcon, LightbulbIcon, MicIcon, PencilIcon, SendIcon, XIcon } from '../icons';
+import { clock } from '../../lib/duration';
 
 // "Bed om en ændring" nederst på et kapitel i gennemlæsningen
 // (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"). Brugeren fortæller sit
@@ -264,13 +266,7 @@ function RequestForm({
       )}
       {(recorder.error || create.isError) && (
         <div role="alert" className="alert alert-error alert-soft text-[15px]">
-          {t(
-            create.isError
-              ? 'request.sendError'
-              : recorder.error === 'denied'
-                ? 'interview.micDenied'
-                : 'interview.micFailed',
-          )}
+          {t(create.isError ? 'request.sendError' : recorderErrorKey(recorder.error))}
         </div>
       )}
 
@@ -288,9 +284,10 @@ function RequestForm({
             <VoiceWave analyser={recorder.analyser} />
           </button>
           <p className="text-[15px] sv-muted" aria-live="polite">
-            <span className="tabular-nums">{formatTime(recorder.seconds)}</span>
-            {' · '}
-            {t('interview.stopHint')}
+            <Spaced>
+              <span className="tabular-nums">{clock(recorder.seconds)}</span>
+              {t('interview.stopHint')}
+            </Spaced>
           </p>
         </div>
       )}
@@ -382,7 +379,7 @@ function RequestForm({
               saveTextDraft(draftKey, event.target.value);
             }}
             placeholder={t('request.placeholder')}
-            maxLength={1000}
+            maxLength={MAX_WISH_CHARS}
             className="textarea min-h-0 w-full resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed [field-sizing:content]"
           />
           <div className="flex items-center justify-between gap-3">
@@ -414,7 +411,7 @@ function RequestForm({
         <>
           <p className="text-[15px]" aria-live="polite">
             {t('request.recorded')}{' '}
-            <span className="tabular-nums sv-muted">{formatTime(recorder.seconds)}</span>
+            <span className="tabular-nums sv-muted">{clock(recorder.seconds)}</span>
           </p>
           <SendButton onClick={() => send()} disabled={create.isPending} pending={create.isPending} />
           <button
@@ -549,10 +546,4 @@ function VoiceWave({ analyser }: { analyser: AnalyserNode | null }) {
       ))}
     </span>
   );
-}
-
-function formatTime(total: number) {
-  const minutes = Math.floor(total / 60);
-  const seconds = String(total % 60).padStart(2, '0');
-  return `${minutes}:${seconds}`;
 }

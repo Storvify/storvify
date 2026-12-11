@@ -85,6 +85,45 @@ export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
+/** Kortene i fotobiblioteket: fotoet og starten af beskrivelsen. */
+export function PhotoGridSkeleton({ cards = 6 }: { cards?: number }) {
+  return (
+    <Loading>
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: cards }, (_, i) => (
+          <div key={i} className="overflow-hidden rounded-box border border-base-300 bg-base-200">
+            <Bone className="aspect-[4/5] w-full rounded-none" />
+            <div className="space-y-2 px-4 py-3">
+              <Bone className="h-3.5 w-full" />
+              <Bone className="h-3.5 w-2/3" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Loading>
+  );
+}
+
+/** Forhåndsvisningen af et opslag, mens AI'en laver det: profil, billede og tekst. */
+export function PostPreviewSkeleton() {
+  return (
+    <Loading>
+      <div className="overflow-hidden rounded-box bg-base-100">
+        <div className="flex items-center gap-2.5 px-3 py-2.5">
+          <Bone className="size-8 rounded-full" />
+          <Bone className="h-3.5 w-24" />
+        </div>
+        <Bone className="aspect-[4/5] w-full rounded-none" />
+        <div className="space-y-2 px-3 py-3">
+          <Bone className="h-3.5 w-full" />
+          <Bone className="h-3.5 w-4/5" />
+          <Bone className="h-3 w-24" />
+        </div>
+      </div>
+    </Loading>
+  );
+}
+
 /** En åben samtale: top, bobler skiftevis til venstre og højre, og svarfeltet. */
 export function ConversationSkeleton() {
   return (

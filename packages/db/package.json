@@ -33,17 +33,16 @@
   },
   "dependencies": {
     "@storvify/shared": "workspace:*",
-    "drizzle-orm": "^0.45.0",
-    "postgres": "^3.4.0"
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.10"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.16",
-    "@supabase/supabase-js": "^2.118.0",
-    "@types/node": "^22.0.0",
-    "drizzle-kit": "^0.31.0",
-    "tsup": "^8.5.0",
-    "tsx": "^4.20.0",
-    "typescript": "~5.9.0",
-    "varlock": "^1.24.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/node": "^22.20.7",
+    "drizzle-kit": "^0.31.11",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "varlock": "^1.25.0"
   }
 }

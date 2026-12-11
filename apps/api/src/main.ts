@@ -2,6 +2,7 @@ import './instrument';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
 import {
   isLocalDevHost,
   MAX_AUDIO_BYTES,
@@ -44,6 +45,11 @@ async function bootstrap() {
   // være langt over standardgrænsen på 100 kB. En 413 ville tabe mailen, fordi
   // Workeren kun prøver igen ved 5xx.
   app.useBodyParser('json', { limit: '10mb' });
+  // Api'en skal aldrig i søgemaskiner, heller ikke Bull Board.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
   mountQueueBoard(app);
   app.enableShutdownHooks();
 

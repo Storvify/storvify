@@ -17,11 +17,14 @@ export const FeedbackTopicSchema = z.enum([
 ]);
 export type FeedbackTopic = z.infer<typeof FeedbackTopicSchema>;
 
+/** Højst så mange tegn i en feedback. */
+export const FEEDBACK_MESSAGE_MAX = 5000;
+
 // Mindst ét emne og en tekst er påkrævet. Karakteren (fem ansigter) er fjernet
 // fra designet; ældre klienter, der stadig sender den, får den bare fjernet af zod.
 export const CreateFeedbackSchema = z.object({
   topics: z.array(FeedbackTopicSchema).min(1).max(FeedbackTopicSchema.options.length),
-  message: z.string().trim().min(1).max(5000),
+  message: z.string().trim().min(1).max(FEEDBACK_MESSAGE_MAX),
   mayContact: z.boolean(),
 });
 export type CreateFeedback = z.infer<typeof CreateFeedbackSchema>;
@@ -43,12 +46,19 @@ export const ContactTopicSchema = z.enum([
 ]);
 export type ContactTopic = z.infer<typeof ContactTopicSchema>;
 
+/** Længste navn på en person: brugerens navn i profilen og i "Skriv til os". */
+export const PERSON_NAME_MAX = 100;
+/** Længste mailadresse (RFC 5321). */
+export const EMAIL_MAX = 254;
+/** Længste besked til os: en ny sag eller et svar i en sag. */
+export const SUPPORT_MESSAGE_MAX = 5000;
+
 /** Navn og email kan rettes i formularen. Vi svarer på den email, der står her. */
 export const CreateContactRequestSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  email: z.email().max(254),
+  name: z.string().trim().min(1).max(PERSON_NAME_MAX),
+  email: z.email().max(EMAIL_MAX),
   topic: ContactTopicSchema,
-  message: z.string().trim().min(1).max(5000),
+  message: z.string().trim().min(1).max(SUPPORT_MESSAGE_MAX),
 });
 export type CreateContactRequest = z.infer<typeof CreateContactRequestSchema>;
 
@@ -76,6 +86,10 @@ export type AdminFeedback = z.infer<typeof AdminFeedbackSchema>;
 /** Arkivér en feedback, eller hent den frem igen. */
 export const ArchiveFeedbackSchema = z.object({ archived: z.boolean() });
 export type ArchiveFeedback = z.infer<typeof ArchiveFeedbackSchema>;
+
+/** Svaret, når en feedback oprettes ud fra en kundes besked. */
+export const CreatedFeedbackSchema = z.object({ id: z.uuid() });
+export type CreatedFeedback = z.infer<typeof CreatedFeedbackSchema>;
 
 /** Tal over al feedback, der ikke er arkiveret, uanset filter. */
 export const FeedbackStatsSchema = z.object({
@@ -145,6 +159,16 @@ export const AdminThreadSchema = z.object({
   closedAt: z.iso.datetime().nullable(),
 });
 export type AdminThread = z.infer<typeof AdminThreadSchema>;
+
+// Samme regel som api'ens filter: lukket vinder over ulæst, der vinder over
+// besvaret, der vinder over læst. Så kan en besvaret sag sættes tilbage til ulæst.
+export function contactStatusOf(
+  thread: Pick<AdminThread, 'closedAt' | 'readAt' | 'handledAt'>,
+): ContactStatus {
+  if (thread.closedAt) return 'closed';
+  if (!thread.readAt) return 'new';
+  return thread.handledAt ? 'handled' : 'read';
+}
 
 export const AdminThreadListSchema = z.object({
   items: z.array(AdminThreadSchema),
@@ -249,9 +273,13 @@ export type AdminThreadDetail = z.infer<typeof AdminThreadDetailSchema>;
 export const AdminFeedbackThreadSchema = z.object({ thread: AdminThreadDetailSchema.nullable() });
 export type AdminFeedbackThread = z.infer<typeof AdminFeedbackThreadSchema>;
 
+/** Højst så mange tegn i emnet og teksten på et svar fra admin. */
+export const SUPPORT_SUBJECT_MAX = 200;
+export const SUPPORT_REPLY_MAX = 20000;
+
 export const SendSupportMessageSchema = z.object({
-  subject: z.string().trim().min(1).max(200),
-  body: z.string().trim().min(1).max(20000),
+  subject: z.string().trim().min(1).max(SUPPORT_SUBJECT_MAX),
+  body: z.string().trim().min(1).max(SUPPORT_REPLY_MAX),
   // Billeder uploadet til tråden fra admin, sendt med svaret.
   attachmentIds: z.array(z.uuid()).max(SUPPORT_ATTACHMENTS_PER_MESSAGE).optional(),
 });
@@ -367,7 +395,7 @@ export type CreateCase = CreateContactRequest;
 
 /** Kundens svar i en sag, med op til tre uploadede vedhæftninger. */
 export const ReplyCaseSchema = z.object({
-  body: z.string().trim().min(1).max(5000),
+  body: z.string().trim().min(1).max(SUPPORT_MESSAGE_MAX),
   attachmentIds: z.array(z.uuid()).max(SUPPORT_ATTACHMENTS_PER_MESSAGE).default([]),
 });
 export type ReplyCase = z.infer<typeof ReplyCaseSchema>;

@@ -2,8 +2,9 @@ import type { Book } from '@storvify/shared';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
-import { bookOverviewPath, bookPath } from '../../lib/stages';
+import { bookOverviewPath } from '../../lib/stages';
 import { BooksIcon, CheckIcon, ChevronLeftIcon } from '../icons';
+import { bookPath } from '../../lib/paths';
 
 // Fælles ramme for trinnene efter interviewet (fakta, disposition), så de har
 // samme udtryk: tilbage til bogens overblik, bogens titel, indhold og en bund.
@@ -38,7 +39,7 @@ export function FlowPage({
   return (
     <div className="flex min-h-dvh flex-col">
       <FlowBackBar
-        to={ready ? `${bookPath(book)}/read` : bookOverviewPath(book)}
+        to={ready ? bookPath(book, 'read') : bookOverviewPath(book)}
         label={t(ready ? 'book.toBook' : 'book.toOverview')}
         width={STORY_WIDTH}
         title={title}
@@ -170,7 +171,7 @@ const CHIPS: { side: 'left' | 'right'; x: string; top: string; dx: string; dy: s
   { side: 'right', x: '0%', top: '35%', dx: '-28cqw', dy: '19cqw' },
 ];
 
-export interface WaitingStep {
+interface WaitingStep {
   label: string;
   // Fra hvilken procent trinnet er det aktuelle, når trinnet ikke kendes.
   from: number;

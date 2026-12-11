@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { storyMethod } from './flow';
+import { AnswerKindSchema } from './interview';
 import { bookPages, MAX_EXTRA_PAGES } from './pricing';
 
 /**
@@ -162,7 +163,7 @@ export function talkMinutes(templateId: string): number {
 
 export const MemorySchema = z.object({
   id: z.uuid(),
-  kind: z.enum(['voice', 'text']),
+  kind: AnswerKindSchema,
   minutes: z.number().min(0),
   createdAt: z.iso.datetime(),
   // Vi kunne ikke læse mindet som en fortælling, da bogen skulle gøres klar

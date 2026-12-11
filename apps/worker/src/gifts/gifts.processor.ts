@@ -4,27 +4,21 @@ import { giftCards, type Db } from '@storvify/db';
 import {
   giftCopyMail,
   giftMail,
+  GiftRedeemedJobSchema,
   giftThanksMail,
   giftTimeNow,
   giftToday,
+  JOB_NAMES,
   mailAsset,
   QUEUES,
   SEND_DUE_GIFTS,
   TEST_GUIDE_PDF,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
-
-// Lægges af api'en, når en gave indløses første gang.
-const GIFT_REDEEMED = 'gift-redeemed';
-
-const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+import { userEmail } from '../supabase/supabase';
 
 /**
  * Gavekortenes mails (docs/DOMAIN.md, "Gavekort"). Hvert 5. minut, og med det
@@ -48,8 +42,14 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
     await this.queue.upsertJobScheduler(SEND_DUE_GIFTS, { every: 5 * 60 * 1000 });
   }
 
-  async process(job: Job<{ giftId?: string }>): Promise<void> {
-    if (job.name === GIFT_REDEEMED && job.data.giftId) return this.thank(job.data.giftId);
+  async process(job: Job): Promise<void> {
+    // Lægges af api'en, når en gave indløses første gang. Uden et gyldigt
+    // giftId springes jobbet over.
+    if (job.name === JOB_NAMES.giftRedeemed) {
+      const data = GiftRedeemedJobSchema.safeParse(job.data);
+      if (data.success) return this.thank(data.data.giftId);
+      return;
+    }
     if (job.name === SEND_DUE_GIFTS) return this.sendDue();
   }
 
@@ -119,11 +119,8 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
   }
 
   private async buyerEmail(userId: string): Promise<string | null> {
-    const { data, error } = await supabase.auth.admin.getUserById(userId);
-    if (!data.user?.email) {
-      this.logger.error(`No email for user ${userId}: ${error?.message ?? 'no email'}`);
-      return null;
-    }
-    return data.user.email;
+    const { email, reason } = await userEmail(userId);
+    if (!email) this.logger.error(`No email for user ${userId}: ${reason}`);
+    return email;
   }
 }

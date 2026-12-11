@@ -9,7 +9,7 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
-import type { BrevoService } from '../support/brevo.service';
+import type { BrevoService } from '../mail/brevo.service';
 import { AccessService } from './access.service';
 
 // Invitationer til en bog (#81) mod en rigtig Postgres i processen.

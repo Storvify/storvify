@@ -2,6 +2,7 @@ import { useStartFacts } from '@storvify/api-client';
 import { useNavigate } from 'react-router';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { FormError } from '../ui/form-error';
+import { bookPath } from '../../lib/paths';
 
 // Når der er fortalt nok, starter knappen bogens story bible
 // (docs/BOOK_PIPELINE.md, fase 2) og går til overblikket, hvor ventetiden
@@ -33,7 +34,7 @@ export function StartFactsButton({
         onClick={() =>
           start
             .mutateAsync()
-            .then(() => navigate(`/books/${id}/story`))
+            .then(() => navigate(bookPath(id, 'story')))
             .catch(() => undefined)
         }
         disabled={disabled || start.isPending}

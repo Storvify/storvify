@@ -5,6 +5,8 @@ import {
   type MessageTarget,
 } from '@storvify/api-client';
 import {
+  SUPPORT_SUBJECT_MAX,
+  SUPPORT_REPLY_MAX,
   StaffAttachmentMimeSchema,
   SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_ATTACHMENTS_PER_MESSAGE,
@@ -23,6 +25,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from './spaced';
 import { CloseIcon, FeedbackIcon, ImagePlusIcon, PaperclipIcon, ReplyIcon, SendIcon } from './icons';
 import { MessageActions } from './message-actions';
 import { alertClass, badgeClass, softButton } from './support-parts';
@@ -122,7 +125,12 @@ function MessageItem({ message }: { message: SupportMessage }) {
             : 'rounded-[20px_20px_20px_6px] border border-base-300 bg-base-100'
         }`}
       >
-        <p className="sv-muted text-[13px]">{t('reply.sentBy', { name: who, date: time })}</p>
+        <p className="sv-muted text-[13px]">
+          <Spaced>
+            {who}
+            {time}
+          </Spaced>
+        </p>
         {message.subject && <p className="font-bold">{message.subject}</p>}
         <p className="whitespace-pre-wrap break-words leading-relaxed">
           {full && message.fullText ? message.fullText : message.text}
@@ -323,7 +331,7 @@ export function ReplyComposer({
       {editSubject && (
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">{t('reply.subject')}</span>
-          <input required maxLength={200} value={subject} onChange={(event) => setSubject(event.target.value)} className="input w-full" />
+          <input required maxLength={SUPPORT_SUBJECT_MAX} value={subject} onChange={(event) => setSubject(event.target.value)} className="input w-full" />
         </label>
       )}
       <label className="block">
@@ -331,7 +339,7 @@ export function ReplyComposer({
         <textarea
           required
           rows={3}
-          maxLength={20000}
+          maxLength={SUPPORT_REPLY_MAX}
           value={body}
           onChange={(event) => setBody(event.target.value)}
           onKeyDown={onKeyDown}

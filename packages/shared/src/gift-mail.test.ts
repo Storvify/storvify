@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { giftMail, TEST_GUIDE_PDF, type GiftForMail } from './gift-mail';
 import { MAIL_LOGOS, mailSocialIcon } from './mail-layout';
-import { SOCIALS } from './socials';
+import { socialLinks } from './socials';
 
 const APP = 'https://my.storvify.com';
 const API = 'https://api.storvify.com';
@@ -63,11 +63,15 @@ describe('giftMail', () => {
     expect(mail.html).not.toContain(`${APP}/assets`);
   });
 
-  it('linker til de sociale medier i bunden af testmailen, med ikoner fra api\'en', () => {
-    const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'test' });
-    for (const { id, href } of SOCIALS) {
-      expect(mail.html).toContain(href);
-      expect(mail.html).toContain(`${API}/assets/${mailSocialIcon(id)}`);
+  it('linker til profilerne på mailens sprog i bunden af gavekortet og testmailen, med ikoner fra api\'en', () => {
+    for (const locale of ['da', 'en'] as const) {
+      for (const issueReason of [null, 'test'] as const) {
+        const mail = giftMail({ ...gift, locale, fromName: 'Storvify', issueReason });
+        for (const { id, href } of socialLinks(locale)) {
+          expect(mail.html).toContain(`href="${href}"`);
+          expect(mail.html).toContain(`${API}/assets/${mailSocialIcon(id)}`);
+        }
+      }
     }
   });
 

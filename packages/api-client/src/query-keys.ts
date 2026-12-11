@@ -1,5 +1,4 @@
 export const queryKeys = {
-  health: ['health'] as const,
   // Pr. bruger, så et nyt login ikke ser den forriges profil fra cachen.
   me: (userId: string) => ['me', userId] as const,
   sessions: (userId: string) => ['me', userId, 'sessions'] as const,
@@ -19,6 +18,8 @@ export const queryKeys = {
     sample: (id: string) => ['books', id, 'sample'] as const,
     audio: (id: string) => ['books', id, 'audio'] as const,
     chapterTrack: (id: string, chapterId: string) => ['books', id, 'audio', chapterId] as const,
+    // Svarene på alle sprog, til invalidering.
+    answersAll: (id: string) => ['books', id, 'answers'] as const,
     answers: (id: string, locale: string) => ['books', id, 'answers', locale] as const,
   },
   // Uden for 'books', så en ny bog ikke henter kataloget igen.
@@ -38,10 +39,10 @@ export const queryKeys = {
     all: ['cases'] as const,
     detail: (number: number) => ['cases', number] as const,
   },
-  shared: (slug: string) => ['shared', slug] as const,
   admin: {
     metrics: ['admin', 'metrics'] as const,
     analytics: ['admin', 'metrics', 'analytics'] as const,
+    costs: ['admin', 'costs'] as const,
     // Alt under kunder, gavekort og loggen; en ændring af et gavekort gør dem alle forældede.
     customers: ['admin', 'customers'] as const,
     customerList: (filter: object) => ['admin', 'customers', 'list', filter] as const,
@@ -50,6 +51,8 @@ export const queryKeys = {
     giftPrice: ['admin', 'gift-price'] as const,
     giftCard: (id: string) => ['admin', 'customers', 'gift-card', id] as const,
     actions: (filter: object) => ['admin', 'customers', 'actions', filter] as const,
+    // Under kunder, fordi en refusion ændrer kundens køb og loggen.
+    refunds: (filter: object) => ['admin', 'customers', 'refunds', filter] as const,
     questions: ['admin', 'questions'] as const,
     translationUsage: ['admin', 'questions', 'usage'] as const,
     support: ['admin', 'support'] as const,
@@ -59,6 +62,18 @@ export const queryKeys = {
     thread: (id: string) => ['admin', 'support', 'threads', id] as const,
     feedbackThread: (feedbackId: string) =>
       ['admin', 'support', 'feedback-thread', feedbackId] as const,
+    // Opslag og samtykker; et nyt samtykke ændrer, hvilke bøger et opslag må bruge.
+    social: ['admin', 'social'] as const,
+    socialPosts: (filter: object) => ['admin', 'social', 'posts', filter] as const,
+    socialConsents: ['admin', 'social', 'consents'] as const,
+    socialIdeas: ['admin', 'social', 'ideas'] as const,
+    socialBooks: (q: string) => ['admin', 'social', 'books', q] as const,
+    socialResults: (filter: object) => ['admin', 'social', 'results', filter] as const,
+    socialCampaigns: ['admin', 'social', 'campaigns'] as const,
+    socialPhotos: ['admin', 'social', 'photos'] as const,
+    socialBrandAssets: ['admin', 'social', 'brand-assets'] as const,
+    socialComments: ['admin', 'social', 'comments'] as const,
+    socialAiDraft: (jobId: string) => ['admin', 'social', 'ai-draft', jobId] as const,
     followUps: ['admin', 'follow-ups'] as const,
     followUpReports: (filter: object) => ['admin', 'follow-ups', 'reports', filter] as const,
     followUpReportAnswers: (id: string) => ['admin', 'follow-ups', 'answers', id] as const,

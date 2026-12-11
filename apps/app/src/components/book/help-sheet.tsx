@@ -3,14 +3,14 @@ import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
 import { XIcon } from '../icons';
-import { markGuideSeen } from './guide-seen';
+import { markGuideSeen } from '../../lib/guide-seen';
 
 export type HelpItem = { key: string; icon: ReactNode; title: string; text: string };
 
 // Et hjælpeark til en side: en titel og en liste med et lille billede og en
 // forklaring pr. punkt. Et bundark på mobil og en dialog midt på skærmen fra sm.
 // Escape, klik udenfor, krydset og "Forstået" lukker det, og onClose kaldes.
-// Med seenKey huskes det på enheden, at arket er lukket (se guide-seen.ts).
+// Med seenKey huskes det på enheden, at arket er lukket (se lib/guide-seen.ts).
 export function HelpSheet({
   open,
   onClose,

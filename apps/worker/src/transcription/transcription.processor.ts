@@ -1,7 +1,6 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import {
-  aiUsage,
   books,
   interviewMessages,
   interviewSessions,
@@ -21,12 +20,13 @@ import {
   type FollowUpJob,
   type VoiceSampleJob,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
+import { bookAiHooks } from '../ai/budget';
 import { BookEventsPublisher } from '../book-events/book-events.publisher';
 import { DB } from '../db/db.module';
+import { supabase } from '../supabase/supabase';
 
 /**
  * Transskriberer ét lydsvar med ElevenLabs Scribe og gemmer teksten uændret i
@@ -38,9 +38,7 @@ import { DB } from '../db/db.module';
 @Processor(QUEUES.transcription)
 export class TranscriptionProcessor extends WorkerHost {
   private readonly logger = new Logger(TranscriptionProcessor.name);
-  private readonly audio = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }).storage.from(AUDIO_BUCKET);
+  private readonly audio = supabase.storage.from(AUDIO_BUCKET);
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -97,9 +95,8 @@ export class TranscriptionProcessor extends WorkerHost {
     // Teksten tæller nu med i bogens procent, så overblikket må gerne vide det.
     await this.bookEvents.publish(message.bookId);
 
-    await this.db.insert(aiUsage).values({
-      bookId: message.bookId,
-      step: 'transcription',
+    // Kun prisen: et svar transskriberes også, når bogen har nået loftet.
+    await bookAiHooks(this.db, message.bookId).after('transcription', {
       model: SCRIBE_MODEL,
       inputTokens: 0,
       outputTokens: 0,

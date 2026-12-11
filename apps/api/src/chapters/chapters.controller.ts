@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -12,7 +11,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  AudioMimeTypeSchema,
   CreateChapterRequestSchema,
   SaveAudioRequestSchema,
   type BookChapters,
@@ -21,6 +19,7 @@ import {
   type SaveAudioRequest,
 } from '@storvify/shared';
 import { AuthGuard, UserId } from '../common/auth.guard';
+import { rawAudio } from '../common/raw-audio';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ChaptersService } from './chapters.service';
 import { BookIdPipe } from '../books/book-id.pipe';
@@ -59,14 +58,10 @@ export class ChaptersController {
     @Param('index', ParseIntPipe) index: number,
     @Query(new ZodValidationPipe(SaveAudioRequestSchema)) input: SaveAudioRequest,
     @Headers('content-type') contentType: string | undefined,
-    @Body() audio: unknown,
+    @Body() body: unknown,
   ): Promise<ChapterRequest> {
-    const mimeType = AudioMimeTypeSchema.safeParse(contentType?.split(';')[0]?.trim());
-    if (!mimeType.success) throw new BadRequestException('Unsupported audio type');
-    if (!Buffer.isBuffer(audio) || audio.length === 0) {
-      throw new BadRequestException('Missing audio');
-    }
-    return this.chapters.createAudioRequest(userId, id, index, input, mimeType.data, audio);
+    const { mimeType, audio } = rawAudio(contentType, body);
+    return this.chapters.createAudioRequest(userId, id, index, input, mimeType, audio);
   }
 
   @Post('requests/:requestId/keep')

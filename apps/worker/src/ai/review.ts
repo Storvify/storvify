@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import { checkClaims, SUPPORTED } from './jev';
 import {
+  briefForPrompt,
   parse,
   renderFacts,
   type AiHooks,
@@ -186,11 +187,7 @@ export async function reviseParagraphs(
           {
             type: 'text',
             text: prompt.render({
-              brief: JSON.stringify({
-                voice: input.brief.voice,
-                phrases: input.brief.phrases,
-                tone: input.brief.tone,
-              }),
+              brief: briefForPrompt(input.brief),
               chapter: renderParagraphs(input.paragraphs),
               targets: [...problems]
                 .map(([id, list]) => `[${id}]\n${list.map((p) => `- ${p}`).join('\n')}`)
@@ -235,11 +232,7 @@ export async function rewriteForRequest(
           {
             type: 'text',
             text: prompt.render({
-              brief: JSON.stringify({
-                voice: input.brief.voice,
-                phrases: input.brief.phrases,
-                tone: input.brief.tone,
-              }),
+              brief: briefForPrompt(input.brief),
               chapter: renderParagraphs(input.paragraphs),
               action: input.action,
               wish: input.wish,

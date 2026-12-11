@@ -7,7 +7,7 @@ import { DB } from '../db/db.module';
 export const POSTHOG = Symbol('POSTHOG');
 
 // Det, servicen bruger af PostHog. Null uden for produktion.
-export type PostHogClient = Pick<PostHog, 'capture' | 'shutdown'> | null;
+type PostHogClient = Pick<PostHog, 'capture' | 'shutdown'> | null;
 
 /**
  * Hændelser til PostHog (EU) fra api'en. Sendes kun for brugere med samtykke 3

@@ -17,3 +17,7 @@ export const updatedAt = () =>
  */
 export const oneOf = (column: string, values: readonly string[]): SQL =>
   sql.raw(`${column} in (${values.map((v) => `'${v}'`).join(', ')})`);
+
+/** Check-constraint for en text[]-kolonne: mindst én værdi, og kun værdier fra zod-enummet. */
+export const subsetOf = (column: string, values: readonly string[]): SQL =>
+  sql.raw(`cardinality(${column}) > 0 and ${column} <@ array[${values.map((v) => `'${v}'`).join(', ')}]::text[]`);

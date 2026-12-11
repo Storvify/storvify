@@ -1,9 +1,10 @@
 import { useSendFeedback } from '@storvify/api-client';
-import { CreateFeedbackSchema, FeedbackTopicSchema, type FeedbackTopic } from '@storvify/shared';
+import { CreateFeedbackSchema, FeedbackTopicSchema, type FeedbackTopic, FEEDBACK_MESSAGE_MAX } from '@storvify/shared';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { CheckIcon, InfoIcon, SendIcon } from '../../components/icons';
-import { choiceClass, fieldClass, labelClass, sendErrorKey, SentMessage, SupportPage } from '../../components/support/support-page';
+import { sendErrorKey, SentMessage, SupportPage } from '../../components/support/support-page';
+import { choiceClass, fieldClass, labelClass } from '../../components/ui/field';
 import { useI18n } from '../../i18n/i18n';
 
 // Giv feedback (kundedashboard-canvasset). Gemmes i tabellen feedback, som
@@ -83,7 +84,7 @@ export function Feedback() {
             value={message}
             onChange={(event) => setMessage(event.target.value)}
             placeholder={t('feedback.messagePlaceholder')}
-            maxLength={5000}
+            maxLength={FEEDBACK_MESSAGE_MAX}
             rows={5}
             aria-invalid={messageMissing || undefined}
             aria-describedby={messageMissing ? 'feedback-message-error' : undefined}

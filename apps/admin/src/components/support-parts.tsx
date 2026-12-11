@@ -1,4 +1,4 @@
-import { ApiError } from '@storvify/api-client';
+import { hasStatus } from '@storvify/api-client';
 import { ADMIN_PAGE_SIZE } from '@storvify/shared';
 import type { ReactNode } from 'react';
 import { useI18n } from '../i18n/i18n';
@@ -11,12 +11,22 @@ export function formatDateTime(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
+/**
+ * Fejllinjen efter en handling, der ikke lykkedes. Kun når show er sand.
+ * className er til placeringen i rækken (fx mr-auto).
+ */
+export function MutationError({ show, className = '' }: { show: boolean; className?: string }) {
+  const { t } = useI18n();
+  if (!show) return null;
+  return <p className={`text-[15px] text-error ${className}`.trim()}>{t('support.error')}</p>;
+}
+
 /** Skelettet, mens data hentes, eller fejlen i stedet for siden. Null, når data er klar. */
 export function LoadState({ pending, error, skeleton }: { pending: boolean; error: unknown; skeleton: ReactNode }) {
   const { t } = useI18n();
   if (pending) return skeleton;
   if (!error) return null;
-  const forbidden = error instanceof ApiError && error.status === 403;
+  const forbidden = hasStatus(error, 403);
   return (
     <Card>
       <p>{t(forbidden ? 'support.forbidden' : 'support.error')}</p>
@@ -24,7 +34,7 @@ export function LoadState({ pending, error, skeleton }: { pending: boolean; erro
   );
 }
 
-export function PageHeader({ title, lead, action }: { title: string; lead?: string; action?: ReactNode }) {
+export function PageHeader({ title, lead, action }: { title: string; lead?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1.5">
@@ -134,6 +144,11 @@ export function FilterChips<T extends string | number>({
  */
 export const chipClass =
   'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector bg-base-200 px-4 text-[15px] transition-colors hover:bg-base-300 aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
+
+// Valgt: tonet flade og flueben. Fravalgt: dæmpet med en tom cirkel. Den
+// fulde primary-flade er kun til knappen, der udfører handlingen.
+export const toggleChip =
+  'flex h-11 items-center gap-2 rounded-full bg-base-300/60 px-4 text-[15px] text-base-content/55 transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content disabled:opacity-50';
 
 /**
  * Knap til en handling, der ikke er den primære: en blød flade uden kant.

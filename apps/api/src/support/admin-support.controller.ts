@@ -15,6 +15,7 @@ import {
   type ArchiveFeedback,
   type AttachmentUrl,
   type CreateFeedbackFromMessage,
+  type CreatedFeedback,
   type SendSupportMessage,
   type SupportAttachment,
   type SupportUnread,
@@ -55,7 +56,7 @@ export class AdminSupportController {
     @UserId() staffId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(CreateFeedbackFromMessageSchema)) input: CreateFeedbackFromMessage,
-  ): Promise<{ id: string }> {
+  ): Promise<CreatedFeedback> {
     return this.support.createFromMessage(id, staffId, input);
   }
 

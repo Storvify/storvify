@@ -7,7 +7,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { bookChapters, bookWritings, chapterRequests, type Db } from '@storvify/db';
+import { bookChapters, bookWritings, chapterRequests, isUniqueViolation, type Db } from '@storvify/db';
 import {
   AUDIO_BUCKET,
   countWords,
@@ -20,13 +20,11 @@ import {
   type CreateChapterRequest,
   type SaveAudioRequest,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
 import { BookAudioService } from '../book-audio/book-audio.service';
 import { BooksService } from '../books/books.service';
-import { DB } from '../db/db.module';
+import { DB, SUPABASE, type Supabase } from '../db/db.module';
 
 const EXTENSIONS: Record<AudioMimeType, string> = {
   'audio/webm': 'webm',
@@ -57,13 +55,12 @@ export class ChaptersService {
     private readonly books: BooksService,
     @InjectQueue(QUEUES.chapterRequests) private readonly queue: Queue<ChapterRequestJob>,
     private readonly bookAudio: BookAudioService,
+    @Inject(SUPABASE) private readonly supabase: Supabase,
   ) {}
 
-  // Den hemmelige nøgle, fordi bucket'en er privat. Oprettes først ved brug.
+  // Den hemmelige nøgle, fordi bucket'en er privat.
   private get audio() {
-    return createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    }).storage.from(AUDIO_BUCKET);
+    return this.supabase.storage.from(AUDIO_BUCKET);
   }
 
   // Før købet er kun kapitel 1 med (betalingsmuren, docs/DOMAIN.md). Det
@@ -323,8 +320,3 @@ export class ChaptersService {
 
 const isOpen = (status: ChapterRequest['status']) =>
   (OPEN_REQUEST_STATUSES as readonly string[]).includes(status);
-
-function isUniqueViolation(err: unknown): boolean {
-  const code = (e: unknown) => (e as { code?: string } | null)?.code;
-  return code(err) === '23505' || code((err as { cause?: unknown } | null)?.cause) === '23505';
-}

@@ -1,10 +1,10 @@
 import type { IconBaseProps, IconType } from 'react-icons';
-import { FaLinkedin } from 'react-icons/fa6';
 import {
   LuAlignLeft,
   LuBookOpen,
   LuCheck,
   LuChevronDown,
+  LuChevronRight,
   LuClock,
   LuGift,
   LuGlobe,
@@ -27,7 +27,7 @@ import {
   LuTrash,
   LuX,
 } from 'react-icons/lu';
-import { SiBluesky, SiInstagram, SiThreads, SiX } from 'react-icons/si';
+import { SiBluesky, SiFacebook, SiInstagram, SiThreads, SiX } from 'react-icons/si';
 
 // Alle ikoner kommer fra react-icons. Lucide får designsystemets streg på 1.8.
 // Ikonerne er dekorative: knappen eller linket omkring dem bærer navnet.
@@ -60,6 +60,7 @@ export const PhoneIcon = lucide(LuSmartphone);
 export const CloseIcon = lucide(LuX);
 // Lydbogsafspilleren i telefonen på forsiden.
 export const ChevronDownIcon = lucide(LuChevronDown);
+export const ChevronRightIcon = lucide(LuChevronRight);
 export const ListIcon = lucide(LuList);
 export const HeadphonesIcon = lucide(LuHeadphones);
 export const TextIcon = lucide(LuAlignLeft);
@@ -80,4 +81,4 @@ export const InstagramIcon = brand(SiInstagram);
 export const BlueskyIcon = brand(SiBluesky);
 export const XIcon = brand(SiX);
 export const ThreadsIcon = brand(SiThreads);
-export const LinkedInIcon = brand(FaLinkedin);
+export const FacebookIcon = brand(SiFacebook);

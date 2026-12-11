@@ -48,7 +48,7 @@ export function GiftSMark({ className }: { className: string }) {
   );
 }
 
-export interface GiftFaceProps {
+interface GiftFaceProps {
   recipientName: string;
   fromName: string;
   // Indløst: farverne bliver, og "Gavebevis" øverst til højre bliver en tydelig "Indløst".
@@ -106,7 +106,7 @@ export function GiftFace({ recipientName, fromName, redeemed, aside }: GiftFaceP
   );
 }
 
-export interface GiftCardProps {
+interface GiftCardProps {
   recipientName: string;
   fromName: string;
   state: 'active' | 'redeemed';

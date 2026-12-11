@@ -97,34 +97,6 @@ export const paragraphReviseEnV1: PromptDefinition<ReviseVars> = {
 
 type ReadVars = { book: string };
 
-export const bookReadDaV1: PromptDefinition<ReadVars> = {
-  id: 'book-read',
-  version: 1,
-  locale: 'da',
-  system:
-    'Du læser en hel personlig bog igennem, før kunden får den. Find det, der kun ses på ' +
-    'tværs af kapitler: overgange, der ikke hænger sammen, gentagelser, navne stavet ' +
-    'forskelligt, en tidslinje, der ikke holder, og en slutning, der ikke lander. Ret kun ' +
-    'det, der er galt, og kun med fakta og svar. Svar med en liste af rettelser: afsnittets ' +
-    'id, den nye tekst til hele afsnittet, dets fakta (fx F3) og grunden. Er bogen i orden, ' +
-    'er listen tom.',
-  render: ({ book }) => `# Bogen\n\n${book}`,
-};
-
-export const bookReadEnV1: PromptDefinition<ReadVars> = {
-  id: 'book-read',
-  version: 1,
-  locale: 'en',
-  system:
-    'You read a whole personal book before the customer gets it. Find what only shows ' +
-    'across chapters: transitions that do not connect, repetition, names spelled ' +
-    "differently, a timeline that doesn't hold, and an ending that doesn't land. Only fix " +
-    'what is wrong, and only with the facts and answers. Answer with a list of corrections: ' +
-    'the paragraph id, the new text for the whole paragraph, its facts (e.g. F3) and the ' +
-    'reason. If the book is fine, the list is empty.',
-  render: ({ book }) => `# The book\n\n${book}`,
-};
-
 // v2: kapitel 1 er låst (markeret [låst]), fordi kunden læste og hørte det
 // som smagsprøve før købet. Det, de så, skal være det, de får.
 export const bookReadDaV2: PromptDefinition<ReadVars> = {

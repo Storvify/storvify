@@ -1,0 +1,1 @@
+ALTER TABLE "stock_photos" ADD COLUMN "is_premium" boolean DEFAULT false NOT NULL;

@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useI18n } from '../i18n/i18n';
 import { CloseIcon, SearchIcon } from './icons';
 
-export type ThreadSearchValue = { q?: string; topic?: ContactTopic; origin?: ThreadOriginFilter };
+type ThreadSearchValue = { q?: string; topic?: ContactTopic; origin?: ThreadOriginFilter };
 
 type Tag = { key: 'topic'; value: ContactTopic } | { key: 'origin'; value: ThreadOriginFilter };
 
@@ -211,7 +211,7 @@ export function ThreadSearch({
                       // Fokus bliver i feltet, så menuen ikke lukker.
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => apply(tag)}
-                      className="h-8 rounded-selector border border-base-300 px-3 text-[13px] transition-colors hover:bg-base-300 aria-selected:border-base-content aria-selected:bg-base-300"
+                      className="h-8 rounded-selector bg-base-300/60 px-3 text-[13px] transition-colors hover:bg-base-300 aria-selected:bg-primary/15 aria-selected:font-medium"
                     >
                       {label(tag)}
                     </button>

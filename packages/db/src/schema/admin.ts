@@ -6,9 +6,9 @@ import {
   type AdminTarget,
   type GiftIssueReason,
 } from '@storvify/shared';
-import { index, check, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { index, check, date, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { authUsers } from 'drizzle-orm/supabase';
-import { createdAt, oneOf } from './columns';
+import { createdAt, oneOf, updatedAt } from './columns';
 import { profiles } from './profiles';
 
 /**
@@ -42,3 +42,32 @@ export const adminActions = pgTable(
     check('admin_actions_reason_check', oneOf('reason', GiftIssueReasonSchema.options)),
   ],
 ).enableRLS();
+
+/**
+ * Vores faste udgifter pr. måned (server, Supabase, abonnementer), som vi
+ * selv retter i admin. Bruges til break-even i omkostningerne (#107). Intet om
+ * kunderne. Uden policies: kun api'en læser og skriver.
+ */
+export const fixedCosts = pgTable('fixed_costs', {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  // Øre pr. måned.
+  amount: integer().notNull(),
+  // Den af os, der sidst rettede den.
+  changedBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}).enableRLS();
+
+/**
+ * Datoen, omkostningerne tæller fra (#107), så forbrug og køb fra test før
+ * lanceringen ikke tæller med. Den nyeste række gælder; rækkerne er loggen
+ * over ændringer. null tæller alt med. Uden policies: kun api'en.
+ */
+export const costSettings = pgTable('cost_settings', {
+  id: uuid().primaryKey().defaultRandom(),
+  // Dansk dato.
+  countsFrom: date({ mode: 'string' }),
+  changedBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}).enableRLS();

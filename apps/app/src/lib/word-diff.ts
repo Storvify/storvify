@@ -1,7 +1,7 @@
 // Ord-for-ord-forskel mellem et afsnit før og efter et ønske, så det ændrede
 // kan markeres i teksten, og kun de gamle ord vises under "Før:".
 
-export interface DiffPiece {
+interface DiffPiece {
   text: string;
   changed: boolean;
 }

@@ -40,3 +40,7 @@ export const InvitePreviewSchema = z.object({
   state: z.enum(['open', 'own', 'yours', 'used', 'closed']),
 });
 export type InvitePreview = z.infer<typeof InvitePreviewSchema>;
+
+/** Svaret, når en invitation tages imod: bogen, brugeren nu har adgang til. */
+export const AcceptInviteResultSchema = z.object({ bookId: z.uuid() });
+export type AcceptInviteResult = z.infer<typeof AcceptInviteResultSchema>;

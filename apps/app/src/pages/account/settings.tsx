@@ -33,7 +33,7 @@ import { ChangePasswordDialog } from '../../components/auth/change-password-dial
 import { Avatar } from '../../components/ui/avatar';
 import { squareJpeg } from '../../lib/avatar-image';
 import { hasPassword } from '../../lib/current-password';
-import { useI18n } from '../../i18n/i18n';
+import { useI18n, type Translate } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { useAvatarUrl, useDisplayName } from '../../lib/user';
 
@@ -433,7 +433,7 @@ function PrivacyRows({ userId }: { userId: string }) {
 
 const deviceIcons = { phone: PhoneIcon, tablet: TabletIcon, computer: ComputerIcon };
 
-function deviceName(session: DeviceSession, t: ReturnType<typeof useI18n>['t']): string {
+function deviceName(session: DeviceSession, t: Translate): string {
   if (session.browser && session.os) return t('settings.deviceOn', { browser: session.browser, os: session.os });
   return session.browser ?? session.os ?? t('settings.unknownDevice');
 }

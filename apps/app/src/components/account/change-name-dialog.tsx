@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { FormError } from '../ui/form-error';
+import { PERSON_NAME_MAX } from '@storvify/shared';
 
 // Ret navnet fra indstillinger. Samme ramme som omdøb bog: feltet er udfyldt
 // og markeret, så man kan skrive det nye med det samme. Navnet vises overalt i
@@ -51,7 +52,7 @@ export function ChangeNameDialog({ userId, name, onClose }: { userId: string; na
             autoComplete="name"
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            maxLength={100}
+            maxLength={PERSON_NAME_MAX}
             required
             className="input input-lg w-full text-[17px]"
           />

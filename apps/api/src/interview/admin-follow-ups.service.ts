@@ -11,7 +11,7 @@ import {
   topicFollowUps,
   type Db,
 } from '@storvify/db';
-import { getPrompt, getTemplate } from '@storvify/prompts';
+import { getPrompt, getTemplate, promptTag } from '@storvify/prompts';
 import {
   ADMIN_PAGE_SIZE,
   FOLLOW_UP_DEFAULTS,
@@ -183,7 +183,7 @@ export class AdminFollowUpsService {
       .orderBy(desc(followUpThresholds.createdAt));
     const [current] = history;
     return {
-      promptVersion: `${prompt.id}@${prompt.version}`,
+      promptVersion: promptTag(prompt),
       rules: prompt.system,
       thresholds: current
         ? { told: current.told, assumes: current.assumes, hard: current.hard }

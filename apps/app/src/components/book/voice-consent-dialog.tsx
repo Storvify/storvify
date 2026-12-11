@@ -6,26 +6,13 @@ import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useI18n } from '../../i18n/i18n';
 import { FormError } from '../ui/form-error';
 import { CheckIcon } from '../icons';
+import { guideSeen, markGuideSeen } from '../../lib/guide-seen';
 
 const ASKED_KEY = (bookId: string) => `storvify.voiceAsked.${bookId}`;
 
 // Er spørgsmålet besvaret for bogen på denne enhed, vises det ikke igen ved en
 // genindlæsning. Lageret kan være spærret (privat vindue); så vises det igen.
-export function voiceAsked(bookId: string) {
-  try {
-    return localStorage.getItem(ASKED_KEY(bookId)) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function markVoiceAsked(bookId: string) {
-  try {
-    localStorage.setItem(ASKED_KEY(bookId), '1');
-  } catch {
-    // Intet gemt; spørgsmålet kan komme igen.
-  }
-}
+export const voiceAsked = (bookId: string) => guideSeen(ASKED_KEY(bookId));
 
 // Første gang samtykke 2 spørges om: før mini-guiden, når kontoen ikke har
 // sagt ja (docs/STORY_FLOW.md, "Samtykke"). Ja og nej har samme vægt, og der
@@ -53,7 +40,7 @@ export function VoiceConsentDialog({
   }, [open]);
 
   function finish() {
-    markVoiceAsked(bookId);
+    markGuideSeen(ASKED_KEY(bookId));
     onDone();
   }
 

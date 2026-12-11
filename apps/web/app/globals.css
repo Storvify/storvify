@@ -26,6 +26,9 @@
   --color-accent-content: #45062a;
   --color-neutral: #431521;
   --color-neutral-content: #fcf6ea;
+  /* Fejl i formularer (indløs-modalen), samme rød som appen. */
+  --color-error: #c2362f;
+  --color-error-content: #fcf6ea;
   --radius-selector: 1rem;
   --radius-field: 2rem;
   --radius-box: 1.5rem;
@@ -236,8 +239,43 @@ html:not([data-signed-in]) .sv-signed-in {
   }
 }
 
+/* Formularfelter på landingen, som appens login-felter (apps/app, .input
+   input-lg med index.css' regler): tynd kant, 12 px hjørner, og fokus er én
+   mørk streg uden ring udenom. Ikke daisyUI's input, der tager temaets
+   --radius-field og bliver en pille som knapperne. */
+@utility sv-field {
+  @apply h-12 w-full rounded-[12px] border border-base-content/20 bg-base-100 px-3 text-lg focus:border-base-content focus:shadow-[inset_0_0_0_1px_var(--color-base-content)] focus:outline-none aria-invalid:border-error;
+}
+
+/* Indløs-modalen (components/redeem-dialog.tsx): trinnet glider op, og
+   gavekortet drejer på plads, når koden er fundet. */
+.sv-reveal {
+  animation: sv-menu-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sv-reveal-card {
+  animation: sv-card-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+@keyframes sv-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotate(-6deg) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-reveal,
+  .sv-reveal-card {
+    animation: none;
+  }
+}
+
 /* <main> får kun fokus fra Spring til indhold, og skal ikke have en ring om
    hele siden. */
 main:focus {
   outline: none;
+}
+
+/* Cookiebanneret. data-cookie-prompt sættes af et script i <head>, når der
+   ikke er truffet et valg (lib/cookie-prompt.ts). */
+html:not([data-cookie-prompt]) .sv-cookie-banner {
+  display: none;
 }

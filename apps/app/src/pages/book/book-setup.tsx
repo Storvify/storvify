@@ -1,5 +1,5 @@
 import {
-  ApiError,
+  hasStatus,
   useBook,
   useBookSetup,
   useBookTopics,
@@ -42,9 +42,9 @@ import { inBookOrder } from '../../components/book/topic-order';
 import { useI18n } from '../../i18n/i18n';
 import { FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
-import { bookPath } from '../../lib/stages';
+import { bookPath, newBookPath } from '../../lib/paths';
 
-// Opsætningen af en ny bog, før storyflowet (routes/story.tsx), i fuld skærm uden header (designet "Storvify -
+// Opsætningen af en ny bog, før storyflowet (pages/book/story.tsx), i fuld skærm uden header (designet "Storvify -
 // Start/StoryFlow"). Arkitekturen står i docs/STORY_FLOW.md. Har bogtypen et
 // emnekatalog, vælges emnerne bagefter (/books/create/topics?type=). Bogen
 // oprettes først, når opsætningen er færdig, så et afbrudt forløb ikke
@@ -65,7 +65,7 @@ function NewBookSetup({ step }: { step: string | undefined }) {
   const [params] = useSearchParams();
   const templateId = BookTemplateIdSchema.safeParse(params.get('type')).data;
   if (step === undefined) return <SetupScreen step="type" templateId={templateId} />;
-  if (step !== 'topics' || !templateId) return <Navigate to="/books/create" replace />;
+  if (step !== 'topics' || !templateId) return <Navigate to={newBookPath()} replace />;
   return <SetupScreen step="topics" templateId={templateId} />;
 }
 
@@ -75,11 +75,11 @@ function ExistingBookSetup({ id, step }: { id: string; step: string | undefined 
 
   if (isPending || setup.isPending) return null;
   if (error || setup.error) return <Navigate to="/" replace />;
-  if (book.setupStep === null) return <Navigate to={`/books/${id}`} replace />;
+  if (book.setupStep === null) return <Navigate to={bookPath(id)} replace />;
   const current = SetupStepSchema.safeParse(step);
   // Man kan gå tilbage til et klaret trin, men ikke springe frem.
   if (!current.success || SETUP_STEPS.indexOf(current.data) > SETUP_STEPS.indexOf(book.setupStep)) {
-    return <Navigate to={`/books/${id}/setup/${book.setupStep}`} replace />;
+    return <Navigate to={bookPath(id, 'setup', book.setupStep)} replace />;
   }
   return <SetupScreen step={current.data} book={book} answers={setup.data} />;
 }
@@ -109,8 +109,7 @@ function SetupScreen({
   // ser man, når man siden åbner bogen fra biblioteket.
   function goTo(next: Book, fromTopics: boolean) {
     const done = fromTopics ? 'interview' : 'story';
-    const path = next.setupStep ? `setup/${next.setupStep}` : done;
-    navigate(`${bookPath(next)}/${path}`, { replace: true });
+    navigate(next.setupStep ? bookPath(next, 'setup', next.setupStep) : bookPath(next, done), { replace: true });
   }
 
   // En ny bog oprettes med det hele, når sidste trin er klaret. En bog fra
@@ -136,9 +135,9 @@ function SetupScreen({
     if (storyMethod(type) === 'free') return create.mutate({ templateId: type }, options);
     setLoading(true);
     loadTopics(type, locale)
-      .then(() => navigate(`/books/create/topics?type=${type}`, { replace: true }))
+      .then(() => navigate(`${newBookPath('topics')}?type=${type}`, { replace: true }))
       .catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 404)
+        if (hasStatus(err, 404))
           create.mutate({ templateId: type }, options);
         else setError(true);
       })
@@ -176,7 +175,7 @@ function TypeStep({
   const guided = storyMethod(templateId) === 'guided';
   // Kataloget hentes, mens typen vælges, så knappen ved, om bogen oprettes nu.
   const catalog = useTemplateTopics(templateId, locale, !book && guided);
-  const noTopics = catalog.error instanceof ApiError && catalog.error.status === 404;
+  const noTopics = hasStatus(catalog.error, 404);
   return (
     <SetupShell
       step="type"
@@ -209,7 +208,7 @@ function BookTopicsStep(props: StepProps & { book: Book }) {
     <TopicsStep
       {...props}
       catalog={catalog}
-      back={`${bookPath(props.book)}/setup/type`}
+      back={bookPath(props.book, 'setup', 'type')}
       templateId={props.book.templateId}
     />
   );
@@ -222,7 +221,7 @@ function NewTopicsStep(props: StepProps & { templateId: BookTemplateId }) {
     <TopicsStep
       {...props}
       catalog={catalog}
-      back={`/books/create?type=${props.templateId}`}
+      back={`${newBookPath()}?type=${props.templateId}`}
     />
   );
 }

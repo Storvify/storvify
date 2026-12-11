@@ -86,16 +86,18 @@ er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
 logget ind på GHCR med et classic token med kun `read:packages`.
 
 Stripe (smagsprøvens betaling): `STRIPE_SECRET_KEY` (begrænset `rk_`-nøgle
-med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Read og Prices:
-Read), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
+med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Read, Prices:
+Read og Charges and Refunds: Write), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
 `STRIPE_PUBLISHABLE_KEY` (`pk_test_` i Development, `pk_live_` i Production;
 appen bundler den til betalingssiden) ligger i Infisical under både
 Development og Production. Webhooken i Stripe peger på
 `https://api.storvify.com/stripe/webhook` med hændelserne
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed` og `checkout.session.expired` (de to
-sidste giver reserveret kredit tilbage). Lokalt sender `stripe listen
---events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired
+sidste giver reserveret kredit tilbage) og refusionerne `refund.created`,
+`refund.updated`, `refund.failed` og `charge.refunded` (docs/DOMAIN.md,
+"Refusion"). Lokalt sender `stripe listen
+--events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated,refund.failed,charge.refunded
 --forward-to localhost:4000/stripe/webhook` hændelserne videre og viser sin
 egen `whsec_`, som skal stå i Development. CLI'en skal være logget ind på
 Storvify sandbox (`stripe login`).
@@ -108,15 +110,40 @@ shared, prompts, db, lockfilen eller rodens schema ændres. Det bygger
 `ghcr.io/storvify/storvify-worker:latest` og `:<sha>`. Imaget starter
 `dist/main.js` via `varlock run` og henter værdier fra Infisical ved opstart
 som api. Workeren har ingen HTTP-server, så imaget har ingen healthcheck og
-ingen port. Migrationer kører kun i api'en. Imaget installerer ffmpeg
-(`apk add --no-cache ffmpeg`), som udklippet af stemmeprøven bruger. Lokalt
-kræver udklippet `brew install ffmpeg`.
+ingen port. Migrationer kører kun i api'en. Imaget er Debian
+(`node:22-bookworm-slim`), ikke Alpine, fordi Remotion kræver glibc. Det
+installerer ffmpeg, som udklippet af stemmeprøven bruger, og de biblioteker og
+den Chrome Headless Shell, som Remotion renderer opslagenes grafik med.
+Lokalt kræver udklippet `brew install ffmpeg`; Remotion henter selv sin
+browser første gang.
 
 I Coolify er worker en Docker Image-app (`ghcr.io/storvify/storvify-worker`,
 tag `latest`) i Storvify / production, sat op som api, men uden domæne, uden
 exposed port og med healthcheck slået fra. Env vars er de samme fire
 `INFISICAL_*` som på api. Den skal ligge i samme projekt og netværk som Redis.
 GitHub-secret: `COOLIFY_WORKER_DEPLOY_WEBHOOK` (deploy-URL'en fra appen).
+
+Opslagene udgives på to profiler. `META_PAGE_ID` og `META_IG_USER_ID` er den
+engelske (internationale) side og Instagram-konto, `META_PAGE_ID_DA` og
+`META_IG_USER_ID_DA` den danske. Alle fire ligger kun i workerens pick-liste.
+Samme `META_SYSTEM_USER_TOKEN` bruges til begge, så System User'en skal have
+adgang til begge sider og konti i Business Manager (indhold og indsigt).
+Tokenet skal have `instagram_basic`, `instagram_content_publish`,
+`instagram_manage_insights`, `instagram_manage_contents` (sletning af
+opslag om en bog, hvis samtykke trækkes tilbage), `pages_show_list`,
+`pages_read_engagement` og `pages_manage_posts`. Kommentarerne på opslagene
+kræver desuden `instagram_manage_comments` (læse og svare på Instagram),
+`pages_read_user_content` (læse på Facebook) og `pages_manage_engagement`
+(svare på Facebook). Mangler de, logger workeren fejlen pr. opslag, og
+fanen Kommentarer i admin forbliver tom.
+
+AI-udkastene til opslag kalder Claude med `ANTHROPIC_API_KEY_MARKETING` (kun
+worker), ikke med bøgernes `ANTHROPIC_API_KEY`. Marketing kan så have sin egen
+beløbsgrænse i Anthropic Console, og forbruget ses for sig dér. Prisen pr. kald
+logges stadig i `ai_usage` (trinnet `social_drafts`, uden bog).
+
+`BFL_API_KEY` er Black Forest Labs (bfl.ai), betaling efter forbrug; kun
+workeren. Den bruges til Flux-redigering af fotos i biblioteket.
 
 ### web (storvify.dk og storvify.com)
 
@@ -217,10 +244,16 @@ som med Sentry.
   tæller sidevisningernes unikke besøgende på de to landingsdomæner med
   PostHogs query-API og genbruger tallet i 10 minutter. En besøgende tæller én
   gang pr. dag, fordi hashet skifter dagligt. Nøglen er
-  `POSTHOG_PERSONAL_API_KEY` (`phx_…`, hemmelig, kun i `apps/api`): en personlig
+  `POSTHOG_PERSONAL_API_KEY` (`phx_…`, hemmelig, kun i `apps/api` og
+  `apps/worker`): en personlig
   API-nøgle med kun `query:read` og kun adgang til Storvify-projektet. Den skal
   ligge i Infisical under både Development og Production, ellers starter api'en
   ikke.
+- **Besøg pr. opslag** (`packages/shared/src/posthog-query.ts`): samme nøgle.
+  Api'en viser besøgende pr. opslag under Statistik → Opslag i admin, og workeren
+  giver tallet til Claude med ugens bedste opslag. Et opslags link har
+  `utm_content` = opslagets id. Fejler PostHog, vises "–", og udkastene laves
+  uden tallet.
 - **Api'en** (`apps/api/src/analytics/`) sender `book_stage_reached` med trin og
   bogtype, når skaberens bog har nået et nyt trin. `books.tracked_stage` husker
   det sidst målte, så hvert trin sendes én gang. Trinnet udregnes, når bogen
@@ -394,6 +427,6 @@ til `https://api.storvify.com/inbound-mail`.
   (krav fra BullMQ) og `appendonly yes`.
 - **DNS:** Cloudflare, wildcard `*` → VPS. Domænet er registreret hos Simply.
 - **Backups:** Coolify-backup hver nat kl. 3 til R2 `storvify-backups` (EU,
-  30 dages lifecycle). Medier i R2 `storvify-media`.
+  30 dages lifecycle). Filer ligger i Supabase Storage, ikke i R2.
 - **Secrets til selve serveren:** Infisical-projektet `Storvify-VPS`.
 - **Overvågning:** UptimeRobot.

@@ -1,19 +1,17 @@
 import type { Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
-import { CheckIcon, ClockIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/icons';
+import { CheckIcon, ChevronRightIcon, ClockIcon, GiftIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/icons';
 import { SiteFooterBar } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { WaveEdge } from '@/components/wave-edge';
-import { appUrl, siteUrls } from '@/lib/app-url';
-import { content, giftPrice, giftSlug, siteUrl } from '@/lib/content';
-import { LOGO } from '@/lib/brand';
+import { GiftCard } from '@/components/gift-card';
+import { appLinks, siteUrls } from '@/lib/app-url';
+import { content, giftPrice, giftSlug, redeemHash, siteUrl } from '@/lib/content';
+import { container, h2 } from '@/lib/layout';
 
 // Gavesiden til den, der giver: storvify.dk/gave og storvify.com/gift.
 // Tekst i [klammer] er forretningsregler, der ikke er afgjort endnu.
 
-const container = 'mx-auto max-w-[1248px] px-[clamp(16px,6vw,96px)]';
-const h2 =
-  'text-[clamp(32px,4vw,44px)] leading-[1.15] font-bold tracking-[-0.02em] max-sm:text-balance';
 const easyIcons = [MicIcon, PhoneIcon, ClockIcon, PenIcon];
 // Kun til tegningen af gavebeviset. Rigtige koder er lange og tilfældige.
 const sampleCode = 'K7Q2-9XMF-4T8P';
@@ -49,96 +47,12 @@ export function giftPageMetadata(locale: Locale): Metadata {
   };
 }
 
-// Gavebeviset, som det ser ud i appen (apps/app, components/gifts/gift-card.tsx):
-// forsiden "Aftenrød" med logoet, sloganet, til og fra, og koden nederst til
-// højre. Alt skaleres med kortets bredde (cqw).
-const GIFT_FRONT = 'linear-gradient(160deg, #45062A 0%, #45062A 40%, #A01C47 85%, #C4234F 110%)';
-
-function GiftCard({ locale }: { locale: Locale }) {
-  const card = content[locale].giftPage.card;
-  return (
-    <div
-      role="img"
-      aria-label={card.label}
-      className="@container mx-auto w-full max-w-[400px] -rotate-3"
-    >
-      {/* daisyUI hover-3d som i appen: kortet vipper efter musen, roligere end
-          standarden (4 grader og 1.02 i zoom). De otte tomme div'er er felterne,
-          der fanger musens position. */}
-      <div className="hover-3d w-full">
-        <div
-          // Den tynde lyse kant skiller kortet fra sidens bordeaux top.
-          className="relative aspect-[16/10] w-full overflow-hidden rounded-[3.75cqw] text-[#FCF6EA] shadow-[0_40px_60px_-30px_rgba(0,0,0,0.6)] ring-1 ring-[#FCF6EA]/25 [transform:rotate3d(var(--transform),0,4deg)] [.hover-3d:hover>&]:scale-[1.02]"
-          style={{ background: GIFT_FRONT }}
-        >
-          {/* Det store S fra logoet som vandmærke. */}
-          <svg
-            aria-hidden="true"
-            className="absolute -top-[6.25cqw] -right-[23.4cqw] size-[72cqw] opacity-[0.08]"
-            viewBox="-10 -5 110 110"
-          >
-            <path
-              d="M 72 25 C 66 17, 55 14, 45 15.5 C 32 17.5, 26 28, 31.5 37 C 37 46, 63 47.5, 69 58.5 C 75 69.5, 67 83.5, 51.5 84.5 C 42 85, 35 82, 30 77.5"
-              fill="none"
-              stroke="#FFD0CB"
-              strokeWidth="12.5"
-              strokeLinecap="round"
-            />
-            <circle cx="21.6" cy="69.6" r="5.4" fill="#FFD0CB" />
-            <circle cx="14.8" cy="60.6" r="3.5" fill="#FFD0CB" />
-          </svg>
-          <div className="relative flex h-full flex-col justify-between px-[6.9cqw] py-[6.25cqw]">
-            <div className="flex items-center justify-between">
-              {/* Logoet som maske, så det får den lyse gradient til mørk flade. */}
-              <span
-                className="inline-block aspect-[711/212] h-[1.1em] bg-linear-to-r from-[#FFD0CB] to-[#FF665E] text-[4.4cqw]"
-                style={{
-                  maskImage: `url(${LOGO})`,
-                  maskSize: 'contain',
-                  maskRepeat: 'no-repeat',
-                  maskPosition: 'center',
-                }}
-              />
-              <span className="text-[2cqw] font-medium tracking-[0.12em] text-[#FFD0CB] uppercase">
-                {card.title}
-              </span>
-            </div>
-            <div className="flex max-w-[74%] flex-col gap-[1.6cqw]">
-              <span className="text-[2.8cqw] text-[#FFD0CB]">
-                {card.to} {card.toName}
-              </span>
-              <p className="text-[6.9cqw] leading-[1.06] tracking-[-0.03em]">
-                {card.slogan1}
-                <br />
-                <span className="bg-linear-to-r from-[#FFD0CB] via-[#FF8A80] via-60% to-[#FF665E] bg-clip-text font-medium text-transparent">
-                  {card.slogan2}
-                </span>
-              </p>
-            </div>
-            <div className="flex items-end justify-between gap-[2.5cqw]">
-              <span className="min-w-0 truncate text-[2.65cqw] opacity-80">
-                {card.from} {card.fromName}
-              </span>
-              <span className="shrink-0 font-mono text-[2.65cqw] font-bold tracking-[0.1em]">
-                {sampleCode}
-              </span>
-            </div>
-          </div>
-        </div>
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export async function GiftPage({ locale }: { locale: Locale }) {
   const t = content[locale];
   const g = t.giftPage;
   const otherLocale = locale === 'da' ? 'en' : 'da';
   const site = await siteUrls();
-  const buyHref = `${await appUrl()}/gifts?lang=${locale}`;
+  const buyHref = (await appLinks(locale)).gifts;
   const buy = (
     <a href={buyHref} className="btn btn-secondary btn-lg h-14 px-8 font-bold max-sm:w-full">
       {g.buy}
@@ -196,8 +110,29 @@ export async function GiftPage({ locale }: { locale: Locale }) {
                 {g.howLink}
               </a>
             </div>
+            {/* Til modtageren: åbner indløs-modalen (components/redeem-dialog.tsx).
+                Samme kort som på appens opret konto og login, i lyse farver til
+                den bordeaux top. */}
+            <a
+              href={`#${redeemHash[locale]}`}
+              className="flex w-full max-w-md items-center gap-3 rounded-xl border border-primary-content/25 bg-primary-content/10 px-4 py-3 text-base text-primary-content transition-colors hover:bg-primary-content/15"
+            >
+              <GiftIcon className="size-6 shrink-0 text-secondary" />
+              <span className="flex-1 font-bold">{t.redeem.giftPagePrompt}</span>
+              <span className="inline-flex items-center gap-0.5 font-bold">
+                {t.redeem.giftPageLink}
+                <ChevronRightIcon className="size-4" />
+              </span>
+            </a>
           </div>
-          <GiftCard locale={locale} />
+          <GiftCard
+            text={g.card}
+            toName={g.card.toName}
+            fromName={g.card.fromName}
+            code={sampleCode}
+            label={g.card.label}
+            className="mx-auto max-w-[400px] -rotate-3"
+          />
         </div>
 
         <WaveEdge position="bottom" />

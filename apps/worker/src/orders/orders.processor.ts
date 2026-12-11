@@ -1,17 +1,13 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
 import { books, orders, profiles, type Db } from '@storvify/db';
-import { bookPages, orderMail, QUEUES } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
+import { bookPages, JOB_NAMES, orderMail, OrderPaidJobSchema, QUEUES } from '@storvify/shared';
 import type { Job } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
-
-const supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+import { userEmail } from '../supabase/supabase';
 
 /**
  * Ordrebekræftelsen, når en bog er betalt (docs/DOMAIN.md, "Smagsprøve og
@@ -27,8 +23,9 @@ export class OrdersProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<{ orderId: string }>): Promise<void> {
-    if (job.name !== 'order-paid') return;
+  async process(job: Job): Promise<void> {
+    if (job.name !== JOB_NAMES.orderPaid) return;
+    const { orderId } = OrderPaidJobSchema.parse(job.data);
     const [row] = await this.db
       .select({
         userId: orders.userId,
@@ -46,12 +43,11 @@ export class OrdersProcessor extends WorkerHost {
       .from(orders)
       .innerJoin(books, eq(books.id, orders.bookId))
       .innerJoin(profiles, eq(profiles.id, orders.userId))
-      .where(eq(orders.id, job.data.orderId));
+      .where(eq(orders.id, orderId));
     if (!row) return;
 
-    const { data, error } = await supabase.auth.admin.getUserById(row.userId);
-    const email = data.user?.email;
-    if (!email) throw new Error(`No email for order ${job.data.orderId}: ${error?.message ?? 'no email'}`);
+    const { email, reason } = await userEmail(row.userId);
+    if (!email) throw new Error(`No email for order ${orderId}: ${reason}`);
 
     const mail = orderMail({
       locale: row.locale,
@@ -64,7 +60,7 @@ export class OrdersProcessor extends WorkerHost {
       withdrawalWaivedAt: row.withdrawalWaivedAt,
       url: `${ENV.APP_URL}/books/${row.bookId}`,
     });
-    if (!(await sendMail({ to: email, from: 'noreply', ...mail }))) throw new Error(`Order mail ${job.data.orderId} was not sent`);
-    this.logger.log(`Sent the order confirmation for order ${job.data.orderId}`);
+    if (!(await sendMail({ to: email, from: 'noreply', ...mail }))) throw new Error(`Order mail ${orderId} was not sent`);
+    this.logger.log(`Sent the order confirmation for order ${orderId}`);
   }
 }

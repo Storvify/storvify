@@ -1,17 +1,20 @@
-import { formatGiftCode, formatOrderNumber, type Gift, type Order } from '@storvify/shared';
+import { canEditGreeting, formatGiftCode, formatOrderNumber, type Gift, type Order } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useState, type ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { DeliveryEditor } from '../../components/gifts/delivery-editor';
 import { GiftPrint } from '../../components/gifts/gift-print';
-import { canEditGreeting, GreetingEditor } from '../../components/gifts/greeting-editor';
+import { GreetingEditor } from '../../components/gifts/greeting-editor';
 import { BookOpenIcon, CheckIcon, ChevronRightIcon, DownloadIcon, PencilIcon, ReceiptIcon, UserIcon } from '../../components/icons';
-import { useI18n } from '../../i18n/i18n';
+import { useI18n, type Translate } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import type { OrderOrigin } from '../../lib/order-origin';
 import { formatDay, formatMoment, formatMomentTime, formatTime } from '../../lib/format-day';
+import { formatPrice } from '../../lib/price';
 import { OrderBadge, orderPrice, OrderThumb } from './orders';
+import { bookPath, giftPath } from '../../lib/paths';
 
-type Step = { title: string; text?: string; done: boolean };
+type Step = { title: string; text?: ReactNode; done: boolean };
 
 /** Et tidspunkt (ISO) som "2. november 2026 kl. 14.32", i dansk tid. */
 function useMoment() {
@@ -20,10 +23,10 @@ function useMoment() {
 }
 
 /** Gavens vej fra køb til indløsning. Trin, der ikke er nået, er "Kommer". */
-function giftSteps(gift: Gift, email: string | undefined, method: string | null, moment: (iso: string) => string, t: ReturnType<typeof useI18n>['t'], locale: string): Step[] {
+function giftSteps(gift: Gift, email: string | undefined, method: string | null, moment: (iso: string) => string, t: Translate, locale: string): Step[] {
   const paid = moment(gift.paidAt);
   const steps: Step[] = [
-    { title: t('orders.step.paid'), text: method ? `${paid} · ${method}` : paid, done: true },
+    { title: t('orders.step.paid'), text: <Spaced>{paid}{method}</Spaced>, done: true },
     { title: t('orders.step.receipt'), text: email && t('orders.step.receiptTo', { email }), done: true },
   ];
   if (gift.delivery === 'print') {
@@ -143,7 +146,7 @@ export function OrderDetail({ order }: { order: Order }) {
       : order.paymentMethod;
   const steps = gift
     ? giftSteps(gift, session.user.email, method, moment, t, locale)
-    : [{ title: t('orders.step.paid'), text: method ? `${moment(order.paidAt)} · ${method}` : moment(order.paidAt), done: true }];
+    : [{ title: t('orders.step.paid'), text: <Spaced>{moment(order.paidAt)}{method}</Spaced>, done: true }];
   const canMove = gift?.status === 'scheduled';
   const canGreet = gift ? canEditGreeting(gift) : false;
 
@@ -159,14 +162,13 @@ export function OrderDetail({ order }: { order: Order }) {
           <h2 id="order-title" className="sv-display text-3xl leading-tight md:text-[28px]">
             {gift ? t('gifts.to', { name: gift.recipientName }) : order.kind === 'book' && order.book.title}
           </h2>
-          <span className="sv-muted flex flex-wrap items-center gap-x-2 text-15">
+          <span className="sv-muted flex flex-wrap items-center gap-x-3 text-15">
             {t('orders.number', { number })}
             {/* En ekstra vej ind til gavens side (PDF og kode). */}
             {gift && (
               <>
-                <span aria-hidden="true">·</span>
                 <Link
-                  to={`/gifts/${gift.id}`}
+                  to={giftPath(gift.id)}
                   // Så tilbage-linket på gavens side fører hertil igen.
                   state={{ fromOrder: order.id } satisfies OrderOrigin}
                   className="inline-flex items-center gap-0.5 font-bold text-base-content underline underline-offset-[3px]"
@@ -205,7 +207,7 @@ export function OrderDetail({ order }: { order: Order }) {
           )}
           {/* En slettet bog kan ikke åbnes. */}
           {order.kind === 'book' && order.book.id && (
-            <Link to={`/books/${order.book.id}`} className={actionClass}>
+            <Link to={bookPath(order.book.id)} className={actionClass}>
               <BookOpenIcon className="size-5" />
               {t('orders.openBook')}
             </Link>
@@ -254,9 +256,18 @@ export function OrderDetail({ order }: { order: Order }) {
           {gift && <Row label={t('orders.detail.from')}>{gift.fromName}</Row>}
           {order.kind === 'book' && <Row label={t('orders.detail.book')}>{order.book.title}</Row>}
           <Row label={t('orders.detail.payment')}>
-            {[price, method].filter(Boolean).join(' · ')}
+            <Spaced>
+              {price}
+              {method}
+            </Spaced>
             {price || method ? <br /> : null}
             <span className="sv-muted">{t('orders.detail.paidOn', { date: formatMoment(order.paidAt, locale) })}</span>
+            {order.refunded > 0 && order.currency && (
+              <>
+                <br />
+                {t('orders.detail.refunded', { amount: formatPrice({ amount: order.refunded, currency: order.currency }, locale) })}
+              </>
+            )}
           </Row>
           {gift && (
             <Row label={t('orders.detail.code')}>

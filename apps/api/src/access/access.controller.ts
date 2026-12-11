@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, UseGuards } 
 import {
   InviteByEmailSchema,
   InviteTokenSchema,
+  type AcceptInviteResult,
   type BookAccess,
   type InviteByEmail,
   type InvitePreview,
@@ -66,7 +67,7 @@ export class AccessController {
   accept(
     @UserId() userId: string,
     @Param('token', new ZodValidationPipe(InviteTokenSchema)) token: string,
-  ): Promise<{ bookId: string }> {
+  ): Promise<AcceptInviteResult> {
     return this.access.accept(userId, token);
   }
 }

@@ -4,7 +4,7 @@ import { QUESTION_VARIABLES, questionVariables, type Question } from '@storvify/
 // spørgsmål godt" (Notion-siden "Spørgsmål og interview"). De er kun hints;
 // api'en afviser kun ukendte variabler og for korte tekster.
 
-export type Hint =
+type Hint =
   | { kind: 'unknownVariable'; names: string[] }
   | { kind: 'duplicate'; question: Question }
   | { kind: 'similar'; question: Question }

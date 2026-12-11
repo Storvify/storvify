@@ -1,19 +1,13 @@
+import type { Locale } from '@storvify/shared';
 import type { CSSProperties, ReactNode } from 'react';
 import { MicIcon, PlayIcon } from '@/components/icons';
+import type { content } from '@/lib/content';
 
 // "Sådan virker det" som tre små scener i stedet for tre ens kort: et
 // spørgsmål og et svar med stemmen, svaret som et kapitel, og bogen der bliver
 // lyttet til. Scenerne er pynt; overskrift og tekst under dem bærer indholdet.
 
-export interface HowScene {
-  question: string;
-  chapter: string;
-  chapterTitle: string;
-  excerpt: string;
-  listen: string;
-  // Forbogstaver på dem, der lytter med.
-  listeners: readonly string[];
-}
+type HowScene = (typeof content)[Locale]['how']['scene'];
 
 // Lydbølgens søjler: højde i procent. Bevægelsen er .sv-voice fra toppens bølger.
 const BARS = [30, 55, 80, 45, 95, 60, 35, 75, 100, 50, 70, 40, 85, 55, 30, 60];
@@ -76,13 +70,13 @@ function GatherScene({ scene }: { scene: HowScene }) {
 function ShareScene({ scene, bookTitle }: { scene: HowScene; bookTitle: string }) {
   return (
     <Stage>
-      <span className="absolute top-3 left-4 h-44 w-[132px] translate-x-[5px] translate-y-[4px] rotate-[4deg] rounded-[4px_12px_12px_4px] bg-[repeating-linear-gradient(90deg,#fcf6ea_0_2px,#e9dcc6_2px_3px)] shadow-[0_30px_50px_-26px_rgba(69,6,42,0.55)]" />
-      <div className="absolute top-3 left-4 flex h-44 w-[132px] rotate-[4deg] flex-col overflow-hidden rounded-[5px_12px_12px_5px] bg-linear-to-br from-[#ff665e] via-[#a41d4b] to-[#45062a] px-5 pt-8 text-[#fcf6ea]">
+      <span className="absolute top-3 left-4 h-44 w-[132px] translate-x-[5px] translate-y-[4px] rotate-[4deg] rounded-[4px_12px_12px_4px] bg-[repeating-linear-gradient(90deg,var(--color-base-100)_0_2px,var(--color-base-300)_2px_3px)] shadow-[0_30px_50px_-26px_rgba(69,6,42,0.55)]" />
+      <div className="absolute top-3 left-4 flex h-44 w-[132px] rotate-[4deg] flex-col overflow-hidden rounded-[5px_12px_12px_5px] bg-linear-to-br from-[#ff665e] via-[#a41d4b] to-primary px-5 pt-8 text-primary-content">
         <span className="absolute inset-y-0 left-0 w-4 bg-linear-to-r from-black/35 to-transparent" />
         <span className="relative font-display text-base leading-[1.15] font-bold text-balance">
           {bookTitle}
         </span>
-        <span className="relative mt-3 h-px w-8 bg-[#fcf6ea]/50" />
+        <span className="relative mt-3 h-px w-8 bg-primary-content/50" />
       </div>
       <div className="absolute right-0 bottom-16 flex items-center gap-2.5 rounded-full bg-primary py-2 pr-5 pl-2 text-[15px] font-bold text-primary-content shadow-[0_24px_40px_-24px_rgba(69,6,42,0.7)]">
         <span className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-content">

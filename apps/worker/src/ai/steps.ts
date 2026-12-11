@@ -1,6 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { getPrompt, renderBookContext, renderBookRules } from '@storvify/prompts';
+import {
+  getPrompt,
+  outlinePlaceFactsV1,
+  promptTag,
+  renderBookContext,
+  renderBookRules,
+} from '@storvify/prompts';
 import {
   checkChapter,
   countWords,
@@ -11,6 +17,7 @@ import {
   OutlineStyleSchema,
   quoteInSource,
   unplacedFacts,
+  type AiStep,
   type BookTemplateId,
   type ChapterIssue,
   type FactKind,
@@ -81,7 +88,7 @@ export interface AiCall {
 /** Før hvert kald (loftet pr. bog) og efter (pris). */
 export interface AiHooks {
   before(): Promise<void>;
-  after(step: string, call: AiCall): Promise<void>;
+  after(step: AiStep, call: AiCall): Promise<void>;
 }
 
 // Fortællerens egne ord, og kun dem. Det er det, bogen skrives ud fra og
@@ -121,7 +128,7 @@ export function renderFacts(facts: LabelledFact[]): string {
 // der kan tage over 10 minutter.
 export async function parse<T extends z.ZodType>(
   hooks: AiHooks,
-  step: string,
+  step: AiStep,
   schema: T,
   params: {
     system: string;
@@ -131,11 +138,13 @@ export async function parse<T extends z.ZodType>(
     // Haiku kører ellers med lav indsats. Sættes op, når den skal holde mange
     // regler på én gang.
     effort?: 'low' | 'medium';
+    // Klienten (nøglen), kaldet går gennem. Udeladt: bøgernes.
+    client?: Anthropic;
   },
 ) {
   await hooks.before();
   const model = params.haiku ? HAIKU_MODEL : CLAUDE_MODEL;
-  const response = await claude.beta.messages
+  const response = await (params.client ?? claude).beta.messages
     .stream({
       model,
       max_tokens: params.maxTokens ?? 32000,
@@ -325,7 +334,7 @@ export async function extractFacts(
       sourceMessageIds: alt.sources.map((s) => s.id),
     })),
   }));
-  return { facts: stored, checked, promptVersion: `${prompt.id}@${prompt.version}` };
+  return { facts: stored, checked, promptVersion: promptTag(prompt) };
 }
 
 // --- Fase 1b: luk hullerne i Fortæl frit -----------------------------------
@@ -384,7 +393,7 @@ export async function findGaps(
   ).map((gap, i) => ({ ...gap, label: `G${i + 1}` }));
 
   const prompt = getPrompt('gap-questions', input.locale);
-  const promptVersion = `${overview.id}@${overview.version},${prompt.id}@${prompt.version}`;
+  const promptVersion = `${promptTag(overview)},${promptTag(prompt)}`;
   if (gaps.length === 0) return { questions: [], points, probabilities, promptVersion };
 
   const { output: asked } = await parse(hooks, 'gap_questions', GapQuestionsSchema, {
@@ -517,7 +526,7 @@ export async function followUpQuestions(
   const checked = drafts.map((question, i) => ({ ...question, ...checks[i]! }));
   return {
     checked,
-    promptVersion: `${prompt.id}@${prompt.version}`,
+    promptVersion: promptTag(prompt),
   };
 }
 
@@ -580,15 +589,10 @@ export async function draftOutline(
     if (gaps.length === 0) break;
     messages.push(
       { role: 'assistant', content },
-      {
-        role: 'user',
-        content:
-          `Disse fakta mangler et kapitel (forslag: faktum): ${gaps.join(', ')}. ` +
-          'Placer dem, og send alle forslag igen.',
-      },
+      { role: 'user', content: outlinePlaceFactsV1[input.locale](gaps.join(', ')) },
     );
   }
-  return { proposals, promptVersion: `${prompt.id}@${prompt.version}` };
+  return { proposals, promptVersion: promptTag(prompt) };
 }
 
 // --- Fase 4: skrivebrief og kapitler ---------------------------------------
@@ -600,6 +604,21 @@ export const BriefSchema = z.object({
   chapters: z.array(z.object({ role: z.string(), words: z.number().int() })),
 });
 export type Brief = z.infer<typeof BriefSchema>;
+
+/** Stemmen, vendingerne og tonen fra briefen, som kapitlets prompts får dem. */
+export function briefForPrompt(brief: Brief): string {
+  return JSON.stringify({ voice: brief.voice, phrases: brief.phrases, tone: brief.tone });
+}
+
+/** Ord til kapitlet: briefens tal, ellers bogens mål delt ligeligt på kapitlerne. */
+export function chapterWords(
+  brief: Brief,
+  index: number,
+  targetWords: number,
+  chapters: number,
+): number {
+  return brief.chapters[index]?.words ?? Math.round(targetWords / chapters);
+}
 
 const ChapterSchema = z.object({
   paragraphs: z.array(z.object({ text: z.string(), facts: z.array(z.string()) })),
@@ -689,11 +708,7 @@ export async function writeChapter(
           {
             type: 'text',
             text: prompt.render({
-              brief: JSON.stringify({
-                voice: input.brief.voice,
-                phrases: input.brief.phrases,
-                tone: input.brief.tone,
-              }),
+              brief: briefForPrompt(input.brief),
               previous: input.previous
                 .map((c) => `## ${c.title}\n\n${c.content.map((p) => p.text).join('\n\n')}`)
                 .join('\n\n'),
@@ -720,7 +735,7 @@ export async function writeChapter(
     paragraphs,
     issues: chapterCodeCheck(input)(paragraphs),
     wordCount: wordCount(paragraphs),
-    promptVersion: `${prompt.id}@${prompt.version}`,
+    promptVersion: promptTag(prompt),
   };
 }
 

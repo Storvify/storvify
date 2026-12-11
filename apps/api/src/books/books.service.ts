@@ -22,6 +22,7 @@ import {
   profiles,
   questions,
   questionTranslations,
+  startBookWriting,
   storyBibles,
   topicFollowUps,
   type Db,
@@ -49,6 +50,8 @@ import {
   nextCoverColor,
   nextSetupStep,
   QUEUES,
+  JOB_NAMES,
+  WRITE_BOOK_JOB,
   resolveFlow,
   storyMethod,
   memoryMinutes,
@@ -1387,21 +1390,10 @@ export class BooksService {
    * gangen. Allerede skrevne kapitler skrives ikke igen.
    */
   async startWriting(bookId: string): Promise<void> {
-    const started = await this.db
-      .insert(bookWritings)
-      .values({ bookId, status: 'writing' })
-      .onConflictDoUpdate({
-        target: bookWritings.bookId,
-        set: { status: 'writing', error: null },
-        setWhere: eq(bookWritings.status, 'failed'),
-      })
-      .returning({ bookId: bookWritings.bookId });
-    if (started.length === 0) throw new ConflictException('The book is already being written');
-    await this.writingQueue.add(
-      'write-book',
-      { bookId },
-      { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: true },
-    );
+    if (!(await startBookWriting(this.db, bookId))) {
+      throw new ConflictException('The book is already being written');
+    }
+    await this.writingQueue.add(JOB_NAMES.writeBook, { bookId }, WRITE_BOOK_JOB);
   }
 
   /**
@@ -1418,14 +1410,9 @@ export class BooksService {
       .returning({ bookId: bookWritings.bookId });
     if (!writing) return;
     await this.writingQueue.add(
-      'write-book',
+      JOB_NAMES.writeBook,
       { bookId },
-      {
-        jobId: `write-rest_${bookId}`,
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 60_000 },
-        removeOnComplete: true,
-      },
+      { ...WRITE_BOOK_JOB, jobId: `write-rest_${bookId}` },
     );
   }
 

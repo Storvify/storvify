@@ -7,24 +7,23 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { profiles, type Db } from '@storvify/db';
+import { posts, profiles, type Db } from '@storvify/db';
 import {
   ANALYTICS_CONSENT_VERSION,
   AVATAR_BUCKET,
   AVATAR_MAX_BYTES,
   AVATAR_URL_SECONDS,
+  STORY_CONSENT_VERSION,
   type MyCredit,
   type Profile,
   type UpdateAnalyticsConsent,
   type UpdateLocale,
   type UpdateProfile,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { ENV } from 'varlock/env';
 import { creditBalances } from '../credits/credits';
-import { DB } from '../db/db.module';
+import { DB, SUPABASE, type Supabase } from '../db/db.module';
 
 const columns = {
   id: profiles.id,
@@ -32,6 +31,7 @@ const columns = {
   name: profiles.name,
   birthDate: profiles.birthDate,
   termsAccepted: sql<boolean>`${profiles.termsAcceptedAt} is not null`,
+  storyConsent: sql<boolean>`${profiles.storyConsentAt} is not null`,
   analyticsConsent: sql<boolean>`${profiles.analyticsConsentAt} is not null`,
   textSize: profiles.textSize,
   highContrast: profiles.highContrast,
@@ -40,17 +40,23 @@ const columns = {
   avatarPath: profiles.avatarPath,
 };
 
+// En konto er ny i et døgn, til opslaget, den kom fra (setSourcePost).
+const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
+
 type ProfileRow = Omit<Profile, 'avatarUrl'> & { avatarPath: string | null };
 
 @Injectable()
 export class ProfilesService {
   private readonly logger = new Logger(ProfilesService.name);
-  private readonly supabase = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  private readonly avatars = this.supabase.storage.from(AVATAR_BUCKET);
 
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(SUPABASE) private readonly supabase: Supabase,
+  ) {}
+
+  private get avatars() {
+    return this.supabase.storage.from(AVATAR_BUCKET);
+  }
 
   // Kreditten, som den står nu. Gaver, der mangler kredit, får den først ved
   // smagsprøven og købet (docs/DOMAIN.md, "Kredit").
@@ -66,13 +72,17 @@ export class ProfilesService {
     return this.toProfile(row);
   }
 
-  // Velkomsten: navn og fødselsdag, og accepten gemmes som serverens tidspunkt.
+  // Velkomsten: navn og fødselsdag. Vilkårene og samtykke 1 gemmes som
+  // serverens tidspunkt. Samtykke 1 kun, hvis fluebenet er sat: en ældre app
+  // sender kun acceptTerms (se UpdateProfileSchema).
   // Analyse-samtykket gemmes kun, hvis brugeren har sat fluebenet.
-  complete(userId: string, { name, birthDate, analyticsConsent }: UpdateProfile): Promise<Profile> {
+  complete(userId: string, { name, birthDate, storyConsent, analyticsConsent }: UpdateProfile): Promise<Profile> {
+    const now = new Date();
     return this.update(userId, {
       name,
       birthDate,
-      termsAcceptedAt: new Date(),
+      termsAcceptedAt: now,
+      ...(storyConsent && { storyConsentAt: now, storyConsentVersion: STORY_CONSENT_VERSION }),
       ...(analyticsConsent && analyticsConsentColumns(true)),
     });
   }
@@ -95,6 +105,26 @@ export class ProfilesService {
   // Onboardingen i dashboardet er gennemført eller sprunget over.
   completeOnboarding(userId: string): Promise<Profile> {
     return this.update(userId, { onboardedAt: new Date() });
+  }
+
+  /**
+   * Opslaget, en ny bruger kom fra (SOURCE_POST_COOKIE). Gemmes kun én gang og
+   * kun på en konto, der er under et døgn gammel, så en, der allerede havde en
+   * konto, ikke tælles som kommet fra opslaget. Et ukendt id ignoreres.
+   */
+  async setSourcePost(userId: string, postId: string): Promise<void> {
+    const [post] = await this.db.select({ id: posts.id }).from(posts).where(eq(posts.id, postId));
+    if (!post) return;
+    await this.db
+      .update(profiles)
+      .set({ sourcePostId: postId })
+      .where(
+        and(
+          eq(profiles.id, userId),
+          isNull(profiles.sourcePostId),
+          gte(profiles.createdAt, new Date(Date.now() - NEW_ACCOUNT_MS)),
+        ),
+      );
   }
 
   // Et nyt billede får en ny sti, så en gammel signeret URL i appens cache

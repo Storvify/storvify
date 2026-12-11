@@ -1,4 +1,4 @@
-import type { Locale } from '@storvify/shared';
+import { BASE_PAGES, SOURCE_POST_DAYS, type Locale } from '@storvify/shared';
 import { ENV } from 'varlock/env';
 
 export const siteUrl: Record<Locale, string> = {
@@ -8,6 +8,10 @@ export const siteUrl: Record<Locale, string> = {
 
 // Gavesidens adresse pr. sprog. Mappenavnene under app/[locale] skal hedde det samme.
 export const giftSlug: Record<Locale, string> = { da: 'gave', en: 'gift' };
+
+// Ankeret, der åbner indløs-modalen på alle landingens sider (#indlos).
+// storvify.dk/indlos og storvify.com/redeem sender hertil.
+export const redeemHash: Record<Locale, string> = { da: 'indlos', en: 'redeem' };
 
 // Undersidernes adresser pr. sprog, efter samme regel som giftSlug.
 export const pageSlug = {
@@ -21,6 +25,9 @@ export type Subpage = keyof typeof pageSlug;
 // og ønskelister. Den rigtige pris er Stripes (STRIPE_PRICE_ID); ændres den
 // dér, skal den også ændres her.
 export const giftPrice = { amount: 249, currency: 'DKK' } as const;
+
+// Så mange sekunder springer eksempelafspilleren (example-player.tsx) frem og tilbage.
+export const SKIP_SECONDS = 15;
 
 // Tekst i [klammer] er pladsholdere fra designet, der endnu ikke har en værdi.
 export const content = {
@@ -334,8 +341,8 @@ export const content = {
         narrator: 'Læst op af [fortællerens navn]',
         play: 'Afspil kapitlet',
         pause: 'Sæt på pause',
-        back: '15 sekunder tilbage',
-        forward: '15 sekunder frem',
+        back: `${SKIP_SECONDS} sekunder tilbage`,
+        forward: `${SKIP_SECONDS} sekunder frem`,
         position: 'Hvor langt du er i kapitlet',
         missing: '[Lydeksemplet er ikke lagt op endnu]',
       },
@@ -353,12 +360,12 @@ export const content = {
     pricePage: {
       title: 'Priser – Storvify',
       description:
-        'En bog med lydbog koster fra 249 kr. for 10 sider. Du vælger selv, hvor lang bogen skal være.',
+        `En bog med lydbog koster fra ${giftPrice.amount} kr. for ${BASE_PAGES} sider. Du vælger selv, hvor lang bogen skal være.`,
       eyebrow: 'Priser',
       heading: 'Du betaler for bogen, ikke for at fortælle',
       lead: 'Det koster intet at oprette en konto og begynde. Når du har fortalt, vælger du, hvor lang bogen skal være.',
       // Toppen: prisen og det, der er med i den.
-      priceNote: 'for en bog med lydbog på 10 sider',
+      priceNote: `for en bog med lydbog på ${BASE_PAGES} sider`,
       included: [
         'En bog om dit liv, skrevet i dine egne ord',
         'En lydbog, der kan læses op med din egen stemme',
@@ -368,14 +375,14 @@ export const content = {
         label: 'Hvor lang skal bogen være?',
         pages: 'sider',
         currency: 'kr.',
-        base: 'Bog og lydbog på 10 sider',
+        base: `Bog og lydbog på ${BASE_PAGES} sider`,
         // {pages} og {amount} sættes ind af prisvælgeren.
-        breakdown: '10 sider og {pages} sider mere til {amount} kr.',
+        breakdown: `${BASE_PAGES} sider og {pages} sider mere til {amount} kr.`,
         note: 'Når bogen er skrevet, foreslår Storvify en længde ud fra det, du har fortalt. Du kan altid ændre den.',
       },
       steps: {
         heading: 'Sådan regnes prisen',
-        base: '10 sider med lydbog',
+        base: `${BASE_PAGES} sider med lydbog`,
         extra: (pages: number) => `${pages} sider mere`,
         note: 'Trinene kan lægges sammen, og du får altid den billigste kombination. Alle priser er inkl. moms.',
       },
@@ -415,7 +422,7 @@ export const content = {
         items: [
           {
             q: 'Koster det mere, hvis jeg fortæller meget?',
-            a: 'Det koster ikke noget at fortælle. Prisen afhænger af, hvor lang bogen bliver. 10 sider er med i grundprisen, og du kan gøre bogen længere i trin.',
+            a: `Det koster ikke noget at fortælle. Prisen afhænger af, hvor lang bogen bliver. ${BASE_PAGES} sider er med i grundprisen, og du kan gøre bogen længere i trin.`,
           },
           {
             q: 'Hvornår betaler jeg?',
@@ -434,6 +441,30 @@ export const content = {
       },
       finalHeading: 'Enhver historie fortjener at leve videre.',
     },
+    redeem: {
+      link: 'Indløs gavekort',
+      giftPagePrompt: 'Har du fået et gavekort?',
+      giftPageLink: 'Indløs',
+      close: 'Luk',
+      title: 'Indløs dit gavekort',
+      lead: 'Koden står nederst på gavekortet eller i mailen, du har fået.',
+      label: 'Kode fra gavekortet',
+      hint: 'Store og små bogstaver er lige gode.',
+      submit: 'Vis gaven',
+      invalid: 'Koden har 12 tegn, fx ABCD-EFGH-2345.',
+      unknown: 'Vi kan ikke finde den kode. Tjek, at den er skrevet rigtigt.',
+      tooMany: 'For mange forsøg. Prøv igen om en time.',
+      error: 'Noget gik galt. Prøv igen om lidt.',
+      taken: 'Gavekortet er allerede indløst.',
+      cancelled: 'Gavekortet er annulleret og kan ikke indløses.',
+      expired: 'Gavekortet udløb {date}.',
+      giftTitle: 'En gave til dig',
+      cardLabel: 'Gavekort til {to} fra {from}',
+      validUntil: 'Kan indløses til og med {date}.',
+      redeem: 'Indløs gaven',
+      next: 'Derefter logger du ind eller opretter en konto.',
+      back: 'Prøv en anden kode',
+    },
     footer: {
       heading: 'Din historie venter på at blive fortalt',
       copyright: '© 2026 Storvify. Alle rettigheder forbeholdes.',
@@ -441,8 +472,28 @@ export const content = {
       socialLabel: 'Storvify på sociale medier',
       privacy: 'Privatliv',
       terms: 'Vilkår',
-      contact: 'Kontakt',
       otherLanguage: 'English',
+      cookies: 'Cookies',
+    },
+    cookies: {
+      title: 'Vi værner om dit privatliv',
+      body: 'Vi bruger nødvendige cookies, så siden virker. Med dit samtykke bruger vi også cookies til markedsføring. Du kan altid ændre dit valg.',
+      privacy: 'Privatlivspolitik',
+      customize: 'Indstillinger',
+      accept: 'Accepter',
+      decline: 'Afvis',
+      settings: {
+        title: 'Cookieindstillinger',
+        body: 'Vælg, hvad vi må bruge. Du kan altid ændre dit valg under Cookies nederst på siden.',
+        necessaryTitle: 'Nødvendige',
+        necessaryBody: 'Husker dit cookievalg, og om du er logget ind. Kan ikke slås fra.',
+        alwaysOn: 'Altid til',
+        marketingTitle: 'Markedsføring',
+        marketingBody: `Cookies fra Meta, så vi kan måle, om vores annoncer på Facebook og Instagram virker. Kommer du fra et af vores opslag, husker vi også opslaget i ${SOURCE_POST_DAYS} dage, så vi kan se, hvilke opslag der fører til et køb.`,
+        save: 'Gem valg',
+        acceptAll: 'Accepter alle',
+        close: 'Luk',
+      },
     },
     legal: {
       back: 'Til forsiden',
@@ -450,7 +501,7 @@ export const content = {
         privacy: [
           'Efter GDPR',
           'Data opbevares i EU',
-          'Ingen sporing eller annoncer',
+          'Annoncecookies kun med dit ja',
           'Du kan få alt slettet',
         ],
         terms: [
@@ -785,8 +836,8 @@ export const content = {
         narrator: 'Read by [narrator name]',
         play: 'Play the chapter',
         pause: 'Pause',
-        back: 'Back 15 seconds',
-        forward: 'Forward 15 seconds',
+        back: `Back ${SKIP_SECONDS} seconds`,
+        forward: `Forward ${SKIP_SECONDS} seconds`,
         position: 'How far you are in the chapter',
         missing: '[The audio example has not been uploaded yet]',
       },
@@ -804,11 +855,11 @@ export const content = {
     pricePage: {
       title: 'Pricing – Storvify',
       description:
-        'A book with an audiobook costs from DKK 249 for 10 pages. You choose how long the book should be.',
+        `A book with an audiobook costs from DKK ${giftPrice.amount} for ${BASE_PAGES} pages. You choose how long the book should be.`,
       eyebrow: 'Pricing',
       heading: 'You pay for the book, not for telling your story',
       lead: 'Creating an account and getting started costs nothing. Once you have told your story, you choose how long the book should be.',
-      priceNote: 'for a book with an audiobook of 10 pages',
+      priceNote: `for a book with an audiobook of ${BASE_PAGES} pages`,
       included: [
         'A book about your life, written in your own words',
         'An audiobook that can be read aloud in your own voice',
@@ -818,13 +869,13 @@ export const content = {
         label: 'How long should the book be?',
         pages: 'pages',
         currency: 'DKK',
-        base: 'Book and audiobook of 10 pages',
-        breakdown: '10 pages plus {pages} more pages for DKK {amount}',
+        base: `Book and audiobook of ${BASE_PAGES} pages`,
+        breakdown: `${BASE_PAGES} pages plus {pages} more pages for DKK {amount}`,
         note: 'Once the book is written, Storvify suggests a length based on what you have told. You can always change it.',
       },
       steps: {
         heading: 'How the price adds up',
-        base: '10 pages with audiobook',
+        base: `${BASE_PAGES} pages with audiobook`,
         extra: (pages: number) => `${pages} more pages`,
         note: 'Steps can be combined, and you always get the lowest combination. All prices include VAT.',
       },
@@ -864,7 +915,7 @@ export const content = {
         items: [
           {
             q: 'Does it cost more if I talk a lot?',
-            a: 'Talking costs nothing. The price depends on how long the book becomes. 10 pages are included in the base price, and you can make the book longer in steps.',
+            a: `Talking costs nothing. The price depends on how long the book becomes. ${BASE_PAGES} pages are included in the base price, and you can make the book longer in steps.`,
           },
           {
             q: 'When do I pay?',
@@ -883,6 +934,30 @@ export const content = {
       },
       finalHeading: 'Every story deserves to live on.',
     },
+    redeem: {
+      link: 'Redeem a gift card',
+      giftPagePrompt: 'Received a gift card?',
+      giftPageLink: 'Redeem',
+      close: 'Close',
+      title: 'Redeem your gift card',
+      lead: "The code is at the bottom of the gift card or in the email you received.",
+      label: 'Code from the gift card',
+      hint: 'Upper and lower case both work.',
+      submit: 'Show the gift',
+      invalid: 'The code has 12 characters, e.g. ABCD-EFGH-2345.',
+      unknown: "We can't find that code. Check that it's typed correctly.",
+      tooMany: 'Too many attempts. Please try again in an hour.',
+      error: 'Something went wrong. Please try again shortly.',
+      taken: 'This gift card has already been redeemed.',
+      cancelled: 'This gift card has been cancelled and cannot be redeemed.',
+      expired: 'This gift card expired on {date}.',
+      giftTitle: 'A gift for you',
+      cardLabel: 'Gift card for {to} from {from}',
+      validUntil: 'Can be redeemed until {date}.',
+      redeem: 'Redeem the gift',
+      next: "Next, you'll log in or create an account.",
+      back: 'Try another code',
+    },
     footer: {
       heading: 'Your story is waiting to be told',
       copyright: '© 2026 Storvify. All rights reserved.',
@@ -890,8 +965,28 @@ export const content = {
       socialLabel: 'Storvify on social media',
       privacy: 'Privacy',
       terms: 'Terms',
-      contact: 'Contact',
       otherLanguage: 'Dansk',
+      cookies: 'Cookies',
+    },
+    cookies: {
+      title: 'We value your privacy',
+      body: 'We use necessary cookies to make the site work. With your consent, we also use cookies for marketing. You can change your choice at any time.',
+      privacy: 'Privacy policy',
+      customize: 'Settings',
+      accept: 'Accept',
+      decline: 'Reject',
+      settings: {
+        title: 'Cookie settings',
+        body: 'Choose what we may use. You can change your choice anytime under Cookies at the bottom of the page.',
+        necessaryTitle: 'Necessary',
+        necessaryBody: 'Remembers your cookie choice and whether you are signed in. Cannot be turned off.',
+        alwaysOn: 'Always on',
+        marketingTitle: 'Marketing',
+        marketingBody: `Cookies from Meta, so we can measure whether our ads on Facebook and Instagram work. If you come from one of our posts, we also remember the post for ${SOURCE_POST_DAYS} days, so we can see which posts lead to a purchase.`,
+        save: 'Save choice',
+        acceptAll: 'Accept all',
+        close: 'Close',
+      },
     },
     legal: {
       back: 'Back to the front page',
@@ -899,7 +994,7 @@ export const content = {
         privacy: [
           'GDPR compliant',
           'Data stored in the EU',
-          'No tracking or ads',
+          'Ad cookies only with your consent',
           'Have everything deleted',
         ],
         terms: [

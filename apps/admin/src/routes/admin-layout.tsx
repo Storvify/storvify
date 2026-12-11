@@ -2,12 +2,14 @@ import { useSupportUnread } from '@storvify/api-client';
 import { useState } from 'react';
 import { Navigate, Outlet } from 'react-router';
 import logoCream from '../assets/storvify-logo-cream.svg';
+import { AiDraftStatus } from '../components/ai-draft-status';
 import { LanguageIcon, LogoutIcon, MenuIcon, MoonIcon, SunIcon } from '../components/icons';
 import { Sidebar } from '../components/sidebar';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { isStaff, useSession } from '../lib/use-session';
 import { useTheme } from '../lib/use-theme';
+import { paths } from '../lib/paths';
 
 // Fast bordeaux topbar i begge temaer, fast menu fra md og op, og en skuffe
 // med samme menu på mobil.
@@ -21,7 +23,7 @@ export function AdminLayout() {
 
   if (session === undefined) return null;
   // Login logger brugere uden rolle ud og siger hvorfor.
-  if (!session || !isStaff(session)) return <Navigate to="/login" replace />;
+  if (!session || !isStaff(session)) return <Navigate to={paths.login} replace />;
 
   const topButton =
     'inline-flex h-10 items-center gap-2 rounded-full px-3 text-[15px] text-topbar-content/85 transition-colors hover:bg-topbar-content/10 hover:text-topbar-content';
@@ -42,7 +44,7 @@ export function AdminLayout() {
         </button>
         <span className="flex items-center gap-2.5 px-1">
           <img src={logoCream} alt="Storvify" className="h-6" />
-          <span className="text-[17px] text-topbar-content/80">Admin</span>
+          <span className="text-[17px] text-topbar-content/80">{t('topbar.admin')}</span>
         </span>
         <div className="ml-auto flex items-center gap-1">
           <button
@@ -89,6 +91,9 @@ export function AdminLayout() {
           <Outlet />
         </div>
       </main>
+
+      {/* Et AI-forslag, der laves videre efter, editoren er lukket. */}
+      <AiDraftStatus />
     </div>
   );
 }

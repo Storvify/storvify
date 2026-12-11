@@ -2,6 +2,7 @@ import { Link, useRouteError } from 'react-router';
 import { WarningIcon } from '../components/icons';
 import { useI18n } from '../i18n/i18n';
 import { softButton } from '../components/support-parts';
+import { paths } from '../lib/paths';
 
 // Vises, når en side kaster en fejl, i stedet for React Routers rå standardside.
 // Med `inLayout` står den i admins layout, så menuen bliver. Fejlen selv står
@@ -32,7 +33,7 @@ export function RouteError({ inLayout = false }: { inLayout?: boolean }) {
           >
             {t('error.retry')}
           </button>
-          <Link to="/" reloadDocument className={`${softButton} btn-lg`}>
+          <Link to={paths.overview} reloadDocument className={`${softButton} btn-lg`}>
             {t('error.home')}
           </Link>
         </div>

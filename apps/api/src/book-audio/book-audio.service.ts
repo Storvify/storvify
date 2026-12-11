@@ -5,18 +5,17 @@ import {
   BOOK_AUDIO_BUCKET,
   BOOK_AUDIO_JOB,
   bookAudioJobId,
+  JOB_NAMES,
   QUEUES,
   type BookAudio,
   type BookAudioJob,
   type ChapterTrack,
   type SampleVoice,
 } from '@storvify/shared';
-import { createClient } from '@supabase/supabase-js';
 import type { Queue } from 'bullmq';
 import { and, asc, eq } from 'drizzle-orm';
-import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
-import { DB } from '../db/db.module';
+import { DB, SUPABASE, type Supabase } from '../db/db.module';
 
 // Signerede lyd-URL'er holder en time; siden henter nye, når den åbnes igen.
 export const SIGNED_URL_SECONDS = 60 * 60;
@@ -33,13 +32,12 @@ export class BookAudioService {
     @Inject(DB) private readonly db: Db,
     private readonly books: BooksService,
     @InjectQueue(QUEUES.audio) private readonly queue: Queue<BookAudioJob>,
+    @Inject(SUPABASE) private readonly supabase: Supabase,
   ) {}
 
-  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies. Oprettes først ved brug.
+  // Den hemmelige nøgle, fordi bucket'en er privat og uden policies.
   private get audio() {
-    return createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SECRET_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    }).storage.from(BOOK_AUDIO_BUCKET);
+    return this.supabase.storage.from(BOOK_AUDIO_BUCKET);
   }
 
   // Kaldes, når teksten godkendes, når bogen betales, og når stemmen vælges.
@@ -66,7 +64,7 @@ export class BookAudioService {
       return true;
     });
     if (!started) return;
-    await this.queue.add('book', { bookId }, { ...BOOK_AUDIO_JOB, jobId: bookAudioJobId(bookId) });
+    await this.queue.add(JOB_NAMES.bookAudio, { bookId }, { ...BOOK_AUDIO_JOB, jobId: bookAudioJobId(bookId) });
   }
 
   // Til ventesiden. Kun en betalt bog med oplæsning har rækker.

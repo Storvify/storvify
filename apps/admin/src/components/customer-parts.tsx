@@ -1,5 +1,7 @@
 import { useAdminGiftPrice, useChangeGiftCard } from '@storvify/api-client';
 import {
+  GIFT_NAME_MAX,
+  ADMIN_NOTE_MAX,
   BASE_PAGES,
   ISSUED_GIFT_EXTRA_PAGES_MAX,
   PAGE_STEPS,
@@ -17,28 +19,19 @@ import {
   type GiftStatus,
   type Locale,
 } from '@storvify/shared';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useI18n } from '../i18n/i18n';
+import { Spaced } from './spaced';
 import { useScrollLock } from '../lib/use-scroll-lock';
 import { DatePicker } from './date-picker';
 import { TimePicker } from './time-picker';
-import { CloseIcon, EyeIcon, GiftIcon, MinusIcon, PlusIcon } from './icons';
+import { CloseIcon, EyeIcon, GiftIcon, MinusIcon, PlusIcon, SearchIcon } from './icons';
 import { alertClass, badgeClass, chipClass, formatDateTime, softButton } from './support-parts';
+import { paths } from '../lib/paths';
+import { formatDate, formatMoney } from '../lib/format';
 
 // Fælles stykker til Kunder, Gavekort og Log (#86).
-
-/** Beløb i mindste enhed (øre), fx "499,00 kr.". */
-export function formatMoney(amount: number, currency: string, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: currency.toUpperCase(),
-  }).format(amount / 100);
-}
-
-export function formatDate(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso));
-}
 
 // Status med flade og tekst, som i Henvendelser.
 const giftBadge: Record<GiftStatus, string> = {
@@ -74,12 +67,13 @@ export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
 
 // Hvor en handling i loggen fører hen. Feedback og AI-spørgsmål har ingen side pr. række.
 const targetPath: Record<AdminTarget, (id: string) => string> = {
-  gift_card: (id) => `/users/gift-cards/${id}`,
-  support_thread: (id) => `/contact-requests/${id}`,
-  feedback: () => '/feedback',
-  question: () => '/questions',
-  follow_up_report: () => '/follow-ups',
-  follow_up_thresholds: () => '/follow-ups',
+  gift_card: (id) => paths.giftCard(id),
+  refund: () => paths.refunds,
+  support_thread: (id) => paths.contactRequest(id),
+  feedback: () => paths.feedback,
+  question: () => paths.questions,
+  follow_up_report: () => paths.followUps,
+  follow_up_thresholds: () => paths.followUps,
 };
 
 /** Loggen over handlinger, nyeste først. Det, der blev ændret, og kunden er links. */
@@ -104,16 +98,15 @@ export function ActionLog({
             <span className="sv-muted text-[13px]">{formatDateTime(action.createdAt, locale)}</span>
           </p>
           <p className="sv-muted text-[15px]">
-            {t('log.by', { name: action.staff ?? t('log.deletedStaff') })}
-            {action.reason && ` · ${t(`issue.reason.${action.reason}`)}`}
-            {showCustomer && action.customer && (
-              <>
-                {' · '}
-                <Link to={`/users/${action.customer.id}`} className="link">
+            <Spaced>
+              {t('log.by', { name: action.staff ?? t('log.deletedStaff') })}
+              {action.reason && t(`issue.reason.${action.reason}`)}
+              {showCustomer && action.customer && (
+                <Link to={paths.user(action.customer.id)} className="link">
                   {action.customer.name ?? action.customer.email}
                 </Link>
-              </>
-            )}
+              )}
+            </Spaced>
           </p>
           {action.note && <p className="text-[15px]">{action.note}</p>}
         </li>
@@ -122,7 +115,7 @@ export function ActionLog({
   );
 }
 
-export type IssuePrefill = {
+type IssuePrefill = {
   customerId: string | null;
   name: string;
   email: string;
@@ -130,6 +123,9 @@ export type IssuePrefill = {
 };
 
 const inputClass = 'input w-full';
+
+// Afsenderen på et udstedt gavekort uden et andet navn (som standarden i IssueGiftSchema).
+const GIFT_SENDER = 'Storvify';
 
 /**
  * Udsted et gavekort uden betaling (#86). En dialog midt på skærmen, et ark
@@ -153,7 +149,7 @@ export function IssueGiftPanel({
 
   const [recipientName, setRecipientName] = useState(prefill.name);
   const [recipientEmail, setRecipientEmail] = useState(prefill.email);
-  const [fromName, setFromName] = useState('Storvify');
+  const [fromName, setFromName] = useState(GIFT_SENDER);
   const [message, setMessage] = useState('');
   const [delivery, setDelivery] = useState<GiftDelivery>('email');
   // Mailen sendes med det samme, medmindre der trykkes Planlæg.
@@ -193,7 +189,7 @@ export function IssueGiftPanel({
   const dirty =
     recipientName !== prefill.name ||
     recipientEmail !== prefill.email ||
-    fromName !== 'Storvify' ||
+    fromName !== GIFT_SENDER ||
     message !== '' ||
     delivery !== 'email' ||
     scheduled ||
@@ -215,7 +211,7 @@ export function IssueGiftPanel({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, dirty, confirmingLeave]);
-  const sender = test ? 'Storvify' : fromName.trim() || 'Storvify';
+  const sender = test ? GIFT_SENDER : fromName.trim() || GIFT_SENDER;
   const greeting = test ? null : message.trim() || null;
 
   function submit(event: FormEvent) {
@@ -238,7 +234,7 @@ export function IssueGiftPanel({
       {
         onSuccess: (gift) => {
           onClose();
-          navigate(`/users/gift-cards/${gift.id}`);
+          navigate(paths.giftCard(gift.id));
         },
       },
     );
@@ -335,7 +331,7 @@ export function IssueGiftPanel({
               <input
                 className={inputClass}
                 required
-                maxLength={80}
+                maxLength={GIFT_NAME_MAX}
                 value={recipientName}
                 onChange={(e) => setRecipientName(e.target.value)}
               />
@@ -344,7 +340,7 @@ export function IssueGiftPanel({
               <Field label={t('issue.fromName')}>
                 <input
                   className={inputClass}
-                  maxLength={80}
+                  maxLength={GIFT_NAME_MAX}
                   value={fromName}
                   onChange={(e) => setFromName(e.target.value)}
                 />
@@ -355,7 +351,7 @@ export function IssueGiftPanel({
           <div className="grid gap-4 sm:grid-cols-2">
             <fieldset className="space-y-1.5">
               <legend className="pb-1.5 text-[15px] font-medium">{t('issue.delivery')}</legend>
-              <div className="flex rounded-full border border-base-300 bg-base-100 p-1">
+              <div className="flex rounded-full bg-base-100 p-1">
                 {(['email', 'print'] as const).map((value) => (
                   <button
                     key={value}
@@ -396,7 +392,7 @@ export function IssueGiftPanel({
           {delivery === 'email' && (
             <fieldset className="space-y-3">
               <legend className="pb-1.5 text-[15px] font-medium">{t('issue.when')}</legend>
-              <div className="flex rounded-full border border-base-300 bg-base-100 p-1 sm:max-w-[calc(50%-0.5rem)]">
+              <div className="flex rounded-full bg-base-100 p-1 sm:max-w-[calc(50%-0.5rem)]">
                 {([false, true] as const).map((value) => (
                   <button
                     key={String(value)}
@@ -490,7 +486,10 @@ export function IssueGiftPanel({
             </div>
             {/* Den samlede værdi: bogen (grundprisen fra Stripe, BASE_PAGES sider) plus de ekstra sider. */}
             <div className="flex items-baseline justify-between gap-3 rounded-xl bg-base-300 px-4 py-3">
-              <span className="text-[15px]">{t('issue.pagesTotal', { pages: BASE_PAGES + extraPages })}</span>
+              <Spaced className="text-[15px]">
+                {t('issue.pagesTotal')}
+                {t('issue.pagesTotalCount', { pages: BASE_PAGES + extraPages })}
+              </Spaced>
               <span className="text-lg font-bold tabular-nums">
                 {basePrice
                   ? formatMoney(basePrice.amount + extraValue * 100, basePrice.currency, uiLocale)
@@ -515,7 +514,7 @@ export function IssueGiftPanel({
             <textarea
               className="textarea w-full"
               rows={2}
-              maxLength={500}
+              maxLength={ADMIN_NOTE_MAX}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -676,7 +675,7 @@ export function GiftActions({ gift }: { gift: AdminGiftCard }) {
               className="textarea w-full"
               rows={2}
               required
-              maxLength={500}
+              maxLength={ADMIN_NOTE_MAX}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -770,7 +769,7 @@ export function GiftTimeline({ gift }: { gift: AdminGiftCard }) {
       label: t('giftCards.redeemedAt'),
       when: gift.redeemedAt && moment(gift.redeemedAt),
       note: gift.redeemedBy && (
-        <Link to={`/users/${gift.redeemedBy.id}`} className="link">
+        <Link to={paths.user(gift.redeemedBy.id)} className="link">
           {gift.redeemedBy.name ?? gift.redeemedBy.email}
         </Link>
       ),
@@ -853,5 +852,69 @@ export function GiftTimeline({ gift }: { gift: AdminGiftCard }) {
         );
       })}
     </ol>
+  );
+}
+
+/** Søgefelt, der først søger, når man trykker Enter eller på knappen. */
+export function SearchBox({
+  value,
+  label,
+  onSearch,
+}: {
+  value: string;
+  label: string;
+  onSearch: (q: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  // Følger med, når søgningen ændres udefra (nulstil, tilbage-knappen), men
+  // ikke når det bare er ens egen tekst, der er kommet med i adressen.
+  const [shown, setShown] = useState(value);
+  if (value !== shown) {
+    setShown(value);
+    if (value !== text.trim()) setText(value);
+  }
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // Søger, når man holder en kort pause i skrivningen. Ingen knap og ingen Enter.
+  function change(next: string) {
+    setText(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onSearch(next.trim()), 300);
+  }
+  return (
+    <form role="search" onSubmit={(event) => event.preventDefault()}>
+      <label className="input w-full sm:max-w-md">
+        <SearchIcon className="size-4 opacity-60" />
+        <span className="sr-only">{label}</span>
+        <input
+          type="search"
+          value={text}
+          placeholder={label}
+          onChange={(event) => change(event.target.value)}
+        />
+      </label>
+    </form>
+  );
+}
+
+/** Et nøgletal øverst på brugerens og gavekortets side. Et tomt tal står dæmpet. */
+export function KeyFigure({
+  label,
+  empty = false,
+  children,
+}: {
+  label: string;
+  empty?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 rounded-box border border-base-300 bg-base-200 px-5 py-4">
+      <dt className="sv-muted text-[13px] uppercase tracking-[0.08em]">{label}</dt>
+      <dd
+        className={`mt-1 break-words text-2xl font-bold tabular-nums ${empty ? 'sv-muted' : ''}`}
+      >
+        {children}
+      </dd>
+    </div>
   );
 }

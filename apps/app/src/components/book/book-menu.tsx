@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
+import { Spaced } from '../ui/spaced';
 import { DeleteBookDialog } from './delete-book-dialog';
 import type { BookCoverColor } from '@storvify/shared';
 import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PaletteIcon, PencilIcon, TrashIcon, UserPlusIcon } from '../icons';
@@ -29,7 +30,7 @@ export function BookMenu({
   id: string;
   title: string;
   cover: BookCoverColor;
-  subtitle: string;
+  subtitle: string | string[];
   to: string;
   ready: boolean;
   // Kun skaberen kan omdøbe og slette. Familien og køberen kan kun åbne bogen.
@@ -69,6 +70,19 @@ export function BookMenu({
     setConfirmDelete(true);
   };
   const ref = useRef<HTMLDivElement>(null);
+  // Punkterne står både i dropdownen og i arket.
+  const items: MenuItem[] = [
+    { key: 'main', icon: MainIcon, label: mainLabel, to },
+    ...(canShare ? [{ key: 'share', icon: UserPlusIcon, label: t('books.menu.share'), onClick: askShare }] : []),
+    ...(creator
+      ? [
+          { key: 'rename', icon: PencilIcon, label: t('books.menu.rename'), onClick: askRename },
+          { key: 'color', icon: PaletteIcon, label: t('books.menu.color'), onClick: askColor },
+        ]
+      : []),
+    { key: 'download', icon: DownloadIcon, label: t('books.menu.download') },
+    ...(creator ? [{ key: 'delete', icon: TrashIcon, label: t('books.menu.delete'), onClick: askDelete, danger: true }] : []),
+  ];
 
   useEffect(() => {
     if (!open) return;
@@ -108,41 +122,7 @@ export function BookMenu({
             aria-label={t('books.menuLabel', { title })}
             className="absolute right-0 top-full z-40 mt-3 hidden w-[236px] flex-col rounded-[20px] border border-base-300 bg-base-100 p-2 text-base shadow-(--sv-shadow-menu) md:flex"
           >
-            <Link role="menuitem" to={to} className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 font-medium hover:bg-base-200 focus-visible:bg-base-200">
-              <MainIcon className="size-5" />
-              {mainLabel}
-            </Link>
-            {canShare && (
-              <button type="button" role="menuitem" onClick={askShare} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
-                <UserPlusIcon className="size-5" />
-                {t('books.menu.share')}
-              </button>
-            )}
-            {creator && (
-              <button type="button" role="menuitem" onClick={askRename} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
-                <PencilIcon className="size-5" />
-                {t('books.menu.rename')}
-              </button>
-            )}
-            {creator && (
-              <button type="button" role="menuitem" onClick={askColor} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium hover:bg-base-200 focus-visible:bg-base-200">
-                <PaletteIcon className="size-5" />
-                {t('books.menu.color')}
-              </button>
-            )}
-            <button type="button" role="menuitem" disabled className="flex min-h-12 items-center gap-3.5 rounded-[14px] px-3.5 text-left font-medium opacity-50">
-              <DownloadIcon className="size-5" />
-              {t('books.menu.download')}
-            </button>
-            {creator && (
-              <>
-                <div className="mx-1.5 my-1.5 h-px bg-base-300" />
-                <button type="button" role="menuitem" onClick={askDelete} className="flex min-h-12 cursor-pointer items-center gap-3.5 rounded-[14px] px-3.5 text-left font-bold text-error hover:bg-base-200 focus-visible:bg-base-200">
-                  <TrashIcon className="size-5" />
-                  {t('books.menu.delete')}
-                </button>
-              </>
-            )}
+            <MenuItems items={items} />
           </div>
 
           <div className="fixed inset-0 z-50 md:hidden">
@@ -164,44 +144,10 @@ export function BookMenu({
               </div>
               <div className="flex flex-col pb-3.5">
                 <span className="text-19 font-bold leading-snug [overflow-wrap:anywhere]">{title}</span>
-                <span className="sv-muted text-15">{subtitle}</span>
+                <Spaced className="sv-muted text-15">{subtitle}</Spaced>
               </div>
               <div role="menu" className="flex flex-col border-t border-base-300 pt-1.5">
-                <Link role="menuitem" to={to} className="flex min-h-14 items-center gap-3.5 px-1 font-medium">
-                  <MainIcon className="size-[22px]" />
-                  {mainLabel}
-                </Link>
-                {canShare && (
-                  <button type="button" role="menuitem" onClick={askShare} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
-                    <UserPlusIcon className="size-[22px]" />
-                    {t('books.menu.share')}
-                  </button>
-                )}
-                {creator && (
-                  <button type="button" role="menuitem" onClick={askRename} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
-                    <PencilIcon className="size-[22px]" />
-                    {t('books.menu.rename')}
-                  </button>
-                )}
-                {creator && (
-                  <button type="button" role="menuitem" onClick={askColor} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-medium">
-                    <PaletteIcon className="size-[22px]" />
-                    {t('books.menu.color')}
-                  </button>
-                )}
-                <button type="button" role="menuitem" disabled className="flex min-h-14 items-center gap-3.5 px-1 text-left font-medium opacity-50">
-                  <DownloadIcon className="size-[22px]" />
-                  {t('books.menu.download')}
-                </button>
-                {creator && (
-                  <>
-                    <div className="my-1.5 h-px bg-base-300" />
-                    <button type="button" role="menuitem" onClick={askDelete} className="flex min-h-14 cursor-pointer items-center gap-3.5 px-1 text-left font-bold text-error">
-                      <TrashIcon className="size-[22px]" />
-                      {t('books.menu.delete')}
-                    </button>
-                  </>
-                )}
+                <MenuItems items={items} sheet />
               </div>
               <button
                 type="button"
@@ -221,4 +167,57 @@ export function BookMenu({
       {confirmDelete && <DeleteBookDialog id={id} title={title} onClose={() => setConfirmDelete(false)} />}
     </div>
   );
+}
+
+type MenuItem = {
+  key: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  label: string;
+  // Et link, eller en knap med onClick. Uden nogen af dem er punktet slået fra.
+  to?: string;
+  onClick?: () => void;
+  // Slet: rød og fed, og adskilt fra resten af en streg.
+  danger?: boolean;
+};
+
+// Punkterne i dropdownen (fra md) eller i arket på mobil, der er større.
+function MenuItems({ items, sheet = false }: { items: MenuItem[]; sheet?: boolean }) {
+  const base = `flex items-center gap-3.5 ${sheet ? 'min-h-14 px-1' : 'min-h-12 rounded-[14px] px-3.5'}`;
+  const hover = sheet ? '' : 'hover:bg-base-200 focus-visible:bg-base-200';
+  const iconClass = sheet ? 'size-[22px]' : 'size-5';
+  return items.map(({ key, icon: Icon, label, to, onClick, danger }) => {
+    const content = (
+      <>
+        <Icon className={iconClass} />
+        {label}
+      </>
+    );
+    if (to) {
+      return (
+        <Link key={key} role="menuitem" to={to} className={`${base} font-medium ${hover}`}>
+          {content}
+        </Link>
+      );
+    }
+    if (!onClick) {
+      return (
+        <button key={key} type="button" role="menuitem" disabled className={`${base} text-left font-medium opacity-50`}>
+          {content}
+        </button>
+      );
+    }
+    return (
+      <Fragment key={key}>
+        {danger && <div className={`${sheet ? '' : 'mx-1.5 '}my-1.5 h-px bg-base-300`} />}
+        <button
+          type="button"
+          role="menuitem"
+          onClick={onClick}
+          className={`${base} cursor-pointer text-left ${danger ? 'font-bold text-error' : 'font-medium'} ${hover}`}
+        >
+          {content}
+        </button>
+      </Fragment>
+    );
+  });
 }

@@ -1,9 +1,75 @@
 import {
+  AcceptInviteResultSchema,
+  CreatedFeedbackSchema,
+  TranslatedPostSchema,
+  type AcceptInviteResult,
+  type ArchiveFeedback,
+  type ChooseOutline,
+  type ChooseStockVoice,
+  type CreatedFeedback,
+  type TranslatedPost,
+  type TranslatePost,
   AdminActionListSchema,
+  AiDraftJobSchema,
+  AiDraftStatusSchema,
+  type AiDraftJob,
+  type AiDraftStatus,
+  type RequestAiDraft,
   AdminCustomerDetailSchema,
   AdminCustomerListSchema,
   AdminGiftCardDetailSchema,
   AdminGiftCardListSchema,
+  AdminCampaignListSchema,
+  AdminPostCommentListSchema,
+  AdminPostCommentSchema,
+  AdminCampaignSchema,
+  AdminConsentListSchema,
+  AdminConsentSchema,
+  AdminContentIdeaListSchema,
+  AdminContentIdeaSchema,
+  AdminPostListSchema,
+  AdminPostSchema,
+  AdminStockPhotoListSchema,
+  AdminStockPhotoSchema,
+  AdminBrandAssetListSchema,
+  AdminBrandAssetSchema,
+  SocialBookListSchema,
+  SocialResultsSchema,
+  SocialUploadSchema,
+  type SetSourcePost,
+  type AdminStockPhoto,
+  type AdminStockPhotoList,
+  type AdminBrandAsset,
+  type AdminBrandAssetList,
+  type CreateStockPhoto,
+  type CreateBrandAsset,
+  type RequestPhotoUpload,
+  type RequestBrandUpload,
+  type UpdateStockPhoto,
+  type UpdateBrandAsset,
+  type AdminCampaign,
+  type AdminCampaignList,
+  type AdminPostComment,
+  type AdminPostCommentList,
+  type ReplyPostComment,
+  type AdminConsent,
+  type AdminConsentList,
+  type AdminContentIdea,
+  type AdminContentIdeaList,
+  type AdminPost,
+  type AdminPostFilter,
+  type AdminPostList,
+  type CreateCampaign,
+  type CreateConsent,
+  type CreateContentIdea,
+  type RequestSocialUpload,
+  type SavePost,
+  type SavePostGroup,
+  type SetContentIdeaStatus,
+  type SocialBookList,
+  type SocialResults,
+  type SocialResultsFilter,
+  type SocialUpload,
   type AdminActionFilter,
   type AdminActionList,
   type AdminCustomerDetail,
@@ -20,6 +86,19 @@ import {
   type AdminMetrics,
   AdminAnalyticsSchema,
   type AdminAnalytics,
+  AdminCostReportSchema,
+  type AdminCostReport,
+  RefundListSchema,
+  RefundSchema,
+  type Refund,
+  type RefundFilter,
+  type RefundList,
+  type RejectRefund,
+  type RequestRefund,
+  FixedCostSchema,
+  type FixedCost,
+  type SaveFixedCost,
+  type SetCostsFrom,
   BookAccessSchema,
   InvitePreviewSchema,
   type BookAccess,
@@ -79,7 +158,6 @@ import {
   GiftsSchema,
   OrdersSchema,
   CheckoutSchema,
-  HealthSchema,
   InterviewAnswerSchema,
   DictationResultSchema,
   type Dictation,
@@ -90,7 +168,6 @@ import {
   QuestionSchema,
   TranslateMissingResultSchema,
   TranslationUsageSchema,
-  SharedBookSchema,
   type Answer,
   type Book,
   type BookAnswers,
@@ -124,7 +201,6 @@ import {
   type CheckoutInput,
   type SampleVoice,
   type CreateBook,
-  type CreateContactRequest,
   type CreateCase,
   type CustomerCase,
   type CustomerCaseDetail,
@@ -139,7 +215,6 @@ import {
   type CreateFeedbackFromMessage,
   type DeviceSession,
   type CreateQuestion,
-  type Health,
   type InterviewAnswer,
   type Locale,
   type MyCredit,
@@ -148,7 +223,6 @@ import {
   type QuestionBank,
   type RenameBook,
   type UpdateBookCover,
-  type SharedBook,
   type SaveAudioAnswer,
   type SaveSetupStep,
   type SaveTextAnswer,
@@ -182,6 +256,11 @@ export class ApiError extends Error {
     super(`API request failed with status ${status}`);
     this.name = 'ApiError';
   }
+}
+
+/** Om fejlen er et svar fra api'en med en af de statuskoder. */
+export function hasStatus(error: unknown, ...statuses: number[]): error is ApiError {
+  return error instanceof ApiError && statuses.includes(error.status);
 }
 
 /** Filter til en query string. Tomme værdier udelades. */
@@ -247,7 +326,6 @@ export function createApiClient(options: ApiClientOptions) {
   }
 
   return {
-    health: (): Promise<Health> => request(HealthSchema, '/health'),
     orders: {
       list: (): Promise<Orders> => request(OrdersSchema, '/orders'),
     },
@@ -264,8 +342,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookAccessSchema, `/books/${bookId}/access/${userId}`, { method: 'DELETE' }),
       preview: (token: string): Promise<InvitePreview> =>
         request(InvitePreviewSchema, `/invites/${encodeURIComponent(token)}`),
-      accept: (token: string): Promise<{ bookId: string }> =>
-        request(z.object({ bookId: z.uuid() }), `/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
+      accept: (token: string): Promise<AcceptInviteResult> =>
+        request(AcceptInviteResultSchema, `/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
     },
     gifts: {
       list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),
@@ -286,8 +364,6 @@ export function createApiClient(options: ApiClientOptions) {
     support: {
       feedback: (input: CreateFeedback): Promise<void> =>
         request(z.undefined(), '/feedback', { method: 'POST', body: JSON.stringify(input) }),
-      contact: (input: CreateContactRequest): Promise<void> =>
-        request(z.undefined(), '/contact', { method: 'POST', body: JSON.stringify(input) }),
     },
     // Kundens sager under Hjælp.
     cases: {
@@ -327,6 +403,8 @@ export function createApiClient(options: ApiClientOptions) {
       updateDisplay: (input: UpdateDisplay): Promise<Profile> =>
         request(ProfileSchema, '/me/display', { method: 'PATCH', body: JSON.stringify(input) }),
       completeOnboarding: (): Promise<Profile> => request(ProfileSchema, '/me/onboarded', { method: 'POST' }),
+      setSourcePost: (input: SetSourcePost): Promise<void> =>
+        request(z.undefined(), '/me/source-post', { method: 'POST', body: JSON.stringify(input) }),
       updateAnalyticsConsent: (input: UpdateAnalyticsConsent): Promise<Profile> =>
         request(ProfileSchema, '/me/analytics', { method: 'PATCH', body: JSON.stringify(input) }),
       sessions: (): Promise<DeviceSession[]> => request(z.array(DeviceSessionSchema), '/me/sessions'),
@@ -349,21 +427,21 @@ export function createApiClient(options: ApiClientOptions) {
       setup: (id: string): Promise<BookSetup> => request(BookSetupSchema, `/books/${id}/setup`),
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       story: (id: string, locale: Locale): Promise<BookStory> =>
-        request(BookStorySchema, `/books/${id}/story?locale=${locale}`),
+        request(BookStorySchema, `/books/${id}/story${query({ locale })}`),
       // Emnekataloget for en bogtype, før bogen er oprettet. 404 når bogtypen
       // ikke har et katalog.
       templateTopics: (templateId: BookTemplateId, locale: Locale): Promise<BookTopics> =>
-        request(BookTopicsSchema, `/books/templates/${templateId}/topics?locale=${locale}`),
+        request(BookTopicsSchema, `/books/templates/${templateId}/topics${query({ locale })}`),
       // Emnekataloget til opsætningen og "Ret emner".
       topics: (id: string, locale: Locale): Promise<BookTopics> =>
-        request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`),
+        request(BookTopicsSchema, `/books/${id}/topics${query({ locale })}`),
       updateTopics: (id: string, input: UpdateTopics, locale: Locale): Promise<BookTopics> =>
-        request(BookTopicsSchema, `/books/${id}/topics?locale=${locale}`, {
+        request(BookTopicsSchema, `/books/${id}/topics${query({ locale })}`, {
           method: 'PUT',
           body: JSON.stringify(input),
         }),
       setTopicShape: (id: string, input: SetTopicShape, locale: Locale): Promise<BookStory> =>
-        request(BookStorySchema, `/books/${id}/topics/shape?locale=${locale}`, {
+        request(BookStorySchema, `/books/${id}/topics/shape${query({ locale })}`, {
           method: 'PUT',
           body: JSON.stringify(input),
         }),
@@ -399,7 +477,7 @@ export function createApiClient(options: ApiClientOptions) {
       chooseOutline: (id: string, index: number): Promise<BookOutline> =>
         request(BookOutlineSchema, `/books/${id}/outline/choose`, {
           method: 'POST',
-          body: JSON.stringify({ index }),
+          body: JSON.stringify({ index } satisfies ChooseOutline),
         }),
       memories: (id: string): Promise<BookMemories> =>
         request(BookMemoriesSchema, `/books/${id}/memories`),
@@ -425,9 +503,9 @@ export function createApiClient(options: ApiClientOptions) {
       ): Promise<ChapterRequest> =>
         request(
           ChapterRequestSchema,
-          `/books/${id}/chapters/${index}/requests/audio?${new URLSearchParams({
-            durationMs: String(input.durationMs),
-            ...(input.paragraphId ? { paragraphId: input.paragraphId } : {}),
+          `/books/${id}/chapters/${index}/requests/audio${query({
+            durationMs: input.durationMs,
+            paragraphId: input.paragraphId ?? undefined,
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
         ),
@@ -454,7 +532,7 @@ export function createApiClient(options: ApiClientOptions) {
       chooseTextOnly: (id: string, voice: StockVoice): Promise<BookVoice> =>
         request(BookVoiceSchema, `/books/${id}/voice/text`, {
           method: 'POST',
-          body: JSON.stringify({ voice }),
+          body: JSON.stringify({ voice } satisfies ChooseStockVoice),
         }),
       giveVoiceConsent: (id: string, input: SaveVoiceConsent): Promise<BookVoice> =>
         request(BookVoiceSchema, `/books/${id}/voice/consent`, {
@@ -466,9 +544,9 @@ export function createApiClient(options: ApiClientOptions) {
       saveVoiceSample: (id: string, input: SaveVoiceSample, audio: Blob): Promise<BookVoice> =>
         request(
           BookVoiceSchema,
-          `/books/${id}/voice/sample?${new URLSearchParams({
+          `/books/${id}/voice/sample${query({
             consentVersion: input.consentVersion,
-            durationMs: String(input.durationMs),
+            durationMs: input.durationMs,
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
         ),
@@ -486,7 +564,7 @@ export function createApiClient(options: ApiClientOptions) {
         }),
       // Emnernes titler på appens sprog, som kan være et andet end bogens.
       answers: (id: string, locale: Locale): Promise<BookAnswers> =>
-        request(BookAnswersSchema, `/books/${id}/interview/answers?locale=${locale}`),
+        request(BookAnswersSchema, `/books/${id}/interview/answers${query({ locale })}`),
       updateAnswer: (id: string, answerId: string, input: UpdateAnswer): Promise<Answer> =>
         request(AnswerSchema, `/books/${id}/interview/answers/${answerId}`, {
           method: 'PATCH',
@@ -516,12 +594,12 @@ export function createApiClient(options: ApiClientOptions) {
         request(
           InterviewAnswerSchema,
           // Et minde i Fortæl frit har intet emne.
-          `/books/${id}/interview/answers/audio?${new URLSearchParams({
-            ...(input.topicKey ? { topicKey: input.topicKey } : {}),
-            ...(input.followUpId ? { followUpId: input.followUpId } : {}),
-            ...(input.questionIndex !== undefined ? { questionIndex: String(input.questionIndex) } : {}),
-            ...(input.reserveQuestionId ? { reserveQuestionId: input.reserveQuestionId } : {}),
-            durationMs: String(input.durationMs),
+          `/books/${id}/interview/answers/audio${query({
+            topicKey: input.topicKey ?? undefined,
+            followUpId: input.followUpId ?? undefined,
+            questionIndex: input.questionIndex ?? undefined,
+            reserveQuestionId: input.reserveQuestionId ?? undefined,
+            durationMs: input.durationMs,
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
         ),
@@ -529,8 +607,8 @@ export function createApiClient(options: ApiClientOptions) {
       dictate: (id: string, input: Dictation, audio: Blob): Promise<DictationResult> =>
         request(
           DictationResultSchema,
-          `/books/${id}/interview/dictation?${new URLSearchParams({
-            durationMs: String(input.durationMs),
+          `/books/${id}/interview/dictation${query({
+            durationMs: input.durationMs,
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
         ),
@@ -539,6 +617,18 @@ export function createApiClient(options: ApiClientOptions) {
     admin: {
       metrics: (): Promise<AdminMetrics> => request(AdminMetricsSchema, '/admin/metrics'),
       analytics: (): Promise<AdminAnalytics> => request(AdminAnalyticsSchema, '/admin/metrics/analytics'),
+      // Omkostninger, dækningsbidrag og faste udgifter (#107).
+      costs: {
+        report: (): Promise<AdminCostReport> => request(AdminCostReportSchema, '/admin/costs'),
+        addFixed: (input: SaveFixedCost): Promise<FixedCost> =>
+          request(FixedCostSchema, '/admin/costs/fixed', { method: 'POST', body: JSON.stringify(input) }),
+        updateFixed: (id: string, input: SaveFixedCost): Promise<FixedCost> =>
+          request(FixedCostSchema, `/admin/costs/fixed/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+        removeFixed: (id: string): Promise<void> =>
+          request(z.undefined(), `/admin/costs/fixed/${id}`, { method: 'DELETE' }),
+        setCountsFrom: (input: SetCostsFrom): Promise<void> =>
+          request(z.undefined(), '/admin/costs/start', { method: 'PUT', body: JSON.stringify(input) }),
+      },
       questions: {
         bank: (): Promise<QuestionBank> => request(QuestionBankSchema, '/admin/questions'),
         create: (input: CreateQuestion): Promise<Question> =>
@@ -615,21 +705,97 @@ export function createApiClient(options: ApiClientOptions) {
         cancel: (id: string, input: CancelGift): Promise<AdminGiftCardDetail> =>
           request(AdminGiftCardDetailSchema, `/admin/gift-cards/${id}/cancel`, { method: 'POST', body: JSON.stringify(input) }),
       },
+      // Vores egne opslag og samtykkerne til at bruge bøger i dem.
+      social: {
+        posts: (filter: AdminPostFilter): Promise<AdminPostList> =>
+          request(AdminPostListSchema, `/admin/social/posts${query(filter)}`),
+        createPost: (input: SavePost): Promise<AdminPost> =>
+          request(AdminPostSchema, '/admin/social/posts', { method: 'POST', body: JSON.stringify(input) }),
+        updatePost: (id: string, input: SavePost): Promise<AdminPost> =>
+          request(AdminPostSchema, `/admin/social/posts/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        savePostGroup: (input: SavePostGroup): Promise<AdminPostList> =>
+          request(AdminPostListSchema, '/admin/social/post-groups', { method: 'POST', body: JSON.stringify(input) }),
+        translate: (text: string): Promise<TranslatedPost> =>
+          request(TranslatedPostSchema, '/admin/social/translate', { method: 'POST', body: JSON.stringify({ text } satisfies TranslatePost) }),
+        rejectPost: (id: string): Promise<AdminPost> =>
+          request(AdminPostSchema, `/admin/social/posts/${id}/reject`, { method: 'POST' }),
+        ideas: (): Promise<AdminContentIdeaList> => request(AdminContentIdeaListSchema, '/admin/social/ideas'),
+        createIdea: (input: CreateContentIdea): Promise<AdminContentIdea> =>
+          request(AdminContentIdeaSchema, '/admin/social/ideas', { method: 'POST', body: JSON.stringify(input) }),
+        setIdeaStatus: (id: string, input: SetContentIdeaStatus): Promise<AdminContentIdea> =>
+          request(AdminContentIdeaSchema, `/admin/social/ideas/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        upload: (input: RequestSocialUpload): Promise<SocialUpload> =>
+          request(SocialUploadSchema, '/admin/social/uploads', { method: 'POST', body: JSON.stringify(input) }),
+        consents: (): Promise<AdminConsentList> => request(AdminConsentListSchema, '/admin/social/consents'),
+        createConsent: (input: CreateConsent): Promise<AdminConsent> =>
+          request(AdminConsentSchema, '/admin/social/consents', { method: 'POST', body: JSON.stringify(input) }),
+        revokeConsent: (id: string): Promise<AdminConsent> =>
+          request(AdminConsentSchema, `/admin/social/consents/${id}/revoke`, { method: 'POST' }),
+        books: (q: string): Promise<SocialBookList> => request(SocialBookListSchema, `/admin/social/books${query({ q })}`),
+        results: (filter: SocialResultsFilter): Promise<SocialResults> =>
+          request(SocialResultsSchema, `/admin/social/results${query(filter)}`),
+        campaigns: (): Promise<AdminCampaignList> => request(AdminCampaignListSchema, '/admin/social/campaigns'),
+        createCampaign: (input: CreateCampaign): Promise<AdminCampaign> =>
+          request(AdminCampaignSchema, '/admin/social/campaigns', { method: 'POST', body: JSON.stringify(input) }),
+        updateCampaign: (id: string, input: CreateCampaign): Promise<AdminCampaign> =>
+          request(AdminCampaignSchema, `/admin/social/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        comments: (): Promise<AdminPostCommentList> => request(AdminPostCommentListSchema, '/admin/social/comments'),
+        replyComment: (id: string, input: ReplyPostComment): Promise<AdminPostComment> =>
+          request(AdminPostCommentSchema, `/admin/social/comments/${id}/reply`, { method: 'POST', body: JSON.stringify(input) }),
+        dismissComment: (id: string): Promise<AdminPostComment> =>
+          request(AdminPostCommentSchema, `/admin/social/comments/${id}/dismiss`, { method: 'POST' }),
+        generateDrafts: (): Promise<void> =>
+          request(z.undefined(), '/admin/social/drafts', { method: 'POST' }),
+        deleteCampaign: (id: string): Promise<void> =>
+          request(z.undefined(), `/admin/social/campaigns/${id}`, { method: 'DELETE' }),
+        photos: (): Promise<AdminStockPhotoList> => request(AdminStockPhotoListSchema, '/admin/social/photos'),
+        uploadPhoto: (input: RequestPhotoUpload): Promise<SocialUpload> =>
+          request(SocialUploadSchema, '/admin/social/photos/uploads', { method: 'POST', body: JSON.stringify(input) }),
+        createPhoto: (input: CreateStockPhoto): Promise<AdminStockPhoto> =>
+          request(AdminStockPhotoSchema, '/admin/social/photos', { method: 'POST', body: JSON.stringify(input) }),
+        updatePhoto: (id: string, input: UpdateStockPhoto): Promise<AdminStockPhoto> =>
+          request(AdminStockPhotoSchema, `/admin/social/photos/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        deletePhoto: (id: string): Promise<void> =>
+          request(z.undefined(), `/admin/social/photos/${id}`, { method: 'DELETE' }),
+        swapPhoto: (postId: string): Promise<AdminPost> =>
+          request(AdminPostSchema, `/admin/social/posts/${postId}/swap-photo`, { method: 'POST' }),
+        brandAssets: (): Promise<AdminBrandAssetList> => request(AdminBrandAssetListSchema, '/admin/social/brand-assets'),
+        uploadBrandAsset: (input: RequestBrandUpload): Promise<SocialUpload> =>
+          request(SocialUploadSchema, '/admin/social/brand-assets/uploads', { method: 'POST', body: JSON.stringify(input) }),
+        createBrandAsset: (input: CreateBrandAsset): Promise<AdminBrandAsset> =>
+          request(AdminBrandAssetSchema, '/admin/social/brand-assets', { method: 'POST', body: JSON.stringify(input) }),
+        updateBrandAsset: (id: string, input: UpdateBrandAsset): Promise<AdminBrandAsset> =>
+          request(AdminBrandAssetSchema, `/admin/social/brand-assets/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        startAiDraft: (input: RequestAiDraft): Promise<AiDraftJob> =>
+          request(AiDraftJobSchema, '/admin/social/ai-drafts', { method: 'POST', body: JSON.stringify(input) }),
+        aiDraft: (jobId: string): Promise<AiDraftStatus> =>
+          request(AiDraftStatusSchema, `/admin/social/ai-drafts/${encodeURIComponent(jobId)}`),
+      },
       actions: (filter: Partial<AdminActionFilter>): Promise<AdminActionList> =>
         request(AdminActionListSchema, `/admin/actions${query(filter)}`),
+      refunds: {
+        list: (filter: Partial<RefundFilter>): Promise<RefundList> =>
+          request(RefundListSchema, `/admin/refunds${query(filter)}`),
+        request: (input: RequestRefund): Promise<Refund> =>
+          request(RefundSchema, '/admin/refunds', { method: 'POST', body: JSON.stringify(input) }),
+        approve: (id: string): Promise<Refund> =>
+          request(RefundSchema, `/admin/refunds/${id}/approve`, { method: 'POST' }),
+        reject: (id: string, input: RejectRefund): Promise<Refund> =>
+          request(RefundSchema, `/admin/refunds/${id}/reject`, { method: 'POST', body: JSON.stringify(input) }),
+      },
       support: {
         unread: (): Promise<SupportUnread> => request(SupportUnreadSchema, '/admin/support/unread'),
         feedback: (filter: Partial<AdminFeedbackFilter>): Promise<AdminFeedbackList> =>
           request(AdminFeedbackListSchema, `/admin/feedback${query(filter)}`),
-        feedbackFromMessage: (messageId: string, input: CreateFeedbackFromMessage): Promise<{ id: string }> =>
-          request(z.object({ id: z.uuid() }), `/admin/support/messages/${messageId}/feedback`, {
+        feedbackFromMessage: (messageId: string, input: CreateFeedbackFromMessage): Promise<CreatedFeedback> =>
+          request(CreatedFeedbackSchema, `/admin/support/messages/${messageId}/feedback`, {
             method: 'POST',
             body: JSON.stringify(input),
           }),
         archiveFeedback: (id: string, archived: boolean): Promise<void> =>
           request(z.undefined(), `/admin/feedback/${id}/archive`, {
             method: 'POST',
-            body: JSON.stringify({ archived }),
+            body: JSON.stringify({ archived } satisfies ArchiveFeedback),
           }),
         markFeedbackRead: (id: string): Promise<void> =>
           request(z.undefined(), `/admin/feedback/${id}/read`, { method: 'POST' }),
@@ -661,10 +827,6 @@ export function createApiClient(options: ApiClientOptions) {
             body: JSON.stringify(input),
           }),
       },
-    },
-    shared: {
-      get: (slug: string): Promise<SharedBook> =>
-        request(SharedBookSchema, `/shared/${encodeURIComponent(slug)}`),
     },
   };
 }

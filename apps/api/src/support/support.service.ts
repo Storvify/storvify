@@ -10,9 +10,9 @@ import {
   type Locale,
 } from '@storvify/shared';
 import { and, count, eq, gt, sql } from 'drizzle-orm';
-import { authUsersWithEmail } from '../db/auth-users';
+import { emailOf } from '../db/auth-users';
 import { DB } from '../db/db.module';
-import { BrevoService } from './brevo.service';
+import { BrevoService } from '../mail/brevo.service';
 import { confirmationMail } from './support-mail';
 import { SupportThreadsService } from './support-threads.service';
 
@@ -74,11 +74,8 @@ export class SupportService {
       });
       return thread;
     });
-    const [login] = await this.db
-      .select({ email: authUsersWithEmail.email })
-      .from(authUsersWithEmail)
-      .where(eq(authUsersWithEmail.id, userId));
-    const toLogin = login?.email?.toLowerCase() === input.email.trim().toLowerCase();
+    const login = await emailOf(this.db, userId);
+    const toLogin = login?.toLowerCase() === input.email.trim().toLowerCase();
     const mail = confirmationMail(locale, {
       name: toLogin ? input.name : null,
       number: thread.number,

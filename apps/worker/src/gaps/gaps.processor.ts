@@ -6,7 +6,7 @@ import { FindGapsJobSchema, QUEUES } from '@storvify/shared';
 import type { Job } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { loadAnswers, loadBook } from '../ai/book-context';
-import { bookAiHooks, isFinalFailure } from '../ai/budget';
+import { bookAiHooks, errorMessage, isFinalFailure } from '../ai/budget';
 import { findGaps } from '../ai/steps';
 import { DB } from '../db/db.module';
 
@@ -49,7 +49,7 @@ export class GapsProcessor extends WorkerHost {
       if (isFinalFailure(job, err)) {
         await this.db
           .update(memoryGaps)
-          .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
+          .set({ status: 'failed', error: errorMessage(err) })
           .where(eq(memoryGaps.bookId, bookId));
       }
       throw err;

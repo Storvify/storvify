@@ -1,8 +1,9 @@
 import {
-  ApiError,
+  hasStatus,
   useAdminActions,
   useAdminGiftCard,
   useAdminGiftCards,
+  useAdminGiftPrice,
 } from '@storvify/api-client';
 import {
   ADMIN_ACTION_AREA,
@@ -13,6 +14,8 @@ import {
   AdminGiftSourceSchema,
   formatGiftCode,
   formatOrderNumber,
+  giftValue,
+  isGiftOpen,
   type AdminGiftCard,
 } from '@storvify/shared';
 import type { ReactNode } from 'react';
@@ -21,11 +24,11 @@ import { Card } from '../components/card';
 import {
   ActionLog,
   Facts,
-  formatDate,
-  formatMoney,
   GiftActions,
   GiftStatusBadge,
   GiftTimeline,
+  KeyFigure,
+  SearchBox,
 } from '../components/customer-parts';
 import {
   badgeClass,
@@ -38,7 +41,9 @@ import { ChevronRightIcon, UserIcon } from '../components/icons';
 import { RowsSkeleton } from '../components/skeleton';
 import { UsersHeader } from '../components/users-header';
 import { useI18n } from '../i18n/i18n';
-import { KeyFigure, SearchBox } from './customers';
+import { Spaced } from '../components/spaced';
+import { paths } from '../lib/paths';
+import { formatDate, formatMoney } from '../lib/format';
 
 // Fanen Gavekort under Brugere: alle gavekort, købte og udstedte (#86),
 // nyeste først. Også dem, der endnu ikke hører til en bruger. En tabel fra lg
@@ -78,7 +83,7 @@ export function GiftCards() {
           <div
             role="group"
             aria-label={t('giftCards.filterSource')}
-            className="inline-flex rounded-full border border-base-300 bg-base-200 p-1"
+            className="inline-flex rounded-full bg-base-200 p-1"
           >
             {sources.map((value) => (
               <button
@@ -130,7 +135,7 @@ export function GiftCards() {
                       <td className="w-full max-w-0 pl-6">
                         {/* Linket dækker hele rækken (after:inset-0 på den relative række). */}
                         <Link
-                          to={`/users/gift-cards/${gift.id}`}
+                          to={paths.giftCard(gift.id)}
                           className="block truncate font-bold after:absolute after:inset-0"
                         >
                           {gift.recipientName}
@@ -156,7 +161,7 @@ export function GiftCards() {
               {list.data.items.map((gift) => (
                 <li key={gift.id}>
                   <Link
-                    to={`/users/gift-cards/${gift.id}`}
+                    to={paths.giftCard(gift.id)}
                     className="block space-y-1 px-4 py-4 hover:bg-base-300/50"
                   >
                     <span className="flex items-center justify-between gap-3">
@@ -164,8 +169,11 @@ export function GiftCards() {
                       <StatusBadge gift={gift} />
                     </span>
                     <GiftCode gift={gift} />
-                    <span className="sv-muted block truncate text-[13px]">
-                      {t('giftCards.fromName', { name: giver(gift) })} · <Origin gift={gift} inline />
+                    <span className="sv-muted block text-[13px]">
+                      <Spaced>
+                        {t('giftCards.fromName', { name: giver(gift) })}
+                        <Origin gift={gift} inline />
+                      </Spaced>
                     </span>
                   </Link>
                 </li>
@@ -213,7 +221,13 @@ function Origin({ gift, inline = false }: { gift: AdminGiftCard; inline?: boolea
   const detail = issued
     ? gift.issueReason && t(`issue.reason.${gift.issueReason}`)
     : formatOrderNumber(gift.number);
-  if (inline) return <>{[kind, detail].filter(Boolean).join(' · ')}</>;
+  if (inline)
+    return (
+      <Spaced>
+        {kind}
+        {detail}
+      </Spaced>
+    );
   return (
     <>
       <span className="block">{kind}</span>
@@ -222,18 +236,22 @@ function Origin({ gift, inline = false }: { gift: AdminGiftCard; inline?: boolea
   );
 }
 
-/** "Udstedt · Kompensation" med kant, "Købt · SV-1060" med fyld. */
+/** "Udstedt" og "Kompensation" med kant, "Købt" og "SV-1060" med fyld. */
 function OriginBadge({ gift }: { gift: AdminGiftCard }) {
   const { t } = useI18n();
   return gift.source === 'issued' ? (
     <span className={`${badgeClass} border border-base-content/60 font-medium`}>
-      {[t('giftCards.source.issued'), gift.issueReason && t(`issue.reason.${gift.issueReason}`)]
-        .filter(Boolean)
-        .join(' · ')}
+      <Spaced>
+        {t('giftCards.source.issued')}
+        {gift.issueReason && t(`issue.reason.${gift.issueReason}`)}
+      </Spaced>
     </span>
   ) : (
     <span className={`${badgeClass} bg-base-300`}>
-      {t('giftCards.source.purchased')} · {formatOrderNumber(gift.number)}
+      <Spaced>
+        {t('giftCards.source.purchased')}
+        {formatOrderNumber(gift.number)}
+      </Spaced>
     </span>
   );
 }
@@ -252,7 +270,7 @@ function StatusBadge({ gift }: { gift: AdminGiftCard }) {
 /** Udløbsdatoen, så længe gavekortet kan indløses. */
 function ValidUntil({ gift }: { gift: AdminGiftCard }) {
   const { locale } = useI18n();
-  return gift.status === 'scheduled' || gift.status === 'sent' ? (
+  return isGiftOpen(gift.status) ? (
     <>{formatDate(gift.expiresOn, locale)}</>
   ) : (
     <span className="sv-muted">–</span>
@@ -266,10 +284,11 @@ export function GiftCardDetail() {
   const { id = '' } = useParams();
   const query = useAdminGiftCard(id);
   const gift = query.data;
+  const basePrice = useAdminGiftPrice().data ?? null;
 
   const crumbs = (
     <nav aria-label={t('customers.breadcrumb')} className="flex items-center gap-2 text-[15px]">
-      <Link to="/users/gift-cards" className="link link-hover sv-muted">
+      <Link to={paths.giftCards} className="link link-hover sv-muted">
         {t('users.tab.giftCards')}
       </Link>
       {gift && (
@@ -282,7 +301,7 @@ export function GiftCardDetail() {
       )}
     </nav>
   );
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (hasStatus(query.error, 404)) {
     return (
       <div className="space-y-3">
         {crumbs}
@@ -301,7 +320,9 @@ export function GiftCardDetail() {
     );
   }
 
-  const open = gift.status === 'scheduled' || gift.status === 'sent';
+  const open = isGiftOpen(gift.status);
+  // Det, gavekortet er værd: betalt, eller for et udstedt grundprisen plus siderne.
+  const value = giftValue(gift, basePrice);
   // Én række pr. kunde, gavekortet hører til. Samme person vises kun én gang.
   const customers = [
     { person: gift.purchaser, label: t('giftCards.goToBuyer') },
@@ -325,10 +346,8 @@ export function GiftCardDetail() {
         </div>
       </header>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <KeyFigure label={t('giftCards.amount')}>
-          {gift.amount !== null && gift.currency
-            ? formatMoney(gift.amount, gift.currency, locale)
-            : t('giftCards.free')}
+        <KeyFigure label={t('giftCards.amount')} empty={!value}>
+          {value ? formatMoney(value.amount, value.currency, locale) : '–'}
         </KeyFigure>
         <KeyFigure label={t('giftCards.extraPages')}>{gift.extraPages}</KeyFigure>
         {/* Fylder hele rækken, når der kun er to kolonner, så der ikke står et hul. */}
@@ -370,7 +389,7 @@ export function GiftCardDetail() {
                 {customers.map(({ person, label }) => (
                   <li key={person.id}>
                     <Link
-                      to={`/users/${person.id}`}
+                      to={paths.user(person.id)}
                       className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-base-300/60"
                     >
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-base-300">

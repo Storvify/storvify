@@ -4,7 +4,7 @@ import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { useSearchParams } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { XIcon } from '../icons';
-import { guideSeen, markGuideSeen } from './guide-seen';
+import { guideSeen, markGuideSeen } from '../../lib/guide-seen';
 
 // Illustrationerne ligger i public/guide.
 const STEPS = [

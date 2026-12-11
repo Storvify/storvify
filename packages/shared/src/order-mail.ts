@@ -1,3 +1,4 @@
+import { TIME_ZONE } from './time';
 import { CONTROLLER } from './legal';
 import type { Locale } from './locale';
 import {
@@ -109,7 +110,7 @@ export function orderMail(
     ? new Intl.DateTimeFormat(tag, {
         dateStyle: 'long',
         timeStyle: 'short',
-        timeZone: 'Europe/Copenhagen',
+        timeZone: TIME_ZONE,
       }).format(order.withdrawalWaivedAt)
     : null;
   // Prisen er inkl. 25 % moms, så momsen er en femtedel af beløbet.

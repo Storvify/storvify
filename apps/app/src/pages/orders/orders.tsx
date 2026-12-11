@@ -1,7 +1,9 @@
 import { useOrders } from '@storvify/api-client';
 import { formatOrderNumber, type Order } from '@storvify/shared';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { GIFT_FRONT } from '../../components/gifts/gift-card';
+import { GiftCodeDialog } from '../../components/gifts/gift-code-dialog';
 import { GIFT_BADGE } from '../../components/gifts/gift-row';
 import {
   BookOpenIcon,
@@ -9,10 +11,12 @@ import {
   ChevronRightIcon,
   GiftIcon,
 } from '../../components/icons';
-import { useI18n, type Key } from '../../i18n/i18n';
+import { useI18n, type Key, type Translate } from '../../i18n/i18n';
+import { Spaced } from '../../components/ui/spaced';
 import { formatMoment } from '../../lib/format-day';
 import { formatPrice } from '../../lib/price';
 import { OrderDetail } from './order-detail';
+import { orderPath } from '../../lib/paths';
 
 // Flere end det her på én side, og listen bliver lang at scanne. 8 fylder en
 // skærm, uden at man skal scrolle langt forbi panelet.
@@ -25,7 +29,7 @@ const FILTERS = [
 ] as const satisfies { kind: Order['kind'] | null; label: Key }[];
 
 /** Titlen på et køb: "Gavekort til Karen" eller "Bog: Mormors gård". */
-export function orderTitle(order: Order, t: ReturnType<typeof useI18n>['t']): string {
+function orderTitle(order: Order, t: Translate): string {
   return order.kind === 'gift'
     ? t('orders.giftTitle', { name: order.gift.recipientName })
     : t('orders.bookTitle', { title: order.book.title });
@@ -83,6 +87,7 @@ const EXAMPLE_STEPS = [
 // ordre med forløb, så man forstår siden før første køb.
 function OrdersEmpty() {
   const { t } = useI18n();
+  const [redeeming, setRedeeming] = useState(false);
   return (
     <section
       aria-labelledby="orders-empty"
@@ -106,13 +111,15 @@ function OrdersEmpty() {
             {t('orders.empty.library')}
           </Link>
         </div>
-        <Link
-          to="/gifts/redeem"
-          className="flex min-h-11 items-center gap-2 self-start text-base font-bold underline underline-offset-[3px]"
+        <button
+          type="button"
+          onClick={() => setRedeeming(true)}
+          className="flex min-h-11 cursor-pointer items-center gap-2 self-start text-base font-bold underline underline-offset-[3px]"
         >
           <GiftIcon className="size-[18px]" />
           {t('orders.empty.redeem')}
-        </Link>
+        </button>
+        {redeeming && <GiftCodeDialog onClose={() => setRedeeming(false)} />}
       </div>
 
       <div
@@ -255,7 +262,7 @@ export function Orders() {
                   return (
                     <Link
                       key={order.id}
-                      to={`/orders/${order.id}${query}`}
+                      to={`${orderPath(order.id)}${query}`}
                       aria-current={current ? 'true' : undefined}
                       className={`flex items-center gap-4 rounded-2xl p-3 transition-colors hover:bg-base-200 md:gap-[18px] md:p-4 ${current ? 'lg:bg-base-200' : ''}`}
                     >
@@ -264,16 +271,15 @@ export function Orders() {
                         <span className="truncate text-17 leading-snug font-bold md:text-lg">
                           {orderTitle(order, t)}
                         </span>
-                        <span className="sv-muted text-15">
-                          {t('orders.meta', {
-                            number: formatOrderNumber(order.number),
-                            date: formatMoment(order.paidAt, locale),
-                          })}
-                        </span>
+                        <Spaced className="sv-muted text-15">
+                          {t('orders.number', { number: formatOrderNumber(order.number) })}
+                          {t('orders.bought', { date: formatMoment(order.paidAt, locale) })}
+                        </Spaced>
                       </span>
                       <span className="flex flex-col items-end gap-1.5">
                         <OrderBadge order={order} />
                         {price && <span className="text-15 tabular-nums">{price}</span>}
+                        {order.refunded > 0 && <span className="sv-muted text-13">{t('orders.refunded')}</span>}
                       </span>
                     </Link>
                   );
