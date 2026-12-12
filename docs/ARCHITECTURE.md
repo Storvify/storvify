@@ -13,18 +13,19 @@ senere. Node 22.
 | `apps/worker` | NestJS worker (BullMQ). AI-skrivning og lyd som jobs | ingen |
 | `apps/admin` | React + Vite SPA til os selv: besøgende, signups og betalende kunder | admin.storvify.com |
 | `apps/mail` | Cloudflare Email Worker: mails til support@storvify.com → `POST /inbound-mail` i api'en. Afhænger kun af `@storvify/shared` (typen `InboundMail`) | ingen (Cloudflare) |
-| `packages/shared` | zod-skemaer, typer, statusser, kønavne | |
+| `apps/mobile` | Expo-app (iOS og Android): login og bibliotek. Deler tekster, tokens og api-client med `apps/app`, ikke UI | App Store og Google Play |
+| `packages/shared` | zod-skemaer, typer, statusser, kønavne, tekster til app og mobil (`i18n/app.*.json`) | |
 | `packages/db` | Drizzle-skema, migrations og seed. Bruges af api og worker | |
-| `packages/api-client` | Typet klient + TanStack Query hooks. Bruges af `app` og `admin` (og senere mobil), ikke af `web` | |
+| `packages/api-client` | Typet klient + TanStack Query hooks. Bruges af `app` og `admin` (og mobil), ikke af `web` | |
 | `packages/prompts` | Versionerede prompts og bogskabeloner | |
-| `e2e` | Playwright-røgtest mod det lokale dev-setup (`pnpm e2e`). Kun læsning, da dev og prod deler database. Læser appens `da.json`, så teksterne ikke står to steder | |
+| `e2e` | Playwright-røgtest mod det lokale dev-setup (`pnpm e2e`). Kun læsning, da dev og prod deler database. Læser `packages/shared/src/i18n/app.da.json`, så teksterne ikke står to steder | |
 
-Senere: `apps/mobile` (Expo). Indtil admin kan mere end overblikket, bruges
+Indtil admin kan mere end overblikket, bruges
 Supabase Studio og Bull Board til drift.
 
 ## Hvem må kalde hvem
 
-- `app`, `admin` og senere `mobile` → `api` via `packages/api-client`. Aldrig direkte
+- `app`, `admin` og `mobile` → `api` via `packages/api-client`. Aldrig direkte
   skrivning til Supabase-tabeller.
 - `web` → `api` kun for offentlige data (delte bøger). Ingen AI-kald, ingen
   forretningslogik.
@@ -41,7 +42,9 @@ Supabase Studio og Bull Board til drift.
 - **Web:** Next.js med egne tekster i `lib/content.ts` og domæne-routing i
   `middleware.ts` (.dk = da, .com = en), hreflang.
 - **App:** React, Vite, React Router, TanStack Query, Tailwind + daisyUI,
-  i18n fra dag ét (da.json / en.json).
+  i18n fra dag ét (`packages/shared/src/i18n/app.da.json` / `app.en.json`).
+- **Mobil:** Expo SDK 58, Expo Router, NativeWind 4.2 (Tailwind 3), Supabase Auth
+  med Apple via id-token (Google kommer), EAS Build.
 - **API:** NestJS, Drizzle ORM mod Supabase Postgres (`packages/db`),
   zod-validering.
 - **Supabase:** Postgres, Auth (Apple / Google / mail og adgangskode / anonym
@@ -68,7 +71,7 @@ Supabase Studio og Bull Board til drift.
 
 - **NestJS frem for logik i Next.js:** en bog tager minutter at generere. Det
   passer ikke til serverless-timeouts. Det kræver en proces, der kører hele
-  tiden, og en jobkø. Samme API bruges af web og senere mobil.
+  tiden, og en jobkø. Samme API bruges af web og mobil.
 - **Next.js kun til landing og delte bøger:** SEO og link-preview (Messenger,
   SMS og Facebook kører ikke JavaScript).
 - **Vite til appen:** ren SPA bag login, ingen SSR-kompleksitet, statisk
@@ -107,10 +110,11 @@ som standard og engelsk på `/en`, fordi der kun er ét domæne.
 
 ### i18n-regler
 
-- Ingen hardcoded tekst. Alt i oversættelsesfiler (Next, Vite og senere Expo).
+- Ingen hardcoded tekst. Alt i oversættelsesfiler (Next, Vite og Expo).
 - UI-sprog og bogsprog er adskilt. `books.language` sendes med i AI-prompten.
 - Datoer, tal og valuta formateres efter locale.
 - Alle mails findes på dansk og engelsk.
+- Appens tekster ligger i `packages/shared/src/i18n/app.da.json` og `app.en.json`, som `apps/app` og `apps/mobile` begge læser.
 
 ## Flow i appen
 

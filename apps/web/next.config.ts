@@ -25,8 +25,23 @@ const nextConfig: NextConfig = {
   // Midlertidigt indtil lancering: landingen må ikke komme i søgemaskiner.
   // Headeren dækker alle sider, også gavelinks og delte bøger. Fjern den ved
   // lancering.
+  // De øvrige headers er sikkerhed og bliver: ingen indlejring i fremmede
+  // sider (clickjacking), kun HTTPS, ingen MIME-gæt og ingen fuld URL i
+  // Referer til andre sites.
   async headers() {
-    return [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }];
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+    ];
   },
 };
 

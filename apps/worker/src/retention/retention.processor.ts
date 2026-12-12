@@ -25,6 +25,7 @@ import { and, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import { deleteVoice, listClones } from '../audio/elevenlabs';
 import { DB } from '../db/db.module';
 import { supabase } from '../supabase/supabase';
+import { scheduleInProduction } from '../schedule';
 
 const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
 const PURGE_DELETED_BOOKS = 'purge-deleted-books';
@@ -57,11 +58,11 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
 
   // Idempotent: samme id opdaterer planen i stedet for at lave en ny.
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(DELETE_EXPIRED_AUDIO, { every: 60 * 60 * 1000 });
-    await this.queue.upsertJobScheduler(PURGE_DELETED_BOOKS, { every: 24 * 60 * 60 * 1000 });
-    await this.queue.upsertJobScheduler(DELETE_ORPHAN_ATTACHMENTS, { every: 60 * 60 * 1000 });
-    await this.queue.upsertJobScheduler(DELETE_ORPHAN_CLONES, { every: 60 * 60 * 1000 });
-    await this.queue.upsertJobScheduler(DELETE_ORPHAN_FILES, { every: 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, DELETE_EXPIRED_AUDIO, { every: 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, PURGE_DELETED_BOOKS, { every: 24 * 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, DELETE_ORPHAN_ATTACHMENTS, { every: 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, DELETE_ORPHAN_CLONES, { every: 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, DELETE_ORPHAN_FILES, { every: 60 * 60 * 1000 });
   }
 
   async process(job: Job): Promise<void> {

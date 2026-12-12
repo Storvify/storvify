@@ -1,0 +1,88 @@
+import '../../global.css';
+import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito';
+import { useFonts } from 'expo-font';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { ApiClientProvider, hasStatus } from '@storvify/api-client';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import { deviceLocale, I18nProvider, useI18n } from '../i18n/i18n';
+import { api } from '../lib/api';
+import { SessionProvider, useSession } from '../lib/session';
+import { supabase } from '../lib/supabase';
+import { themeVars, useTheme } from '../lib/theme';
+
+SplashScreen.preventAutoHideAsync();
+
+// 401 betyder, at api'en ikke kender sessionen længere, fx fordi enheden er
+// logget ud fra Indstillinger på en anden enhed. Så logges der også ud her.
+function signOutWhenRejected(error: Error) {
+  if (hasStatus(error, 401)) void supabase.auth.signOut({ scope: 'local' });
+}
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: signOutWhenRejected }),
+  mutationCache: new MutationCache({ onError: signOutWhenRejected }),
+});
+
+// Navigationens standardbaggrund er grå og dækker temaet; skærmene skal vise temaets baggrund.
+const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } };
+
+export default function RootLayout() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ApiClientProvider client={api}>
+        <I18nProvider>
+          <SessionProvider>
+            <Shell />
+          </SessionProvider>
+        </I18nProvider>
+      </ApiClientProvider>
+    </QueryClientProvider>
+  );
+}
+
+function Shell() {
+  const { scheme } = useTheme();
+  const { session, loading } = useSession();
+  const [fontsLoaded] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, Nunito_700Bold });
+  const ready = fontsLoaded && !loading;
+  const { setLocale } = useI18n();
+
+  // Ved log ud ryddes den forrige brugers data, og sproget går tilbage til telefonens.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_OUT') return;
+      queryClient.clear();
+      setLocale(deviceLocale());
+    });
+    return () => data.subscription.unsubscribe();
+  }, [setLocale]);
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return (
+    <View style={themeVars[scheme]} className="flex-1 bg-base-100">
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <ThemeProvider value={navTheme}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
+          <Stack.Protected guard={!!session}>
+            <Stack.Screen name="(app)" />
+          </Stack.Protected>
+          <Stack.Protected guard={!session}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Screen name="auth" />
+          <Stack.Screen name="dev/komponenter" />
+        </Stack>
+      </ThemeProvider>
+    </View>
+  );
+}

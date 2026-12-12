@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import da from '../../apps/app/src/i18n/da.json' with { type: 'json' };
+import da from '../../packages/shared/src/i18n/app.da.json' with { type: 'json' };
 
 // Testkontoen fra Infisical (E2E_EMAIL, E2E_PASSWORD). Den har udfyldt profil,
 // så login lander på overblikket og ikke på /welcome.

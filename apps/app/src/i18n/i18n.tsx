@@ -1,12 +1,13 @@
-import { LocaleSchema, type Locale } from '@storvify/shared';
+import {
+  LocaleSchema,
+  translate,
+  type AppTextKey,
+  type Locale,
+  type TextVars,
+} from '@storvify/shared';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import da from './da.json';
-import en from './en.json';
 
-export type Key = keyof typeof da;
-
-// en skal have præcis de samme nøgler som da; typecheck fanger en manglende.
-const messages: Record<Locale, Record<Key, string>> = { da, en };
+export type Key = AppTextKey;
 
 type I18n = {
   locale: Locale;
@@ -60,10 +61,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function t(key: Key, vars?: Record<string, string | number>) {
-    return messages[locale][key].replace(/\{(\w+)\}/g, (_, name: string) =>
-      String(vars?.[name] ?? ''),
-    );
+  function t(key: Key, vars?: TextVars) {
+    return translate(locale, key, vars);
   }
 
   return <I18nContext.Provider value={{ locale, setLocale, t }}>{children}</I18nContext.Provider>;

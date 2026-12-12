@@ -19,6 +19,7 @@ import { and, eq, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
 import { userEmail } from '../supabase/supabase';
+import { scheduleInProduction } from '../schedule';
 
 /**
  * Gavekortenes mails (docs/DOMAIN.md, "Gavekort"). Hvert 5. minut, og med det
@@ -39,7 +40,7 @@ export class GiftsProcessor extends WorkerHost implements OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(SEND_DUE_GIFTS, { every: 5 * 60 * 1000 });
+    await scheduleInProduction(this.queue, SEND_DUE_GIFTS, { every: 5 * 60 * 1000 });
   }
 
   async process(job: Job): Promise<void> {

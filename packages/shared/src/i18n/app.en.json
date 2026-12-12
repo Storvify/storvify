@@ -1485,5 +1485,9 @@
   "darkHint.title": "Do you want dark mode?",
   "darkHint.text": "Your device is set to dark mode. Storvify can follow it.",
   "darkHint.yes": "Yes, follow my device",
-  "darkHint.no": "No thanks"
+  "darkHint.no": "No thanks",
+  "mobile.dev.components": "Components",
+  "mobile.libraryEmpty.title": "No books yet",
+  "mobile.libraryEmpty.text": "Start your first book at my.storvify.com. It will show up here as soon as it is created.",
+  "mobile.libraryEmpty.action": "Open my.storvify.com"
 }

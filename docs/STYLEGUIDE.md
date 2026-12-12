@@ -1,9 +1,10 @@
 # STYLEGUIDE.md
 
-Regler for klientkode i `apps/app` og `apps/web`, som ikke står i
+Regler for klientkode i `apps/app`, `apps/web` og `apps/mobile`, som ikke står i
 designsystemet. Farver, typografi, afstand og komponenternes udseende står i
 designsystemet "Storvify - Designsystem" (artefakt på claude.ai), og
-værdierne ligger i appens `index.css`. Siger de to noget forskelligt, vinder
+værdierne ligger i appens `index.css` (mobil læser dem fra
+`packages/shared/src/tokens.ts`). Siger de to noget forskelligt, vinder
 designsystemet, og den her fil rettes.
 
 ## Knapper
@@ -40,6 +41,9 @@ designsystemet, og den her fil rettes.
 - Mangler Lucide et ikon, bruges Tabler (`react-icons/tb`), som også er
   streg-ikoner. Fx spol 15 sekunder (`TbRewindBackward15`,
   `TbRewindForward15`), fordi Lucide ikke har ikoner med tal.
+- I `apps/mobile` kommer ikonerne fra `lucide-react-native` (streg 1.8) og
+  brandlogoer (Apple, Google) fra `@expo/vector-icons`, begge gennem
+  `src/components/icons.tsx`, fordi `react-icons` ikke virker i React Native.
 
 ## Dele af en linje
 
@@ -172,3 +176,15 @@ enheden.
   gælder det også i lys (biblioteksboksen og boksen ved valg af bogtype).
 - `dark:` gælder begge mørke temaer. Logoet er `<Logo>` fra
   `components/ui/logo.tsx`, der skifter til den mørke udgave.
+
+## Mobil
+
+- `apps/mobile` er styret med NativeWind og klasserne fra `tailwind.config.js`
+  (samme rollenavne som daisyUI: `bg-base-100`, `text-base-content`,
+  `bg-primary` osv.).
+- Komponenterne ligger i `src/components/ui`. Al tekst kommer ind som props.
+- Oversigten over dem i begge temaer er `/dev/komponenter`
+  (`storvify://dev/komponenter`), og den findes kun i development builds.
+- `react-native-css-interop` er en direkte afhængighed af `apps/mobile`, fordi
+  pnpm ikke hejser den, og NativeWinds JSX-runtime skal bruge den. Den skal
+  opdateres sammen med `nativewind`.

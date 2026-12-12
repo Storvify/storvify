@@ -27,6 +27,7 @@ import { ENV } from 'varlock/env';
 import { removeMedia, socialMediaUrl } from './media-files';
 import { deleteFacebook, deleteInstagram, publishFacebook, publishInstagram } from './meta';
 import { describePhoto } from './photos/describe';
+import { scheduleInProduction } from '../schedule';
 
 // Landingen pr. profil. linkUrl på opslaget siger kun, at der skal være et link.
 const LANDING = { da: ENV.WEB_URL_DA, en: ENV.WEB_URL_EN };
@@ -57,8 +58,8 @@ export class SocialProcessor extends WorkerHost implements OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(PUBLISH_DUE_POSTS, { every: 5 * 60 * 1000 });
-    await this.queue.upsertJobScheduler(TAKE_DOWN_POSTS, { every: 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, PUBLISH_DUE_POSTS, { every: 5 * 60 * 1000 });
+    await scheduleInProduction(this.queue, TAKE_DOWN_POSTS, { every: 60 * 60 * 1000 });
   }
 
   // Workeren kører ét job ad gangen i køen, så to kørsler rører aldrig samme

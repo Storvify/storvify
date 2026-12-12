@@ -1,11 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks, useProfile } from '@storvify/api-client';
-import { BOOK_STAGES, type Book, type SentBookStage } from '@storvify/shared';
+import { BOOK_STAGES, bookCardSubtitle, sinceDays, type Book, type SentBookStage } from '@storvify/shared';
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
 import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
-import { useI18n, type Translate } from '../../i18n/i18n';
+import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { useAvatarUrl, useDisplayName } from '../../lib/user';
 import { Avatar } from '../../components/ui/avatar';
@@ -48,51 +48,6 @@ function bookLink(book: Book): string {
   // Færdige bøger åbnes på bogsiden. Bøger, der stadig laves, åbnes på deres
   // aktuelle trin (pages/book/book-entry.tsx).
   return book.progress.stage === 'ready' ? bookPath(book, 'read') : bookPath(book);
-}
-
-function sinceDays(iso: string, locale: string): string {
-  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round((Date.parse(iso) - Date.now()) / 86_400_000), 'day');
-}
-
-// Teksten under titlen følger bogens livscyklus (canvasset "Bogkort - livscyklus").
-// Den følger trinnet, ikke status: status er allerede 'ready' fra købet, mens
-// resten af bogen skrives, gennemlæses og læses op.
-function cardSubtitle(book: Book, t: Translate, locale: string): string | string[] {
-  const { stage, actor } = book.progress;
-  const turn = actor === 'user' ? 'user' : 'storvify';
-  switch (stage) {
-    case 'setup':
-    case 'interview':
-    case 'memories':
-      return book.lastAnswerAt
-        ? t('books.lastConversation', { when: sinceDays(book.lastAnswerAt, locale) })
-        : t('books.firstConversation');
-    case 'facts':
-      return t(`books.stage.facts.${turn}`);
-    case 'outline':
-      return t(`books.stage.outline.${turn}`);
-    case 'sample':
-      return t(`books.stage.sample.${turn}`);
-    case 'writing': {
-      const { done, total } = book.chapters;
-      return total > 0
-        ? t('books.stage.writing', { current: Math.min(done + 1, total), total })
-        : t('progress.stage.writing');
-    }
-    case 'review':
-      return t('books.stage.review');
-    case 'voicing':
-      return t('books.stage.voicing');
-  }
-  // Uden lyd er bogen kun en bog, indtil oplæsningen er bygget.
-  if (book.status === 'ready') {
-    const { total } = book.chapters;
-    return [
-      t(book.audioSeconds > 0 ? 'books.bookAndAudio' : 'books.bookOnly'),
-      t(total === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', { count: total }),
-    ];
-  }
-  return t(`status.${book.status}`);
 }
 
 // På mobil står hver del af teksten ("Bog og lydbog", "6 kapitler") på sin egen
@@ -461,14 +416,14 @@ export function Library() {
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="line-clamp-2 text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
-                      <CardSubtitle text={cardSubtitle(book, t, locale)} />
+                      <CardSubtitle text={bookCardSubtitle(book, t, locale)} />
                     </span>
                   </Link>
                   {/* En fast kolonne, så mærkerne står på linje til venstre, selvom de er forskelligt brede. */}
                   <div className="flex min-w-[84px] shrink-0 md:min-w-32">
                     <CornerBadge book={book} inline />
                   </div>
-                  <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
+                  <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={bookCardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
                 </div>
               );
             })}
@@ -505,11 +460,11 @@ export function Library() {
                 </div>
                 <div className="flex flex-col gap-0.5 md:gap-1">
                   <span className="text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
-                  <CardSubtitle text={cardSubtitle(book, t, locale)} />
+                  <CardSubtitle text={bookCardSubtitle(book, t, locale)} />
                 </div>
               </Link>
               <CornerBadge book={book} />
-              <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={cardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
+              <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={bookCardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
               </div>
             );
           })}

@@ -19,6 +19,7 @@ import { marketingAiHooks } from '../ai/budget';
 import { marketingClaude } from '../ai/claude';
 import { parse, type AiHooks } from '../ai/steps';
 import { DB } from '../db/db.module';
+import { scheduleInProduction } from '../schedule';
 import {
   facebookComments,
   instagramComments,
@@ -54,7 +55,7 @@ export class SocialCommentsProcessor extends WorkerHost implements OnModuleInit 
   }
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(FETCH_POST_COMMENTS, { every: 15 * 60 * 1000 });
+    await scheduleInProduction(this.queue, FETCH_POST_COMMENTS, { every: 15 * 60 * 1000 });
   }
 
   async process(job: Job<{ commentId?: string }>): Promise<void> {

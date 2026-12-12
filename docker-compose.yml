@@ -2,5 +2,6 @@
 services:
   redis:
     image: redis:7-alpine
+    # Kun localhost: Redis har intet kodeord, og dev-workeren rammer prod-databasen.
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"

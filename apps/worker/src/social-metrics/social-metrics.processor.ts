@@ -16,6 +16,7 @@ import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { notifyGoogleChat } from '../social/google-chat';
 import { facebookInsights, instagramInsights, type MetaInsights } from '../social/meta';
+import { scheduleInProduction } from '../schedule';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -38,9 +39,9 @@ export class SocialMetricsProcessor extends WorkerHost implements OnModuleInit {
 
   async onModuleInit() {
     const tz = TIME_ZONE;
-    await this.queue.upsertJobScheduler(FETCH_POST_METRICS, { pattern: '0 4 * * *', tz });
+    await scheduleInProduction(this.queue, FETCH_POST_METRICS, { pattern: '0 4 * * *', tz });
     // Efter nattens tal, så ugen er med.
-    await this.queue.upsertJobScheduler(WEEKLY_ADS_CANDIDATE, { pattern: '0 8 * * 1', tz });
+    await scheduleInProduction(this.queue, WEEKLY_ADS_CANDIDATE, { pattern: '0 8 * * 1', tz });
   }
 
   async process(job: Job): Promise<void> {

@@ -48,6 +48,7 @@ import { libraryPhotos } from '../social/photos/library';
 import { renderListen, renderReel, renderSlide } from '../social/video/render';
 import { bestPosts } from './best-posts';
 import { bestDraft } from './draft-check';
+import { scheduleInProduction } from '../schedule';
 import {
   addDays,
   bySlot,
@@ -85,7 +86,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(GENERATE_WEEKLY_DRAFTS, {
+    await scheduleInProduction(this.queue, GENERATE_WEEKLY_DRAFTS, {
       pattern: '0 9 * * 4',
       tz: TIME_ZONE,
     });

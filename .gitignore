@@ -26,3 +26,15 @@ eval-output/
 e2e/test-results/
 e2e/playwright-report/
 supabase/.temp/
+
+# Expo: native mapper bygges af prebuild (CNG) og committes ikke
+apps/mobile/ios/
+apps/mobile/android/
+apps/mobile/.expo/
+apps/mobile/expo-env.d.ts
+apps/mobile/**/*.jks
+apps/mobile/**/*.p8
+apps/mobile/**/*.p12
+apps/mobile/**/*.key
+apps/mobile/**/*.mobileprovision
+apps/mobile/**/*.pem

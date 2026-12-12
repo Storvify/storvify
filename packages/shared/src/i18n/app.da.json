@@ -1485,5 +1485,9 @@
   "darkHint.title": "Vil du bruge mørk visning?",
   "darkHint.text": "Din enhed står til mørk visning. Storvify kan følge den.",
   "darkHint.yes": "Ja, følg enheden",
-  "darkHint.no": "Nej tak"
+  "darkHint.no": "Nej tak",
+  "mobile.dev.components": "Komponenter",
+  "mobile.libraryEmpty.title": "Ingen bøger endnu",
+  "mobile.libraryEmpty.text": "Begynd din første bog på my.storvify.com. Den kommer frem her, så snart den er oprettet.",
+  "mobile.libraryEmpty.action": "Åbn my.storvify.com"
 }

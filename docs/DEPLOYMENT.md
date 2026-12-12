@@ -18,6 +18,12 @@ serveren. Ingen værdier i filer.
   ellers afviser varlock den, og turbo stopper hele dev.
 - Dev bruger samme Supabase-projekt som prod indtil der er rigtige brugere.
   Lokal Supabase (`supabase start`) kan sættes op senere.
+- Derfor kører workerens faste jobs (udgivelse af opslag, gavekortmails,
+  retention-sletning, rapporter) kun med `NODE_ENV=production`, som
+  Dockerfilen sætter. En dev-worker fjerner planerne fra sin lokale Redis og
+  laver kun de jobs, api'en lægger i kø (`apps/worker/src/schedule.ts`).
+- Redis i `docker-compose.yml` lytter kun på `127.0.0.1`. Den har intet
+  kodeord, og dev-workeren har rigtige nøgler og rammer prod-databasen.
 
 ### Fælder (fra Ranky og Arzonic)
 
@@ -371,6 +377,43 @@ storvify.dk og storvify.com. Tilføj eksplicit:
 Når DNS svarer, udsteder Coolify certifikater automatisk ved første request.
 Tjek med `curl -I https://www.storvify.dk` (301 til apex), `curl -I
 https://my.storvify.com` (200) og `curl https://storvify.com` (engelsk side).
+
+## Mobilappen (apps/mobile)
+
+`apps/mobile` er en Expo-app (iOS og Android, bundle id og application id
+`com.storvify.app`, URL-scheme `storvify`). Den bygges med EAS og ikke i
+Coolify; der er hverken Dockerfile eller `build`-script, så CI og rodens
+`pnpm dev` tager den ikke med.
+
+- **EAS-profiler** (`apps/mobile/eas.json`): `development` (dev-client,
+  intern distribution), `preview` (intern distribution) og `production`
+  (autoincrement af buildnummer, til App Store og Google Play).
+- **Env**: kun offentlige nøgler står i `apps/mobile/.env.schema`
+  (`API_URL`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, plus
+  Infisical-bootstrap). Alt bliver bundlet i appen, så en hemmelig nøgle må
+  aldrig i pick-listen. Babel-pluginet fra `@varlock/expo-integration`
+  erstatter `ENV.X` med værdien ved build og afviser hemmelige nøgler.
+  `pnpm --filter @storvify/mobile typecheck` kører `varlock codegen` først
+  og skriver `env.d.ts` (ignoreret af git).
+- **Redirect efter OAuth**: `storvify://auth`. Den skal stå under Redirect
+  URLs i Supabase (Authentication, URL Configuration) før login i appen.
+- **Apple**: `usesAppleSignIn` er slået til i `app.config.ts`. Sign in with
+  Apple skal være aktiveret på App ID'et `com.storvify.app` i Apple
+  Developer, og Apple-udbyderen i Supabase skal have bundle id'et som
+  klient-id.
+- **EAS-projekt**: `owner` og `extra.eas.projectId` i `app.config.ts` sættes
+  fra `eas init` (kræver Marcs login).
+- Google-login og Supabase-opsætningen for det kommer senere.
+- **Kør lokalt**: start `pnpm dev` først (api og pakkernes `dev:watch`; Metro
+  læser `@storvify/shared` fra `dist`, så nye tekster kræver den). Byg derefter
+  dev-klienten. `pnpm --filter @storvify/mobile ios` fejler i dag med "No code
+  signing certificates are available", indtil et Apple-team (`appleTeamId`) er
+  sat. Omvejen: `expo prebuild --platform ios --no-install`, `pod install` i
+  `apps/mobile/ios` med `LANG=en_US.UTF-8`, `xcodebuild -workspace
+  Storvify.xcworkspace -scheme Storvify -destination id=<simulator-UDID>
+  -derivedDataPath <mappe>` og `xcrun simctl install booted
+  <mappe>/Build/Products/Debug-iphonesimulator/Storvify.app`. Start til sidst
+  Metro med `pnpm --filter @storvify/mobile start`.
 
 ## mail (Cloudflare Email Worker)
 

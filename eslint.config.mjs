@@ -17,6 +17,9 @@ export default tseslint.config(
       '**/env.d.ts',
       '**/next-env.d.ts',
       'packages/db/drizzle/**',
+      'apps/mobile/ios/**',
+      'apps/mobile/android/**',
+      'apps/mobile/.expo/**',
     ],
   },
   js.configs.recommended,
@@ -32,6 +35,7 @@ export default tseslint.config(
     files: [
       'apps/admin/**/*.{ts,tsx}',
       'apps/app/**/*.{ts,tsx}',
+      'apps/mobile/**/*.{ts,tsx}',
       'apps/web/**/*.{ts,tsx}',
       'packages/api-client/**/*.{ts,tsx}',
     ],
@@ -48,6 +52,12 @@ export default tseslint.config(
       // Kun til Pages Router. web bruger App Router og har ingen pages/.
       '@next/next/no-html-link-for-pages': 'off',
     },
+  },
+  {
+    // Expo, Metro, Babel og Tailwind læser config som CommonJS.
+    files: ['apps/mobile/*.config.js'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   prettier,
 );

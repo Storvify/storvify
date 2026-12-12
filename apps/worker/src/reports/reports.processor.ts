@@ -7,6 +7,7 @@ import { and, eq, gte, lt, not, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
+import { scheduleInProduction } from '../schedule';
 
 const DAILY_REPORT = 'daily-signups';
 const REPORT_EMAIL = 'mail@arzonic.com';
@@ -46,7 +47,7 @@ export class ReportsProcessor extends WorkerHost implements OnModuleInit, OnModu
 
   // Idempotent: samme id opdaterer planen i stedet for at lave en ny.
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(DAILY_REPORT, { pattern: '0 7 * * *', tz: TIME_ZONE });
+    await scheduleInProduction(this.queue, DAILY_REPORT, { pattern: '0 7 * * *', tz: TIME_ZONE });
   }
 
   async onModuleDestroy() {

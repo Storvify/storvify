@@ -14,7 +14,8 @@
     "eval:follow-ups": "varlock run -- tsx src/eval/eval-follow-ups.ts",
     "eval:reports": "varlock run -- tsx src/eval/eval-reports.ts",
     "eval:unclear": "varlock run -- tsx src/eval/eval-unclear.ts",
-    "seed:interview": "varlock run -- tsx src/eval/seed-interview.ts"
+    "seed:interview": "varlock run -- tsx src/eval/seed-interview.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -48,6 +49,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "tsx": "^4.23.15",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
   }
 }
