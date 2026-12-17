@@ -385,8 +385,9 @@ https://my.storvify.com` (200) og `curl https://storvify.com` (engelsk side).
 
 `apps/mobile` er en Expo-app (iOS og Android, bundle id og application id
 `com.storvify.app`, URL-scheme `storvify`). Den bygges med EAS og ikke i
-Coolify; der er hverken Dockerfile eller `build`-script, så rodens `pnpm dev`
-og CI's build-trin tager den ikke med. CI kører dens lint og typecheck med
+Coolify; der er hverken Dockerfile eller `build`-script, så CI's build-trin
+tager den ikke med. Rodens `pnpm dev` starter den heller ikke; det gør
+`pnpm dev mobile` (med api og worker) og `pnpm dev all`. CI kører dens lint og typecheck med
 `pnpm lint` og `pnpm typecheck`.
 
 - **EAS-profiler** (`apps/mobile/eas.json`): `development` (dev-client,
@@ -454,7 +455,7 @@ og CI's build-trin tager den ikke med. CI kører dens lint og typecheck med
   sende med til Supabase. Android kræver en Android-klient (pakke
   `com.storvify.app` og SHA-1 for hver signeringsnøgle: debug, EAS og Play),
   som ikke er oprettet endnu.
-- **Kør lokalt**: start `pnpm dev` først (api og pakkernes `dev:watch`; Metro
+- **Kør lokalt**: start `pnpm dev mobile` først (Metro, api, worker og pakkernes `dev:watch`; Metro
   læser `@storvify/shared` fra `dist`, så nye tekster kræver den). Byg derefter
   dev-klienten. `pnpm --filter @storvify/mobile ios` fejler i dag med "No code
   signing certificates are available", indtil et Apple-team (`appleTeamId`) er
@@ -462,8 +463,8 @@ og CI's build-trin tager den ikke med. CI kører dens lint og typecheck med
   `apps/mobile/ios` med `LANG=en_US.UTF-8`, `xcodebuild -workspace
   Storvify.xcworkspace -scheme Storvify -destination id=<simulator-UDID>
   -derivedDataPath <mappe>` og `xcrun simctl install booted
-  <mappe>/Build/Products/Debug-iphonesimulator/Storvify.app`. Start til sidst
-  Metro med `pnpm --filter @storvify/mobile start`.
+  <mappe>/Build/Products/Debug-iphonesimulator/Storvify.app`. Åbn til sidst
+  appen; den henter koden fra Metro.
 
 ## mail (Cloudflare Email Worker)
 

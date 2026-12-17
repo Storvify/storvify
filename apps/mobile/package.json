@@ -57,6 +57,7 @@
   },
   "scripts": {
     "start": "expo start",
+    "dev:host": "expo start",
     "ios": "expo run:ios",
     "android": "expo run:android",
     "typecheck": "varlock codegen && tsc --noEmit",

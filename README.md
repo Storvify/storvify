@@ -85,7 +85,10 @@ side ligger på http://localhost:3000/en.
 
 | Kommando | Hvad den gør |
 | --- | --- |
-| `pnpm dev` | Starter alle apps i udviklingstilstand |
+| `pnpm dev` | Starter web, app, admin, api og worker i udviklingstilstand |
+| `pnpm dev all` | Det samme plus mobilappen (Metro) |
+| `pnpm dev <app ...>` | Starter kun de nævnte apps og altid api'en, fx `pnpm dev app` eller `pnpm dev app worker`. Uden `worker` bliver lydsvar ikke skrevet ned |
+| `pnpm dev mobile` | Starter mobilappen (Metro), api og worker |
 | `pnpm test` | Kører unit-tests med Vitest (api, app, mail og shared) |
 | `pnpm e2e` | Kører end-to-end-tests med Playwright |
 | `pnpm typecheck` | Tjekker typer i hele repoet |
