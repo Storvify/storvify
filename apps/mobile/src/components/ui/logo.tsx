@@ -10,7 +10,8 @@ const sources = {
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-export function Logo({ className = 'h-10 w-40' }: { className?: string }) {
-  const { scheme } = useTheme();
-  return <Image source={sources[scheme]} accessibilityLabel="Storvify" resizeMode="contain" className={className} />;
+// `scheme` er til en flade, der er mørk i begge temaer (forsiden).
+export function Logo({ className = 'h-10 w-40', scheme }: { className?: string; scheme?: 'light' | 'dark' }) {
+  const theme = useTheme();
+  return <Image source={sources[scheme ?? theme.scheme]} accessibilityLabel="Storvify" resizeMode="contain" className={className} />;
 }

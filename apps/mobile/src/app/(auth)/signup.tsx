@@ -2,7 +2,7 @@ import { PASSWORD_MIN_LENGTH } from '@storvify/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AuthScreen } from '../../components/auth/auth-screen';
+import { AuthScreen, OrDivider } from '../../components/auth/auth-screen';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { VerifyCode } from '../../components/auth/verify-code';
 import { Alert } from '../../components/ui/alert';
@@ -51,17 +51,13 @@ export default function Signup() {
   }
 
   return (
-    <AuthScreen>
+    <AuthScreen onBack={() => router.back()}>
       <View className="gap-2">
         <Text variant="h1">{t('signup.title')}</Text>
         <Text variant="lead" muted>
           {t('signup.lead')}
         </Text>
       </View>
-      <ProviderButtons onError={setError} />
-      <Text variant="label" muted>
-        {t('login.or')}
-      </Text>
       <Field label={t('login.email')} kind="email" value={email} onChangeText={setEmail} placeholder={t('login.emailPlaceholder')} />
       <View className="gap-1">
         <Field label={t('signup.password')} kind="newPassword" value={password} onChangeText={setPassword} />
@@ -70,11 +66,9 @@ export default function Signup() {
         </Text>
       </View>
       {error ? <Alert message={error} /> : null}
-      <Button label={pending ? t('signup.submitting') : t('signup.submit')} loading={pending} onPress={signUp} />
-      <View className="items-center gap-1">
-        <Text muted>{t('signup.haveAccount')}</Text>
-        <Button variant="ghost" label={t('signup.toLogin')} onPress={() => router.dismissTo({ pathname: '/login', params: { email } })} />
-      </View>
+      <Button label={pending ? t('signup.submitting') : t('signup.submit')} loading={pending} className="min-h-[56px]" onPress={signUp} />
+      <OrDivider />
+      <ProviderButtons onError={setError} />
     </AuthScreen>
   );
 }

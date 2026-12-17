@@ -27,5 +27,5 @@ export function GoogleButton({ onError }: { onError: (message: string) => void }
     }
   }
 
-  return <Button variant="soft" icon="google" label={t('login.google')} onPress={signIn} />;
+  return <Button variant="soft" className="min-h-[56px]" icon="google" label={t('login.google')} onPress={signIn} />;
 }

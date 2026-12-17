@@ -89,7 +89,7 @@ export default function Forgot() {
   }
 
   return (
-    <AuthScreen>
+    <AuthScreen onBack={() => router.back()}>
       <View className="gap-2">
         <Text variant="h1">{t('forgot.title')}</Text>
         <Text variant="lead" muted>
@@ -98,8 +98,7 @@ export default function Forgot() {
       </View>
       <Field label={t('login.email')} kind="email" value={email} onChangeText={setEmail} placeholder={t('login.emailPlaceholder')} />
       {error ? <Alert message={error} /> : null}
-      <Button label={pending ? t('forgot.submitting') : t('forgot.submit')} loading={pending} onPress={send} />
-      <Button variant="ghost" label={t('forgot.back')} disabled={pending} onPress={() => router.back()} />
+      <Button label={pending ? t('forgot.submitting') : t('forgot.submit')} loading={pending} className="min-h-[56px]" onPress={send} />
     </AuthScreen>
   );
 }

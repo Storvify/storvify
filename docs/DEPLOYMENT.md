@@ -405,7 +405,19 @@ tager den ikke med. Rodens `pnpm dev` starter den heller ikke; det gør
   `INFISICAL_CLIENT_SECRET` og `SENTRY_AUTH_TOKEN` som Secret. Resten henter
   varlock fra Infisical under buildet. Klient-id'et er Secret, fordi EAS CLI
   ellers bruger det lokalt sammen med den lokale nøgle fra `.env.local`, og
-  de to skal høre sammen.
+  de to skal høre sammen. `SENTRY_AUTH_TOKEN` skal være et organisationstoken
+  (begynder med `sntrys_`); et personligt token giver "Invalid token (401)".
+- **Pakker i `babel.config.js`** skal være direkte afhængigheder i
+  `apps/mobile/package.json` (`babel-preset-expo` og
+  `@babel/plugin-transform-react-jsx`, som NativeWind bruger). `npx expo`
+  finder dem alligevel gennem `NODE_PATH`, men det gør Xcode ikke. Prøv en
+  release-bundle som Xcode gør det, fra `apps/mobile`: `env -u NODE_PATH node
+  node_modules/expo/bin/cli export --platform ios --output-dir <mappe>
+  --clear`.
+- **Nyt build til TestFlight**: commit alt, og kør fra `apps/mobile`
+  `npx eas-cli@latest build --platform ios --profile production
+  --auto-submit`. Interne testere er i gruppen "Team (Expo)" i App Store
+  Connect.
 - **EAS Update** (`expo-updates`): OTA-opdateringer af JS-koden med
   `eas update --channel <kanal>`. `runtimeVersion` følger `version` i
   `app.config.ts`, så en opdatering kun rammer builds med samme version. Ny

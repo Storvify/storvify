@@ -52,10 +52,10 @@ export function AppleButton({ onError }: { onError: (message: string) => void })
         buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={scheme === 'dark' ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
         cornerRadius={32}
-        style={{ height: 48 }}
+        style={{ height: 56 }}
         onPress={signInIos}
       />
     );
   }
-  return <Button variant="soft" icon="apple" label={t('login.apple')} onPress={signInAndroid} />;
+  return <Button variant="soft" className="min-h-[56px]" icon="apple" label={t('login.apple')} onPress={signInAndroid} />;
 }

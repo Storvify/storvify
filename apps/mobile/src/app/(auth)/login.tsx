@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AuthScreen } from '../../components/auth/auth-screen';
+import { AuthScreen, OrDivider } from '../../components/auth/auth-screen';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { VerifyCode } from '../../components/auth/verify-code';
 import { Alert } from '../../components/ui/alert';
@@ -13,7 +13,7 @@ import { supabase } from '../../lib/supabase';
 
 // Login med Google, Apple og mail/adgangskode, som på web. Er mailen ikke
 // bekræftet, sendes en ny kode, og kodetrinnet vises. Den indtastede mail følger
-// med til opret konto og glemt adgangskode.
+// med til glemt adgangskode og til opret konto, som kun tilbydes, når mailen ikke passer.
 export default function Login() {
   const { t } = useI18n();
   const params = useLocalSearchParams<{ email?: string }>();
@@ -52,34 +52,29 @@ export default function Login() {
   }
 
   return (
-    <AuthScreen>
+    <AuthScreen onBack={() => router.back()}>
       <View className="gap-2">
         <Text variant="h1">{t('login.title')}</Text>
         <Text variant="lead" muted>
           {t('login.lead')}
         </Text>
       </View>
-      <ProviderButtons onError={setError} />
-      <Text variant="label" muted>
-        {t('login.or')}
-      </Text>
       <Field label={t('login.email')} kind="email" value={email} onChangeText={setEmail} placeholder={t('login.emailPlaceholder')} />
       <Field label={t('login.password')} kind="password" value={password} onChangeText={setPassword} />
-      {error ? <Alert message={noMatch ? `${error} ${t('login.newHere')}` : error} /> : null}
-      {noMatch ? (
-        <Button variant="soft" label={t('login.signupWithEmail')} onPress={() => router.push({ pathname: '/signup', params: { email } })} />
-      ) : null}
-      <Button label={pending ? t('login.submitting') : t('login.submit')} loading={pending} onPress={signIn} />
       <Button
         variant="ghost"
         label={t('login.forgot')}
         disabled={pending}
+        className="-my-3 -mr-6 self-end"
         onPress={() => router.push({ pathname: '/forgot', params: { email } })}
       />
-      <View className="gap-3">
-        <Text muted className="text-center">{t('login.noAccount')}</Text>
-        <Button variant="soft" label={t('login.toSignup')} onPress={() => router.push({ pathname: '/signup', params: { email } })} />
-      </View>
+      {error ? <Alert message={noMatch ? `${error} ${t('login.newHere')}` : error} /> : null}
+      {noMatch ? (
+        <Button variant="soft" label={t('login.signupWithEmail')} onPress={() => router.push({ pathname: '/signup', params: { email } })} />
+      ) : null}
+      <Button label={pending ? t('login.submitting') : t('login.submit')} loading={pending} className="min-h-[56px]" onPress={signIn} />
+      <OrDivider />
+      <ProviderButtons onError={setError} />
     </AuthScreen>
   );
 }
