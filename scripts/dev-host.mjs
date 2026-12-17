@@ -7,7 +7,7 @@
 // bruges localhost. varlock lader en variabel i processen vinde over Infisical.
 //
 // pnpm dev <app ...> starter kun de nævnte apps og altid api'en: pnpm dev app,
-// pnpm dev mobile, pnpm dev app worker. Mobilen tager også worker med, som
+// pnpm dev mobile, pnpm dev web admin. App og mobile tager også worker med, som
 // skriver lydsvar ned og skriver bogen. Uden navne startes alt undtagen mobilen
 // (Metro); pnpm dev all tager den med.
 //
@@ -36,7 +36,8 @@ if (unknown.length > 0) {
 
 let apps = WITHOUT_MOBILE;
 if (names.includes('all')) apps = ALL;
-else if (names.includes('mobile')) apps = [...new Set([...names, 'api', 'worker'])];
+else if (names.includes('app') || names.includes('mobile'))
+  apps = [...new Set([...names, 'api', 'worker'])];
 else if (names.length > 0) apps = [...new Set([...names, 'api'])];
 
 const ip =

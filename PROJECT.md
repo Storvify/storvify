@@ -32,6 +32,17 @@ Repoet er sandheden for det, der er besluttet og bygget. Notion (siden
 "Storvify") er til idéer, forretning og brugerrejse. Siger de to noget
 forskelligt om teknik, vinder repoet, og Notion rettes.
 
+## Start lokalt
+
+| Kommando | Starter |
+|------|----------------|
+| `pnpm dev` | Alt undtagen mobilappen |
+| `pnpm dev all` | Alt |
+| `pnpm dev app` | Webapp, api og worker |
+| `pnpm dev mobile` | Mobilapp (Metro), api og worker |
+| `pnpm dev app mobile` | Begge apps, api og worker |
+| `pnpm dev web admin` | Kun de nævnte apps og api |
+
 ## Tests
 
 Test det, en bruger eller kalder kan observere, ikke hvordan koden gør det. Én
