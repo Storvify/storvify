@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import { feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import { replyAddress, type InboundMail } from '@storvify/shared';
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -38,6 +38,7 @@ function mail(overrides: Partial<InboundMail> = {}): InboundMail {
     messageId: `<${crypto.randomUUID()}@mail.example.com>`,
     inReplyTo: null,
     references: [],
+    senderVerified: true,
     ...overrides,
   };
 }
@@ -115,6 +116,16 @@ describe('indgående mail', () => {
     expect(result).toBe('open');
     expect((await threads.detail(open.id)).messages).toHaveLength(1);
     expect(await threadCount()).toBe(2);
+  });
+
+  it('en afsender, Cloudflare ikke har bekræftet, kommer hverken i kundens åbne sag eller på kontoen', async () => {
+    const open = await threads.create(db, { origin: 'contact', customerEmail: 'kunde@example.com', subject: 'Åben' });
+
+    const result = await inbound.receive(mail({ from: 'kunde@example.com', senderVerified: false }));
+    expect(result).toBe('new');
+    expect((await threads.detail(open.id)).messages).toHaveLength(0);
+    const [spoofed] = await db.select().from(supportThreads).where(ne(supportThreads.id, open.id));
+    expect(spoofed).toMatchObject({ customerEmail: 'kunde@example.com', userId: null });
   });
 
   it('et svar på en feedback bliver på Feedback og kommer aldrig ind under Henvendelser', async () => {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import type { DraftKey } from '../../lib/answer-draft';
 import { useAnswerParts } from '../../lib/answer-parts';
-import { ASK_BADGE, askInput, askLabel, type Ask } from '../../lib/question';
+import { ASK_BADGE, askInput, askLabel, type Ask } from '@storvify/shared';
 import { recorderErrorKey, useRecorder, type Recording } from '../../lib/use-recorder';
 import { MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
 import { RecordingCard } from '../recording/recording-card';

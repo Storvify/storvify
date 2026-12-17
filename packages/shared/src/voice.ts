@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countWords } from './writing';
 
 /**
  * Oplæsningen med brugerens egen stemme (docs/DOMAIN.md, "Samtykke" og
@@ -28,6 +29,24 @@ export const MIN_VOICE_SAMPLE_SECONDS = 30;
 
 /** Så meget lyd klippes ud af interviewet til stemmeprøven. */
 export const VOICE_SAMPLE_TARGET_SECONDS = 120;
+
+// Nok til et til to minutters oplæsning.
+const PASSAGE_WORDS = 150;
+
+/**
+ * Det stykke, brugeren læser op til stemmeprøven: hele afsnit fra bogens
+ * begyndelse, indtil der er ca. 150 ord, så brugeren læser sine egne ord.
+ */
+export function voicePassage(chapters: readonly { paragraphs: readonly { text: string }[] }[]): string[] {
+  const passage: string[] = [];
+  let words = 0;
+  for (const { text } of chapters.flatMap((chapter) => chapter.paragraphs)) {
+    if (words >= PASSAGE_WORDS) break;
+    passage.push(text);
+    words += countWords(text);
+  }
+  return passage;
+}
 
 export interface SampleSource {
   id: string;

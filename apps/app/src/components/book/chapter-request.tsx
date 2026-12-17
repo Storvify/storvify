@@ -1,15 +1,13 @@
 import { useCreateChapterRequest, useDecideChapterRequest } from '@storvify/api-client';
-import { type ChapterRequest, MAX_WISH_CHARS } from '@storvify/shared';
+import { clock, type ChapterRequest, MAX_WISH_CHARS, wordDiff } from '@storvify/shared';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../ui/spaced';
 import type { DraftKey } from '../../lib/answer-draft';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { recorderErrorKey, useRecorder } from '../../lib/use-recorder';
-import { wordDiff } from '../../lib/word-diff';
 import { FormError } from '../ui/form-error';
 import { KeyboardIcon, LightbulbIcon, MicIcon, PencilIcon, SendIcon, XIcon } from '../icons';
-import { clock } from '../../lib/duration';
 
 // "Bed om en ændring" nederst på et kapitel i gennemlæsningen
 // (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"). Brugeren fortæller sit

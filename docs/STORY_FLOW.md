@@ -42,6 +42,14 @@ login / opret konto
 - **`RequireProfile`** står om alle sider bag login. Mangler navn, fødselsdag
   eller accept af vilkår (`isProfileComplete`), sendes brugeren til
   `/welcome`, uanset hvilken adresse der åbnes.
+- **Mobilappen** har den samme velkomst (`apps/mobile/src/app/(app)/welcome.tsx`)
+  med de samme tekster, flueben og regler, og `(app)/_layout.tsx` gør det,
+  `RequireProfile` gør på web. Fødselsdagen vælges med telefonens egen
+  datovælger (hjulet på iOS, kalenderen på Android), der starter i 1960.
+  Samtykket, vilkårene og privatliv åbner som et ark i appen. Bagefter kommer
+  brugeren til biblioteket, fordi en bog endnu ikke kan oprettes på mobilen.
+  Apple sender kun navnet ved første login, så appen gemmer det i brugerens
+  metadata, og velkomsten kan foreslå fornavnet. Bygget 13. dec. 2026.
 - **Opsætningen** er i fuld skærm uden header (designet "Storvify -
   Start/StoryFlow"). Den viser ikke trin og fremskridt, kun en tilbagepil til
   overblikket, som kun vises, når brugeren har bøger. På emnetrinnet står
@@ -164,7 +172,7 @@ login / opret konto
   kan stadig læses) og "Vi skriver afsnittet om …" under sig; et ønske til
   hele kapitlet står øverst under titlen og nederst. Forslaget vises i teksten
   med de ændrede afsnit markeret og de nye ord fremhævet (ord-for-ord-forskel
-  i klienten, `lib/word-diff.ts`). Ved et markeret afsnit står "Behold
+  i klienten, `word-diff.ts` i `packages/shared`). Ved et markeret afsnit står "Behold
   ændringen" og "Fortryd" lige under det med kun de ord, der er skiftet ud
   ("Før: eg … 57"), ikke hele afsnittet; ellers nederst.
   Et kapitel har højst ét åbent ønske: indtil det er afgjort, ruller et klik
@@ -224,6 +232,13 @@ login / opret konto
   betalt og godkendt, og oplæsningen er færdig (en bog købt før lydbøgerne
   springer oplæsningen over). Afspilleren, "Giv bogen som gave" og "Del videre med familien" fra
   designet kommer med oplæsningen af hele bogen og gaverne.
+- **`/books/:id/read/:side`** er læseren (#65): en færdig bog side for side.
+  Siderne deles med `readerPages` i `@storvify/shared`, så hvert kapitel har
+  lige så mange sider som sit sidetal, og et afsnit deles aldrig. "Læs" på
+  bogsiden åbner, hvor man slap (husket på enheden), eller det kapitel, der
+  spiller. Kapitler uden lyd åbner på deres første side. Gennemlæsningen
+  bruges ikke til færdige bøger. Et bladr erstatter adressen, så tilbage ikke
+  går side for side, og "Til biblioteket" står øverst som på bogsiden.
 - **`/books/:id/answers`** er gennemgangen af svarene (designet "Gennemgå
   dine svar", I6): et kort pr. emne med "Fortalt med din stemme · 1.240 ord",
   de første linjer af teksten og "Se og ret". Storyflowet linker til den med

@@ -1,10 +1,9 @@
 import { useBook, useBookAudio, useBookChapters, useChapterTrack } from '@storvify/api-client';
-import { currentSentence, sentenceStart, sentences, type BookAudio, type ChapterWord, type Sentence } from '@storvify/shared';
+import { clock, spokenClock, currentSentence, sentenceStart, sentences, type BookAudio, type ChapterWord, type Sentence } from '@storvify/shared';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n, type Translate } from '../../i18n/i18n';
 import { Spaced } from '../ui/spaced';
-import { clock, spokenClock } from '../../lib/duration';
 import { useImmersive } from '../../lib/immersive';
 import {
   AudioLinesIcon,

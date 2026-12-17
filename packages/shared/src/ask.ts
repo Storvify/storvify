@@ -1,5 +1,8 @@
-import { answeredMainQuestions, type BookAnswers, type BookStory, type TopicFollowUp } from '@storvify/shared';
-import type { Translate } from '../i18n/i18n';
+// Spørgsmålene i interviewet, delt af webappen og mobilappen.
+import type { Translate } from './app-text';
+import { answeredMainQuestions, type TopicFollowUp } from './follow-ups';
+import type { BookAnswers } from './interview';
+import type { BookStory } from './story';
 
 type StoryTopic = BookStory['topics'][number];
 /**
@@ -20,11 +23,6 @@ export function mainQuestions(topic: StoryTopic, t: Translate) {
       ? topic.mainQuestions
       : [{ text: topic.question, subtopic: null, prompts: topic.prompts, options: [], reserves: [] }];
   return list.map((main) => ({ ...main, text: main.text ?? topicQuestion(topic, t) }));
-}
-
-/** Hvor mange hovedspørgsmål emnet har (answeredQuestions i shared). Mindst ét. */
-export function mainCount(topic: StoryTopic | undefined): number {
-  return Math.max(1, topic?.mainQuestions.length ?? 0);
 }
 
 /**

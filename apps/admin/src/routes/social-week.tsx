@@ -12,7 +12,9 @@ import { useEffect, useState } from 'react';
 import { Card } from '../components/card';
 import { CheckIcon, CloseIcon, MoonIcon, PlusIcon, SparklesIcon, SunIcon, VideoIcon, WarningIcon } from '../components/icons';
 import { PostEditor } from '../components/post-editor';
-import { groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
+import { usePostMenu } from '../components/post-menu';
+import { PostViewer } from '../components/post-viewer';
+import { approvedInput, groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
 import { RowsSkeleton } from '../components/skeleton';
 import { badgeClass, LoadState, MutationError, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
@@ -32,9 +34,12 @@ export function SocialWeek() {
   const save = useSavePost();
   const reject = useRejectPost();
   const swap = useSwapPhoto();
+  const postMenu = usePostMenu();
   const [selected, setSelected] = useState(0);
   const [editing, setEditing] = useState<{ posts: AdminPost[]; day: string; time?: string } | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  // Det valgte udkast i stort (PostViewer).
+  const [viewing, setViewing] = useState(false);
 
   const now = new Date();
   const items = list.data?.items ?? [];
@@ -43,26 +48,15 @@ export function SocialWeek() {
   const drafts = draftsToApprove(items, now);
   const failed = items.filter((post) => post.status === 'failed');
   const edit = (post: AdminPost) => setEditing({ posts: siblingsOf(items, post), day: localDay(new Date(post.scheduledAt)) });
-  const current = drafts[Math.min(selected, drafts.length - 1)];
+  const currentIndex = Math.min(selected, drafts.length - 1);
+  const current = drafts[currentIndex];
   const busy = save.isPending || reject.isPending;
 
   // Api'en godkender den anden udgave med.
   function approve(post: AdminPost) {
     setBlocked(null);
     save.mutate(
-      {
-        id: post.id,
-        input: {
-          status: 'approved',
-          scheduledAt: post.scheduledAt,
-          platforms: post.platforms,
-          caption: post.caption,
-          mediaUrl: post.mediaUrl,
-          mediaType: post.mediaType,
-          carouselUrls: post.carouselUrls,
-          bookId: post.bookId,
-        },
-      },
+      { id: post.id, input: approvedInput(post) },
       {
         // En bog uden samtykke kan ikke godkendes. Udkastet bliver stående.
         onError: (error) => {
@@ -73,16 +67,22 @@ export function SocialWeek() {
   }
 
   // j/k eller pilene flytter, a godkender, e retter, x afviser. Ikke mens
-  // editoren er åben, eller man skriver i et felt.
+  // editoren er åben, eller man skriver i et felt. I modalen skifter venstre
+  // og højre pil også opslag, og e lukker den, før editoren åbner.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (editing || !current || busy || event.metaKey || event.ctrlKey || event.altKey) return;
       if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
       const key = event.key.toLowerCase();
-      if (key === 'j' || key === 'arrowdown') setSelected((i) => Math.min(i + 1, drafts.length - 1));
-      else if (key === 'k' || key === 'arrowup') setSelected((i) => Math.max(i - 1, 0));
+      const next = key === 'j' || key === 'arrowdown' || (viewing && key === 'arrowright');
+      const prev = key === 'k' || key === 'arrowup' || (viewing && key === 'arrowleft');
+      if (next) setSelected((i) => Math.min(i + 1, drafts.length - 1));
+      else if (prev) setSelected((i) => Math.max(i - 1, 0));
       else if (key === 'a') approve(current);
-      else if (key === 'e') edit(current);
+      else if (key === 'e') {
+        setViewing(false);
+        edit(current);
+      }
       else if (key === 'x') reject.mutate(current.id);
       else return;
       event.preventDefault();
@@ -233,6 +233,7 @@ export function SocialWeek() {
                       type="button"
                       className="flex w-full gap-3 rounded-xl bg-error/10 p-3 text-left"
                       onClick={() => edit(post)}
+                      onContextMenu={postMenu.open(post)}
                     >
                       <WarningIcon className="mt-0.5 size-5 shrink-0" />
                       <span className="min-w-0 space-y-1">
@@ -245,6 +246,7 @@ export function SocialWeek() {
                   </li>
                 ))}
               </ul>
+              {postMenu.menu}
             </Card>
           )}
 
@@ -253,7 +255,8 @@ export function SocialWeek() {
               <p className="sv-muted py-6 text-center">{t('social.noDrafts')}</p>
             ) : (
               <>
-                <p className="sv-muted mb-4 text-[14px]">{t('social.keys')}</p>
+                {/* Kun med mus og tastatur; på en telefon er der ingen taster. */}
+                <p className="sv-muted mb-4 hidden text-[14px] [@media(hover:hover)]:block">{t('social.keys')}</p>
                 <ul className="space-y-2">
                   {drafts.map((post, index) => {
                     const at = new Date(post.scheduledAt);
@@ -262,9 +265,15 @@ export function SocialWeek() {
                       <li
                         key={post.id}
                         aria-current={active || undefined}
-                        onClick={() => setSelected(index)}
-                        className={`flex flex-wrap items-start gap-4 rounded-xl border p-3 ${active ? 'border-selected bg-base-100' : 'border-transparent'}`}
+                        // Et klik åbner opslaget i stort; knapperne til højre gør ikke.
+                        onClick={() => {
+                          setSelected(index);
+                          setViewing(true);
+                        }}
+                        // På en telefon står knapperne under opslaget, så teksten får bredden.
+                        className={`flex cursor-pointer flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-start sm:gap-4 ${active ? 'border-selected bg-base-100' : 'border-transparent'}`}
                       >
+                        <div className="flex min-w-0 flex-1 items-start gap-4">
                         {post.mediaType === 'video' ? (
                           <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-base-300">
                             <VideoIcon className="sv-muted size-6" />
@@ -292,10 +301,11 @@ export function SocialWeek() {
                             </p>
                           )}
                         </div>
-                        <div className="flex gap-2">
+                        </div>
+                        <div className="flex flex-wrap gap-2 sm:shrink-0" onClick={(event) => event.stopPropagation()}>
                           <button
                             type="button"
-                            className="btn btn-primary btn-sm"
+                            className="btn btn-primary btn-sm flex-1 sm:flex-none"
                             disabled={busy}
                             onClick={() => approve(post)}
                           >
@@ -304,7 +314,7 @@ export function SocialWeek() {
                           </button>
                           <button
                             type="button"
-                            className={`${softButton} btn-sm`}
+                            className={`${softButton} btn-sm flex-1 sm:flex-none`}
                             onClick={() => edit(post)}
                           >
                             {t('social.editShort')}
@@ -337,6 +347,23 @@ export function SocialWeek() {
             )}
           </Card>
         </>
+      )}
+      {viewing && current && (
+        <PostViewer
+          posts={siblingsOf(items, current)}
+          position={`${currentIndex + 1}/${drafts.length}`}
+          blocked={blocked === current.id}
+          busy={busy}
+          onApprove={() => approve(current)}
+          onEdit={() => {
+            setViewing(false);
+            edit(current);
+          }}
+          onReject={() => reject.mutate(current.id)}
+          onPrev={currentIndex > 0 ? () => setSelected(currentIndex - 1) : null}
+          onNext={currentIndex < drafts.length - 1 ? () => setSelected(currentIndex + 1) : null}
+          onClose={() => setViewing(false)}
+        />
       )}
       {editing && <PostEditor posts={editing.posts} day={editing.day} time={editing.time} onClose={() => setEditing(null)} />}
     </div>

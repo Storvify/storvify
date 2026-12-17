@@ -25,6 +25,7 @@ import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
 import { LibraryTabs } from '../components/library-tabs';
 import { CONVERT_TO_JPEG, toJpeg } from '../lib/image';
+import { useSortable, type SortableProps } from '../lib/use-sortable';
 
 // Alle fotos skaleres ned og gemmes som JPEG før upload, så de er under
 // Claudes grænse for billedstørrelse, når workeren beskriver dem.
@@ -43,7 +44,11 @@ export function SocialPhotos() {
   const { t } = useI18n();
   const api = useApiClient();
   const list = useStockPhotos();
-  const { create } = useChangeStockPhoto();
+  const { create, reorder } = useChangeStockPhoto();
+  const sortable = useSortable(
+    (list.data?.items ?? []).map((p) => p.id),
+    (ids) => reorder.mutate(ids),
+  );
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   // Kilden vælges i dialogen før filerne, hver gang; der er intet standardvalg.
@@ -247,6 +252,7 @@ export function SocialPhotos() {
               <PhotoCard
                 key={`${photo.id}-${photo.status}-${photo.description}-${photo.hasPeople}`}
                 photo={photo}
+                drag={sortable(photo.id)}
               />
             ))}
           </div>
@@ -256,7 +262,8 @@ export function SocialPhotos() {
 }
 
 // Kortet viser fotoet og starten af beskrivelsen; Ret åbner felterne i kortet.
-function PhotoCard({ photo }: { photo: AdminStockPhoto }) {
+// Kortet kan trækkes til en ny plads, undtagen mens det rettes.
+function PhotoCard({ photo, drag }: { photo: AdminStockPhoto; drag: SortableProps }) {
   const { t } = useI18n();
   const { update, remove } = useChangeStockPhoto();
   const [editing, setEditing] = useState(false);
@@ -288,184 +295,186 @@ function PhotoCard({ photo }: { photo: AdminStockPhoto }) {
     setEditing(false);
   };
   return (
-    <Card className="overflow-hidden !p-0">
-      <PhotoImage
-        src={photo.url}
-        alt={photo.description}
-        onOpen={() => {
-          setViewing(true);
-          viewer.current?.showModal();
-        }}
-        status={photo.status === 'describing' ? t('photos.describingStatus') : null}
-        label={
-          photo.sourceUrl ? (
-            <a
-              href={photo.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-            >
-              {t(`photos.sources.${photo.source}`)}
-              <ExternalLinkIcon className="size-3.5" />
-            </a>
-          ) : (
-            t(`photos.sources.${photo.source}`)
-          )
-        }
-        actions={
-          <>
-            <button
-              type="button"
-              // På et premium-foto folder ordet "Premium" ud til venstre for stjernen, når man holder musen over.
-              className={`group btn btn-ghost btn-xs min-w-6 gap-0 px-1 ${photo.isPremium ? 'text-warning' : 'text-white'}`}
-              disabled={!photo.description || update.isPending}
-              aria-label={t(photo.isPremium ? 'photos.unmarkPremium' : 'photos.markPremium')}
-              aria-pressed={photo.isPremium}
-              onClick={() => save(archived ? 'archived' : 'ready', !photo.isPremium)}
-            >
-              {photo.isPremium && (
-                <span
-                  aria-hidden
-                  className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:mr-1 group-hover:max-w-20 group-hover:opacity-100 group-focus-visible:mr-1 group-focus-visible:max-w-20 group-focus-visible:opacity-100"
-                >
-                  {t('photos.premium')}
-                </span>
-              )}
-              <StarIcon
-                className="size-4 shrink-0"
-                fill={photo.isPremium ? 'currentColor' : 'none'}
-              />
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs btn-square text-white"
-              title={t('photos.edit')}
-              aria-label={t('photos.edit')}
-              onClick={() => setEditing(true)}
-            >
-              <PencilIcon className="size-4" />
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs btn-square text-white"
-              disabled={!photo.description || update.isPending}
-              title={t(archived ? 'photos.restore' : 'photos.archive')}
-              aria-label={t(archived ? 'photos.restore' : 'photos.archive')}
-              onClick={() => save(archived ? 'ready' : 'archived')}
-            >
-              {archived ? <RestoreIcon className="size-4" /> : <ArchiveIcon className="size-4" />}
-            </button>
-            {!photo.inUse && (
+    <div {...(editing ? {} : drag)}>
+      <Card className="overflow-hidden !p-0">
+        <PhotoImage
+          src={photo.url}
+          alt={photo.description}
+          onOpen={() => {
+            setViewing(true);
+            viewer.current?.showModal();
+          }}
+          status={photo.status === 'describing' ? t('photos.describingStatus') : null}
+          label={
+            photo.sourceUrl ? (
+              <a
+                href={photo.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 hover:underline"
+              >
+                {t(`photos.sources.${photo.source}`)}
+                <ExternalLinkIcon className="size-3.5" />
+              </a>
+            ) : (
+              t(`photos.sources.${photo.source}`)
+            )
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                // På et premium-foto folder ordet "Premium" ud til venstre for stjernen, når man holder musen over.
+                className={`group btn btn-ghost btn-xs min-w-6 gap-0 px-1 ${photo.isPremium ? 'text-warning' : 'text-white'}`}
+                disabled={!photo.description || update.isPending}
+                aria-label={t(photo.isPremium ? 'photos.unmarkPremium' : 'photos.markPremium')}
+                aria-pressed={photo.isPremium}
+                onClick={() => save(archived ? 'archived' : 'ready', !photo.isPremium)}
+              >
+                {photo.isPremium && (
+                  <span
+                    aria-hidden
+                    className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:mr-1 group-hover:max-w-20 group-hover:opacity-100 group-focus-visible:mr-1 group-focus-visible:max-w-20 group-focus-visible:opacity-100"
+                  >
+                    {t('photos.premium')}
+                  </span>
+                )}
+                <StarIcon
+                  className="size-4 shrink-0"
+                  fill={photo.isPremium ? 'currentColor' : 'none'}
+                />
+              </button>
               <button
                 type="button"
                 className="btn btn-ghost btn-xs btn-square text-white"
-                disabled={remove.isPending}
-                title={t('photos.delete')}
-                aria-label={t('photos.delete')}
-                onClick={() => remove.mutate(photo.id)}
+                title={t('photos.edit')}
+                aria-label={t('photos.edit')}
+                onClick={() => setEditing(true)}
               >
-                <TrashIcon className="size-4" />
+                <PencilIcon className="size-4" />
               </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs btn-square text-white"
+                disabled={!photo.description || update.isPending}
+                title={t(archived ? 'photos.restore' : 'photos.archive')}
+                aria-label={t(archived ? 'photos.restore' : 'photos.archive')}
+                onClick={() => save(archived ? 'ready' : 'archived')}
+              >
+                {archived ? <RestoreIcon className="size-4" /> : <ArchiveIcon className="size-4" />}
+              </button>
+              {!photo.inUse && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs btn-square text-white"
+                  disabled={remove.isPending}
+                  title={t('photos.delete')}
+                  aria-label={t('photos.delete')}
+                  onClick={() => remove.mutate(photo.id)}
+                >
+                  <TrashIcon className="size-4" />
+                </button>
+              )}
+            </>
+          }
+        />
+        {editing ? (
+          <div className="space-y-3 p-4">
+            {/* Beskrivelsen kan hænge, hvis Claude fejler; så skriver man den selv, og Gem sætter fotoet klar. */}
+            {photo.status === 'describing' && (
+              <p className="sv-muted text-sm">{t('photos.describing')}</p>
             )}
-          </>
-        }
-      />
-      {editing ? (
-        <div className="space-y-3 p-4">
-          {/* Beskrivelsen kan hænge, hvis Claude fejler; så skriver man den selv, og Gem sætter fotoet klar. */}
-          {photo.status === 'describing' && (
-            <p className="sv-muted text-sm">{t('photos.describing')}</p>
-          )}
-          <textarea
-            className="textarea textarea-sm w-full text-sm leading-relaxed"
-            rows={5}
-            maxLength={STOCK_PHOTO_DESCRIPTION_MAX}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            aria-label={t('photos.description')}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={hasPeople}
-              onChange={(e) => setHasPeople(e.target.checked)}
+            <textarea
+              className="textarea textarea-sm w-full text-sm leading-relaxed"
+              rows={5}
+              maxLength={STOCK_PHOTO_DESCRIPTION_MAX}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              aria-label={t('photos.description')}
             />
-            {t('photos.hasPeople')}
-          </label>
-          <div className="flex gap-2">
-            <select
-              className="select select-sm w-auto shrink-0"
-              value={source}
-              onChange={(e) => setSource(e.target.value as StockPhotoSource)}
-              aria-label={t('photos.source')}
-            >
-              {StockPhotoSourceSchema.options.map((s) => (
-                <option key={s} value={s}>
-                  {t(`photos.sources.${s}`)}
-                </option>
-              ))}
-            </select>
-            <input
-              className="input input-sm min-w-0 flex-1"
-              type="url"
-              value={sourceUrl}
-              placeholder={t('photos.sourceUrl')}
-              aria-label={t('photos.sourceUrl')}
-              onChange={(e) => setSourceUrl(e.target.value)}
-            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={hasPeople}
+                onChange={(e) => setHasPeople(e.target.checked)}
+              />
+              {t('photos.hasPeople')}
+            </label>
+            <div className="flex gap-2">
+              <select
+                className="select select-sm w-auto shrink-0"
+                value={source}
+                onChange={(e) => setSource(e.target.value as StockPhotoSource)}
+                aria-label={t('photos.source')}
+              >
+                {StockPhotoSourceSchema.options.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`photos.sources.${s}`)}
+                  </option>
+                ))}
+              </select>
+              <input
+                className="input input-sm min-w-0 flex-1"
+                type="url"
+                value={sourceUrl}
+                placeholder={t('photos.sourceUrl')}
+                aria-label={t('photos.sourceUrl')}
+                onChange={(e) => setSourceUrl(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!description.trim() || update.isPending}
+                // Gem gendanner ikke et arkiveret foto; det gør knappen på kortet.
+                onClick={() => {
+                  save(archived ? 'archived' : 'ready');
+                  setEditing(false);
+                }}
+              >
+                {t('photos.save')}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={cancel}>
+                {t('photos.cancel')}
+              </button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={!description.trim() || update.isPending}
-              // Gem gendanner ikke et arkiveret foto; det gør knappen på kortet.
-              onClick={() => {
-                save(archived ? 'archived' : 'ready');
-                setEditing(false);
-              }}
-            >
-              {t('photos.save')}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={cancel}>
-              {t('photos.cancel')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="px-4 py-3">
-          <p className="sv-muted line-clamp-2 text-sm">{photo.description}</p>
-        </div>
-      )}
-      <dialog
-        ref={viewer}
-        className="modal"
-        aria-label={t('photos.view')}
-        onClose={() => setViewing(false)}
-      >
-        {viewing && (
-          <div className="sv-zoom-in relative">
-            <img
-              src={photo.url}
-              alt={photo.description}
-              className="max-h-[85vh] max-w-[90vw] rounded-box object-contain"
-            />
-            <button
-              type="button"
-              className="btn btn-circle btn-sm absolute right-3 top-3 border-0 bg-black/55 text-white hover:bg-black/70"
-              aria-label={t('photos.close')}
-              onClick={() => viewer.current?.close()}
-            >
-              <CloseIcon className="size-4" />
-            </button>
+        ) : (
+          <div className="px-4 py-3">
+            <p className="sv-muted line-clamp-2 text-sm">{photo.description}</p>
           </div>
         )}
-        <form method="dialog" className="modal-backdrop">
-          <button type="submit">{t('photos.close')}</button>
-        </form>
-      </dialog>
-    </Card>
+        <dialog
+          ref={viewer}
+          className="modal"
+          aria-label={t('photos.view')}
+          onClose={() => setViewing(false)}
+        >
+          {viewing && (
+            <div className="sv-zoom-in relative">
+              <img
+                src={photo.url}
+                alt={photo.description}
+                className="max-h-[85vh] max-w-[90vw] rounded-box object-contain"
+              />
+              <button
+                type="button"
+                className="btn btn-circle btn-sm absolute right-3 top-3 border-0 bg-black/55 text-white hover:bg-black/70"
+                aria-label={t('photos.close')}
+                onClick={() => viewer.current?.close()}
+              >
+                <CloseIcon className="size-4" />
+              </button>
+            </div>
+          )}
+          <form method="dialog" className="modal-backdrop">
+            <button type="submit">{t('photos.close')}</button>
+          </form>
+        </dialog>
+      </Card>
+    </div>
   );
 }
 
@@ -494,6 +503,7 @@ function PhotoImage({
       }}
       src={src}
       alt={alt}
+      draggable={false}
       onLoad={() => setLoaded(true)}
       onError={() => setLoaded(true)}
       className={`aspect-[4/5] w-full object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}

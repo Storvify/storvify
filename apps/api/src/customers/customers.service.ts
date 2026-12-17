@@ -1,9 +1,10 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   adminActions,
   aiUsage,
   books,
+  creditEntries,
   giftCards,
   isTester,
   orders,
@@ -23,6 +24,7 @@ import {
   GIFT_VALID_YEARS,
   QUEUES,
   actionsInArea,
+  canGrantCredit,
   stripeDashboardUrl,
   type AdminActionEntry,
   type AdminActionFilter,
@@ -41,6 +43,7 @@ import {
   type AdminPurchase,
   type CancelGift,
   type GiftStatus,
+  type GrantCredit,
   type IssueGift,
   type ResendGift,
 } from '@storvify/shared';
@@ -347,7 +350,7 @@ export class CustomersService {
     return { items: rows.map((row) => toCustomer(row, credit.get(row.id) ?? [])), total: total?.count ?? 0 };
   }
 
-  async detail(id: string): Promise<AdminCustomerDetail> {
+  async detail(id: string, role?: unknown): Promise<AdminCustomerDetail> {
     const [row] = await this.db
       .select({
         ...customerColumns,
@@ -403,7 +406,36 @@ export class CustomersService {
       gifts: { given, redeemed },
       threads,
       actions,
+      canGrantCredit: canGrantCredit(role),
     };
+  }
+
+  // Kredit direkte på kontoen uden gavekort og mail (docs/DOMAIN.md,
+  // "Kredit"). Kun en superadmin. Gælder som et udstedt gavekort med samme
+  // grund: 3 år, en test 3 måneder. Beløbet står i loggens note.
+  async grantCredit(staffId: string, role: unknown, customerId: string, input: GrantCredit): Promise<AdminCustomerDetail> {
+    if (!canGrantCredit(role)) throw new ForbiddenException('Only a superadmin can grant credit');
+    const [customer] = await this.db.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, customerId));
+    if (!customer) throw new NotFoundException('Unknown customer');
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      await tx.insert(creditEntries).values({
+        userId: customerId,
+        amount: input.amount * 100,
+        currency: 'dkk',
+        expiresOn: giftExpiresOn(now, input.reason),
+      });
+      await tx.insert(adminActions).values({
+        staffId,
+        customerId,
+        action: 'credit_granted',
+        targetType: 'customer',
+        targetId: customerId,
+        reason: input.reason,
+        note: [`${input.amount} kr.`, input.note].filter(Boolean).join(' · '),
+      });
+    });
+    return this.detail(customerId, role);
   }
 
   // Kundens egne bøger, også slettede. Kun status og tal, aldrig indhold.

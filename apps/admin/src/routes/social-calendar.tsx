@@ -12,6 +12,7 @@ import {
   VideoIcon,
 } from '../components/icons';
 import { inSlot, PostEditor } from '../components/post-editor';
+import { usePostMenu } from '../components/post-menu';
 import { groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
 import { LoadState, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
@@ -30,6 +31,10 @@ const CARD_HEIGHT = 56;
 const SNAP_MINUTES = 15;
 // Så mange opslag vises pr. dag i månedsvisningen, før resten samles i "+N".
 const MONTH_MAX = 3;
+
+// Under md er ugen for bred til skærmen; der åbner kalenderen på dagen, og
+// et tryk på en dag i måneden åbner dagen.
+const isNarrow = () => !window.matchMedia('(min-width: 48rem)').matches;
 
 const statusStyle: Record<AdminPost['status'], { bar: string; dot: string; card: string }> = {
   draft: { bar: 'border-base-content/35', dot: 'bg-base-content/40', card: 'bg-base-100' },
@@ -124,7 +129,7 @@ function layout(posts: AdminPost[]) {
 export function SocialCalendar() {
   const { t, locale } = useI18n();
   const [params, setParams] = useSearchParams();
-  const view: View = VIEWS.find((v) => v === params.get('view')) ?? 'week';
+  const view: View = VIEWS.find((v) => v === params.get('view')) ?? (isNarrow() ? 'day' : 'week');
   const dateParam = params.get('date');
   const anchor = useMemo(
     () => (dateParam ? new Date(`${dateParam}T12:00:00`) : new Date()),
@@ -133,6 +138,7 @@ export function SocialCalendar() {
   const { start, end } = useMemo(() => rangeOf(view, anchor), [view, anchor]);
   const list = useAdminPosts({ from: start.toISOString(), to: end.toISOString() });
   const save = useSavePost();
+  const postMenu = usePostMenu();
   const [editing, setEditing] = useState<{ posts: AdminPost[]; day: string; time?: string } | null>(
     null,
   );
@@ -256,6 +262,7 @@ export function SocialCalendar() {
       setEditing({ posts: siblingsOf(all, post), day: localDay(new Date(post.scheduledAt)) }),
     onNew: (day: string, time?: string) => setEditing({ posts: [], day, time }),
     onMove: move,
+    onMenu: postMenu.open,
   };
 
   return (
@@ -347,6 +354,7 @@ export function SocialCalendar() {
         )}
       </div>
       {save.isError && <p className="text-[14px] text-error">{t('social.moveError')}</p>}
+      {postMenu.menu}
       <LoadState pending={false} error={list.error} skeleton={null} />
       {view === 'month' ? (
         <MonthView
@@ -388,6 +396,8 @@ type Shared = {
   // Et nyt opslag den dag, evt. på det klokkeslæt ("hh:mm"), man klikkede på.
   onNew: (day: string, time?: string) => void;
   onMove: (post: AdminPost, to: Date) => void;
+  // Højreklik: Forsøg igen og Slet (usePostMenu).
+  onMenu: (post: AdminPost) => (event: MouseEvent<HTMLElement>) => void;
 };
 
 function capitalize(text: string): string {
@@ -493,6 +503,7 @@ function MonthView({
   onOpen,
   onNew,
   onMove,
+  onMenu,
   onDay,
   onWeek,
 }: Shared & {
@@ -524,11 +535,11 @@ function MonthView({
 
   return (
     <div className="overflow-x-auto rounded-box border border-base-300 bg-base-200">
-      <div className="min-w-[760px]">
-        <div className="grid grid-cols-[40px_repeat(7,minmax(0,1fr))] border-b border-base-300">
+      <div className="md:min-w-[760px]">
+        <div className="grid grid-cols-[28px_repeat(7,minmax(0,1fr))] border-b border-base-300 md:grid-cols-[40px_repeat(7,minmax(0,1fr))]">
           <span />
           {Array.from({ length: 7 }, (_, i) => (
-            <span key={i} className="sv-muted px-3 py-2 text-[13px] uppercase tracking-wider">
+            <span key={i} className="sv-muted px-1 py-2 text-center text-[12px] uppercase tracking-wider md:px-3 md:text-left md:text-[13px]">
               {weekday.format(addDays(start, i)).replace('.', '')}
             </span>
           ))}
@@ -536,7 +547,7 @@ function MonthView({
         {weeks.map((monday) => (
           <div
             key={localDay(monday)}
-            className="grid grid-cols-[40px_repeat(7,minmax(0,1fr))] border-b border-base-300 last:border-b-0"
+            className="grid grid-cols-[28px_repeat(7,minmax(0,1fr))] border-b border-base-300 last:border-b-0 md:grid-cols-[40px_repeat(7,minmax(0,1fr))]"
           >
             <button
               type="button"
@@ -571,15 +582,18 @@ function MonthView({
                     if (dragged && to) onMove(dragged.post, to);
                   }}
                   // Et klik på dagens tomme plads giver et nyt opslag den dag.
-                  // Med tastaturet bruges plusknappen.
+                  // Med tastaturet bruges plusknappen. På en smal skærm er
+                  // cellen for lille til opslagene, så et tryk åbner dagen.
                   onClick={(event) => {
-                    if (!past && !(event.target as HTMLElement).closest('button')) onNew(day);
+                    if ((event.target as HTMLElement).closest('button')) return;
+                    if (isNarrow()) onDay(date);
+                    else if (!past) onNew(day);
                   }}
-                  className={`group flex min-h-32 flex-col gap-1 border-l border-base-300 p-1.5 transition-colors ${
+                  className={`group flex min-h-16 cursor-pointer flex-col items-center gap-1 border-l border-base-300 p-1 transition-colors md:min-h-32 md:items-stretch md:p-1.5 ${
                     over === day ? 'bg-primary/10' : outside ? 'bg-base-100/40' : ''
-                  } ${past ? '' : 'cursor-pointer hover:bg-base-300/30'}`}
+                  } ${past ? 'md:cursor-default' : 'hover:bg-base-300/30'}`}
                 >
-                  <header className="flex items-center justify-between px-1">
+                  <header className="flex items-center justify-between md:px-1">
                     <button
                       type="button"
                       onClick={() => onDay(date)}
@@ -596,7 +610,8 @@ function MonthView({
                     {!past && (
                       <button
                         type="button"
-                        className="btn btn-ghost btn-circle btn-xs opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                        // Ved hover med mus; altid på en skærm uden hover.
+                        className="btn btn-ghost btn-circle btn-xs hidden opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 md:inline-flex [@media(hover:none)]:opacity-100"
                         aria-label={t('social.newOn', { day: longDay.format(date) })}
                         onClick={() => onNew(day)}
                       >
@@ -610,9 +625,10 @@ function MonthView({
                       type="button"
                       {...dragProps(post)}
                       onClick={() => onOpen(post)}
+                      onContextMenu={onMenu(post)}
                       aria-label={label(post)}
                       title={label(post)}
-                      className={`flex w-full items-center gap-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-left text-[13px] transition-colors hover:bg-base-300/60 ${statusStyle[post.status].bar} ${statusStyle[post.status].card} ${
+                      className={`hidden w-full items-center gap-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-left text-[13px] transition-colors hover:bg-base-300/60 md:flex ${statusStyle[post.status].bar} ${statusStyle[post.status].card} ${
                         movable(post) ? 'cursor-grab active:cursor-grabbing' : ''
                       }`}
                     >
@@ -629,10 +645,21 @@ function MonthView({
                     <button
                       type="button"
                       onClick={() => onDay(date)}
-                      className="sv-muted rounded-md px-1.5 text-left text-[13px] font-medium hover:text-base-content"
+                      className="sv-muted hidden rounded-md px-1.5 text-left text-[13px] font-medium hover:text-base-content md:block"
                     >
                       {t('social.more', { count: posts.length - shown.length })}
                     </button>
+                  )}
+                  {/* På en smal skærm en prik pr. opslag i statusfarven; dagen viser dem. */}
+                  {posts.length > 0 && (
+                    <span aria-hidden className="flex flex-wrap items-center justify-center gap-1 md:hidden">
+                      {posts.slice(0, MONTH_MAX).map((post) => (
+                        <span key={post.id} className={`size-1.5 rounded-full ${statusStyle[post.status].dot}`} />
+                      ))}
+                      {posts.length > MONTH_MAX && (
+                        <span className="sv-muted text-[11px] leading-none">+{posts.length - MONTH_MAX}</span>
+                      )}
+                    </span>
                   )}
                 </section>
               );
@@ -658,6 +685,7 @@ function TimeGrid({
   onOpen,
   onNew,
   onMove,
+  onMenu,
   onDay,
 }: Shared & { days: Date[]; onDay: (day: Date) => void }) {
   const { t, locale } = useI18n();
@@ -876,6 +904,7 @@ function TimeGrid({
                         type="button"
                         {...dragProps(post)}
                         onClick={() => onOpen(post)}
+                        onContextMenu={onMenu(post)}
                         aria-label={label(post)}
                         title={label(post)}
                         className={`absolute z-[5] flex gap-2 overflow-hidden rounded-lg border-l-[3px] p-1.5 text-left shadow-sm transition-[filter] hover:brightness-95 ${style.bar} ${style.card} ${

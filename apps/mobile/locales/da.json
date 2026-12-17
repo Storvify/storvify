@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSMicrophoneUsageDescription": "Storvify bruger mikrofonen, når du fortæller din historie i interviewet. Lyden bliver kun brugt til at skrive din bog."
+  }
+}

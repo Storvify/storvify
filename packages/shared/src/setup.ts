@@ -77,6 +77,15 @@ export function switchTopicShape(
   };
 }
 
+/**
+ * Nøglerne i den rækkefølge, de står i `order`. Nøgler, der ikke er med i
+ * `order` (fx et emne, der lige er valgt til), kommer bagerst.
+ */
+export function inBookOrder(keys: readonly string[], order: readonly string[]): string[] {
+  const placed = order.filter((key) => keys.includes(key));
+  return [...placed, ...keys.filter((key) => !placed.includes(key))];
+}
+
 /** Længste navn på en periode, brugeren selv finder på. */
 export const OWN_TITLE_MAX = 60;
 

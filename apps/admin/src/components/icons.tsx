@@ -15,6 +15,7 @@ import {
   LuShare2,
   LuThumbsUp,
   LuTrash2,
+  LuRotateCw,
   LuExternalLink,
   LuPencil,
   LuStar,
@@ -137,6 +138,7 @@ export const LikeIcon = lucide(LuThumbsUp);
 export const ShareIcon = lucide(LuShare2);
 export const MoreIcon = lucide(LuEllipsis);
 export const TrashIcon = lucide(LuTrash2);
+export const RetryIcon = lucide(LuRotateCw);
 export const ExternalLinkIcon = lucide(LuExternalLink);
 export const PencilIcon = lucide(LuPencil);
 export const StarIcon = lucide(LuStar);

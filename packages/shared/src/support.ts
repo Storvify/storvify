@@ -320,6 +320,9 @@ export const InboundMailSchema = z.object({
   messageId: z.string().min(1),
   inReplyTo: z.string().nullable(),
   references: z.array(z.string()),
+  // Cloudflare bekræftede afsenderen (DMARC, apps/mail). Mangler feltet (en mail
+  // fra før, der ventede i Workerens kø), er afsenderen ikke bekræftet.
+  senderVerified: z.boolean().default(false),
 });
 export type InboundMail = z.infer<typeof InboundMailSchema>;
 

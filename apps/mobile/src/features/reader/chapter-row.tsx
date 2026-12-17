@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import { Text } from '../../components/ui/text';
+
+/** Et kapitel i en liste: nummer, titel og en linje under. Bruges på bogsiden og i læserens indhold. */
+export function ChapterRow({
+  number,
+  title,
+  detail,
+  current,
+  role,
+  onPress,
+  children,
+}: {
+  number: number;
+  title: string;
+  detail: string;
+  current: boolean;
+  role: 'button' | 'link';
+  onPress: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={role}
+      accessibilityLabel={`${number}, ${title}, ${detail}`}
+      accessibilityState={{ selected: current }}
+      onPress={onPress}
+      className={`min-h-16 flex-row items-center gap-3.5 rounded-2xl px-3 py-2 active:bg-base-200 ${current ? 'bg-base-200' : ''}`}
+    >
+      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-full border border-base-300">
+        <Text variant="bodySm" maxFontSizeMultiplier={1.2} className="font-sans-bold">{number}</Text>
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text className={current ? 'font-sans-bold' : 'font-sans-medium'}>{title}</Text>
+        <Text variant="bodySm" muted>{detail}</Text>
+      </View>
+      {children}
+    </Pressable>
+  );
+}

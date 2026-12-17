@@ -48,6 +48,16 @@ export const AVATAR_SIZE = 512;
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const AVATAR_URL_SECONDS = 24 * 60 * 60;
 
+/** Op til to forbogstaver af navnet, når der ikke er et profilbillede. */
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+}
+
 /** Yngste alder for at bruge Storvify. */
 export const MIN_AGE = 13;
 
@@ -134,4 +144,12 @@ export type UpdateDisplay = z.infer<typeof UpdateDisplaySchema>;
 /** Navn, fødselsdag, vilkår og samtykke 1, før brugeren kommer videre i appen. */
 export function isProfileComplete(profile: Profile): boolean {
   return profile.name !== null && profile.birthDate !== null && profile.termsAccepted && profile.storyConsent;
+}
+
+/**
+ * Fornavnet fra Google- eller Apple-login (Supabase' user_metadata). Bruges kun
+ * som forslag på velkomsten i app og mobil.
+ */
+export function providerFirstName(metadata: { full_name?: string; name?: string }): string | null {
+  return (metadata.full_name ?? metadata.name)?.trim().split(/\s+/)[0] || null;
 }

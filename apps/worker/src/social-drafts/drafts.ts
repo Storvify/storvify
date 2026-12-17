@@ -23,6 +23,9 @@ export const DraftsSchema = z.object({
       photoId: z.string(),
       photoFocus: z.string(),
       photoEdit: z.string(),
+      // Opsætningen af tekst og foto (SLIDE_LAYOUTS i shared); koden retter
+      // et valg, der ikke passer til fotoet (slideLayout). Prompt v15.
+      layout: z.string(),
       // Logovariant og elementer fra biblioteket (id eller tom). Fælles for
       // begge udgaver; koden sikrer, at de passer til baggrunden (prompt v11).
       logoId: z.string(),

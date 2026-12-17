@@ -3,7 +3,8 @@ import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { hasPassword, updateWithCurrentPassword } from '../../lib/current-password';
-import { PASSWORD_MIN_LENGTH, supabase } from '../../lib/supabase';
+import { PASSWORD_MIN_LENGTH } from '@storvify/shared';
+import { supabase } from '../../lib/supabase';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { FormError } from '../ui/form-error';
 

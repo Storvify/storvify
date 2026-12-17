@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkVoiceLevels, pickSampleAnswers, VOICE_SAMPLE_TARGET_SECONDS } from './voice';
+import { checkVoiceLevels, pickSampleAnswers, VOICE_SAMPLE_TARGET_SECONDS, voicePassage } from './voice';
 
 describe('pickSampleAnswers', () => {
   it('tager de længste svar først, indtil der er 120 sekunder', () => {
@@ -43,5 +43,13 @@ describe('checkVoiceLevels', () => {
 
   it('regner digital stilhed som meget stille, ikke som en fejl', () => {
     expect(checkVoiceLevels(speech(-20, -Infinity))).toBeNull();
+  });
+});
+
+describe('voicePassage', () => {
+  it('tager hele afsnit på tværs af kapitler, til der er 150 ord', () => {
+    const words = (count: number) => ({ text: Array.from({ length: count }, () => 'ord').join(' ') });
+    const passage = voicePassage([{ paragraphs: [words(100)] }, { paragraphs: [words(60), words(10)] }]);
+    expect(passage).toEqual([words(100).text, words(60).text]);
   });
 });

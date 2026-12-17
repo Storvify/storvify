@@ -21,6 +21,14 @@ describe('brandFor', () => {
     expect(brandFor([light], choice, 'light', false).logo).toBe('');
   });
 
+  it('bruger et logo lavet til baggrunden frem for et til begge, også når AI\'en valgte det til begge', () => {
+    const both = asset('both', { background: 'any' });
+    const bordeaux = asset('bordeaux', { background: 'light' });
+    const choice = { logoId: 'both', accentId: '', backdropId: '', accentLevel: '', backdropLevel: '' };
+    expect(brandFor([both, bordeaux], choice, 'light', false).logo).toBe(bordeaux.url);
+    expect(brandFor([both, bordeaux], choice, 'dark', false).logo).toBe(both.url);
+  });
+
   it('giver elementerne synlighed efter de faste trin, og standarden ved ukendt trin', () => {
     const none = { logoId: '', accentId: '', backdropId: '' };
     const soft = brandFor([], { ...none, accentLevel: 'soft', backdropLevel: 'strong' }, 'dark', true);

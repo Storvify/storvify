@@ -115,10 +115,11 @@ export const router = createBrowserRouter([
                 handle: { title: 'social.tab.ideas' },
               },
               {
-                path: paths.socialComments,
+                path: paths.comments,
                 element: <SocialComments />,
                 handle: { title: 'social.tab.comments' },
               },
+              { path: '/social/comments', element: <Moved to={paths.comments} /> },
               {
                 path: paths.socialConsents,
                 element: <Consents />,

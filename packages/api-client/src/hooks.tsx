@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AdminBrandAssetList,
+  AdminStockPhotoList,
   Dictation,
   CheckoutInput,
   AdminActionFilter,
@@ -18,6 +20,7 @@ import type {
   SetContentIdeaStatus,
   SocialResultsFilter,
   CancelGift,
+  GrantCredit,
   IssueGift,
   ResendGift,
   BookAccess,
@@ -1395,6 +1398,16 @@ export function useChangeGiftCard() {
   };
 }
 
+/** Tildel kredit på en kundes konto (kun superadmin). Kunderne og loggen hentes igen. */
+export function useGrantCredit(customerId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: GrantCredit) => api.admin.customers.grantCredit(customerId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
+  });
+}
+
 /** Refusionerne i admin. Tjekkes hvert minut, så menuen viser nye anmodninger. */
 export function useAdminRefunds(filter: Partial<RefundFilter>) {
   const api = useApiClient();
@@ -1467,6 +1480,16 @@ export function useRejectPost() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.admin.social.rejectPost(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
+  });
+}
+
+/** Slet et opslag (og den anden udgave), der ikke ligger hos Meta. */
+export function useDeletePost() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.admin.social.deletePost(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
   });
 }
@@ -1625,6 +1648,13 @@ export function useChangeStockPhoto() {
       onSuccess,
     }),
     remove: useMutation({ mutationFn: (id: string) => api.admin.social.deletePhoto(id), onSuccess }),
+    // Listen skifter med det samme; svaret fra api'en henter den igen.
+    reorder: useMutation({
+      mutationFn: (ids: string[]) => api.admin.social.reorderPhotos({ ids }),
+      onMutate: (ids) =>
+        queryClient.setQueryData<AdminStockPhotoList>(queryKeys.admin.socialPhotos, (old) => old && { items: inOrder(old.items, ids) }),
+      onSettled: onSuccess,
+    }),
   };
 }
 
@@ -1646,7 +1676,22 @@ export function useChangeBrandAsset() {
       mutationFn: ({ id, input }: { id: string; input: UpdateBrandAsset }) => api.admin.social.updateBrandAsset(id, input),
       onSuccess,
     }),
+    reorder: useMutation({
+      mutationFn: (ids: string[]) => api.admin.social.reorderBrandAssets({ ids }),
+      onMutate: (ids) =>
+        queryClient.setQueryData<AdminBrandAssetList>(queryKeys.admin.socialBrandAssets, (old) => old && { items: inOrder(old.items, ids) }),
+      onSettled: onSuccess,
+    }),
   };
+}
+
+// Rækkerne i ids' rækkefølge; resten (fx den anden slags brand-fil) bagefter.
+function inOrder<T extends { id: string }>(items: T[], ids: string[]): T[] {
+  const rank = (item: T) => {
+    const i = ids.indexOf(item.id);
+    return i === -1 ? ids.length : i;
+  };
+  return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
 /** Skifter et opslags grafik mellem det redigerede foto og originalen. */

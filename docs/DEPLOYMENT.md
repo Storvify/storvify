@@ -203,15 +203,18 @@ dens `/admin`-ruter er beskyttet af rollen alene. Undtagelsen er Bull Board på
 
 ### Sentry
 
-Fejl fra api, worker og app går til Sentry-organisationen `storvify`
-(storvify.sentry.io, data i EU: `ingest.de.sentry.io`) med ét projekt pr. app:
-`api`, `worker` og `app`. DSN'erne står i Infisical som `SENTRY_DSN_API`,
-`SENTRY_DSN_WORKER` og `SENTRY_DSN_APP` under både Development og Production.
+Fejl fra api, worker, app og mobilappen går til Sentry-organisationen
+`storvify` (storvify.sentry.io, data i EU: `ingest.de.sentry.io`) med ét
+projekt pr. app: `api`, `worker`, `app` og `mobile`. DSN'erne står i Infisical
+som `SENTRY_DSN_API`, `SENTRY_DSN_WORKER`, `SENTRY_DSN_APP` og
+`SENTRY_DSN_MOBILE` under både Development og Production.
 Et DSN er ikke hemmeligt, men nøglerne er påkrævede, så de skal findes i begge
 miljøer, ellers starter appen ikke.
 
 Sentry sender kun i produktion: api og worker, når `NODE_ENV=production` (sat i
-Dockerfilen), og appen i et Vite-produktionsbuild. Opsætningen står ét sted,
+Dockerfilen), appen i et Vite-produktionsbuild og mobilappen i release-builds
+(`!__DEV__`, `apps/mobile/src/lib/sentry.ts`, uden sessioner til release
+health). Opsætningen står ét sted,
 `SENTRY_OPTIONS` i `packages/shared/src/sentry.ts`: kun fejl og stacktraces,
 ingen bodies, headers, cookies, brugeroplysninger, lokale variabler,
 AI-prompts, kødata eller breadcrumbs, og ingen tracing eller replay. Api'en og
@@ -382,28 +385,75 @@ https://my.storvify.com` (200) og `curl https://storvify.com` (engelsk side).
 
 `apps/mobile` er en Expo-app (iOS og Android, bundle id og application id
 `com.storvify.app`, URL-scheme `storvify`). Den bygges med EAS og ikke i
-Coolify; der er hverken Dockerfile eller `build`-script, så CI og rodens
-`pnpm dev` tager den ikke med.
+Coolify; der er hverken Dockerfile eller `build`-script, så rodens `pnpm dev`
+og CI's build-trin tager den ikke med. CI kører dens lint og typecheck med
+`pnpm lint` og `pnpm typecheck`.
 
 - **EAS-profiler** (`apps/mobile/eas.json`): `development` (dev-client,
   intern distribution), `preview` (intern distribution) og `production`
-  (autoincrement af buildnummer, til App Store og Google Play).
+  (autoincrement af buildnummer, til TestFlight, App Store og Google Play).
+  Hver profil har sin EAS Update-kanal og sit EAS-miljø med samme navn.
+  `requireCommit` er slået til, så et build altid svarer til et commit og
+  aldrig får halvfærdige filer med.
+- **Workspace-pakkerne** (`packages/shared`, `packages/api-client`) læses fra
+  `dist`, som git ignorerer. EAS skal derfor bygge dem med scriptet
+  `eas-build-post-install` i `apps/mobile/package.json`; uden det fejler
+  bundlingen med "Cannot find module .../shared/dist/index.cjs".
+- **EAS-miljøvariabler** (miljøet production): `INFISICAL_PROJECT_ID` og
+  `INFISICAL_ENVIRONMENT=prod` som Plain text, `INFISICAL_CLIENT_ID`,
+  `INFISICAL_CLIENT_SECRET` og `SENTRY_AUTH_TOKEN` som Secret. Resten henter
+  varlock fra Infisical under buildet. Klient-id'et er Secret, fordi EAS CLI
+  ellers bruger det lokalt sammen med den lokale nøgle fra `.env.local`, og
+  de to skal høre sammen.
+- **EAS Update** (`expo-updates`): OTA-opdateringer af JS-koden med
+  `eas update --channel <kanal>`. `runtimeVersion` følger `version` i
+  `app.config.ts`, så en opdatering kun rammer builds med samme version. Ny
+  native kode (en ny native pakke eller et plugin) kræver et nyt build og et
+  bump af `version`.
+  En opdatering bygges på din egen maskine, så kør først
+  `pnpm --filter "@storvify/mobile^..." build`, og send så fra `apps/mobile`:
+  `npx eas-cli@latest update --channel production --environment production
+  --clear-cache`. `--environment` giver prod-værdierne i stedet for localhost,
+  og `--clear-cache` er nødvendig, fordi Metro ellers kan genbruge filer med
+  dev-værdierne indsat.
+- **Sentry**: projektet `mobile` (se "Sentry"). Ved EAS-build uploader
+  `@sentry/react-native/expo` source maps, og det kræver
+  `SENTRY_AUTH_TOKEN` (et org-token fra Sentry) som EAS-miljøvariabel med
+  synligheden Secret i alle tre miljøer. Tokenet bundles ikke.
 - **Env**: kun offentlige nøgler står i `apps/mobile/.env.schema`
-  (`API_URL`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, plus
-  Infisical-bootstrap). Alt bliver bundlet i appen, så en hemmelig nøgle må
-  aldrig i pick-listen. Babel-pluginet fra `@varlock/expo-integration`
+  (`API_URL`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+  `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, plus Infisical-bootstrap).
+  Alt bliver bundlet i appen, så en hemmelig nøgle må aldrig i pick-listen. Babel-pluginet fra `@varlock/expo-integration`
   erstatter `ENV.X` med værdien ved build og afviser hemmelige nøgler.
   `pnpm --filter @storvify/mobile typecheck` kører `varlock codegen` først
   og skriver `env.d.ts` (ignoreret af git).
+- **Kryptering (Apples eksportregler)**: appen bruger HTTPS gennem iOS og
+  standardalgoritmen AES fra `aes-js` til den gemte session
+  (`src/lib/secure-storage.ts`). Til en standardalgoritme uden for iOS kræver
+  Apple kun en fransk erklæring, og kun hvis appen udgives i App Store i
+  Frankrig ([Apples tabel](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)).
+  Derfor står `usesNonExemptEncryption` til `false`. Før appen udgives i
+  Frankrig, skal `aes-js` skiftes ud med AES fra `expo-crypto` (iOS' egen
+  kryptering), eller erklæringen skal uploades. Apple nævner også en årlig
+  selvrapport til de amerikanske myndigheder (BIS); om den gælder, er ikke
+  afklaret.
 - **Redirect efter OAuth**: `storvify://auth`. Den skal stå under Redirect
   URLs i Supabase (Authentication, URL Configuration) før login i appen.
 - **Apple**: `usesAppleSignIn` er slået til i `app.config.ts`. Sign in with
   Apple skal være aktiveret på App ID'et `com.storvify.app` i Apple
   Developer, og Apple-udbyderen i Supabase skal have bundle id'et som
   klient-id.
-- **EAS-projekt**: `owner` og `extra.eas.projectId` i `app.config.ts` sættes
-  fra `eas init` (kræver Marcs login).
-- Google-login og Supabase-opsætningen for det kommer senere.
+- **EAS-projekt**: `@arzonic.io/storvify` hos Expo. `owner` og
+  `EAS_PROJECT_ID` står i `app.config.ts`; `eas init` er ikke nødvendig.
+- **Google**: login sker native med id-token. Der er to nøgler:
+  `GOOGLE_WEB_CLIENT_ID` (Web-klienten "Storvify Supabase", som web allerede
+  bruger) og `GOOGLE_IOS_CLIENT_ID` (en iOS-klient med bundle id
+  `com.storvify.app`). Begge id'er står kommasepareret med web først i
+  Supabase' Google-udbyder under Client IDs. "Skip nonce checks" er slået til,
+  fordi Googles iOS-SDK sætter et nonce, appen ikke kender og derfor ikke kan
+  sende med til Supabase. Android kræver en Android-klient (pakke
+  `com.storvify.app` og SHA-1 for hver signeringsnøgle: debug, EAS og Play),
+  som ikke er oprettet endnu.
 - **Kør lokalt**: start `pnpm dev` først (api og pakkernes `dev:watch`; Metro
   læser `@storvify/shared` fra `dist`, så nye tekster kræver den). Byg derefter
   dev-klienten. `pnpm --filter @storvify/mobile ios` fejler i dag med "No code
@@ -444,6 +494,14 @@ til `https://api.storvify.com/inbound-mail`.
 - **Når api'en er nede:** mailen gemmes i Workers KV (`inbound-mail-pending`,
   binding `PENDING_MAIL`), og en Cron Trigger hvert 5. minut sender den igen.
   Et 4xx-svar (forkert secret eller body) logges og sendes ikke igen.
+- **Falsk afsender:** afsenderadressen kan forfalskes. Workeren sætter
+  `senderVerified`, når det første `Authentication-Results`-felt er
+  Cloudflares (`mx.cloudflare.net`) med `dmarc=pass`, og From-headeren er
+  konvoluttens adresse (`apps/mail/src/to-body.ts`). Kun en bekræftet
+  afsender lander i sin seneste åbne sag og bliver koblet til en konto, så
+  sagen vises i appen under Hjælp. En ubekræftet mail bliver en ny sag uden
+  konto. Svar via reply-adressen eller In-Reply-To finder stadig tråden.
+  En testmail via `curl` lokalt har ikke Cloudflares felt og er derfor ubekræftet.
 - **Lokalt:** `pnpm --filter @storvify/mail dev` kører Workeren i
   Miniflare uden Cloudflare-konto. Læg Development-værdien af
   `INBOUND_MAIL_SECRET` og `API_URL=http://localhost:4000` i

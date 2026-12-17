@@ -1,6 +1,6 @@
 import { loadFont as loadDmSans } from '@remotion/google-fonts/DMSans';
 import { loadFont as loadNunito } from '@remotion/google-fonts/Nunito';
-import type { BrandProps, PhotoFocus } from '@storvify/shared';
+import type { BrandProps, PhotoFocus, SlideLayout } from '@storvify/shared';
 import { AbsoluteFill, Audio, Composition, Easing, Img, interpolate, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
 
 // Grafik til vores opslag, renderet af workeren (render.ts). Storvifys farver
@@ -14,6 +14,8 @@ const CREAM = '#fcf6ea';
 const CORAL = '#ff665e';
 
 export interface SlideProps extends BrandProps {
+  // Opsætningen (slideLayout i shared). Udeladt: overlay.
+  layout?: SlideLayout;
   headline: string;
   body: string;
   // Fx "2/5" på en carousel. Tom for et enkelt billede.
@@ -27,6 +29,9 @@ export interface SlideProps extends BrandProps {
 }
 
 export interface ReelProps extends BrandProps {
+  // split: fotoet øverst og teksten på creme under, så den aldrig dækker
+  // mennesker. Udeladt: overlay.
+  layout?: 'overlay' | 'split';
   headline: string;
   lines: string[];
   // Et foto fra biblioteket bag teksten, eller tom.
@@ -97,10 +102,11 @@ function textSide(photo: string, focus: PhotoFocus) {
 // ellers i lige lange linjer, så et ord aldrig står alene til sidst.
 const headlineWrap = { whiteSpace: 'pre-line', textWrap: 'balance' } as const;
 
-// Vores logo fra biblioteket, ellers "Storvify" som tekst. Fast højde, så
-// logoet fylder det samme i hver grafik.
-function Logo({ color, src }: { color: string; src: string }) {
-  if (src) return <Img src={src} style={{ height: 56, width: 'auto', maxWidth: 360, objectFit: 'contain' }} />;
+// Vores logo fra biblioteket, ellers "Storvify" som tekst. En fast boks, som
+// logoet fylder ud: et ordmærke bliver bredt, et symbol (S'et) bliver højt, så
+// det ikke forsvinder.
+function Logo({ color, src, corner = 'left bottom' }: { color: string; src: string; corner?: 'left bottom' | 'right top' }) {
+  if (src) return <Img src={src} style={{ height: 120, width: 360, objectFit: 'contain', objectPosition: corner }} />;
   return <div style={{ fontFamily: display, fontWeight: 800, fontSize: 44, color, letterSpacing: -0.5 }}>Storvify</div>;
 }
 
@@ -110,12 +116,107 @@ function Accent({ src, width, opacity }: { src: string; width: number; opacity: 
   return <div style={{ width, height: 10, borderRadius: 5, background: CORAL }} />;
 }
 
-export function Slide({ headline, body, counter, light, photo, photoFocus, logo, accent, backdrop, accentOpacity, backdropOpacity }: SlideProps) {
+const objectPosition = (focus: PhotoFocus) => ({ left: '25% 50%', center: '50% 50%', right: '75% 50%' })[focus];
+
+/** Fotoet øverst uden fade, teksten på creme nedenunder. */
+function SplitSlide({ headline, body, counter, photo, photoFocus, logo, accent, accentOpacity }: SlideProps) {
+  return (
+    <AbsoluteFill style={{ background: CREAM }}>
+      <Img src={photo} style={{ width: '100%', height: '56%', objectFit: 'cover', objectPosition: objectPosition(photoFocus) }} />
+      <div style={{ flex: 1, padding: '64px 96px 80px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+          <Accent src={accent} width={96} opacity={accentOpacity} />
+          <div style={{ fontFamily: display, fontWeight: 800, fontSize: 76, lineHeight: 1.08, color: BORDEAUX, ...headlineWrap }}>{headline}</div>
+          {body && <div style={{ fontFamily: sans, fontSize: 38, lineHeight: 1.4, color: BORDEAUX, opacity: 0.8, textWrap: 'balance' }}>{body}</div>}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+          <Logo color={BORDEAUX} src={logo} />
+          {counter && <div style={{ fontFamily: sans, fontSize: 32, color: BORDEAUX, opacity: 0.7 }}>{counter}</div>}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+/** Som et fremkaldt foto i et album: creme kant, overskriften over fotoet. */
+function FrameSlide({ headline, body, counter, photo, photoFocus, logo }: SlideProps) {
+  return (
+    <AbsoluteFill style={{ background: CREAM, padding: '96px 96px 80px', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ fontFamily: display, fontWeight: 800, fontSize: 72, lineHeight: 1.08, color: BORDEAUX, ...headlineWrap }}>{headline}</div>
+        {body && <div style={{ fontFamily: sans, fontSize: 36, lineHeight: 1.4, color: BORDEAUX, opacity: 0.8, textWrap: 'balance' }}>{body}</div>}
+      </div>
+      <div style={{ background: 'white', padding: 22, paddingBottom: 72, rotate: '-1.5deg', boxShadow: '0 18px 40px rgba(69,6,42,0.18)', alignSelf: 'center', width: 760 }}>
+        <Img src={photo} style={{ width: '100%', height: 600, objectFit: 'cover', objectPosition: objectPosition(photoFocus), display: 'block' }} />
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <Logo color={BORDEAUX} src={logo} />
+        {counter && <div style={{ fontFamily: sans, fontSize: 32, color: BORDEAUX, opacity: 0.7 }}>{counter}</div>}
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+/** Fotoet fylder alt og står rent; overskriften i en lille creme mærkat. */
+function LabelSlide({ headline, body, counter, photo, photoFocus, logo }: SlideProps) {
+  return (
+    <AbsoluteFill>
+      <Img src={photo} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: objectPosition(photoFocus) }} />
+      <AbsoluteFill style={{ padding: 72, justifyContent: 'flex-end' }}>
+        <div style={{ background: CREAM, borderRadius: 28, padding: '44px 52px', display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 820 }}>
+          <div style={{ fontFamily: display, fontWeight: 800, fontSize: 64, lineHeight: 1.08, color: BORDEAUX, ...headlineWrap }}>{headline}</div>
+          {body && <div style={{ fontFamily: sans, fontSize: 34, lineHeight: 1.4, color: BORDEAUX, opacity: 0.8, textWrap: 'balance' }}>{body}</div>}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
+            <Logo color={BORDEAUX} src={logo} />
+            {counter && <div style={{ fontFamily: sans, fontSize: 30, color: BORDEAUX, opacity: 0.7 }}>{counter}</div>}
+          </div>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+}
+
+/** Teksten er billedet: stor overskrift på bordeaux (aldrig koral som baggrund, Marc 14. dec. 2026), fotoet som et lille kort. */
+function TypeSlide({ headline, body, counter, photo, photoFocus, logo }: SlideProps) {
+  return (
+    <AbsoluteFill style={{ background: BORDEAUX, padding: '110px 96px 80px', justifyContent: 'space-between' }}>
+      <div style={{ fontFamily: display, fontWeight: 800, fontSize: 118, lineHeight: 1.02, letterSpacing: -1.5, color: CREAM, ...headlineWrap }}>{headline}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 48 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 36, flex: 1 }}>
+          {body && <div style={{ fontFamily: sans, fontSize: 38, lineHeight: 1.4, color: CREAM, textWrap: 'balance' }}>{body}</div>}
+          <div style={{ display: 'flex', gap: 32, alignItems: 'flex-end' }}>
+            <Logo color={CREAM} src={logo} />
+            {counter && <div style={{ fontFamily: sans, fontSize: 32, color: CREAM, opacity: 0.7 }}>{counter}</div>}
+          </div>
+        </div>
+        {photo && <Img src={photo} style={{ width: 380, height: 460, borderRadius: 28, objectFit: 'cover', objectPosition: objectPosition(photoFocus) }} />}
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+export function Slide(props: SlideProps) {
+  // Uden foto giver kun overlay og type mening.
+  if (props.photo && props.layout === 'split') return <SplitSlide {...props} />;
+  if (props.photo && props.layout === 'frame') return <FrameSlide {...props} />;
+  if (props.photo && props.layout === 'label') return <LabelSlide {...props} />;
+  if (props.layout === 'type') return <TypeSlide {...props} />;
+  return <OverlaySlide {...props} />;
+}
+
+function OverlaySlide({ headline, body, counter, light, photo, photoFocus, logo, accent, backdrop, accentOpacity, backdropOpacity }: SlideProps) {
   const bg = light && !photo ? CREAM : BORDEAUX;
   const fg = light && !photo ? BORDEAUX : CREAM;
   return (
     <AbsoluteFill style={{ background: bg }}>
-      {photo && <Photo src={photo} focus={photoFocus} />}
+      {/* Med foto står teksten nederst, og kun den nederste del får en fade,
+          så det centrale i fotoet står rent (Marc, 14. dec. 2026). */}
+      {photo && (
+        <AbsoluteFill>
+          <Img src={photo} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: objectPosition(photoFocus) }} />
+          <AbsoluteFill style={{ background: `linear-gradient(to bottom, ${BORDEAUX}00 0%, ${BORDEAUX}00 42%, ${BORDEAUX}b3 66%, ${BORDEAUX}f2 100%)` }} />
+        </AbsoluteFill>
+      )}
       {/* Stort og svagt bag teksten, kun uden foto (fotoet er baggrunden). */}
       {backdrop && !photo && (
         <Img
@@ -124,22 +225,33 @@ export function Slide({ headline, body, counter, light, photo, photoFocus, logo,
         />
       )}
       {/* Teksten i sit eget lag efter fotoet, så den altid ligger øverst. */}
-      <AbsoluteFill style={{ padding: 96, justifyContent: 'space-between' }}>
-        <Accent src={accent} width={96} opacity={accentOpacity} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 40, ...textSide(photo, photoFocus) }}>
-          <div style={{ fontFamily: display, fontWeight: 800, fontSize: 84, lineHeight: 1.08, color: fg, ...headlineWrap }}>{headline}</div>
-          {body && <div style={{ fontFamily: sans, fontSize: 44, lineHeight: 1.4, color: fg, opacity: 0.88, textWrap: 'balance' }}>{body}</div>}
+      <AbsoluteFill style={{ padding: photo ? '96px 96px 80px' : 96, justifyContent: photo ? 'flex-end' : 'space-between', gap: photo ? 44 : 0 }}>
+        {/* Accenten kun uden foto; på et foto er den bare støj. */}
+        {!photo && <Accent src={accent} width={96} opacity={accentOpacity} />}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: photo ? 24 : 40 }}>
+          <div style={{ fontFamily: display, fontWeight: 800, fontSize: photo ? 76 : 84, lineHeight: 1.08, color: fg, ...headlineWrap }}>{headline}</div>
+          {body && <div style={{ fontFamily: sans, fontSize: photo ? 38 : 44, lineHeight: 1.4, color: fg, opacity: 0.88, textWrap: 'balance' }}>{body}</div>}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <Logo color={fg} src={logo} />
-          {counter && <div style={{ fontFamily: sans, fontSize: 32, color: fg, opacity: 0.7 }}>{counter}</div>}
-        </div>
+        {/* Med foto står logoet øverst til højre, så teksten har bunden for sig selv (Marc). */}
+        {(!photo || counter) && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            {!photo && <Logo color={fg} src={logo} />}
+            {counter && <div style={{ fontFamily: sans, fontSize: 32, color: fg, opacity: 0.7, marginLeft: 'auto' }}>{counter}</div>}
+          </div>
+        )}
       </AbsoluteFill>
+      {photo && (
+        <div style={{ position: 'absolute', top: 72, right: 72, filter: 'drop-shadow(0 2px 12px rgba(0,0,0,0.35))' }}>
+          <Logo color={fg} src={logo} corner="right top" />
+        </div>
+      )}
     </AbsoluteFill>
   );
 }
 
-export function Reel({ headline, lines, photo, photoFocus, logo, accent, backdrop, accentOpacity, backdropOpacity }: ReelProps) {
+export function Reel({ layout, headline, lines, photo, photoFocus, logo, accent, backdrop, accentOpacity, backdropOpacity }: ReelProps) {
+  const split = layout === 'split' && !!photo;
+  const fg = split ? BORDEAUX : CREAM;
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   // Ind med en blød opbremsning; ud går hurtigere end ind.
@@ -151,8 +263,16 @@ export function Reel({ headline, lines, photo, photoFocus, logo, accent, backdro
   const leave = (i: number) =>
     i === lines.length - 1 ? 1 : interpolate(frame, [startOf(i + 1) - 8, startOf(i + 1)], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
-    <AbsoluteFill style={{ background: BORDEAUX }}>
-      {photo && <Photo src={photo} focus={photoFocus} scale={interpolate(frame, [0, durationInFrames], [1, 1.08])} />}
+    <AbsoluteFill style={{ background: split ? CREAM : BORDEAUX }}>
+      {split && (
+        <div style={{ position: 'absolute', inset: '0 0 48% 0', overflow: 'hidden' }}>
+          <Img
+            src={photo}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: objectPosition(photoFocus), scale: String(interpolate(frame, [0, durationInFrames], [1, 1.08])) }}
+          />
+        </div>
+      )}
+      {photo && !split && <Photo src={photo} focus={photoFocus} scale={interpolate(frame, [0, durationInFrames], [1, 1.08])} />}
       {/* Stort og svagt bag teksten, kun uden foto, som på et billede. */}
       {backdrop && !photo && (
         <Img
@@ -161,10 +281,10 @@ export function Reel({ headline, lines, photo, photoFocus, logo, accent, backdro
         />
       )}
       {/* Accenten øverst og logoet nederst hele videoen, så hver frame ligner et Storvify-opslag. */}
-      <AbsoluteFill style={{ padding: '200px 96px', justifyContent: 'space-between' }}>
-        <Accent src={accent} width={96} opacity={accentOpacity} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 56, ...textSide(photo, photoFocus) }}>
-          <div style={{ fontFamily: display, fontWeight: 800, fontSize: 96, lineHeight: 1.08, color: CREAM, ...headlineWrap, opacity: fade(0), translate: `0 ${rise(0, 40)}px` }}>
+      <AbsoluteFill style={{ padding: split ? '1080px 96px 200px' : '200px 96px', justifyContent: 'space-between' }}>
+        {!split && <Accent src={accent} width={96} opacity={accentOpacity} />}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: split ? 40 : 56, ...(split ? {} : textSide(photo, photoFocus)) }}>
+          <div style={{ fontFamily: display, fontWeight: 800, fontSize: split ? 80 : 96, lineHeight: 1.08, color: fg, ...headlineWrap, opacity: fade(0), translate: `0 ${rise(0, 40)}px` }}>
             {headline}
           </div>
           {/* Alle linjer ligger i samme felt, så feltet har den højeste linjes
@@ -173,14 +293,14 @@ export function Reel({ headline, lines, photo, photoFocus, logo, accent, backdro
             {lines.map((line, i) => (
               <div
                 key={i}
-                style={{ gridArea: '1 / 1', fontFamily: sans, fontSize: 54, lineHeight: 1.35, color: CREAM, textWrap: 'balance', opacity: fade(startOf(i)) * leave(i) * 0.92, translate: `0 ${rise(startOf(i), 16)}px` }}
+                style={{ gridArea: '1 / 1', fontFamily: sans, fontSize: split ? 46 : 54, lineHeight: 1.35, color: fg, textWrap: 'balance', opacity: fade(startOf(i)) * leave(i) * 0.92, translate: `0 ${rise(startOf(i), 16)}px` }}
               >
                 {line}
               </div>
             ))}
           </div>
         </div>
-        <Logo color={CREAM} src={logo} />
+        <Logo color={fg} src={logo} />
       </AbsoluteFill>
     </AbsoluteFill>
   );

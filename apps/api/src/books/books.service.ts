@@ -4,6 +4,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
@@ -99,6 +101,7 @@ import {
   countDistinct,
   desc,
   eq,
+  gt,
   inArray,
   isNotNull,
   isNull,
@@ -115,6 +118,11 @@ import { AnalyticsService } from '../analytics/analytics.service';
 import { DB } from '../db/db.module';
 
 type BookRow = typeof books.$inferSelect;
+
+// Højst så mange nye bøger pr. bruger det seneste døgn, slettede med. Bøger er
+// gratis at oprette, og hver kan nå kapitel 1 (op til loftet pr. bog i
+// workeren), så loftet holder den samlede AI-pris pr. konto nede.
+export const BOOKS_PER_DAY = 20;
 
 // En tilfældig kode til bogens adresse. 32 tegn, så hver byte giver ét tegn
 // uden skævhed. Et sammenfald rammer den unikke constraint; med 10^12 koder
@@ -1267,6 +1275,13 @@ export class BooksService {
   // bogen efter bogtypen. Titlen er skabelonens navn på brugerens sprog,
   // indtil brugeren omdøber bogen.
   async create(userId: string, input: CreateBook): Promise<Book> {
+    const [recent] = await this.db
+      .select({ count: count() })
+      .from(books)
+      .where(and(eq(books.creatorId, userId), gt(books.createdAt, sql`now() - interval '1 day'`)));
+    if ((recent?.count ?? 0) >= BOOKS_PER_DAY) {
+      throw new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const template = getLatestTemplate(input.templateId);
     const topics = input.topics && (await this.chooseTopics(userId, template, input.topics));
     const id = await this.db.transaction(async (tx) => {

@@ -25,6 +25,18 @@ export class SocialStorage {
     return this.bucket.getPublicUrl(path).data.publicUrl;
   }
 
+  /** Filens sti i bucket'en ud fra dens offentlige URL. null, hvis URL'en ikke er derfra. */
+  pathOf(url: string): string | null {
+    const base = this.publicUrl('');
+    return url.startsWith(base) && url.length > base.length ? decodeURIComponent(url.slice(base.length)) : null;
+  }
+
+  async removeMany(paths: string[]): Promise<void> {
+    if (paths.length === 0) return;
+    const { error } = await this.bucket.remove(paths);
+    if (error) throw new Error(`Sletning fejlede: ${error.message}`);
+  }
+
   async remove(path: string): Promise<void> {
     const { error } = await this.bucket.remove([path]);
     if (error) throw new Error(`Sletning fejlede: ${error.message}`);

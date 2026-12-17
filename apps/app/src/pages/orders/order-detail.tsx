@@ -1,4 +1,11 @@
-import { canEditGreeting, formatGiftCode, formatOrderNumber, type Gift, type Order } from '@storvify/shared';
+import {
+  canEditGreeting,
+  formatGiftCode,
+  formatOrderNumber,
+  formatPrice,
+  type Gift,
+  type Order,
+} from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useState, type ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
@@ -10,7 +17,6 @@ import { useI18n, type Translate } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import type { OrderOrigin } from '../../lib/order-origin';
 import { formatDay, formatMoment, formatMomentTime, formatTime } from '../../lib/format-day';
-import { formatPrice } from '../../lib/price';
 import { OrderBadge, orderPrice, OrderThumb } from './orders';
 import { bookPath, giftPath } from '../../lib/paths';
 

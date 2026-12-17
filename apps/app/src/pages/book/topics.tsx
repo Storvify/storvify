@@ -1,9 +1,9 @@
 import { useBookStory, useBookTopics, useUpdateTopics } from '@storvify/api-client';
+import { inBookOrder } from '@storvify/shared';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { TopicList } from '../../components/book/topic-list';
-import { inBookOrder } from '../../components/book/topic-order';
 import { BookSummary, BookSummaryBar } from '../../components/book/topic-overview';
 import { FormError } from '../../components/ui/form-error';
 import { LoadingScreen } from '../../components/ui/splash-screen';

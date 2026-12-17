@@ -1,6 +1,7 @@
 import { noul } from '@typesafe-ai/sdk';
 import { ask, marketingJev } from '../ai/jev';
 import type { AiHooks } from '../ai/steps';
+import type { Concept } from './concepts';
 import { englishOf, type Draft } from './drafts';
 
 // Et udkast sorteres kun fra, når Jev er ret sikker på et problem. Tjekket er
@@ -18,6 +19,15 @@ function text(draft: Draft): string {
     // Uddraget, der læses op i en audio-reel.
     draft.excerpt,
   ]
+    .filter((t) => t.trim())
+    .join('\n');
+}
+
+// Teksten på grafikken: rubrik og brødtekst, reelens linjer, første slide og
+// uddraget, som audio-reelen viser, mens det læses op.
+function graphicText(draft: Draft): string {
+  const first = draft.slides[0];
+  return [draft.headline, draft.body, ...draft.lines, first?.headline ?? '', first?.body ?? '', draft.excerpt]
     .filter((t) => t.trim())
     .join('\n');
 }
@@ -49,8 +59,16 @@ export async function jevCheck(hooks: AiHooks, draft: Draft): Promise<{ problems
     hooks,
     'social_draft_check',
     {
-      state: { post: text(draft) },
+      // graphic: kun teksten på grafikken, det man ser, før man læser opslaget.
+      state: { post: text(draft), graphic: graphicText(draft) },
       questions: {
+        clear: noul(
+          'En fremmed scroller forbi og ser kun `graphic`. Forstår vedkommende straks, hvad der menes, uden at skulle gætte, hvem der taler, hvad der henvises til, eller hvad pointen er?',
+          {
+            true: 'Man forstår det med det samme: et klart spørgsmål, en tydelig situation eller en tydelig opfordring.',
+            false: 'Man skal gætte: et citat uden afsender, et stednavn eller en hændelse uden forklaring, eller en pointe, der først giver mening med opslagsteksten.',
+          },
+        ),
         human: noul(
           'Lyder `post` som et varmt og ærligt menneske, der fortæller, og ikke som en reklame eller en robot?',
           {
@@ -89,9 +107,10 @@ export async function jevCheck(hooks: AiHooks, draft: Draft): Promise<{ problems
     },
     marketingJev,
   );
-  const { human, pressure, writes, sensitive, fakeCustomer, appeal } = response.answers;
+  const { clear, human, pressure, writes, sensitive, fakeCustomer, appeal } = response.answers;
   return {
     problems: [
+      ...(clear!.noul <= 1 - SURE ? ['grafikken var uklar'] : []),
       ...(human!.noul <= 1 - SURE ? ['lød som reklame'] : []),
       ...(pressure!.noul >= SURE ? ['pres for at købe'] : []),
       ...(writes!.noul >= SURE ? ['antydede at fortælleren skriver selv'] : []),
@@ -124,4 +143,38 @@ export async function bestDraft(
     if (!best || check.appeal > best.appeal) best = { draft, appeal: check.appeal };
   }
   return { draft: best?.draft ?? null, problems: [...problems] };
+}
+
+/**
+ * Hvor godt et koncept er, som Jev ser det (0-1): overraskende og samtidig
+ * til at forstå (et kryptisk koncept er ikke godt, bare fordi det er nyt).
+ * Spørgsmålet er bevidst ikke "ville køberen stoppe op": det belønner det
+ * genkendelige, og reglerne tjekkes alligevel på det færdige opslag.
+ */
+export async function conceptNovelty(hooks: AiHooks, concept: Concept): Promise<number> {
+  const response = await ask(
+    hooks,
+    'social_concept_pick',
+    {
+      state: { concept: `${concept.hook}\n${concept.idea}\nMan ser: ${concept.visual}` },
+      questions: {
+        novel: noul(
+          'Er `concept` en idé, man ikke har set mange gange før i reklamer for gaver, erindringer eller slægtsforskning, og som er konkret nok til, at man ser en bestemt situation for sig?',
+          {
+            true: 'Konceptet er uventet og konkret, fx et bestemt spørgsmål, en bestemt ting eller en bestemt scene, man ikke har tænkt på før.',
+            false: 'Konceptet er forudsigeligt eller abstrakt, fx "bevar minderne", et fotoalbum eller "den perfekte gave".',
+          },
+        ),
+        clear: noul(
+          'Forstår man med det samme, hvad `concept` handler om, og at det har med at bevare en forælders historier at gøre, også uden at kende Storvify?',
+          {
+            true: 'Det er tydeligt, hvad opslaget handler om, at det handler om at bevare en forælders eller bedsteforælders historier, og hvorfor det angår læseren.',
+            false: 'Konceptet er kryptisk, indforstået eller uden for kontekst; man skal gætte, hvad det handler om.',
+          },
+        ),
+      },
+    },
+    marketingJev,
+  );
+  return response.answers.novel!.noul * response.answers.clear!.noul;
 }

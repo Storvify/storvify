@@ -1,5 +1,5 @@
 import { useBook, useBookAudio, useBookChapters } from '@storvify/api-client';
-import { pageCount } from '@storvify/shared';
+import { formatDuration, pageCount, readerPages } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
@@ -10,15 +10,15 @@ import { SoundWave } from '../../components/player/active-player';
 import { usePlayer } from '../../components/player/player-context';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
-import { formatDuration } from '../../lib/duration';
 import { useSession } from '../../lib/use-session';
 import { useDisplayName } from '../../lib/user';
 import { bookPath } from '../../lib/paths';
+import { readerPlace } from '../../lib/reader-place';
 
 // Bogsiden (canvasset "Lydbogsafspiller", docs/superpowers/plans/2026-11-15-bogafspiller.md,
 // fase 1 og 2): her lander et tryk på en færdig bog i biblioteket. Omslag,
 // titel og kapitler. Har bogen lyd, er lytning det første valg, og et kapitel
-// afspilles med et tryk. Uden lyd åbner kapitlerne læseren.
+// afspilles med et tryk. Uden lyd åbner kapitlerne læseren (pages/book/reader.tsx).
 export function BookHome() {
   const { id = '' } = useParams();
   const session = useSession();
@@ -72,7 +72,12 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
 
   const list = chapters.data.chapters;
   const pages = list.reduce((sum, chapter) => sum + pageCount(chapter.wordCount), 0);
-  const chapterPath = (index: number) => bookPath(book, 'review', index + 1);
+  // Læseren åbner på kapitlets første side, og "Læs" der, hvor man slap.
+  const sheets = readerPages(list);
+  const chapterPath = (index: number) =>
+    bookPath(book, 'read', sheets.findIndex((page) => page.chapterIndex === index) + 1);
+  const place = readerPlace(book.id);
+  const resumePath = bookPath(book, 'read', Math.max(0, sheets.findIndex((page) => place !== null && page.paragraphIds.includes(place))) + 1);
   const listen = () => start(id, here ? player.chapterIndex : first!);
 
   return (
@@ -134,7 +139,7 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
                   {t('book.player')}
                 </button>
                 <Link
-                  to={chapterPath(here ? player.chapterIndex : 0)}
+                  to={here ? chapterPath(player.chapterIndex) : resumePath}
                   className="btn border-0 h-auto min-h-[52px] flex-1 bg-primary/10 text-17 font-medium text-primary md:min-h-14 md:flex-none md:px-6 hover:bg-primary/15"
                 >
                   <BookOpenIcon className="size-5" />
@@ -143,7 +148,7 @@ function BookHomePage({ id, user }: { id: string; user: User }) {
               </>
             ) : (
               <Link
-                to={chapterPath(0)}
+                to={resumePath}
                 className="btn btn-primary h-auto min-h-[52px] flex-1 text-17 font-bold md:min-h-14 md:flex-none md:px-7"
               >
                 <BookOpenIcon className="size-5" />

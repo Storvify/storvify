@@ -16,6 +16,9 @@ class Duplicate extends Error {}
  * den samme mail flere gange. Tråden findes ud fra tokenet i en gammel
  * reply-adresse, så In-Reply-To/References mod vores udgående mails, så
  * afsenderens seneste åbne tråd, og ellers bliver det en ny tråd.
+ * Afsenderadressen kan forfalskes. Kun en afsender, Cloudflare har bekræftet,
+ * kommer ind i en åben sag eller bliver koblet til en konto; ellers ville en
+ * fremmed kunne skrive i kundens sag og i kundens app under Hjælp.
  */
 @Injectable()
 export class InboundMailService {
@@ -97,15 +100,17 @@ export class InboundMailService {
     // Svar uden headere (ny mail, anden klient, bekræftelsen på en sag, som
     // ikke gemmes som besked) lander i kundens seneste åbne tråd.
     const email = mail.from.trim().toLowerCase();
-    const [open] = await tx
-      .select({ id: supportThreads.id })
-      .from(supportThreads)
-      .where(and(sql`lower(${supportThreads.customerEmail}) = ${email}`, isNull(supportThreads.closedAt)))
-      .orderBy(desc(supportThreads.lastMessageAt))
-      .limit(1);
-    if (open) return { threadId: open.id, result: 'open' };
+    if (mail.senderVerified) {
+      const [open] = await tx
+        .select({ id: supportThreads.id })
+        .from(supportThreads)
+        .where(and(sql`lower(${supportThreads.customerEmail}) = ${email}`, isNull(supportThreads.closedAt)))
+        .orderBy(desc(supportThreads.lastMessageAt))
+        .limit(1);
+      if (open) return { threadId: open.id, result: 'open' };
+    }
 
-    const userId = await userIdByEmail(tx, email);
+    const userId = mail.senderVerified ? await userIdByEmail(tx, email) : null;
     const thread = await this.threads.create(tx, {
       origin: 'mail',
       customerEmail: email,

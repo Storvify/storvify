@@ -1,5 +1,13 @@
 import { useBook, useBookSample, useCheckout, useWaiveWithdrawal } from '@storvify/api-client';
-import { BASE_PAGES, pagesPrice, PAGE_STEP, type BookCoverColor, type BookSample, type LegalDoc } from '@storvify/shared';
+import {
+  BASE_PAGES,
+  pagesPrice,
+  PAGE_STEP,
+  formatPrice,
+  type BookCoverColor,
+  type BookSample,
+  type LegalDoc,
+} from '@storvify/shared';
 import {
   CheckoutElementsProvider,
   ExpressCheckoutElement,
@@ -21,7 +29,6 @@ import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { Logo } from '../../components/ui/logo';
-import { formatPrice } from '../../lib/price';
 import { useDarkTheme } from '../../lib/theme';
 import { bookPath } from '../../lib/paths';
 

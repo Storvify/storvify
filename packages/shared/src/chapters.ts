@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_ANSWER_SECONDS } from './interview';
-import { WritingStatusSchema } from './writing';
+import { countWords, WritingStatusSchema } from './writing';
 
 /**
  * Bogens tekst, som brugeren læser og godkender (docs/BOOK_PIPELINE.md,
@@ -90,4 +90,38 @@ export const WORDS_PER_PAGE = 250;
 /** Sidetal for en tekst, mindst én side. */
 export function pageCount(wordCount: number): number {
   return Math.max(1, Math.ceil(wordCount / WORDS_PER_PAGE));
+}
+
+/** En side i læseren: de afsnit i et kapitel, der står på siden (#65). */
+export type ReaderPage = { chapterIndex: number; paragraphIds: string[] };
+
+/**
+ * Deler en færdig bog i sider til læseren. Hvert kapitel får lige så mange
+ * sider som sit sidetal (`pageCount`), og afsnittene fordeles efter ord, så
+ * siderne bliver lige lange. Et afsnit står på den side, hvor dets midte
+ * falder, så det deles aldrig. Et afsnit på mere end en side kan derfor give
+ * kapitlet en side mindre.
+ */
+export function readerPages(
+  chapters: readonly Pick<BookChapter, 'index' | 'wordCount' | 'paragraphs'>[],
+): ReaderPage[] {
+  return chapters.flatMap((chapter) => {
+    const count = pageCount(chapter.wordCount);
+    const words = chapter.paragraphs.map((paragraph) => countWords(paragraph.text));
+    const total = words.reduce((sum, n) => sum + n, 0);
+    const pages: ReaderPage[] = [{ chapterIndex: chapter.index, paragraphIds: [] }];
+    let before = 0;
+    let current = 0;
+    chapter.paragraphs.forEach((paragraph, i) => {
+      const middle = before + words[i]! / 2;
+      const page = total === 0 ? 0 : Math.min(count - 1, Math.floor((middle / total) * count));
+      if (page > current && pages.at(-1)!.paragraphIds.length > 0) {
+        pages.push({ chapterIndex: chapter.index, paragraphIds: [] });
+        current = page;
+      }
+      pages.at(-1)!.paragraphIds.push(paragraph.id);
+      before += words[i]!;
+    });
+    return pages;
+  });
 }

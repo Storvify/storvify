@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BooksService } from '../books/books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 import type { BrevoService } from '../mail/brevo.service';
-import { AccessService } from './access.service';
+import { AccessService, EMAIL_INVITES_PER_DAY } from './access.service';
 
 // Invitationer til en bog (#81) mod en rigtig Postgres i processen.
 
@@ -59,6 +59,16 @@ const role = async (userId: string) =>
   (await db.select().from(bookAccess).where(eq(bookAccess.userId, userId))).find((a) => a.bookId === bookId)?.role;
 
 describe('invitationer', () => {
+  it('en bruger kan højst sende EMAIL_INVITES_PER_DAY invitationsmails i døgnet', async () => {
+    for (let i = 0; i < EMAIL_INVITES_PER_DAY; i++) {
+      await access.inviteByEmail(CREATOR, bookId, { email: `gaest${i}@example.com` });
+    }
+    await expect(
+      access.inviteByEmail(CREATOR, bookId, { email: 'en-for-meget@example.com' }),
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(sent).toHaveLength(EMAIL_INVITES_PER_DAY);
+  });
+
   it('en mail giver adgang til den første, der siger ja, og kun til den ene', async () => {
     await access.inviteByEmail(CREATOR, bookId, { email: 'soster@example.com' });
     const mailToken = token(sent[0]!.body);

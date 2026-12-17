@@ -1,4 +1,4 @@
-import { socialDraftsDaV13 } from './social-drafts';
+import { socialDraftsDaV16 } from './social-drafts';
 import type { PromptDefinition } from './types';
 
 export interface SocialDraftVars extends Record<string, string> {
@@ -23,11 +23,13 @@ export interface SocialDraftVars extends Record<string, string> {
 // v4: systemteksten fra socialDraftsDaV11 (logoer og elementer).
 // v5: systemteksten fra socialDraftsDaV12 (elementernes synlighed).
 // v6: systemteksten fra socialDraftsDaV13 (altid foto i billede og reel, opskriften på et opslag, der fanger).
-export const socialDraftDaV6: PromptDefinition<SocialDraftVars> = {
+// v7: systemteksten fra socialDraftsDaV15 (opsætningen af tekst og foto).
+// v8: systemteksten fra socialDraftsDaV16 (aldrig kryptisk).
+export const socialDraftDaV8: PromptDefinition<SocialDraftVars> = {
   id: 'social-draft',
-  version: 6,
+  version: 8,
   locale: 'da',
-  system: socialDraftsDaV13.system,
+  system: socialDraftsDaV16.system,
   render: (v) => `Lav ét opslag om denne idé, og skriv tre forskellige bud på det, hver med sin vinkel og overskrift. Vi vælger det bedste.
 
 Idéen:

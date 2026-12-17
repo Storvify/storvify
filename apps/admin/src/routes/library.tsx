@@ -19,6 +19,7 @@ import { Spaced } from '../components/spaced';
 import { badgeClass, FilterChips, LoadState, PageHeader } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { supabase } from '../lib/supabase';
+import { useSortable, type SortableProps } from '../lib/use-sortable';
 
 // En ternet baggrund, så gennemsigtighed og lyse filer kan ses.
 const checker =
@@ -29,7 +30,12 @@ export function BrandLibrary({ kind }: { kind: BrandAssetKind }) {
   const { t } = useI18n();
   const api = useApiClient();
   const list = useBrandAssets();
-  const { create } = useChangeBrandAsset();
+  const { create, reorder } = useChangeBrandAsset();
+  // Logoer og elementer har hver deres rækkefølge.
+  const sortable = useSortable(
+    (list.data?.items ?? []).filter((a) => a.kind === kind).map((a) => a.id),
+    (ids) => reorder.mutate(ids),
+  );
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [description, setDescription] = useState('');
@@ -182,7 +188,11 @@ export function BrandLibrary({ kind }: { kind: BrandAssetKind }) {
         ) : (
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((asset) => (
-              <AssetCard key={`${asset.id}-${asset.status}-${asset.description}`} asset={asset} />
+              <AssetCard
+                key={`${asset.id}-${asset.status}-${asset.description}`}
+                asset={asset}
+                drag={sortable(asset.id)}
+              />
             ))}
           </div>
         ))}
@@ -246,7 +256,8 @@ function AssetFields(props: {
 }
 
 // Kortet viser filen på en ternet baggrund; Ret åbner felterne i kortet.
-function AssetCard({ asset }: { asset: AdminBrandAsset }) {
+// Det kan trækkes til en ny plads, undtagen mens det rettes.
+function AssetCard({ asset, drag }: { asset: AdminBrandAsset; drag: SortableProps }) {
   const { t } = useI18n();
   const { update } = useChangeBrandAsset();
   const [editing, setEditing] = useState(false);
@@ -265,71 +276,90 @@ function AssetCard({ asset }: { asset: AdminBrandAsset }) {
       },
     });
   return (
-    <Card className="space-y-3 overflow-hidden !p-0">
-      <div className={`relative flex aspect-[4/3] items-center justify-center p-6 ${checker}`}>
-        <img src={asset.url} alt={asset.description} className="max-h-full max-w-full object-contain" />
-        {/* Filtypen står i stien (brand/<uuid>.png|svg). */}
-        <span className={`${badgeClass} absolute left-3 top-3 bg-base-100 font-medium`}>
-          {new URL(asset.url).pathname.endsWith('.svg') ? 'SVG' : 'PNG'}
-        </span>
-      </div>
-      <div className="space-y-3 px-4 pb-4">
-        {editing ? (
-          <>
-            <AssetFields
-              kind={asset.kind}
-              description={description}
-              background={background}
-              placement={placement}
-              onDescription={setDescription}
-              onBackground={setBackground}
-              onPlacement={setPlacement}
-            />
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={!description.trim() || update.isPending}
-                onClick={() => {
-                  save(archived ? 'archived' : 'ready');
-                  setEditing(false);
-                }}
-              >
-                {t('library.save')}
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
-                {t('library.cancel')}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p>{asset.description}</p>
-            <p className="sv-muted text-[14px]">
-              <Spaced>
-                {t(`library.background.${asset.background}`)}
-                {asset.placement && t(`library.placement.${asset.placement}`)}
-                {archived && t('library.archived')}
-              </Spaced>
-            </p>
-            <div className="flex gap-2">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
-                <PencilIcon className="size-4" />
-                {t('library.edit')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={update.isPending}
-                onClick={() => save(archived ? 'ready' : 'archived')}
-              >
-                {archived ? <RestoreIcon className="size-4" /> : <ArchiveIcon className="size-4" />}
-                {t(archived ? 'library.restore' : 'library.archive')}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </Card>
+    <div {...(editing ? {} : drag)}>
+      <Card className="space-y-3 overflow-hidden !p-0">
+        <div className={`relative flex aspect-[4/3] items-center justify-center p-6 ${checker}`}>
+          <img
+            src={asset.url}
+            alt={asset.description}
+            draggable={false}
+            className="max-h-full max-w-full object-contain"
+          />
+          {/* Filtypen står i stien (brand/<uuid>.png|svg). */}
+          <span className={`${badgeClass} absolute left-3 top-3 bg-base-100 font-medium`}>
+            {new URL(asset.url).pathname.endsWith('.svg') ? 'SVG' : 'PNG'}
+          </span>
+        </div>
+        <div className="space-y-3 px-4 pb-4">
+          {editing ? (
+            <>
+              <AssetFields
+                kind={asset.kind}
+                description={description}
+                background={background}
+                placement={placement}
+                onDescription={setDescription}
+                onBackground={setBackground}
+                onPlacement={setPlacement}
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={!description.trim() || update.isPending}
+                  onClick={() => {
+                    save(archived ? 'archived' : 'ready');
+                    setEditing(false);
+                  }}
+                >
+                  {t('library.save')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setEditing(false)}
+                >
+                  {t('library.cancel')}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>{asset.description}</p>
+              <p className="sv-muted text-[14px]">
+                <Spaced>
+                  {t(`library.background.${asset.background}`)}
+                  {asset.placement && t(`library.placement.${asset.placement}`)}
+                  {archived && t('library.archived')}
+                </Spaced>
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setEditing(true)}
+                >
+                  <PencilIcon className="size-4" />
+                  {t('library.edit')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={update.isPending}
+                  onClick={() => save(archived ? 'ready' : 'archived')}
+                >
+                  {archived ? (
+                    <RestoreIcon className="size-4" />
+                  ) : (
+                    <ArchiveIcon className="size-4" />
+                  )}
+                  {t(archived ? 'library.restore' : 'library.archive')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
+    </div>
   );
 }

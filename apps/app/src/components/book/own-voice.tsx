@@ -6,9 +6,10 @@ import {
   useSaveVoiceSample,
 } from '@storvify/api-client';
 import {
-  countWords,
+  clock,
   MIN_VOICE_SAMPLE_SECONDS,
   VOICE_CONSENT_VERSION,
+  voicePassage,
   type VoiceSampleIssue,
 } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,7 +20,6 @@ import { checkRecording } from '../../lib/voice-levels';
 import { CheckIcon, ChevronLeftIcon, LockIcon, MicIcon } from '../icons';
 import { RecordingPanel } from '../recording/recording-panel';
 import { FormError } from '../ui/form-error';
-import { clock } from '../../lib/duration';
 
 // Egen stemme ved afspilleren på smagsprøven (docs/STORY_FLOW.md, "Samtykke",
 // skærm 6). Brugeren har valgt "Din stemme", men der er ingen stemmeprøve
@@ -177,10 +177,6 @@ export function RedoOwnVoice({ bookId }: { bookId: string }) {
   );
 }
 
-// Op til ca. 150 ord fra bogens begyndelse: nok til et til to minutters
-// oplæsning, og brugeren læser sine egne ord.
-const SAMPLE_WORDS = 150;
-
 // Der er ikke lyd nok fra interviewet, lyden blev afvist (issue), eller
 // brugeren vil indtale igen (redo), så brugeren læser et stykke af bogen op.
 // Panelet ligger i afspilleren, så optagelsen står ved siden af teksten.
@@ -204,18 +200,7 @@ function Record({
   const save = useSaveVoiceSample(bookId);
   const { recording } = recorder;
 
-  const passage = useMemo(() => {
-    const paragraphs: string[] = [];
-    let words = 0;
-    for (const chapter of chapters.data?.chapters ?? []) {
-      for (const paragraph of chapter.paragraphs) {
-        if (words >= SAMPLE_WORDS) break;
-        paragraphs.push(paragraph.text);
-        words += countWords(paragraph.text);
-      }
-    }
-    return paragraphs;
-  }, [chapters.data]);
+  const passage = useMemo(() => voicePassage(chapters.data?.chapters ?? []), [chapters.data]);
 
   const audioUrl = useMemo(
     () => (recording ? URL.createObjectURL(recording.blob) : null),

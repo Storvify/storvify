@@ -42,8 +42,10 @@ designsystemet, og den her fil rettes.
   streg-ikoner. Fx spol 15 sekunder (`TbRewindBackward15`,
   `TbRewindForward15`), fordi Lucide ikke har ikoner med tal.
 - I `apps/mobile` kommer ikonerne fra `lucide-react-native` (streg 1.8) og
-  brandlogoer (Apple, Google) fra `@expo/vector-icons`, begge gennem
+  Apples logo fra `@expo/vector-icons`, begge gennem
   `src/components/icons.tsx`, fordi `react-icons` ikke virker i React Native.
+  Googles farvede G er `assets/google.png` (1x, 2x, 3x), renderet fra
+  `FcGoogle` i `react-icons/fc`, så det er samme logo som på web.
 
 ## Dele af en linje
 
@@ -183,6 +185,10 @@ enheden.
   (samme rollenavne som daisyUI: `bg-base-100`, `text-base-content`,
   `bg-primary` osv.).
 - Komponenterne ligger i `src/components/ui`. Al tekst kommer ind som props.
+- Et ark er React Natives `Modal` med `presentationStyle="pageSheet"`: iOS
+  giver træk ned for at lukke, og Androids tilbageknap lukker det. Modalen
+  ligger uden for temaets `View` i roden, så arket sætter `themeVars` igen
+  (`components/legal-sheet.tsx`).
 - Oversigten over dem i begge temaer er `/dev/komponenter`
   (`storvify://dev/komponenter`), og den findes kun i development builds.
 - `react-native-css-interop` er en direkte afhængighed af `apps/mobile`, fordi

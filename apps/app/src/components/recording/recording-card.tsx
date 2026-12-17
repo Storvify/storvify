@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { clock } from '../../lib/duration';
+import { clock } from '@storvify/shared';
 import { CheckIcon, PauseIcon, PlayIcon, RetryIcon, XIcon } from '../icons';
 import { RestartDialog } from './restart-dialog';
 import {

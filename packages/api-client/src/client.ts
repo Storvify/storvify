@@ -46,6 +46,7 @@ import {
   type RequestPhotoUpload,
   type RequestBrandUpload,
   type UpdateStockPhoto,
+  type ReorderLibrary,
   type UpdateBrandAsset,
   type AdminCampaign,
   type AdminCampaignList,
@@ -79,6 +80,7 @@ import {
   type AdminGiftCardFilter,
   type AdminGiftCardList,
   type CancelGift,
+  type GrantCredit,
   type IssueGift,
   type ResendGift,
   type UpdateAnalyticsConsent,
@@ -692,6 +694,9 @@ export function createApiClient(options: ApiClientOptions) {
         list: (filter: Partial<AdminCustomerFilter>): Promise<AdminCustomerList> =>
           request(AdminCustomerListSchema, `/admin/customers${query(filter)}`),
         get: (id: string): Promise<AdminCustomerDetail> => request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}`),
+        // Kun en superadmin (docs/DOMAIN.md, "Kredit").
+        grantCredit: (id: string, input: GrantCredit): Promise<AdminCustomerDetail> =>
+          request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/credit`, { method: 'POST', body: JSON.stringify(input) }),
       },
       giftCards: {
         list: (filter: Partial<AdminGiftCardFilter>): Promise<AdminGiftCardList> =>
@@ -717,6 +722,8 @@ export function createApiClient(options: ApiClientOptions) {
           request(AdminPostListSchema, '/admin/social/post-groups', { method: 'POST', body: JSON.stringify(input) }),
         translate: (text: string): Promise<TranslatedPost> =>
           request(TranslatedPostSchema, '/admin/social/translate', { method: 'POST', body: JSON.stringify({ text } satisfies TranslatePost) }),
+        deletePost: (id: string): Promise<void> =>
+          request(z.undefined(), `/admin/social/posts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
         rejectPost: (id: string): Promise<AdminPost> =>
           request(AdminPostSchema, `/admin/social/posts/${encodeURIComponent(id)}/reject`, { method: 'POST' }),
         ideas: (): Promise<AdminContentIdeaList> => request(AdminContentIdeaListSchema, '/admin/social/ideas'),
@@ -759,6 +766,8 @@ export function createApiClient(options: ApiClientOptions) {
           request(z.undefined(), `/admin/social/photos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
         swapPhoto: (postId: string): Promise<AdminPost> =>
           request(AdminPostSchema, `/admin/social/posts/${encodeURIComponent(postId)}/swap-photo`, { method: 'POST' }),
+        reorderPhotos: (input: ReorderLibrary): Promise<void> =>
+          request(z.undefined(), '/admin/social/photos/order', { method: 'PUT', body: JSON.stringify(input) }),
         brandAssets: (): Promise<AdminBrandAssetList> => request(AdminBrandAssetListSchema, '/admin/social/brand-assets'),
         uploadBrandAsset: (input: RequestBrandUpload): Promise<SocialUpload> =>
           request(SocialUploadSchema, '/admin/social/brand-assets/uploads', { method: 'POST', body: JSON.stringify(input) }),
@@ -766,6 +775,8 @@ export function createApiClient(options: ApiClientOptions) {
           request(AdminBrandAssetSchema, '/admin/social/brand-assets', { method: 'POST', body: JSON.stringify(input) }),
         updateBrandAsset: (id: string, input: UpdateBrandAsset): Promise<AdminBrandAsset> =>
           request(AdminBrandAssetSchema, `/admin/social/brand-assets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) }),
+        reorderBrandAssets: (input: ReorderLibrary): Promise<void> =>
+          request(z.undefined(), '/admin/social/brand-assets/order', { method: 'PUT', body: JSON.stringify(input) }),
         startAiDraft: (input: RequestAiDraft): Promise<AiDraftJob> =>
           request(AiDraftJobSchema, '/admin/social/ai-drafts', { method: 'POST', body: JSON.stringify(input) }),
         aiDraft: (jobId: string): Promise<AiDraftStatus> =>

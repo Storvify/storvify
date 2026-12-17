@@ -44,7 +44,7 @@ Supabase Studio og Bull Board til drift.
 - **App:** React, Vite, React Router, TanStack Query, Tailwind + daisyUI,
   i18n fra dag ét (`packages/shared/src/i18n/app.da.json` / `app.en.json`).
 - **Mobil:** Expo SDK 58, Expo Router, NativeWind 4.2 (Tailwind 3), Supabase Auth
-  med Apple via id-token (Google kommer), EAS Build.
+  med Apple og Google via id-token, EAS Build.
 - **API:** NestJS, Drizzle ORM mod Supabase Postgres (`packages/db`),
   zod-validering.
 - **Supabase:** Postgres, Auth (Apple / Google / mail og adgangskode / anonym

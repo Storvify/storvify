@@ -18,6 +18,7 @@ import {
   GiftActions,
   GiftStatusBadge,
   GiftTimeline,
+  GrantCreditPanel,
   IssueGiftPanel,
   KeyFigure,
   SearchBox,
@@ -253,6 +254,7 @@ export function CustomerDetail() {
   const { id = '' } = useParams();
   const query = useAdminCustomer(id);
   const [issuing, setIssuing] = useState(false);
+  const [granting, setGranting] = useState(false);
   const data = query.data;
 
   const crumbs = (
@@ -327,10 +329,17 @@ export function CustomerDetail() {
             </Spaced>
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
-          <GiftIcon className="size-[18px]" />
-          {t('issue.title')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {data.canGrantCredit && (
+            <button type="button" className={softButton} onClick={() => setGranting(true)}>
+              {t('credit.title')}
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={() => setIssuing(true)}>
+            <GiftIcon className="size-[18px]" />
+            {t('issue.title')}
+          </button>
+        </div>
       </div>
       <div className="space-y-3">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -373,6 +382,7 @@ export function CustomerDetail() {
           onClose={() => setIssuing(false)}
         />
       )}
+      {granting && <GrantCreditPanel customerId={customer.id} onClose={() => setGranting(false)} />}
     </div>
   );
 }

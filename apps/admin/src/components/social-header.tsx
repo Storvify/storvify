@@ -1,4 +1,4 @@
-import { useAdminPosts, usePostComments } from '@storvify/api-client';
+import { useAdminPosts } from '@storvify/api-client';
 import type { AdminPost } from '@storvify/shared';
 import { useMemo, type ReactNode } from 'react';
 import { useI18n } from '../i18n/i18n';
@@ -8,13 +8,12 @@ import { groupPosts } from './post-groups';
 import { TabHeader } from './tab-header';
 
 /**
- * Toppen af Opslag. Tallene viser, hvilken fane menuens tal ved Opslag
- * kommer fra: udkast til godkendelse og kommentarer, der venter på svar.
+ * Toppen af Opslag. Tallet viser, at menuens tal ved Opslag kommer fra
+ * udkastene til godkendelse. Kommentarer har sit eget punkt i menuen.
  */
 export function SocialHeader({ action }: { action?: ReactNode }) {
   const { t } = useI18n();
   const drafts = draftsToApprove(useWeekPosts().list.data?.items ?? [], new Date()).length;
-  const comments = usePostComments().data?.waiting ?? 0;
   return (
     <TabHeader
       title={t('nav.social')}
@@ -23,12 +22,6 @@ export function SocialHeader({ action }: { action?: ReactNode }) {
       tabs={[
         { to: paths.social, title: 'social.tab.week', lead: 'social.weekLead', count: drafts },
         { to: paths.socialIdeas, title: 'social.tab.ideas', lead: 'social.ideasLead' },
-        {
-          to: paths.socialComments,
-          title: 'social.tab.comments',
-          lead: 'social.commentsLead',
-          count: comments,
-        },
         { to: paths.socialConsents, title: 'social.tab.consents', lead: 'social.consentsLead' },
       ]}
     />

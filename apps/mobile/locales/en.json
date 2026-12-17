@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSMicrophoneUsageDescription": "Storvify uses the microphone when you tell your story in the interview. The audio is only used to write your book."
+  }
+}

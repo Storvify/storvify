@@ -7,6 +7,7 @@ import {
   UpdateProfileSchema,
   type LegalDoc,
   PERSON_NAME_MAX,
+  providerFirstName,
 } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useState, type FormEvent } from 'react';
@@ -20,7 +21,6 @@ import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
-import { providerName } from '../../lib/user';
 import { newBookPath } from '../../lib/paths';
 
 // Første skærm efter login: navn og fødselsdag, i samme ramme som login og opret
@@ -67,7 +67,7 @@ function WelcomeForm({ user }: { user: User }) {
 
   const [year, month, day] = profile?.birthDate?.split('-') ?? [];
   const monthName = new Intl.DateTimeFormat(locale, { month: 'long' });
-  const name = profile?.name ?? providerName(user)?.split(/\s+/)[0] ?? '';
+  const name = profile?.name ?? providerFirstName(user.user_metadata) ?? '';
   const coverName = (typedName ?? name).trim().split(/\s+/)[0];
 
   function submit(event: FormEvent<HTMLFormElement>) {

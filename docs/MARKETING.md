@@ -101,8 +101,13 @@ med en rigtig kunde.
   Købte fotos fra iStock er premium fra start; læg linket til købet i
   fotoets link-felt, så licensen kan findes.
   Styling (fade, beskæring, farvetone) sker i grafikken; fotoet selv ændres
-  ikke. Grafikken lægger teksten i den modsatte side af fotoets fokus, og
-  faden kommer fra tekstens side.
+  ikke. Claude vælger en opsætning pr. opslag (overlay, split, album,
+  mærkat eller typografi). Teksten dækker aldrig ansigter eller det
+  centrale i fotoet: ved overlay står den nederst med en fade fra bunden og
+  logoet øverst til højre, og
+  en reel med mennesker får altid split (fotoet øverst, teksten under).
+  Baggrunden er kun bordeaux eller creme, aldrig koral, og et logo lavet til
+  baggrunden (bordeaux på creme) går forud for et til begge.
 - Flux må kun fjerne en forstyrrende ting, udvide billedet til formatet eller
   justere lys eller årstid, aldrig på et foto med mennesker. Et ægthedstjek
   afviser redigeringer, der ændrer for meget eller ligner AI; så bruges
@@ -157,9 +162,16 @@ app-cookies.
 
 - Claude laver udkast hver torsdag. Et menneske godkender hvert opslag i
   admin, før det udgives; intet udgives automatisk uden godkendelse.
+- Udkastene laves i to trin. Først finder Claude som kreativ direktør på
+  dobbelt så mange koncepter, som der er tidspunkter, uden formatregler, så de
+  ikke bliver for trygge. Jev vælger dem, der er mest overraskende og
+  samtidig til at forstå uden at kende Storvify (kampagnerne får op til
+  halvdelen af pladserne), og Claude skriver dem ud med alle regler.
 - Claude skriver tre bud på hvert opslag. Koden og Jev sorterer dem fra, der
   har tankestreger, flere end tre hashtags, "70+", lyder som reklame,
-  presser, antyder at fortælleren skriver selv, eller nævner noget følsomt.
+  presser, antyder at fortælleren skriver selv, eller nævner noget følsomt,
+  og dem, hvor grafikken ikke giver mening alene (man forstår den kun med
+  opslagsteksten).
   Af resten vælger Jev det, en voksen, der tænker på en gave til sin mor eller
   far, mest ville stoppe op ved. Består intet bud, står det i beskeden i
   Google Chat. Det er et net under brand-hjernen, ikke en erstatning for

@@ -70,6 +70,13 @@ Regler:
 - **Loft over interviewblokken:** maks antal svar og minutter lyd.
 - **Hårdt loft i `ai_usage` pr. smagsprøve** (fx $1,50). Rammes det, stopper
   AI-kaldene.
+- **Loft pr. konto i api'en** (bygget 13. dec. 2026): højst 20 nye bøger pr.
+  døgn, også når de slettes igen (`BOOKS_PER_DAY`), 60 dikteringer i timen på
+  tværs af bøgerne (`DICTATIONS_PER_HOUR`) og 20 invitationsmails pr. døgn
+  (`EMAIL_INVITES_PER_DAY`). Over loftet svarer api'en 429, og appen viser sin
+  almindelige fejl. Tallene ligger langt over det højeste, vi har set i prod
+  (10 bøger, 3 dikteringer og 1 invitation). Lydsvar og stemmeprøver har
+  intet eget loft: de holdes nede af loftet pr. bog i workeren.
 - **Kapitlet kan læses, ikke laves om.** Ingen PDF eller download før betaling.
 - **Stemmen kræver eksplicit samtykke**, også i smagsprøven. Køber brugeren
   ikke inden for 30 dage, slettes stemmeprøven.
@@ -234,6 +241,11 @@ Besluttet og bygget 23. nov. 2026. Appen viser kreditten på betalingssiden
   ved en indløst kode. Koden i mailen virker stadig som reserve. For kunden
   er gavekortet "en bog"; bag det er det kroner: mindst grundprisen (249 kr.)
   plus de tilvalgte sider.
+- **En superadmin kan tildele kredit direkte** på en kundes side i admin
+  ("Tildel kredit"): et beløb i hele kroner, uden gavekort og uden mail.
+  Tildelingen har ingen gave (`gift_card_id` er null) og gælder som et
+  udstedt gavekort med samme grund: 3 år, en test 3 måneder. Den logges som
+  `credit_granted` med beløbet i noten. Besluttet 17. dec. 2026.
 - **Kreditten gælder som gaven:** 3 år fra købet (en testgave 3 måneder).
   Det, der er tilbage efter et køb, bliver stående til samme dag.
 - **Kun til bøger.** Den, der udløber først, bruges først.

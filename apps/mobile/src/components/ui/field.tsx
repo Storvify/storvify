@@ -8,6 +8,9 @@ import { Text } from './text';
 const kinds = {
   email: { keyboardType: 'email-address', autoComplete: 'email', textContentType: 'emailAddress', autoCapitalize: 'none', autoCorrect: false },
   password: { secureTextEntry: true, autoComplete: 'current-password', textContentType: 'password', autoCapitalize: 'none' },
+  givenName: { autoComplete: 'given-name', textContentType: 'givenName', autoCapitalize: 'words' },
+  newPassword: { secureTextEntry: true, autoComplete: 'new-password', textContentType: 'newPassword', autoCapitalize: 'none' },
+  code: { keyboardType: 'number-pad', autoComplete: 'one-time-code', textContentType: 'oneTimeCode' },
   text: {},
 } as const;
 
@@ -26,7 +29,7 @@ export function Field({
   kind?: keyof typeof kinds;
   placeholder?: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, textScale } = useTheme();
   const [focused, setFocused] = useState(false);
   const border = error ? 'border-error' : focused ? 'border-base-content' : 'border-field';
   return (
@@ -42,7 +45,8 @@ export function Field({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         accessibilityLabel={label}
-        className={`min-h-12 rounded-input border bg-base-100 px-3 font-sans text-[17px] text-base-content ${border} ${focused ? 'border-2' : ''}`}
+        style={{ fontSize: 17 * textScale }}
+        className={`min-h-12 rounded-input border bg-base-100 px-3 font-sans text-base-content ${border} ${focused ? 'border-2' : ''}`}
         {...kinds[kind]}
       />
       {error ? (

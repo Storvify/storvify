@@ -72,6 +72,8 @@ const STAGE_OF_STEP = {
   preview_teaser: 'audio',
   // Marketing: kald uden bog.
   social_drafts: 'other',
+  social_concepts: 'other',
+  social_concept_pick: 'other',
   social_draft: 'other',
   social_draft_check: 'other',
   comment_replies: 'other',

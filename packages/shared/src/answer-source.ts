@@ -1,5 +1,6 @@
-import type { Answer, Locale } from '@storvify/shared';
-import type { Translate } from '../i18n/i18n';
+import type { Translate } from './app-text';
+import type { Answer } from './interview';
+import type { Locale } from './locale';
 
 /**
  * Hvordan et svar blev til, i dele: "Indtalt", "4 min", "12. nov." eller

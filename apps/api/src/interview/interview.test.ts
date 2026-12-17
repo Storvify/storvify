@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import {
   aiUsage,
   followUpReports,
@@ -21,7 +21,7 @@ import { BooksService } from '../books/books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 import type { Supabase } from '../db/db.module';
 import { AdminFollowUpsService } from './admin-follow-ups.service';
-import { InterviewService } from './interview.service';
+import { DICTATIONS_PER_HOUR, InterviewService } from './interview.service';
 
 // Gennemgangen af svarene mod en rigtig Postgres i processen, som
 // books.test.ts. Køen er en attrap: transskriberingen kører i workeren.
@@ -163,6 +163,31 @@ it('diktering giver teksten tilbage uden at gemme lyd eller svar', async () => {
   expect((await db.select({ step: aiUsage.step }).from(aiUsage)).map((r) => r.step)).toEqual([
     'dictation',
   ]);
+});
+
+// Hver diktering koster et kald til Scribe. Loftet gælder brugeren på tværs
+// af bøgerne, så en ny bog ikke giver en ny kvote.
+it('en bruger kan højst diktere DICTATIONS_PER_HOUR gange i timen', async () => {
+  const scribe = vi.fn(async () => Response.json({ text: 'Vi boede i Ribe.' }));
+  vi.stubGlobal('fetch', scribe);
+  const books = new BooksService(db, {} as Queue, new AnalyticsService(db, null));
+  const otherBook = (await books.create(OWNER_ID, { templateId: 'life-story' })).id;
+  await db.insert(aiUsage).values(
+    Array.from({ length: DICTATIONS_PER_HOUR }, () => ({
+      bookId: otherBook,
+      step: 'dictation' as const,
+      model: 'scribe_v2',
+      inputTokens: 0,
+      outputTokens: 0,
+      cost: '0',
+    })),
+  );
+  const service = new InterviewService(db, books, {} as Queue, {} as Queue, supabase);
+
+  await expect(
+    service.dictate(OWNER_ID, bookId, { durationMs: 5_000 }, 'audio/webm', Buffer.from('lyd')),
+  ).rejects.toBeInstanceOf(HttpException);
+  expect(scribe).not.toHaveBeenCalled();
 });
 
 // Køen for nye spørgsmål er en attrap: workeren skriver dem.

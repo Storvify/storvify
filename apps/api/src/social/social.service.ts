@@ -1,12 +1,14 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { activeBookTextConsent, books, contentIdeas, marketingConsents, postSales, posts, socialCampaigns, topPosts, type Db } from '@storvify/db';
 import {
   addMoney,
+  BRAND_ASSET_PREFIX,
   GENERATE_WEEKLY_DRAFTS,
   PostSlotSchema,
   postSlotOf,
   QUEUES,
+  STOCK_PHOTO_PREFIX,
   TAKE_DOWN_POSTS,
   socialMediaType,
   type AdminCampaign,
@@ -32,7 +34,7 @@ import {
   type SocialResultsFilter,
   type SocialUpload,
 } from '@storvify/shared';
-import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../db/db.module';
@@ -48,6 +50,11 @@ const EXTENSION: Record<RequestSocialUpload['mimeType'], string> = {
 
 // Kun disse kan rettes. Et udgivet opslag ligger allerede hos Meta.
 const EDITABLE = ['draft', 'approved', 'failed'] as const;
+
+/** Kolonnerne med et opslags filer: medie, karrusel og grafikken med originalfotoet. */
+const mediaColumns = { mediaUrl: posts.mediaUrl, carouselUrls: posts.carouselUrls, uneditedMediaUrl: posts.uneditedMediaUrl };
+type PostMedia = { mediaUrl: string; carouselUrls: string[] | null; uneditedMediaUrl: string | null };
+const mediaOf = (post: PostMedia) => [post.mediaUrl, ...(post.carouselUrls ?? []), ...(post.uneditedMediaUrl ? [post.uneditedMediaUrl] : [])];
 
 export const postColumns = {
   id: posts.id,
@@ -136,6 +143,8 @@ function toIdea(row: Omit<AdminContentIdea, 'createdAt'> & { createdAt: Date }):
  */
 @Injectable()
 export class SocialService {
+  private readonly logger = new Logger(SocialService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly storage: SocialStorage,
@@ -205,6 +214,54 @@ export class SocialService {
   }
 
   /**
+   * Sletter et opslag, der ikke ligger hos Meta, og den anden udgave med, hvis
+   * den heller ikke gør. Et udgivet opslag, eller et fejlet, hvor én platform
+   * nåede at lykkes, kan ikke slettes her.
+   */
+  async remove(id: string): Promise<void> {
+    const onlyOurs = and(
+      inArray(posts.status, [...EDITABLE, 'rejected']),
+      isNull(posts.igMediaId),
+      isNull(posts.fbPostId),
+    );
+    const removed = await this.db.transaction(async (tx) => {
+      const [row] = await tx.select({ groupId: posts.groupId }).from(posts).where(eq(posts.id, id));
+      if (!row) throw new NotFoundException();
+      const deleted = await tx.delete(posts).where(and(eq(posts.id, id), onlyOurs)).returning(mediaColumns);
+      if (deleted.length === 0) throw new ConflictException('Opslaget ligger hos Meta');
+      if (row.groupId) {
+        deleted.push(...(await tx.delete(posts).where(and(eq(posts.groupId, row.groupId), onlyOurs)).returning(mediaColumns)));
+      }
+      return deleted;
+    });
+    await this.removeUnusedMedia(removed);
+  }
+
+  /**
+   * Sletter filerne fra slettede opslag i social-media, når intet andet opslag
+   * bruger dem. Fotos i biblioteket og brand-elementer har deres egne rækker
+   * og bliver. Fejler Storage, er opslaget stadig slettet; filen bliver liggende.
+   */
+  private async removeUnusedMedia(removed: PostMedia[]): Promise<void> {
+    const urls = [...new Set(removed.flatMap(mediaOf))];
+    if (urls.length === 0) return;
+    const used = await this.db
+      .select(mediaColumns)
+      .from(posts)
+      .where(or(inArray(posts.mediaUrl, urls), arrayOverlaps(posts.carouselUrls, urls), inArray(posts.uneditedMediaUrl, urls)));
+    const inUse = new Set(used.flatMap(mediaOf));
+    const paths = urls
+      .filter((url) => !inUse.has(url))
+      .flatMap((url) => this.storage.pathOf(url) ?? [])
+      .filter((path) => !path.startsWith(STOCK_PHOTO_PREFIX) && !path.startsWith(BRAND_ASSET_PREFIX));
+    try {
+      await this.storage.removeMany(paths);
+    } catch (error) {
+      this.logger.error(`Media not removed: ${(error as Error).message}`);
+    }
+  }
+
+  /**
    * Gemmer et opslag med én eller to udgaver i én transaktion. To udgaver får
    * samme group_id. En fravalgt udgave slettes, medmindre den er udgivet (den
    * ligger hos Meta og kan ikke fravælges).
@@ -214,12 +271,13 @@ export class SocialService {
     for (const variant of input.variants) {
       if (variant.mediaType === 'carousel' && !variant.carouselUrls) throw new BadRequestException('A carousel needs slides');
     }
+    let removed: PostMedia[] = [];
     const ids = await this.db.transaction(async (tx) => {
       if (input.removeIds.length > 0) {
-        const removed = await tx
+        removed = await tx
           .delete(posts)
           .where(and(inArray(posts.id, input.removeIds), inArray(posts.status, [...EDITABLE, 'rejected'])))
-          .returning({ id: posts.id });
+          .returning(mediaColumns);
         if (removed.length !== input.removeIds.length) throw new ConflictException('En udgivet udgave kan ikke fravælges');
       }
       const existingId = input.variants.find((v) => v.id)?.id;
@@ -281,6 +339,7 @@ export class SocialService {
       }
       return saved;
     });
+    await this.removeUnusedMedia(removed);
     return { items: await Promise.all(ids.map((id) => this.get(id))) };
   }
 

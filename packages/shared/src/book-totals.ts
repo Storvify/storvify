@@ -1,17 +1,18 @@
-import {
-  answeredQuestions,
-  bookFill,
-  countWords,
-  enoughForBook,
-  TOPIC_QUESTIONS,
-  topicMinutes,
-  type Book,
-  type BookAnswers,
-  type BookStory,
-} from '@storvify/shared';
-import { mainCount } from './question';
+import type { Book } from './book';
+import { answeredQuestions, TOPIC_QUESTIONS } from './follow-ups';
+import type { BookAnswers } from './interview';
+import { bookFill, enoughForBook, topicMinutes } from './memories';
+import type { BookStory } from './story';
+import { countWords } from './writing';
+
+// Bogens tal ud fra svarene. Ligger her, så webappen og mobilen regner ens.
 
 type Topic = BookAnswers['topics'][number];
+
+/** Hvor mange hovedspørgsmål emnet har (answeredQuestions). Mindst ét. */
+export function mainCount(topic: BookStory['topics'][number] | undefined): number {
+  return Math.max(1, topic?.mainQuestions.length ?? 0);
+}
 
 // Et svar med indhold: tekst, eller et lydsvar, der stadig skrives ned.
 export function hasContent(answer: Topic['answers'][number]): boolean {

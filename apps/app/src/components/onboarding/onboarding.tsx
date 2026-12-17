@@ -7,7 +7,7 @@ import { useI18n, type Key } from '../../i18n/i18n';
 import { BookOpenIcon, BooksIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon, PlusIcon, UserIcon, XIcon } from '../icons';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { newBookPath } from '../../lib/paths';
-import { clock } from '../../lib/duration';
+import { clock } from '@storvify/shared';
 
 // Onboardingen i dashboardet for en ny bruger (#119): først en velkomst med
 // en video og "Sådan bliver din bog til" (#128). "Opret min bog" går til

@@ -67,6 +67,15 @@ export type SampleTrack = z.infer<typeof SampleTrackSchema>;
 export const BookPriceSchema = z.object({ amount: z.number().int(), currency: z.string() }).nullable();
 export type BookPrice = z.infer<typeof BookPriceSchema>;
 
+/** Prisen fra Stripe som tekst, fx "499 kr.". Hele kroner uden decimaler. */
+export function formatPrice(price: NonNullable<BookPrice>, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: price.currency.toUpperCase(),
+    maximumFractionDigits: price.amount % 100 === 0 ? 0 : 2,
+  }).format(price.amount / 100);
+}
+
 export const BookSampleSchema = z.object({
   chapterTitle: z.string(),
   text: z.string(),

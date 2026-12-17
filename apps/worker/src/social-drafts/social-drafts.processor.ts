@@ -10,7 +10,7 @@ import {
   socialCampaigns,
   type Db,
 } from '@storvify/db';
-import { socialDraftDaV6, socialDraftsDaV13 } from '@storvify/prompts';
+import { socialConceptsDaV2, socialDraftDaV8, socialDraftsDaV16 } from '@storvify/prompts';
 import {
   brandFor,
   draftProfiles,
@@ -20,6 +20,7 @@ import {
   QUEUES,
   RequestAiDraftSchema,
   resolvePhoto,
+  slideLayout,
   WEEKLY_DRAFTS,
   type AiDraft,
   type BrandAsset,
@@ -47,7 +48,8 @@ import { editWithFlux } from '../social/photos/flux';
 import { libraryPhotos } from '../social/photos/library';
 import { renderListen, renderReel, renderSlide } from '../social/video/render';
 import { bestPosts } from './best-posts';
-import { bestDraft } from './draft-check';
+import { CONCEPTS_PER_POST, conceptLines, ConceptsSchema, pickConcepts } from './concepts';
+import { bestDraft, conceptNovelty } from './draft-check';
 import { scheduleInProduction } from '../schedule';
 import {
   addDays,
@@ -67,8 +69,10 @@ const EXCERPT_CHARS = 700;
 const IDEAS = 20;
 
 /**
- * Laver næste uges udkast hver torsdag kl. 9: Claude skriver dem ud fra
- * brand-hjernen, ugens kampagner, idébanken, bøger med samtykke og vores egne tal, Jev og
+ * Laver næste uges udkast hver torsdag kl. 9: en kreativ direktør (Claude) finder
+ * på flere koncepter, end der er tidspunkter, ud fra brand-hjernen, ugens
+ * kampagner, idébanken, bøger med samtykke og vores egne tal (concepts.ts). Jev
+ * vælger de mest overraskende, Claude skriver dem ud med alle regler, Jev og
  * koden sorterer dem fra, der bryder reglerne (draft-check.ts), Remotion laver
  * grafikken, og de lægges i kalenderen som kladder, som vi godkender i admin.
  * Ugen springes over, hvis den allerede har udkast nok. Laver også ét opslag
@@ -117,8 +121,41 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
     const campaigns = await this.campaigns(monday, addDays(monday, 6));
     const photos = await libraryPhotos(this.db);
     const brand = await this.brand();
+    const count = WEEKLY_DRAFTS - planned.length;
+    const books = consented.map((b) => `- id ${b.id}: "${b.title}"\n  Uddrag: ${b.excerpt}`).join('\n');
+    const recent = await this.recentCaptions();
+    const best = await bestPosts(this.db);
+    const campaignLines = campaigns
+      .map((c) => `- id ${c.id}: ${c.title} (${c.startsOn} til ${c.endsOn}) [${c.profiles.join(', ')}]: ${c.brief.replace(/\s+/g, ' ')}`)
+      .join('\n');
+
+    // Første trin: koncepter uden formatregler, så de ikke bliver for trygge.
+    const { output: ideation } = await parse(this.hooks(), 'social_concepts', ConceptsSchema, {
+      system: socialConceptsDaV2.system,
+      maxTokens: 16000,
+      client: marketingClaude,
+      messages: [
+        {
+          role: 'user',
+          content: socialConceptsDaV2.render({
+            week: `${monday} til ${addDays(monday, 6)}`,
+            count: String(count * CONCEPTS_PER_POST),
+            books,
+            ideas: ideas.map((i) => `- id ${i.id} (${i.kind}): ${i.body.replace(/\s+/g, ' ')}`).join('\n'),
+            recent,
+            best,
+            campaigns: campaignLines,
+          }),
+        },
+      ],
+    });
+    const scored = await Promise.all(
+      ideation.concepts.map(async (concept) => ({ concept, score: await conceptNovelty(this.hooks(), concept) })),
+    );
+    const concepts = pickConcepts(scored, count);
+
     const { output } = await parse(this.hooks(), 'social_drafts', DraftsSchema, {
-      system: socialDraftsDaV13.system,
+      system: socialDraftsDaV16.system,
       // Tre bud pr. tidspunkt, på dansk og engelsk.
       maxTokens: 64000,
       // Marketings egen nøgle, adskilt fra bøgerne.
@@ -126,16 +163,14 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
       messages: [
         {
           role: 'user',
-          content: socialDraftsDaV13.render({
+          content: socialDraftsDaV16.render({
             week: `${monday} til ${addDays(monday, 6)}`,
-            count: String(WEEKLY_DRAFTS - planned.length),
-            books: consented.map((b) => `- id ${b.id}: "${b.title}"\n  Uddrag: ${b.excerpt}`).join('\n'),
-            ideas: ideas.map((i) => `- id ${i.id} (${i.kind}): ${i.body.replace(/\s+/g, ' ')}`).join('\n'),
-            recent: await this.recentCaptions(),
-            best: await bestPosts(this.db),
-            campaigns: campaigns
-              .map((c) => `- id ${c.id}: ${c.title} (${c.startsOn} til ${c.endsOn}) [${c.profiles.join(', ')}]: ${c.brief.replace(/\s+/g, ' ')}`)
-              .join('\n'),
+            count: String(concepts.length),
+            concepts: conceptLines(concepts),
+            books,
+            recent,
+            best,
+            campaigns: campaignLines,
             photos: photos
               .map((p) => `- id ${p.id}${p.isPremium ? ' [premium]' : ''} (mennesker: ${p.hasPeople ? 'ja' : 'nej'}): ${p.description.replace(/\s+/g, ' ')}`)
               .join('\n'),
@@ -232,14 +267,14 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
     const photos = await libraryPhotos(this.db);
     const brand = await this.brand();
     const { output } = await parse(this.hooks(), 'social_draft', SingleDraftSchema, {
-      system: socialDraftDaV6.system,
+      system: socialDraftDaV8.system,
       maxTokens: 16000,
       // Marketings egen nøgle, adskilt fra bøgerne.
       client: marketingClaude,
       messages: [
         {
           role: 'user',
-          content: socialDraftDaV6.render({
+          content: socialDraftDaV8.render({
             idea: input.idea,
             format: input.format === 'auto' ? 'vælg selv mellem image, reel og carousel' : input.format,
             today,
@@ -389,6 +424,9 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
     const photo = src ?? '';
     const photoFocus: PhotoFocus = choice?.focus ?? 'center';
     const photoId = choice?.photo.id;
+    // overlay og type er på bordeaux; de andre på creme.
+    const layout = slideLayout(draft.layout, !!src);
+    const background = layout === 'overlay' || layout === 'type' ? 'dark' : 'light';
     const on = (background: 'light' | 'dark', withBackdrop: boolean) => brandFor(brand, draft, background, withBackdrop);
     // Uddraget er opdigtet (docs/MARKETING.md, "Fiktivt indhold"), og reelen siger det.
     if (draft.format === 'audio' && draft.excerpt.trim()) {
@@ -403,7 +441,13 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
     }
     if (draft.format === 'reel') {
       const lines = draft.lines.filter((l) => l.trim()).slice(0, 4);
-      const mediaUrl = await renderReel({ headline: draft.headline, lines, photo, photoFocus, ...on('dark', !photo) }, photoId);
+      // En reel har kun overlay og split. Reelens tekst står midt i billedet,
+      // så et foto med mennesker får altid split (teksten under fotoet).
+      const reelLayout = !photo || (layout === 'overlay' && !choice?.photo.hasPeople) ? 'overlay' : 'split';
+      const mediaUrl = await renderReel(
+        { layout: reelLayout, headline: draft.headline, lines, photo, photoFocus, ...on(reelLayout === 'split' ? 'light' : 'dark', !photo) },
+        photoId,
+      );
       return { mediaUrl, mediaType: 'video', carouselUrls: null };
     }
     if (draft.format === 'carousel') {
@@ -418,11 +462,13 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
             await renderSlide(
               {
                 ...slide,
+                // Opsætningen gælder kun første slide; resten er som før.
+                layout: i === 0 ? layout : 'overlay',
                 counter: `${i + 1}/${slides.length}`,
                 light,
                 photo: slidePhoto,
                 photoFocus,
-                ...on(light && !slidePhoto ? 'light' : 'dark', !slidePhoto),
+                ...on(i === 0 ? background : light && !slidePhoto ? 'light' : 'dark', !slidePhoto && (i > 0 || layout === 'overlay')),
               },
               i === 0 ? photoId : undefined,
             ),
@@ -432,7 +478,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
       }
     }
     const mediaUrl = await renderSlide(
-      { headline: draft.headline, body: draft.body, counter: '', light: false, photo, photoFocus, ...on('dark', !photo) },
+      { layout, headline: draft.headline, body: draft.body, counter: '', light: false, photo, photoFocus, ...on(background, !photo && layout === 'overlay') },
       photoId,
     );
     return { mediaUrl, mediaType: 'image', carouselUrls: null };

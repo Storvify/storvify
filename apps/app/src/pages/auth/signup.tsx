@@ -8,7 +8,8 @@ import { GiftEntry } from '../../components/gifts/gift-entry';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { getPendingGift } from '../../lib/pending-gift';
-import { PASSWORD_MIN_LENGTH, supabase } from '../../lib/supabase';
+import { PASSWORD_MIN_LENGTH } from '@storvify/shared';
+import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 
 // Opret konto med Google, Apple eller mail og adgangskode. Med mail sender

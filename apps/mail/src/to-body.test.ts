@@ -30,8 +30,24 @@ describe('toBody', () => {
       messageId: expect.stringMatching(/^[0-9a-f]{64}$/),
       inReplyTo: null,
       references: ['<a1@brevo.com>', '<a2@brevo.com>'],
+      senderVerified: false,
     });
     // Samme mail giver samme hash, så dubletter uden Message-ID fanges.
     expect((await toBody(bytes, { from: '', to: '' })).messageId).toBe(body.messageId);
+  });
+
+  // Afsenderen kan selv skrive Authentication-Results i mailen. Kun det felt,
+  // Cloudflare sætter øverst, må afgøre, om afsenderen er bekræftet.
+  it('afsenderen er kun bekræftet af Cloudflares øverste DMARC-resultat for samme adresse', async () => {
+    const withResults = (...fields: string[]) =>
+      new TextEncoder().encode([...fields, raw].join('\r\n')).buffer as ArrayBuffer;
+    const envelope = { from: 'Inger@Example.com', to: 'support@storvify.com' };
+    const pass = 'Authentication-Results: mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass header.from=example.com';
+    const fail = 'Authentication-Results: mx.cloudflare.net; spf=fail; dkim=none; dmarc=fail header.from=example.com';
+
+    expect((await toBody(withResults(pass), envelope)).senderVerified).toBe(true);
+    expect((await toBody(withResults(fail, pass), envelope)).senderVerified).toBe(false);
+    expect((await toBody(withResults(pass.replace('mx.cloudflare.net', 'mx.example.com')), envelope)).senderVerified).toBe(false);
+    expect((await toBody(withResults(pass), { ...envelope, from: 'bo@example.com' })).senderVerified).toBe(false);
   });
 });

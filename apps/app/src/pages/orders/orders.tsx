@@ -1,5 +1,5 @@
 import { useOrders } from '@storvify/api-client';
-import { formatOrderNumber, type Order } from '@storvify/shared';
+import { formatOrderNumber, formatPrice, type Order } from '@storvify/shared';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { GIFT_FRONT } from '../../components/gifts/gift-card';
@@ -14,7 +14,6 @@ import {
 import { useI18n, type Key, type Translate } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { formatMoment } from '../../lib/format-day';
-import { formatPrice } from '../../lib/price';
 import { OrderDetail } from './order-detail';
 import { orderPath } from '../../lib/paths';
 

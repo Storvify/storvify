@@ -24,6 +24,7 @@ const BOOK = '00000000-0000-4000-8000-0000000000b1';
 let social: SocialService;
 let db: Db;
 let socialQueue: { add: ReturnType<typeof vi.fn> };
+let storage: { pathOf: (url: string) => string; removeMany: ReturnType<typeof vi.fn> };
 
 beforeEach(async () => {
   const client = new PGlite();
@@ -47,7 +48,9 @@ beforeEach(async () => {
   socialQueue = { add: vi.fn() };
   // PostHog er ikke med i testen: ingen besøg.
   const visits = { byPost: async () => null } as unknown as PostVisitsService;
-  social = new SocialService(db, {} as SocialStorage, {} as Queue, {} as TranslationService, socialQueue as unknown as Queue, visits);
+  // Filerne ligger på https://example.com/<sti>.
+  storage = { pathOf: (url) => url.replace('https://example.com/', ''), removeMany: vi.fn() };
+  social = new SocialService(db, storage as unknown as SocialStorage, {} as Queue, {} as TranslationService, socialQueue as unknown as Queue, visits);
 });
 
 const post: SavePost = {
@@ -236,6 +239,36 @@ const group = {
   removeIds: [],
 };
 const december = { from: '2026-12-01T00:00:00.000Z', to: '2026-12-31T00:00:00.000Z' };
+
+describe('slet et opslag', () => {
+  it('sletter begge udgaver, men ikke et opslag, der ligger hos Meta', async () => {
+    const { items } = await social.saveGroup({ ...group, variants: [variant('da'), variant('en')] });
+    const da = items.find((p) => p.profile === 'da')!;
+
+    // Fejlet, men Instagram nåede at lykkes: opslaget findes hos Meta.
+    await db.update(schema.posts).set({ status: 'failed', igMediaId: '17' }).where(eq(schema.posts.id, da.id));
+    await expect(social.remove(da.id)).rejects.toBeInstanceOf(ConflictException);
+
+    await db.update(schema.posts).set({ igMediaId: null }).where(eq(schema.posts.id, da.id));
+    await social.remove(da.id);
+    expect((await social.list(december)).items).toHaveLength(0);
+  });
+
+  it('sletter filerne, men ikke en fil, et andet opslag bruger, eller et foto fra biblioteket', async () => {
+    const { items } = await social.saveGroup({ ...group, variants: [variant('da'), variant('en')] });
+    const en = items.find((p) => p.profile === 'en')!;
+    await db
+      .update(schema.posts)
+      .set({ mediaUrl: 'https://example.com/library/foto.jpg', uneditedMediaUrl: 'https://example.com/2026-12/original.jpg' })
+      .where(eq(schema.posts.id, en.id));
+    // Et andet opslag bruger den danske udgaves billede.
+    await social.create({ ...post, bookId: null, mediaUrl: 'https://example.com/da.jpg' });
+
+    await social.remove(en.id);
+
+    expect(storage.removeMany).toHaveBeenCalledWith(['2026-12/original.jpg']);
+  });
+});
 
 describe('opslag med to udgaver', () => {
   it('flyttes og godkendes sammen, når den ene udgave rettes', async () => {

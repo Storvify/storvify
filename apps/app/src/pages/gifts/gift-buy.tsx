@@ -12,6 +12,7 @@ import {
   isGiftDeliverOnValid,
   pagesPrice,
   BASE_PAGES,
+  formatPrice,
 } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
@@ -25,7 +26,6 @@ import { TimePicker } from '../../components/ui/time-picker';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay, formatTime } from '../../lib/format-day';
 import { loadGiftDraft, saveGiftDraft, type GiftDraft } from '../../lib/gift-draft';
-import { formatPrice } from '../../lib/price';
 
 type Step = 1 | 2 | 3 | 4;
 type Field = 'recipientName' | 'fromName' | 'recipientEmail' | 'deliverOn' | 'deliverTime';

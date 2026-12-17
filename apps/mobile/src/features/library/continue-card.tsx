@@ -1,0 +1,150 @@
+import { currentStagePath, newBookPath, sinceDays, type Book, type SentBookStage } from '@storvify/shared';
+import { router, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import { Cover } from '../../components/book/book-cover';
+import { Icon, type IconName } from '../../components/icons';
+import { ProgressBar } from '../../components/ui/progress-bar';
+import { Text } from '../../components/ui/text';
+import { useI18n } from '../../i18n/i18n';
+import { useTheme } from '../../lib/theme';
+import { counted, openBook } from './links';
+
+// Trin, hvor brugeren taler, så knappen viser en mikrofon.
+const talking: SentBookStage[] = ['interview', 'memories'];
+
+/**
+ * "Fortsæt hvor du slap" (webbens sv-panel): bogen, brugeren sidst var i gang
+ * med, hvor langt den er, og knappen til dens aktuelle trin.
+ */
+export function ContinueCard({ book }: { book: Book }) {
+  const { t, locale } = useI18n();
+  const { stage, percent } = book.progress;
+  // Bogen er skrevet, men låst, til den bliver købt: intet at fortsætte og ingen bjælke at fylde.
+  const locked = stage === 'sample';
+  const counting = counted(book);
+  const path = currentStagePath(book);
+  const icon: IconName = locked ? 'lock' : talking.some((item) => item === stage) ? 'mic' : 'book';
+  return (
+    <Panel
+      eyebrow={
+        <Eyebrow>
+          {t(locked ? 'continue.readyEyebrow' : stage === 'writing' ? 'continue.writingEyebrow' : 'continue.eyebrow')}
+        </Eyebrow>
+      }
+      cover={<Cover title={book.title} cover={book.coverColor} width={96} />}
+      title={book.title}
+      lines={
+        locked
+          ? [t('continue.readyLead')]
+          : [
+              ...(book[counting].total > 0 ? [t(`continue.lastActive.${counting}`, book[counting])] : []),
+              t('continue.lastActiveWhen', { when: sinceDays(book.updatedAt, locale) }),
+            ]
+      }
+      percent={locked ? undefined : percent}
+      icon={icon}
+      label={t(`continue.button.${stage}`)}
+      onPress={() => (path ? router.push(path as Href) : openBook(book))}
+    />
+  );
+}
+
+/**
+ * Den samme boks til en bruger uden bøger: et eksempel, der viser, hvad der
+ * kommer til at stå her, og en knap, der begynder den første bog i appen.
+ */
+export function ExampleContinueCard() {
+  const { t } = useI18n();
+  return (
+    <Panel
+      faded
+      eyebrow={
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Eyebrow>{t('continue.eyebrow')}</Eyebrow>
+          <View className="rounded-full bg-base-content/10 px-2.5 py-0.5">
+            <Text className="font-sans-bold text-[13px] leading-[18px]">{t('continue.example.badge')}</Text>
+          </View>
+        </View>
+      }
+      cover={<Cover title={t('continue.example.title')} cover="cream" width={96} />}
+      title={t('continue.example.title')}
+      lines={[t('continue.example.lead'), t('continue.example.when')]}
+      icon="plus"
+      label={t('continue.example.button')}
+      onPress={() => router.push(newBookPath() as Href)}
+    />
+  );
+}
+
+function Eyebrow({ children }: { children: string }) {
+  return (
+    <Text variant="label" muted>
+      {children}
+    </Text>
+  );
+}
+
+function Panel({
+  eyebrow,
+  cover,
+  title,
+  lines,
+  percent,
+  icon,
+  label,
+  onPress,
+  faded = false,
+}: {
+  eyebrow: ReactNode;
+  cover: ReactNode;
+  title: string;
+  lines: string[];
+  percent?: number;
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  // Eksemplet er nedtonet, så det ikke ligner en rigtig bog.
+  faded?: boolean;
+}) {
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  return (
+    <View className="gap-5 rounded-box border border-base-300 bg-base-200 p-5">
+      {/* Eksemplets mærke står over den nedtonede del, så det kan læses. */}
+      {faded ? eyebrow : null}
+      <View className={`flex-row items-center gap-4 ${faded ? 'opacity-60' : ''}`}>
+        {cover}
+        <View className="min-w-0 flex-1 gap-1">
+          {faded ? null : eyebrow}
+          <Text variant="h3" accessibilityRole="header" numberOfLines={3} className="font-sans-bold text-[22px] leading-[27px]">
+            {title}
+          </Text>
+          {lines.map((line) => (
+            <Text key={line} variant="bodySm" muted>
+              {line}
+            </Text>
+          ))}
+        </View>
+      </View>
+      {percent === undefined ? null : (
+        <View className="flex-row items-center gap-3">
+          <View className="flex-1">
+            <ProgressBar percent={percent} accessibilityLabel={title} />
+          </View>
+          <Text variant="bodySm" className="font-sans-medium" importantForAccessibility="no" accessibilityElementsHidden>
+            {t('progress.percent', { percent })}
+          </Text>
+        </View>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        className="min-h-14 flex-row items-center justify-center gap-2 rounded-field bg-secondary px-6 py-2 active:opacity-80"
+      >
+        <Icon name={icon} size={22} color={colors.secondaryContent} />
+        <Text className="shrink text-center font-sans-bold text-secondary-content">{label}</Text>
+      </Pressable>
+    </View>
+  );
+}

@@ -18,7 +18,7 @@ export const paths = {
   refunds: '/users/refunds',
   social: '/social',
   socialIdeas: '/social/ideas',
-  socialComments: '/social/comments',
+  comments: '/comments',
   socialConsents: '/social/consents',
   calendar: '/calendar',
   campaigns: '/calendar/campaigns',

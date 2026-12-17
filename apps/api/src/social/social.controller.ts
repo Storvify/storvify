@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   AdminPostFilterSchema,
   RequestAiDraftSchema,
@@ -10,6 +10,7 @@ import {
   CreateConsentSchema,
   CreateContentIdeaSchema,
   CreateStockPhotoSchema,
+  ReorderLibrarySchema,
   ReplyPostCommentSchema,
   RequestBrandUploadSchema,
   RequestPhotoUploadSchema,
@@ -42,6 +43,7 @@ import {
   type CreateConsent,
   type CreateContentIdea,
   type CreateStockPhoto,
+  type ReorderLibrary,
   type ReplyPostComment,
   type RequestBrandUpload,
   type RequestPhotoUpload,
@@ -96,6 +98,12 @@ export class SocialController {
     return this.social.update(id, input);
   }
 
+  @Delete('posts/:id')
+  @HttpCode(204)
+  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.social.remove(id);
+  }
+
   @Get('photos')
   listPhotos(): Promise<AdminStockPhotoList> {
     return this.photos.list();
@@ -112,6 +120,12 @@ export class SocialController {
     @Body(new ZodValidationPipe(CreateStockPhotoSchema)) input: CreateStockPhoto,
   ): Promise<AdminStockPhoto> {
     return this.photos.create(staffId, input);
+  }
+
+  @Put('photos/order')
+  @HttpCode(204)
+  reorderPhotos(@Body(new ZodValidationPipe(ReorderLibrarySchema)) input: ReorderLibrary): Promise<void> {
+    return this.photos.reorder(input);
   }
 
   @Patch('photos/:id')
@@ -144,6 +158,12 @@ export class SocialController {
     @Body(new ZodValidationPipe(CreateBrandAssetSchema)) input: CreateBrandAsset,
   ): Promise<AdminBrandAsset> {
     return this.brand.create(staffId, input);
+  }
+
+  @Put('brand-assets/order')
+  @HttpCode(204)
+  reorderBrandAssets(@Body(new ZodValidationPipe(ReorderLibrarySchema)) input: ReorderLibrary): Promise<void> {
+    return this.brand.reorder(input);
   }
 
   @Patch('brand-assets/:id')

@@ -1,11 +1,10 @@
-import { giftToday, type ReceivedGift } from '@storvify/shared';
+import { formatPrice, giftToday, type ReceivedGift } from '@storvify/shared';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/i18n';
 import { formatDay } from '../../lib/format-day';
 import { newBookPath } from '../../lib/paths';
-import { formatPrice } from '../../lib/price';
 import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { Spaced } from '../ui/spaced';
 import { GIFT_PLUM, GiftCard } from './gift-card';

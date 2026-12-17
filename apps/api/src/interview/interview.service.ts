@@ -3,6 +3,8 @@ import { InjectQueue } from '@nestjs/bullmq';
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -10,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   aiUsage,
+  books,
   followUpReports,
   interviewMessages,
   interviewSessions,
@@ -48,10 +51,14 @@ import {
   type UpdateAnswer,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, isNull, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { DB, SUPABASE, type Supabase } from '../db/db.module';
+
+// Højst så mange dikteringer pr. bruger den seneste time, på tværs af bøgerne.
+// Hver er et kald til Scribe, som api'en betaler med det samme.
+export const DICTATIONS_PER_HOUR = 60;
 
 const EXTENSIONS: Record<AudioMimeType, string> = {
   'audio/webm': 'webm',
@@ -272,6 +279,20 @@ export class InterviewService {
     audio: Buffer,
   ): Promise<DictationResult> {
     const book = await this.books.getAsCreator(userId, bookId);
+    const [recent] = await this.db
+      .select({ count: count() })
+      .from(aiUsage)
+      .innerJoin(books, eq(books.id, aiUsage.bookId))
+      .where(
+        and(
+          eq(books.creatorId, userId),
+          eq(aiUsage.step, 'dictation'),
+          gt(aiUsage.createdAt, sql`now() - interval '1 hour'`),
+        ),
+      );
+    if ((recent?.count ?? 0) >= DICTATIONS_PER_HOUR) {
+      throw new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const text = await transcribe(
       ENV.ELEVENLABS_API_KEY,
       new Blob([audio], { type: mimeType }),

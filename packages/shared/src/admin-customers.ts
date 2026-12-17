@@ -20,6 +20,7 @@ export const AdminActionSchema = z.enum([
   'gift_issued',
   'gift_resent',
   'gift_cancelled',
+  'credit_granted',
   'refund_requested',
   'refund_approved',
   'refund_rejected',
@@ -45,6 +46,7 @@ export type AdminAction = z.infer<typeof AdminActionSchema>;
 /** Hvad en handling ramte. */
 export const AdminTargetSchema = z.enum([
   'gift_card',
+  'customer',
   'refund',
   'support_thread',
   'feedback',
@@ -252,6 +254,7 @@ export const ADMIN_ACTION_AREA: Record<AdminAction, AdminActionArea> = {
   gift_issued: 'gift_card',
   gift_resent: 'gift_card',
   gift_cancelled: 'gift_card',
+  credit_granted: 'gift_card',
   refund_requested: 'refund',
   refund_approved: 'refund',
   refund_rejected: 'refund',
@@ -322,6 +325,8 @@ export const AdminCustomerDetailSchema = z.object({
   }),
   threads: z.array(AdminThreadSchema),
   actions: z.array(AdminActionEntrySchema),
+  // Om den, der spørger, er superadmin og kan tildele kredit.
+  canGrantCredit: z.boolean().default(false),
 });
 export type AdminCustomerDetail = z.infer<typeof AdminCustomerDetailSchema>;
 
@@ -362,6 +367,20 @@ export const IssueGiftSchema = z
     }
   });
 export type IssueGift = z.infer<typeof IssueGiftSchema>;
+
+/** Højst så mange kroner, en superadmin kan tildele ad gangen. */
+export const GRANT_CREDIT_MAX_KR = 5000;
+
+/**
+ * Tildel kredit direkte på en kundes konto, uden gavekort og mail. Kun en
+ * superadmin. Beløbet er i hele kroner; grunden afgør, hvor længe det gælder.
+ */
+export const GrantCreditSchema = z.object({
+  amount: z.number().int().min(1).max(GRANT_CREDIT_MAX_KR),
+  reason: GiftIssueReasonSchema,
+  note: NoteSchema.nullable(),
+});
+export type GrantCredit = z.infer<typeof GrantCreditSchema>;
 
 /** Send gavekortet på mail igen, evt. til en rettet mail. */
 export const ResendGiftSchema = z.object({

@@ -7,7 +7,7 @@ import {
   useUpdateDisplay,
   useUpdateLocale,
 } from '@storvify/api-client';
-import { LocaleSchema, type DeviceSession, type Locale, type UpdateDisplay } from '@storvify/shared';
+import { deviceName, LocaleSchema, since, type Locale, type UpdateDisplay } from '@storvify/shared';
 import type { Session, User } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
@@ -33,7 +33,7 @@ import { ChangePasswordDialog } from '../../components/auth/change-password-dial
 import { Avatar } from '../../components/ui/avatar';
 import { squareJpeg } from '../../lib/avatar-image';
 import { hasPassword } from '../../lib/current-password';
-import { useI18n, type Translate } from '../../i18n/i18n';
+import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { useAvatarUrl, useDisplayName } from '../../lib/user';
 
@@ -432,20 +432,6 @@ function PrivacyRows({ userId }: { userId: string }) {
 }
 
 const deviceIcons = { phone: PhoneIcon, tablet: TabletIcon, computer: ComputerIcon };
-
-function deviceName(session: DeviceSession, t: Translate): string {
-  if (session.browser && session.os) return t('settings.deviceOn', { browser: session.browser, os: session.os });
-  return session.browser ?? session.os ?? t('settings.unknownDevice');
-}
-
-// "for 5 minutter siden", "for 2 timer siden", "i går".
-function since(iso: string, locale: string): string {
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const minutes = Math.round((Date.parse(iso) - Date.now()) / 60_000);
-  if (minutes > -60) return format.format(Math.min(minutes, 0), 'minute');
-  if (minutes > -24 * 60) return format.format(Math.round(minutes / 60), 'hour');
-  return format.format(Math.round(minutes / (24 * 60)), 'day');
-}
 
 // Enhederne kommer fra Supabases auth.sessions. Denne enhed står øverst og
 // logges ud med Log ud, så den har ingen knap her.

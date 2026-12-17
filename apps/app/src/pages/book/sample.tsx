@@ -7,6 +7,9 @@ import {
   useRequestSampleVoice,
 } from '@storvify/api-client';
 import {
+  clock,
+  formatPrice,
+  spokenClock,
   STOCK_VOICES,
   type BookCoverColor,
   type BookSample,
@@ -41,9 +44,7 @@ import {
 } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n, type Key } from '../../i18n/i18n';
-import { formatPrice } from '../../lib/price';
 import { BookCover } from '../../components/book/book-cover';
-import { clock, spokenClock } from '../../lib/duration';
 import { bookPath } from '../../lib/paths';
 
 // Smagsprøven og købet (designet "Smagsprøve og køb"): omslaget og

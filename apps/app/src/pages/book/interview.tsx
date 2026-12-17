@@ -21,6 +21,7 @@ import {
   answeredQuestions,
   answeredMainQuestions,
   followUpQueue,
+  mainCount,
   mainQuestionOf,
   TOPIC_QUESTIONS,
   FollowUpReportReasonSchema,
@@ -89,8 +90,7 @@ import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { latestDraftTopic, loadDraft } from '../../lib/answer-draft';
 import { useAnswerParts } from '../../lib/answer-parts';
-import { answerSourceParts } from '../../lib/answer-source';
-import { answerMainAsk, askInput, mainAsk, mainCount, mainQuestions, reserveAsk, type Ask } from '../../lib/question';
+import { answerSourceParts, skipUnderway, answerMainAsk, askInput, mainAsk, mainQuestions, reserveAsk, type Ask } from '@storvify/shared';
 import {
   deleteTextDraft,
   deleteTopicTextDrafts,
@@ -98,7 +98,6 @@ import {
   saveTextDraft,
   type TextDraftKey,
 } from '../../lib/text-draft';
-import { skipUnderway } from '../../lib/topic-skip';
 import { recorderErrorKey, useRecorder, type Recording } from '../../lib/use-recorder';
 import { useVisualViewport } from '../../lib/use-visual-viewport';
 import { bookPath } from '../../lib/paths';

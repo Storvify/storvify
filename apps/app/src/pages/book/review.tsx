@@ -1,7 +1,9 @@
 import { useApproveChapters, useBook, useBookChapters } from '@storvify/api-client';
 import {
+  approvedChapters,
   OPEN_REQUEST_STATUSES,
   pageCount,
+  wordDiff,
   type Book,
   type BookChapters,
 } from '@storvify/shared';
@@ -31,8 +33,6 @@ import {
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
-import { approvedChapters } from '../../lib/approved-chapters';
-import { wordDiff } from '../../lib/word-diff';
 import { bookPath } from '../../lib/paths';
 import { guideSeen, markGuideSeen } from '../../lib/guide-seen';
 

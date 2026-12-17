@@ -24,6 +24,7 @@ import { Settings, SettingsDetail } from './pages/account/settings';
 import { Signup } from './pages/auth/signup';
 import { BookEntry } from './pages/book/book-entry';
 import { BookHome } from './pages/book/book-home';
+import { Reader } from './pages/book/reader';
 import { BookSetupFlow } from './pages/book/book-setup';
 import { Facts } from './pages/book/facts';
 import { Interview } from './pages/book/interview';
@@ -93,6 +94,8 @@ const routes: RouteObject[] = [
               { path: '/family', element: <Family />, handle: { title: 'account.family' } },
               // Bogsiden. Afspilleren åbnes herfra (fase 2), så lyt-links lander her.
               { path: bookPath(':id', 'read'), element: <BookHome />, handle: { immersive: true, title: 'flow.topics.book' } },
+              // Læseren: bogen side for side (#65).
+              { path: bookPath(':id', 'read', ':page'), element: <Reader />, handle: { immersive: true, title: 'book.reader' } },
               { path: bookPath(':id', 'listen'), element: <ToBookHome /> },
             ],
           },

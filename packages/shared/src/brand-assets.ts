@@ -109,8 +109,9 @@ export interface BrandProps extends Record<string, unknown> {
 }
 
 /**
- * Filerne på pladserne for én baggrund. Logoet er Claudes valg, når det kan
- * ses på baggrunden, ellers det første logo, der kan; findes intet, står
+ * Filerne på pladserne for én baggrund. Et logo lavet til netop baggrunden
+ * (fx bordeaux på creme) går forud for et til begge. Logoet er Claudes valg
+ * blandt dem, ellers det første; findes intet, står
  * teksten "Storvify". Et element bruges kun, når det har den rigtige
  * placering og passer til baggrunden. Backdrop kun, når withBackdrop.
  * Elementernes synlighed følger de faste trin.
@@ -122,7 +123,9 @@ export function brandFor(
   withBackdrop: boolean,
 ): BrandProps {
   const fits = (a: BrandAsset) => a.background === 'any' || a.background === background;
-  const logos = assets.filter((a) => a.kind === 'logo' && fits(a));
+  const fitting = assets.filter((a) => a.kind === 'logo' && fits(a));
+  const exact = fitting.filter((a) => a.background === background);
+  const logos = exact.length > 0 ? exact : fitting;
   const logo = logos.find((a) => a.id === choice.logoId) ?? logos[0];
   const element = (id: string, placement: BrandPlacement) =>
     assets.find((a) => a.id === id && a.kind === 'element' && a.placement === placement && fits(a))?.url ?? '';

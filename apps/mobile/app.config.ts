@@ -1,17 +1,32 @@
+import 'varlock/auto-load';
 import type { ExpoConfig } from 'expo/config';
+import { ENV } from 'varlock/env';
+
+// Googles iOS-SDK vender tilbage til appen på klient-id'et skrevet baglæns.
+const googleIosUrlScheme = ENV.GOOGLE_IOS_CLIENT_ID.split('.').reverse().join('.');
+
+// EAS-projektet @arzonic.io/storvify. Id'et er ikke hemmeligt.
+const EAS_PROJECT_ID = '9c517688-540b-4505-a5c7-95014df52e5c';
 
 export default (): ExpoConfig => ({
   name: 'Storvify',
   slug: 'storvify',
+  owner: 'arzonic.io',
   scheme: 'storvify',
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
+  // En OTA-opdatering rammer kun builds med samme version, så ny native kode
+  // kræver et nyt build og et versionsbump.
+  runtimeVersion: { policy: 'appVersion' },
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: 'com.storvify.app',
     supportsTablet: true,
     usesAppleSignIn: true,
+    // Kun standardkryptering (HTTPS og AES til den gemte session), så Apple kræver
+    // ingen papirer, så længe appen ikke udgives i Frankrig (docs/DEPLOYMENT.md).
+    config: { usesNonExemptEncryption: false },
   },
   android: {
     package: 'com.storvify.app',
@@ -21,6 +36,15 @@ export default (): ExpoConfig => ({
     'expo-router',
     'expo-secure-store',
     'expo-apple-authentication',
+    '@react-native-community/datetimepicker',
+    // Uploader source maps ved EAS-build. Kræver SENTRY_AUTH_TOKEN i EAS.
+    [
+      '@sentry/react-native/expo',
+      { organization: 'storvify', project: 'mobile', url: 'https://de.sentry.io/' },
+    ],
+    // Interviewet optager videre, når appen går i baggrunden eller skærmen slukkes (#36).
+    // Teksten til mikrofon-tilladelsen står pr. sprog i locales/.
+    ['expo-audio', { enableBackgroundRecording: true }],
     [
       'expo-splash-screen',
       {
@@ -30,7 +54,11 @@ export default (): ExpoConfig => ({
         dark: { backgroundColor: '#1c0a12' },
       },
     ],
+    ['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }],
   ],
+  // Systemets tekster pr. sprog, fx hvorfor appen beder om mikrofonen.
+  locales: { da: './locales/da.json', en: './locales/en.json' },
   experiments: { typedRoutes: true },
-  // owner og extra.eas.projectId sættes fra `eas init` (manuelt punkt 1).
+  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
+  extra: { eas: { projectId: EAS_PROJECT_ID } },
 });

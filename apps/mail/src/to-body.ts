@@ -1,5 +1,5 @@
 import type { InboundMail } from '@storvify/shared';
-import PostalMime from 'postal-mime';
+import PostalMime, { type Email } from 'postal-mime';
 
 /**
  * En rå mail → body til POST /inbound-mail (InboundMailSchema). `to` og `from`
@@ -22,7 +22,23 @@ export async function toBody(
     messageId: mail.messageId || (await sha256(raw)),
     inReplyTo: mail.inReplyTo || null,
     references: (mail.references ?? '').split(/\s+/).filter(Boolean),
+    senderVerified: senderVerified(mail, envelope.from),
   };
+}
+
+/**
+ * Afsenderen er bekræftet, når Cloudflares DMARC-tjek bestod for From-headeren,
+ * og konvolutten har samme adresse. Cloudflare sætter sit resultat øverst som
+ * Authentication-Results fra mx.cloudflare.net. Kun det første felt tæller:
+ * afsenderen kan selv skrive falske felter længere nede i mailen.
+ */
+function senderVerified(mail: Email, envelopeFrom: string): boolean {
+  const first = mail.headers.find((header) => header.key === 'authentication-results');
+  const [authserv, ...results] = (first?.value ?? '').split(';').map((part) => part.trim());
+  if (!/^mx\.cloudflare\.net(\s+\d+)?$/i.test(authserv ?? '')) return false;
+  if (!results.some((result) => /^dmarc=pass\b/i.test(result))) return false;
+  const from = mail.from?.address?.trim().toLowerCase();
+  return Boolean(from) && from === envelopeFrom.trim().toLowerCase();
 }
 
 async function sha256(data: ArrayBuffer): Promise<string> {

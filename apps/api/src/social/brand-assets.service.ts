@@ -5,11 +5,12 @@ import {
   type AdminBrandAsset,
   type AdminBrandAssetList,
   type CreateBrandAsset,
+  type ReorderLibrary,
   type RequestBrandUpload,
   type SocialUpload,
   type UpdateBrandAsset,
 } from '@storvify/shared';
-import { desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../db/db.module';
 import { SocialStorage } from './social-storage';
@@ -27,7 +28,10 @@ export class BrandAssetsService {
   ) {}
 
   async list(): Promise<AdminBrandAssetList> {
-    const rows = await this.db.select().from(brandAssets).orderBy(desc(brandAssets.createdAt));
+    const rows = await this.db
+      .select()
+      .from(brandAssets)
+      .orderBy(asc(brandAssets.position), desc(brandAssets.createdAt));
     return { items: rows.map((row) => this.toAsset(row)) };
   }
 
@@ -53,6 +57,17 @@ export class BrandAssetsService {
     if ((current.kind === 'logo') !== (input.placement === null)) throw new BadRequestException('Forkert placering');
     const [row] = await this.db.update(brandAssets).set(input).where(eq(brandAssets.id, id)).returning();
     return this.toAsset(row!);
+  }
+
+  // Sætter rækkefølgen efter træk og slip. Filer, der ikke er med, rykker ikke.
+  async reorder({ ids }: ReorderLibrary): Promise<void> {
+    await this.db
+      .update(brandAssets)
+      .set({ position: sql`array_position(array[${sql.join(
+          ids.map((id) => sql`${id}`),
+          sql`, `,
+        )}]::uuid[], ${brandAssets.id})` })
+      .where(inArray(brandAssets.id, ids));
   }
 
   private toAsset(row: typeof brandAssets.$inferSelect): AdminBrandAsset {

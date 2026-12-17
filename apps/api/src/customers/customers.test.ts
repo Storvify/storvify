@@ -13,7 +13,7 @@ import {
 import { giftToday, SEND_DUE_GIFTS, type AdminActionFilter, type IssueGift } from '@storvify/shared';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
-import { ConflictException, GoneException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, GoneException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GiftsService } from '../gifts/gifts.service';
 import { MetricsService } from '../metrics/metrics.service';
@@ -326,5 +326,14 @@ describe('kunder i admin', () => {
 
     const { books: bookRows } = await customers.detail(BUYER);
     expect(bookRows.map((b) => b.aiCost)).toEqual([1.75]);
+  });
+
+  it('kun en superadmin kan tildele kredit, og den står straks på kontoen', async () => {
+    const grant = { amount: 500, reason: 'test' as const, note: null };
+    await expect(customers.grantCredit(STAFF, 'admin', BUYER, grant)).rejects.toBeInstanceOf(ForbiddenException);
+
+    const detail = await customers.grantCredit(STAFF, 'superadmin', BUYER, grant);
+    expect(detail.customer.credit).toEqual([{ amount: 50000, currency: 'dkk' }]);
+    expect(detail.actions.map((a) => [a.action, a.note])).toEqual([['credit_granted', '500 kr.']]);
   });
 });

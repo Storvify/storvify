@@ -82,6 +82,13 @@ export const UpdateStockPhotoSchema = z.object({
 });
 export type UpdateStockPhoto = z.infer<typeof UpdateStockPhotoSchema>;
 
+/**
+ * Ny rækkefølge i et bibliotek (fotos, logoer eller elementer) efter træk og
+ * slip: alle id'er i den rækkefølge, de skal vises. Det første vises først.
+ */
+export const ReorderLibrarySchema = z.object({ ids: z.array(z.uuid()).min(1).max(2000) });
+export type ReorderLibrary = z.infer<typeof ReorderLibrarySchema>;
+
 /** Et foto, ugens udkast må vælge. */
 export interface LibraryPhoto {
   id: string;
@@ -94,6 +101,26 @@ export interface PhotoChoice {
   photo: LibraryPhoto;
   focus: PhotoFocus;
   edit: string;
+}
+
+// Opsætningen af tekst og foto på et billede (prompt social-drafts v15).
+// overlay: teksten nederst på fotoet med en fade fra bunden. split: fotoet øverst, teksten på
+// creme under. frame: fotoet som et fremkaldt billede. label: fotoet fylder
+// alt, teksten i en creme mærkat. type: stor tekst på bordeaux, fotoet som kort.
+// Baggrunde er kun bordeaux eller creme, aldrig koral.
+export const SLIDE_LAYOUTS = ['overlay', 'split', 'frame', 'label', 'type'] as const;
+export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
+
+/**
+ * Opsætningen, et bud får. Uden foto kun overlay eller type, for de andre
+ * bygger på fotoet. Et ukendt valg giver split med foto og overlay uden.
+ * Teksten dækker ikke det centrale i fotoet: overlay står nederst
+ * (compositions.tsx), og prompten vælger kun overlay, når bunden er fri.
+ */
+export function slideLayout(wanted: string, hasPhoto: boolean): SlideLayout {
+  const layout = (SLIDE_LAYOUTS as readonly string[]).includes(wanted) ? (wanted as SlideLayout) : null;
+  if (!hasPhoto) return layout === 'type' ? 'type' : 'overlay';
+  return layout ?? 'split';
 }
 
 /**

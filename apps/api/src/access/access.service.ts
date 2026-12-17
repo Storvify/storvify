@@ -1,7 +1,15 @@
-import { BadGatewayException, GoneException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  GoneException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { bookAccess, bookInvites, books, giftCards, profiles, type Db } from '@storvify/db';
 import { type BookAccess, type InviteByEmail, type InvitePreview } from '@storvify/shared';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { authUsersWithEmail, userIdByEmail } from '../db/auth-users';
@@ -9,6 +17,11 @@ import { randomToken } from '../common/random-token';
 import { DB } from '../db/db.module';
 import { BrevoService } from '../mail/brevo.service';
 import { inviteMail } from './access-mail';
+
+// Højst så mange invitationer pr. mail pr. bruger det seneste døgn. Mailen
+// bærer bogens titel og brugerens navn, som brugeren selv skriver, så uden
+// loft kunne api'en bruges til at sende spam fra vores domæne.
+export const EMAIL_INVITES_PER_DAY = 20;
 
 // 24 tegn giver over 120 bit, så et link kan ikke gættes.
 function newToken(): string {
@@ -69,6 +82,19 @@ export class AccessService {
   /** Sender en invitation på mail. Den kan bruges én gang. */
   async inviteByEmail(userId: string, bookId: string, input: InviteByEmail): Promise<BookAccess> {
     const book = await this.books.getAsCreator(userId, bookId);
+    const [recent] = await this.db
+      .select({ count: count() })
+      .from(bookInvites)
+      .where(
+        and(
+          eq(bookInvites.invitedBy, userId),
+          isNotNull(bookInvites.email),
+          gt(bookInvites.createdAt, sql`now() - interval '1 day'`),
+        ),
+      );
+    if ((recent?.count ?? 0) >= EMAIL_INVITES_PER_DAY) {
+      throw new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const token = newToken();
     const [invite] = await this.db
       .insert(bookInvites)

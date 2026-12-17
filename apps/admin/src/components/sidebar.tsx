@@ -14,6 +14,7 @@ import { Spaced } from './spaced';
 import {
   AnalyticsIcon,
   CalendarIcon,
+  CommentIcon,
   CostsIcon,
   CustomersIcon,
   FeedbackIcon,
@@ -41,6 +42,7 @@ type NavItem = {
     | 'nav.log'
     | 'nav.social'
     | 'nav.calendar'
+    | 'nav.comments'
     | 'nav.library';
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
@@ -49,7 +51,7 @@ type NavItem = {
   // Det, der venter på os: refusioner, en superadmin skal godkende, eller
   // udkast til opslag, der skal godkendes, og kommentarer, der venter på svar,
   // eller meldinger om AI'ens spørgsmål ("Passer ikke?"), der ikke er vurderet.
-  waiting?: 'refunds' | 'social' | 'followUps';
+  waiting?: 'refunds' | 'social' | 'comments' | 'followUps';
 };
 
 type NavGroup = {
@@ -90,11 +92,13 @@ const navGroups: NavGroup[] = [
   {
     label: 'nav.group.marketing',
     // Opslag har fanerne til at lave opslag; Kalender har kalenderen og
-    // kampagnerne. Resultaterne står under Statistik.
-    // Tallet er udkastene, der venter på godkendelse (Denne uge), og
-    // kommentarerne, der venter på svar (Kommentarer).
+    // kampagnerne. Resultaterne står under Statistik. Kommentarer er sit eget
+    // punkt, så Opslag har få nok faner til en telefon.
+    // Tallene er udkastene, der venter på godkendelse (Denne uge), og
+    // kommentarerne, der venter på svar.
     items: [
       { to: paths.social, label: 'nav.social', icon: MegaphoneIcon, waiting: 'social' },
+      { to: paths.comments, label: 'nav.comments', icon: CommentIcon, waiting: 'comments' },
       { to: paths.calendar, label: 'nav.calendar', icon: CalendarIcon },
       { to: paths.library, label: 'nav.library', icon: ImageIcon },
     ],
@@ -116,7 +120,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const drafts = draftsToApprove(useWeekPosts().list.data?.items ?? [], new Date()).length;
   const comments = usePostComments().data?.waiting ?? 0;
   const followUps = useAdminFollowUpReports({ verdict: 'new' }).data?.total ?? 0;
-  const waitingFor = { refunds: waitingRefunds, social: drafts + comments, followUps };
+  const waitingFor = { refunds: waitingRefunds, social: drafts, comments, followUps };
 
   return (
     <div className="flex h-full flex-col">

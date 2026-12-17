@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { PASSWORD_MIN_LENGTH, supabase } from '../../lib/supabase';
+import { PASSWORD_MIN_LENGTH } from '@storvify/shared';
+import { supabase } from '../../lib/supabase';
 import { FormError } from '../ui/form-error';
 
 // Mailen til nulstilling viser kun koden (supabase/templates/reset-password.html).

@@ -1,10 +1,10 @@
+import { formatPrice } from '@storvify/shared';
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { motion } from 'motion/react';
 import { SheetHandle, useDragToClose } from '../components/ui/drag-to-close';
 import { Link, useLocation } from 'react-router';
 import { useMyCredit } from '@storvify/api-client';
 import { useI18n } from '../i18n/i18n';
-import { formatPrice } from '../lib/price';
 import { supabase } from '../lib/supabase';
 import { Avatar } from '../components/ui/avatar';
 import { ChevronRightIcon, GiftIcon, LogOutIcon, ReceiptIcon, SettingsIcon, UserPlusIcon } from '../components/icons';

@@ -10,6 +10,7 @@ import {
   useTemplateTopics,
 } from '@storvify/api-client';
 import {
+  inBookOrder,
   OWN_PERIOD,
   OwnTitleSchema,
   SETUP_STEPS,
@@ -38,7 +39,6 @@ import {
 } from '../../components/book/topic-overview';
 import { PeriodPicker } from '../../components/book/period-picker';
 import { TopicModePicker } from '../../components/book/topic-mode-picker';
-import { inBookOrder } from '../../components/book/topic-order';
 import { useI18n } from '../../i18n/i18n';
 import { FADE_ABOVE, FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';

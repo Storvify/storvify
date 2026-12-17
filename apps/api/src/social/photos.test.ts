@@ -103,6 +103,16 @@ describe('fotobiblioteket', () => {
     await addPost({ photoId: photo.id });
     await expect(photos.remove(photo.id)).rejects.toBeInstanceOf(ConflictException);
   });
+
+  it('rækkefølgen fra træk og slip bestemmer listen, og et nyt foto står forrest', async () => {
+    const add = (path: string) => photos.create(STAFF, { path, source: 'own', sourceUrl: null });
+    const a = await add('library/a.jpg');
+    const b = await add('library/b.jpg');
+    const c = await add('library/c.jpg');
+    await photos.reorder({ ids: [b.id, c.id, a.id] });
+    const d = await add('library/d.jpg');
+    expect((await photos.list()).items.map((p) => p.id)).toEqual([d.id, b.id, c.id, a.id]);
+  });
 });
 
 describe('brug originalfoto', () => {

@@ -9,12 +9,13 @@ import {
   type AdminStockPhoto,
   type AdminStockPhotoList,
   type CreateStockPhoto,
+  type ReorderLibrary,
   type RequestPhotoUpload,
   type SocialUpload,
   type UpdateStockPhoto,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../db/db.module';
 import { SocialStorage } from './social-storage';
@@ -33,7 +34,10 @@ export class PhotosService {
   ) {}
 
   async list(): Promise<AdminStockPhotoList> {
-    const rows = await this.db.select().from(stockPhotos).orderBy(desc(stockPhotos.createdAt));
+    const rows = await this.db
+      .select()
+      .from(stockPhotos)
+      .orderBy(asc(stockPhotos.position), desc(stockPhotos.createdAt));
     const used = await this.usedIds(rows.map((r) => r.id));
     return { items: rows.map((row) => this.toPhoto(row, used.has(row.id))) };
   }
@@ -74,6 +78,17 @@ export class PhotosService {
       .returning();
     if (!row) throw new NotFoundException();
     return this.toPhoto(row, (await this.usedIds([id])).has(id));
+  }
+
+  // Sætter rækkefølgen efter træk og slip. Fotos, der ikke er med, rykker ikke.
+  async reorder({ ids }: ReorderLibrary): Promise<void> {
+    await this.db
+      .update(stockPhotos)
+      .set({ position: sql`array_position(array[${sql.join(
+          ids.map((id) => sql`${id}`),
+          sql`, `,
+        )}]::uuid[], ${stockPhotos.id})` })
+      .where(inArray(stockPhotos.id, ids));
   }
 
   // Et foto, et opslag bruger, arkiveres i stedet, så grafikken kan spores.

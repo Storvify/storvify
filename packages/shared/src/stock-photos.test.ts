@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pexelsUrlFromFileName, pickPhoto, resolvePhoto, type LibraryPhoto } from './stock-photos';
+import { pexelsUrlFromFileName, pickPhoto, resolvePhoto, slideLayout, type LibraryPhoto } from './stock-photos';
 
 const album: LibraryPhoto = { id: 'a', url: 'https://x/library/a.jpg', hasPeople: false };
 const hands: LibraryPhoto = { id: 'h', url: 'https://x/library/h.jpg', hasPeople: true };
@@ -41,5 +41,13 @@ describe('kildelink fra filnavnet', () => {
     expect(pexelsUrlFromFileName('pexels-photo-3768911.jpeg')).toBe('https://www.pexels.com/photo/3768911/');
     expect(pexelsUrlFromFileName('pexels-anna-2-3768911 (1).jpg')).toBe('https://www.pexels.com/photo/3768911/');
     expect(pexelsUrlFromFileName('IMG_1234.jpg')).toBeNull();
+  });
+});
+
+describe('opsætning af et billede', () => {
+  it('bruger kun overlay eller type uden foto', () => {
+    expect(slideLayout('split', false)).toBe('overlay');
+    expect(slideLayout('type', false)).toBe('type');
+    expect(slideLayout('split', true)).toBe('split');
   });
 });

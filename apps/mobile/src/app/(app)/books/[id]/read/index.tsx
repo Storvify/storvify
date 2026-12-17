@@ -1,0 +1,192 @@
+import { useBook, useBookAudio, useBookChapters } from '@storvify/api-client';
+import { bookPath, formatDuration, pageCount, readerPages } from '@storvify/shared';
+import { Redirect, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BookCover } from '../../../../../components/book/book-cover';
+import { Icon } from '../../../../../components/icons';
+import { Button } from '../../../../../components/ui/button';
+import { Loading } from '../../../../../components/ui/loading';
+import { Text } from '../../../../../components/ui/text';
+import { listeningPlace, SoundWave, usePlayer, usePlayerInset, usePlayerSheet } from '../../../../../features/player';
+import { ChapterRow } from '../../../../../features/reader/chapter-row';
+import { readerPlace } from '../../../../../features/reader/place';
+import { useI18n } from '../../../../../i18n/i18n';
+import { appUrl } from '../../../../../lib/api';
+import { useTheme } from '../../../../../lib/theme';
+
+// Bogsiden, når bogen er færdig (pages/book/book-home.tsx i apps/app på
+// mobilbredde): omslag, titel og kapitler. Har bogen lyd, er lytning det første
+// valg, og et kapitel afspilles med et tryk. Uden lyd åbner kapitlerne læseren.
+export default function BookHome() {
+  const { id, play, chapters: toChapters } = useLocalSearchParams<{ id: string; play?: string; chapters?: string }>();
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottom = usePlayerInset();
+  const still = useReducedMotion();
+  const { data: book, isPending } = useBook(id);
+  const { data: text, isPending: textPending } = useBookChapters(id);
+  const { data: audio } = useBookAudio(id);
+  const player = usePlayer();
+  const { playBook } = usePlayerSheet();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const listY = useRef(0);
+  // Hvor man slap i læseren og i lydbogen. Læses igen, hver gang siden vises.
+  const [place, setPlace] = useState<{ read: string | null; heard: boolean }>({ read: null, heard: false });
+  const bookId = book?.id;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!bookId) return;
+      let gone = false;
+      void Promise.all([readerPlace(bookId), listeningPlace(bookId)]).then(([read, heard]) => {
+        const begun = heard !== null && (heard.chapterIndex > 0 || heard.seconds > 0);
+        if (!gone) setPlace({ read, heard: begun });
+      });
+      return () => {
+        gone = true;
+      };
+    }, [bookId]),
+  );
+
+  // Kapitlerne, der er læst op og kan afspilles.
+  const playable = new Set(audio?.chapters.filter((c) => c.status === 'ready').map((c) => c.index));
+
+  // Lyt-knappen på bogkortet i biblioteket åbner afspilleren (?play=1).
+  const autoplay = play !== undefined && playable.size > 0;
+  useEffect(() => {
+    if (!autoplay || !book || !audio) return;
+    router.setParams({ play: undefined });
+    playBook(book, audio);
+  }, [autoplay, book, audio, playBook]);
+
+  // "Kapitler" i afspilleren fører hertil: rul ned til listen, når den er lagt.
+  const listShown = text !== undefined && book !== undefined;
+  useEffect(() => {
+    if (!toChapters || !listShown) return;
+    const timer = setTimeout(() => scroll.current?.scrollTo({ y: listY.current, animated: !still }), 350);
+    return () => clearTimeout(timer);
+  }, [toChapters, listShown, still]);
+
+  if (isPending || textPending) return <Loading />;
+  if (!book || !text) return <Redirect href="/" />;
+  // Før bogen er klar, sender indgangen til det rigtige trin.
+  if (book.progress.stage !== 'ready') return <Redirect href={bookPath(id) as Href} />;
+
+  const here = player.source?.kind === 'book' && player.source.id === book.id;
+  const list = text.chapters;
+  const pages = list.reduce((sum, chapter) => sum + pageCount(chapter.wordCount), 0);
+  // Læseren åbner på kapitlets første side, og "Læs" der, hvor man slap.
+  const sheets = readerPages(list);
+  const openPage = (found: number) => router.push(bookPath(id, 'read', Math.max(0, found) + 1) as Href);
+  const openChapter = (index: number) => openPage(sheets.findIndex((page) => page.chapterIndex === index));
+  const read = () =>
+    here
+      ? openChapter(player.chapterIndex)
+      : openPage(sheets.findIndex((page) => place.read !== null && page.paragraphIds.includes(place.read)));
+  const listenable = audio !== undefined && playable.size > 0;
+
+  return (
+    <View className="flex-1 bg-base-100">
+      <View style={{ paddingTop: insets.top }} className="px-2 pb-1">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.dismissTo('/')}
+          className="min-h-12 flex-row items-center gap-1 self-start rounded-field pl-2 pr-4 active:bg-base-200"
+        >
+          <Icon name="chevronLeft" size={24} />
+          <Text className="font-sans-medium">{t('nav.toLibrary')}</Text>
+        </Pressable>
+      </View>
+      <ScrollView ref={scroll} contentContainerClassName="gap-6 px-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 16 }}>
+        <BookCover title={book.title} cover={book.coverColor} />
+
+        <View className="items-center gap-2">
+          <Text variant="h1" accessibilityRole="header" className="text-center">{book.title}</Text>
+          <View className="flex-row flex-wrap justify-center gap-x-3">
+            <Text variant="bodySm" muted>
+              {t(list.length === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', { count: list.length })}
+            </Text>
+            <Text variant="bodySm" muted>
+              {book.audioSeconds > 0
+                ? t('ready.audiobook', { duration: formatDuration(book.audioSeconds, t) })
+                : t(pages === 1 ? 'review.pages.one' : 'review.pages.other', { count: pages })}
+            </Text>
+          </View>
+          {listenable ? (
+            <View className="flex-row items-center gap-1.5 rounded-selector bg-accent px-3 py-1.5">
+              <Icon name="audioLines" size={16} color={colors.accentContent} />
+              <Text variant="bodySm" className="shrink font-sans-medium text-accent-content">
+                {audio.voice === 'own'
+                  ? t('player.ownVoice')
+                  : t('player.stockVoice', { name: t(`sample.voices.${audio.voice}`) })}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View className="gap-3">
+          {listenable ? (
+            <>
+              <Button
+                icon="play"
+                label={t(here || place.heard ? 'mobile.player.resume' : 'book.player')}
+                onPress={() => playBook(book, audio, here ? player.chapterIndex : undefined)}
+                className="min-h-14"
+              />
+              <Button variant="soft" icon="book" label={t('book.readChapter')} onPress={read} className="min-h-14" />
+            </>
+          ) : (
+            <Button icon="book" label={t('book.reader')} onPress={read} className="min-h-14" />
+          )}
+          {/* Kun skaberen deler bogen (docs/DOMAIN.md, "Adgang til en bog"). Dialogen åbnes på web indtil videre. */}
+          {book.role === 'creator' ? (
+            <Button
+              variant="soft"
+              icon="userPlus"
+              label={t('books.menu.share')}
+              onPress={() => void Linking.openURL(`${appUrl}${bookPath(book, 'read')}`)}
+              className="min-h-14"
+            />
+          ) : null}
+        </View>
+
+        <View
+          onLayout={(event) => {
+            listY.current = event.nativeEvent.layout.y;
+          }}
+          className="gap-1"
+        >
+          <Text variant="label" muted accessibilityRole="header" className="px-1 pb-2">{t('review.chapterNav')}</Text>
+          {list.map((chapter) => {
+            const count = pageCount(chapter.wordCount);
+            const now = here && player.chapterIndex === chapter.index;
+            // Et kapitel med lyd afspilles; uden lyd åbner det læseren.
+            const sound = audio && playable.has(chapter.index);
+            return (
+              <ChapterRow
+                key={chapter.index}
+                number={chapter.index + 1}
+                title={chapter.title}
+                detail={now ? t('player.nowPlaying') : t(count === 1 ? 'review.pages.one' : 'review.pages.other', { count })}
+                current={now}
+                role={sound ? 'button' : 'link'}
+                onPress={() => (sound ? playBook(book, audio, chapter.index) : openChapter(chapter.index))}
+              >
+                {/* Det kapitel, der er i gang, viser lydbølgen i stedet for afspil. */}
+                {now ? (
+                  <SoundWave playing={player.playing} color={colors.baseContent} height={22} />
+                ) : (
+                  <Icon name={sound ? 'play' : 'chevronRight'} size={22} />
+                )}
+              </ChapterRow>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

@@ -1,13 +1,10 @@
+import { OTP_LENGTH, OTP_RESEND_SECONDS } from '@storvify/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 import { FormError } from '../ui/form-error';
 import { sendResetEmail } from './reset-password';
 
-// Skal passe med "Email OTP length" i Supabase (Authentication → Email).
-const OTP_LENGTH = 6;
-// Supabase afviser en ny kode til samme mail inden for 60 sekunder.
-const RESEND_SECONDS = 60;
 // Login og opret konto deler kodetrinnet for en ubekræftet mail.
 export const SIGNUP_EMAIL_KEY = 'storvify.verifyEmail';
 
@@ -57,7 +54,7 @@ export function VerifyCode({
   const [pending, setPending] = useState<'verify' | 'resend' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(RESEND_SECONDS);
+  const [cooldown, setCooldown] = useState(OTP_RESEND_SECONDS);
 
   useEffect(() => {
     if (cooldown === 0) return;
@@ -107,7 +104,7 @@ export function VerifyCode({
       return;
     }
     setNotice(t('verify.resent'));
-    setCooldown(RESEND_SECONDS);
+    setCooldown(OTP_RESEND_SECONDS);
   }
 
   const busy = pending !== null;

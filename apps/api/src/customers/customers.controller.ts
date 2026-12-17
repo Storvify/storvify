@@ -13,6 +13,7 @@ import {
   AdminCustomerFilterSchema,
   AdminGiftCardFilterSchema,
   CancelGiftSchema,
+  GrantCreditSchema,
   IssueGiftSchema,
   ResendGiftSchema,
   type AdminActionFilter,
@@ -24,17 +25,18 @@ import {
   type AdminGiftCardFilter,
   type AdminGiftCardList,
   type CancelGift,
+  type GrantCredit,
   type IssueGift,
   type ResendGift,
   type BookPrice,
 } from '@storvify/shared';
-import { AuthGuard, StaffGuard, UserId } from '../common/auth.guard';
+import { AuthGuard, StaffGuard, UserId, UserRole } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { SampleService } from '../sample/sample.service';
 import { CustomersService } from './customers.service';
 
 // Kunder, gavekort og loggen i admin (#86). Kun for os (StaffGuard); begge
-// roller må både se og ændre.
+// roller må både se og ændre, undtagen at tildele kredit (kun superadmin).
 @Controller('admin')
 @UseGuards(AuthGuard, StaffGuard)
 export class CustomersController {
@@ -51,8 +53,18 @@ export class CustomersController {
   }
 
   @Get('customers/:id')
-  detail(@Param('id', ParseUUIDPipe) id: string): Promise<AdminCustomerDetail> {
-    return this.customers.detail(id);
+  detail(@Param('id', ParseUUIDPipe) id: string, @UserRole() role: unknown): Promise<AdminCustomerDetail> {
+    return this.customers.detail(id, role);
+  }
+
+  @Post('customers/:id/credit')
+  grantCredit(
+    @UserId() staffId: string,
+    @UserRole() role: unknown,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(GrantCreditSchema)) input: GrantCredit,
+  ): Promise<AdminCustomerDetail> {
+    return this.customers.grantCredit(staffId, role, id, input);
   }
 
   @Get('gift-cards')

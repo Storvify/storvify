@@ -13,6 +13,8 @@ import {
   answeredQuestions,
   bookPages,
   BookTemplateIdSchema,
+  bookTotals,
+  mainCount,
   TOPIC_QUESTIONS,
   type Book,
   type BookAnswers,
@@ -49,8 +51,6 @@ import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { useSession } from '../../lib/use-session';
-import { bookTotals } from '../../lib/book-progress';
-import { mainCount } from '../../lib/question';
 import { bookPath } from '../../lib/paths';
 
 // Storyflowet efter opsætningen (docs/STORY_FLOW.md), designet "Din historie" (vises som "Overblik").

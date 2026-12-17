@@ -7,10 +7,7 @@ import { IssueGiftPanel } from './customer-parts';
 import { GiftIcon } from './icons';
 import { PageHeader } from './support-parts';
 import { paths } from '../lib/paths';
-
-// Valgt fane får samme bløde tone som en valgt filterknap.
-const tabClass =
-  'inline-flex h-10 items-center gap-2 rounded-full px-4 text-[15px] text-base-content/72 transition-colors hover:text-base-content aria-[current=page]:bg-primary/15 aria-[current=page]:font-medium aria-[current=page]:text-base-content';
+import { tabClass, tabRowClass } from './tab-header';
 
 /**
  * Toppen af Brugere: titel efter fanen, og oppe til højre fanerne Brugere,
@@ -33,8 +30,8 @@ export function UsersHeader() {
           giftCards ? 'users.tab.giftCards' : refunds ? 'users.tab.refunds' : 'users.tab.users',
         )}
         action={
-          <div className="flex flex-wrap items-center gap-3">
-            <nav aria-label={t('users.tabs')} className="inline-flex rounded-full bg-base-200 p-1">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <nav aria-label={t('users.tabs')} className={tabRowClass}>
               <NavLink to={paths.users} end className={tabClass}>
                 {t('users.tab.users')}
               </NavLink>

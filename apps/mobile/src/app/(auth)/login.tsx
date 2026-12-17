@@ -1,48 +1,85 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
-import { AppleButton } from '../../components/auth/apple-button';
+import { View } from 'react-native';
+import { AuthScreen } from '../../components/auth/auth-screen';
+import { ProviderButtons } from '../../components/auth/provider-buttons';
+import { VerifyCode } from '../../components/auth/verify-code';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
-import { Logo } from '../../components/ui/logo';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
-import { appUrl } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 
+// Login med Google, Apple og mail/adgangskode, som på web. Er mailen ikke
+// bekræftet, sendes en ny kode, og kodetrinnet vises. Den indtastede mail følger
+// med til opret konto og glemt adgangskode.
 export default function Login() {
   const { t } = useI18n();
-  const [email, setEmail] = useState('');
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [noMatch, setNoMatch] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
 
   async function signIn() {
+    const address = email.trim();
     setPending(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setNoMatch(false);
+    const { error } = await supabase.auth.signInWithPassword({ email: address, password });
+    // Ved succes skifter sessionen ruten (Stack.Protected i _layout).
+    if (!error) return;
     setPending(false);
-    // Sessionen skifter ruten af sig selv (Stack.Protected i _layout).
-    if (error) setError(t(error.code === 'invalid_credentials' ? 'login.errorCredentials' : 'login.errorGeneric'));
+    if (error.code === 'email_not_confirmed') {
+      // Den første kode kan være udløbet, så der sendes altid en ny.
+      await supabase.auth.resend({ type: 'signup', email: address });
+      setUnconfirmed(address);
+      return;
+    }
+    setNoMatch(error.code === 'invalid_credentials');
+    setError(t(error.code === 'invalid_credentials' ? 'login.errorCredentials' : 'login.errorGeneric'));
+  }
+
+  if (unconfirmed) {
+    return (
+      <AuthScreen>
+        <VerifyCode email={unconfirmed} type="signup" onBack={() => setUnconfirmed(null)} />
+      </AuthScreen>
+    );
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
-      <ScrollView contentContainerClassName="flex-grow justify-center gap-6 px-4 py-16" keyboardShouldPersistTaps="handled">
-        <Logo />
-        <View className="gap-2">
-          <Text variant="h1">{t('login.title')}</Text>
-          <Text variant="lead" muted>{t('login.lead')}</Text>
-        </View>
-        <AppleButton onError={setError} />
-        <Text variant="label" muted>{t('login.or')}</Text>
-        <Field label={t('login.email')} kind="email" value={email} onChangeText={setEmail} placeholder={t('login.emailPlaceholder')} />
-        <Field label={t('login.password')} kind="password" value={password} onChangeText={setPassword} />
-        {error ? <Alert message={error} /> : null}
-        <Button label={pending ? t('login.submitting') : t('login.submit')} loading={pending} onPress={signIn} />
-        {/* Nulstilling sker på web, indtil mobilen selv kan. */}
-        <Button variant="ghost" label={t('login.forgot')} onPress={() => Linking.openURL(`${appUrl}/login`)} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <AuthScreen>
+      <View className="gap-2">
+        <Text variant="h1">{t('login.title')}</Text>
+        <Text variant="lead" muted>
+          {t('login.lead')}
+        </Text>
+      </View>
+      <ProviderButtons onError={setError} />
+      <Text variant="label" muted>
+        {t('login.or')}
+      </Text>
+      <Field label={t('login.email')} kind="email" value={email} onChangeText={setEmail} placeholder={t('login.emailPlaceholder')} />
+      <Field label={t('login.password')} kind="password" value={password} onChangeText={setPassword} />
+      {error ? <Alert message={noMatch ? `${error} ${t('login.newHere')}` : error} /> : null}
+      {noMatch ? (
+        <Button variant="soft" label={t('login.signupWithEmail')} onPress={() => router.push({ pathname: '/signup', params: { email } })} />
+      ) : null}
+      <Button label={pending ? t('login.submitting') : t('login.submit')} loading={pending} onPress={signIn} />
+      <Button
+        variant="ghost"
+        label={t('login.forgot')}
+        disabled={pending}
+        onPress={() => router.push({ pathname: '/forgot', params: { email } })}
+      />
+      <View className="gap-3">
+        <Text muted className="text-center">{t('login.noAccount')}</Text>
+        <Button variant="soft" label={t('login.toSignup')} onPress={() => router.push({ pathname: '/signup', params: { email } })} />
+      </View>
+    </AuthScreen>
   );
 }

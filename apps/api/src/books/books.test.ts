@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { HttpException, NotFoundException } from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
 import type { Db } from '@storvify/db';
@@ -9,7 +9,7 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { PROMPT_MIN_SHOWN } from '@storvify/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookIdPipe } from './book-id.pipe';
-import { BooksService } from './books.service';
+import { BOOKS_PER_DAY, BooksService } from './books.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 
 // Adgang til bøger (#43) mod en rigtig Postgres i processen. auth.users ejes af
@@ -48,6 +48,18 @@ async function catalogBook() {
   await db.update(schema.books).set({ templateVersion: 2 }).where(eq(schema.books.id, book.id));
   return book;
 }
+
+describe('loft over nye bøger', () => {
+  it('en bruger kan højst oprette BOOKS_PER_DAY bøger i døgnet, også når de slettes igen', async () => {
+    for (let i = 0; i < BOOKS_PER_DAY; i++) {
+      const book = await service.create(OWNER_ID, { templateId: 'life-story' });
+      await service.delete(OWNER_ID, book.id);
+    }
+    await expect(service.create(OWNER_ID, { templateId: 'life-story' })).rejects.toBeInstanceOf(
+      HttpException,
+    );
+  });
+});
 
 describe('adgang til bøger', () => {
   it('en bruger kan ikke se eller hente en anden brugers bog', async () => {

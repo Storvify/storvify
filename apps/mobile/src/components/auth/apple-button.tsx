@@ -1,17 +1,15 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { useI18n } from '../../i18n/i18n';
+import { signInWithBrowser } from '../../lib/oauth';
 import { supabase } from '../../lib/supabase';
 import { useTheme } from '../../lib/theme';
 import { Button } from '../ui/button';
 
 // iOS: Apples egen knap og native login (krav i App Store). Supabase tjekker,
 // at id-tokenets nonce er hash'en af det rå nonce, vi sender med.
-// Android: Apple findes ikke native, så login sker i browseren med PKCE og
-// kommer tilbage på storvify://auth.
+// Android: Apple findes ikke native, så login sker i browseren (lib/oauth).
 export function AppleButton({ onError }: { onError: (message: string) => void }) {
   const { t } = useI18n();
   const { scheme } = useTheme();
@@ -30,6 +28,10 @@ export function AppleButton({ onError }: { onError: (message: string) => void })
       if (!credential.identityToken) throw new Error('Intet id-token fra Apple');
       const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken, nonce: rawNonce });
       if (error) throw error;
+      // Apple sender kun navnet første gang, og det er ikke i id-tokenet. Gem
+      // det, så velkomsten kan foreslå fornavnet. Fejler det, skriver brugeren selv.
+      const fullName = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
+      if (fullName) await supabase.auth.updateUser({ data: { full_name: fullName } });
     } catch (e) {
       if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return;
       onError(t('login.errorGeneric'));
@@ -38,15 +40,7 @@ export function AppleButton({ onError }: { onError: (message: string) => void })
 
   async function signInAndroid() {
     try {
-      const redirectTo = Linking.createURL('auth');
-      const { data, error } = await supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo, skipBrowserRedirect: true } });
-      if (error || !data.url) throw error ?? new Error('Ingen login-url fra Supabase');
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (result.type !== 'success') return;
-      const code = Linking.parse(result.url).queryParams?.code;
-      if (typeof code !== 'string') throw new Error('Ingen kode i redirect');
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-      if (exchangeError) throw exchangeError;
+      await signInWithBrowser('apple');
     } catch {
       onError(t('login.errorGeneric'));
     }

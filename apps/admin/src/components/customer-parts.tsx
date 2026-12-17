@@ -1,4 +1,4 @@
-import { useAdminGiftPrice, useChangeGiftCard } from '@storvify/api-client';
+import { useAdminGiftPrice, useChangeGiftCard, useGrantCredit } from '@storvify/api-client';
 import {
   GIFT_NAME_MAX,
   ADMIN_NOTE_MAX,
@@ -6,6 +6,7 @@ import {
   ISSUED_GIFT_EXTRA_PAGES_MAX,
   PAGE_STEPS,
   GIFT_MESSAGE_MAX,
+  GRANT_CREDIT_MAX_KR,
   GiftIssueReasonSchema,
   giftLastDeliverOn,
   giftTimeNow,
@@ -68,6 +69,7 @@ export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
 // Hvor en handling i loggen fører hen. Feedback og AI-spørgsmål har ingen side pr. række.
 const targetPath: Record<AdminTarget, (id: string) => string> = {
   gift_card: (id) => paths.giftCard(id),
+  customer: (id) => paths.user(id),
   refund: () => paths.refunds,
   support_thread: (id) => paths.contactRequest(id),
   feedback: () => paths.feedback,
@@ -915,6 +917,112 @@ export function KeyFigure({
       >
         {children}
       </dd>
+    </div>
+  );
+}
+
+/**
+ * Tildel kredit direkte på kundens konto (docs/DOMAIN.md, "Kredit"). Kun en
+ * superadmin ser knappen; api'en afgør det. Intet gavekort og ingen mail.
+ */
+export function GrantCreditPanel({ customerId, onClose }: { customerId: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const grant = useGrantCredit(customerId);
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState<GiftIssueReason>('compensation');
+  const [note, setNote] = useState('');
+  useScrollLock();
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    grant.mutate({ amount: Number(amount), reason, note: note.trim() || null }, { onSuccess: onClose });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="presentation">
+      <div className="sv-overlay absolute inset-0" onClick={onClose} />
+      <form
+        onSubmit={submit}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="credit-title"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-lg sm:rounded-box"
+      >
+        <header className="flex items-start justify-between gap-4 px-5 pt-6 sm:px-8 sm:pt-8">
+          <div className="space-y-1">
+            <h2 id="credit-title" className="text-2xl font-bold">
+              {t('credit.title')}
+            </h2>
+            <p className="sv-muted text-[15px]">{t('credit.lead')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('editor.close')}
+            className="btn btn-circle shrink-0 border-0 bg-base-300 hover:bg-base-300/70"
+          >
+            <CloseIcon className="size-5" />
+          </button>
+        </header>
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-6 sm:px-8">
+          <Field label={t('credit.amount')}>
+            <input
+              className={inputClass}
+              type="number"
+              inputMode="numeric"
+              required
+              min={1}
+              max={GRANT_CREDIT_MAX_KR}
+              step={1}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </Field>
+          <fieldset className="space-y-2">
+            <legend className="pb-2 text-[15px] font-medium">{t('issue.reason')}</legend>
+            <div className="flex flex-wrap gap-2">
+              {GiftIssueReasonSchema.options.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={reason === value}
+                  onClick={() => setReason(value)}
+                  className={chipClass}
+                >
+                  {t(`issue.reason.${value}`)}
+                </button>
+              ))}
+            </div>
+            <p className="sv-muted text-[15px]">{t(reason === 'test' ? 'credit.validTest' : 'credit.valid')}</p>
+          </fieldset>
+          <Field label={t('issue.note')}>
+            <textarea
+              className="textarea w-full"
+              rows={2}
+              maxLength={ADMIN_NOTE_MAX}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Field>
+          {grant.isError && <p className={alertClass}>{t('credit.error')}</p>}
+        </div>
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-base-300 px-5 py-4 sm:px-8">
+          <button type="button" onClick={onClose} className="btn btn-ghost">
+            {t('issue.cancel')}
+          </button>
+          <button type="submit" disabled={grant.isPending} className="btn btn-primary">
+            {t('credit.submit')}
+          </button>
+        </footer>
+      </form>
     </div>
   );
 }

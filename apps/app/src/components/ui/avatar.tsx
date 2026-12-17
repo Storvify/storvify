@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { initials } from '../../lib/user';
+import { initials } from '@storvify/shared';
 import { UserIcon } from '../icons';
 
 // Brugerens rundede billede: profilbilledet, ellers initialerne, ellers et

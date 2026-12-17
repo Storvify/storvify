@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks, useProfile } from '@storvify/api-client';
-import { BOOK_STAGES, bookCardSubtitle, sinceDays, type Book, type SentBookStage } from '@storvify/shared';
+import { formatDuration, BOOK_STAGES, bookCardSubtitle, sinceDays, type Book, type SentBookStage } from '@storvify/shared';
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
@@ -11,7 +11,6 @@ import { useAvatarUrl, useDisplayName } from '../../lib/user';
 import { Avatar } from '../../components/ui/avatar';
 import { currentStagePath } from '../../lib/stages';
 import { bookPath, newBookPath } from '../../lib/paths';
-import { formatDuration } from '../../lib/duration';
 import { FitTitle } from '../../components/book/fit-title';
 import { DarkModeHint } from '../../components/account/dark-mode-hint';
 import { Onboarding } from '../../components/onboarding/onboarding';

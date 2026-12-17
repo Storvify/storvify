@@ -8,7 +8,10 @@ import {
 } from '@storvify/api-client';
 import {
   answeredQuestions,
+  bookTotals,
   followUpQueue,
+  hasContent,
+  mainCount,
   mainQuestionOf,
   countWords,
   topicEnoughMinutes,
@@ -52,10 +55,8 @@ import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { loadDraft } from '../../lib/answer-draft';
-import { answerSourceParts, answerWhen } from '../../lib/answer-source';
-import { answerMainAsk, ASK_BADGE, askInput, askLabel, mainAsk, mainCount, mainQuestions, openMainAsks, type Ask } from '../../lib/question';
+import { answerSourceParts, answerWhen, answerMainAsk, ASK_BADGE, askInput, askLabel, mainAsk, mainQuestions, openMainAsks, type Ask } from '@storvify/shared';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../../lib/text-draft';
-import { bookTotals, hasContent } from '../../lib/book-progress';
 import { bookOverviewPath } from '../../lib/stages';
 import { bookPath } from '../../lib/paths';
 

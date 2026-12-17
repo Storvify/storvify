@@ -4,9 +4,8 @@ import { useState } from 'react';
 import { Card } from '../components/card';
 import { RowsSkeleton } from '../components/skeleton';
 import { Spaced } from '../components/spaced';
-import { alertClass, badgeClass, formatDateTime, LoadState } from '../components/support-parts';
+import { alertClass, badgeClass, formatDateTime, LoadState, PageHeader } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
-import { SocialHeader } from '../components/social-header';
 
 const statusTone: Record<PostCommentStatus, string> = {
   open: 'bg-primary/15',
@@ -28,7 +27,7 @@ export function SocialComments() {
 
   return (
     <div className="space-y-6">
-      <SocialHeader />
+      <PageHeader title={t('social.tab.comments')} lead={t('social.commentsLead')} />
       <LoadState pending={list.isPending} error={list.error} skeleton={<RowsSkeleton />} />
       {list.data && (
         <>

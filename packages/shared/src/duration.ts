@@ -1,4 +1,4 @@
-import type { Translate } from '../i18n/i18n';
+import type { Translate } from './app-text';
 
 /** En tid i lyden som m:ss. */
 export function clock(seconds: number): string {

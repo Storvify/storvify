@@ -118,6 +118,9 @@ export const stockPhotos = pgTable(
     // Fotoets side hos kilden, fx på Pexels (docs/MARKETING.md: gem kilden).
     sourceUrl: text(),
     status: text().$type<StockPhotoStatus>().notNull().default('describing'),
+    // Rækkefølgen i biblioteket, sat ved træk og slip. Lavest først; et nyt
+    // foto får 0 og står derfor forrest.
+    position: integer().notNull().default(0),
     createdBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -147,6 +150,9 @@ export const brandAssets = pgTable(
     // Kun elementer: accent eller backdrop. null for et logo.
     placement: text().$type<BrandPlacement>(),
     status: text().$type<BrandAssetStatus>().notNull().default('ready'),
+    // Rækkefølgen i biblioteket (pr. kind), sat ved træk og slip. Lavest
+    // først; en ny fil får 0 og står derfor forrest.
+    position: integer().notNull().default(0),
     createdBy: uuid().references(() => authUsers.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

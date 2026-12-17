@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Translate } from './app-text';
 
 export const DeviceKindSchema = z.enum(['phone', 'tablet', 'computer']);
 export type DeviceKind = z.infer<typeof DeviceKindSchema>;
@@ -47,4 +48,10 @@ export function parseUserAgent(userAgent: string | null): Device {
   if (/CrOS/.test(userAgent)) return { browser, os: 'ChromeOS', kind: 'computer' };
   if (/Linux/.test(userAgent)) return { browser, os: 'Linux', kind: 'computer' };
   return { browser, os: null, kind: null };
+}
+
+/** Enhedens navn i indstillinger, fx "Safari på iOS". */
+export function deviceName(session: DeviceSession, t: Translate): string {
+  if (session.browser && session.os) return t('settings.deviceOn', { browser: session.browser, os: session.os });
+  return session.browser ?? session.os ?? t('settings.unknownDevice');
 }

@@ -1,4 +1,5 @@
 import '../../global.css';
+import '../lib/intl';
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito';
 import { useFonts } from 'expo-font';
@@ -11,6 +12,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { deviceLocale, I18nProvider, useI18n } from '../i18n/i18n';
 import { api } from '../lib/api';
+import { Sentry } from '../lib/sentry';
 import { SessionProvider, useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { themeVars, useTheme } from '../lib/theme';
@@ -31,7 +33,7 @@ const queryClient = new QueryClient({
 // Navigationens standardbaggrund er grå og dækker temaet; skærmene skal vise temaets baggrund.
 const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } };
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ApiClientProvider client={api}>
@@ -45,9 +47,12 @@ export default function RootLayout() {
   );
 }
 
+// Sentry.wrap fanger fejl, der når helt op til roden.
+export default Sentry.wrap(RootLayout);
+
 function Shell() {
   const { scheme } = useTheme();
-  const { session, loading } = useSession();
+  const { session, loading, recovering } = useSession();
   const [fontsLoaded] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, Nunito_700Bold });
   const ready = fontsLoaded && !loading;
   const { setLocale } = useI18n();
@@ -73,10 +78,11 @@ function Shell() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <ThemeProvider value={navTheme}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
-          <Stack.Protected guard={!!session}>
+          {/* Under glemt adgangskode er der en session, men brugeren bliver i (auth) til den nye adgangskode er gemt. */}
+          <Stack.Protected guard={!!session && !recovering}>
             <Stack.Screen name="(app)" />
           </Stack.Protected>
-          <Stack.Protected guard={!session}>
+          <Stack.Protected guard={!session || recovering}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
           <Stack.Screen name="auth" />
