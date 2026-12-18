@@ -1,9 +1,4 @@
-import {
-  useBook,
-  useBookOutline,
-  useChooseOutline,
-  useRetryOutline,
-} from '@storvify/api-client';
+import { useBook, useBookOutline, useChooseOutline } from '@storvify/api-client';
 import type { OutlineProposal } from '@storvify/shared';
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
@@ -15,9 +10,9 @@ import { bookPath } from '../../lib/paths';
 
 // Disposition (docs/BOOK_PIPELINE.md, fase 3): Opus lægger kapitlerne i den
 // rækkefølge, brugeren gav emnerne, og bogen skrives med det samme. Ventetiden
-// står i overblikket (story.tsx), så siden viser kun en fejl, der kan prøves
-// igen. Bøger fra før, hvor brugeren valgte mellem 2-3 forslag, kan
-// stadig stå og vente på et valg; de får forslagene som kort (Choose).
+// og en fejl, der kan prøves igen, står i overblikket (story.tsx). Bøger fra
+// før, hvor brugeren valgte mellem 2-3 forslag, kan stadig stå og vente på et
+// valg; de får forslagene som kort (Choose).
 export function Outline() {
   const { id = '' } = useParams();
   const { data: book, isPending, error } = useBook(id);
@@ -25,36 +20,12 @@ export function Outline() {
 
   if (isPending || outline.isPending) return <LoadingScreen />;
   if (error || outline.error) return <Navigate to="/" replace />;
-  const { status } = outline.data;
-  if (status === null || status === 'chosen' || status === 'drafting') {
-    return <Navigate to={bookPath(id)} replace />;
-  }
+  if (outline.data.status !== 'choosing') return <Navigate to={bookPath(id)} replace />;
 
   return (
     <FlowPage book={book}>
-      {status === 'failed' && <Failed id={id} />}
-      {status === 'choosing' && <Choose id={id} proposals={outline.data.proposals} />}
+      <Choose id={id} proposals={outline.data.proposals} />
     </FlowPage>
-  );
-}
-
-function Failed({ id }: { id: string }) {
-  const { t } = useI18n();
-  const retry = useRetryOutline(id);
-  return (
-    <section className="sv-step-in mt-2 flex max-w-xl flex-col gap-3">
-      <h1 className="sv-display text-[32px] leading-tight">{t('outline.failed')}</h1>
-      <p className="text-[17px] leading-relaxed sv-muted">{t('outline.failedLead')}</p>
-      {retry.isError && <FormError>{t('outline.error')}</FormError>}
-      <button
-        type="button"
-        onClick={() => retry.mutate()}
-        disabled={retry.isPending}
-        className="btn btn-primary btn-lg mt-4 w-full text-lg font-medium"
-      >
-        {t('outline.retry')}
-      </button>
-    </section>
   );
 }
 

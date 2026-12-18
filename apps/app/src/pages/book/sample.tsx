@@ -27,15 +27,14 @@ import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { OwnVoice, RedoOwnVoice } from '../../components/book/own-voice';
 import { SampleGuide } from '../../components/book/sample-guide';
 import {
-  BookOpenIcon,
   CheckIcon,
   CircleCheckIcon,
+  ClockIcon,
   DownloadIcon,
   HeadphonesIcon,
   HelpIcon,
   InfinityIcon,
   LockIcon,
-  MailIcon,
   MicIcon,
   PauseIcon,
   PencilIcon,
@@ -195,11 +194,15 @@ function Listen({
       </header>
 
       {/* Desktop: omslaget og stemmevalget til venstre, teksten og boksen til
-          højre. Mobil: alt under hinanden. */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-14">
-        <div className="flex flex-col gap-5">
-          <BookCover title={title} cover={cover} />
-          <div className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6">
+          højre. Omslaget og teksten deler første række, og stemmevalget og
+          lås-op-boksen står side om side i rækken under, så de flugter.
+          Mobil: alt under hinanden. */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-14 lg:gap-y-5">
+        <div className="flex flex-col gap-5 lg:contents">
+          <div className="flex flex-col lg:col-start-1 lg:row-start-1">
+            <BookCover title={title} cover={cover} />
+          </div>
+          <div className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6 lg:col-start-1 lg:row-start-2">
             <fieldset className="flex flex-col gap-2.5">
               <legend className="sv-eyebrow mb-2.5">{t('sample.voiceTitle')}</legend>
               <div className="flex flex-wrap gap-2">
@@ -258,7 +261,7 @@ function Listen({
           </div>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 lg:col-start-2 lg:row-start-1">
           <article aria-labelledby="sample-chapter" className="flex flex-col gap-3.5">
             <p className="sv-eyebrow">{t('sample.chapter')}</p>
             <h2 id="sample-chapter" className="sv-display text-[26px] leading-tight lg:text-[30px]">
@@ -266,8 +269,8 @@ function Listen({
             </h2>
             <ReadAlong text={sample.text} words={started ? (track?.words ?? []) : []} time={time} />
           </article>
-          {!ready && <Unlock gift={gift} price={price} pages={sample.pages} />}
         </div>
+        {!ready && <Unlock gift={gift} price={price} pages={sample.pages} />}
       </div>
       {/* Plads under indholdet, så den faste bund ikke dækker boksen. */}
       <div aria-hidden className="h-10" />
@@ -405,7 +408,7 @@ function Unlock({
   return (
     <section
       aria-labelledby="sample-unlock"
-      className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7"
+      className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7 lg:col-start-2 lg:row-start-2"
     >
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
         <h2 id="sample-unlock" className="flex items-center gap-2.5 text-lg font-bold">
@@ -683,14 +686,12 @@ function ReadAlong({ text, words, time }: { text: string; words: SampleWord[]; t
 }
 
 // Tilbage fra Stripe: betalingen er gået igennem, og vi venter på webhooken,
-// som er eneste sandhed. Siden spørger igen, til bogen er betalt.
-// På desktop står tak-scenen midt på siden med de næste skridt under, så
-// siden ikke er tom under knappen. På mobil er de næste skridt i teksten.
-const NEXT_STEPS = [
-  { key: 'write', icon: PencilIcon },
-  { key: 'read', icon: BookOpenIcon },
-  { key: 'voice', icon: HeadphonesIcon },
-] as const;
+// som er eneste sandhed. Siden spørger igen, til bogen er betalt. Webhooken
+// starter skrivningen af resten, og resten af forløbet følges i overblikket:
+// knappen fører dertil, og ellers går siden selv videre efter
+// TO_OVERVIEW_MS, så man ikke bliver stående på tak-siden.
+const SLOW_UNLOCK_MS = 30_000;
+const TO_OVERVIEW_MS = 8_000;
 
 function Thanks({
   id,
@@ -704,6 +705,24 @@ function Thanks({
   paid: boolean;
 }) {
   const { t } = useI18n();
+  // Webhooken kommer normalt på få sekunder. Er bogen ikke låst op efter
+  // SLOW_UNLOCK_MS, siger siden det og viser vejen videre, i stedet for at
+  // snurre i det uendelige.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (paid) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_UNLOCK_MS);
+    return () => clearTimeout(timer);
+  }, [paid]);
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!paid) return;
+    const timer = setTimeout(
+      () => navigate(bookPath(id, 'story'), { replace: true }),
+      TO_OVERVIEW_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [paid, id, navigate]);
   return (
     <div className="flex flex-col gap-16 lg:flex-1 lg:justify-center">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
@@ -720,60 +739,68 @@ function Thanks({
               </span>
               {t('sample.received')}
             </li>
-            <li className="flex items-center gap-3" role="status">
-              {paid ? (
+            {paid && (
+              <li className="flex items-center gap-3">
                 <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
                   <CheckIcon className="size-4" />
                 </span>
-              ) : (
-                <span className="flex size-7 items-center justify-center">
-                  <span className="loading loading-spinner loading-sm" />
-                </span>
-              )}
-              {t(paid ? 'sample.unlocked' : 'sample.unlocking')}
-            </li>
+                {t('sample.receiptSent')}
+              </li>
+            )}
+            {slow && !paid ? (
+              <li
+                role="status"
+                className="max-w-md rounded-2xl border border-base-300 bg-base-200 p-4 sm:p-5"
+              >
+                <p className="flex items-center gap-3 font-medium">
+                  <span className="flex size-7 shrink-0 items-center justify-center">
+                    <ClockIcon className="size-5" />
+                  </span>
+                  {t('sample.slowTitle')}
+                </p>
+                <p className="mt-1 pl-10 text-[15px] leading-relaxed sv-muted">
+                  {t('sample.slowLead')}
+                </p>
+                <Link
+                  to={bookPath(id, 'story')}
+                  className="btn ml-10 mt-3 rounded-full border-0 bg-base-100 px-5 text-[15px] font-medium hover:bg-base-300"
+                >
+                  {t('book.toOverview')}
+                </Link>
+              </li>
+            ) : (
+              <li className="flex items-center gap-3" role="status">
+                {paid ? (
+                  <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
+                    <CheckIcon className="size-4" />
+                  </span>
+                ) : (
+                  <span className="flex size-7 items-center justify-center">
+                    <span className="loading loading-spinner loading-sm" />
+                  </span>
+                )}
+                {t(paid ? 'sample.writingStarted' : 'sample.unlocking')}
+              </li>
+            )}
           </ul>
-          {paid && <p className="text-[17px] sv-muted lg:hidden">{t('sample.writingRest')}</p>}
-          {paid && (
-            <p className="flex items-center gap-2 text-[15px] sv-muted">
-              <MailIcon className="size-4 shrink-0" />
-              {t('sample.receiptSent')}
-            </p>
-          )}
           {paid && (
             <Link
-              to={bookPath(id)}
-              className="btn btn-primary btn-lg mt-6 w-full text-lg font-medium sm:w-auto sm:self-start sm:px-10"
+              to={bookPath(id, 'story')}
+              className="btn btn-primary btn-lg relative isolate mt-6 w-full overflow-hidden text-lg font-medium sm:w-auto sm:self-start sm:px-10"
             >
-              <BookOpenIcon className="size-5" />
-              {t('sample.open')}
+              {/* Fyldningen løber over knappen, til siden selv går videre. */}
+              <span
+                aria-hidden
+                className="sv-countdown absolute inset-0 -z-10 bg-primary-content/15"
+                style={{ '--sv-countdown': `${TO_OVERVIEW_MS}ms` } as CSSProperties}
+              />
+              <PencilIcon className="size-5" />
+              {t('sample.follow')}
             </Link>
           )}
+          {paid && <p className="text-[15px] sv-muted">{t('sample.toOverviewSoon')}</p>}
         </section>
       </div>
-      {paid && (
-        <section aria-labelledby="thanks-next" className="sv-step-in max-lg:hidden">
-          <h2 id="thanks-next" className="sv-eyebrow">
-            {t('sample.next.title')}
-          </h2>
-          <ol className="mt-4 grid grid-cols-3 gap-4">
-            {NEXT_STEPS.map(({ key, icon: Icon }, index) => (
-              <li key={key} className="flex flex-col gap-3 rounded-3xl bg-base-200 p-6">
-                <span className="flex items-center gap-3">
-                  <span className="flex size-11 items-center justify-center rounded-full bg-base-100">
-                    <Icon className="size-5" />
-                  </span>
-                  <span className="text-sm font-medium sv-muted">{index + 1}</span>
-                </span>
-                <span className="text-lg font-bold">{t(`sample.next.${key}.title`)}</span>
-                <span className="text-[15px] text-pretty sv-muted">
-                  {t(`sample.next.${key}.text`)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
     </div>
   );
 }

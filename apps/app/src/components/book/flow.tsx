@@ -152,7 +152,7 @@ export function FlowFooter({
     >
       {error}
       <div className="flex flex-col lg:order-last lg:ml-auto lg:shrink-0">{children}</div>
-      {note && <p className="text-center text-[15px] sv-muted lg:flex-1">{note}</p>}
+      {note && <p className="text-center text-[15px] sv-muted lg:flex-1 lg:text-left">{note}</p>}
     </div>
   );
 }

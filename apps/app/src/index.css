@@ -471,6 +471,24 @@ html {
   }
 }
 
+/* En knap, der selv trykkes efter et stykke tid: en fyldning løber over den
+   på --sv-countdown. Uden bevægelse står knappen stille, og teksten under
+   den siger, at siden går videre. */
+@keyframes sv-countdown {
+  from {
+    transform: scaleX(0);
+  }
+}
+.sv-countdown {
+  transform-origin: left;
+  animation: sv-countdown var(--sv-countdown) linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-countdown {
+    display: none;
+  }
+}
+
 /* Guidens trin i onboardingen: kortet glider ind (sv-step-in), og titlen og
    teksten følger lidt efter hinanden. Ikonet har sin egen lille bevægelse pr.
    trin, og ringen om målet sender to bløde koral ringe ud, når siden er rullet

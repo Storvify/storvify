@@ -6,6 +6,7 @@ import type { Queue } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
+import { enqueue } from '../queues/enqueue';
 
 /**
  * Bogens disposition (docs/BOOK_PIPELINE.md, fase 3). Forslagene laves i
@@ -40,7 +41,8 @@ export class OutlineService {
 
   /**
    * Starter forslagene. Kaldes, når story bible er godkendt, og igen, når de
-   * er fejlet. Kun én ad gangen.
+   * er fejlet. Kun én ad gangen. Kan køen ikke nås, sættes dispositionen til
+   * fejlet, så "Prøv igen" står i overblikket, og kaldet fejler.
    */
   async draft(bookId: string): Promise<void> {
     const started = await this.db
@@ -53,11 +55,21 @@ export class OutlineService {
       })
       .returning({ bookId: bookOutlines.bookId });
     if (started.length === 0) throw new ConflictException('The outline is already drafted');
-    await this.queue.add(
-      'draft',
-      { bookId },
-      { attempts: 3, backoff: { type: 'exponential', delay: 30_000 }, removeOnComplete: true },
-    );
+    try {
+      await enqueue(
+        this.queue.add(
+          'draft',
+          { bookId },
+          { attempts: 3, backoff: { type: 'exponential', delay: 30_000 }, removeOnComplete: true },
+        ),
+      );
+    } catch (error) {
+      await this.db
+        .update(bookOutlines)
+        .set({ status: 'failed', error: error instanceof Error ? error.message : String(error) })
+        .where(eq(bookOutlines.bookId, bookId));
+      throw error;
+    }
   }
 
   async retry(userId: string, bookId: string): Promise<BookOutline> {

@@ -128,8 +128,10 @@ login / opret konto
   "Skriver kapitel 1" og "Klar til smagsprøven". Siden opdaterer sig selv
   hvert 5. sekund. Venter man i overblikket, når kapitel 1 er skrevet, går
   man selv videre til `/sample`. Åbnes bogen fra biblioteket, når
-  smagsprøven er klar, går den direkte til `/sample` (7. dec. 2026). `/outline` viser kun en fejl, der kan prøves igen, og de
-  gamle forslagskort; mens der arbejdes, sender den videre til overblikket. Brugeren
+  smagsprøven er klar, går den direkte til `/sample` (7. dec. 2026). `/outline` viser kun de
+  gamle forslagskort; ellers sender den videre til overblikket. Fejler
+  dispositionen, starter "Prøv igen" i overblikket den igen med det samme,
+  uden en side imellem (18. dec. 2026). Brugeren
   vælger ikke mellem forslag længere; deres indflydelse er emnernes
   rækkefølge i opsætningen. Bøger fra før, der stadig venter på et valg
   (`choosing`), får de gamle forslagskort.
@@ -209,11 +211,17 @@ login / opret konto
     med `POST /books/:id/voice/sample` i bucket'en `voice-samples`. Indtil
     prøven er klar, kan der ikke købes med egen stemme, men brugeren kan
     altid skifte til Ida eller Mads.
-  - **En gavebog** er betalt på forhånd. Boksen viser stemmevalget uden pris,
-    og "Åbn bogen" gemmer valget, så bogen er klar.
-  - Tilbage fra Stripe (`?paid=1`) venter siden på webhooken og viser "Åbn
-    bogen", når bogen er betalt, og at resten skrives nu. Webhooken starter
-    skrivningen af resten, og bogen går til `writing` og så `review`. Regler i `docs/DOMAIN.md` ("Smagsprøve og
+  - **En gavemodtager** køber bogen her som alle andre: en indløst gave giver
+    kredit, som trækkes fra prisen (docs/DOMAIN.md, "Gavemodtagere betaler
+    med kredit"). Er bogen allerede betalt, viser boksen stemmevalget uden
+    pris, og "Åbn bogen" gemmer valget, så bogen er klar.
+  - Tilbage fra Stripe (`?paid=1`) venter siden på webhooken. Er bogen ikke
+    betalt efter 30 sek., siger siden, at det tager længere end normalt, og
+    viser vejen til overblikket. Når bogen er betalt, siger tak-siden, at
+    resten skrives nu, og "Følg med i skrivningen" fører til overblikket;
+    ellers går siden selv dertil efter 8 sek. Resten af forløbet (skrivning,
+    gennemlæsning, oplæsning) følges i overblikket (18. dec. 2026). Webhooken
+    starter skrivningen af resten, og bogen går til `writing` og så `review`. Regler i `docs/DOMAIN.md` ("Smagsprøve og
     betaling"). Samtykketeksten er et udkast, som en jurist skal læse.
 - **Trinnet `voicing`** følges på storyflowet (`/books/:id/story`), ligesom
   skrivningen. "Godkend bogen" lander her og erstatter kapitellisten i

@@ -706,7 +706,7 @@ med TypeSafe skal være på plads, før rigtige brugeres svar sendes til Jev.
 
 - **Start:** når story bible godkendes, oprettes `book_outlines` med status
   `drafting`, og jobbet `outline` lægges i køen. Fejler det, kan brugeren
-  starte igen (`POST /books/:id/outline`).
+  starte igen med "Prøv igen" i overblikket (`POST /books/:id/outline`).
 - **Forslag:** Opus får de godkendte fakta som [F1], [F2] … og, i en guidet
   bog, bogens emner i brugerens rækkefølge som ramme (lagt i opsætningen).
   Fortæl frit har ingen ramme. Svaret er ét forslag: Opus vælger den form, der
@@ -719,8 +719,8 @@ med TypeSafe skal være på plads, før rigtige brugeres svar sendes til Jev.
   kræves ikke.
 - **Valg:** ingen. Workeren gemmer forslaget som valgt (`chosen = 0`) og
   starter skrivningen selv (samme `book_writings` og job som `startWriting` i
-  api'en), så bogens trin bliver `writing`. `/books/:id/outline` er kun en
-  venteside. Bøger fra v1, der står i `choosing`, kan stadig vælge med
+  api'en), så bogens trin bliver `writing`. `/books/:id/outline` viser kun
+  forslagskortene til bøger fra v1 og sender ellers videre til overblikket. Bøger fra v1, der står i `choosing`, kan stadig vælge med
   `POST /books/:id/outline/choose`. Der sendes ingen mail ved dispositionen.
 - **Data:** `book_outlines` (én pr. bog: status, forslag som jsonb, valget,
   prompt-version, fejl), migration 0015. RLS uden policies.

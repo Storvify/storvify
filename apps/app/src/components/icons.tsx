@@ -22,6 +22,7 @@ import {
   LuAudioLines,
   LuPaperclip,
   LuCircleAlert,
+  LuClock,
   LuCircleCheck,
   LuCircleHelp,
   LuCompass,
@@ -124,6 +125,7 @@ export const SquareIcon = lucide(LuSquare);
 export const MoreIcon = lucide(LuEllipsis);
 export const HelpIcon = lucide(LuCircleHelp);
 export const AlertIcon = lucide(LuCircleAlert);
+export const ClockIcon = lucide(LuClock);
 export const MailIcon = lucide(LuMail);
 export const PencilIcon = lucide(LuPencil);
 export const MessageIcon = lucide(LuMessageCircle);

@@ -562,6 +562,16 @@ function appearance(dark: boolean) {
       fontFamily: '"DM Sans", system-ui, sans-serif',
       borderRadius: '12px',
     },
+    // Fokus er én streg i tekstfarven, som appens egne felter (index.css), i
+    // stedet for Stripes glød. Den åbne liste i et valgfelt tegner browseren
+    // selv, så den kan ikke ændres.
+    rules: {
+      '.Input:focus': {
+        borderColor: token('--color-base-content'),
+        boxShadow: `inset 0 0 0 1px ${token('--color-base-content')}`,
+        outline: 'none',
+      },
+    },
   };
 }
 

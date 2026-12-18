@@ -21,6 +21,7 @@ import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { DB } from '../db/db.module';
 import { OutlineService } from '../outline/outline.service';
+import { QueueUnavailableException } from '../queues/enqueue';
 
 /**
  * Bogens story bible (docs/BOOK_PIPELINE.md, fase 2). Udtrækket kører i
@@ -182,7 +183,11 @@ export class FactsService {
       .update(storyBibles)
       .set({ status: 'approved', approvedAt: new Date() })
       .where(eq(storyBibles.bookId, bookId));
-    await this.outline.draft(bookId);
+    // Kan køen ikke nås, er fakta godkendt alligevel: dispositionen står som
+    // fejlet, og overblikket viser "Prøv igen".
+    await this.outline.draft(bookId).catch((error: unknown) => {
+      if (!(error instanceof QueueUnavailableException)) throw error;
+    });
     return this.get(userId, bookId);
   }
 

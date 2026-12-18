@@ -7,6 +7,7 @@ import {
   useBookLiveUpdates,
   useBookOutline,
   useBookStory,
+  useRetryOutline,
 } from '@storvify/api-client';
 import {
   answersEditable,
@@ -31,6 +32,7 @@ import {
   WaitingProgress,
 } from '../../components/book/flow';
 import {
+  AlertIcon,
   BookOpenIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -41,12 +43,14 @@ import {
   MicIcon,
   PencilIcon,
   PlusIcon,
+  RetryIcon,
 } from '../../components/icons';
 import { BookCover } from '../../components/book/book-cover';
 import { BookProgress } from '../../components/book/book-progress';
 import { StoryGuide } from '../../components/book/story-guide';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TopicBar, TopicMark } from '../../components/book/topic-progress';
+import { FormError } from '../../components/ui/form-error';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
@@ -517,7 +521,10 @@ function Journey({
                     ? 'journey.drafting'
                     : step === 'facts' && state === 'current' && extracting
                       ? 'journey.extracting'
-                      : `journey.${step}`,
+                      : // Efter købet passer "Efter købet …" ikke længere.
+                        step === 'finishing' && state !== 'upcoming'
+                        ? 'journey.finishingPaid'
+                        : `journey.${step}`,
                 )}
               </p>
               {step === 'finishing' && stage === 'writing' && book.chapters.total > 0 && (
@@ -624,12 +631,13 @@ function UnclearNotice({ book, topics }: { book: Book; topics: BookAnswers['topi
   );
 }
 
-// Fejler dispositionen, mens vi lægger kapitlerne, kan den startes igen på
-// /outline. Ellers står intet her: scenen i kortets sted og den aktive prik i
-// rejsen viser, at der arbejdes.
+// Fejler dispositionen, mens vi lægger kapitlerne, startes den igen herfra
+// med det samme. Ellers står intet her: scenen i kortets sted og den aktive
+// prik i rejsen viser, at der arbejdes.
 function DraftingFailed({ book }: { book: Book }) {
   const { t } = useI18n();
   const outline = useBookOutline(book.id);
+  const retry = useRetryOutline(book.id);
   if (outline.data?.status !== 'failed') return null;
   return (
     <section
@@ -637,14 +645,34 @@ function DraftingFailed({ book }: { book: Book }) {
       aria-live="polite"
       className="mt-6 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6"
     >
-      <h2 id="drafting" className="text-xl font-bold leading-snug">
-        {t('drafting.failed')}
-      </h2>
-      <p className="mt-1.5 text-[15px] leading-relaxed sv-muted">{t('drafting.failedLead')}</p>
-      <Link to={bookPath(book, 'outline')} className={JOURNEY_BUTTON}>
-        {t('outline.retry')}
-        <ChevronRightIcon className="size-4" />
-      </Link>
+      {/* Ikonet står på linje med titlen, som fluebenet på fakta-sidens
+          færdig-kort. Fejlen står lige over knappen, den hører til, og
+          knappen fylder bunden, fordi det er det eneste, man kan gøre her. */}
+      <div className="flex items-center gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/20 text-secondary">
+          <AlertIcon className="size-4.5" />
+        </span>
+        <h2 id="drafting" className="text-xl font-bold leading-snug">
+          {t('drafting.failed')}
+        </h2>
+      </div>
+      <p className="mt-2.5 text-[15px] leading-relaxed sv-muted">{t('drafting.failedLead')}</p>
+      <div className="mt-5 flex flex-col gap-3">
+        {retry.isError && <FormError>{t('outline.error')}</FormError>}
+        <button
+          type="button"
+          onClick={() => retry.mutate()}
+          disabled={retry.isPending}
+          className="btn btn-primary h-12 w-full rounded-full text-base font-medium"
+        >
+          {retry.isPending ? (
+            <span className="loading loading-spinner loading-sm" />
+          ) : (
+            <RetryIcon className="size-4" />
+          )}
+          {t('outline.retry')}
+        </button>
+      </div>
     </section>
   );
 }
