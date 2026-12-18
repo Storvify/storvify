@@ -15,7 +15,12 @@ export function createDb(url: string) {
   // for evigt, og en forbindelse, som netværket har lukket i stilhed, kan hænge
   // og blokere poolen. max_lifetime (30-60 min) og connect_timeout (30 s) er
   // allerede sat som standard i postgres.js.
-  const client = postgres(url, { prepare: false, max: 5, idle_timeout: 20, onnotice: () => {} });
+  // max: poolerens session mode giver kun 15 klienter i alt (pool_size), og de
+  // deles af prod-api, prod-worker og de lokale dev-processer, som rammer samme
+  // database. Med 5 pr. proces var poolen fuld ved tre processer, og prod-api'en
+  // fik "max clients reached" (18. dec. 2026). 3 pr. proces giver plads til fire
+  // processer plus migrations og scripts.
+  const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {} });
   return drizzle(client, { schema, casing: 'snake_case' });
 }
 
