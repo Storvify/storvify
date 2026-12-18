@@ -1,12 +1,13 @@
 import { answerMainAsk, answerSourceParts, bookPath, mainQuestionOf, type Answer, type Ask, type BookStory } from '@storvify/shared';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { Sheet } from '../../components/ui/sheet';
+import { Loader } from '../../components/ui/loader';
 
 /**
  * Det, man har fortalt under emnet (webbens ToldSheet): tråden med
@@ -35,7 +36,6 @@ export function ToldSheet({
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
-  const { colors } = useTheme();
   const [expanded, setExpanded] = useState<string | null>(null);
   // Svarene samlet under det spørgsmål, de svarer på, i den rækkefølge
   // spørgsmålene først blev besvaret.
@@ -105,7 +105,7 @@ export function ToldSheet({
                       </Text>
                     ) : (
                       <View className="flex-row items-center gap-2">
-                        <ActivityIndicator size="small" color={colors.baseContent} />
+                        <Loader size={20} label={false} />
                         <Text variant="bodySm" muted>
                           {t('answers.transcribing')}
                         </Text>

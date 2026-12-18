@@ -2,7 +2,7 @@ import { useStartFacts } from '@storvify/api-client';
 import { bookPath, topicMinutes, type Answer } from '@storvify/shared';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { SideSlot } from './slots';
 import { TopicRing } from './topic-progress';
+import { Loader } from '../../components/ui/loader';
 
 // Idéerne til et åbent spørgsmål står højst så mange ad gangen, og knappen
 // skifter til de næste; de deles ligeligt, så sidste omgang ikke står med én.
@@ -75,7 +76,6 @@ const SLOW_SAVE_MS = 15_000;
 /** Mens lyden gemmes, så man kan se, at der sker noget. */
 export function SavingAnswer() {
   const { t } = useI18n();
-  const { colors } = useTheme();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SLOW_SAVE_MS);
@@ -86,7 +86,7 @@ export function SavingAnswer() {
       <Text variant="body" className="font-sans-medium">
         {t('interview.savingAnswer')}
       </Text>
-      <ActivityIndicator color={colors.accent} />
+      <Loader size={24} label={false} />
       {slow && (
         <Text variant="bodySm" muted className="text-center">
           {t('interview.savingSlow')}

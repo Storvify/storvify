@@ -99,7 +99,7 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             className={`min-h-11 flex-1 items-center justify-center rounded-field px-2.5 ${checked ? 'bg-primary' : ''}`}
           >
-            <Text variant="bodySm" numberOfLines={1} className={checked ? 'font-sans-bold text-primary-content' : 'font-sans-medium'}>
+            <Text variant="bodySm" numberOfLines={1} adjustsFontSizeToFit className={checked ? 'font-sans-bold text-primary-content' : 'font-sans-medium'}>
               {option.label}
             </Text>
           </Pressable>

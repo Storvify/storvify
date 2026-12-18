@@ -1,7 +1,7 @@
 import Slider from '@react-native-community/slider';
 import { clock, spokenClock } from '@storvify/shared';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
@@ -9,6 +9,7 @@ import { useIsRecording } from './audio-mode';
 import { cycleRate, nextChapter, previousChapter, seek, SKIP, skip, toggle } from './engine';
 import { usePlayerTheme } from './player-theme';
 import { usePlayer, usePlayerTime } from './use-player';
+import { Loader } from '../../components/ui/loader';
 
 // Afspillerens knapper og tidslinje. De står på bordeaux, så de skal ligge i en
 // View med farverne fra usePlayerTheme.
@@ -29,7 +30,7 @@ export function PlayButton({ size }: { size: number }) {
       className={`shrink-0 items-center justify-center rounded-full bg-primary-content active:opacity-85 ${recording ? 'opacity-40' : ''}`}
     >
       {loading && playing ? (
-        <ActivityIndicator color={colors.primary} />
+        <Loader size={24} label={false} />
       ) : (
         <Icon name={playing ? 'pause' : 'play'} size={size * 0.42} color={colors.primary} />
       )}

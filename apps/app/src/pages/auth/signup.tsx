@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
+import { AccountExistsDialog } from '../../components/auth/account-exists-dialog';
 import { AuthShell } from '../../components/auth/auth-shell';
 import { FormError } from '../../components/ui/form-error';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
@@ -8,7 +9,7 @@ import { GiftEntry } from '../../components/gifts/gift-entry';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
 import { getPendingGift } from '../../lib/pending-gift';
-import { PASSWORD_MIN_LENGTH } from '@storvify/shared';
+import { isExistingAccount, PASSWORD_MIN_LENGTH } from '@storvify/shared';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/use-session';
 
@@ -21,6 +22,9 @@ export function Signup() {
   const { locale, t } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Mailen har allerede en konto: dialogen tilbyder login i stedet for kodetrinnet.
+  const [exists, setExists] = useState<string | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = usePendingEmail(SIGNUP_EMAIL_KEY);
   const location = useLocation();
   const [typedEmail, setTypedEmail] = useState((location.state as { email?: string } | null)?.email ?? '');
@@ -46,7 +50,7 @@ export function Signup() {
     const address = String(form.get('email'));
     setError(null);
     setPending(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: address,
       password: String(form.get('password')),
       options: { data: { locale } },
@@ -54,6 +58,11 @@ export function Signup() {
     setPending(false);
     if (error) {
       setError(t(error.code === 'weak_password' ? 'signup.errorWeakPassword' : 'signup.errorGeneric'));
+      return;
+    }
+    // Kontoen findes allerede: Supabase sender ingen kode, så vis login i stedet.
+    if (isExistingAccount(data.user)) {
+      setExists(address);
       return;
     }
     setEmail(address);
@@ -98,6 +107,7 @@ export function Signup() {
             <label htmlFor="signup-email">{t('login.email')}</label>
           </legend>
           <input
+            ref={emailRef}
             id="signup-email"
             name="email"
             type="email"
@@ -134,6 +144,15 @@ export function Signup() {
           {pending ? t('signup.submitting') : t('signup.submit')}
         </button>
       </form>
+      {exists && (
+        <AccountExistsDialog
+          email={exists}
+          onClose={(otherEmail) => {
+            setExists(null);
+            if (otherEmail) emailRef.current?.focus();
+          }}
+        />
+      )}
     </AuthShell>
   );
 }

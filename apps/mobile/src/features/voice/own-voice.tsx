@@ -2,7 +2,7 @@ import { queryKeys, useBookVoice, useGiveVoiceConsent } from '@storvify/api-clie
 import { VOICE_CONSENT_VERSION, type VoiceSampleIssue } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -10,6 +10,7 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
+import { Loader } from '../../components/ui/loader';
 
 const POINTS = ['voice.point.own', 'voice.point.delete', 'voice.point.withdraw'] as const;
 
@@ -35,7 +36,7 @@ export function OwnVoice({ bookId, onRecord }: { bookId: string; onRecord: (issu
     if (hasSample) void queryClient.invalidateQueries({ queryKey: queryKeys.books.sample(bookId) });
   }, [hasSample, bookId, queryClient]);
 
-  if (voice.isPending) return <ActivityIndicator color={colors.primary} />;
+  if (voice.isPending) return <Loader size={24} />;
   if (!voice.data) return <Alert message={t('voice.error')} />;
   const data = voice.data;
 
@@ -53,7 +54,7 @@ export function OwnVoice({ bookId, onRecord }: { bookId: string; onRecord: (issu
   if (data.extracting) {
     return (
       <View accessibilityLiveRegion="polite" className="flex-row items-center gap-3">
-        <ActivityIndicator color={colors.primary} />
+        <Loader size={24} label={false} />
         <View className="flex-1 gap-0.5">
           <Text className="font-sans-bold">{t('voice.preparingTitle')}</Text>
           <Text variant="bodySm" muted>

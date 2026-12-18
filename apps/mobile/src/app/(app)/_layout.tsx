@@ -47,6 +47,7 @@ function Screens() {
   const { session } = useSession();
   const { data: profile, isPending, error, refetch, isRefetching } = useProfile(session?.user.id ?? '');
   const { t } = useI18n();
+  const { colors } = useTheme();
 
   if (isPending) return <Loading />;
   // Uden profilen ved vi ikke, om brugeren har givet samtykke 1, så appen åbner ikke.
@@ -64,7 +65,8 @@ function Screens() {
   // En skærm, der ikke står her, er ikke bag vagten, så nye skærme skal på listen.
   const complete = isProfileComplete(profile);
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
+    // Egen baggrund, så den forrige skærm ikke ses igennem, mens den næste glider ind.
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.base100 } }}>
       <Stack.Protected guard={complete}>
         <Stack.Screen name="index" />
         <Stack.Screen name="settings/index" />

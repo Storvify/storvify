@@ -647,8 +647,8 @@ function TopicEditor({
 }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const update = useUpdateAnswer(book.id);
-  const retry = useRetryTranscription(book.id);
+  const update = useUpdateAnswer(id);
+  const retry = useRetryTranscription(id);
   // Kun de felter, der er rettet i. Resten viser svarets tekst, så et nyt
   // svar (fortalt her på siden, eller et lydsvar, der er skrevet ned) kommer
   // med, uden at rettelserne i de andre felter forsvinder.
@@ -758,7 +758,7 @@ function TopicEditor({
   const [menuFor, setMenuFor] = useState<Topic['answers'][number] | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const removeAnswer = useUpdateAnswer(book.id);
+  const removeAnswer = useUpdateAnswer(id);
 
   function copy(answer: Topic['answers'][number]) {
     void navigator.clipboard.writeText(draftOf(answer).trim()).then(() => {

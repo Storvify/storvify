@@ -8,7 +8,7 @@ import {
 import { bookPath, type BookMemories, type GapQuestion } from '@storvify/shared';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
@@ -16,13 +16,13 @@ import { Button } from '../../components/ui/button';
 import { ProgressBar } from '../../components/ui/progress-bar';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
-import { useTheme } from '../../lib/theme';
 import { SavingAnswer } from '../interview/parts';
 import { RecordingCard } from '../interview/recording-card';
 import { MainSlot, SideSlot, Slots } from '../interview/slots';
 import { audioBody, loadDraft, useAnswerParts, useRecorder, type Recording } from '../recording';
 import { Gaps, Idea, MemoryList } from './parts';
 import { WriteMemory } from './write-memory';
+import { Loader } from '../../components/ui/loader';
 
 /**
  * Fortæl frit (webbens pages/book/memories.tsx, docs/STORY_FLOW.md): ingen
@@ -319,10 +319,9 @@ function Told({ id, data, enough }: { id: string; data: BookMemories; enough: bo
 
 function FindingGaps() {
   const { t } = useI18n();
-  const { colors } = useTheme();
   return (
     <View accessibilityLiveRegion="polite" className="flex-row items-center gap-3">
-      <ActivityIndicator color={colors.primary} />
+      <Loader size={24} label={false} />
       <Text muted className="flex-1">
         {t('memories.gapsFinding')}
       </Text>

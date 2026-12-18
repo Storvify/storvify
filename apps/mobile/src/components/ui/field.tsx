@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentRef, type Ref } from 'react';
 import { TextInput, View } from 'react-native';
 import { useTheme } from '../../lib/theme';
 import { Text } from './text';
@@ -21,6 +21,7 @@ export function Field({
   error,
   kind = 'text',
   placeholder,
+  inputRef,
 }: {
   label: string;
   value: string;
@@ -28,6 +29,8 @@ export function Field({
   error?: string;
   kind?: keyof typeof kinds;
   placeholder?: string;
+  // Så skærmen kan sætte fokus i feltet.
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const { colors, textScale } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -38,6 +41,7 @@ export function Field({
         {label}
       </Text>
       <TextInput
+        ref={inputRef}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

@@ -34,18 +34,20 @@ export function NowDot({ size }: { size: number }) {
 
 const spin = { from: { transform: [{ rotate: '0deg' }] }, to: { transform: [{ rotate: '360deg' }] } };
 
-/** Buen, der løber rundt om trinnets prik, mens Storvify arbejder. */
-export function WorkingArc({ size }: { size: number }) {
+/**
+ * Buen, der løber rundt om trinnets prik, mens Storvify arbejder. Ligger oven på
+ * ringens kant på 2 og følger dens størrelse (h-7 er ikke 28 i appen).
+ */
+export function WorkingArc() {
   const { colors } = useTheme();
   const still = useReducedMotion();
   if (still) return null;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: -2, left: -2 }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: -2, right: -2, bottom: -2, left: -2 }}>
       <Animated.View
         style={{
-          width: size + 4,
-          height: size + 4,
-          borderRadius: (size + 4) / 2,
+          flex: 1,
+          borderRadius: 999,
           borderWidth: 2,
           borderColor: 'transparent',
           borderTopColor: colors.primary,

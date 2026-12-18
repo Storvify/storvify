@@ -30,14 +30,13 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
-import { useTheme } from '../../lib/theme';
 import { latestDraftTopic, loadDraft, audioBody, useAnswerParts, useRecorder, type Recording } from '../recording';
 import { InterviewGuide, interviewGuideSeen, TellingGuide, VoiceConsentSheet, voiceAsked } from './guides';
 import { Finished, Ideas, SavingAnswer, ToldButton } from './parts';
@@ -48,6 +47,7 @@ import { deleteTopicTextDrafts } from './text-drafts';
 import { ToldSheet } from './told-sheet';
 import { TopicBar } from './topic-progress';
 import { WriteCard } from './write-card';
+import { Loader } from '../../components/ui/loader';
 
 // Så længe ventes der på emnets næste spørgsmål, før man får valget mellem at
 // fortælle mere om emnet og gå videre.
@@ -95,7 +95,6 @@ export function InterviewScreen({
   shape: TopicShape | null;
 }) {
   const { t, locale } = useI18n();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ topic?: string; more?: string; main?: string; question?: string; write?: string }>();
   const fromParam = topics.findIndex((topic) => topic.key === params.topic);
@@ -519,7 +518,9 @@ export function InterviewScreen({
                 <Text variant="body" muted>
                   {t('interview.waitingLead')}
                 </Text>
-                <ActivityIndicator color={colors.accent} className="self-start" />
+                <View className="self-start">
+                  <Loader size={24} label={false} />
+                </View>
               </View>
             ) : (
               <>

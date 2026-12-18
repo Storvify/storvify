@@ -28,7 +28,6 @@ import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useFocusEffect, useNavigation, usePreventRemove, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -55,6 +54,7 @@ import { NextQuestion } from './next-question';
 import { TellMore } from './tell-more';
 import { TextArea } from './text-area';
 import { ThreadRow } from './thread-row';
+import { Loader } from '../../components/ui/loader';
 
 type Topic = BookAnswers['topics'][number];
 
@@ -368,7 +368,7 @@ function TopicEditor({
                         return (
                           <ThreadRow key={answer.id} kind="voice" line={line}>
                             <View className="flex-row items-center gap-2.5 pb-4 pt-0.5">
-                              <ActivityIndicator size="small" color={colors.baseContent} />
+                              <Loader size={20} label={false} />
                               <Text muted>{t('answers.transcribing')}</Text>
                             </View>
                           </ThreadRow>

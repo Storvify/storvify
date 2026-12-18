@@ -36,7 +36,7 @@ export default function Settings() {
             <Text className="font-sans-bold" numberOfLines={1}>
               {profile?.name ?? user.email ?? t('account.guest')}
             </Text>
-            <Text variant="bodySm" muted numberOfLines={1}>
+            <Text variant="bodySm" muted>
               {t('settings.account.summary')}
             </Text>
           </View>

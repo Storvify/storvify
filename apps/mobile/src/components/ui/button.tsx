@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTheme } from '../../lib/theme';
 import { Icon, type IconName } from '../icons';
 import { Text } from './text';
+import { Loader } from './loader';
 
 // Knapper er piller uden kant (docs/STYLEGUIDE.md, "Knapper"). En knap skiller
 // sig ud med sin flade: primary til den vigtigste handling, soft til andre,
@@ -48,7 +49,7 @@ export function Button({
       onPress={onPress}
       className={`min-h-12 flex-row items-center justify-center gap-2 rounded-field px-6 active:opacity-80 ${surface[variant].box} ${off ? 'opacity-60' : ''} ${className}`}
     >
-      {loading ? <ActivityIndicator color={tint} /> : icon ? <Icon name={icon} size={20} color={tint} /> : null}
+      {loading ? <Loader size={20} label={false} /> : icon ? <Icon name={icon} size={20} color={tint} /> : null}
       <View>
         <Text variant="body" className={`font-sans-medium ${surface[variant].text}`}>
           {label}

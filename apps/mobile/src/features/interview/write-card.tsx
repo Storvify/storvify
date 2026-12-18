@@ -1,7 +1,7 @@
 import { useDictate, useSaveTextAnswer } from '@storvify/api-client';
 import { askInput, type Ask } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, TextInput, View } from 'react-native';
+import { Linking, Pressable, TextInput, View } from 'react-native';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -10,6 +10,7 @@ import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { audioBody, useRecorder } from '../recording';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from './text-drafts';
+import { Loader } from '../../components/ui/loader';
 
 /**
  * Bunden, når man skriver i stedet for at tale (webbens WriteCard): et felt,
@@ -206,7 +207,7 @@ function DictateButton({
         className={`min-h-12 flex-row items-center justify-center gap-2 self-start rounded-field px-5 ${state === 'recording' ? 'bg-accent' : 'bg-base-200 active:bg-base-300'}`}
       >
         {state === 'writing' ? (
-          <ActivityIndicator size="small" color={colors.baseContent} />
+          <Loader size={20} label={false} />
         ) : (
           <Icon name="mic" size={20} color={state === 'recording' ? colors.accentContent : colors.baseContent} />
         )}

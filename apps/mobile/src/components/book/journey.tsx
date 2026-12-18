@@ -250,7 +250,7 @@ function StageMark({ state, working, locked }: { state: StageState; working: boo
       <View
         className={`h-7 w-7 items-center justify-center rounded-full border-2 bg-base-100 ${working ? 'border-primary/25' : 'border-primary'}`}
       >
-        {working ? <WorkingArc size={28} /> : null}
+        {working ? <WorkingArc /> : null}
         {working ? <NowDot size={10} /> : <View className="h-2.5 w-2.5 rounded-full bg-primary" />}
       </View>
     );

@@ -34,8 +34,9 @@ export default function BookHome() {
   const { playBook } = usePlayerSheet();
   const scroll = useRef<ScrollViewInstance>(null);
   const listY = useRef(0);
-  // Hvor man slap i læseren og i lydbogen. Læses igen, hver gang siden vises.
-  const [place, setPlace] = useState<{ read: string | null; heard: boolean }>({ read: null, heard: false });
+  // Hvor man slap i læseren, og kapitlet, man slap i lydbogen (null: ikke
+  // begyndt). Læses igen, hver gang siden vises.
+  const [place, setPlace] = useState<{ read: string | null; heard: number | null }>({ read: null, heard: null });
   const bookId = book?.id;
 
   useFocusEffect(
@@ -44,7 +45,7 @@ export default function BookHome() {
       let gone = false;
       void Promise.all([readerPlace(bookId), listeningPlace(bookId)]).then(([read, heard]) => {
         const begun = heard !== null && (heard.chapterIndex > 0 || heard.seconds > 0);
-        if (!gone) setPlace({ read, heard: begun });
+        if (!gone) setPlace({ read, heard: begun ? heard.chapterIndex : null });
       });
       return () => {
         gone = true;
@@ -88,6 +89,7 @@ export default function BookHome() {
       ? openChapter(player.chapterIndex)
       : openPage(sheets.findIndex((page) => place.read !== null && page.paragraphIds.includes(place.read)));
   const listenable = audio !== undefined && playable.size > 0;
+  const heard = here ? player.chapterIndex : place.heard;
 
   return (
     <View className="flex-1 bg-base-100">
@@ -117,9 +119,9 @@ export default function BookHome() {
             </Text>
           </View>
           {listenable ? (
-            <View className="flex-row items-center gap-1.5 rounded-selector bg-accent px-3 py-1.5">
-              <Icon name="audioLines" size={16} color={colors.accentContent} />
-              <Text variant="bodySm" className="shrink font-sans-medium text-accent-content">
+            <View className="flex-row items-center gap-1.5">
+              <Icon name="mic" size={16} color={colors.baseContent} />
+              <Text variant="bodySm" muted className="shrink">
                 {audio.voice === 'own'
                   ? t('player.ownVoice')
                   : t('player.stockVoice', { name: t(`sample.voices.${audio.voice}`) })}
@@ -130,37 +132,52 @@ export default function BookHome() {
 
         <View className="gap-3">
           {listenable ? (
-            <>
-              <Button
-                icon="play"
-                label={t(here || place.heard ? 'mobile.player.resume' : 'book.player')}
-                onPress={() => playBook(book, audio, here ? player.chapterIndex : undefined)}
-                className="min-h-14"
-              />
-              <Button variant="soft" icon="book" label={t('book.readChapter')} onPress={read} className="min-h-14" />
-            </>
-          ) : (
-            <Button icon="book" label={t('book.reader')} onPress={read} className="min-h-14" />
-          )}
-          {/* Kun skaberen deler bogen (docs/DOMAIN.md, "Adgang til en bog"). Dialogen åbnes på web indtil videre. */}
-          {book.role === 'creator' ? (
-            <Button
-              variant="soft"
-              icon="userPlus"
-              label={t('books.menu.share')}
-              onPress={() => void Linking.openURL(`${appUrl}${bookPath(book, 'read')}`)}
-              className="min-h-14"
-            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => playBook(book, audio, here ? player.chapterIndex : undefined)}
+              className="min-h-[72px] flex-row items-center gap-4 rounded-box bg-primary px-5 py-3 active:opacity-80"
+            >
+              <Icon name="play" size={26} color={colors.primaryContent} />
+              <View className="min-w-0 flex-1">
+                <Text className="font-sans-bold text-primary-content">
+                  {t(heard === null ? 'book.player' : 'mobile.player.resume')}
+                </Text>
+                {heard === null ? null : (
+                  <Text variant="bodySm" className="text-primary-content/80">
+                    {t('player.chapter', { current: heard + 1, total: list.length })}
+                  </Text>
+                )}
+              </View>
+            </Pressable>
           ) : null}
+          <View className="flex-row gap-3">
+            <Button
+              variant={listenable ? 'soft' : 'primary'}
+              icon="book"
+              label={t(listenable ? 'book.readChapter' : 'book.reader')}
+              onPress={read}
+              className="min-h-14 flex-1 px-3"
+            />
+            {/* Kun skaberen deler bogen (docs/DOMAIN.md, "Adgang til en bog"). Dialogen åbnes på web indtil videre. */}
+            {book.role === 'creator' ? (
+              <Button
+                variant="soft"
+                icon="userPlus"
+                label={t('mobile.book.share')}
+                onPress={() => void Linking.openURL(`${appUrl}${bookPath(book, 'read')}`)}
+                className="min-h-14 flex-1 px-3"
+              />
+            ) : null}
+          </View>
         </View>
 
         <View
           onLayout={(event) => {
             listY.current = event.nativeEvent.layout.y;
           }}
-          className="gap-1"
+          className="gap-2.5"
         >
-          <Text variant="label" muted accessibilityRole="header" className="px-1 pb-2">{t('review.chapterNav')}</Text>
+          <Text variant="label" muted accessibilityRole="header" className="px-1">{t('review.chapterNav')}</Text>
           {list.map((chapter) => {
             const count = pageCount(chapter.wordCount);
             const now = here && player.chapterIndex === chapter.index;
@@ -173,6 +190,7 @@ export default function BookHome() {
                 title={chapter.title}
                 detail={now ? t('player.nowPlaying') : t(count === 1 ? 'review.pages.one' : 'review.pages.other', { count })}
                 current={now}
+                card
                 role={sound ? 'button' : 'link'}
                 onPress={() => (sound ? playBook(book, audio, chapter.index) : openChapter(chapter.index))}
               >

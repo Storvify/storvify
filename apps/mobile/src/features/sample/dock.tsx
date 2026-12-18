@@ -1,14 +1,29 @@
 import { queryKeys, useApiClient } from '@storvify/api-client';
 import type { BookSample, SampleTrack, SampleVoice } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
+import { useTheme, varsFor } from '../../lib/theme';
 import { Progress, SoundWave, stop, useIsRecording, usePlayerTheme } from '../player';
 import { useClip } from '../voice/use-clip';
+import { Loader } from '../../components/ui/loader';
+
+// Købsbjælken (sv-bar på web): bordeaux i lys, som afspilleren, og i mørk den
+// mørke temas egen flade (base-200) med dens tekst i stedet for lys bordeaux.
+function useBarTheme() {
+  const player = usePlayerTheme();
+  const { scheme, colors } = useTheme();
+  const dark = useMemo(() => {
+    if (scheme === 'light') return null;
+    const bar = { ...colors, primary: colors.base200, primaryContent: colors.baseContent };
+    return { vars: varsFor(bar), colors: bar };
+  }, [scheme, colors]);
+  return dark ?? player;
+}
 
 export const clipId = (bookId: string, voice: SampleVoice) => `sample:${bookId}:${voice}`;
 
@@ -20,7 +35,7 @@ export const clipId = (bookId: string, voice: SampleVoice) => `sample:${bookId}:
  */
 export function Dock({ message, note, children }: { message: string | null; note?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { vars } = usePlayerTheme();
+  const { vars } = useBarTheme();
   return (
     <View style={[vars, { paddingBottom: Math.max(insets.bottom, 12) }]} className="gap-3 bg-primary px-4 pt-3">
       {children}
@@ -49,7 +64,6 @@ export function DockAction({
   loading?: boolean;
   disabled?: boolean;
 }) {
-  const { colors } = usePlayerTheme();
   const off = disabled || loading;
   return (
     <Pressable
@@ -59,7 +73,7 @@ export function DockAction({
       onPress={onPress}
       className={`min-h-14 flex-row items-center justify-center gap-2 rounded-field px-6 active:opacity-85 ${off ? 'bg-primary-content/15' : 'bg-secondary'}`}
     >
-      {loading ? <ActivityIndicator color={colors.primaryContent} /> : null}
+      {loading ? <Loader size={20} label={false} /> : null}
       <Text className={`font-sans-bold ${off ? 'text-primary-content/60' : 'text-secondary-content'}`}>{label}</Text>
     </Pressable>
   );
@@ -86,7 +100,7 @@ export function SamplePlayer({
   note?: string;
 }) {
   const { t } = useI18n();
-  const { colors } = usePlayerTheme();
+  const { colors } = useBarTheme();
   const recording = useIsRecording();
   const api = useApiClient();
   const queryClient = useQueryClient();
@@ -155,7 +169,7 @@ export function SamplePlayer({
           className="h-14 w-14 items-center justify-center rounded-full bg-primary-content active:opacity-85"
         >
           {playing && loading ? (
-            <ActivityIndicator color={colors.primary} />
+            <Loader size={24} label={false} />
           ) : (
             <Icon name={playing ? 'pause' : 'play'} size={24} color={colors.primary} />
           )}

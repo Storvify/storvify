@@ -11,12 +11,14 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { deviceLocale, I18nProvider, useI18n } from '../i18n/i18n';
+import { StartupSplash } from '../components/ui/startup-splash';
 import { api } from '../lib/api';
 import { Sentry } from '../lib/sentry';
 import { SessionProvider, useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
 import { themeVars, useTheme } from '../lib/theme';
 
+// StartupSplash skjuler den, når den selv er på skærmen.
 SplashScreen.preventAutoHideAsync();
 
 // 401 betyder, at api'en ikke kender sessionen længere, fx fordi enheden er
@@ -67,28 +69,25 @@ function Shell() {
     return () => data.subscription.unsubscribe();
   }, [setLocale]);
 
-  useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
-
-  if (!ready) return null;
-
   return (
     <View style={themeVars[scheme]} className="flex-1 bg-base-100">
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <ThemeProvider value={navTheme}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
-          {/* Under glemt adgangskode er der en session, men brugeren bliver i (auth) til den nye adgangskode er gemt. */}
-          <Stack.Protected guard={!!session && !recovering}>
-            <Stack.Screen name="(app)" />
-          </Stack.Protected>
-          <Stack.Protected guard={!session || recovering}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Screen name="auth" />
-          <Stack.Screen name="dev/komponenter" />
-        </Stack>
-      </ThemeProvider>
+      {ready ? (
+        <ThemeProvider value={navTheme}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
+            {/* Under glemt adgangskode er der en session, men brugeren bliver i (auth) til den nye adgangskode er gemt. */}
+            <Stack.Protected guard={!!session && !recovering}>
+              <Stack.Screen name="(app)" />
+            </Stack.Protected>
+            <Stack.Protected guard={!session || recovering}>
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Screen name="auth" />
+            <Stack.Screen name="dev/komponenter" />
+          </Stack>
+        </ThemeProvider>
+      ) : null}
+      <StartupSplash ready={ready} />
     </View>
   );
 }

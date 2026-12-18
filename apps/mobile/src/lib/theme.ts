@@ -32,8 +32,8 @@ function channels(hex: string): string {
   return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
 }
 
-function themeFor(palette: Palette) {
-  const colors = tokens.colors[palette];
+/** Klassernes variabler for et sæt farver, fx en palet med primary byttet ud. */
+export function varsFor(colors: Record<ColorRole, string>) {
   return vars(
     Object.fromEntries(
       (Object.keys(cssName) as ColorRole[]).map((role) => [
@@ -45,7 +45,7 @@ function themeFor(palette: Palette) {
 }
 
 export const themeVars = Object.fromEntries(
-  (Object.keys(tokens.colors) as Palette[]).map((palette) => [palette, themeFor(palette)]),
+  (Object.keys(tokens.colors) as Palette[]).map((palette) => [palette, varsFor(tokens.colors[palette])]),
 ) as Record<Palette, ReturnType<typeof vars>>;
 
 /** Profilens visning (indstillinger). Uden den, fx før login, følger temaet telefonen. */
