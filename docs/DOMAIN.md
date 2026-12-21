@@ -133,13 +133,15 @@ interviewblok er ikke bygget.
   med gavekortet", og bogen er betalt med det samme uden Stripe.
 - **Fortrydelsesret.** Bogen er digitalt indhold, så fortrydelsesretten
   bortfalder, når skrivningen går i gang, men kun med brugerens udtrykkelige
-  samtykke (forbrugeraftaleloven § 18, stk. 2, nr. 13). Over knappen står et
-  flueben, der ikke er sat fra start, og knappen (og Apple Pay og Google Pay)
-  kan først trykkes, når det er sat. Tidspunktet gemmes i
+  samtykke (forbrugeraftaleloven § 18, stk. 2, nr. 13). Over betalingen står en
+  tekst om, at bogen går i gang med det samme, og at fortrydelsesretten så
+  bortfalder; der er intet flueben, så at betale (knappen, Apple Pay eller
+  Google Pay) er samtykket. Besluttet 21. dec. 2026 af Marc; om en tekst uden
+  flueben er nok som udtrykkeligt samtykke, er ikke afklaret. Tidspunktet gemmes i
   `orders.withdrawal_waived_at`: ved kortbetaling lige før Stripe bekræfter
   (`POST /books/:id/sample/checkout/waive-withdrawal`, fordi ordren oprettes,
   når siden åbner), ved gavekort i selve købet (`waiveWithdrawal`). Linket
-  "Læs om fortrydelsesretten" ved fluebenet åbner vilkårene ved afsnittet
+  "Læs om fortrydelsesretten" i teksten åbner vilkårene ved afsnittet
   Fortrydelsesret (14 dage, hvornår den bortfalder, hvordan man fortryder;
   `legal.ts`). Ikke juridisk tjekket endnu.
 - **Ordrebekræftelse.** Når bogen er betalt (webhooken eller kreditten),

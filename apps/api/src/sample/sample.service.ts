@@ -26,6 +26,7 @@ import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.s
 import { BooksService } from '../books/books.service';
 import { creditBalance, grantGiftCredit, linkGiftsToBook, releaseCredit, reserveCredit } from '../credits/credits';
 import { DB, SUPABASE, type Supabase } from '../db/db.module';
+import { enqueue } from '../queues/enqueue';
 import { RefundsService } from '../refunds/refunds.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
 import { creditCouponName, extraPagesLine } from '../stripe/checkout-lines';
@@ -163,16 +164,18 @@ export class SampleService {
 
   // Samme job-id for samme bog og stemme, så et dobbeltklik ikke laver lyden to gange.
   private async queueTeaser(bookId: string, voice: SampleVoice) {
-    await this.queue.add(
-      'teaser',
-      { bookId, voice },
-      {
-        jobId: `teaser_${bookId}_${voice}`,
-        attempts: 2,
-        backoff: { type: 'exponential', delay: 10_000 },
-        removeOnComplete: true,
-        removeOnFail: true,
-      },
+    await enqueue(
+      this.queue.add(
+        'teaser',
+        { bookId, voice },
+        {
+          jobId: `teaser_${bookId}_${voice}`,
+          attempts: 2,
+          backoff: { type: 'exponential', delay: 10_000 },
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      ),
     );
   }
 
@@ -349,16 +352,18 @@ export class SampleService {
     await this.bookAudio.start(bookId);
     // Ordrebekræftelsen (workeren). Samme job-id pr. ordre, og jobbet bliver
     // liggende en uge, så en gentaget hændelse fra Stripe ikke sender den igen.
-    await this.orderMails.add(
-      JOB_NAMES.orderPaid,
-      { orderId },
-      {
-        jobId: `order-paid_${orderId}`,
-        attempts: 5,
-        backoff: { type: 'exponential', delay: 30_000 },
-        removeOnComplete: { age: 7 * 24 * 3600 },
-        removeOnFail: { age: 7 * 24 * 3600 },
-      },
+    await enqueue(
+      this.orderMails.add(
+        JOB_NAMES.orderPaid,
+        { orderId },
+        {
+          jobId: `order-paid_${orderId}`,
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 30_000 },
+          removeOnComplete: { age: 7 * 24 * 3600 },
+          removeOnFail: { age: 7 * 24 * 3600 },
+        },
+      ),
     );
   }
 

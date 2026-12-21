@@ -1,6 +1,7 @@
-import { tokens, type ColorRole, type TextSize, type Theme } from '@storvify/shared';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ThemeSchema, tokens, type ColorRole, type TextSize, type Theme } from '@storvify/shared';
 import { vars } from 'nativewind';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
 type Scheme = 'light' | 'dark';
@@ -48,7 +49,33 @@ export const themeVars = Object.fromEntries(
   (Object.keys(tokens.colors) as Palette[]).map((palette) => [palette, varsFor(tokens.colors[palette])]),
 ) as Record<Palette, ReturnType<typeof vars>>;
 
-/** Profilens visning (indstillinger). Uden den, fx før login, følger temaet telefonen. */
+// Det sidst valgte tema gemmes på enheden, så opstarten kan vises i det, før
+// profilen er hentet. Det ryddes ved log ud, så login følger telefonen.
+const SAVED_THEME = 'storvify.theme';
+let savedTheme: Theme | null = null;
+const savedThemeLoaded = AsyncStorage.getItem(SAVED_THEME)
+  .then((value) => {
+    const parsed = ThemeSchema.safeParse(value);
+    savedTheme = parsed.success ? parsed.data : null;
+  })
+  .catch(() => undefined);
+
+/** Venter på det gemte tema. Roden viser opstarten først derefter. */
+export function useSavedThemeLoaded() {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    void savedThemeLoaded.then(() => setLoaded(true));
+  }, []);
+  return loaded;
+}
+
+/** Gemmer profilens tema på enheden, eller rydder det (null) ved log ud. */
+export function saveTheme(theme: Theme | null) {
+  savedTheme = theme;
+  void (theme ? AsyncStorage.setItem(SAVED_THEME, theme) : AsyncStorage.removeItem(SAVED_THEME)).catch(() => undefined);
+}
+
+/** Profilens visning (indstillinger). Uden den bruges det gemte tema, og ellers følger temaet telefonen. */
 export type Display = { theme: Theme; highContrast: boolean; textSize: TextSize };
 
 const DisplayContext = createContext<Display | null>(null);
@@ -61,7 +88,7 @@ const textScale: Record<TextSize, number> = { normal: 1, large: 1.125, xlarge: 1
 export function useTheme() {
   const display = useContext(DisplayContext);
   const phone: Scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const theme = display?.theme ?? 'system';
+  const theme = display?.theme ?? savedTheme ?? 'system';
   const scheme: Scheme = theme === 'system' ? phone : theme;
   const highContrast = display?.highContrast ?? false;
   const palette: Palette = highContrast ? (scheme === 'dark' ? 'contrastDark' : 'contrast') : scheme;
