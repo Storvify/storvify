@@ -960,7 +960,9 @@ samtykke 2 (`docs/DOMAIN.md`, "Samtykke").
    pladser.
 
 Bygget: teaseren til smagsprøven (`apps/worker/src/audio/audio.processor.ts`).
-Ét job pr. bog og stemme på køen `audio`: `eleven_multilingual_v2` med
+Ét job pr. bog og stemme på køen `audio`: `eleven_v4` (skiftet fra
+`eleven_multilingual_v2` 21. dec. 2026, fordi årstal og tal ellers lød forkert
+på dansk; samme listepris) med
 timestamps pr. tegn, som laves om til tider pr. ord (`audio_tracks.words`).
 Lyden er mp3 i 192 kbps (`mp3_44100_192`), som kræver ElevenLabs Creator
 eller højere. Storvify er på Creator fra 14. nov. 2026; Instant Voice
@@ -968,6 +970,11 @@ Cloning kræver mindst Starter.
 Egen stemme klones fra stemmeprøven og slettes i `finally`. Storvifys stemmer
 (Ida og Mads) er ElevenLabs' standardstemmer og skal lyttes igennem på dansk.
 Prisen logges i `ai_usage` som `preview_teaser` og tæller med i loftet pr. bog.
+Tal og årstal skrives ud som danske ord, før teksten sendes (`speak()` i
+`elevenlabs.ts`, reglerne i `danish-numbers.ts`): 1962 bliver til "nitten
+hundrede og toogtres", "1. maj" til "første maj". Tiderne flyttes tilbage til
+den viste tekst, så markeringen af ordene passer. Tal, der hører sammen med
+andet (3,5 - 10:30 - 50% - 70'erne), og tallet 1 alene røres ikke.
 Stemmeprøven kan nu komme fra interviewet: udklippet beskrives under "Svarene".
 
 Bygget: hele bogen (jobbet `book` på køen `audio`,
