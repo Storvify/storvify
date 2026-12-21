@@ -54,14 +54,21 @@ export function ruleProblems(draft: Draft): string[] {
  * sorterer buddet fra; appeal er sandsynligheden for, at køberen stopper op,
  * og bruges til at vælge det bedste af et tidspunkts bud.
  */
-export async function jevCheck(hooks: AiHooks, draft: Draft): Promise<{ problems: string[]; appeal: number }> {
+export async function jevCheck(hooks: AiHooks, draft: Draft, taste: string): Promise<{ problems: string[]; appeal: number }> {
   const response = await ask(
     hooks,
     'social_draft_check',
     {
       // graphic: kun teksten på grafikken, det man ser, før man læser opslaget.
-      state: { post: text(draft), graphic: graphicText(draft) },
+      // taste: vores smag fra admin (taste.ts), tom når vi intet har sagt.
+      state: { post: text(draft), graphic: graphicText(draft), taste },
       questions: {
+        ...(taste && {
+          repeats: noul('Laver `post` den samme fejl som et af de afviste opslag i `taste`, ud fra grunden, der står ved det?', {
+            true: 'Opslaget gentager det, der fik et tidligere opslag afvist, fx samme slags uklare krog, samme sælgende tone eller samme kedelige vinkel.',
+            false: 'Opslaget undgår det, de afviste opslag blev afvist for.',
+          }),
+        }),
         clear: noul(
           'En fremmed scroller forbi og ser kun `graphic`. Forstår vedkommende straks, hvad der menes, uden at skulle gætte, hvem der taler, hvad der henvises til, eller hvad pointen er?',
           {
@@ -107,7 +114,7 @@ export async function jevCheck(hooks: AiHooks, draft: Draft): Promise<{ problems
     },
     marketingJev,
   );
-  const { clear, human, pressure, writes, sensitive, fakeCustomer, appeal } = response.answers;
+  const { clear, human, pressure, writes, sensitive, fakeCustomer, appeal, repeats } = response.answers;
   return {
     problems: [
       ...(clear!.noul <= 1 - SURE ? ['grafikken var uklar'] : []),
@@ -116,6 +123,7 @@ export async function jevCheck(hooks: AiHooks, draft: Draft): Promise<{ problems
       ...(writes!.noul >= SURE ? ['antydede at fortælleren skriver selv'] : []),
       ...(sensitive!.noul >= SURE ? ['følsomt emne'] : []),
       ...(fakeCustomer!.noul >= SURE ? ['antydede en kunde'] : []),
+      ...(repeats && repeats.noul >= SURE ? ['gentog en afvist fejl'] : []),
     ],
     appeal: appeal!.noul,
   };
@@ -129,13 +137,14 @@ export async function jevCheck(hooks: AiHooks, draft: Draft): Promise<{ problems
 export async function bestDraft(
   hooks: AiHooks,
   candidates: Draft[],
+  taste: string,
 ): Promise<{ draft: Draft | null; problems: string[] }> {
   let best: { draft: Draft; appeal: number } | null = null;
   const problems = new Set<string>();
   for (const draft of candidates) {
     // Kodens regler først, så Jev kun spørges om det, der kan bestå.
     const rules = ruleProblems(draft);
-    const check = rules.length > 0 ? { problems: rules, appeal: 0 } : await jevCheck(hooks, draft);
+    const check = rules.length > 0 ? { problems: rules, appeal: 0 } : await jevCheck(hooks, draft, taste);
     if (check.problems.length > 0) {
       check.problems.forEach((p) => problems.add(p));
       continue;

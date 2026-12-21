@@ -17,6 +17,7 @@ import type {
   UpdateBrandAsset,
   SavePost,
   SavePostGroup,
+  PostFeedback,
   SetContentIdeaStatus,
   SocialResultsFilter,
   CancelGift,
@@ -1482,6 +1483,22 @@ export function useRejectPost() {
     mutationFn: (id: string) => api.admin.social.rejectPost(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
   });
+}
+
+/** Vores smag om et opslag (begge udgaver), som ugens AI-udkast lærer af. Alt tomt fjerner den. */
+export function useSetPostFeedback() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: PostFeedback }) => api.admin.social.setPostFeedback(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.social }),
+  });
+}
+
+/** Det, AI'en har lært: opslag med vores smag, nyeste først. */
+export function usePostFeedback() {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.admin.socialFeedback, queryFn: () => api.admin.social.feedback() });
 }
 
 /** Slet et opslag (og den anden udgave), der ikke ligger hos Meta. */

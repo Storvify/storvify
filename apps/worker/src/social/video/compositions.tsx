@@ -74,30 +74,6 @@ export function listenFrames(seconds: number): number {
   return LISTEN_DELAY + Math.ceil(seconds * REEL_FPS) + OUTRO;
 }
 
-/**
- * Fotoet fylder hele billedet, beskåret om den del, der skal ses (focus), med
- * en fade i Storvifys bordeaux fra den anden side, hvor teksten står, så den
- * kan læses. Fotoet selv ændres ikke. scale giver en langsom zoom i en reel.
- */
-function Photo({ src, focus, scale = 1 }: { src: string; focus: PhotoFocus; scale?: number }) {
-  const position = { left: '25% 50%', center: '50% 50%', right: '75% 50%' }[focus];
-  // 100 %-stoppet ligger i retningens ende, og dér står teksten (modsat focus);
-  // ved center i bunden.
-  const direction = { left: 'to right', center: 'to bottom', right: 'to left' }[focus];
-  return (
-    <AbsoluteFill>
-      <Img src={src} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: position, scale: String(scale) }} />
-      <AbsoluteFill style={{ background: `linear-gradient(${direction}, ${BORDEAUX}00 0%, ${BORDEAUX}88 45%, ${BORDEAUX}f0 100%)` }} />
-    </AbsoluteFill>
-  );
-}
-
-// Med foto står teksten i den side, fotoet ikke viser (modsat focus).
-function textSide(photo: string, focus: PhotoFocus) {
-  if (!photo || focus === 'center') return {};
-  return { maxWidth: '70%', alignSelf: focus === 'left' ? 'flex-end' : 'flex-start' } as const;
-}
-
 // Overskriften brydes, hvor Claude har sat et linjeskift (prompt v10), og
 // ellers i lige lange linjer, så et ord aldrig står alene til sidst.
 const headlineWrap = { whiteSpace: 'pre-line', textWrap: 'balance' } as const;
@@ -105,7 +81,7 @@ const headlineWrap = { whiteSpace: 'pre-line', textWrap: 'balance' } as const;
 // Vores logo fra biblioteket, ellers "Storvify" som tekst. En fast boks, som
 // logoet fylder ud: et ordmærke bliver bredt, et symbol (S'et) bliver højt, så
 // det ikke forsvinder.
-function Logo({ color, src, corner = 'left bottom' }: { color: string; src: string; corner?: 'left bottom' | 'right top' }) {
+function Logo({ color, src, corner = 'left bottom' }: { color: string; src: string; corner?: 'left bottom' | 'right top' | 'right center' }) {
   if (src) return <Img src={src} style={{ height: 120, width: 360, objectFit: 'contain', objectPosition: corner }} />;
   return <div style={{ fontFamily: display, fontWeight: 800, fontSize: 44, color, letterSpacing: -0.5 }}>Storvify</div>;
 }
@@ -249,7 +225,40 @@ function OverlaySlide({ headline, body, counter, light, photo, photoFocus, logo,
   );
 }
 
-export function Reel({ layout, headline, lines, photo, photoFocus, logo, accent, backdrop, accentOpacity, backdropOpacity }: ReelProps) {
+/**
+ * En lydbølge tegnet i kode, som bevæger sig stille og roligt: hver streg
+ * svinger langsomt (ca. 4 sek. pr. bølge), og de midterste er højest.
+ * energy dæmper bevægelsen, fx før og efter stemmen i Listen.
+ */
+function SoundWave({ color, bars, bar, height, energy = 1 }: { color: string; bars: number; bar: number; height: number; energy?: number }) {
+  const t = useCurrentFrame() / REEL_FPS;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: bar, height }}>
+      {Array.from({ length: bars }, (_, i) => {
+        const envelope = 0.3 + 0.7 * Math.sin((Math.PI * (i + 0.5)) / bars);
+        const swing = 0.5 + 0.28 * Math.sin(t * 1.5 + i * 0.7) + 0.22 * Math.sin(t * 0.9 - i * 0.45 + 1.3);
+        const level = 0.35 + energy * 0.65 * swing;
+        return <div key={i} style={{ width: bar, height: Math.max(bar, height * envelope * level), borderRadius: bar / 2, background: color }} />;
+      })}
+    </div>
+  );
+}
+
+// Reelens øverste række: lydbølgen til venstre og S-logoet til højre, på samme
+// linje som teksten nedenunder, så alt flugter i ét gitter.
+function ReelTop({ color, logo }: { color: string; logo: string }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <SoundWave color={color} bars={13} bar={10} height={84} />
+      <Logo color={color} src={logo} corner="right center" />
+    </div>
+  );
+}
+
+// Instagram dækker bunden af en reel med tekst og knapper; teksten holder sig over.
+const REEL_PADDING = '200px 96px 380px';
+
+export function Reel({ layout, headline, lines, photo, photoFocus, logo, backdrop, backdropOpacity }: ReelProps) {
   const split = layout === 'split' && !!photo;
   const fg = split ? BORDEAUX : CREAM;
   const frame = useCurrentFrame();
@@ -262,45 +271,59 @@ export function Reel({ layout, headline, lines, photo, photoFocus, logo, accent,
   const startOf = (i: number) => INTRO + i * PER_LINE;
   const leave = (i: number) =>
     i === lines.length - 1 ? 1 : interpolate(frame, [startOf(i + 1) - 8, startOf(i + 1)], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  return (
-    <AbsoluteFill style={{ background: split ? CREAM : BORDEAUX }}>
-      {split && (
-        <div style={{ position: 'absolute', inset: '0 0 48% 0', overflow: 'hidden' }}>
-          <Img
-            src={photo}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: objectPosition(photoFocus), scale: String(interpolate(frame, [0, durationInFrames], [1, 1.08])) }}
-          />
+  const zoom = String(interpolate(frame, [0, durationInFrames], [1, 1.08]));
+  const text = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: split ? 36 : 48 }}>
+      <div style={{ fontFamily: display, fontWeight: 800, fontSize: split ? 80 : 92, lineHeight: 1.08, color: fg, ...headlineWrap, opacity: fade(0), translate: `0 ${rise(0, 40)}px` }}>
+        {headline}
+      </div>
+      {/* Alle linjer ligger i samme felt, så feltet har den højeste linjes
+          højde fra første frame. Ellers rykker overskriften, når en linje kommer. */}
+      <div style={{ display: 'grid' }}>
+        {lines.map((line, i) => (
+          <div
+            key={i}
+            style={{ gridArea: '1 / 1', fontFamily: sans, fontSize: split ? 46 : 52, lineHeight: 1.35, color: fg, textWrap: 'balance', opacity: fade(startOf(i)) * leave(i) * 0.9, translate: `0 ${rise(startOf(i), 16)}px` }}
+          >
+            {line}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  // split: fotoet øverst og alt andet på creme under det.
+  if (split) {
+    return (
+      <AbsoluteFill style={{ background: CREAM }}>
+        <div style={{ position: 'absolute', inset: '0 0 56% 0', overflow: 'hidden' }}>
+          <Img src={photo} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: objectPosition(photoFocus), scale: zoom }} />
         </div>
+        <AbsoluteFill style={{ top: '44%', padding: '64px 96px 380px', gap: 72 }}>
+          <ReelTop color={fg} logo={logo} />
+          {text}
+        </AbsoluteFill>
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill style={{ background: BORDEAUX }}>
+      {/* Teksten står nederst, så det centrale i fotoet er frit; kun bunden
+          (og lidt af toppen, til lydbølgen og logoet) får en fade. */}
+      {photo && (
+        <AbsoluteFill>
+          <Img src={photo} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: objectPosition(photoFocus), scale: zoom }} />
+          <AbsoluteFill
+            style={{ background: `linear-gradient(to bottom, ${BORDEAUX}99 0%, ${BORDEAUX}00 20%, ${BORDEAUX}00 40%, ${BORDEAUX}c0 64%, ${BORDEAUX}f5 100%)` }}
+          />
+        </AbsoluteFill>
       )}
-      {photo && !split && <Photo src={photo} focus={photoFocus} scale={interpolate(frame, [0, durationInFrames], [1, 1.08])} />}
       {/* Stort og svagt bag teksten, kun uden foto, som på et billede. */}
       {backdrop && !photo && (
-        <Img
-          src={backdrop}
-          style={{ position: 'absolute', right: -120, bottom: 160, width: 900, height: 900, objectFit: 'contain', opacity: backdropOpacity }}
-        />
+        <Img src={backdrop} style={{ position: 'absolute', right: -120, top: 360, width: 900, height: 900, objectFit: 'contain', opacity: backdropOpacity }} />
       )}
-      {/* Accenten øverst og logoet nederst hele videoen, så hver frame ligner et Storvify-opslag. */}
-      <AbsoluteFill style={{ padding: split ? '1080px 96px 200px' : '200px 96px', justifyContent: 'space-between' }}>
-        {!split && <Accent src={accent} width={96} opacity={accentOpacity} />}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: split ? 40 : 56, ...(split ? {} : textSide(photo, photoFocus)) }}>
-          <div style={{ fontFamily: display, fontWeight: 800, fontSize: split ? 80 : 96, lineHeight: 1.08, color: fg, ...headlineWrap, opacity: fade(0), translate: `0 ${rise(0, 40)}px` }}>
-            {headline}
-          </div>
-          {/* Alle linjer ligger i samme felt, så feltet har den højeste linjes
-              højde fra første frame. Ellers rykker overskriften, når en linje kommer. */}
-          <div style={{ display: 'grid' }}>
-            {lines.map((line, i) => (
-              <div
-                key={i}
-                style={{ gridArea: '1 / 1', fontFamily: sans, fontSize: split ? 46 : 54, lineHeight: 1.35, color: fg, textWrap: 'balance', opacity: fade(startOf(i)) * leave(i) * 0.92, translate: `0 ${rise(startOf(i), 16)}px` }}
-              >
-                {line}
-              </div>
-            ))}
-          </div>
-        </div>
-        <Logo color={fg} src={logo} />
+      <AbsoluteFill style={{ padding: REEL_PADDING, justifyContent: 'space-between' }}>
+        <ReelTop color={fg} logo={logo} />
+        {text}
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -308,40 +331,42 @@ export function Reel({ layout, headline, lines, photo, photoFocus, logo, accent,
 
 /**
  * "Lyt til et eksempel": et opdigtet uddrag læst op med en af Storvifys
- * stemmer. Sætningen, der læses, står stort midt på skærmen og skifter i
- * takt med stemmen; mærkaten nederst siger, at det er et eksempel.
+ * stemmer. Lydbølgen bevæger sig, mens stemmen taler, og sætningen, der
+ * læses, står under den og skifter i takt. Intet logo (Marc, 14. dec. 2026);
+ * mærkaten nederst siger, at det er et eksempel.
  */
-export function Listen({ headline, label, lines, audio, logo, accent, accentOpacity }: ListenProps) {
+export function Listen({ headline, label, lines, audio, seconds }: ListenProps) {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
   const fade = (start: number) =>
     interpolate(frame, [start, start + 10], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const startOf = (line: ListenLine) => LISTEN_DELAY + Math.round(line.at * REEL_FPS);
   const current = [...lines].reverse().find((line) => frame >= startOf(line));
-  const outroStart = durationInFrames - OUTRO;
+  // Bølgen er rolig før og efter stemmen og vågner, mens den taler.
+  const speechEnd = LISTEN_DELAY + Math.ceil(seconds * REEL_FPS);
+  const energy = interpolate(frame, [LISTEN_DELAY - 12, LISTEN_DELAY, speechEnd, speechEnd + 15], [0.25, 1, 1, 0.25], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
   return (
-    <AbsoluteFill style={{ background: BORDEAUX, padding: '200px 96px', justifyContent: 'space-between' }}>
+    <AbsoluteFill style={{ background: BORDEAUX, padding: REEL_PADDING, justifyContent: 'space-between' }}>
       <Sequence from={LISTEN_DELAY}>
         <Audio src={audio} />
       </Sequence>
-      <div style={{ fontFamily: display, fontWeight: 800, fontSize: 72, lineHeight: 1.1, color: CREAM, ...headlineWrap, opacity: fade(0) }}>
+      <div style={{ fontFamily: display, fontWeight: 800, fontSize: 80, lineHeight: 1.08, color: CREAM, ...headlineWrap, opacity: fade(0) }}>
         {headline}
       </div>
-      {current && (
-        <div
-          key={current.at}
-          style={{ fontFamily: sans, fontSize: 60, lineHeight: 1.35, color: CREAM, textWrap: 'balance', opacity: fade(startOf(current)) * 0.95 }}
-        >
-          {current.text}
-        </div>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <div style={{ fontFamily: sans, fontSize: 34, color: CREAM, opacity: 0.75 }}>{label}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 24, opacity: 0.6 + 0.4 * fade(outroStart) }}>
-          <Accent src={accent} width={72} opacity={accentOpacity} />
-          <Logo color={CREAM} src={logo} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 64 }}>
+        <SoundWave color={CREAM} bars={23} bar={12} height={168} energy={energy} />
+        {/* Fast højde, så bølgen ikke rykker, når sætningen skifter. */}
+        <div style={{ height: 330 }}>
+          {current && (
+            <div key={current.at} style={{ fontFamily: sans, fontSize: 58, lineHeight: 1.35, color: CREAM, textWrap: 'balance', opacity: fade(startOf(current)) * 0.95 }}>
+              {current.text}
+            </div>
+          )}
         </div>
       </div>
+      <div style={{ fontFamily: sans, fontSize: 34, color: CREAM, opacity: 0.7 }}>{label}</div>
     </AbsoluteFill>
   );
 }

@@ -35,6 +35,7 @@ export interface SocialDraftsVars extends Record<string, string> {
   campaigns: string;
   photos: string;
   brand: string;
+  taste: string;
 }
 
 // v2: idébanken kommer med, og et udkast kan bygge på en idé (ideaId).
@@ -65,9 +66,11 @@ export interface SocialDraftsVars extends Record<string, string> {
 // og ugens billeder ikke ligner hinanden.
 // v16: overraskende, men aldrig kryptisk; grafikken skal forstås alene.
 // type-opsætningen er på bordeaux, ikke koral.
-export const socialDraftsDaV16: PromptDefinition<SocialDraftsVars> = {
+// v17: vores smag fra admin (taste), så teksten og opsætningen ikke gentager
+// det, vi har afvist.
+export const socialDraftsDaV17: PromptDefinition<SocialDraftsVars> = {
   id: 'social-drafts',
-  version: 16,
+  version: 17,
   locale: 'da',
   system: `Du skriver udkast til Storvifys opslag på Facebook og Instagram. Vi har en dansk og en engelsk profil, så hvert udkast skrives på dansk og på britisk engelsk.
 
@@ -131,6 +134,9 @@ ${v.recent || '(ingen endnu)'}
 
 De opslag, der klarede sig bedst (lær af dem):
 ${v.best || '(ingen tal endnu)'}
+
+Vores smag: det, vi selv har sagt om tidligere opslag, nyeste først. Skriv i stil med dem med "Mere af det her", og gentag aldrig det, der fik et opslag afvist, hverken i teksten, krogen eller opsætningen. Vores smag vejer tungere end tallene:
+${v.taste || '(intet endnu)'}
 
 Sæt bookId, ideaId og campaignId som i konceptet, ellers tom streng. bookId må kun være en bog fra listen. En anmeldelse eller et citat gengives ordret og uden navn. Felter, et format ikke bruger, er tomme.
 

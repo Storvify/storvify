@@ -59,7 +59,7 @@ export function Sheet({
   const backdrop = y.interpolate({ inputRange: [0, screen], outputRange: [1, 0], extrapolate: 'clamp' });
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close}>
+    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <Animated.View style={{ opacity: backdrop }} className="absolute inset-0 bg-overlay">
         <Pressable accessibilityRole="button" accessibilityLabel={t('interview.toldClose')} onPress={close} className="flex-1" />
       </Animated.View>

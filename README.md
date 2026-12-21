@@ -132,8 +132,10 @@ pnpm --filter @storvify/api exec varlock load
 
 ## Udrulning
 
-Ved hvert push til `main` kører GitHub Actions lint, typecheck, build og et
-tjek af, at Drizzle-skemaet har en migration for hver ændring. Hver app har
+Arbejdet sker på `develop` og kommer til `main` via en pull request. På
+pull requests og ved hvert push til `main` kører GitHub Actions lint,
+typecheck, build og et tjek af, at Drizzle-skemaet har en migration for hver
+ændring. Kun et push til `main` udruller. Hver app har
 sin egen workflow, der bygger et image til GitHub Container Registry og beder
 Coolify på vores server om at udrulle det, når appens kode er ændret. Admin ligger bag Cloudflare Zero Trust. Detaljer står i
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

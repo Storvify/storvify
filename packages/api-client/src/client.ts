@@ -58,6 +58,7 @@ import {
   type AdminContentIdea,
   type AdminContentIdeaList,
   type AdminPost,
+  type PostFeedback,
   type AdminPostFilter,
   type AdminPostList,
   type CreateCampaign,
@@ -724,6 +725,9 @@ export function createApiClient(options: ApiClientOptions) {
           request(TranslatedPostSchema, '/admin/social/translate', { method: 'POST', body: JSON.stringify({ text } satisfies TranslatePost) }),
         deletePost: (id: string): Promise<void> =>
           request(z.undefined(), `/admin/social/posts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+        setPostFeedback: (id: string, input: PostFeedback): Promise<AdminPost> =>
+          request(AdminPostSchema, `/admin/social/posts/${encodeURIComponent(id)}/feedback`, { method: 'PUT', body: JSON.stringify(input) }),
+        feedback: (): Promise<AdminPostList> => request(AdminPostListSchema, '/admin/social/feedback'),
         rejectPost: (id: string): Promise<AdminPost> =>
           request(AdminPostSchema, `/admin/social/posts/${encodeURIComponent(id)}/reject`, { method: 'POST' }),
         ideas: (): Promise<AdminContentIdeaList> => request(AdminContentIdeaListSchema, '/admin/social/ideas'),

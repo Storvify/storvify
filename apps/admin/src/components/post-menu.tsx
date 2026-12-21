@@ -2,7 +2,8 @@ import { useDeletePost, useSavePost } from '@storvify/api-client';
 import type { AdminPost } from '@storvify/shared';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { RetryIcon, TrashIcon } from './icons';
+import { RetryIcon, StarIcon, TrashIcon } from './icons';
+import { useToggleLike } from './post-feedback';
 import { approvedInput } from './post-groups';
 import { MutationError } from './support-parts';
 
@@ -10,20 +11,20 @@ import { MutationError } from './support-parts';
 const deletable = (post: AdminPost) => post.status !== 'published' && !post.igMediaId && !post.fbPostId;
 
 /**
- * Vores egen højreklik-menu på et opslag: "Forsøg igen" på et fejlet og
- * "Slet" (med bekræftelse) på alt, der ikke ligger hos Meta. Et udgivet
- * opslag får browserens egen menu. Forsøg igen godkender opslaget igen på
+ * Vores egen højreklik-menu på et opslag: "Mere af det her" på alle (AI'en
+ * lærer af det), "Forsøg igen" på et fejlet og "Slet" (med bekræftelse) på
+ * alt, der ikke ligger hos Meta. Forsøg igen godkender opslaget igen på
  * samme tidspunkt, så publisheren tager det inden for 5 minutter.
  */
 export function usePostMenu(): { open: (post: AdminPost) => (event: MouseEvent) => void; menu: ReactNode } {
   const { t } = useI18n();
   const save = useSavePost();
   const remove = useDeletePost();
+  const like = useToggleLike();
   const [at, setAt] = useState<{ post: AdminPost; x: number; y: number } | null>(null);
   const [confirming, setConfirming] = useState<AdminPost | null>(null);
 
   const open = (post: AdminPost) => (event: MouseEvent) => {
-    if (post.status !== 'failed' && !deletable(post)) return;
     event.preventDefault();
     save.reset();
     remove.reset();
@@ -34,6 +35,11 @@ export function usePostMenu(): { open: (post: AdminPost) => (event: MouseEvent) 
     <>
       {at && (
         <ContextMenu x={at.x} y={at.y} onClose={() => setAt(null)}>
+          <MenuItem
+            icon={<StarIcon className={`size-4 ${at.post.liked ? 'fill-current' : ''}`} />}
+            label={at.post.liked ? t('social.unlike') : t('social.like')}
+            onClick={() => like.toggle(at.post)}
+          />
           {at.post.status === 'failed' && (
             <MenuItem
               icon={<RetryIcon className="size-4" />}
@@ -59,7 +65,7 @@ export function usePostMenu(): { open: (post: AdminPost) => (event: MouseEvent) 
           onClose={() => setConfirming(null)}
         />
       )}
-      <MutationError show={save.isError} className="text-[14px]" />
+      <MutationError show={save.isError || like.failed} className="text-[14px]" />
     </>
   );
   return { open, menu };

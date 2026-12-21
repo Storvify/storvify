@@ -16,6 +16,7 @@ import {
   RequestPhotoUploadSchema,
   RequestSocialUploadSchema,
   SavePostGroupSchema,
+  PostFeedbackSchema,
   SavePostSchema,
   SetContentIdeaStatusSchema,
   SocialBookSearchSchema,
@@ -36,6 +37,7 @@ import {
   type AdminPostComment,
   type AdminPostCommentList,
   type AdminPostList,
+  type PostFeedback,
   type AdminStockPhoto,
   type AdminStockPhotoList,
   type CreateBrandAsset,
@@ -177,6 +179,19 @@ export class SocialController {
   @Post('posts/:id/swap-photo')
   swapPhoto(@Param('id', ParseUUIDPipe) id: string): Promise<AdminPost> {
     return this.photos.swap(id);
+  }
+
+  @Put('posts/:id/feedback')
+  setFeedback(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(PostFeedbackSchema)) input: PostFeedback,
+  ): Promise<AdminPost> {
+    return this.social.setFeedback(id, input);
+  }
+
+  @Get('feedback')
+  feedback(): Promise<AdminPostList> {
+    return this.social.feedback();
   }
 
   @Post('posts/:id/reject')

@@ -12,6 +12,7 @@
     "eval:book": "varlock run -- tsx src/eval/eval-book.ts",
     "eval:facts": "varlock run -- tsx src/eval/eval-facts.ts",
     "eval:follow-ups": "varlock run -- tsx src/eval/eval-follow-ups.ts",
+    "eval:numbers": "varlock run -- tsx src/eval/try-numbers.ts",
     "eval:reports": "varlock run -- tsx src/eval/eval-reports.ts",
     "eval:unclear": "varlock run -- tsx src/eval/eval-unclear.ts",
     "seed:interview": "varlock run -- tsx src/eval/seed-interview.ts",

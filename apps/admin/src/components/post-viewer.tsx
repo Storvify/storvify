@@ -1,7 +1,7 @@
 import type { AdminPost } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from './icons';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, StarIcon } from './icons';
 import { Spaced } from './spaced';
 import { badgeClass, softButton } from './support-parts';
 
@@ -13,6 +13,9 @@ type Actions = {
   onApprove: () => void;
   onEdit: () => void;
   onReject: () => void;
+  // "Mere af det her" (PostFeedback), så AI'en laver flere som det.
+  liked: boolean;
+  onLike: () => void;
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
 };
@@ -49,6 +52,8 @@ function ViewerBody({
   onApprove,
   onEdit,
   onReject,
+  liked,
+  onLike,
   onPrev,
   onNext,
   onClose,
@@ -186,6 +191,16 @@ function ViewerBody({
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onReject}>
               <CloseIcon className="size-4" />
               {t('social.reject')}
+            </button>
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm btn-square ml-auto ${liked ? 'text-primary' : ''}`}
+              aria-pressed={liked}
+              aria-label={liked ? t('social.unlike') : t('social.like')}
+              title={liked ? t('social.unlike') : t('social.like')}
+              onClick={onLike}
+            >
+              <StarIcon className={`size-4 ${liked ? 'fill-current' : ''}`} />
             </button>
           </div>
           <p className="sv-muted hidden text-[13px] [@media(hover:hover)]:block">{t('social.viewerKeys')}</p>

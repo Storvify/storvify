@@ -9,6 +9,7 @@ export interface SocialConceptsVars extends Record<string, string> {
   best: string;
   ideas: string;
   campaigns: string;
+  taste: string;
 }
 
 /**
@@ -19,9 +20,11 @@ export interface SocialConceptsVars extends Record<string, string> {
  */
 // v2: overraskende, men aldrig kryptisk. Man skal forstå opslaget med det
 // samme uden at kende Storvify (Marc, 14. dec. 2026: risalamande-opslaget).
-export const socialConceptsDaV2: PromptDefinition<SocialConceptsVars> = {
+// v3: vores smag fra admin (taste): "Mere af det her" og grundene til afviste
+// udkast (Marc, 18. dec. 2026).
+export const socialConceptsDaV3: PromptDefinition<SocialConceptsVars> = {
   id: 'social-concepts',
-  version: 2,
+  version: 3,
   locale: 'da',
   system: `Du er kreativ direktør for Storvify. Du skriver ikke færdige opslag. Du finder på koncepterne bag dem: vinklen, krogen og det, man ser. En tekstforfatter skriver dem ud bagefter.
 
@@ -66,6 +69,9 @@ ${v.recent || '(ingen endnu)'}
 
 De opslag, der klarede sig bedst (lær af dem, men kopier dem ikke):
 ${v.best || '(ingen tal endnu)'}
+
+Vores smag: det, vi selv har sagt om tidligere opslag, nyeste først. Find på flere i stil med dem med "Mere af det her" (samme slags greb og tone, ikke samme emne), og gentag aldrig det, der fik et opslag afvist. Vores smag vejer tungere end tallene:
+${v.taste || '(intet endnu)'}
 
 For hvert koncept: hook er krogen i én linje, som den kunne stå på grafikken. idea er konceptet i 2-3 sætninger: hvad opslaget handler om, og hvorfor det rammer. visual er det, man ser, i én sætning. technique er grebet med dine egne ord. Sæt bookId, ideaId og campaignId til id'et, når konceptet bruger en bog, en idé eller en kampagne fra listerne, ellers tom streng.`,
 };

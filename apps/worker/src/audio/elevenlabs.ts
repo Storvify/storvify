@@ -4,6 +4,7 @@ import { VOICE_SAMPLE_BUCKET, type SampleVoice, type SampleWord } from '@storvif
 import type { createClient } from '@supabase/supabase-js';
 import { eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
+import { normalizeNumbers } from './danish-numbers';
 
 /**
  * Kaldene til ElevenLabs, som teaseren og hele bogens oplæsning deler
@@ -31,11 +32,14 @@ export interface Alignment {
 }
 
 // 192 kbps kræver ElevenLabs Creator eller højere; på en lavere plan afvises kaldet.
+// Tal skrives ud som danske ord, før teksten sendes (ElevenLabs udtaler fx 1962
+// forkert). Tiderne, der returneres, passer til den tekst, der blev givet ind.
 export async function speak(
   voiceId: string,
   text: string,
   context: { previousText?: string; nextText?: string } = {},
 ): Promise<{ audio: Buffer; alignment: Alignment }> {
+  const { spoken, spokenIndex } = normalizeNumbers(text);
   const response = await fetch(
     `${ELEVENLABS}/text-to-speech/${voiceId}/with-timestamps?output_format=mp3_44100_192`,
     {
@@ -43,10 +47,10 @@ export async function speak(
       headers: { 'xi-api-key': ENV.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
       // Teksten før og efter, så tonefaldet hænger sammen mellem afsnittene.
       body: JSON.stringify({
-        text,
+        text: spoken,
         model_id: MODEL,
-        previous_text: context.previousText,
-        next_text: context.nextText,
+        previous_text: context.previousText && normalizeNumbers(context.previousText).spoken,
+        next_text: context.nextText && normalizeNumbers(context.nextText).spoken,
       }),
     },
   );
@@ -54,7 +58,18 @@ export async function speak(
     throw new Error(`Text to speech failed with ${response.status}: ${await response.text()}`);
   }
   const body = (await response.json()) as { audio_base64: string; alignment: Alignment };
-  return { audio: Buffer.from(body.audio_base64, 'base64'), alignment: body.alignment };
+  return { audio: Buffer.from(body.audio_base64, 'base64'), alignment: toOriginalText(body.alignment, spokenIndex) };
+}
+
+// Flytter tiderne fra den talte tekst tilbage til tegnene i den viste tekst.
+function toOriginalText(alignment: Alignment, index: { first: number[]; last: number[] }): Alignment {
+  const starts = alignment.character_start_times_seconds;
+  const ends = alignment.character_end_times_seconds;
+  return {
+    characters: index.first.map((from) => alignment.characters[from] ?? ''),
+    character_start_times_seconds: index.first.map((from) => starts[from] ?? starts.at(-1) ?? 0),
+    character_end_times_seconds: index.last.map((to) => ends[to] ?? ends.at(-1) ?? 0),
+  };
 }
 
 // Tiderne kommer pr. tegn i teksten. Et ord får første tegns start og sidste

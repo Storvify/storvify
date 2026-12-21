@@ -1,4 +1,4 @@
-import { socialDraftsDaV16 } from './social-drafts';
+import { socialDraftsDaV17 } from './social-drafts';
 import type { PromptDefinition } from './types';
 
 export interface SocialDraftVars extends Record<string, string> {
@@ -29,7 +29,7 @@ export const socialDraftDaV8: PromptDefinition<SocialDraftVars> = {
   id: 'social-draft',
   version: 8,
   locale: 'da',
-  system: socialDraftsDaV16.system,
+  system: socialDraftsDaV17.system,
   render: (v) => `Lav ét opslag om denne idé, og skriv tre forskellige bud på det, hver med sin vinkel og overskrift. Vi vælger det bedste.
 
 Idéen:
