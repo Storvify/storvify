@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AuthScreen, OrDivider } from '../../components/auth/auth-screen';
+import { LegalNotice } from '../../components/auth/legal-notice';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { VerifyCode } from '../../components/auth/verify-code';
 import { Alert } from '../../components/ui/alert';
@@ -75,6 +76,7 @@ export default function Login() {
       <Button label={pending ? t('login.submitting') : t('login.submit')} loading={pending} className="min-h-[56px]" onPress={signIn} />
       <OrDivider />
       <ProviderButtons onError={setError} />
+      <LegalNotice />
     </AuthScreen>
   );
 }

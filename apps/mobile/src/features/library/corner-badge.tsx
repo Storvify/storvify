@@ -62,8 +62,16 @@ export function CornerBadge({ book }: { book: Book }) {
 
   const counting = counted(book);
   const { done, total } = book[counting];
-  // Fortæl frit har intet at tælle, før AI'en har fundet emnerne.
-  if (total === 0) return null;
+  // Fortæl frit har intet at tælle, før AI'en har fundet emnerne. Så står der,
+  // hvad man skal gøre: fortælle.
+  if (total === 0) {
+    return (
+      <View className={BOX}>
+        <Dot icon="mic" />
+        <Label>{t('books.tellBadge')}</Label>
+      </View>
+    );
+  }
   return (
     <View accessible accessibilityLabel={t(`books.${counting}`, { done, total })} className={BOX}>
       {done >= total ? <Dot icon="check" /> : <Ring size={20} stroke={3} share={done / total} track={colors.base300} />}

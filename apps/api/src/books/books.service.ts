@@ -116,6 +116,7 @@ import {
 } from 'drizzle-orm';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { DB } from '../db/db.module';
+import { enqueue } from '../queues/enqueue';
 
 type BookRow = typeof books.$inferSelect;
 
@@ -1424,10 +1425,8 @@ export class BooksService {
       .where(and(eq(bookWritings.bookId, bookId), ne(bookWritings.status, 'written')))
       .returning({ bookId: bookWritings.bookId });
     if (!writing) return;
-    await this.writingQueue.add(
-      JOB_NAMES.writeBook,
-      { bookId },
-      { ...WRITE_BOOK_JOB, jobId: `write-rest_${bookId}` },
+    await enqueue(
+      this.writingQueue.add(JOB_NAMES.writeBook, { bookId }, { ...WRITE_BOOK_JOB, jobId: `write-rest_${bookId}` }),
     );
   }
 

@@ -520,9 +520,11 @@ Guide til Play Console (gøres af Marc, kræver login):
    med Google-konti (op til 100), upload den første AAB i hånden, og del
    tilmeldingslinket. Testerne installerer fra Play Store uden Googles
    gennemgang.
-4. **Google-login på Android**: Play Console viser SHA-1 for appens
-   signeringsnøgle og upload-nøgle (Test og udgiv, Konfiguration,
-   Appsignering). Lav en Android-OAuth-klient i Google Cloud (samme projekt
+4. **Google-login på Android**: SHA-1 for appens signeringsnøgle og
+   upload-nøgle ligger i Play Console under Beskyttet med Play, Beskyttelse i
+   Play Butik, Beskyt appsignaturnøgle, knappen Administrer Play-appsignatur
+   (Appintegritet og Appsignering er flyttet dertil). Brug appsigneringsnøglen
+   til testere, der henter fra Play. Lav en Android-OAuth-klient i Google Cloud (samme projekt
    som Web-klienten) med pakke `com.storvify.app` for hver SHA-1, også
    debug-nøglen til emulatoren. Uden dem giver Google-login `DEVELOPER_ERROR`.
    Appen bruger stadig kun `GOOGLE_WEB_CLIENT_ID`; der skal ingen ny nøgle i

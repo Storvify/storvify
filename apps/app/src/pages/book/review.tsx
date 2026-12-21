@@ -11,6 +11,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
 import { FormError } from '../../components/ui/form-error';
+import { ApproveBookDialog } from '../../components/book/approve-book-dialog';
 import { ChapterRequestPanel } from '../../components/book/chapter-request';
 import {
   FADE_ABOVE,
@@ -111,6 +112,8 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
   const { t } = useI18n();
   const navigate = useNavigate();
   const approve = useApproveChapters(id);
+  // Dialogen, der spørger, før teksten låses.
+  const [confirming, setConfirming] = useState(false);
   const { chapters, locked } = text;
   const [read] = useState(() =>
     approvedChapters(
@@ -219,31 +222,34 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
 
       {!locked && (
         <FlowFooter
-          note={
-            openRequest
-              ? t('review.requestOpen')
-              : allRead
-                ? t('review.lockNote')
-                : t('review.readFirst', { left: chapters.length - readCount })
-          }
+          // At alle kapitler skal godkendes først, står i hjælpen (?). At
+          // teksten låses, siger dialogen, der åbner ved tryk.
+          note={openRequest ? t('review.requestOpen') : undefined}
           error={approve.isError && <FormError>{t('review.approveError')}</FormError>}
         >
           <button
             type="button"
-            // Overblikket erstatter kapitellisten, så tilbage ikke fører til
-            // en liste, der er godkendt (#112).
-            onClick={() =>
-              approve.mutate(undefined, {
-                onSuccess: () => navigate(bookPath(book), { replace: true }),
-              })
-            }
-            disabled={approve.isPending || openRequest || !allRead}
+            onClick={() => setConfirming(true)}
+            disabled={openRequest || !allRead}
             className={FLOW_BUTTON}
           >
-            {approve.isPending && <span className="loading loading-spinner loading-sm" />}
             {t('review.approve')}
           </button>
         </FlowFooter>
+      )}
+      {confirming && (
+        <ApproveBookDialog
+          pending={approve.isPending}
+          // Overblikket erstatter kapitellisten, så tilbage ikke fører til
+          // en liste, der er godkendt (#112).
+          onApprove={() =>
+            approve.mutate(undefined, {
+              onSuccess: () => navigate(bookPath(book), { replace: true }),
+              onError: () => setConfirming(false),
+            })
+          }
+          onClose={() => setConfirming(false)}
+        />
       )}
     </>
   );

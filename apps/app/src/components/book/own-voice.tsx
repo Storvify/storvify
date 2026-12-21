@@ -18,6 +18,7 @@ import { useI18n } from '../../i18n/i18n';
 import { recorderErrorKey, useRecorder } from '../../lib/use-recorder';
 import { checkRecording } from '../../lib/voice-levels';
 import { CheckIcon, ChevronLeftIcon, LockIcon, MicIcon } from '../icons';
+import { MicLostDialog } from '../recording/mic-lost-dialog';
 import { RecordingPanel } from '../recording/recording-panel';
 import { FormError } from '../ui/form-error';
 
@@ -254,7 +255,7 @@ function Record({
         <button
           type="button"
           onClick={onBack}
-          disabled={recorder.state === 'recording'}
+          disabled={recorder.state === 'recording' || recorder.state === 'paused'}
           className="link link-hover -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-[15px] sv-muted"
         >
           <ChevronLeftIcon className="size-4" />
@@ -293,11 +294,14 @@ function Record({
           </>
         )}
 
-        {recorder.state === 'recording' && (
+        {/* Optageren holder pause, når mikrofonen bliver væk (micLost). */}
+        {recorder.micLost && <MicLostDialog onClose={recorder.dismissMicLost} />}
+        {(recorder.state === 'recording' || recorder.state === 'paused') && (
           <RecordingPanel
             analyser={recorder.analyser}
             time={clock(recorder.seconds)}
             onStop={() => recorder.stop()}
+            onResume={recorder.state === 'paused' ? recorder.resume : undefined}
           />
         )}
 

@@ -164,7 +164,7 @@ export function RecordVoice({
 
         {active ? (
           <>
-            {recorder.interrupted ? <Alert message={t('mobile.interview.interrupted')} /> : null}
+            {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
             <View className="flex-row items-center justify-center gap-3">
               <Level level={recorder.level} />
               <Text className="font-display text-[32px] leading-[40px]" style={{ fontVariant: ['tabular-nums'] }}>

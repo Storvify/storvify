@@ -188,7 +188,7 @@ export function MemoriesScreen({
         style={{ paddingBottom: Math.max(16, insets.bottom) }}
         className="items-center gap-3 border-t border-base-300 bg-base-200 px-4 pt-4"
       >
-        {recorder.interrupted ? <Alert message={t('mobile.interview.interrupted')} /> : null}
+        {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
         {saveAudio.isError || recorder.error ? (
           <View className="w-full gap-2">
             <Alert

@@ -23,7 +23,7 @@ import {
 } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   BookScene,
   FADE_ABOVE,
@@ -47,13 +47,13 @@ import {
 } from '../../components/icons';
 import { BookCover } from '../../components/book/book-cover';
 import { BookProgress } from '../../components/book/book-progress';
+import { PaidDialog } from '../../components/book/paid-dialog';
 import { StoryGuide } from '../../components/book/story-guide';
 import { StartFactsButton } from '../../components/book/start-facts-button';
 import { TopicBar, TopicMark } from '../../components/book/topic-progress';
 import { FormError } from '../../components/ui/form-error';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
-import { Spaced } from '../../components/ui/spaced';
 import { useSession } from '../../lib/use-session';
 import { bookPath } from '../../lib/paths';
 
@@ -79,6 +79,9 @@ function StoryOverview({ id }: { id: string }) {
   useBookLiveUpdates(id);
   // Hjælpearket, som ?-knappen i toppen åbner.
   const [guide, setGuide] = useState(false);
+  // Tilbage fra Stripe (via smagsprøven): takken står oven på overblikket.
+  const [params, setParams] = useSearchParams();
+  const returned = params.get('paid') === '1';
   // Venter man her, mens vi samler fakta eller skriver kapitel 1, går man
   // selv videre til faktatjekket eller smagsprøven, når den er klar. Åbner
   // man bogen senere, bliver man her.
@@ -275,6 +278,7 @@ function StoryOverview({ id }: { id: string }) {
         )}
       </main>
       <StoryGuide open={guide} onClose={() => setGuide(false)} />
+      {returned && <PaidDialog id={id} onClose={() => setParams({}, { replace: true })} />}
     </div>
   );
 }
@@ -403,22 +407,22 @@ type StageState = 'done' | 'current' | 'upcoming';
 
 // Rejsen, som brugeren ser den. Backendens trin samles: dispositionen, kapitel
 // 1 og smagsprøven er ét trin, der arbejder, mens vi skriver, og venter på
-// brugeren, når kapitel 1 er klar. Alt efter købet (resten skrives,
-// gennemlæsning, oplæsning) er ét trin.
-type JourneyStep = 'setup' | 'interview' | 'memories' | 'facts' | 'sample' | 'finishing';
+// brugeren, når kapitel 1 er klar. Efter købet er der to: gennemlæsningen
+// (vi skriver resten, så læser og godkender brugeren) og oplæsningen.
+type JourneyStep = 'setup' | 'interview' | 'memories' | 'facts' | 'sample' | 'review' | 'voicing';
 
 function journeySteps(book: Book): JourneyStep[] {
   const told = book.flow.filter(
     (stage): stage is 'setup' | 'interview' | 'memories' | 'facts' =>
       stage === 'setup' || stage === 'interview' || stage === 'memories' || stage === 'facts',
   );
-  return [...told, 'sample', 'finishing'];
+  return [...told, 'sample', 'review', 'voicing'];
 }
 
 function currentJourneyStep(book: Book): JourneyStep | null {
   const { stage } = book.progress;
   if (stage === 'outline') return 'sample';
-  if (stage === 'writing' || stage === 'review' || stage === 'voicing') return 'finishing';
+  if (stage === 'writing') return 'review';
   if (stage === 'ready' || stage === 'unknown') return null;
   return stage;
 }
@@ -475,12 +479,16 @@ function Journey({
             <div className="timeline-middle">
               <StageMark
                 state={state}
-                locked={step === 'finishing' && state === 'upcoming'}
+                locked={
+                  (step === 'review' || step === 'voicing') &&
+                  currentIndex < steps.indexOf('review')
+                }
                 working={
                   state === 'current' &&
                   ((step === 'facts' && extracting) ||
                     (step === 'sample' && drafting) ||
-                    (step === 'finishing' && stage !== 'review'))
+                    (step === 'review' && stage === 'writing') ||
+                    step === 'voicing')
                 }
               />
             </div>
@@ -509,28 +517,29 @@ function Journey({
               >
                 {t(`journey.step.${step}`)}
               </h3>
-              <p
-                className={
-                  state === 'upcoming'
-                    ? 'mt-0.5 hidden text-[15px] leading-snug sv-muted lg:block'
-                    : 'mt-0.5 text-[15px] leading-snug sv-muted'
-                }
-              >
-                {t(
-                  step === 'sample' && state === 'current' && drafting
-                    ? 'journey.drafting'
-                    : step === 'facts' && state === 'current' && extracting
-                      ? 'journey.extracting'
-                      : // Efter købet passer "Efter købet …" ikke længere.
-                        step === 'finishing' && state !== 'upcoming'
-                        ? 'journey.finishingPaid'
+              {/* Efter købet siger trinnets boks det samme bedre. */}
+              {!(state === 'current' && (step === 'review' || step === 'voicing')) && (
+                <p
+                  className={
+                    state === 'upcoming'
+                      ? 'mt-0.5 hidden text-[15px] leading-snug sv-muted lg:block'
+                      : 'mt-0.5 text-[15px] leading-snug sv-muted'
+                  }
+                >
+                  {t(
+                    step === 'sample' && state === 'current' && drafting
+                      ? 'journey.drafting'
+                      : step === 'facts' && state === 'current' && extracting
+                        ? 'journey.extracting'
                         : `journey.${step}`,
-                )}
-              </p>
-              {step === 'finishing' && stage === 'writing' && book.chapters.total > 0 && (
+                  )}
+                </p>
+              )}
+              {step === 'review' && stage === 'writing' && book.chapters.total > 0 && (
                 <WritingProgress done={book.chapters.done} total={book.chapters.total} />
               )}
-              {step === 'finishing' && stage === 'voicing' && <VoicingProgress book={book} />}
+              {step === 'review' && stage === 'review' && <Written />}
+              {step === 'voicing' && stage === 'voicing' && <VoicingProgress book={book} />}
               {step === 'facts' && state === 'current' && extracting && (
                 <FactsProgress book={book} />
               )}
@@ -770,6 +779,18 @@ function WritingProgress({ done, total }: { done: number; total: number }) {
   );
 }
 
+// Bogen er skrevet og venter på gennemlæsningen (trinnet review):
+// boksen siger, at skrivningen er færdig, og at det er ens tur.
+function Written() {
+  const { t } = useI18n();
+  return (
+    <div role="status" className="mt-3 rounded-box border border-base-300 bg-base-100 p-4">
+      <p className="text-base font-bold">{t('journey.written')}</p>
+      <p className="mt-0.5 text-sm sv-muted">{t('journey.writtenLead')}</p>
+    </div>
+  );
+}
+
 // Mens bogen læses op (trinnet voicing, docs/STORY_FLOW.md): vores tur efter
 // godkendelsen. Boksen viser stemmen og hvor mange kapitler, der er læst op,
 // og teksten kan læses imens. Når alle har lyd, hentes bogen igen, så trinnet
@@ -802,12 +823,8 @@ function VoicingProgress({ book }: { book: Book }) {
           max={total}
           aria-label={label}
         />
-        <p className="mt-2 text-sm sv-muted">
-          <Spaced>
-            {label}
-            {t(delayed ? 'voicing.delayed' : 'voicing.lead')}
-          </Spaced>
-        </p>
+        <p className="mt-2 text-sm sv-muted">{label}</p>
+        {delayed && <p className="mt-0.5 text-sm sv-muted">{t('voicing.delayed')}</p>}
       </div>
       <Link to={bookPath(book, 'review')} className={JOURNEY_BUTTON}>
         <BookOpenIcon className="size-4" />
@@ -829,7 +846,7 @@ function WritingScene({ id, fallback }: { id: string; fallback: string[] }) {
   return <BookScene chips={chips} className="" />;
 }
 
-// Resten af bogen er låst, indtil den er købt, så det sidste trin har en lås.
+// Resten af bogen er låst, indtil den er købt, så de to sidste trin har en lås.
 function StageMark({
   state,
   working,

@@ -47,7 +47,7 @@ export default function Start() {
         contentContainerClassName="flex-grow justify-between gap-12 px-6"
       >
         <View className="items-center">
-          <Logo scheme="dark" />
+          <Logo tone="cream" />
         </View>
         <View className="gap-7">
           <View className="gap-3">

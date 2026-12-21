@@ -266,6 +266,15 @@ export function hasStatus(error: unknown, ...statuses: number[]): error is ApiEr
   return error instanceof ApiError && statuses.includes(error.status);
 }
 
+/**
+ * Et nej fra api'en (4xx, fx 404 for en bog, man ikke har adgang til). Det
+ * giver samme svar igen, så det prøves ikke igen, og siden kan vise det med
+ * det samme i stedet for at loade. 408 og 429 kan gå næste gang.
+ */
+export function refused(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
+}
+
 /** Filter til en query string. Tomme værdier udelades. */
 function query(filter: Record<string, string | number | boolean | undefined>): string {
   const params = new URLSearchParams();

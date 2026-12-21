@@ -48,13 +48,17 @@ export default (): ExpoConfig => ({
     // Interviewet optager videre, når appen går i baggrunden eller skærmen slukkes (#36).
     // Teksten til mikrofon-tilladelsen står pr. sprog i locales/.
     ['expo-audio', { enableBackgroundRecording: true }],
+    // Telefonens egen startskærm er kun baggrundsfarven (billedet er gennemsigtigt,
+    // ellers viser Android app-ikonet). StartupSplash tegner logoet på samme
+    // flade, så opstarten ses som én skærm og ikke et stillestående S og så et til.
+    // Den er altid mørk, uanset tema: den kan ikke læse appens tema, så én farve
+    // giver aldrig et skift mellem to forskellige flader.
     [
       'expo-splash-screen',
       {
-        image: './assets/splash.png',
-        backgroundColor: '#fcf6ea',
+        image: './assets/splash-blank.png',
+        backgroundColor: '#1c0a12',
         imageWidth: 200,
-        dark: { backgroundColor: '#1c0a12' },
       },
     ],
     ['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }],

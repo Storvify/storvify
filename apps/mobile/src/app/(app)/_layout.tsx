@@ -10,7 +10,7 @@ import { Loading } from '../../components/ui/loading';
 import { PlayerProvider } from '../../features/player';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/session';
-import { DisplayProvider, themeVars, useTheme } from '../../lib/theme';
+import { DisplayProvider, saveTheme, themeVars, useTheme } from '../../lib/theme';
 
 export default function AppLayout() {
   const { session } = useSession();
@@ -21,6 +21,11 @@ export default function AppLayout() {
   useEffect(() => {
     if (profile) setLocale(profile.locale);
   }, [profile, setLocale]);
+
+  // Temaet gemmes på enheden, så næste opstart kan vises i det, før profilen er hentet.
+  useEffect(() => {
+    if (profile) saveTheme(profile.theme);
+  }, [profile]);
 
   // Logget ind styrer profilens visning tema, kontrast og tekststørrelse, som
   // på web. Indtil profilen er hentet, følger temaet telefonen.

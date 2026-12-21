@@ -1,8 +1,8 @@
-import { currentStagePath, newBookPath, sinceDays, type Book, type SentBookStage } from '@storvify/shared';
+import { currentStagePath, newBookPath, type Book, type SentBookStage } from '@storvify/shared';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { Cover } from '../../components/book/book-cover';
+import { CoverStripe } from '../../components/book/book-cover';
 import { Icon, type IconName } from '../../components/icons';
 import { ProgressBar } from '../../components/ui/progress-bar';
 import { Text } from '../../components/ui/text';
@@ -18,7 +18,7 @@ const talking: SentBookStage[] = ['interview', 'memories'];
  * med, hvor langt den er, og knappen til dens aktuelle trin.
  */
 export function ContinueCard({ book }: { book: Book }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { stage, percent } = book.progress;
   // Bogen er skrevet, men låst, til den bliver købt: intet at fortsætte og ingen bjælke at fylde.
   const locked = stage === 'sample';
@@ -29,18 +29,26 @@ export function ContinueCard({ book }: { book: Book }) {
     <Panel
       eyebrow={
         <Eyebrow>
-          {t(locked ? 'continue.readyEyebrow' : stage === 'writing' ? 'continue.writingEyebrow' : 'continue.eyebrow')}
+          {t(
+            locked
+              ? 'continue.readyEyebrow'
+              : stage === 'writing' || stage === 'voicing'
+                ? 'continue.writingEyebrow'
+                : 'continue.eyebrow',
+          )}
         </Eyebrow>
       }
-      cover={<Cover title={book.title} cover={book.coverColor} width={96} />}
+      cover={<CoverStripe cover={book.coverColor} />}
       title={book.title}
       lines={
         locked
           ? [t('continue.readyLead')]
-          : [
-              ...(book[counting].total > 0 ? [t(`continue.lastActive.${counting}`, book[counting])] : []),
-              t('continue.lastActiveWhen', { when: sinceDays(book.updatedAt, locale) }),
-            ]
+          : // Under oplæsningen arbejder vi: "Kapitel 6 af 6" ville ligne, at der var noget at gøre.
+            stage === 'voicing'
+            ? [t('continue.voicingLead')]
+            : book[counting].total > 0
+            ? [t(`continue.lastActive.${counting}`, book[counting])]
+            : []
       }
       percent={locked ? undefined : percent}
       icon={icon}
@@ -67,7 +75,7 @@ export function ExampleContinueCard() {
           </View>
         </View>
       }
-      cover={<Cover title={t('continue.example.title')} cover="cream" width={96} />}
+      cover={<CoverStripe cover="cream" />}
       title={t('continue.example.title')}
       lines={[t('continue.example.lead'), t('continue.example.when')]}
       icon="plus"
@@ -108,12 +116,14 @@ function Panel({
   faded?: boolean;
 }) {
   const { t } = useI18n();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  // I mørk står knappen lys (primary) som de andre hovedknapper; i lys er den koral.
+  const dark = scheme === 'dark';
   return (
     <View className="gap-5 rounded-box border border-base-300 bg-base-200 p-5">
       {/* Eksemplets mærke står over den nedtonede del, så det kan læses. */}
       {faded ? eyebrow : null}
-      <View className={`flex-row items-center gap-4 ${faded ? 'opacity-60' : ''}`}>
+      <View className={`flex-row gap-3 ${faded ? 'opacity-60' : ''}`}>
         {cover}
         <View className="min-w-0 flex-1 gap-1">
           {faded ? null : eyebrow}
@@ -140,10 +150,10 @@ function Panel({
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
-        className="min-h-14 flex-row items-center justify-center gap-2 rounded-field bg-secondary px-6 py-2 active:opacity-80"
+        className={`min-h-14 flex-row items-center justify-center gap-2 rounded-field px-6 py-2 active:opacity-80 ${dark ? 'bg-primary' : 'bg-secondary'}`}
       >
-        <Icon name={icon} size={22} color={colors.secondaryContent} />
-        <Text className="shrink text-center font-sans-bold text-secondary-content">{label}</Text>
+        <Icon name={icon} size={22} color={dark ? colors.primaryContent : colors.secondaryContent} />
+        <Text className={`shrink text-center font-sans-bold ${dark ? 'text-primary-content' : 'text-secondary-content'}`}>{label}</Text>
       </Pressable>
     </View>
   );

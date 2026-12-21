@@ -19,14 +19,14 @@ import { RecordVoice, type RecordReason } from '../voice/record-voice';
 import { clipId, Dock, DockAction, SamplePlayer } from './dock';
 import { ReadAlong } from './read-along';
 import { SampleGuide } from './sample-guide';
-import { Thanks } from './thanks';
 import { Unlock } from './unlock';
 import { useBuy, usePurchase } from './use-buy';
 
 /**
  * Smagsprøven og købet (webbens pages/book/sample.tsx på mobilbredde):
  * begyndelsen af kapitel 1 læses og høres, stemmen vælges, og bogen købes på
- * web. Kommer brugeren tilbage, og er bogen betalt, siger skærmen tak.
+ * web. Kommer brugeren tilbage, og er bogen betalt, går skærmen til
+ * overblikket, hvor takken står.
  */
 export function SampleScreen({ id }: { id: string }) {
   const purchase = usePurchase(id);
@@ -34,6 +34,12 @@ export function SampleScreen({ id }: { id: string }) {
   const sample = useBookSample(id, { awaitingPayment: purchase.waiting });
   const queryClient = useQueryClient();
   const paid = sample.data?.paid ?? false;
+  // Stripe har betalingen, men webhooken er ikke kommet: skærmen venter i
+  // stedet for at vise købet igen, også når bogen åbnes fra biblioteket.
+  // waited holder tak-skærmen fremme, når bogen så bliver betalt.
+  const pending = sample.data?.paymentPending ?? false;
+  const [waited, setWaited] = useState(false);
+  if (pending && !waited) setWaited(true);
 
   // Når webhooken har markeret bogen betalt, skifter bogens trin.
   useEffect(() => {
@@ -45,13 +51,10 @@ export function SampleScreen({ id }: { id: string }) {
   if (!book) return <Redirect href="/" />;
   // Kapitel 1 skrives endnu: bogens indgang viser, hvor langt den er.
   if (!sample.data) return <SampleMissing id={id} book={book} />;
-  if (purchase.bought && paid) {
-    return (
-      <View className="flex-1 bg-base-100">
-        <TopBar />
-        <Thanks id={id} book={book} />
-      </View>
-    );
+  // Købt på web: takken står oven på overblikket (PaidSheet), som venter på
+  // webhooken og bagefter viser skrivningen. Ingen skærm for sig.
+  if (pending || (paid && (purchase.bought || waited))) {
+    return <Redirect href={`${bookPath(id, 'story')}?paid=1` as Href} />;
   }
   return <Listen id={id} book={book} sample={sample.data} onLeave={purchase.leave} />;
 }

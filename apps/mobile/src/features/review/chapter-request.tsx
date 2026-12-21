@@ -228,7 +228,7 @@ export function RequestForm({
           ingen pause og ikke interviewets store optagekort. */}
       {(recorder.state === 'recording' || recorder.state === 'paused') && (
         <View className="items-center gap-3 py-2">
-          {recorder.interrupted && <Alert message={t('mobile.interview.interrupted')} />}
+          {recorder.notice && <Alert message={t(`mobile.interview.${recorder.notice}`)} />}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('interview.stop')}

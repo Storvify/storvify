@@ -1,7 +1,7 @@
 import { useBooks, useProfile } from '@storvify/api-client';
 import { formatDuration, type Book } from '@storvify/shared';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
@@ -13,6 +13,8 @@ import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/session';
 import { useTheme } from '../../lib/theme';
+import { Onboarding } from '../onboarding/onboarding';
+import { TourTarget } from '../onboarding/tour-target';
 import { usePlayerInset } from '../player';
 import { BookMenu } from './book-menu';
 import { BookRow, BookTile, ExampleTile, NewBookRow, NewBookTile } from './book-tiles';
@@ -23,6 +25,9 @@ import { useView } from './use-view';
 
 const GUTTER = 16;
 const GAP = 12;
+// Rundingerne på det, turen fremhæver: panelet (rounded-box), kortene, rækkens
+// bogknap (rounded-2xl, men rækken har luft om sig) og pillen "Begynd en ny bog".
+const RADIUS = { box: 24, tile: 20, row: 16, pill: 999 };
 // Fra den tekststørrelse er to kort ved siden af hinanden for smalle, så bøgerne står som liste.
 const LARGE_TEXT = 1.3;
 
@@ -37,9 +42,17 @@ export function LibraryScreen() {
   const { width, fontScale } = useWindowDimensions();
   const { textScale } = useTheme();
   const { data: books, isPending, refetch } = useBooks();
+  const userId = useSession().session?.user.id ?? '';
+  const onboarded = useProfile(userId).data?.onboarded ?? true;
   const [view, setView] = useView();
   const [menu, setMenu] = useState<Book | null>(null);
   const [pulled, setPulled] = useState(false);
+  // Turen i onboardingen ruller målet frem.
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  const scrollBy = useCallback((dy: number, animated: boolean) => {
+    scroll.current?.scrollTo({ y: Math.max(0, offset.current + dy), animated });
+  }, []);
 
   // Forsiden bliver liggende under de andre skærme, så den henter bøgerne
   // igen, når man kommer tilbage til den.
@@ -57,6 +70,11 @@ export function LibraryScreen() {
     <View className="flex-1 bg-base-100">
       <TopBar />
       <ScrollView
+        ref={scroll}
+        onScroll={(event) => {
+          offset.current = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: bottom + 32 }}
         contentContainerClassName="pt-6"
         refreshControl={
@@ -91,6 +109,8 @@ export function LibraryScreen() {
         )}
       </ScrollView>
       {menu ? <BookMenu book={menu} onClose={() => setMenu(null)} /> : null}
+      {/* Først når bøgerne står der, så turen kan finde dem. */}
+      {books && !onboarded ? <Onboarding userId={userId} scrollBy={scrollBy} /> : null}
     </View>
   );
 }
@@ -104,7 +124,7 @@ function TopBar() {
   return (
     <View style={{ paddingTop: insets.top }} className="border-b border-base-300">
       <View className="h-16 flex-row items-center justify-between px-4">
-        <Logo className="h-8 w-[107px]" />
+        <Logo className="h-10 w-[134px]" />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('account.settings')}
@@ -112,7 +132,9 @@ function TopBar() {
           hitSlop={8}
           className="rounded-full active:opacity-80"
         >
-          <Avatar name={profile?.name ?? null} url={profile?.avatarUrl ?? null} size={48} />
+          <TourTarget name="profile" radius={20}>
+            <Avatar name={profile?.name ?? null} url={profile?.avatarUrl ?? null} size={40} />
+          </TourTarget>
         </Pressable>
       </View>
     </View>
@@ -151,11 +173,21 @@ function Greeting({ books }: { books: Book[] }) {
 
 // Den ufærdige bog, der sidst skete noget i, som på web.
 function Continue({ books }: { books: Book[] }) {
-  if (books.length === 0) return <ExampleContinueCard />;
+  if (books.length === 0) {
+    return (
+      <TourTarget name="continue" radius={RADIUS.box} example>
+        <ExampleContinueCard />
+      </TourTarget>
+    );
+  }
   const current = books
     .filter((book) => book.status !== 'failed' && book.progress.stage !== 'unknown' && !isFinished(book))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-  return current ? <ContinueCard book={current} /> : null;
+  return current ? (
+    <TourTarget name="continue" radius={RADIUS.box}>
+      <ContinueCard book={current} />
+    </TourTarget>
+  ) : null;
 }
 
 /**
@@ -207,18 +239,46 @@ function Shelves({
       </View>
       {view === 'list' && books.length > 0 ? (
         <View>
-          {shelf.books.map((book) => (
-            <BookRow key={book.id} book={book} onMenu={() => onMenu(book)} />
-          ))}
-          <View className="border-t border-base-300">{i === 0 ? <NewBookRow /> : null}</View>
+          {shelf.books.map((book, j) =>
+            i === 0 && j === 0 ? (
+              <TourTarget key={book.id} name="book" radius={RADIUS.row}>
+                <BookRow book={book} onMenu={() => onMenu(book)} />
+              </TourTarget>
+            ) : (
+              <BookRow key={book.id} book={book} onMenu={() => onMenu(book)} />
+            ),
+          )}
+          <View className="border-t border-base-300">
+            {i === 0 ? (
+              <View className="self-start">
+                <TourTarget name="new-book" radius={RADIUS.pill}>
+                  <NewBookRow />
+                </TourTarget>
+              </View>
+            ) : null}
+          </View>
         </View>
       ) : (
         <View style={{ columnGap: GAP }} className="flex-row flex-wrap gap-y-6">
-          {shelf.books.map((book) => (
-            <BookTile key={book.id} book={book} width={tile} onMenu={() => onMenu(book)} />
-          ))}
-          {books.length === 0 ? <ExampleTile width={tile} /> : null}
-          {i === 0 ? <NewBookTile width={tile} /> : null}
+          {shelf.books.map((book, j) =>
+            i === 0 && j === 0 ? (
+              <TourTarget key={book.id} name="book" radius={RADIUS.tile}>
+                <BookTile book={book} width={tile} onMenu={() => onMenu(book)} />
+              </TourTarget>
+            ) : (
+              <BookTile key={book.id} book={book} width={tile} onMenu={() => onMenu(book)} />
+            ),
+          )}
+          {books.length === 0 ? (
+            <TourTarget name="book" radius={RADIUS.tile} example>
+              <ExampleTile width={tile} />
+            </TourTarget>
+          ) : null}
+          {i === 0 ? (
+            <TourTarget name="new-book" radius={RADIUS.tile}>
+              <NewBookTile width={tile} />
+            </TourTarget>
+          ) : null}
         </View>
       )}
     </View>

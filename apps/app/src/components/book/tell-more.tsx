@@ -6,6 +6,7 @@ import { useAnswerParts } from '../../lib/answer-parts';
 import { ASK_BADGE, askInput, askLabel, type Ask } from '@storvify/shared';
 import { recorderErrorKey, useRecorder, type Recording } from '../../lib/use-recorder';
 import { MessageIcon, MicIcon, ShuffleIcon, XIcon } from '../icons';
+import { MicLostDialog } from '../recording/mic-lost-dialog';
 import { RecordingCard } from '../recording/recording-card';
 
 /**
@@ -218,6 +219,8 @@ export function TellMoreComposer({
         </button>
       </div>
 
+      {/* Som i interviewet: optagelsen holder pause, og dialogen siger hvorfor. */}
+      {recorder.micLost && <MicLostDialog onClose={recorder.dismissMicLost} />}
       {(recorder.error || saveAudio.isError) && (
         <div role="alert" className="alert alert-error alert-soft text-[15px]">
           {t(saveAudio.isError ? 'interview.saveError' : recorderErrorKey(recorder.error))}

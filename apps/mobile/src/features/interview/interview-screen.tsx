@@ -628,7 +628,7 @@ export function InterviewScreen({
           style={{ paddingBottom: Math.max(16, insets.bottom) }}
           className="items-center gap-3 border-t border-base-300 bg-base-200 px-4 pt-4"
         >
-          {recorder.interrupted && <Alert message={t('mobile.interview.interrupted')} />}
+          {recorder.notice && <Alert message={t(`mobile.interview.${recorder.notice}`)} />}
           {(micError || saveFailed) && (
             <View className="w-full gap-2">
               <Alert

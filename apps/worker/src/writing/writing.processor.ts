@@ -23,6 +23,7 @@ import {
   writeBrief,
   writeChapter,
 } from '../ai/steps';
+import { BookEventsPublisher } from '../book-events/book-events.publisher';
 import { DB } from '../db/db.module';
 import { sendBookMail } from '../mail/book-mail';
 
@@ -39,7 +40,10 @@ import { sendBookMail } from '../mail/book-mail';
 export class WritingProcessor extends WorkerHost {
   private readonly logger = new Logger(WritingProcessor.name);
 
-  constructor(@Inject(DB) private readonly db: Db) {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly bookEvents: BookEventsPublisher,
+  ) {
     super();
   }
 
@@ -227,7 +231,11 @@ export class WritingProcessor extends WorkerHost {
     if (promptVersion) {
       await this.db.update(books).set({ promptVersion }).where(eq(books.id, bookId));
     }
-    if (finished.length > 0) await sendBookMail(this.db, bookId, 'written');
+    if (finished.length > 0) {
+      // Åbne sider går straks videre til gennemlæsningen.
+      await this.bookEvents.publish(bookId);
+      await sendBookMail(this.db, bookId, 'written');
+    }
   }
 
   private async paid(bookId: string): Promise<boolean> {

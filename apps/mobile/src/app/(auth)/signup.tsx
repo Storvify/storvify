@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, View, type TextInput } from 'react-native';
 import { AuthScreen, OrDivider } from '../../components/auth/auth-screen';
+import { LegalNotice } from '../../components/auth/legal-notice';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { VerifyCode } from '../../components/auth/verify-code';
 import { Alert } from '../../components/ui/alert';
@@ -89,6 +90,7 @@ export default function Signup() {
       <Button label={pending ? t('signup.submitting') : t('signup.submit')} loading={pending} className="min-h-[56px]" onPress={signUp} />
       <OrDivider />
       <ProviderButtons onError={setError} />
+      <LegalNotice />
       {exists ? (
         <Sheet
           onClose={() => {

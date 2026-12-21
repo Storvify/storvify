@@ -31,6 +31,11 @@ const OPTIONS: RecordingOptions = {
 // optagelse deles hvert 5. minut, så en del kan sendes, før Cloudflare
 // afbryder en upload efter ca. 100 sekunder, også på langsomt net.
 const PART_SECONDS = 5 * 60;
+// Så længe skal mikrofonen give helt nul lyd, før skærmen siger det, som på
+// web (DEAD_SECONDS). Måleren giver -160 dBFS ved nul lyd; en mikrofon, der
+// virker, giver altid lidt støj langt over -120, også i et stille rum.
+const DEAD_SECONDS = 10;
+const DEAD_DB = -120;
 
 // Den del, der optages nu.
 type Part = {
@@ -112,6 +117,23 @@ export function useRecorder() {
     heard.current = true;
     lastDurationMs.current = status.durationMillis;
   }
+
+  // Mikrofonen giver ingen lyd, mens der optages (frakoblet, eller taget af en
+  // anden app uden at sige det, som Android kan). Optagelsen kører videre, og
+  // skærmen siger det (micLost), til der kommer lyd igen.
+  // Stilheden måles på optagerens egen tid, der starter forfra i hver ny del.
+  const deadFrom = useRef<number | null>(null);
+  const dead =
+    state === 'recording' &&
+    status.isRecording &&
+    status.metering !== undefined &&
+    status.metering <= DEAD_DB;
+  if (!dead) deadFrom.current = null;
+  else if (deadFrom.current === null || status.durationMillis < deadFrom.current) {
+    deadFrom.current = status.durationMillis;
+  }
+  const micLost =
+    deadFrom.current !== null && status.durationMillis - deadFrom.current >= DEAD_SECONDS * 1000;
 
   // Under optagelsen tæller optageren tiden (uden pauser); ellers står den stille.
   const seconds = active ? partStart + Math.floor(status.durationMillis / 1000) : stoppedSeconds;
@@ -291,9 +313,15 @@ export function useRecorder() {
     recording,
     // Lydniveauet i dBFS (-160 er stilhed), så skærmen kan vise, at man bliver hørt.
     level: active ? (status.metering ?? null) : null,
-    // Systemet har sat optagelsen på pause (opkald, Siri, en anden app tog
-    // mikrofonen). Den fortsætter af sig selv, når det er overstået.
-    interrupted: state === 'recording' && heard.current && !status.isRecording,
+    // Det, skærmen skal sige om optagelsen (mobile.interview.<notice>):
+    // interrupted: systemet har sat den på pause (opkald, Siri, en anden app
+    // tog mikrofonen), og den fortsætter af sig selv, når det er overstået.
+    // micLost: mikrofonen giver ingen lyd.
+    notice: (state === 'recording' && heard.current && !status.isRecording
+      ? 'interrupted'
+      : micLost
+        ? 'micLost'
+        : null) as 'interrupted' | 'micLost' | null,
     start,
     stop,
     pause,

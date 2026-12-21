@@ -16,6 +16,7 @@ import type { Queue } from 'bullmq';
 import { and, asc, eq } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { DB, SUPABASE, type Supabase } from '../db/db.module';
+import { enqueue } from '../queues/enqueue';
 
 // Signerede lyd-URL'er holder en time; siden henter nye, når den åbnes igen.
 export const SIGNED_URL_SECONDS = 60 * 60;
@@ -64,7 +65,9 @@ export class BookAudioService {
       return true;
     });
     if (!started) return;
-    await this.queue.add(JOB_NAMES.bookAudio, { bookId }, { ...BOOK_AUDIO_JOB, jobId: bookAudioJobId(bookId) });
+    await enqueue(
+      this.queue.add(JOB_NAMES.bookAudio, { bookId }, { ...BOOK_AUDIO_JOB, jobId: bookAudioJobId(bookId) }),
+    );
   }
 
   // Til ventesiden. Kun en betalt bog med oplæsning har rækker.

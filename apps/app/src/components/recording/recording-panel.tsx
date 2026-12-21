@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/i18n';
-import { SquareIcon } from '../icons';
+import { MicIcon, SquareIcon } from '../icons';
 
 // Ulige antal, så der er én søjle i midten. Bølgen er spejlet: stemmens dybe
 // frekvenser står i midten, de lyse ude mod kanterne.
@@ -12,14 +12,18 @@ const REST = 0.1;
 // Feltet under en optagelse, på den cremefarvede bund: tid, en bølge der
 // følger stemmen og stopknappen. Søjlerne opdateres direkte i DOM'en hver frame, ikke via React,
 // så telefonen ikke skal rendere 60 gange i sekundet.
+// Har optageren sat sig på pause, fordi mikrofonen blev væk (onResume), bliver
+// den store knap til "Fortsæt", og stop står under den.
 export function RecordingPanel({
   analyser,
   time,
   onStop,
+  onResume,
 }: {
   analyser: AnalyserNode | null;
   time: string;
   onStop: () => void;
+  onResume?: () => void;
 }) {
   const { t } = useI18n();
   const bars = useRef<(HTMLSpanElement | null)[]>([]);
@@ -48,8 +52,10 @@ export function RecordingPanel({
   return (
     <div className="flex w-full flex-col items-center gap-5">
       <p className="sv-eyebrow flex items-center gap-2" aria-live="polite">
-        <span className="size-2.5 animate-pulse rounded-full bg-secondary" aria-hidden />
-        {t('interview.recording')}
+        {!onResume && (
+          <span className="size-2.5 animate-pulse rounded-full bg-secondary" aria-hidden />
+        )}
+        {t(onResume ? 'interview.paused' : 'interview.recording')}
       </p>
       <p className="sv-display text-5xl tabular-nums">{time}</p>
 
@@ -76,15 +82,38 @@ export function RecordingPanel({
         })}
       </div>
 
-      <button
-        type="button"
-        onClick={onStop}
-        aria-label={t('interview.stop')}
-        className="btn btn-primary btn-circle size-20"
-      >
-        <SquareIcon className="size-8" />
-      </button>
-      <p className="text-[15px] sv-muted">{t('interview.stopHint')}</p>
+      {onResume ? (
+        <>
+          <button
+            type="button"
+            onClick={onResume}
+            aria-label={t('interview.resume')}
+            className="btn btn-primary btn-circle size-20"
+          >
+            <MicIcon className="size-8" />
+          </button>
+          <button
+            type="button"
+            onClick={onStop}
+            className="btn border-0 bg-base-200 hover:bg-base-300 rounded-full px-5 font-medium"
+          >
+            <SquareIcon className="size-4" />
+            {t('interview.stop')}
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={onStop}
+            aria-label={t('interview.stop')}
+            className="btn btn-primary btn-circle size-20"
+          >
+            <SquareIcon className="size-8" />
+          </button>
+          <p className="text-[15px] sv-muted">{t('interview.stopHint')}</p>
+        </>
+      )}
     </div>
   );
 }

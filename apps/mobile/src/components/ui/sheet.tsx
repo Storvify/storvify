@@ -20,6 +20,7 @@ export function Sheet({
   header,
   children,
   full = false,
+  outsideCloses = true,
 }: {
   onClose: () => void;
   // Toppen, man også kan trække i, fx titlen. Krydset står til højre for den.
@@ -27,6 +28,8 @@ export function Sheet({
   children: (close: () => void) => ReactNode;
   // Fast højde (90 % af skærmen), så en liste har plads.
   full?: boolean;
+  // Fra, hvor et tryk ved siden af ikke må lukke, fx velkomsten i onboardingen.
+  outsideCloses?: boolean;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -61,7 +64,9 @@ export function Sheet({
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <Animated.View style={{ opacity: backdrop }} className="absolute inset-0 bg-overlay">
-        <Pressable accessibilityRole="button" accessibilityLabel={t('interview.toldClose')} onPress={close} className="flex-1" />
+        {outsideCloses ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('interview.toldClose')} onPress={close} className="flex-1" />
+        ) : null}
       </Animated.View>
       <View pointerEvents="box-none" className="flex-1 justify-end">
         <Animated.View
