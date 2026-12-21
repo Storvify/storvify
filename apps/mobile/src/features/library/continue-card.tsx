@@ -29,7 +29,13 @@ export function ContinueCard({ book }: { book: Book }) {
     <Panel
       eyebrow={
         <Eyebrow>
-          {t(locked ? 'continue.readyEyebrow' : stage === 'writing' ? 'continue.writingEyebrow' : 'continue.eyebrow')}
+          {t(
+            locked
+              ? 'continue.readyEyebrow'
+              : stage === 'writing' || stage === 'voicing'
+                ? 'continue.writingEyebrow'
+                : 'continue.eyebrow',
+          )}
         </Eyebrow>
       }
       cover={<CoverStripe cover={book.coverColor} />}
@@ -37,7 +43,10 @@ export function ContinueCard({ book }: { book: Book }) {
       lines={
         locked
           ? [t('continue.readyLead')]
-          : book[counting].total > 0
+          : // Under oplæsningen arbejder vi: "Kapitel 6 af 6" ville ligne, at der var noget at gøre.
+            stage === 'voicing'
+            ? [t('continue.voicingLead')]
+            : book[counting].total > 0
             ? [t(`continue.lastActive.${counting}`, book[counting])]
             : []
       }

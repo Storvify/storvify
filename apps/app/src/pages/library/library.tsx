@@ -318,7 +318,7 @@ export function Library() {
               {t(
                 locked
                   ? 'continue.readyEyebrow'
-                  : current.progress.stage === 'writing'
+                  : current.progress.stage === 'writing' || current.progress.stage === 'voicing'
                     ? 'continue.writingEyebrow'
                     : 'continue.eyebrow',
               )}
@@ -336,8 +336,11 @@ export function Library() {
                       før AI'en finder dem. */}
                   {locked
                         ? t('continue.readyLead')
-                        : current[counted(current)].total > 0 &&
-                          t(`continue.lastActive.${counted(current)}`, current[counted(current)])}
+                        : // Under oplæsningen arbejder vi; et kapiteltal ville ligne noget at gøre.
+                          current.progress.stage === 'voicing'
+                          ? t('continue.voicingLead')
+                          : current[counted(current)].total > 0 &&
+                            t(`continue.lastActive.${counted(current)}`, current[counted(current)])}
                 </p>
               </div>
             </div>
