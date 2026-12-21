@@ -7,7 +7,16 @@ import type { DraftKey } from '../../lib/answer-draft';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { recorderErrorKey, useRecorder } from '../../lib/use-recorder';
 import { FormError } from '../ui/form-error';
-import { KeyboardIcon, LightbulbIcon, MicIcon, PencilIcon, SendIcon, XIcon } from '../icons';
+import { MicLostDialog } from '../recording/mic-lost-dialog';
+import {
+  KeyboardIcon,
+  LightbulbIcon,
+  MicIcon,
+  PencilIcon,
+  SendIcon,
+  SquareIcon,
+  XIcon,
+} from '../icons';
 
 // "Bed om en ændring" nederst på et kapitel i gennemlæsningen
 // (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"). Brugeren fortæller sit
@@ -287,6 +296,36 @@ function RequestForm({
               {t('interview.stopHint')}
             </Spaced>
           </p>
+        </div>
+      )}
+
+      {/* Bliver mikrofonen væk (micLost), holder optagelsen pause: mikrofonen
+          bliver til "Fortsæt", og stop gemmer det sagte som ønsket. */}
+      {recorder.micLost && <MicLostDialog onClose={recorder.dismissMicLost} />}
+      {recorder.state === 'paused' && (
+        <div className="flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={recorder.resume}
+            aria-label={t('interview.resume')}
+            className="btn btn-primary btn-circle size-16 active:scale-[0.97]"
+          >
+            <MicIcon className="size-7" />
+          </button>
+          <p className="text-[15px] sv-muted" aria-live="polite">
+            <Spaced>
+              <span className="tabular-nums">{clock(recorder.seconds)}</span>
+              {t('interview.paused')}
+            </Spaced>
+          </p>
+          <button
+            type="button"
+            onClick={() => recorder.stop()}
+            className="btn border-0 bg-base-200 hover:bg-base-300 rounded-full px-5 font-medium"
+          >
+            <SquareIcon className="size-4" />
+            {t('interview.stop')}
+          </button>
         </div>
       )}
 

@@ -812,6 +812,7 @@
   "interview.dictateOffline": "You're offline, so what you said wasn't written down. Your recording is still here.",
   "interview.dictateDenied": "We don't have permission to use the microphone. Allow it in your browser settings, or keep typing in the field.",
   "interview.dictateMicFailed": "The microphone couldn't start. Please try again, or keep typing in the field.",
+  "interview.dictateMicLost": "Your microphone stopped sending sound, so we stopped. What you said so far will be written down.",
   "interview.done": "You have told enough for a whole book",
   "interview.doneMore": "Every topic has an answer",
   "interview.moreTitle": "Tell a little more before we put the book together",
@@ -1521,6 +1522,7 @@
   "mobile.interview.dictateDenied": "The app isn't allowed to use the microphone. Allow it in your phone's settings, or keep typing in the field.",
   "mobile.interview.openSettings": "Open settings",
   "mobile.interview.interrupted": "Recording is paused while your phone uses the microphone. It will continue on its own afterwards.",
+  "mobile.interview.micLost": "We can't hear you. Your microphone isn't sending any sound, so check that it's on and not being used by another app.",
   "mobile.voice.micDenied": "The app isn't allowed to use the microphone. Allow it in your phone's settings, or choose Ida or Mads.",
   "mobile.voice.micFailed": "The microphone couldn't start. Try again, or choose Ida or Mads.",
   "mobile.sample.loadError": "The sample couldn't be loaded. Check your connection and try again."

@@ -812,6 +812,7 @@
   "interview.dictateOffline": "Du er ikke på nettet, så det, du sagde, blev ikke skrevet ned. Din optagelse er her stadig.",
   "interview.dictateDenied": "Vi har ikke lov til at bruge mikrofonen. Giv lov i browserens indstillinger, eller skriv videre i feltet.",
   "interview.dictateMicFailed": "Mikrofonen kunne ikke starte. Prøv igen, eller skriv videre i feltet.",
+  "interview.dictateMicLost": "Mikrofonen holdt op med at sende lyd, så vi stoppede. Det, du nåede at sige, bliver skrevet ned.",
   "interview.done": "Du har fortalt nok til en hel bog",
   "interview.doneMore": "Alle emner har et svar",
   "interview.moreTitle": "Fortæl lidt mere, før vi samler bogen",
@@ -1521,6 +1522,7 @@
   "mobile.interview.dictateDenied": "Appen har ikke lov til at bruge mikrofonen. Giv lov i telefonens indstillinger, eller skriv videre i feltet.",
   "mobile.interview.openSettings": "Åbn indstillinger",
   "mobile.interview.interrupted": "Optagelsen holder pause, mens telefonen bruger mikrofonen. Den fortsætter af sig selv bagefter.",
+  "mobile.interview.micLost": "Vi kan ikke høre dig. Mikrofonen sender ingen lyd, så tjek, at den er tændt og ikke bruges af en anden app.",
   "mobile.voice.micDenied": "Appen har ikke lov til at bruge mikrofonen. Giv lov i telefonens indstillinger, eller vælg Ida eller Mads.",
   "mobile.voice.micFailed": "Mikrofonen kunne ikke startes. Prøv igen, eller vælg Ida eller Mads.",
   "mobile.sample.loadError": "Smagsprøven kunne ikke hentes. Tjek din forbindelse, og prøv igen."
