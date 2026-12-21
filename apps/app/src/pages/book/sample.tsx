@@ -44,6 +44,7 @@ import {
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n, type Key } from '../../i18n/i18n';
 import { BookCover } from '../../components/book/book-cover';
+import { audioSrc } from '../../lib/audio-src';
 import { bookPath } from '../../lib/paths';
 
 // Smagsprøven og købet (designet "Smagsprøve og køb"): omslaget og
@@ -506,6 +507,12 @@ function Player({
   const duration = (track?.durationMs ?? 0) / 1000;
   const report = useRef(onTime);
   report.current = onTime;
+  // Samme fil beholder sin URL, så lyden ikke starter forfra, når smagsprøven
+  // hentes igen (lib/audio-src.ts).
+  const latest = track?.url ?? null;
+  const [src, setSrc] = useState(latest);
+  const wanted = audioSrc(src, latest);
+  if (wanted !== src) setSrc(wanted);
   // "Kapitel 1" og kapitlets titel med luft imellem; titlen forkortes, hvis
   // der ikke er plads.
   const title = (
@@ -577,8 +584,12 @@ function Player({
     <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
       <audio
         ref={audio}
-        src={track.url}
+        src={src ?? undefined}
         preload="auto"
+        // Er URL'en udløbet (siden har stået åben over en time), bruges den nyeste.
+        onError={() => {
+          if (latest && latest !== src) setSrc(latest);
+        }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
