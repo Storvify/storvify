@@ -30,6 +30,7 @@ import { Header } from '../../../../components/ui/header';
 import { Loading } from '../../../../components/ui/loading';
 import { ProgressBar } from '../../../../components/ui/progress-bar';
 import { Text } from '../../../../components/ui/text';
+import { PaidSheet } from '../../../../features/sample/paid-sheet';
 import { useI18n } from '../../../../i18n/i18n';
 
 // Bogens overblik efter opsætningen (storyflowet, docs/STORY_FLOW.md), som
@@ -37,7 +38,8 @@ import { useI18n } from '../../../../i18n/i18n';
 // bogens rejse med interviewets emner i det aktuelle trin, og knappen videre
 // fast i bunden.
 export default function Story() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // paid=1: købt på web; takken står oven på overblikket.
+  const { id, paid } = useLocalSearchParams<{ id: string; paid?: string }>();
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
   const { data: book, isPending, error } = useBook(id);
@@ -211,6 +213,7 @@ export default function Story() {
         </View>
       ) : null}
       <StoryGuide open={guide} onClose={() => setGuide(false)} />
+      {paid === '1' ? <PaidSheet id={id} onClose={() => router.setParams({ paid: undefined })} /> : null}
     </View>
   );
 }

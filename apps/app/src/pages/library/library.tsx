@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { useBooks, useProfile } from '@storvify/api-client';
-import { formatDuration, BOOK_STAGES, bookCardSubtitle, sinceDays, type Book, type SentBookStage } from '@storvify/shared';
+import { formatDuration, BOOK_STAGES, bookCardSubtitle, type Book, type SentBookStage } from '@storvify/shared';
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { BookMenu } from '../../components/book/book-menu';
@@ -134,7 +134,17 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
   const counting = counted(book);
   const { done, total } = book[counting];
   // Uden emner eller kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
-  if (total === 0) return null;
+  // Så står der, hvad man skal gøre: fortælle.
+  if (total === 0) {
+    return (
+      <span className={base}>
+        <span aria-hidden className={dot}>
+          <MicIcon className="size-3 md:size-4" />
+        </span>
+        {t('books.tellBadge')}
+      </span>
+    );
+  }
   return (
     <span className={base}>
       {total > 0 && done >= total ? (
@@ -259,6 +269,9 @@ export function Library() {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   // Bogen er skrevet, men låst, til den bliver købt.
   const locked = current?.progress.stage === 'sample';
+  // "Begynd en ny bog" som flise kun ved ingen eller én bog. Derefter er
+  // "Ny bog" i toppen nok.
+  const showNewTile = books.length < 2;
   const bookCount = t(books.length === 1 ? 'library.bookCount.one' : 'library.bookCount.other', {
     count: books.length,
   });
@@ -310,24 +323,23 @@ export function Library() {
                     : 'continue.eyebrow',
               )}
             </span>
-            <div className="flex flex-col gap-0.5">
-              <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
-                {current.title}
-              </h2>
-              <p className="text-15 text-primary-content/80 md:text-lg">
-                {/* Emner under interviewet, kapitler fra skrivningen, som ringen
-                    på kortet. En Fortæl frit-bog har ingen emner eller kapitler,
-                    før AI'en finder dem. */}
-                {locked
-                  ? t('continue.readyLead')
-                  : (
-                    <Spaced>
-                      {current[counted(current)].total > 0 &&
-                        t(`continue.lastActive.${counted(current)}`, current[counted(current)])}
-                      {t('continue.lastActiveWhen', { when: sinceDays(current.updatedAt, locale) })}
-                    </Spaced>
-                  )}
-              </p>
+            {/* Striben har bogens farve, så to bøger med samme titel kan kendes fra hinanden. */}
+            <div className="flex gap-3">
+              <span aria-hidden className={`w-1.5 shrink-0 rounded-full ring-1 ring-primary-content/30 sv-cover-${current.coverColor}`} />
+              <div className="flex flex-col gap-0.5">
+                <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
+                  {current.title}
+                </h2>
+                <p className="text-15 text-primary-content/80 md:text-lg">
+                  {/* Emner under interviewet, kapitler fra skrivningen, som ringen
+                      på kortet. En Fortæl frit-bog har ingen emner eller kapitler,
+                      før AI'en finder dem. */}
+                  {locked
+                        ? t('continue.readyLead')
+                        : current[counted(current)].total > 0 &&
+                          t(`continue.lastActive.${counted(current)}`, current[counted(current)])}
+                </p>
+              </div>
             </div>
           </div>
           <div className="flex lg:justify-end">
@@ -427,12 +439,14 @@ export function Library() {
               );
             })}
             {books.length === 0 && <ExampleBookRow />}
-            <Link to={newBookPath()} data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
-              <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
-                <PlusIcon className="size-5" />
-              </span>
-              {t('books.new')}
-            </Link>
+            {showNewTile && (
+              <Link to={newBookPath()} data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
+                <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
+                  <PlusIcon className="size-5" />
+                </span>
+                {t('books.new')}
+              </Link>
+            )}
           </div>
         ) : (
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 md:short:gap-6 lg:grid-cols-4">
@@ -468,15 +482,17 @@ export function Library() {
             );
           })}
           {books.length === 0 && <ExampleBookCard />}
-          <Link to={newBookPath()} data-tour="new-book" className="group flex flex-col gap-2.5 md:gap-4">
-            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center transition-colors group-hover:bg-base-200 group-focus-visible:bg-base-200 sm:h-[288px] md:gap-3.5 md:rounded-box">
-              <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
-                <PlusIcon className="size-[22px] md:size-6" />
-              </span>
-              <span className="text-base font-bold leading-snug md:text-17">{t('books.new')}</span>
-            </div>
-            <span className="sv-muted hidden text-15 md:block">{t('books.newHint')}</span>
-          </Link>
+          {showNewTile && (
+            <Link to={newBookPath()} data-tour="new-book" className="group flex flex-col gap-2.5 md:gap-4">
+              <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center transition-colors group-hover:bg-base-200 group-focus-visible:bg-base-200 sm:h-[288px] md:gap-3.5 md:rounded-box">
+                <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
+                  <PlusIcon className="size-[22px] md:size-6" />
+                </span>
+                <span className="text-base font-bold leading-snug md:text-17">{t('books.new')}</span>
+              </div>
+              <span className="sv-muted hidden text-15 md:block">{t('books.newHint')}</span>
+            </Link>
+          )}
         </div>
         )}
       </section>
@@ -567,16 +583,19 @@ function ExampleContinue() {
             {t('continue.example.badge')}
           </span>
         </span>
-        <div className="flex flex-col gap-0.5 opacity-60">
-          <h2 id="eksempel" className="text-22 font-bold leading-tight md:text-28">
-            {t('continue.example.title')}
-          </h2>
-          <p className="text-15 text-primary-content/80 md:text-lg">
-            <Spaced>
-              {t('continue.example.lead')}
-              {t('continue.example.when')}
-            </Spaced>
-          </p>
+        <div className="flex gap-3">
+          <span aria-hidden className="w-1.5 shrink-0 rounded-full ring-1 ring-primary-content/30 sv-cover-cream" />
+          <div className="flex flex-col gap-0.5 opacity-60">
+            <h2 id="eksempel" className="text-22 font-bold leading-tight md:text-28">
+              {t('continue.example.title')}
+            </h2>
+            <p className="text-15 text-primary-content/80 md:text-lg">
+              <Spaced>
+                {t('continue.example.lead')}
+                {t('continue.example.when')}
+              </Spaced>
+            </p>
+          </div>
         </div>
       </div>
       <div className="flex lg:justify-end">

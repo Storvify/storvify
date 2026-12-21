@@ -215,20 +215,28 @@ login / opret konto
     kredit, som trækkes fra prisen (docs/DOMAIN.md, "Gavemodtagere betaler
     med kredit"). Er bogen allerede betalt, viser boksen stemmevalget uden
     pris, og "Åbn bogen" gemmer valget, så bogen er klar.
-  - Tilbage fra Stripe (`?paid=1`) venter siden på webhooken. Er bogen ikke
-    betalt efter 30 sek., siger siden, at det tager længere end normalt, og
-    viser vejen til overblikket. Når bogen er betalt, siger tak-siden, at
-    resten skrives nu, og "Følg med i skrivningen" fører til overblikket;
-    ellers går siden selv dertil efter 8 sek. Resten af forløbet (skrivning,
-    gennemlæsning, oplæsning) følges i overblikket (18. dec. 2026). Webhooken
+  - Tilbage fra Stripe (`?paid=1`) går smagsprøven straks til overblikket
+    (`/books/:id/story?paid=1`), og takken står oven på det som en dialog
+    (web: `PaidDialog`, mobil: `PaidSheet`). Den venter på webhooken; trinene
+    (betaling modtaget, kvittering, i gang med bogen) får først flueben, når
+    bogen er betalt. Er den ikke betalt efter 30 sek., siger dialogen, at det
+    tager længere end normalt, og viser vejen til biblioteket. Når bogen er
+    betalt, lukker den selv efter 6 sek. (eller med "Følg med i skrivningen"),
+    og overblikket bag den viser skrivningen. Dialogen kan altid lukkes, så
+    ingen sidder fast i en ventetid. Resten af forløbet (skrivning,
+    gennemlæsning, oplæsning) følges i overblikket (18. dec. 2026; takken som
+    dialog 21. dec. 2026).
+  - Et nej fra api'en (4xx, fx 404 for en bog fra en anden konto) prøves ikke
+    igen (`refused` i `@storvify/api-client`), så siden viser det med det
+    samme i stedet for at loade. Webhooken
     starter skrivningen af resten, og bogen går til `writing` og så `review`. Regler i `docs/DOMAIN.md` ("Smagsprøve og
     betaling"). Samtykketeksten er et udkast, som en jurist skal læse.
 - **Trinnet `voicing`** følges på storyflowet (`/books/:id/story`), ligesom
   skrivningen. "Godkend bogen" lander her og erstatter kapitellisten i
   browserens historik, så tilbage ikke går til en godkendt liste (#112,
   27. nov. 2026). Efter godkendelsen læses hele bogen op (vores tur,
-  `docs/BOOK_PIPELINE.md`, "Oplæsning"). Under "Bogen gøres færdig" i rejsen
-  står en boks, hvor titlen følger stemmen ("Vi læser din bog op med din
+  `docs/BOOK_PIPELINE.md`, "Oplæsning"). Under "Bogen færdiggøres" i rejsen
+  står en boks, hvor titlen følger stemmen ("Vi læser op med din
   stemme / Idas / Mads' stemme"), med en linje for, hvor mange kapitler der
   er læst op (`GET /books/:id/audio`, spurgt igen hvert 5. sekund, mens
   kapitler venter). "Læs bogen imens" går til gennemlæsningen. Er et kapitel
@@ -351,9 +359,11 @@ login / opret konto
   trin, brugeren oplever (besluttet 23. nov. 2026): Opsætning, Interview
   (eller Dine minder), Fakta, Smagsprøve (`outline` og `sample`; mens vi
   skriver, arbejder trinnet uden knap, og på brugerens tur: læs begyndelsen,
-  hør stemmen, køb; samlet 26. nov. 2026) og Bogen gøres færdig (`writing`, `review` og `voicing`
-  efter købet). Gennemlæsningen findes stadig; "Gennemlæs bogen" står i det
-  sidste trin, når det er brugerens tur. Det aktuelle trin står i et
+  hør stemmen, køb; samlet 26. nov. 2026), Gennemlæsning (`writing` og `review`: vi skriver
+  resten, så læser og godkender brugeren bogen) og Bogen færdiggøres
+  (`voicing`: hele bogen læses op). De to sidste er låst med en hængelås,
+  indtil bogen er købt, og stemmen er valgt (delt i to 21. dec. 2026).
+  Teksterne i deres bokse er så korte, at de står på én linje på mobil. Det aktuelle trin står i et
   kort med mærket "Nu", færdige trin er dæmpede, og "Næste: …" står fast
   nederst på mobil og tablet og i kortet på desktop (7. dec. 2026). Indtil
   interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige

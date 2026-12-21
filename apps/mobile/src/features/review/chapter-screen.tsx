@@ -333,7 +333,7 @@ function Chapter({
 
       {/* Mens man skriver et ønske, får feltet pladsen. */}
       {!typing && (
-        <Footer note={canMark && !readToEnd ? t('review.readToEnd') : undefined}>
+        <Footer scrollHint={canMark && !readToEnd ? t('review.readToEnd') : undefined}>
           <View className="flex-row items-center gap-3">
             <Pressable
               accessibilityRole="button"
@@ -397,7 +397,7 @@ function Proposed({ before, after }: { before: string; after: string }) {
   );
 }
 
-// Toppen, der glider op bag statuslinjen, og læselinjen, der bliver stående.
+// Toppen, der glider op bag statuslinjen, og læselinjen, der følger med under den.
 function SlidingHeader({
   hidden,
   progress,
@@ -427,15 +427,17 @@ function SlidingHeader({
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
+        // Læselinjen står under toppen og følger den: med toppen fremme lige
+        // under den, og når den er gledet væk, lige under statuslinjen.
         style={{
           position: 'absolute',
-          top: insets.top,
+          top: height - 3,
           left: 0,
           right: 0,
           height: 3,
           backgroundColor: colors.primary,
           transformOrigin: 'left',
-          transform: [{ scaleX: progress }],
+          transform: [{ translateY }, { scaleX: progress }],
         }}
       />
     </>

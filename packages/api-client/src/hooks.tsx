@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AdminBrandAssetList,
+  Book,
   AdminStockPhotoList,
   Dictation,
   CheckoutInput,
@@ -284,23 +285,25 @@ export function useBooks() {
   return useQuery({ queryKey: queryKeys.books.all, queryFn: () => api.books.list() });
 }
 
+/**
+ * Mens kapitlerne lægges eller skrives, spørges der igen hvert 5. sekund, så
+ * siden følger med uden en genindlæsning. Kapitel 1 til smagsprøven skrives
+ * også (betalingsmuren), og før det lægges kapitlerne. Der spørges, så længe
+ * trinnet er 'writing', også når alle kapitler er skrevet: bogen skifter
+ * først til gennemlæsningen lidt efter, og ellers ville siden blive stående
+ * (fx på mobil, hvor live-opdateringerne ikke altid når frem).
+ */
+export function bookRefetchInterval(book: Book | undefined): number | false {
+  const writingSample = book?.progress.stage === 'sample' && book.progress.actor === 'storvify';
+  return book?.progress.stage === 'outline' || writingSample || book?.progress.stage === 'writing' ? 5000 : false;
+}
+
 export function useBook(id: string) {
   const api = useApiClient();
   return useQuery({
     queryKey: queryKeys.books.detail(id),
     queryFn: () => api.books.get(id),
-    // Mens kapitlerne skrives, følger siden med uden en genindlæsning.
-    refetchInterval: (query) => {
-      const book = query.state.data;
-      // Kapitel 1 til smagsprøven skrives også (betalingsmuren), og før det
-      // lægges kapitlerne. Overblikket viser begge dele.
-      const writingSample = book?.progress.stage === 'sample' && book.progress.actor === 'storvify';
-      return book?.progress.stage === 'outline' ||
-        writingSample ||
-        (book?.progress.stage === 'writing' && book.chapters.done < book.chapters.total)
-        ? 5000
-        : false;
-    },
+    refetchInterval: (query) => bookRefetchInterval(query.state.data),
   });
 }
 

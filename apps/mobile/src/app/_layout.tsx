@@ -6,7 +6,7 @@ import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { ApiClientProvider, hasStatus } from '@storvify/api-client';
+import { ApiClientProvider, hasStatus, refused } from '@storvify/api-client';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -27,9 +27,12 @@ function signOutWhenRejected(error: Error) {
   if (hasStatus(error, 401)) void supabase.auth.signOut({ scope: 'local' });
 }
 
+// Et nej fra api'en (refused, fx 404) prøves ikke igen, så skærmen viser det
+// med det samme i stedet for at loade. Andre fejl prøves 3 gange.
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: signOutWhenRejected }),
   mutationCache: new MutationCache({ onError: signOutWhenRejected }),
+  defaultOptions: { queries: { retry: (failures, error) => !refused(error) && failures < 3 } },
 });
 
 // Navigationens standardbaggrund er grå og dækker temaet; skærmene skal vise temaets baggrund.

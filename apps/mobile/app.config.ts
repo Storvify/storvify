@@ -51,13 +51,14 @@ export default (): ExpoConfig => ({
     // Telefonens egen startskærm er kun baggrundsfarven (billedet er gennemsigtigt,
     // ellers viser Android app-ikonet). StartupSplash tegner logoet på samme
     // flade, så opstarten ses som én skærm og ikke et stillestående S og så et til.
+    // Den er altid mørk, uanset tema: den kan ikke læse appens tema, så én farve
+    // giver aldrig et skift mellem to forskellige flader.
     [
       'expo-splash-screen',
       {
         image: './assets/splash-blank.png',
-        backgroundColor: '#fcf6ea',
+        backgroundColor: '#1c0a12',
         imageWidth: 200,
-        dark: { backgroundColor: '#1c0a12' },
       },
     ],
     ['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }],

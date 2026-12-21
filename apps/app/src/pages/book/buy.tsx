@@ -324,7 +324,7 @@ function UseGift({ id, pages }: { id: string; pages: number }) {
 }
 
 // Afkaldet på fortrydelsesretten (forbrugeraftaleloven § 18, stk. 2, nr. 13):
-// en tekst lige over betalingen om, at bogen går i gang med det samme, og at
+// en tekst lige over "Betal" om, at bogen går i gang med det samme, og at
 // fortrydelsesretten så bortfalder. Der er intet flueben; at betale er
 // samtykket. Ordren gemmer tidspunktet, og ordrebekræftelsen gentager det
 // (docs/DOMAIN.md). Linket åbner vilkårene ved afsnittet om fortrydelsesret.
@@ -442,12 +442,11 @@ function Payment({
 
 // Står, mens Stripe henter felterne: fire rækker i samme højde som Stripes
 // betalingsmetoder, så siden ikke hopper, når de kommer. Teksten om
-// fortrydelsesretten og "Betal" står der allerede; knappen kan først trykkes, når felterne er klar.
+// fortrydelsesretten over "Betal" står der allerede; knappen kan først trykkes, når felterne er klar.
 function PaymentSkeleton({ due }: { due: string }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-6">
-      <WaiverNote />
       <div aria-busy className="flex flex-col gap-2">
         <span className="sr-only" role="status">
           {t('buy.loading')}
@@ -478,6 +477,7 @@ function PayFooter({
     <>
       {error && <FormError>{error}</FormError>}
       <div className="flex flex-col gap-3.5">
+        <WaiverNote />
         <button
           type="submit"
           disabled={!ready || busy}
@@ -568,7 +568,6 @@ function PayForm({ id, due }: { id: string; due: string }) {
         void pay();
       }}
     >
-      <WaiverNote />
       <div className={express ? 'flex flex-col gap-5' : 'hidden'}>
         <div>
           <ExpressCheckoutElement

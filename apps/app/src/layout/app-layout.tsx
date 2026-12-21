@@ -76,7 +76,7 @@ export function AppLayout() {
           <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100 pt-[env(safe-area-inset-top)]">
             <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-4 md:h-[84px] md:short:h-16 md:px-6 lg:px-12 xl:px-24">
               <Link to="/" className="shrink-0">
-                <Logo className="h-6 md:h-7" />
+                <Logo className="h-7" />
               </Link>
               <nav aria-label={t('nav.label')} className="hidden gap-2 md:flex">
                 {topNav.map(({ to, label, also }) => {
@@ -96,6 +96,15 @@ export function AppLayout() {
                 <Link to={newBookPath()} data-tour="new-book" className="btn btn-primary hidden h-auto min-h-12 px-[22px] text-base md:inline-flex">
                   <PlusIcon className="size-5" />
                   {t('newBook')}
+                </Link>
+                {/* På mobil har bundmenuen ingen "Ny bog", så knappen står her som "Opret". */}
+                <Link
+                  to={newBookPath()}
+                  aria-label={t('newBook')}
+                  className="btn btn-primary btn-md gap-1.5 rounded-full px-4 md:hidden"
+                >
+                  <PlusIcon className="size-5" />
+                  {t('newBookShort')}
                 </Link>
                 <AccountMenu user={session.user} />
               </div>

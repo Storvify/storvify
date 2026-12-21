@@ -1,19 +1,35 @@
-import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NowDot } from '../../components/book/motion';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 
-/** Bunden, der står fast nederst: en fejl, knappen og en note under den. */
-export function Footer({ error, note, children }: { error?: ReactNode; note?: string; children: ReactNode }) {
+/**
+ * Bunden, der står fast nederst: en fejl, knappen og en note under den.
+ * scrollHint er en pil lige over bunden, der viser, at man skal rulle ned;
+ * teksten læses kun op (fx "Læs kapitlet til ende for at godkende").
+ */
+export function Footer({
+  error,
+  note,
+  scrollHint,
+  children,
+}: {
+  error?: ReactNode;
+  note?: string;
+  scrollHint?: string;
+  children: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View
       style={{ paddingBottom: Math.max(24, insets.bottom) }}
       className="gap-3 border-t border-base-300 bg-base-100 px-4 pt-3"
     >
+      {scrollHint ? <ScrollHint label={scrollHint} /> : null}
       {error}
       {children}
       {note ? (
@@ -21,6 +37,36 @@ export function Footer({ error, note, children }: { error?: ReactNode; note?: st
           {note}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+// En rund pil, der står over bunden og hopper blidt nedad, til kapitlet er
+// læst til ende. Med reduceret bevægelse står den stille.
+function ScrollHint({ label }: { label: string }) {
+  const still = useReducedMotion();
+  const [y] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (still) return;
+    const bounce = Animated.loop(
+      Animated.sequence([
+        Animated.timing(y, { toValue: 6, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(y, { toValue: 0, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    bounce.start();
+    return () => bounce.stop();
+  }, [still, y]);
+  return (
+    <View pointerEvents="none" className="absolute inset-x-0 -top-16 items-center">
+      <Animated.View
+        accessible
+        accessibilityLabel={label}
+        style={{ transform: [{ translateY: y }] }}
+        className="h-11 w-11 items-center justify-center rounded-full border border-base-300 bg-base-200"
+      >
+        <Icon name="chevronDown" size={22} />
+      </Animated.View>
     </View>
   );
 }

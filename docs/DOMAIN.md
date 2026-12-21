@@ -157,8 +157,8 @@ interviewblok er ikke bygget.
   og `books.paid_at`. Kun den markerer en kortbetaling betalt.
 - **Betalt hos Stripe, før webhooken er kommet.** Har Stripe gennemført en
   session for bogen (`status: complete`), uden at webhooken har markeret den
-  betalt, sender smagsprøven `paymentPending`, og siden viser tak-siden og
-  venter i stedet for købet, også når bogen åbnes igen fra biblioteket
+  betalt, sender smagsprøven `paymentPending`, og smagsprøven går til
+  overblikket med takken (`?paid=1`) og venter i stedet for købet, også når bogen åbnes igen fra biblioteket
   (`sample/payment-pending.ts`). Det markerer ikke bogen betalt. Besluttet
   21. dec. 2026.
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
