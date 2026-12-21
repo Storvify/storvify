@@ -5,7 +5,8 @@ import { useI18n } from '../../i18n/i18n';
 import { signInWithBrowser } from '../../lib/oauth';
 import { supabase } from '../../lib/supabase';
 import { useTheme } from '../../lib/theme';
-import { Button } from '../ui/button';
+import { Icon } from '../icons';
+import { PROVIDER_BUTTON_HEIGHT, PROVIDER_BUTTON_RADIUS, PROVIDER_ICON_SIZE, ProviderButton } from './provider-button';
 
 // iOS: Apples egen knap og native login (krav i App Store). Supabase tjekker,
 // at id-tokenets nonce er hash'en af det rå nonce, vi sender med.
@@ -51,11 +52,22 @@ export function AppleButton({ onError }: { onError: (message: string) => void })
       <AppleAuthentication.AppleAuthenticationButton
         buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={scheme === 'dark' ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-        cornerRadius={32}
-        style={{ height: 56 }}
+        cornerRadius={PROVIDER_BUTTON_RADIUS}
+        style={{ height: PROVIDER_BUTTON_HEIGHT }}
         onPress={signInIos}
       />
     );
   }
-  return <Button variant="soft" className="min-h-[56px]" icon="apple" label={t('login.apple')} onPress={signInAndroid} />;
+  // Apples retningslinjer: sort knap med hvidt logo (hvid med sort i mørkt tema).
+  const dark = scheme === 'dark';
+  const ink = dark ? '#000000' : '#FFFFFF';
+  return (
+    <ProviderButton
+      icon={<Icon name="apple" size={PROVIDER_ICON_SIZE} color={ink} />}
+      label={t('login.apple')}
+      background={dark ? '#FFFFFF' : '#000000'}
+      color={ink}
+      onPress={signInAndroid}
+    />
+  );
 }

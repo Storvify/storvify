@@ -12,7 +12,7 @@ import { normalizeNumbers } from './danish-numbers';
  */
 
 const ELEVENLABS = 'https://api.elevenlabs.io/v1';
-export const MODEL = 'eleven_multilingual_v2';
+export const MODEL = 'eleven_v4';
 
 const logger = new Logger('ElevenLabs');
 

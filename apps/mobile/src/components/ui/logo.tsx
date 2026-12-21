@@ -2,16 +2,18 @@ import { Image } from 'react-native';
 import { useTheme } from '../../lib/theme';
 
 // Den lyse udgave på cream, den mørke i mørkt tema (som apps/app/src/components/ui/logo.tsx).
+// Cream er ensfarvet og til et foto, hvor farverne i de andre forsvinder (forsiden).
 // Metro skal se filerne som statiske require-kald; billedtyperne har ingen modul-erklæring.
 /* eslint-disable @typescript-eslint/no-require-imports */
 const sources = {
   light: require('../../../assets/logo-lys.png'),
   dark: require('../../../assets/logo-mork.png'),
+  cream: require('../../../assets/logo-cream.png'),
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-// `scheme` er til en flade, der er mørk i begge temaer (forsiden).
-export function Logo({ className = 'h-10 w-40', scheme }: { className?: string; scheme?: 'light' | 'dark' }) {
+// `tone` vælger en udgave uafhængigt af temaet, fx cream oven på forsidens foto.
+export function Logo({ className = 'h-10 w-40', tone }: { className?: string; tone?: keyof typeof sources }) {
   const theme = useTheme();
-  return <Image source={sources[scheme ?? theme.scheme]} accessibilityLabel="Storvify" resizeMode="contain" className={className} />;
+  return <Image source={sources[tone ?? theme.scheme]} accessibilityLabel="Storvify" resizeMode="contain" className={className} />;
 }

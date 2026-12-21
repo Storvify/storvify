@@ -142,8 +142,9 @@ export function FilterChips<T extends string | number>({
  * en tydeligere kant i stedet for fuld primary, som i mørk tilstand er næsten
  * hvid og lyser for meget.
  */
+// I en dialog er fladen selv base-200, så knappen får en kant for at kunne ses.
 export const chipClass =
-  'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector bg-base-200 px-4 text-[15px] transition-colors hover:bg-base-300 aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
+  'inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-selector border border-transparent in-[[role=dialog]]:border-base-300 bg-base-200 px-4 text-[15px] transition-colors hover:bg-base-300 aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
 
 // Valgt: tonet flade og flueben. Fravalgt: dæmpet med en tom cirkel. Den
 // fulde primary-flade er kun til knappen, der udfører handlingen.

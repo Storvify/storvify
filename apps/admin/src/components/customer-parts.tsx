@@ -954,7 +954,7 @@ export function GrantCreditPanel({ customerId, onClose }: { customerId: string; 
         role="dialog"
         aria-modal="true"
         aria-labelledby="credit-title"
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-lg sm:rounded-box"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-2xl sm:rounded-box"
       >
         <header className="flex items-start justify-between gap-4 px-5 pt-6 sm:px-8 sm:pt-8">
           <div className="space-y-1">
