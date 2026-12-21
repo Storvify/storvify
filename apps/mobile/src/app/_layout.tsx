@@ -16,7 +16,7 @@ import { api } from '../lib/api';
 import { Sentry } from '../lib/sentry';
 import { SessionProvider, useSession } from '../lib/session';
 import { supabase } from '../lib/supabase';
-import { themeVars, useTheme } from '../lib/theme';
+import { saveTheme, themeVars, useSavedThemeLoaded, useTheme } from '../lib/theme';
 
 // StartupSplash skjuler den, når den selv er på skærmen.
 SplashScreen.preventAutoHideAsync();
@@ -56,7 +56,8 @@ function Shell() {
   const { scheme } = useTheme();
   const { session, loading, recovering } = useSession();
   const [fontsLoaded] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, Nunito_700Bold });
-  const ready = fontsLoaded && !loading;
+  const themeLoaded = useSavedThemeLoaded();
+  const ready = fontsLoaded && !loading && themeLoaded;
   const { setLocale } = useI18n();
 
   // Ved log ud ryddes den forrige brugers data, og sproget går tilbage til telefonens.
@@ -64,6 +65,7 @@ function Shell() {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== 'SIGNED_OUT') return;
       queryClient.clear();
+      saveTheme(null);
       setLocale(deviceLocale());
     });
     return () => data.subscription.unsubscribe();
@@ -87,7 +89,8 @@ function Shell() {
           </Stack>
         </ThemeProvider>
       ) : null}
-      <StartupSplash ready={ready} />
+      {/* Først når det gemte tema er læst, så opstarten får de rigtige farver. */}
+      {themeLoaded ? <StartupSplash ready={ready} /> : null}
     </View>
   );
 }

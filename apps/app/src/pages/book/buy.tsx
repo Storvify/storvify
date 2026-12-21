@@ -58,7 +58,7 @@ export function Buy() {
         // Logoet og "Betaling" på én linje i midten, så man kan se, hvem man
         // betaler til, og hvor man er.
         title={
-          <span className="inline-flex items-center gap-3">
+          <span className="flex items-center justify-center gap-3">
             <Logo className="block h-6 sm:h-7" />
             <span aria-hidden className="h-5 w-px bg-base-300" />
             <span>{t('buy.title')}</span>
