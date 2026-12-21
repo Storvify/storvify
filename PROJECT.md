@@ -60,8 +60,12 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
   Hvorfor: Storvify er en skoleopgave, og commit-historikken og
   bidragsyderlisten på GitHub bliver sandsynligvis set igennem. Den skal vise
   gruppens eget arbejde, ikke Claude som bidragsyder.
-- **Bliv på `main`. Ingen worktrees eller spekulative branches.** Én udvikler,
-  ingen reviewer. Parker aldrig arbejde i en stash, commit det.
+- **Arbejd på `develop`, og kom til `main` med en pull request.** `main` er
+  det, der kører live, og hvert merge dertil udrulles. Efter et merge tagges
+  `main` med `vX.Y.Z` (ny funktion: mellemste tal op, ren rettelse: sidste tal
+  op). Tagget `submission-v0.1.0` er den afleverede opgave og må aldrig
+  flyttes eller slettes. Ingen worktrees eller spekulative branches ud over
+  `develop`. Parker aldrig arbejde i en stash, commit det.
 - **Ingen værdier i env-filer.** Alle værdier ligger i Infisical (projekt
   "Storvify", EU). `.env.schema` beskriver kun nøglerne, og `.env.local` har kun
   de fire `INFISICAL_*`-bootstrapnøgler. En ny nøgle tilføjes med `=infisical()`
