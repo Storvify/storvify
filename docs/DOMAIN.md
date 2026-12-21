@@ -155,6 +155,12 @@ interviewblok er ikke bygget.
   ældre app uden `embedded` sendes stadig til Stripes egen side. I begge
   tilfælde sætter webhooken (`checkout.session.completed`) `orders.paid_at`
   og `books.paid_at`. Kun den markerer en kortbetaling betalt.
+- **Betalt hos Stripe, før webhooken er kommet.** Har Stripe gennemført en
+  session for bogen (`status: complete`), uden at webhooken har markeret den
+  betalt, sender smagsprøven `paymentPending`, og siden viser tak-siden og
+  venter i stedet for købet, også når bogen åbnes igen fra biblioteket
+  (`sample/payment-pending.ts`). Det markerer ikke bogen betalt. Besluttet
+  21. dec. 2026.
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
   gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
   `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.

@@ -57,13 +57,21 @@ import { bookPath } from '../../lib/paths';
 export function Sample() {
   const { id = '' } = useParams();
   const { t } = useI18n();
-  const [params] = useSearchParams();
-  const returned = params.get('paid') === '1';
+  const [params, setParams] = useSearchParams();
   const { data: book, isPending, error } = useBook(id);
-  const sample = useBookSample(id, { awaitingPayment: returned });
+  const sample = useBookSample(id, { awaitingPayment: params.get('paid') === '1' });
+  // Åbnes bogen igen, mens Stripe har betalingen, men webhooken ikke er
+  // kommet, venter siden som efter Stripe i stedet for at vise købet igen.
+  const pending = sample.data?.paymentPending ?? false;
+  const returned = params.get('paid') === '1' || pending;
   const queryClient = useQueryClient();
   const paid = sample.data?.paid ?? false;
   const [guide, setGuide] = useState(false);
+
+  // ?paid=1 i adressen, så siden bliver på tak-siden, når bogen er betalt.
+  useEffect(() => {
+    if (pending) setParams({ paid: '1' }, { replace: true });
+  }, [pending, setParams]);
 
   // Når webhooken har markeret bogen betalt, skifter bogens trin til klar.
   useEffect(() => {
@@ -728,61 +736,37 @@ function Thanks({
       <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:gap-14">
         <BookCover title={title} cover={cover} />
         <section className="sv-step-in flex flex-col gap-3">
-          <p className="sv-eyebrow">{t('sample.thanksEyebrow')}</p>
           <h2 className="sv-display text-[32px] leading-tight lg:text-5xl">
             {t('sample.thanksTitle')}
           </h2>
-          <ul className="mt-4 flex flex-col gap-3 text-[17px]">
-            <li className="flex items-center gap-3">
-              <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
-                <CheckIcon className="size-4" />
-              </span>
-              {t('sample.received')}
-            </li>
-            {paid && (
-              <li className="flex items-center gap-3">
-                <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
-                  <CheckIcon className="size-4" />
-                </span>
-                {t('sample.receiptSent')}
-              </li>
-            )}
-            {slow && !paid ? (
-              <li
-                role="status"
-                className="max-w-md rounded-2xl border border-base-300 bg-base-200 p-4 sm:p-5"
-              >
-                <p className="flex items-center gap-3 font-medium">
-                  <span className="flex size-7 shrink-0 items-center justify-center">
-                    <ClockIcon className="size-5" />
-                  </span>
-                  {t('sample.slowTitle')}
-                </p>
-                <p className="mt-1 pl-10 text-[15px] leading-relaxed sv-muted">
-                  {t('sample.slowLead')}
-                </p>
-                <Link
-                  to={bookPath(id, 'story')}
-                  className="btn ml-10 mt-3 rounded-full border-0 bg-base-100 px-5 text-[15px] font-medium hover:bg-base-300"
-                >
-                  {t('book.toOverview')}
-                </Link>
-              </li>
-            ) : (
-              <li className="flex items-center gap-3" role="status">
-                {paid ? (
-                  <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
-                    <CheckIcon className="size-4" />
-                  </span>
-                ) : (
-                  <span className="flex size-7 items-center justify-center">
-                    <span className="loading loading-spinner loading-sm" />
-                  </span>
-                )}
-                {t(paid ? 'sample.writingStarted' : 'sample.unlocking')}
-              </li>
-            )}
+          {/* Alle skridt står der fra start. Dem, der venter på webhooken,
+              snurrer, til bogen er betalt. */}
+          <ul className="mt-4 flex flex-col gap-3 text-[17px]" role="status">
+            <ThanksStep done>{t('sample.received')}</ThanksStep>
+            <ThanksStep done={paid}>{t('sample.writingStarted')}</ThanksStep>
+            <ThanksStep done={paid}>{t('sample.receiptSent')}</ThanksStep>
           </ul>
+          {/* Overblikket viser først den betalte bog, når webhooken er kommet,
+              så boksen peger på biblioteket og ikke på overblikket. */}
+          {slow && !paid && (
+            <div className="mt-2 max-w-md rounded-2xl border border-base-300 bg-base-200 p-4 sm:p-5">
+              <p className="flex items-center gap-3 font-medium">
+                <span className="flex size-7 shrink-0 items-center justify-center">
+                  <ClockIcon className="size-5" />
+                </span>
+                {t('sample.slowTitle')}
+              </p>
+              <p className="mt-1 pl-10 text-[15px] leading-relaxed sv-muted">
+                {t('sample.slowLead')}
+              </p>
+              <Link
+                to="/"
+                className="btn ml-10 mt-3 rounded-full border-0 bg-base-100 px-5 text-[15px] font-medium hover:bg-base-300"
+              >
+                {t('nav.toLibrary')}
+              </Link>
+            </div>
+          )}
           {paid && (
             <Link
               to={bookPath(id, 'story')}
@@ -802,5 +786,22 @@ function Thanks({
         </section>
       </div>
     </div>
+  );
+}
+
+function ThanksStep({ done, children }: { done: boolean; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-3">
+      {done ? (
+        <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-content">
+          <CheckIcon className="size-4" />
+        </span>
+      ) : (
+        <span className="flex size-7 items-center justify-center">
+          <span className="loading loading-spinner loading-sm" />
+        </span>
+      )}
+      {children}
+    </li>
   );
 }

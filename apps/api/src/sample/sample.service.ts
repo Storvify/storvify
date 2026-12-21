@@ -31,6 +31,7 @@ import { RefundsService } from '../refunds/refunds.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
 import { creditCouponName, extraPagesLine } from '../stripe/checkout-lines';
 import { STRIPE } from '../stripe/stripe.module';
+import { paymentPending } from './payment-pending';
 
 /**
  * Smagsprøven og købet (docs/DOMAIN.md, "Smagsprøve og betaling"): brugeren
@@ -130,6 +131,7 @@ export class SampleService {
       pages: bookPages(book.templateId, book.extraPages),
       recommendedPages: recommendedPages(book.templateId, await this.books.toldMinutesPerTopic(bookId)),
       paid,
+      paymentPending: !paid && (await paymentPending(this.db, this.stripe, bookId)),
     };
   }
 

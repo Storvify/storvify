@@ -34,6 +34,12 @@ export function SampleScreen({ id }: { id: string }) {
   const sample = useBookSample(id, { awaitingPayment: purchase.waiting });
   const queryClient = useQueryClient();
   const paid = sample.data?.paid ?? false;
+  // Stripe har betalingen, men webhooken er ikke kommet: skærmen venter i
+  // stedet for at vise købet igen, også når bogen åbnes fra biblioteket.
+  // waited holder tak-skærmen fremme, når bogen så bliver betalt.
+  const pending = sample.data?.paymentPending ?? false;
+  const [waited, setWaited] = useState(false);
+  if (pending && !waited) setWaited(true);
 
   // Når webhooken har markeret bogen betalt, skifter bogens trin.
   useEffect(() => {
@@ -45,11 +51,11 @@ export function SampleScreen({ id }: { id: string }) {
   if (!book) return <Redirect href="/" />;
   // Kapitel 1 skrives endnu: bogens indgang viser, hvor langt den er.
   if (!sample.data) return <SampleMissing id={id} book={book} />;
-  if (purchase.bought && paid) {
+  if (pending || (paid && (purchase.bought || waited))) {
     return (
       <View className="flex-1 bg-base-100">
         <TopBar />
-        <Thanks id={id} book={book} />
+        <Thanks id={id} book={book} paid={paid} />
       </View>
     );
   }

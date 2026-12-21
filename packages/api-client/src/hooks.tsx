@@ -668,7 +668,8 @@ export function useBookSample(id: string, { awaitingPayment = false } = {}) {
       const sample = query.state.data;
       if (!sample) return false;
       const making = sample.tracks.some((track) => track.status === 'queued');
-      return making || (awaitingPayment && !sample.paid) ? 3000 : false;
+      // Også når Stripe har betalingen, men webhooken ikke er kommet.
+      return making || ((awaitingPayment || sample.paymentPending) && !sample.paid) ? 3000 : false;
     },
   });
 }
