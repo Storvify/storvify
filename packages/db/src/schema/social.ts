@@ -6,6 +6,7 @@ import {
   ConsentScopeSchema,
   ContentIdeaKindSchema,
   ContentIdeaStatusSchema,
+  PostFeedbackReasonSchema,
   PostMediaTypeSchema,
   PostCommentStatusSchema,
   PostPlatformSchema,
@@ -21,6 +22,7 @@ import {
   type ContentIdeaKind,
   type ContentIdeaStatus,
   type PostCommentStatus,
+  type PostFeedbackReason,
   type PostMediaType,
   type PostPlatform,
   type PostProfile,
@@ -213,11 +215,23 @@ export const posts = pgTable(
     attempts: integer().notNull().default(0),
     lastError: text(),
     publishedAt: timestamp({ withTimezone: true }),
+    // Vores smag, som ugens AI-udkast lærer af: "Mere af det her", eller
+    // hvorfor udkastet blev afvist (grunde og en note). Sat på begge udgaver.
+    // feedback_at er sidste ændring; null: ingen smag.
+    liked: boolean().notNull().default(false),
+    feedbackReasons: text().array().$type<PostFeedbackReason[]>().notNull().default(sql`'{}'`),
+    feedbackNote: text().notNull().default(''),
+    feedbackAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     check('posts_status_check', oneOf('status', PostStatusSchema.options)),
+    // Gerne tom (ingen grund), men kun værdier fra zod-enummet.
+    check(
+      'posts_feedback_reasons_check',
+      sql.raw(`feedback_reasons <@ array[${PostFeedbackReasonSchema.options.map((v) => `'${v}'`).join(', ')}]::text[]`),
+    ),
     check('posts_media_type_check', oneOf('media_type', PostMediaTypeSchema.options)),
     check(
       'posts_platforms_check',

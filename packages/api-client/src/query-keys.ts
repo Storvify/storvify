@@ -73,6 +73,7 @@ export const queryKeys = {
     socialPhotos: ['admin', 'social', 'photos'] as const,
     socialBrandAssets: ['admin', 'social', 'brand-assets'] as const,
     socialComments: ['admin', 'social', 'comments'] as const,
+    socialFeedback: ['admin', 'social', 'feedback'] as const,
     socialAiDraft: (jobId: string) => ['admin', 'social', 'ai-draft', jobId] as const,
     followUps: ['admin', 'follow-ups'] as const,
     followUpReports: (filter: object) => ['admin', 'follow-ups', 'reports', filter] as const,

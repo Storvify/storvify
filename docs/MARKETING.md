@@ -176,6 +176,12 @@ app-cookies.
   far, mest ville stoppe op ved. Består intet bud, står det i beskeden i
   Google Chat. Det er et net under brand-hjernen, ikke en erstatning for
   godkendelsen.
+- Vores smag styrer udkastene. Et afvist udkast kan få en grund (for kryptisk,
+  for sælgende, for kedeligt, tekst på mennesker, grimt design) og en note, og
+  ethvert opslag kan få "Mere af det her" (stjernen i modalen eller
+  højreklik). De seneste 20 kommer med til den kreative direktør og skribenten,
+  og Jev sorterer bud fra, der gentager en afvist fejl. Listen og knappen til
+  at fjerne noget står under "Det har AI'en lært" på Denne uge.
 - Den, der godkender, tjekker opslaget mod reglerne her, også den engelske
   udgave.
 - Er man i tvivl, udgives opslaget ikke, før gruppen har set det.

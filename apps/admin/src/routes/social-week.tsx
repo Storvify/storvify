@@ -14,6 +14,7 @@ import { CheckIcon, CloseIcon, MoonIcon, PlusIcon, SparklesIcon, SunIcon, VideoI
 import { PostEditor } from '../components/post-editor';
 import { usePostMenu } from '../components/post-menu';
 import { PostViewer } from '../components/post-viewer';
+import { TasteCard, useToggleLike, WhyRejected } from '../components/post-feedback';
 import { approvedInput, groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
 import { RowsSkeleton } from '../components/skeleton';
 import { badgeClass, LoadState, MutationError, softButton } from '../components/support-parts';
@@ -40,6 +41,9 @@ export function SocialWeek() {
   const [blocked, setBlocked] = useState<string | null>(null);
   // Det valgte udkast i stort (PostViewer).
   const [viewing, setViewing] = useState(false);
+  // Det senest afviste udkast: hvad var galt? (WhyRejected).
+  const [why, setWhy] = useState<AdminPost | null>(null);
+  const like = useToggleLike();
 
   const now = new Date();
   const items = list.data?.items ?? [];
@@ -66,6 +70,10 @@ export function SocialWeek() {
     );
   }
 
+  function rejectPost(id: string) {
+    reject.mutate(id, { onSuccess: setWhy });
+  }
+
   // j/k eller pilene flytter, a godkender, e retter, x afviser. Ikke mens
   // editoren er åben, eller man skriver i et felt. I modalen skifter venstre
   // og højre pil også opslag, og e lukker den, før editoren åbner.
@@ -83,7 +91,7 @@ export function SocialWeek() {
         setViewing(false);
         edit(current);
       }
-      else if (key === 'x') reject.mutate(current.id);
+      else if (key === 'x') rejectPost(current.id);
       else return;
       event.preventDefault();
     }
@@ -250,6 +258,8 @@ export function SocialWeek() {
             </Card>
           )}
 
+          {why && <WhyRejected key={why.id} post={why} onDone={() => setWhy(null)} />}
+
           <Card title={t('social.toApprove', { count: drafts.length })}>
             {drafts.length === 0 ? (
               <p className="sv-muted py-6 text-center">{t('social.noDrafts')}</p>
@@ -324,7 +334,7 @@ export function SocialWeek() {
                             className="btn btn-ghost btn-sm"
                             aria-label={t('social.reject')}
                             disabled={busy}
-                            onClick={() => reject.mutate(post.id)}
+                            onClick={() => rejectPost(post.id)}
                           >
                             <CloseIcon className="size-4" />
                           </button>
@@ -346,6 +356,9 @@ export function SocialWeek() {
               </>
             )}
           </Card>
+
+          <MutationError show={like.failed} />
+          <TasteCard />
         </>
       )}
       {viewing && current && (
@@ -359,7 +372,9 @@ export function SocialWeek() {
             setViewing(false);
             edit(current);
           }}
-          onReject={() => reject.mutate(current.id)}
+          onReject={() => rejectPost(current.id)}
+          liked={current.liked}
+          onLike={() => like.toggle(current)}
           onPrev={currentIndex > 0 ? () => setSelected(currentIndex - 1) : null}
           onNext={currentIndex < drafts.length - 1 ? () => setSelected(currentIndex + 1) : null}
           onClose={() => setViewing(false)}

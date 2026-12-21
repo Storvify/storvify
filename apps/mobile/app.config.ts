@@ -31,6 +31,9 @@ export default (): ExpoConfig => ({
   android: {
     package: 'com.storvify.app',
     adaptiveIcon: { foregroundImage: './assets/icon.png', backgroundColor: '#45062a' },
+    // expo-image-picker beder om kameraet, men appen vælger kun billeder fra
+    // galleriet. Uden kameraet er der en tilladelse mindre at forklare i Google Play.
+    blockedPermissions: ['android.permission.CAMERA'],
   },
   plugins: [
     'expo-router',

@@ -102,6 +102,23 @@ describe('afvis et opslag', () => {
   });
 });
 
+describe('vores smag', () => {
+  it('gælder begge udgaver, vises én gang i listen og forsvinder, når den tømmes', async () => {
+    const da = await social.create({ ...post, status: 'draft', bookId: null });
+    const en = await social.create({ ...post, status: 'draft', bookId: null });
+    const groupId = '00000000-0000-4000-8000-0000000000a1';
+    await db.update(schema.posts).set({ groupId }).where(eq(schema.posts.id, da.id));
+    await db.update(schema.posts).set({ groupId, profile: 'en' }).where(eq(schema.posts.id, en.id));
+
+    await social.setFeedback(en.id, { liked: false, reasons: ['unclear'], note: 'Hvem er hun?' });
+    const listed = (await social.feedback()).items;
+    expect(listed.map((p) => [p.id, p.feedbackReasons, p.feedbackNote])).toEqual([[da.id, ['unclear'], 'Hvem er hun?']]);
+
+    await social.setFeedback(da.id, { liked: false, reasons: [], note: '' });
+    expect((await social.feedback()).items).toEqual([]);
+  });
+});
+
 describe('resultater', () => {
   it('sorterer efter interaktioner med delinger dobbelt, deler op i tidsrum og holder sig til perioden', async () => {
     const daysAgo = (days: number, utcHour: number) => {

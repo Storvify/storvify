@@ -10,7 +10,7 @@ import {
   socialCampaigns,
   type Db,
 } from '@storvify/db';
-import { socialConceptsDaV2, socialDraftDaV8, socialDraftsDaV16 } from '@storvify/prompts';
+import { socialConceptsDaV3, socialDraftDaV8, socialDraftsDaV17 } from '@storvify/prompts';
 import {
   brandFor,
   draftProfiles,
@@ -50,6 +50,7 @@ import { renderListen, renderReel, renderSlide } from '../social/video/render';
 import { bestPosts } from './best-posts';
 import { CONCEPTS_PER_POST, conceptLines, ConceptsSchema, pickConcepts } from './concepts';
 import { bestDraft, conceptNovelty } from './draft-check';
+import { taste } from './taste';
 import { scheduleInProduction } from '../schedule';
 import {
   addDays,
@@ -125,19 +126,20 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
     const books = consented.map((b) => `- id ${b.id}: "${b.title}"\n  Uddrag: ${b.excerpt}`).join('\n');
     const recent = await this.recentCaptions();
     const best = await bestPosts(this.db);
+    const liked = await taste(this.db);
     const campaignLines = campaigns
       .map((c) => `- id ${c.id}: ${c.title} (${c.startsOn} til ${c.endsOn}) [${c.profiles.join(', ')}]: ${c.brief.replace(/\s+/g, ' ')}`)
       .join('\n');
 
     // Første trin: koncepter uden formatregler, så de ikke bliver for trygge.
     const { output: ideation } = await parse(this.hooks(), 'social_concepts', ConceptsSchema, {
-      system: socialConceptsDaV2.system,
+      system: socialConceptsDaV3.system,
       maxTokens: 16000,
       client: marketingClaude,
       messages: [
         {
           role: 'user',
-          content: socialConceptsDaV2.render({
+          content: socialConceptsDaV3.render({
             week: `${monday} til ${addDays(monday, 6)}`,
             count: String(count * CONCEPTS_PER_POST),
             books,
@@ -145,6 +147,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
             recent,
             best,
             campaigns: campaignLines,
+            taste: liked,
           }),
         },
       ],
@@ -155,7 +158,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
     const concepts = pickConcepts(scored, count);
 
     const { output } = await parse(this.hooks(), 'social_drafts', DraftsSchema, {
-      system: socialDraftsDaV16.system,
+      system: socialDraftsDaV17.system,
       // Tre bud pr. tidspunkt, på dansk og engelsk.
       maxTokens: 64000,
       // Marketings egen nøgle, adskilt fra bøgerne.
@@ -163,7 +166,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
       messages: [
         {
           role: 'user',
-          content: socialDraftsDaV16.render({
+          content: socialDraftsDaV17.render({
             week: `${monday} til ${addDays(monday, 6)}`,
             count: String(concepts.length),
             concepts: conceptLines(concepts),
@@ -175,6 +178,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
               .map((p) => `- id ${p.id}${p.isPremium ? ' [premium]' : ''} (mennesker: ${p.hasPeople ? 'ja' : 'nej'}): ${p.description.replace(/\s+/g, ' ')}`)
               .join('\n'),
             brand: this.brandLines(brand),
+            taste: liked,
           }),
         },
       ],
@@ -193,7 +197,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
     for (const candidates of bySlot(output.drafts, WEEKLY_DRAFTS - planned.length)) {
       const { day, slot } = candidates[0]!;
       try {
-        const { draft, problems } = await bestDraft(this.hooks(), candidates);
+        const { draft, problems } = await bestDraft(this.hooks(), candidates, liked);
         if (!draft) {
           rejected++;
           problems.forEach((p) => reasons.add(p));
@@ -296,7 +300,7 @@ export class SocialDraftsProcessor extends WorkerHost implements OnModuleInit {
       .map((d) => ({ ...d, day: 0, slot: 'morning' as const }))
       .filter((d) => d.format !== 'audio' && (input.format === 'auto' || d.format === input.format));
     if (candidates.length === 0) throw new Error('Claude gav intet bud i det valgte format');
-    const { draft, problems } = await bestDraft(this.hooks(), candidates);
+    const { draft, problems } = await bestDraft(this.hooks(), candidates, await taste(this.db));
     if (!draft) throw new Error(`Intet bud bestod tjekket: ${problems.join(', ')}`);
     const campaign = campaigns.find((c) => c.id === draft.campaignId);
     const profiles = draftProfiles(campaign ? campaign.profiles : null).filter(

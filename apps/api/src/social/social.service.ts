@@ -5,6 +5,7 @@ import {
   addMoney,
   BRAND_ASSET_PREFIX,
   GENERATE_WEEKLY_DRAFTS,
+  POST_FEEDBACK_LIMIT,
   PostSlotSchema,
   postSlotOf,
   QUEUES,
@@ -20,6 +21,7 @@ import {
   type AdminPost,
   type AdminPostFilter,
   type AdminPostList,
+  type PostFeedback,
   type CreateCampaign,
   type CreateConsent,
   type CreateContentIdea,
@@ -79,6 +81,9 @@ export const postColumns = {
   attempts: posts.attempts,
   lastError: posts.lastError,
   publishedAt: posts.publishedAt,
+  liked: posts.liked,
+  feedbackReasons: posts.feedbackReasons,
+  feedbackNote: posts.feedbackNote,
 };
 
 type PostRow = {
@@ -211,6 +216,35 @@ export class SocialService {
         .where(and(eq(posts.groupId, row.groupId), eq(posts.status, 'draft')));
     }
     return this.get(id);
+  }
+
+  /**
+   * Vores smag om et opslag, på begge udgaver, så ugens AI-udkast kan lære af
+   * det (workeren, taste.ts). Alt tomt fjerner det igen. Gælder alle statusser,
+   * også et udgivet opslag, vi gerne vil have mere af.
+   */
+  async setFeedback(id: string, input: PostFeedback): Promise<AdminPost> {
+    const [row] = await this.db.select({ groupId: posts.groupId }).from(posts).where(eq(posts.id, id));
+    if (!row) throw new NotFoundException();
+    const empty = !input.liked && input.reasons.length === 0 && !input.note;
+    await this.db
+      .update(posts)
+      .set({ liked: input.liked, feedbackReasons: input.reasons, feedbackNote: input.note, feedbackAt: empty ? null : new Date() })
+      .where(row.groupId ? eq(posts.groupId, row.groupId) : eq(posts.id, id));
+    return this.get(id);
+  }
+
+  /** Det, AI'en har lært: opslag med vores smag, nyeste først, én udgave pr. opslag. */
+  async feedback(): Promise<AdminPostList> {
+    const rows = await this.db
+      .select(postColumns)
+      .from(posts)
+      .leftJoin(books, eq(books.id, posts.bookId))
+      .leftJoin(socialCampaigns, eq(socialCampaigns.id, posts.campaignId))
+      .where(and(isNotNull(posts.feedbackAt), or(isNull(posts.groupId), eq(posts.profile, 'da'))))
+      .orderBy(desc(posts.feedbackAt))
+      .limit(POST_FEEDBACK_LIMIT);
+    return { items: rows.map(toPost) };
   }
 
   /**

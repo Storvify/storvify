@@ -133,6 +133,26 @@ export const POST_SLOTS = [
   { from: '20:00', to: '21:30' },
 ] as const;
 
+/** Hvorfor et udkast blev afvist. Teksten, AI'en får, står i workeren (taste.ts). */
+export const PostFeedbackReasonSchema = z.enum(['unclear', 'salesy', 'generic', 'text_on_people', 'ugly_design']);
+export type PostFeedbackReason = z.infer<typeof PostFeedbackReasonSchema>;
+
+export const POST_FEEDBACK_NOTE_MAX = 300;
+
+/** Så mange opslag med vores smag får AI'en med (nyeste først), og admin viser. */
+export const POST_FEEDBACK_LIMIT = 20;
+
+/**
+ * Vores smag om et opslag: "Mere af det her" (liked) eller hvad der var galt
+ * (grunde og en note). Alt tomt fjerner det, så AI'en ikke længere lærer af det.
+ */
+export const PostFeedbackSchema = z.object({
+  liked: z.boolean(),
+  reasons: z.array(PostFeedbackReasonSchema).max(PostFeedbackReasonSchema.options.length),
+  note: z.string().trim().max(POST_FEEDBACK_NOTE_MAX),
+});
+export type PostFeedback = z.infer<typeof PostFeedbackSchema>;
+
 /** Et opslag i admin. Kun kladder, godkendte og fejlede kan rettes. */
 export const AdminPostSchema = z.object({
   id: z.uuid(),
@@ -160,6 +180,10 @@ export const AdminPostSchema = z.object({
   attempts: z.number().int(),
   lastError: z.string().nullable(),
   publishedAt: z.iso.datetime().nullable(),
+  // Vores smag (PostFeedbackSchema), som ugens AI-udkast lærer af.
+  liked: z.boolean(),
+  feedbackReasons: z.array(PostFeedbackReasonSchema),
+  feedbackNote: z.string(),
 });
 export type AdminPost = z.infer<typeof AdminPostSchema>;
 

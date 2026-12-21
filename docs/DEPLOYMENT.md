@@ -478,6 +478,88 @@ tager den ikke med. Rodens `pnpm dev` starter den heller ikke; det gør
   <mappe>/Build/Products/Debug-iphonesimulator/Storvify.app`. Åbn til sidst
   appen; den henter koden fra Metro.
 
+### Android og Google Play
+
+- **Kør på emulatoren**: Android Studio, SDK (platform 36, NDK 27) og
+  emulatoren `Pixel_10_Pro` ligger allerede på Marcs Mac. Gradle kræver
+  `JAVA_HOME`; brug Android Studios egen Java ved at tilføje `export
+  JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` i
+  `~/.zshrc`. Start `pnpm dev mobile`, og kør så `pnpm --filter
+  @storvify/mobile android` (laver `apps/mobile/android`, som git ignorerer,
+  og bygger dev-klienten). Første build henter Gradle og afhængigheder, et
+  par GB.
+- **Byg til Google Play**: commit alt, og kør fra `apps/mobile` `npx
+  eas-cli@latest build --platform android --profile production`. Profilen
+  laver en AAB, og EAS tæller `versionCode` op. EAS laver selv upload-nøglen
+  første gang; Google gemmer den rigtige signeringsnøgle (Play App Signing).
+- **Upload med EAS Submit**: `submit.production.android` i `eas.json` sender
+  til sporet `internal` som kladde (`releaseStatus: draft`). Google kræver
+  kladde, indtil appen er udgivet første gang, og den første AAB skal
+  uploades i hånden i Play Console, før API'et virker
+  ([Expo](https://docs.expo.dev/submit/android/)). Derefter: `npx
+  eas-cli@latest submit --platform android --profile production`, eller
+  `--auto-submit` på buildet.
+
+Guide til Play Console (gøres af Marc, kræver login):
+
+1. **Udviklerkonto** på play.google.com/console. Der er et engangsgebyr.
+   Vælg type med omtanke, den kan ikke skiftes bagefter:
+   - **Personlig**: hurtig at oprette, men nye personlige konti skal lave en
+     lukket test med mindst 12 testere, der har været tilmeldt i 14 dage i
+     træk, før appen må udgives
+     ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)).
+     En åben test tæller ikke. Intern test kræver det ikke.
+   - **Organisation** (Arzonic): kræver et D-U-N-S-nummer, som er gratis hos
+     Dun & Bradstreet, men kan tage op til 30 dage. Navn og adresse skal
+     matche betalingsprofilen i Google
+     ([Google](https://support.google.com/googleplay/android-developer/answer/13628312)).
+     12-tester-kravet gælder ikke for organisationer.
+2. **Opret appen**: navn Storvify, standardsprog dansk, app (ikke spil),
+   gratis. Pakkenavnet `com.storvify.app` låses af den første AAB.
+3. **Intern test** (Test og udgiv, Test, Intern test): lav en testerliste
+   med Google-konti (op til 100), upload den første AAB i hånden, og del
+   tilmeldingslinket. Testerne installerer fra Play Store uden Googles
+   gennemgang.
+4. **Google-login på Android**: Play Console viser SHA-1 for appens
+   signeringsnøgle og upload-nøgle (Test og udgiv, Konfiguration,
+   Appsignering). Lav en Android-OAuth-klient i Google Cloud (samme projekt
+   som Web-klienten) med pakke `com.storvify.app` for hver SHA-1, også
+   debug-nøglen til emulatoren. Uden dem giver Google-login `DEVELOPER_ERROR`.
+   Appen bruger stadig kun `GOOGLE_WEB_CLIENT_ID`; der skal ingen ny nøgle i
+   Infisical.
+5. **Servicekonto til EAS Submit**: opret en servicekonto i Google Cloud,
+   lav en JSON-nøgle, og giv kontoen adgang til appen under Brugere og
+   tilladelser i Play Console. Upload nøglen til EAS (`npx eas-cli@latest
+   credentials`, Android, production, Google Service Account) i stedet for
+   at lægge den i repoet. Den er en hemmelighed.
+6. **Før udgivelse** (Overvåg og forbedr, Appindhold) skal alt dette være
+   udfyldt, ellers kan der ikke udgives:
+   - **Privatlivspolitik**: et offentligt link, fx privatlivssiden på
+     storvify.dk.
+   - **Datasikkerhed** (dataformularen): hvilke data appen indsamler og
+     deler (konto, navn, mail, lydoptagelser, stemmeprøve, bogtekst,
+     fødselsdato, Sentry-fejl), og at de krypteres under overførsel.
+     Tredjeparter, der får data, står i `docs/RETENTION.md`.
+   - **Sletning af konto**: når man kan oprette en konto, kræver Google både
+     en vej i appen og et weblink, hvor man kan bede om at få kontoen og
+     dens data slettet
+     ([Google](https://support.google.com/googleplay/android-developer/answer/13327111)).
+     Linket skal også stå i dataformularen.
+   - **Indholdsvurdering**: IARC-spørgeskemaet.
+   - **Målgruppe**: voksne (18+), ikke børn.
+   - **Forgrundstjenester**: appen bruger `mediaPlayback` (afspilleren) og
+     `microphone` (interviewet optager videre i baggrunden). Hver type skal
+     erklæres med et link til en kort video, der viser, at brugeren selv
+     starter afspilningen eller optagelsen
+     ([Google](https://support.google.com/googleplay/android-developer/answer/13392821)).
+   - Desuden annoncer (nej), offentlig app-adgang (en testkonto til Googles
+     gennemgang) og butiksopslag (ikon 512x512, featuregrafik 1024x500,
+     mindst to skærmbilleder).
+7. **Mål-API**: nye apps og opdateringer skal fra 31. august 2026 sigte mod
+   Android 16 (API 36) eller nyere
+   ([Google](https://developer.android.com/google/play/requirements/target-sdk)).
+   Expo SDK 58 gør det allerede.
+
 ## mail (Cloudflare Email Worker)
 
 `apps/mail` deployes ikke til Coolify, men til Cloudflare med Workers
