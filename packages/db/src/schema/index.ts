@@ -19,3 +19,4 @@ export * from './admin';
 export * from './credits';
 export * from './social';
 export * from './refunds';
+export * from './store-reports';

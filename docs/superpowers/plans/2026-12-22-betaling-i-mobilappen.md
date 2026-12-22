@@ -245,7 +245,7 @@ MobilePay, og det er en anden plan.
 `orders.stripePaymentIntentId`, `orders.store`, `orders.storeToken`,
 `storeReports`
 
-- [ ] **1. `packages/shared/src/store.ts`**
+- [x] **1. `packages/shared/src/store.ts`**
 
 ```ts
 import { z } from 'zod';
@@ -285,7 +285,7 @@ export type AppPayment = z.infer<typeof AppPaymentSchema>;
 
 Tilføj `export * from './store';` i `packages/shared/src/index.ts`.
 
-- [ ] **2. Kolonner i `orders`** efter `stripeSessionId`:
+- [x] **2. Kolonner i `orders`** efter `stripeSessionId`:
 
 ```ts
   // Køb i mobilappen betales med en PaymentIntent i stedet for en session.
@@ -299,7 +299,7 @@ Tilføj `export * from './store';` i `packages/shared/src/index.ts`.
 Importér `type Store`, og skriv i tabellens kommentar, at mobilappen bruger en
 PaymentIntent.
 
-- [ ] **3. `packages/db/src/schema/store-reports.ts`**
+- [x] **3. `packages/db/src/schema/store-reports.ts`**
 
 ```ts
 import {
@@ -359,7 +359,7 @@ export const storeReports = pgTable(
 
 Eksportér den i `schema/index.ts` efter `./refunds`.
 
-- [ ] **4. Lav migrationen og læs den**
+- [x] **4. Lav migrationen og læs den**
 
 ```bash
 pnpm --filter @storvify/shared build && pnpm --filter @storvify/db generate
@@ -369,7 +369,11 @@ Forventet: `0095_*.sql` med tre nye kolonner, én ny tabel og `ENABLE ROW LEVEL
 SECURITY`. Den må ikke indeholde `DROP`. Dev og prod deler database, så kør den
 først, når Marc siger til.
 
-- [ ] **5.** `pnpm typecheck`. **Stop: Marc committer.**
+**Status 22. dec. 2026:** `0095_app_payment.sql` er lavet og prøvet på en tom, lokal
+database. Den er ikke kørt på den rigtige. Tabellen står i `docs/RETENTION.md`;
+levetiden er ikke besluttet.
+
+- [x] **5.** `pnpm typecheck`. **Stop: Marc committer.**
 
 ---
 

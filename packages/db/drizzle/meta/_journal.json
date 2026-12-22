@@ -666,6 +666,13 @@
       "when": 1797601272096,
       "tag": "0094_post_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797917094597,
+      "tag": "0095_app_payment",
+      "breakpoints": true
     }
   ]
 }
