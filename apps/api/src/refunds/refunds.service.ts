@@ -26,6 +26,7 @@ import type Stripe from 'stripe';
 import { z } from 'zod';
 import { releaseCredit } from '../credits/credits';
 import { DB } from '../db/db.module';
+import { queueRefund } from '../store-reports/store-reports';
 import { STRIPE } from '../stripe/stripe.module';
 
 type Exec = Db | Tx;
@@ -37,7 +38,9 @@ type Purchase = {
   customerId: string | null;
   amount: number;
   currency: string;
+  // Checkout-sessionen fra web eller betalingen fra mobilappen.
   sessionId: string | null;
+  paymentIntentId: string | null;
   // Kun bøger: bogen og hvornår ordren blev betalt.
   bookId: string | null;
   paidAt: Date;
@@ -165,7 +168,7 @@ export class RefundsService {
     });
 
     try {
-      const paymentIntent = await this.paymentIntent(purchase.sessionId!);
+      const paymentIntent = purchase.paymentIntentId ?? (await this.paymentIntent(purchase.sessionId!));
       const refund = await this.stripe.refunds.create(
         {
           payment_intent: paymentIntent,
@@ -244,7 +247,10 @@ export class RefundsService {
         .where(and(eq(refunds.id, row.id), ne(refunds.status, 'succeeded'), ne(refunds.status, status)))
         .returning();
       if (!changed) return;
-      if (status === 'succeeded') await this.afterSucceeded(tx, changed);
+      if (status === 'succeeded') {
+        await queueRefund(tx, changed);
+        await this.afterSucceeded(tx, changed);
+      }
       if (status === 'failed') await this.restoreGift(tx, changed);
     });
   }
@@ -264,16 +270,24 @@ export class RefundsService {
   private async fromDashboard(refund: Stripe.Refund): Promise<RefundRow | null> {
     const intent = typeof refund.payment_intent === 'string' ? refund.payment_intent : refund.payment_intent?.id;
     if (!intent) return null;
-    const sessions = await this.stripe.checkout.sessions.list({ payment_intent: intent, limit: 1 });
-    const sessionId = sessions.data[0]?.id;
-    if (!sessionId) {
-      this.logger.warn(`Refusion ${refund.id} hører ikke til et køb hos os`);
-      return null;
+    // Et køb i mobilappen kendes på betalingen, et køb på web på Checkout-sessionen.
+    let [order] = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.stripePaymentIntentId, intent));
+    let gift: { id: string } | undefined;
+    if (!order) {
+      const sessions = await this.stripe.checkout.sessions.list({ payment_intent: intent, limit: 1 });
+      const sessionId = sessions.data[0]?.id;
+      if (!sessionId) {
+        this.logger.warn(`Refusion ${refund.id} hører ikke til et køb hos os`);
+        return null;
+      }
+      [order] = await this.db.select({ id: orders.id }).from(orders).where(eq(orders.stripeSessionId, sessionId));
+      if (!order) {
+        [gift] = await this.db.select({ id: giftCards.id }).from(giftCards).where(eq(giftCards.stripeSessionId, sessionId));
+      }
     }
-    const [order] = await this.db.select({ id: orders.id }).from(orders).where(eq(orders.stripeSessionId, sessionId));
-    const [gift] = order
-      ? []
-      : await this.db.select({ id: giftCards.id }).from(giftCards).where(eq(giftCards.stripeSessionId, sessionId));
     if (!order && !gift) return null;
     await this.db
       .insert(refunds)
@@ -360,6 +374,7 @@ export class RefundsService {
         amount: order.amount ?? 0,
         currency: order.currency ?? 'dkk',
         sessionId: order.stripeSessionId,
+        paymentIntentId: order.stripePaymentIntentId,
         bookId: order.bookId,
         paidAt: order.paidAt!,
         redeemedAt: null,
@@ -378,6 +393,7 @@ export class RefundsService {
       amount: gift.amount ?? 0,
       currency: gift.currency ?? 'dkk',
       sessionId: gift.stripeSessionId,
+      paymentIntentId: null,
       bookId: null,
       paidAt: gift.paidAt!,
       redeemedAt: gift.redeemedAt,
@@ -474,7 +490,9 @@ export class RefundsService {
 // Et køb uden kortbetaling (betalt med kredit) og et indløst gavekort kan
 // ikke refunderes (docs/DOMAIN.md, "Refusion").
 function assertRefundable(purchase: Purchase): void {
-  if (!purchase.sessionId || purchase.amount <= 0) throw new ConflictException('The purchase has no card payment');
+  if ((!purchase.sessionId && !purchase.paymentIntentId) || purchase.amount <= 0) {
+    throw new ConflictException('The purchase has no card payment');
+  }
   if (purchase.redeemedAt) throw new ConflictException('The gift card is already redeemed');
 }
 

@@ -895,7 +895,7 @@ Checkout-session.
 `apps/api/src/customers/customers.service.ts`
 **Test:** `apps/api/src/refunds/refunds.test.ts`
 
-- [ ] **1. Skriv testen**
+- [x] **1. Skriv testen**
 
 ```ts
   it('et køb i mobilappen kan refunderes, og refusionen meldes til butikken', async () => {
@@ -918,7 +918,7 @@ Checkout-session.
 
 Kør den: FAIL med "The purchase has no card payment".
 
-- [ ] **2. Ret `refunds.service.ts`:**
+- [x] **2. Ret `refunds.service.ts`:**
   - `Purchase` får `paymentIntentId: string | null`. For en bog er det
     `order.stripePaymentIntentId`, for et gavekort `null`.
   - `approve`: `const paymentIntent = purchase.paymentIntentId ?? (await this.paymentIntent(purchase.sessionId!));`
@@ -946,12 +946,20 @@ Kør den: FAIL med "The purchase has no card payment".
     if (!order && !gift) return null;
 ```
 
-- [ ] **3. Admin.** I `customers.service.ts` skal en bogs `stripeUrl` og
+- [x] **3. Admin.** I `customers.service.ts` skal en bogs `stripeUrl` og
 `refunds` bruge `order.stripeSessionId ?? order.stripePaymentIntentId`. Sæt
 `stripeUrl` på bogens linje efter `...common(order)`. Et testkøb fra appen linker
 til live-dashboardet, fordi betalingens id ikke viser, at det er en test.
 
-- [ ] **4.** `pnpm --filter @storvify/api test` og `pnpm typecheck`. **Stop: Marc committer.**
+- [x] **4.** `pnpm --filter @storvify/api test` og `pnpm typecheck`.
+- [ ] **5. Stop: Marc committer.**
+
+**Status 22. dec. 2026:** Bygget. Ud over planens test er der en for en refusion
+lavet i Stripe-dashboardet og en for kundens side i admin. Prøvet i Stripes
+testmiljø med Stripe CLI og en midlertidig database: en delvis refusion lod bogen
+være betalt, resten låste den, gav kreditten tilbage, og begge blev lagt i kø til
+butikken. Testnøglen i Development mangler også Charges and Refunds: Write, så en
+refusion fejler lokalt, til den har det.
 
 ---
 

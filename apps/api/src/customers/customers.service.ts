@@ -502,12 +502,17 @@ export class CustomersService {
       refundTotals(this.db, 'gift', giftRows.map((gift) => gift.id)),
     ]);
     return [
-      ...bookRows.map(({ order, title }): AdminPurchase => ({
-        ...common(order),
-        kind: 'book',
-        title,
-        refunds: purchaseRefunds(bookRefunds.get(order.id), order.stripeSessionId ? order.amount : null, null),
-      })),
+      ...bookRows.map(({ order, title }): AdminPurchase => {
+        // Et køb i mobilappen har en betaling og ingen Checkout-session.
+        const stripeId = order.stripeSessionId ?? order.stripePaymentIntentId;
+        return {
+          ...common(order),
+          kind: 'book',
+          title,
+          stripeUrl: stripeDashboardUrl(stripeId),
+          refunds: purchaseRefunds(bookRefunds.get(order.id), stripeId ? order.amount : null, null),
+        };
+      }),
       ...giftRows.map((gift): AdminPurchase => ({
         ...common(gift),
         kind: 'gift',
