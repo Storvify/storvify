@@ -1839,7 +1839,7 @@ afklaring C4, så tallet ikke er for pænt. Udvid den eksisterende test i
 - [x] **2. `docs/DOMAIN.md`:** nyt afsnit "Køb i mobilappen" med beslutningerne i
 afsnit 1, forløbet i afsnit 2 og meldingen til butikkerne. Ret "Refusion", som
 siger, at købet altid har en session.
-- [ ] **3. `docs/RETENTION.md`:** `orders` har nu butikkens kvittering,
+- [x] **3. `docs/RETENTION.md`:** `orders` har nu butikkens kvittering,
 `store_reports` er ny og overlever bogen, Apple og Google modtager beløb, moms,
 tidspunkt og kvittering (intet navn, ingen mail, intet fra bogen), og Stripes
 SDK kører i mobilappen. Beslut, hvor længe `store_reports` gemmes.
@@ -1850,9 +1850,9 @@ mobilappen bruger Stripes SDK på betalingsskærmen.
 - [ ] **6.** Opdatér privatlivspolitikken og butikkernes skemaer om data (køb og
 betaling). Luk #39. **Stop: Marc committer.**
 
-**Status 22. dec. 2026:** Trin 1, 2, 4 og 5 er færdige. Butikkens andel regnes af
-det, der er tilbage efter refusioner. Trin 3 er skrevet, men mangler
-beslutningen om, hvor længe `store_reports` gemmes. I trin 6 er
+**Status 22. dec. 2026:** Trin 1-5 er færdige. Butikkens andel regnes af
+det, der er tilbage efter refusioner. `store_reports` bevares som ordrerne og
+slettes ikke automatisk (besluttet af Marc). I trin 6 er
 privatlivspolitikken opdateret (ikke juridisk tjekket). Marc mangler at
 udfylde butikkernes skemaer og lukke #39.
 
