@@ -160,6 +160,7 @@ import {
   PublicGiftSchema,
   GiftsSchema,
   OrdersSchema,
+  AppPaymentSchema,
   CheckoutSchema,
   InterviewAnswerSchema,
   DictationResultSchema,
@@ -200,6 +201,8 @@ import {
   type GiftGreeting,
   type Orders,
   type UpdateGiftDelivery,
+  type AppPayment,
+  type AppPaymentInput,
   type Checkout,
   type CheckoutInput,
   type SampleVoice,
@@ -539,6 +542,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookSampleSchema, `/books/${encodeURIComponent(id)}/sample/voices/${encodeURIComponent(voice)}`, { method: 'POST' }),
       checkout: (id: string, input: CheckoutInput = {}): Promise<Checkout> =>
         request(CheckoutSchema, `/books/${encodeURIComponent(id)}/sample/checkout`, { method: 'POST', body: JSON.stringify(input) }),
+      pay: (id: string, input: AppPaymentInput): Promise<AppPayment> =>
+        request(AppPaymentSchema, `/books/${encodeURIComponent(id)}/sample/payment`, { method: 'POST', body: JSON.stringify(input) }),
       waiveWithdrawal: (id: string): Promise<void> =>
         request(z.undefined(), `/books/${encodeURIComponent(id)}/sample/checkout/waive-withdrawal`, { method: 'POST' }),
       chooseTextOnly: (id: string, voice: StockVoice): Promise<BookVoice> =>

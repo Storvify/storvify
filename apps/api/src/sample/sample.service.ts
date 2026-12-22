@@ -12,10 +12,13 @@ import {
   QUEUES,
   STOCK_VOICES,
   teaserText,
+  type AppPayment,
+  type AppPaymentInput,
   type BookSample,
   type Checkout,
   type CheckoutInput,
   type SampleVoice,
+  type Store,
   type TeaserAudioJob,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
@@ -29,8 +32,10 @@ import { DB, SUPABASE, type Supabase } from '../db/db.module';
 import { enqueue } from '../queues/enqueue';
 import { RefundsService } from '../refunds/refunds.service';
 import { sendDueGiftsNow } from '../gifts/send-now';
+import { queuePurchase, queueUnused } from '../store-reports/store-reports';
 import { creditCouponName, extraPagesLine } from '../stripe/checkout-lines';
 import { STRIPE } from '../stripe/stripe.module';
+import { cancelBookIntents, releaseStaleIntents } from './payment-intents';
 import { paymentPending } from './payment-pending';
 
 /**
@@ -117,6 +122,7 @@ export class SampleService {
     );
 
     const price = await this.bookPrice(book.templateId);
+    await releaseStaleIntents(this.db, this.stripe, userId);
     if (price) await this.grantCredit(userId, await this.basePrice());
     return {
       chapterTitle: chapter.title,
@@ -181,6 +187,99 @@ export class SampleService {
     );
   }
 
+  // Fælles for købet på web og i mobilappen: længden tjekkes, ældre køb
+  // stoppes, ordren oprettes, og kreditten reserveres. due 0: kreditten
+  // betalte det hele, og bogen er betalt.
+  private async openOrder(
+    userId: string,
+    bookId: string,
+    input: {
+      pages?: number;
+      useCredit: boolean;
+      waiveWithdrawal: boolean;
+      store?: Store | null;
+      storeToken?: string | null;
+    },
+  ) {
+    const { book, paid } = await this.sampleBook(userId, bookId);
+    if (paid) throw new ConflictException('The book is already paid');
+    // Længden vælges mellem bogtypens og den, materialet kan bære
+    // (docs/DOMAIN.md, "Sider og pris").
+    const chosen = input.pages ?? bookPages(book.templateId);
+    if (!isPageChoice(book.templateId, await this.books.toldMinutesPerTopic(bookId), chosen)) {
+      throw new BadRequestException('The length is not available');
+    }
+    // Grundprisen er Stripe-prisen. En længere bog får en linje mere med det,
+    // siderne ud over grundprisens koster.
+    const extraPages = chosen - BASE_PAGES;
+    const bookExtraPages = chosen - bookPages(book.templateId);
+    const base = await this.basePrice();
+    if (!base) throw new Error('Could not fetch the book price');
+    const total = pagesPrice(base.amount, chosen);
+
+    await this.grantCredit(userId, base);
+    // Et tidligere køb, der ikke blev betalt, kan holde på kreditten.
+    await this.cancelOpenCheckouts(bookId);
+    await cancelBookIntents(this.db, this.stripe, bookId);
+    await releaseStaleIntents(this.db, this.stripe, userId);
+
+    const { orderId, credit } = await this.db.transaction(async (tx) => {
+      const [order] = await tx
+        .insert(orders)
+        .values({
+          bookId,
+          userId,
+          withdrawalWaivedAt: input.waiveWithdrawal ? new Date() : null,
+          store: input.store ?? null,
+          storeToken: input.storeToken ?? null,
+        })
+        .returning();
+      const credit = input.useCredit ? await reserveCredit(tx, userId, order!.id, base.currency, total) : 0;
+      if (credit === total) {
+        await tx
+          .update(orders)
+          .set({ paidAt: new Date(), amount: 0, currency: base.currency })
+          .where(eq(orders.id, order!.id));
+        await this.markBookPaid(tx, order!.id, bookId, userId, bookExtraPages);
+      }
+      await queueUnused(tx, order!);
+      return { orderId: order!.id, credit };
+    });
+    if (credit === total) {
+      this.logger.log(`Book ${bookId} is paid with credit`);
+      await this.afterPaid(bookId, orderId);
+    }
+    return { book, base, orderId, credit, due: total - credit, extraPages, bookExtraPages };
+  }
+
+  // Købet i mobilappen (docs/DOMAIN.md, "Køb i mobilappen"): appen åbner
+  // Stripes ark med clientSecret, og webhooken markerer bogen betalt.
+  async pay(userId: string, bookId: string, input: AppPaymentInput, email?: string): Promise<AppPayment> {
+    const { base, orderId, due, bookExtraPages } = await this.openOrder(userId, bookId, input);
+    if (due === 0) return { paid: true, clientSecret: null };
+    let intent: Stripe.PaymentIntent;
+    try {
+      intent = await this.stripe.paymentIntents.create(
+        {
+          amount: due,
+          currency: base.currency,
+          // Metoderne vælges i Stripe-dashboardet, som på web.
+          automatic_payment_methods: { enabled: true },
+          receipt_email: email,
+          metadata: { bookId, userId, orderId, extraPages: String(bookExtraPages) },
+        },
+        { idempotencyKey: `order_${orderId}` },
+      );
+      if (!intent.client_secret) throw new Error('Stripe returned no client secret');
+      await this.db.update(orders).set({ stripePaymentIntentId: intent.id }).where(eq(orders.id, orderId));
+    } catch (err) {
+      await releaseCredit(this.db, orderId);
+      await this.db.delete(orders).where(eq(orders.id, orderId));
+      throw err;
+    }
+    return { paid: false, clientSecret: intent.client_secret };
+  }
+
   // Køb af bogen. Kreditten reserveres til ordren; dækker den hele prisen,
   // er bogen betalt nu. Ellers betales resten med Stripe Checkout, og ordren
   // gemmes med sessionens id, så webhooken kan finde den.
@@ -194,47 +293,13 @@ export class SampleService {
     { pages, embedded = false, useCredit = true, waiveWithdrawal = false }: CheckoutInput = {},
     email?: string,
   ): Promise<Checkout> {
-    const { book, paid } = await this.sampleBook(userId, bookId);
-    if (paid) throw new ConflictException('The book is already paid');
-    const back = `${appUrl}/books/${bookId}/sample`;
-    // Længden vælges mellem bogtypens og den, materialet kan bære
-    // (docs/DOMAIN.md, "Sider og pris").
-    const chosen = pages ?? bookPages(book.templateId);
-    if (!isPageChoice(book.templateId, await this.books.toldMinutesPerTopic(bookId), chosen)) {
-      throw new BadRequestException('The length is not available');
-    }
-    // Grundprisen er Stripe-prisen. En længere bog får en linje mere med det,
-    // siderne ud over grundprisens koster.
-    const extraPages = chosen - BASE_PAGES;
-    const bookExtraPages = chosen - bookPages(book.templateId);
-    const base = await this.basePrice();
-    if (!base) throw new Error('Could not fetch the book price');
-    const total = pagesPrice(base.amount, chosen);
-
-    await this.grantCredit(userId, base);
-    // Et tidligere køb af bogen, der ikke blev betalt, kan holde på kreditten.
-    await this.cancelOpenCheckouts(bookId);
-
-    const { orderId, credit } = await this.db.transaction(async (tx) => {
-      const [order] = await tx
-        .insert(orders)
-        .values({ bookId, userId, withdrawalWaivedAt: waiveWithdrawal ? new Date() : null })
-        .returning({ id: orders.id });
-      const credit = useCredit ? await reserveCredit(tx, userId, order!.id, base.currency, total) : 0;
-      if (credit === total) {
-        await tx
-          .update(orders)
-          .set({ paidAt: new Date(), amount: 0, currency: base.currency })
-          .where(eq(orders.id, order!.id));
-        await this.markBookPaid(tx, order!.id, bookId, userId, bookExtraPages);
-      }
-      return { orderId: order!.id, credit };
+    const { book, base, orderId, credit, due, extraPages, bookExtraPages } = await this.openOrder(userId, bookId, {
+      pages,
+      useCredit,
+      waiveWithdrawal,
     });
-    if (credit === total) {
-      this.logger.log(`Book ${bookId} is paid with credit`);
-      await this.afterPaid(bookId, orderId);
-      return { url: `${back}?paid=1`, clientSecret: null };
-    }
+    const back = `${appUrl}/books/${bookId}/sample`;
+    if (due === 0) return { url: `${back}?paid=1`, clientSecret: null };
 
     let session: Stripe.Checkout.Session;
     try {
@@ -380,6 +445,17 @@ export class SampleService {
     }
     // Refusioner (charge.refunded og refund.*) håndteres af RefundsService.
     if (await this.refunds.webhook(event)) return;
+    // Køb i mobilappen. En Checkout-session sender også payment_intent.succeeded,
+    // men dens id står ikke på en ordre, så den springes over.
+    if (event.type === 'payment_intent.canceled') {
+      const [order] = await this.db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(and(eq(orders.stripePaymentIntentId, event.data.object.id), isNull(orders.paidAt)));
+      if (order) await releaseCredit(this.db, order.id);
+      return;
+    }
+    if (event.type === 'payment_intent.succeeded') return this.intentPaid(event.data.object);
     // Et køb, der ikke blev betalt, giver den reserverede kredit tilbage.
     if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
       const [order] = await this.db
@@ -399,7 +475,8 @@ export class SampleService {
     if (session.payment_status !== 'paid') return;
 
     const paidAt = new Date();
-    const paid = { paidAt, amount: session.amount_total, currency: session.currency, ...(await this.payment(session)) };
+    const intentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+    const paid = { paidAt, amount: session.amount_total, currency: session.currency, ...(await this.payment(intentId ?? null)) };
     let giftPaid = false;
     await this.db.transaction(async (tx) => {
       const [order] = await tx
@@ -435,17 +512,41 @@ export class SampleService {
     if (book) await this.afterPaid(book.bookId, book.orderId);
   }
 
+  // Idempotent som resten af webhooken: afterPaid kører også ved en gentaget
+  // hændelse, så et job, der ikke kom i kø, lægges igen.
+  private async intentPaid(intent: Stripe.PaymentIntent): Promise<void> {
+    const mine = eq(orders.stripePaymentIntentId, intent.id);
+    const [known] = await this.db.select({ id: orders.id }).from(orders).where(mine);
+    if (!known) return;
+    const details = await this.payment(intent.id);
+    await this.db.transaction(async (tx) => {
+      const [order] = await tx
+        .update(orders)
+        .set({ paidAt: new Date(), amount: intent.amount_received, currency: intent.currency, ...details })
+        .where(and(mine, isNull(orders.paidAt)))
+        .returning();
+      if (!order) return;
+      await this.markBookPaid(tx, order.id, order.bookId, order.userId, Number(intent.metadata.extraPages ?? 0) || 0);
+      await queuePurchase(tx, order);
+      this.logger.log(`Book ${order.bookId} is paid in the app`);
+    });
+    const [paid] = await this.db
+      .select({ id: orders.id, bookId: orders.bookId })
+      .from(orders)
+      .where(and(mine, isNotNull(orders.paidAt)));
+    if (paid) await this.afterPaid(paid.bookId, paid.id);
+  }
+
   // Betalingsmetoden og kvitteringen til "Ordrer og gaver". Fejler opslaget,
   // er købet stadig betalt; så mangler de bare på ordren.
-  private async payment(session: Stripe.Checkout.Session): Promise<{ paymentMethod: string | null; receiptUrl: string | null }> {
-    const id = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+  private async payment(id: string | null): Promise<{ paymentMethod: string | null; receiptUrl: string | null }> {
     if (!id) return { paymentMethod: null, receiptUrl: null };
     try {
       const intent = await this.stripe.paymentIntents.retrieve(id, { expand: ['latest_charge'] });
       const charge = typeof intent.latest_charge === 'object' ? intent.latest_charge : null;
       return { paymentMethod: charge?.payment_method_details?.type ?? null, receiptUrl: charge?.receipt_url ?? null };
     } catch (err) {
-      this.logger.error(`Could not fetch the payment for ${session.id}: ${String(err)}`);
+      this.logger.error(`Could not fetch the payment ${id}: ${String(err)}`);
       return { paymentMethod: null, receiptUrl: null };
     }
   }

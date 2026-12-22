@@ -42,6 +42,7 @@ beforeEach(async () => {
 const statuses: Record<string, Stripe.Checkout.Session.Status> = { cs_open: 'open', cs_done: 'complete' };
 const stripe = {
   checkout: { sessions: { retrieve: async (id: string) => ({ status: statuses[id] }) } },
+  paymentIntents: { retrieve: async () => ({ status: 'succeeded' }) },
 } as unknown as Stripe;
 
 describe('ventende betaling', () => {
@@ -55,5 +56,11 @@ describe('ventende betaling', () => {
 
     await db.update(orders).set({ paidAt: new Date() }).where(eq(orders.stripeSessionId, 'cs_done'));
     expect(await paymentPending(db, stripe, book.id)).toBe(false);
+  });
+
+  it('også en betaling i mobilappen venter på webhooken', async () => {
+    const book = await booksService.create(USER, { templateId: 'one-chapter' });
+    await db.insert(orders).values({ bookId: book.id, userId: USER, stripePaymentIntentId: 'pi_done' });
+    expect(await paymentPending(db, stripe, book.id)).toBe(true);
   });
 });

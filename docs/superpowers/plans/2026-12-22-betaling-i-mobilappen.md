@@ -370,7 +370,7 @@ SECURITY`. Den må ikke indeholde `DROP`. Dev og prod deler database, så kør d
 først, når Marc siger til.
 
 **Status 22. dec. 2026:** `0095_app_payment.sql` er lavet og prøvet på en tom, lokal
-database. Den er ikke kørt på den rigtige. Tabellen står i `docs/RETENTION.md`;
+database. Den er kørt på den rigtige database samme dag. Tabellen står i `docs/RETENTION.md`;
 levetiden er ikke besluttet.
 
 - [x] **5.** `pnpm typecheck`. **Stop: Marc committer.**
@@ -389,7 +389,7 @@ levetiden er ikke besluttet.
 **Giver videre:** `POST /books/:id/sample/payment`, `api.books.pay(id, input)`,
 `useAppPayment(id)`, `queuePurchase`, `queueUnused`, `queueRefund`
 
-- [ ] **1. Skriv testen.** Kopiér databaseopsætningen (`beforeEach` med PGlite)
+- [x] **1. Skriv testen.** Kopiér databaseopsætningen (`beforeEach` med PGlite)
 fra `payment-pending.test.ts`. Resten:
 
 ```ts
@@ -506,7 +506,7 @@ describe('køb i mobilappen', () => {
 });
 ```
 
-- [ ] **2. Se den fejle**
+- [x] **2. Se den fejle**
 
 ```bash
 pnpm --filter @storvify/api test app-payment
@@ -514,7 +514,7 @@ pnpm --filter @storvify/api test app-payment
 
 Forventet: FAIL, `service.pay is not a function`.
 
-- [ ] **3. `apps/api/src/sample/payment-intents.ts`**
+- [x] **3. `apps/api/src/sample/payment-intents.ts`**
 
 ```ts
 import { ConflictException } from '@nestjs/common';
@@ -573,7 +573,7 @@ export async function releaseStaleIntents(db: Db, stripe: Stripe, userId: string
 }
 ```
 
-- [ ] **4. `apps/api/src/store-reports/store-reports.ts`**
+- [x] **4. `apps/api/src/store-reports/store-reports.ts`**
 
 ```ts
 import { orders, refunds, storeReports, type Tx } from '@storvify/db';
@@ -650,7 +650,7 @@ export async function queueRefund(tx: Tx, refund: RefundRow): Promise<void> {
 }
 ```
 
-- [ ] **5. Del `checkout` i to i `sample.service.ts`.** Flyt alt fra starten af
+- [x] **5. Del `checkout` i to i `sample.service.ts`.** Flyt alt fra starten af
 `checkout` til og med `if (credit === total)` til en fælles metode. Adfærden på
 web er den samme, bortset fra at den nu også stopper et åbent køb i appen.
 
@@ -762,7 +762,7 @@ web er den samme, bortset fra at den nu også stopper et åbent køb i appen.
 Kald også `releaseStaleIntents(this.db, this.stripe, userId)` i `get`, lige før
 `grantCredit`, så brugeren ser sin kredit igen.
 
-- [ ] **6. Webhooken.** Indsæt efter refusionerne i `webhook`:
+- [x] **6. Webhooken.** Indsæt efter refusionerne i `webhook`:
 
 ```ts
     // Køb i mobilappen. En Checkout-session sender også payment_intent.succeeded,
@@ -827,7 +827,7 @@ webhookens gamle del:
     const paid = { paidAt, amount: session.amount_total, currency: session.currency, ...(await this.payment(intentId ?? null)) };
 ```
 
-- [ ] **7. Ventende betaling.** I `payment-pending.ts`: fjern
+- [x] **7. Ventende betaling.** I `payment-pending.ts`: fjern
 `isNotNull(orders.stripeSessionId)` fra `where`, vælg begge id'er, og brug:
 
 ```ts
@@ -840,7 +840,7 @@ webhookens gamle del:
 Tilføj i `payment-pending.test.ts` en ordre med `stripePaymentIntentId: 'pi_done'`,
 hvor attrappen svarer `succeeded`, og forvent `true`.
 
-- [ ] **8. Ruten** i `SampleController`:
+- [x] **8. Ruten** i `SampleController`:
 
 ```ts
   @Post('payment')
@@ -869,9 +869,17 @@ export function useAppPayment(id: string) {
 }
 ```
 
-- [ ] **9. Kør alt.** `pnpm --filter @storvify/api test` og `pnpm typecheck`. Køb derefter
+- [x] **9. Kør alt.** `pnpm --filter @storvify/api test` og `pnpm typecheck`. Køb derefter
 en bog på web lokalt med testkort og `stripe listen` (tilføj de to nye
 hændelser), for `checkout` er flyttet rundt.
+
+**Status 22. dec. 2026:** prøvet mod Stripes testmiljø med en midlertidig
+database i hukommelsen: et køb i appen med gavekort og et køb på web med testkort.
+Webhookens hændelser blev bygget af testen, ikke sendt af `stripe listen`.
+Testnøglen i Development mangler PaymentIntents: Write og Coupons: Write, så
+appens betaling blev oprettet med Stripes CLI, og web blev prøvet uden gavekort.
+To tests er kommet til: web stopper et åbent køb i appen, og et opgivet køb
+slipper kreditten efter en halv time.
 
 - [ ] **10. Stop: Marc committer.** Afklaring F og G skal være på plads, før det
 udrulles.

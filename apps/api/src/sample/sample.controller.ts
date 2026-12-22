@@ -12,8 +12,11 @@ import {
   type RawBodyRequest,
 } from '@nestjs/common';
 import {
+  AppPaymentInputSchema,
   CheckoutInputSchema,
   SampleVoiceSchema,
+  type AppPayment,
+  type AppPaymentInput,
   type BookSample,
   type Checkout,
   type CheckoutInput,
@@ -54,6 +57,16 @@ export class SampleController {
     @Headers('origin') origin?: string,
   ): Promise<Checkout> {
     return this.sample.checkout(userId, id, appUrlFor(origin), input, email);
+  }
+
+  @Post('payment')
+  pay(
+    @UserId() userId: string,
+    @UserEmail() email: string | undefined,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(AppPaymentInputSchema)) input: AppPaymentInput,
+  ): Promise<AppPayment> {
+    return this.sample.pay(userId, id, input, email);
   }
 
   // Fluebenet over "Betal": sendes lige før Stripe bekræfter betalingen.

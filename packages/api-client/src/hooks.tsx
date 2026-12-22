@@ -4,6 +4,7 @@ import type {
   Book,
   AdminStockPhotoList,
   Dictation,
+  AppPaymentInput,
   CheckoutInput,
   AdminActionFilter,
   AdminCustomerFilter,
@@ -690,6 +691,12 @@ export function useRequestSampleVoice(id: string) {
 export function useCheckout(id: string) {
   const api = useApiClient();
   return useMutation({ mutationFn: (input?: CheckoutInput) => api.books.checkout(id, input) });
+}
+
+// Købet i mobilappen. Svaret åbner Stripes ark, medmindre kreditten betalte det hele.
+export function useAppPayment(id: string) {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: AppPaymentInput) => api.books.pay(id, input) });
 }
 
 // Fluebenet om fortrydelsesret gemmes på ordren, lige før kortet betales.
