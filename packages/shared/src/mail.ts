@@ -1,4 +1,5 @@
-import { normalizeMessageId, SUPPORT_EMAIL } from './support';
+import { SUPPORT_EMAIL } from './legal';
+import { normalizeMessageId } from './support';
 
 // Den ene afsendelse af vores mails (#59): svar fra admin og invitationer fra
 // api'en, bog- og gavemails fra workeren. Kun api og worker kalder den, fordi

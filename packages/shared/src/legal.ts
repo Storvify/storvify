@@ -1,5 +1,4 @@
 import type { Locale } from './locale';
-import { SUPPORT_EMAIL } from './support';
 
 // Minimumsteksten til privatliv og vilkår. Vises i modalen på login og opret
 // konto i appen og på landingens egne sider (legalSlugs). Den fulde version
@@ -23,6 +22,13 @@ type Document = { title: string; updated: string; sections: Section[] };
 
 export const CONTROLLER = 'Arzonic ApS, CVR 45630102';
 export const CONTACT_EMAIL = 'mail@storvify.com';
+/**
+ * Afsender og reply-to på vores mails. Svaret finder tråden via In-Reply-To/
+ * References, og ellers kundens seneste åbne tråd (InboundMailService). Står her
+ * og ikke i support.ts, som selv henter herfra gennem mail-layout.ts; ellers er
+ * adressen tom, når vilkårene bygges.
+ */
+export const SUPPORT_EMAIL = 'support@storvify.com';
 
 export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   da: {

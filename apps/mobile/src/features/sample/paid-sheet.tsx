@@ -19,7 +19,7 @@ const CLOSE_MS = 6_000;
 
 /**
  * Tak for købet, oven på overblikket (app/(app)/books/[id]/story.tsx), når
- * bogen er købt på web (webbens PaidDialog). Trinene får først flueben, når
+ * bogen er købt (webbens PaidDialog). Trinene får først flueben, når
  * webhooken har markeret bogen betalt. Arket kan altid lukkes, så ingen sidder
  * fast i en ventetid; overblikket bag det viser, hvor langt bogen er.
  */

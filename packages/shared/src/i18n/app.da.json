@@ -1529,5 +1529,8 @@
   "mobile.interview.micLost": "Vi kan ikke høre dig. Mikrofonen sender ingen lyd, så tjek, at den er tændt og ikke bruges af en anden app.",
   "mobile.voice.micDenied": "Appen har ikke lov til at bruge mikrofonen. Giv lov i telefonens indstillinger, eller vælg Ida eller Mads.",
   "mobile.voice.micFailed": "Mikrofonen kunne ikke startes. Prøv igen, eller vælg Ida eller Mads.",
-  "mobile.sample.loadError": "Smagsprøven kunne ikke hentes. Tjek din forbindelse, og prøv igen."
+  "mobile.sample.loadError": "Smagsprøven kunne ikke hentes. Tjek din forbindelse, og prøv igen.",
+  "mobile.buy.failed": "Betalingen gik ikke igennem. Der er ikke trukket penge. Prøv igen.",
+  "mobile.buy.update": "Køb i appen kræver iOS 26.2 eller nyere. Opdater din iPhone under Indstillinger, Generelt, Softwareopdatering.",
+  "mobile.buy.unavailable": "Du kan ikke købe i appen på denne telefon."
 }

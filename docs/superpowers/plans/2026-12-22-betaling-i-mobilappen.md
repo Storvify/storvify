@@ -1151,7 +1151,7 @@ skærmen, der kalder dem, kommer i opgave 6.
 `features/sample/sample-screen.tsx`, `components/legal-sheet.tsx`,
 `app.da.json`, `app.en.json`
 
-- [ ] **1. Tekster**
+- [x] **1. Tekster**
 
 | Nøgle | Dansk | Engelsk |
 |---|---|---|
@@ -1159,7 +1159,7 @@ skærmen, der kalder dem, kommer i opgave 6.
 | `mobile.buy.update` | Køb i appen kræver iOS 26.2 eller nyere. Opdater din iPhone under Indstillinger, Generelt, Softwareopdatering. | Buying in the app requires iOS 26.2 or later. Update your iPhone in Settings, General, Software Update. |
 | `mobile.buy.unavailable` | Du kan ikke købe i appen på denne telefon. | You can't buy in the app on this phone. |
 
-- [ ] **2. `use-payment.ts`**
+- [x] **2. `use-payment.ts`**
 
 ```ts
 import { queryKeys, useAppPayment } from '@storvify/api-client';
@@ -1233,7 +1233,7 @@ export function usePayment(id: string) {
 }
 ```
 
-- [ ] **3. `buy-screen.tsx`**
+- [x] **3. `buy-screen.tsx`**
 
 ```tsx
 import { useBook, useBookSample } from '@storvify/api-client';
@@ -1440,7 +1440,7 @@ function Line({ label, strong = false, children }: { label: string; strong?: boo
 `mobile.buy.update` vises også på en ny iPhone uden for Danmark. Det er i orden,
 så længe appen kun udgives i Danmark.
 
-- [ ] **4. Ruten** `app/(app)/books/[id]/buy.tsx`, og
+- [x] **4. Ruten** `app/(app)/books/[id]/buy.tsx`, og
 `<Stack.Screen name="books/[id]/buy" />` efter `books/[id]/sample` i layoutet:
 
 ```tsx
@@ -1454,7 +1454,7 @@ export default function Buy() {
 }
 ```
 
-- [ ] **5. Fjern købet på web fra smagsprøven**
+- [x] **5. Fjern købet på web fra smagsprøven**
   - `use-buy.ts`: slet `usePurchase`, `WAIT_MS`, `blocked` og `onLeave`. `next`
     bliver `pause(); router.push(bookPath(id, 'buy') as Href);`.
   - `sample-screen.tsx`: slet `usePurchase` og `onLeave`, og kald
@@ -1463,7 +1463,7 @@ export default function Buy() {
   - Ret kommentarerne i de to filer og i `paid-sheet.tsx`, der siger "på web".
   - `mobile.settings.opensWeb` bruges stadig af Indstillinger. Lad den stå.
 
-- [ ] **6. Åbn vilkårene ved fortrydelsesretten,** som på web. I
+- [x] **6. Åbn vilkårene ved fortrydelsesretten,** som på web. I
 `legal-sheet.tsx` (importér `useRef`, `type ScrollViewInstance` fra
 `react-native` og `type LegalSection` fra `@storvify/shared`) får `LegalSheet` `section?: LegalSection`:
 
@@ -1498,7 +1498,21 @@ betalingsskærmen.
   - [ ] Dræb appen i MobilePay, betal, og åbn igen: bogen er betalt.
   - [ ] Stor tekst på telefonen, mørkt tema og VoiceOver/TalkBack.
 
-- [ ] **8.** `pnpm typecheck && pnpm lint && pnpm build`. **Stop: Marc committer.**
+- [x] **8.** `pnpm typecheck && pnpm lint && pnpm build`. **Stop: Marc committer.**
+
+**Status 22. dec. 2026:** Bygget. Trin 7 er prøvet i iPhone-simulatoren og
+Android-emulatoren med Stripes testmiljø og en midlertidig prøveskærm med
+opdigtet bog, uden login og uden vores api. iPhone: MobilePay (Stripes testside)
+og tilbage til appen, afvist kort, lukket ark, delvist og fuldt gavekort vist,
+manglende pris, mørkt tema med største tekst. Android: arket åbner, og en fejl
+vises. Mangler: hele købet logget ind med api og webhook, køb med fuldt
+gavekort, appen lukket under MobilePay, og VoiceOver og TalkBack.
+
+Afvigelser fra koden ovenfor: teksten om fortrydelsesretten og "Betal" ruller
+med i stedet for at stå fast i bunden, vilkårene har deres eget link, og en
+manglende pris giver en fejl med "Prøv igen". `SUPPORT_EMAIL` er flyttet til
+`legal.ts`, fordi importer i ring gjorde, at der stod "undefined" i vilkårene
+om fortrydelsesret, også på web.
 
 ---
 

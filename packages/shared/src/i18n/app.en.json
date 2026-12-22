@@ -1529,5 +1529,8 @@
   "mobile.interview.micLost": "We can't hear you. Your microphone isn't sending any sound, so check that it's on and not being used by another app.",
   "mobile.voice.micDenied": "The app isn't allowed to use the microphone. Allow it in your phone's settings, or choose Ida or Mads.",
   "mobile.voice.micFailed": "The microphone couldn't start. Try again, or choose Ida or Mads.",
-  "mobile.sample.loadError": "The sample couldn't be loaded. Check your connection and try again."
+  "mobile.sample.loadError": "The sample couldn't be loaded. Check your connection and try again.",
+  "mobile.buy.failed": "The payment didn't go through. You haven't been charged. Try again.",
+  "mobile.buy.update": "Buying in the app requires iOS 26.2 or later. Update your iPhone in Settings, General, Software Update.",
+  "mobile.buy.unavailable": "You can't buy in the app on this phone."
 }

@@ -38,7 +38,7 @@ import { useI18n } from '../../../../i18n/i18n';
 // bogens rejse med interviewets emner i det aktuelle trin, og knappen videre
 // fast i bunden.
 export default function Story() {
-  // paid=1: købt på web; takken står oven på overblikket.
+  // paid=1: lige købt; takken står oven på overblikket.
   const { id, paid } = useLocalSearchParams<{ id: string; paid?: string }>();
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();

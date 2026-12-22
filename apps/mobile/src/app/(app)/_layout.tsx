@@ -91,6 +91,7 @@ function Screens() {
         <Stack.Screen name="books/[id]/review/index" />
         <Stack.Screen name="books/[id]/review/[number]" />
         <Stack.Screen name="books/[id]/sample" />
+        <Stack.Screen name="books/[id]/buy" />
         <Stack.Screen name="books/[id]/read/index" />
         <Stack.Screen name="books/[id]/read/[page]" />
       </Stack.Protected>

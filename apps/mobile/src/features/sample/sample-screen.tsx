@@ -20,18 +20,17 @@ import { clipId, Dock, DockAction, SamplePlayer } from './dock';
 import { ReadAlong } from './read-along';
 import { SampleGuide } from './sample-guide';
 import { Unlock } from './unlock';
-import { useBuy, usePurchase } from './use-buy';
+import { useBuy } from './use-buy';
 
 /**
  * Smagsprøven og købet (webbens pages/book/sample.tsx på mobilbredde):
- * begyndelsen af kapitel 1 læses og høres, stemmen vælges, og bogen købes på
- * web. Kommer brugeren tilbage, og er bogen betalt, går skærmen til
+ * begyndelsen af kapitel 1 læses og høres, stemmen vælges, og bogen købes
+ * (features/buy). Er der et køb, der venter på webhooken, går skærmen til
  * overblikket, hvor takken står.
  */
 export function SampleScreen({ id }: { id: string }) {
-  const purchase = usePurchase(id);
   const { data: book, isPending } = useBook(id);
-  const sample = useBookSample(id, { awaitingPayment: purchase.waiting });
+  const sample = useBookSample(id);
   const queryClient = useQueryClient();
   const paid = sample.data?.paid ?? false;
   // Stripe har betalingen, men webhooken er ikke kommet: skærmen venter i
@@ -51,12 +50,12 @@ export function SampleScreen({ id }: { id: string }) {
   if (!book) return <Redirect href="/" />;
   // Kapitel 1 skrives endnu: bogens indgang viser, hvor langt den er.
   if (!sample.data) return <SampleMissing id={id} book={book} />;
-  // Købt på web: takken står oven på overblikket (PaidSheet), som venter på
+  // Købt: takken står oven på overblikket (PaidSheet), som venter på
   // webhooken og bagefter viser skrivningen. Ingen skærm for sig.
-  if (pending || (paid && (purchase.bought || waited))) {
+  if (pending || (paid && waited)) {
     return <Redirect href={`${bookPath(id, 'story')}?paid=1` as Href} />;
   }
-  return <Listen id={id} book={book} sample={sample.data} onLeave={purchase.leave} />;
+  return <Listen id={id} book={book} sample={sample.data} />;
 }
 
 // Er bogen stadig på smagsprøven, ville indgangen sende hertil igen i ring, så
@@ -98,7 +97,7 @@ function TopBar({ onHelp }: { onHelp?: () => void }) {
 
 // ready: bogen er betalt, og stemmen er valgt. En gavebog er betalt på
 // forhånd, så den viser stemmevalget uden pris, til stemmen er valgt.
-function Listen({ id, book, sample, onLeave }: { id: string; book: Book; sample: BookSample; onLeave: () => void }) {
+function Listen({ id, book, sample }: { id: string; book: Book; sample: BookSample }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [guide, setGuide] = useState(false);
@@ -120,7 +119,7 @@ function Listen({ id, book, sample, onLeave }: { id: string; book: Book; sample:
   // En gavebog er betalt; den åbnes, når stemmen er valgt.
   const gift = sample.paid;
   const price = sample.price ? formatPrice(sample.price, book.locale) : null;
-  const buy = useBuy(id, voice, gift, onLeave);
+  const buy = useBuy(id, voice, gift);
   const message = buy.error ? t(buy.error) : !ready && available && !usable ? t('sample.ownBroken') : null;
 
   // Den valgte stemme bestilles, første gang den vælges og kan laves.
@@ -215,7 +214,7 @@ function Listen({ id, book, sample, onLeave }: { id: string; book: Book; sample:
         {ready ? null : <Unlock gift={gift} price={price} pages={sample.pages} />}
       </ScrollView>
 
-      <Dock message={message} note={!ready && !gift ? t('mobile.settings.opensWeb') : undefined}>
+      <Dock message={message}>
         <SamplePlayer
           key={voice}
           bookId={id}

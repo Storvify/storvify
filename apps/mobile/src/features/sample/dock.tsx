@@ -33,7 +33,7 @@ export const clipId = (bookId: string, voice: SampleVoice) => `sample:${bookId}:
  * købet sin egen, så begge er store nok at ramme. Beskeden (fejl, eller
  * hvorfor købet er spærret) står tættest på knappen.
  */
-export function Dock({ message, note, children }: { message: string | null; note?: string; children: ReactNode }) {
+export function Dock({ message, children }: { message: string | null; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { vars } = useBarTheme();
   return (
@@ -42,10 +42,6 @@ export function Dock({ message, note, children }: { message: string | null; note
       {message ? (
         <Text variant="bodySm" accessibilityRole="alert" className="text-center text-primary-content">
           {message}
-        </Text>
-      ) : note ? (
-        <Text variant="bodySm" className="text-center text-primary-content/80">
-          {note}
         </Text>
       ) : null}
     </View>

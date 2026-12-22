@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LocaleSchema, type Locale } from './locale';
+import { SUPPORT_EMAIL } from './legal';
 import { MAIL_APP_URL } from './mail-layout';
 
 /**
@@ -284,12 +285,6 @@ export const SendSupportMessageSchema = z.object({
   attachmentIds: z.array(z.uuid()).max(SUPPORT_ATTACHMENTS_PER_MESSAGE).optional(),
 });
 export type SendSupportMessage = z.infer<typeof SendSupportMessageSchema>;
-
-/**
- * Afsender og reply-to på vores mails. Svaret finder tråden via In-Reply-To/
- * References, og ellers kundens seneste åbne tråd (InboundMailService).
- */
-export const SUPPORT_EMAIL = 'support@storvify.com';
 
 // Emnet, editoren foreslår, på brugerens sprog. Sagsnummeret står i emnet, så
 // brugeren kan henvise til det, og så svar kan findes igen (#58).
