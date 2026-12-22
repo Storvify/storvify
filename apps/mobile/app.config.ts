@@ -62,6 +62,11 @@ export default (): ExpoConfig => ({
       },
     ],
     ['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }],
+    // Stripes ark til købet (docs/superpowers/plans/2026-12-22-betaling-i-mobilappen.md).
+    // Apple Pay kræver merchantIdentifier og slås til for sig.
+    ['@stripe/stripe-react-native', { enableGooglePay: true }],
+    // Stripes iOS-pakke kræver dynamiske frameworks.
+    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
   ],
   // Systemets tekster pr. sprog, fx hvorfor appen beder om mikrofonen.
   locales: { da: './locales/da.json', en: './locales/en.json' },
