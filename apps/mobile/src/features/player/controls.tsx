@@ -74,8 +74,8 @@ function SkipIcon({ forward = false }: { forward?: boolean }) {
   );
 }
 
-/** −15, forrige kapitel, afspil, næste kapitel, +15. compact: uden kapitelskift. */
-export function Transport({ compact = false }: { compact?: boolean }) {
+/** −15, forrige kapitel, afspil, næste kapitel, +15. */
+export function Transport() {
   const { t } = useI18n();
   const { colors } = usePlayerTheme();
   // Tegnes igen, når kapitlet skifter, så forrige og næste passer.
@@ -85,17 +85,13 @@ export function Transport({ compact = false }: { compact?: boolean }) {
       <RoundButton label={t('player.back', { seconds: SKIP })} onPress={() => skip(-SKIP)}>
         <SkipIcon />
       </RoundButton>
-      {compact ? null : (
-        <RoundButton label={t('player.previous')} onPress={previousChapter()}>
-          <Icon name="skipBack" size={28} color={colors.primaryContent} />
-        </RoundButton>
-      )}
-      <PlayButton size={compact ? 64 : 76} />
-      {compact ? null : (
-        <RoundButton label={t('player.next')} onPress={nextChapter()}>
-          <Icon name="skipForward" size={28} color={colors.primaryContent} />
-        </RoundButton>
-      )}
+      <RoundButton label={t('player.previous')} onPress={previousChapter()}>
+        <Icon name="skipBack" size={28} color={colors.primaryContent} />
+      </RoundButton>
+      <PlayButton size={76} />
+      <RoundButton label={t('player.next')} onPress={nextChapter()}>
+        <Icon name="skipForward" size={28} color={colors.primaryContent} />
+      </RoundButton>
       <RoundButton label={t('player.forward', { seconds: SKIP })} onPress={() => skip(SKIP)}>
         <SkipIcon forward />
       </RoundButton>

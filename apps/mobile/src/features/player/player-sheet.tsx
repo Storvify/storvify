@@ -76,6 +76,20 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
     close(() => (inBook ? router.dismissTo(href) : router.push(href)));
   }
 
+  // Ens i Lyt og Tekst. Hastigheden står under knapperne, så de bliver i midten.
+  const controls = (
+    <>
+      <Progress />
+      <Transport />
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <RateButton />
+        <PlayerPill label={t('player.chapters')} onPress={toChapters}>
+          <Icon name="list" size={20} color={colors.primaryContent} />
+        </PlayerPill>
+      </View>
+    </>
+  );
+
   return (
     <Modal
       visible
@@ -157,14 +171,7 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
                     <Text variant="bodySm" className="text-primary-content/80">{voice}</Text>
                   </View>
                 </View>
-                <Progress />
-                <Transport />
-                <View className="flex-row flex-wrap items-center justify-between gap-2">
-                  <RateButton />
-                  <PlayerPill label={t('player.chapters')} onPress={toChapters}>
-                    <Icon name="list" size={20} color={colors.primaryContent} />
-                  </PlayerPill>
-                </View>
+                {controls}
               </Fitted>
             </View>
           ) : (
@@ -174,15 +181,7 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
                 <Text variant="bodySm" className="flex-1 text-primary-content/80">{t('player.following')}</Text>
               </View>
               <Lyrics key={chapterIndex} lines={lines} words={words} />
-              <View className="gap-2 px-6 pt-2">
-                <Progress />
-                <View className="flex-row items-center gap-4">
-                  <RateButton />
-                  <View className="flex-1">
-                    <Transport compact />
-                  </View>
-                </View>
-              </View>
+              <View className="gap-3 px-6 pt-2">{controls}</View>
             </View>
           )}
         </Animated.View>
