@@ -1537,7 +1537,7 @@ inden 24 timer, Apple senest 15 dage efter månedens udgang.
 
 De to private nøgler er `@sensitive`.
 
-- [ ] **2. Testen for beløbene.** En fejl her giver en forkert regning.
+- [x] **2. Testen for beløbene.** En fejl her giver en forkert regning.
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -1551,7 +1551,7 @@ describe('beløb til butikkerne', () => {
 });
 ```
 
-- [ ] **3. `amounts.ts`**
+- [x] **3. `amounts.ts`**
 
 ```ts
 // Priserne er inkl. 25 % moms, så momsen er en femtedel (som på betalingssiden).
@@ -1569,7 +1569,7 @@ export function appleAmounts(ore: number) {
 }
 ```
 
-- [ ] **4. `jwt.ts`**
+- [x] **4. `jwt.ts`**
 
 ```ts
 import { sign } from 'node:crypto';
@@ -1587,7 +1587,7 @@ export function signJwt(alg: 'RS256' | 'ES256', header: object, claims: object, 
 }
 ```
 
-- [ ] **5. `google.ts`**
+- [x] **5. `google.ts`**
 
 ```ts
 import type { storeReports } from '@storvify/db';
@@ -1649,7 +1649,7 @@ export async function sendToGoogle(report: Report): Promise<void> {
 }
 ```
 
-- [ ] **6. `apple.ts`**
+- [x] **6. `apple.ts`**
 
 ```ts
 import type { storeReports } from '@storvify/db';
@@ -1710,7 +1710,7 @@ export async function sendToApple(report: Report): Promise<void> {
 }
 ```
 
-- [ ] **7. Jobbet.** Tilføj `storeReports: 'store-reports'` i `QUEUES`.
+- [x] **7. Jobbet.** Tilføj `storeReports: 'store-reports'` i `QUEUES`.
 `store-reports.processor.ts`:
 
 ```ts
@@ -1809,7 +1809,23 @@ where status = 'manual'
 order by occurred_at;
 ```
 
-- [ ] **11.** Test, typecheck og build. **Stop: Marc committer.**
+- [x] **11.** Test, typecheck og build. **Stop: Marc committer.**
+
+**Status 22. dec. 2026:** Bygget. Koden i `apps/worker/src/store-reports/` er
+den gældende. Den afviger fra planen her:
+
+- De fem nøgler er valgfri i `.env.schema`, for de findes først, når Google og
+  Apple har godkendt os, og ellers kunne workeren ikke starte. Mangler de, når et
+  salg skal meldes, bliver meldingen liggende, og jobbet fejler.
+- En delvis refusion regnes ud fra det, der er meldt i forvejen, så Apples
+  nettobeløb og flere skæve refusioner går op. Den sidste sendes til Google som
+  fuld refusion, for en delvis skal være mindre end resten.
+- Går svaret tabt, afviser butikken næste forsøg som en dublet. Jobbet slår
+  derfor meldingen op, før det kalder det en fejl.
+
+Prøvet med en midlertidig test mod en database i processen og efterligninger af
+Google og Apple. Trin 8 kræver produktion. Trin 1 og 9 venter på nøglerne og
+godkendelserne. Trin 10 er den månedlige opgave, når salget er i gang.
 
 ---
 

@@ -37,6 +37,8 @@ export const QUEUES = {
   // Kommentarer på vores opslag: hentes hvert kvarter med et svarforslag fra
   // Claude, og vores svar fra admin sendes til Meta.
   socialComments: 'social-comments',
+  // Salg og refusioner i mobilappen, der meldes til Apple og Google.
+  storeReports: 'store-reports',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
