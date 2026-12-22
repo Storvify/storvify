@@ -958,8 +958,9 @@ til live-dashboardet, fordi betalingens id ikke viser, at det er en test.
 lavet i Stripe-dashboardet og en for kundens side i admin. Prøvet i Stripes
 testmiljø med Stripe CLI og en midlertidig database: en delvis refusion lod bogen
 være betalt, resten låste den, gav kreditten tilbage, og begge blev lagt i kø til
-butikken. Testnøglen i Development mangler også Charges and Refunds: Write, så en
-refusion fejler lokalt, til den har det.
+butikken. Samme dag fik testnøglen i Development PaymentIntents, Coupons og Charges
+and Refunds: Write, og hele turen gik igennem med den: app-køb med gavekort,
+web-køb med gavekort, betaling og fuld refusion.
 
 ---
 
@@ -972,7 +973,7 @@ refusion fejler lokalt, til den har det.
 **Giver videre:** `canBuy(): Promise<boolean>` og
 `askStore(): Promise<StoreAnswer>`
 
-- [ ] **1. Apples kald.** De tre kald er typetjekket mod iOS 26.5-SDK'et på Marcs
+- [x] **1. Apples kald.** De tre kald er typetjekket mod iOS 26.5-SDK'et på Marcs
 Mac. `expo-iap` kan ikke bruges på iOS, fordi den kun har beskeden til links ud
 af appen.
 
@@ -1043,14 +1044,14 @@ export const ExternalPurchase = requireNativeModule<{
 }>('ExternalPurchase');
 ```
 
-- [ ] **2. Google.** `npx expo install expo-iap@6.8.0`, tilføj `'expo-iap'` i
+- [x] **2. Google.** `npx expo install expo-iap@6.8.0`, tilføj `'expo-iap'` i
 `plugins`, og hold den ude af iOS i `package.json`:
 
 ```json
   "expo": { "autolinking": { "ios": { "exclude": ["expo-iap"] } } }
 ```
 
-- [ ] **3. Fælles type og de to platforme**
+- [x] **3. Fælles type og de to platforme**
 
 `store.ts` (typen, og det TypeScript slår op i):
 
@@ -1125,8 +1126,20 @@ appen ikke signeres). I `ios` i `app.config.ts`:
 
 Slå også tilladelsen til på App ID'et `com.storvify.app`.
 
-- [ ] **5.** `pnpm --filter @storvify/mobile typecheck`, og byg begge platforme.
-**Stop: Marc committer.**
+- [x] **5.** `pnpm --filter @storvify/mobile typecheck`, og byg begge platforme.
+- [ ] **6. Stop: Marc committer.**
+
+**Status 22. dec. 2026:** Trin 1-3 og 5 er bygget. Trin 4 venter på afklaring B.
+Android (debug) og iPhone (debug, uden signering, Xcode 27.3) bygger. Beskederne er
+ikke set på en telefon: de kræver Apples og Googles godkendelse (B og D), og
+skærmen, der kalder dem, kommer i opgave 6.
+
+- Apple har nye udgaver af `showNotice` og `token` fra iOS 27.2 og kalder dem her
+  forældede. De beholdes, for de nye kan kun bygges med Xcode 27.2 eller nyere, og
+  Expos image til SDK 58 har efter dokumentationen 27.1.
+- `IN_APP` er rigtig i EU fra iOS 27.2 med vores tilladelse (Apples side
+  "Receiving and decoding external purchase tokens"). `ACQUISITION` og `SERVICES`
+  hører til en anden tilladelse.
 
 ---
 

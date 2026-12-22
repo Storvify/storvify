@@ -30,7 +30,9 @@ export default (): ExpoConfig => ({
   },
   android: {
     package: 'com.storvify.app',
-    adaptiveIcon: { foregroundImage: './assets/icon.png', backgroundColor: '#45062a' },
+    // Android skærer ikonet til og viser kun de midterste to tredjedele, så S'et
+    // er mindre i Androids udgave end i icon.png.
+    adaptiveIcon: { foregroundImage: './assets/icon-android.png', backgroundColor: '#45062a' },
     // expo-image-picker beder om kameraet, men appen vælger kun billeder fra
     // galleriet. Uden kameraet er der en tilladelse mindre at forklare i Google Play.
     blockedPermissions: ['android.permission.CAMERA'],
@@ -65,6 +67,8 @@ export default (): ExpoConfig => ({
     // Stripes ark til købet (docs/superpowers/plans/2026-12-22-betaling-i-mobilappen.md).
     // Apple Pay kræver merchantIdentifier og slås til for sig.
     ['@stripe/stripe-react-native', { enableGooglePay: true }],
+    // Googles besked om betaling uden om Google Play (kun Android).
+    'expo-iap',
     // Stripes iOS-pakke kræver dynamiske frameworks.
     ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
   ],
