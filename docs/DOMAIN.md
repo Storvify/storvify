@@ -154,7 +154,8 @@ interviewblok er ikke bygget.
   Sessions med `ui_mode: 'elements'`); en ny længde giver en ny session. En
   ældre app uden `embedded` sendes stadig til Stripes egen side. I begge
   tilfælde sætter webhooken (`checkout.session.completed`) `orders.paid_at`
-  og `books.paid_at`. Kun den markerer en kortbetaling betalt.
+  og `books.paid_at`. Kun den markerer en kortbetaling betalt. Mobilappen
+  bruger en PaymentIntent (se "Køb i mobilappen").
 - **Betalt hos Stripe, før webhooken er kommet.** Har Stripe gennemført en
   session for bogen (`status: complete`), uden at webhooken har markeret den
   betalt, sender smagsprøven `paymentPending`, og smagsprøven går til
@@ -175,6 +176,58 @@ interviewblok er ikke bygget.
   "Kredit"), og modtageren køber bogen på smagsprøven som alle andre. Kapitel
   1 skrives før købet, også for dem, fordi længden vælges ved købet.
 - **Ikke bygget:** PDF, download og deling.
+
+## Køb i mobilappen
+
+Besluttet og bygget 22. dec. 2026 (#39). Ikke udgivet endnu: det venter på
+Apples tilladelse og Googles program (`docs/DEPLOYMENT.md`, "Køb i
+mobilappen").
+
+- **Stripes ark i appen,** ikke Apples og Googles egen betaling: MobilePay,
+  kort og Google Pay i et ark i bunden af skærmen. Det koster 10 % til butikken i
+  stedet for 15 %, og et gavekort kan dække en del af prisen. Apple Pay kommer
+  først med, når Apple har svaret på, om det må bruges til digitalt indhold.
+- **Aldrig et link til web,** og appen nævner ikke, at man kan købe dér.
+- **Kun Danmark først.** Apples regler gælder EU, og MobilePay i Stripe gælder
+  kun Danmark og Finland.
+- **Gavekøb og abonnement er ikke med.** Appen har intet gavekøb i dag, og
+  MobilePay i Stripe kan ikke gentagne betalinger.
+- **Forløbet:** "Køb bogen" på smagsprøven åbner betalingsskærmen med længde,
+  gavekort, pris med moms og teksten om fortrydelsesret, som på web. Dækker
+  gavekortet det hele, er bogen betalt med det samme, og intet meldes til
+  butikken. Ellers viser "Betal" først butikkens egen besked om, at man handler
+  med Storvify, og så Stripes ark. At trykke "Betal" er samtykket til, at
+  fortrydelsesretten bortfalder (`waiveWithdrawal`).
+- **Betalt** er bogen først, når webhooken siger det
+  (`payment_intent.succeeded`), aldrig når appens ark siger det. Ordren har en
+  PaymentIntent (`orders.stripe_payment_intent_id`) i stedet for en
+  Checkout-session.
+- **Et opgivet køb med gavekort** giver kreditten fri efter 31 minutter, næste
+  gang smagsprøven eller et køb åbnes. Et nyt køb af samme bog annullerer det
+  gamle først; er det gamle betalt, svarer api'en 409.
+- **Ældre iPhones:** kan butikkens besked ikke vises, er knappen erstattet af en
+  tekst om at opdatere.
+
+### Melding til butikkerne
+
+Salget er pligtigt at melde: til Google inden 24 timer, til Apple senest 15 dage
+efter månedens udgang. Api'en skriver en række i `store_reports` i samme
+transaktion, som markerer købet betalt eller refunderet, og workeren sender de
+ventende hvert 10. minut (`apps/worker/src/store-reports`).
+
+- **Meldes:** salget, hver refusion (også delvise) og, kun til Apple, en
+  kvittering, der ikke blev til et køb inden et døgn.
+- **Beløbet** er det, Stripe opkrævede. Kredit fra et gavekort er ikke med.
+- **Fejler en melding,** bliver den liggende med fejlen i `error` og prøves
+  igen. Bogen er betalt uanset. Jobbet fejler, så Sentry giver besked.
+- **Uden kvittering** (iPhones før iOS 27.2) får salget status `manual` og skal
+  meldes til Apple i hånden hver måned:
+
+```sql
+select id, kind, amount, currency, occurred_at from store_reports
+where status = 'manual'
+order by occurred_at;
+```
 
 ## Sider og pris
 
@@ -421,6 +474,11 @@ bogen i api'en (`Book.role`).
 - Workeren sletter bogen helt efter `DELETED_BOOK_PURGE_DAYS` (30). Svar,
   transskriptioner, opsætning, jobs og `ai_usage` følger med via cascade. Rå
   lyd er allerede væk efter 7 dage.
+- **Betalte køb slettes aldrig** (besluttet 22. dec. 2026). `orders.book_id` og
+  `orders.user_id` sættes til null, og refusionerne følger købet.
+  `orders.template` gemmer bogtypen; titlen gemmes ikke. Kunden og admin ser
+  "Slettet bog". Et køb, der aldrig blev betalt, slettes med bogen, og kredit
+  reserveret til det gives tilbage.
 - Stemmen hører til brugeren og ikke til bogen, så den slettes ikke med.
 - **En konto med bøger kan ikke slettes.** `books.creator_id` er `restrict`,
   så en sletning af brugeren (også fra Supabase-dashboardet) fejler, så længe
@@ -599,7 +657,8 @@ anmode i appen.
   egen anmodning godkendes med det samme. Hvert trin står i loggen
   (`admin_actions`). Rollerne: Marc er `superadmin`, Tobias og Mikkel er
   `admin` (se docs/ARCHITECTURE.md om roller).
-- **Hvad der kan refunderes:** kun køb med en kortbetaling i Stripe. Et køb
+- **Hvad der kan refunderes:** kun køb med en betaling i Stripe, fra web
+  (Checkout-session) eller mobilappen (PaymentIntent). Et køb
   betalt helt med kredit og et udstedt gavekort har ingen betaling at
   refundere. Et indløst gavekort kan ikke refunderes; modtageren beholder
   sin kredit og sin bog.
@@ -628,8 +687,12 @@ anmode i appen.
   og gemmer refusionen (uden anmoder), og følgerne sker som ved en godkendt.
 - **Kunden** ser det refunderede beløb under Ordrer og gaver. Stripe sender
   kvitteringen for refusionen.
+- **Købt i mobilappen:** en gennemført refusion meldes også til Apple eller
+  Google (se "Melding til butikkerne").
 - **Omkostningerne** (#107) trækker en delvis refusion fra omsætningen uden
-  moms; Stripe beholder gebyret. En helt refunderet bog er ikke betalt mere,
+  moms; Stripe beholder gebyret. For et køb i mobilappen trækkes også
+  butikkens 10 % fra (`STORE_FEE`), regnet af beløbet inkl. moms efter
+  refusioner, til Apple har svaret på, om det er med eller uden moms. En helt refunderet bog er ikke betalt mere,
   så dens AI-forbrug tæller som spild.
 
 ## Delte bøger
@@ -701,7 +764,8 @@ oprettes med den feature, der bruger dem.
 | `generation_jobs` | book_id, step, status, attempts, error |
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |
 | `book_assets` | fotos, omslag, PDF i Storage |
-| `orders` | stripe_session_id (null, når kreditten betalte det hele), number, beløb, payment_method, receipt_url |
+| `orders` | stripe_session_id (web) eller stripe_payment_intent_id (mobilappen), begge null, når kreditten betalte det hele, store, store_token, number, beløb, payment_method, receipt_url |
+| `store_reports` | store (apple / google), kind (purchase / refund / unused), status (pending / sent / manual), order_id, refund_id, purchase_id, token, amount, currency, occurred_at, send_after, sent_at, error |
 | `credit_entries` | user_id, amount (øre, + tildeling / - forbrug), currency, expires_on, gift_card_id, grant_id, order_id |
 | `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, number, payment_method, receipt_url, from_name, message, deliver_on, deliver_time, sent_at, opened_at, redeemed_by, redeemed_at, book_id |
 | `book_access` | book_id, user_id, role (creator / recipient), archived_at |

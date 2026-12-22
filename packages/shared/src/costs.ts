@@ -18,6 +18,13 @@ export const VAT_RATE = 0.25;
  */
 export const STRIPE_FEE = { percent: 0.015, fixed: 180 } as const;
 
+/**
+ * Apples og Googles andel af et salg i mobilappen (docs/DOMAIN.md, "Køb i
+ * mobilappen"). Regnes af beløbet inkl. moms, til Apple har svaret på, om det
+ * er med eller uden. Sat 22. dec. 2026.
+ */
+export const STORE_FEE = 0.1;
+
 /** USD til øre med den faste kurs. */
 export const usdToOre = (usd: number) => Math.round(usd * USD_TO_DKK * 100);
 
@@ -116,7 +123,7 @@ const BookMarginSchema = z.object({
   paidAt: z.iso.datetime({ offset: true }),
   // Det, kunden betalte i øre: Stripe plus kredit fra et købt gavekort.
   paid: z.number().int(),
-  // Uden moms og Stripes gebyr.
+  // Uden moms, Stripes gebyr og butikkens andel.
   net: z.number().int(),
   // AI-forbruget i øre.
   cost: z.number().int(),

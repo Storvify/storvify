@@ -92,18 +92,19 @@ er kun de fire `INFISICAL_*` med `INFISICAL_ENVIRONMENT=prod`
 logget ind på GHCR med et classic token med kun `read:packages`.
 
 Stripe (smagsprøvens betaling): `STRIPE_SECRET_KEY` (begrænset `rk_`-nøgle
-med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Read, Prices:
-Read og Charges and Refunds: Write), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
+med Checkout Sessions: Write, Coupons: Write, PaymentIntents: Write (køb i
+mobilappen), Prices: Read og Charges and Refunds: Write), `STRIPE_PRICE_ID` (bogens pris), `STRIPE_WEBHOOK_SECRET` og
 `STRIPE_PUBLISHABLE_KEY` (`pk_test_` i Development, `pk_live_` i Production;
-appen bundler den til betalingssiden) ligger i Infisical under både
+webappen og mobilappen bundler den til betalingen) ligger i Infisical under både
 Development og Production. Webhooken i Stripe peger på
 `https://api.storvify.com/stripe/webhook` med hændelserne
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed` og `checkout.session.expired` (de to
-sidste giver reserveret kredit tilbage) og refusionerne `refund.created`,
+sidste giver reserveret kredit tilbage), `payment_intent.succeeded` og
+`payment_intent.canceled` (køb i mobilappen) og refusionerne `refund.created`,
 `refund.updated`, `refund.failed` og `charge.refunded` (docs/DOMAIN.md,
 "Refusion"). Lokalt sender `stripe listen
---events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated,refund.failed,charge.refunded
+--events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,payment_intent.succeeded,payment_intent.canceled,refund.created,refund.updated,refund.failed,charge.refunded
 --forward-to localhost:4000/stripe/webhook` hændelserne videre og viser sin
 egen `whsec_`, som skal stå i Development. CLI'en skal være logget ind på
 Storvify sandbox (`stripe login`).
@@ -147,6 +148,10 @@ AI-udkastene til opslag kalder Claude med `ANTHROPIC_API_KEY_MARKETING` (kun
 worker), ikke med bøgernes `ANTHROPIC_API_KEY`. Marketing kan så have sin egen
 beløbsgrænse i Anthropic Console, og forbruget ses for sig dér. Prisen pr. kald
 logges stadig i `ai_usage` (trinnet `social_drafts`, uden bog).
+
+Salg i mobilappen meldes til Google og Apple med fem nøgler, kun i workeren. De
+er valgfri i `.env.schema`, så workeren starter uden dem, men mangler de, når et
+salg skal meldes, fejler jobbet `store-reports`. Se "Køb i mobilappen".
 
 `BFL_API_KEY` er Black Forest Labs (bfl.ai), betaling efter forbrug; kun
 workeren. Den bruges til Flux-redigering af fotos i biblioteket.
@@ -435,7 +440,8 @@ tager den ikke med. Rodens `pnpm dev` starter den heller ikke; det gør
   synligheden Secret i alle tre miljøer. Tokenet bundles ikke.
 - **Env**: kun offentlige nøgler står i `apps/mobile/.env.schema`
   (`API_URL`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
-  `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, plus Infisical-bootstrap).
+  `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `SENTRY_DSN_MOBILE`,
+  `STRIPE_PUBLISHABLE_KEY`, plus Infisical-bootstrap).
   Alt bliver bundlet i appen, så en hemmelig nøgle må aldrig i pick-listen. Babel-pluginet fra `@varlock/expo-integration`
   erstatter `ENV.X` med værdien ved build og afviser hemmelige nøgler.
   `pnpm --filter @storvify/mobile typecheck` kører `varlock codegen` først
@@ -477,6 +483,39 @@ tager den ikke med. Rodens `pnpm dev` starter den heller ikke; det gør
   -derivedDataPath <mappe>` og `xcrun simctl install booted
   <mappe>/Build/Products/Debug-iphonesimulator/Storvify.app`. Åbn til sidst
   appen; den henter koden fra Metro.
+
+### Køb i mobilappen
+
+Reglerne står i `docs/DOMAIN.md`, "Køb i mobilappen". Før det første rigtige
+salg skal dette være på plads (gøres af Marc, kræver login):
+
+1. **Stripe, live:** nøglens rettigheder og de to `payment_intent`-hændelser på
+   webhooken (se "api"), og MobilePay slået til. Ret nøglen med "Edit", ikke
+   "Roll key", som laver en ny.
+2. **Apple:** accepter den nyeste Developer Program License Agreement, tilmeld
+   Small Business Program, og bed om tilladelsen "StoreKit External Purchases
+   or Offers Entitlement"
+   (`com.apple.developer.storekit.custom-purchase-link.allowed-regions`) via
+   [Apples EU-side](https://developer.apple.com/support/payment-options-on-the-app-store-in-the-eu/).
+   Den skal på App ID'et og i appens build. Uden den kan man ikke købe i en
+   udgivet iPhone-app. Nævn Stripe som betalingsudbyder i "Review notes".
+3. **Google:** [tilmeld alternativ betaling i EØS](https://support.google.com/googleplay/android-developer/answer/12348241)
+   uden brugervalg. Det kræver en organisationskonto.
+4. **Nøglerne til meldingen** lægges i Infisical under både Development og
+   Production:
+
+   | Nøgle | Hvor den kommer fra |
+   | --- | --- |
+   | `GOOGLE_PLAY_CLIENT_EMAIL`, `GOOGLE_PLAY_PRIVATE_KEY` | `client_email` og `private_key` i JSON-filen til en servicekonto med retten "Manage orders and subscriptions" i Play Console |
+   | `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` | App Store Connect, Users and Access, Integrations, In-App Purchase. Den private nøgle er indholdet af `.p8`-filen |
+
+5. **Prøv mod testmiljøerne:** en licenstester i Play Console og en
+   sandkassebruger hos Apple. Kvitteringer, der begynder med `SANDBOX`, sendes
+   selv til Apples testadresse. Meldingerne sendes kun fra en worker med
+   `NODE_ENV=production`.
+6. **Butikkernes skemaer om data:** tilføj købshistorik i App Store Connect
+   (App Privacy) og Play Console (Datasikkerhed), og følg Stripes vejledning
+   for det, deres SDK indsamler.
 
 ### Android og Google Play
 
@@ -540,7 +579,7 @@ Guide til Play Console (gøres af Marc, kræver login):
      storvify.dk.
    - **Datasikkerhed** (dataformularen): hvilke data appen indsamler og
      deler (konto, navn, mail, lydoptagelser, stemmeprøve, bogtekst,
-     fødselsdato, Sentry-fejl), og at de krypteres under overførsel.
+     fødselsdato, købshistorik, Sentry-fejl), og at de krypteres under overførsel.
      Tredjeparter, der får data, står i `docs/RETENTION.md`.
    - **Sletning af konto**: når man kan oprette en konto, kræver Google både
      en vej i appen og et weblink, hvor man kan bede om at få kontoen og

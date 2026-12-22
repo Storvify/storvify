@@ -34,7 +34,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   da: {
     privacy: {
       title: 'Privatliv',
-      updated: 'Senest opdateret 6. december 2026',
+      updated: 'Senest opdateret 22. december 2026',
       sections: [
         {
           heading: 'Hvem står bag',
@@ -48,6 +48,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
             'Din mail og en krypteret udgave af din adgangskode. Logger du ind med Google eller Apple, får vi din mail og dit navn derfra.',
             'Dit sprogvalg og de historier, du fortæller og skriver i Storvify.',
             'En kort prøve af din stemme, hvis du har sagt ja til, at bogen læses op med den.',
+            'Dine køb: hvad du har købt, beløbet, tidspunktet og typen af betaling, fx MobilePay eller kort. Dit kortnummer går direkte til Stripe, og vi ser det aldrig.',
           ],
         },
         {
@@ -69,6 +70,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Hvem vi deler med',
           body: [
             'Vi bruger leverandører til drift og login (Supabase), mail (Brevo), betaling (Stripe) og til at skrive og læse bøger op (Anthropic og ElevenLabs). De må kun bruge dine oplysninger til at hjælpe os. Nogle af dem kan behandle data uden for EU, og det sker kun med de garantier, loven kræver.',
+            'Køber du en bog i vores app til iPhone eller Android, skal vi melde salget til Apple eller Google. De får beløbet, momsen, tidspunktet og den kvittering, din telefon fik fra dem ved købet, og besked, hvis du får pengene tilbage. Apple får også besked, hvis du går i gang med et køb uden at betale. Vi sender aldrig dit navn, din mail eller noget fra din bog.',
             'Vi sælger aldrig dine oplysninger.',
           ],
         },
@@ -157,7 +159,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   en: {
     privacy: {
       title: 'Privacy',
-      updated: 'Last updated 6 December 2026',
+      updated: 'Last updated 22 December 2026',
       sections: [
         {
           heading: 'Who we are',
@@ -171,6 +173,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
             'Your email and an encrypted version of your password. If you sign in with Google or Apple, we get your email and name from them.',
             'Your language choice and the stories you tell and write in Storvify.',
             'A short sample of your voice, if you have agreed to have the book read aloud with it.',
+            'Your purchases: what you bought, the amount, the time and the type of payment, such as MobilePay or card. Your card number goes straight to Stripe, and we never see it.',
           ],
         },
         {
@@ -192,6 +195,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Who we share with',
           body: [
             'We use providers for hosting and sign-in (Supabase), email (Brevo), payments (Stripe) and for writing and reading books aloud (Anthropic and ElevenLabs). They may only use your information to help us. Some of them may process data outside the EU, and only with the safeguards the law requires.',
+            'If you buy a book in our app for iPhone or Android, we have to report the sale to Apple or Google. They get the amount, the VAT, the time and the receipt your phone got from them at the purchase, and they are told if you get your money back. Apple is also told if you start a purchase without paying. We never send your name, your email or anything from your book.',
             'We never sell your information.',
           ],
         },

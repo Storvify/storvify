@@ -8,6 +8,7 @@ import {
   COST_STAGES,
   costStage,
   netOfPayment,
+  STORE_FEE,
   VAT_RATE,
   USD_TO_DKK,
   usdToOre,
@@ -151,6 +152,12 @@ export class CostsService {
           select sum(r.amount) from refunds r join orders o on o.id = r.order_id
           where o.book_id = ${books}.id and r.status = 'succeeded'
         ), 0)`,
+        // Betalt i mobilappen minus refusioner: det, butikken tager sin andel af.
+        inApp: sql<string>`coalesce((
+          select sum(o.amount - coalesce((
+            select sum(r.amount) from refunds r where r.order_id = o.id and r.status = 'succeeded'
+          ), 0)) from orders o where o.book_id = ${books}.id and o.paid_at is not null and o.store is not null
+        ), 0)`,
         usd: sql<string>`coalesce((
           select sum(u.cost) from ai_usage u where u.book_id = ${books}.id and ${since(sql`u.created_at`)}
         ), 0)`,
@@ -163,7 +170,11 @@ export class CostsService {
       const refunded = Number(row.refunded);
       // Gebyret regnes pr. betaling: købet i Stripe og købet af gavekortet.
       // En refusion giver momsen tilbage, men Stripe beholder gebyret.
-      const net = netOfPayment(stripe) + netOfPayment(giftCredit) - Math.round(refunded / (1 + VAT_RATE));
+      const net =
+        netOfPayment(stripe) +
+        netOfPayment(giftCredit) -
+        Math.round(refunded / (1 + VAT_RATE)) -
+        Math.round(Number(row.inApp) * STORE_FEE);
       const cost = usdToOre(Number(row.usd));
       return {
         bookId: row.bookId,
