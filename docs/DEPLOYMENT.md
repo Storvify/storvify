@@ -493,11 +493,11 @@ salg skal dette være på plads (gøres af Marc, kræver login):
    webhooken (se "api"), og MobilePay slået til. Ret nøglen med "Edit", ikke
    "Roll key", som laver en ny.
 2. **Apple:** accepter den nyeste Developer Program License Agreement, tilmeld
-   Small Business Program, og bed om tilladelsen "StoreKit External Purchases
-   or Offers Entitlement"
-   (`com.apple.developer.storekit.custom-purchase-link.allowed-regions`) via
-   [Apples EU-side](https://developer.apple.com/support/payment-options-on-the-app-store-in-the-eu/).
-   Den skal på App ID'et og i appens build. Uden den kan man ikke købe i en
+   Small Business Program, og slå "StoreKit External Purchases or Offers" til
+   på App ID'et `com.storvify.app` under Identifiers
+   (`com.apple.developer.storekit.custom-purchase-link.allowed-regions`, se
+   [Apples EU-side](https://developer.apple.com/support/payment-options-on-the-app-store-in-the-eu/)).
+   Landene står i `entitlements` i `app.config.ts`. Uden den kan man ikke købe i en
    udgivet iPhone-app. Nævn Stripe som betalingsudbyder i "Review notes".
 3. **Google:** [tilmeld alternativ betaling i EØS](https://support.google.com/googleplay/android-developer/answer/12348241)
    uden brugervalg. Det kræver en organisationskonto.
@@ -587,7 +587,7 @@ Guide til Play Console (gøres af Marc, kræver login):
      ([Google](https://support.google.com/googleplay/android-developer/answer/13327111)).
      Linket skal også stå i dataformularen.
    - **Indholdsvurdering**: IARC-spørgeskemaet.
-   - **Målgruppe**: voksne (18+), ikke børn.
+   - **Målgruppe**: aldersgrupperne fra `MIN_AGE` (15 år) og op, ikke børn.
    - **Forgrundstjenester**: appen bruger `mediaPlayback` (afspilleren) og
      `microphone` (interviewet optager videre i baggrunden). Hver type skal
      erklæres med et link til en kort video, der viser, at brugeren selv

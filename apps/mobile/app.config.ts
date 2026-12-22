@@ -27,6 +27,8 @@ export default (): ExpoConfig => ({
     // Kun standardkryptering (HTTPS og AES til den gemte session), så Apple kræver
     // ingen papirer, så længe appen ikke udgives i Frankrig (docs/DEPLOYMENT.md).
     config: { usesNonExemptEncryption: false },
+    // Betaling uden om App Store. Kun lande, appen udgives i.
+    entitlements: { 'com.apple.developer.storekit.custom-purchase-link.allowed-regions': ['dk'] },
   },
   android: {
     package: 'com.storvify.app',

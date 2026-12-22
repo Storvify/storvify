@@ -86,12 +86,14 @@ sørger selv for moms, refusion og kundeservice.
 
 De blokerer ikke opgave 1-6. Start dem først, for svartiden kender vi ikke.
 
-- [ ] **A. Apple, vilkår (Marc, kontohaver):** accepter den nyeste Developer
+- [ ] **A. Apple, vilkår (Marc, kontohaver;** aftalen og Paid Apps er accepteret
+  og programmet søgt 22. dec. 2026, bank og skat mangler**):** accepter den nyeste Developer
   Program License Agreement. Tilmeld
   [Small Business Program](https://developer.apple.com/app-store/small-business-program/);
   satsen gælder fra 15 dage efter udgangen af den regnskabsmåned, hvor I
   godkendes.
-- [ ] **B. Apple, tilladelse:** bed om "StoreKit External Purchases or Offers
+- [x] **B. Apple, tilladelse** (slået til 22. dec. 2026 under Identifiers, uden
+  ansøgning)**:** bed om "StoreKit External Purchases or Offers
   Entitlement" (`com.apple.developer.storekit.custom-purchase-link.allowed-regions`)
   via [Apples EU-side](https://developer.apple.com/support/payment-options-on-the-app-store-in-the-eu/).
   I binder jer til valget i alle EU-lande i 12 måneder.
@@ -112,8 +114,9 @@ De blokerer ikke opgave 1-6. Start dem først, for svartiden kender vi ikke.
 - [ ] **G. Stripe-webhooken:** tilføj `payment_intent.succeeded` og
   `payment_intent.canceled` i test og live.
 - [ ] **H. Alder:** Apple kræver forældrespærring ved alternativ betaling for
-  13-17-årige. Beslut, om vilkårene skal sige 18 år for køb, og sæt
-  aldersgrænsen i App Store Connect derefter.
+  13-17-årige. Besluttet af Marc 22. dec. 2026: ingen 18-årsgrænse, og
+  `MIN_AGE` er 15. Mangler: en jurist tjekker de 15 år og køb under 18,
+  forældrespærringen bygges, og aldersgrænsen sættes i App Store Connect.
 - [ ] **I. Jura:** teksten om fortrydelsesret er ikke juridisk tjekket
   (`docs/DOMAIN.md`). Den genbruges i appen, så få den tjekket én gang for begge.
 
@@ -1116,7 +1119,7 @@ export async function askStore(): Promise<StoreAnswer> {
 }
 ```
 
-- [ ] **4. Apples tilladelse, først når afklaring B er på plads** (ellers kan
+- [x] **4. Apples tilladelse, først når afklaring B er på plads** (ellers kan
 appen ikke signeres). I `ios` i `app.config.ts`:
 
 ```ts
@@ -1129,7 +1132,8 @@ Slå også tilladelsen til på App ID'et `com.storvify.app`.
 - [x] **5.** `pnpm --filter @storvify/mobile typecheck`, og byg begge platforme.
 - [ ] **6. Stop: Marc committer.**
 
-**Status 22. dec. 2026:** Trin 1-3 og 5 er bygget. Trin 4 venter på afklaring B.
+**Status 22. dec. 2026:** Trin 1-5 er bygget. Marc har slået tilladelsen til på
+App ID'et, men der er ikke lavet et signeret build med den endnu.
 Android (debug) og iPhone (debug, uden signering, Xcode 27.3) bygger. Beskederne er
 ikke set på en telefon: de kræver Apples og Googles godkendelse (B og D), og
 skærmen, der kalder dem, kommer i opgave 6.
