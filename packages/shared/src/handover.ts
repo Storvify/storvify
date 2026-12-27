@@ -5,7 +5,7 @@ import { BookCoverColorSchema } from './book';
 export const HANDOVER_ENABLED: boolean = true;
 
 /** Versionen af teksten ved fluebenet (`handover.consent`). Ny tekst, ny version. */
-export const HANDOVER_CONSENT_VERSION = '1';
+export const HANDOVER_CONSENT_VERSION = '2';
 
 /** En færdig bog, der kan gives videre, og dem, der kan få den. */
 export const HandoverOptionSchema = z.object({

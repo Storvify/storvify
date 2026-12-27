@@ -1,5 +1,5 @@
 import { hasStatus, useCloseAccount, useHandoverOptions, useMyCredit } from '@storvify/api-client';
-import { chosenHandovers, formatPrice, handoverReady, type HandoverChoices } from '@storvify/shared';
+import { chosenHandovers, formatPrice, handoverReady, type HandoverChoices, SUPPORT_EMAIL } from '@storvify/shared';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
@@ -86,7 +86,7 @@ export function DeleteAccountSheet({ userId, onClose }: { userId: string; onClos
               ))}
               {handovers.length > 0 ? (
                 <Checkbox checked={consent} onChange={setConsent}>
-                  <Text className="font-sans-medium">{t('handover.consent')}</Text>
+                  <Text className="font-sans-medium">{t('handover.consent', { email: SUPPORT_EMAIL })}</Text>
                 </Checkbox>
               ) : null}
               <View className="gap-2">

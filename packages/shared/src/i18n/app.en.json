@@ -239,7 +239,7 @@
   "handover.give": "Pass it on to {name}",
   "handover.delete": "Delete it too",
   "handover.info": "{name} has to say yes within 30 days, otherwise the book is deleted. Your answers and recordings are deleted either way.",
-  "handover.consent": "I agree that Storvify keeps the book and its audio and passes them on, including the personal things I have told",
+  "handover.consent": "I agree that Storvify keeps the book and its audio and passes them on, also when it is read with a copy of my voice, and including the personal things I have told, such as health or faith. If I later want the book deleted, I can write to {email}.",
   "handover.next": "Continue",
   "handover.offer": "{name} wants to give you \"{title}\"",
   "handover.offerNoName": "You can take over \"{title}\"",

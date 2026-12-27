@@ -239,7 +239,7 @@
   "handover.give": "Giv den videre til {name}",
   "handover.delete": "Slet den også",
   "handover.info": "{name} skal selv sige ja inden 30 dage, ellers slettes bogen. Dine svar og optagelser slettes under alle omstændigheder.",
-  "handover.consent": "Jeg siger ja til, at Storvify gemmer bogen og oplæsningen af den og giver dem videre, også det personlige, jeg har fortalt",
+  "handover.consent": "Jeg siger ja til, at Storvify gemmer bogen og oplæsningen af den og giver dem videre, også når den er læst op med en kopi af min stemme, og også det personlige, jeg har fortalt, fx om helbred eller tro. Vil jeg senere have bogen slettet, kan jeg skrive til {email}.",
   "handover.next": "Fortsæt",
   "handover.offer": "{name} vil give dig \"{title}\"",
   "handover.offerNoName": "Du kan overtage \"{title}\"",

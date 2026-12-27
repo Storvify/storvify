@@ -21,7 +21,9 @@ fra (`HANDOVER_ENABLED`), til spørgsmål 1-4 er besvaret.
 > Fortælleren sætter selv dette flueben:
 >
 > *"Jeg siger ja til, at Storvify gemmer bogen og oplæsningen af den og giver dem
-> videre, også det personlige, jeg har fortalt"*
+> videre, også når den er læst op med en kopi af min stemme, og også det
+> personlige, jeg har fortalt, fx om helbred eller tro. Vil jeg senere have
+> bogen slettet, kan jeg skrive til support@storvify.com."*
 >
 > Vi har fire spørgsmål:
 >
@@ -73,9 +75,13 @@ bøger" til "familiens adgang til dem" ("your family's access to them").
 ### Vilkårene, "Dit indhold" (samme fil)
 
 - **da:** Giver du en bog videre, når du sletter din konto, bestemmer den nye ejer
-  over den. Du kan fortryde, så længe du kan genåbne kontoen.
+  over den. Du kan fortryde, så længe du kan genåbne kontoen. Derefter kan du skrive til os og få
+  bogen slettet. Den nye ejer må dele bogen med familien, men ikke offentliggøre
+  bogen eller oplæsningen af den.
 - **en:** If you pass a book on when you delete your account, the new owner decides
-  over it. You can change your mind for as long as you can reopen the account.
+  over it. You can change your mind for as long as you can reopen the account. After that you can
+  write to us and have the book deleted. The new owner may share the book with the
+  family, but may not publish the book or its audiobook.
 
 ### Samtykket til fortællingen, "Sådan trækker du det tilbage" (samme fil)
 

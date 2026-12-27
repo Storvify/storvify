@@ -1,5 +1,5 @@
 import { hasStatus, useCloseAccount, useHandoverOptions, useMyCredit } from '@storvify/api-client';
-import { chosenHandovers, formatPrice, handoverReady, type HandoverChoices } from '@storvify/shared';
+import { chosenHandovers, formatPrice, handoverReady, type HandoverChoices, SUPPORT_EMAIL } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
@@ -81,7 +81,7 @@ export function DeleteAccountDialog({ userId, onClose }: { userId: string; onClo
                   onChange={(event) => setConsent(event.target.checked)}
                   className="checkbox checkbox-primary shrink-0"
                 />
-                <span className="font-medium">{t('handover.consent')}</span>
+                <span className="font-medium">{t('handover.consent', { email: SUPPORT_EMAIL })}</span>
               </label>
             )}
             <div className="modal-action mt-6 flex-col-reverse gap-2 sm:flex-row sm:justify-end">

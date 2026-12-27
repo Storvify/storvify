@@ -7,6 +7,7 @@ import {
   mailHeader,
   MAIL_APP_URL,
   PLUM,
+  SUPPORT_EMAIL,
   TIME_ZONE,
   type Locale,
 } from '@storvify/shared';
@@ -48,7 +49,8 @@ export function accountMailContent(
       .replaceAll('{date}', () => date)
       .replaceAll('{name}', () => name ?? messages['account.someone'] ?? '')
       .replaceAll('{titles}', () => list(books))
-      .replaceAll('{url}', () => MAIL_APP_URL);
+      .replaceAll('{url}', () => MAIL_APP_URL)
+      .replaceAll('{support}', () => SUPPORT_EMAIL);
   const t = (key: string) => escape(fill(key));
   const lines = [
     ...(given.length > 0 ? [fill('given', given)] : []),
