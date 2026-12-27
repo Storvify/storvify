@@ -95,6 +95,7 @@ import {
   AdminDeathPreviewSchema,
   type AdminDeathPreview,
   type CloseAfterDeath,
+  type DeleteForNarrator,
   type IssueGift,
   type ResendGift,
   type UpdateAnalyticsConsent,
@@ -794,6 +795,8 @@ export function createApiClient(options: ApiClientOptions) {
           request(AdminDeathPreviewSchema, `/admin/customers/${encodeURIComponent(id)}/death`),
         closeAfterDeath: (id: string, input: CloseAfterDeath): Promise<AdminCustomerDetail> =>
           request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/death`, { method: 'POST', body: JSON.stringify(input) }),
+        deleteForNarrator: (id: string, bookId: string, input: DeleteForNarrator): Promise<AdminCustomerDetail> =>
+          request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/books/${encodeURIComponent(bookId)}/delete-for-narrator`, { method: 'POST', body: JSON.stringify(input) }),
       },
       retryBookAudio: (bookId: string): Promise<void> =>
         request(z.undefined(), `/admin/books/${encodeURIComponent(bookId)}/audio/retry`, { method: 'POST' }),

@@ -18,3 +18,6 @@ export const canGrantCredit = (role: unknown): boolean => role === 'superadmin';
 
 /** Kun en superadmin kan lukke en konto efter et dødsfald (docs/DOMAIN.md, "Giv bogen videre"). */
 export const canReportDeath = (role: unknown): boolean => role === 'superadmin';
+
+/** Kun en superadmin kan slette en overdraget bog for fortælleren (docs/DOMAIN.md, "Giv bogen videre"). */
+export const canDeleteForNarrator = (role: unknown): boolean => role === 'superadmin';

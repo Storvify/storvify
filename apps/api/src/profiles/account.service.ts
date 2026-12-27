@@ -1,9 +1,10 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { ConflictException, ForbiddenException, GoneException, Inject, Injectable, Logger } from '@nestjs/common';
-import { adminActions, closeAccount, reopenAccount, type Db } from '@storvify/db';
+import { adminActions, bookHandovers, books, closeAccount, profiles, reopenAccount, type Db } from '@storvify/db';
 import {
   accountCutoff,
   canCloseForDeath,
+  canDeleteForNarrator,
   canReportDeath,
   HANDOVER_ENABLED,
   JOB_NAMES,
@@ -13,9 +14,11 @@ import {
   type AdminDeathPreview,
   type CloseAccount,
   type CloseAfterDeath,
+  type DeleteForNarrator,
+  type HandoverDeletedJob,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { authSessions } from '../db/auth-sessions';
 import { DB } from '../db/db.module';
@@ -30,7 +33,7 @@ export class AccountService {
 
   constructor(
     @Inject(DB) private readonly db: Db,
-    @InjectQueue(QUEUES.retention) private readonly queue: Queue<AccountClosedJob>,
+    @InjectQueue(QUEUES.retention) private readonly queue: Queue<AccountClosedJob | HandoverDeletedJob>,
     private readonly books: BooksService,
     private readonly handovers: HandoverService,
   ) {}
@@ -82,6 +85,49 @@ export class AccountService {
     });
     if (!closed) throw new ConflictException('The account is already closed');
     await this.afterClose(userId, [], now);
+  }
+
+  /** Sletter en overdraget bog, når fortælleren beder om det. Også når ejeren har lukket sin konto. */
+  async deleteForNarrator(
+    staffId: string,
+    role: unknown,
+    ownerId: string,
+    bookId: string,
+    { note }: DeleteForNarrator,
+  ): Promise<void> {
+    if (!canDeleteForNarrator(role)) throw new ForbiddenException('Only a superadmin can delete for the narrator');
+    await this.db.transaction(async (tx) => {
+      const closedAt = tx.select({ at: profiles.closedAt }).from(profiles).where(eq(profiles.id, ownerId));
+      const [deleted] = await tx
+        .update(books)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(books.id, bookId),
+            eq(books.creatorId, ownerId),
+            isNotNull(books.handedOverAt),
+            or(isNull(books.deletedAt), eq(books.deletedAt, closedAt)),
+          ),
+        )
+        .returning({ id: books.id });
+      if (!deleted) throw new ConflictException('Not a handed-over book that can be deleted');
+      // Er ejeren selv ved at give den videre, falder tilbuddet også bort.
+      await tx.delete(bookHandovers).where(eq(bookHandovers.bookId, bookId));
+      await tx.insert(adminActions).values({
+        staffId,
+        customerId: ownerId,
+        action: 'handover_deleted',
+        targetType: 'book',
+        targetId: bookId,
+        note,
+      });
+    });
+    // Bogen er slettet, også hvis køen ikke svarer. Så mangler kun mailen.
+    try {
+      await enqueue(this.queue.add(JOB_NAMES.handoverDeleted, { bookId }, { jobId: `handover-deleted-${bookId}` }));
+    } catch (error) {
+      this.logger.error(`No mail about the deleted book ${bookId}: ${(error as Error).message}`);
+    }
   }
 
   private assertDeath(role: unknown): void {

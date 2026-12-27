@@ -28,6 +28,7 @@ import type {
   CancelGift,
   CloseAccount,
   CloseAfterDeath,
+  DeleteForNarrator,
   GrantCredit,
   IssueGift,
   ResendGift,
@@ -1593,6 +1594,16 @@ export function useCloseAfterDeath(customerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CloseAfterDeath) => api.admin.customers.closeAfterDeath(customerId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
+  });
+}
+
+/** Slet en overdraget bog, når fortælleren beder om det (kun superadmin). Kunderne og loggen hentes igen. */
+export function useDeleteForNarrator(customerId: string, bookId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DeleteForNarrator) => api.admin.customers.deleteForNarrator(customerId, bookId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
   });
 }

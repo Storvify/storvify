@@ -14,6 +14,7 @@ import {
   AdminGiftCardFilterSchema,
   CancelGiftSchema,
   CloseAfterDeathSchema,
+  DeleteForNarratorSchema,
   GrantCreditSchema,
   IssueGiftSchema,
   ResendGiftSchema,
@@ -28,6 +29,7 @@ import {
   type AdminGiftCardList,
   type CancelGift,
   type CloseAfterDeath,
+  type DeleteForNarrator,
   type GrantCredit,
   type IssueGift,
   type ResendGift,
@@ -40,7 +42,8 @@ import { SampleService } from '../sample/sample.service';
 import { CustomersService } from './customers.service';
 
 // Kunder, gavekort og loggen i admin (#86). Kun for os (StaffGuard); begge
-// roller må både se og ændre, undtagen at tildele kredit og melde et dødsfald (kun superadmin).
+// roller må både se og ændre, undtagen at tildele kredit, melde et dødsfald og
+// slette en overdraget bog for fortælleren (kun superadmin).
 @Controller('admin')
 @UseGuards(AuthGuard, StaffGuard)
 export class CustomersController {
@@ -85,6 +88,18 @@ export class CustomersController {
     @Body(new ZodValidationPipe(CloseAfterDeathSchema)) input: CloseAfterDeath,
   ): Promise<AdminCustomerDetail> {
     await this.accounts.closeAfterDeath(staffId, role, id, input);
+    return this.customers.detail(id, role);
+  }
+
+  @Post('customers/:id/books/:bookId/delete-for-narrator')
+  async deleteForNarrator(
+    @UserId() staffId: string,
+    @UserRole() role: unknown,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('bookId', ParseUUIDPipe) bookId: string,
+    @Body(new ZodValidationPipe(DeleteForNarratorSchema)) input: DeleteForNarrator,
+  ): Promise<AdminCustomerDetail> {
+    await this.accounts.deleteForNarrator(staffId, role, id, bookId, input);
     return this.customers.detail(id, role);
   }
 

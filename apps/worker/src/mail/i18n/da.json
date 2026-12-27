@@ -98,5 +98,12 @@
   "account.handover.death.text": "Vi har fået at vide, at {name} er død, og det gør os ondt. {name} har ønsket, at du passer på {titles}. Åbn Storvify, og sig ja inden den {date}. Ellers slettes bogen.\n\n{url}\n\nSiger du ja, kan du læse, dele og slette bogen. Svar og optagelser følger ikke med. Har du brug for hjælp, så skriv til {support}.\n\nVenlig hilsen\nStorvify",
   "account.unclaimed.death.lead": "Ingen har sagt ja til at overtage {titles} efter {name}. Den {date} slettes det for altid.",
   "account.unclaimed.death.note": "Indtil da kan du læse og høre som før. Har du spørgsmål, så skriv til {support}.",
-  "account.unclaimed.death.text": "Ingen har sagt ja til at overtage {titles} efter {name}. Den {date} slettes det for altid.\n\nIndtil da kan du læse og høre som før. Har du spørgsmål, så skriv til {support}.\n\nVenlig hilsen\nStorvify"
+  "account.unclaimed.death.text": "Ingen har sagt ja til at overtage {titles} efter {name}. Den {date} slettes det for altid.\n\nIndtil da kan du læse og høre som før. Har du spørgsmål, så skriv til {support}.\n\nVenlig hilsen\nStorvify",
+  "account.narrator.subject": "{titles} er slettet",
+  "account.narrator.kicker": "Om en bog, du har overtaget",
+  "account.narrator.title": "Fortælleren har bedt os slette bogen",
+  "account.narrator.lead": "Du har passet på {titles}. Nu har fortælleren bedt os slette bogen, og det har fortælleren ret til. Derfor kan du og dem, du har delt den med, ikke længere læse eller høre den.",
+  "account.narrator.note": "Den {date} er bogen og oplæsningen slettet helt. Har du spørgsmål, så skriv til {support}.",
+  "account.narrator.footer": "Du får denne mail, fordi du har overtaget en bog hos Storvify.",
+  "account.narrator.text": "Du har passet på {titles}. Nu har fortælleren bedt os slette bogen, og det har fortælleren ret til. Derfor kan du og dem, du har delt den med, ikke længere læse eller høre den.\n\nDen {date} er bogen og oplæsningen slettet helt. Har du spørgsmål, så skriv til {support}.\n\nVenlig hilsen\nStorvify"
 }

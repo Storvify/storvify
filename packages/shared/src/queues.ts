@@ -67,6 +67,8 @@ export const JOB_NAMES = {
   transcribe: 'transcribe',
   // retention-køen: mails, når en konto er lukket (AccountClosedJob).
   accountClosed: 'account-closed',
+  // retention-køen: mail til den nye ejer, når fortælleren har fået bogen slettet (HandoverDeletedJob).
+  handoverDeleted: 'handover-deleted',
 } as const;
 
 export const GiftRedeemedJobSchema = z.object({

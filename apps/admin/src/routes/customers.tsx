@@ -24,6 +24,7 @@ import {
   SearchBox,
 } from '../components/customer-parts';
 import { DeathPanel } from '../components/death-panel';
+import { NarratorDelete } from '../components/narrator-delete';
 import { CheckIcon, CloseIcon, GiftIcon, LockIcon, RetryIcon } from '../components/icons';
 import {
   badgeClass,
@@ -555,6 +556,7 @@ function Books({ data }: { data: AdminCustomerDetail }) {
               <Stat label={t('customers.createdAt')}>{formatDate(book.createdAt, locale)}</Stat>
             </div>
             {book.status === 'generating_audio' && !book.deletedAt && <RetryAudio bookId={book.id} />}
+            {book.canDeleteForNarrator && <NarratorDelete customerId={data.customer.id} bookId={book.id} />}
           </article>
         ))
       )}

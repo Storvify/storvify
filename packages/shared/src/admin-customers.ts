@@ -42,6 +42,7 @@ export const AdminActionSchema = z.enum([
   'thresholds_changed',
   'audio_retried',
   'account_closed_death',
+  'handover_deleted',
 ]);
 export type AdminAction = z.infer<typeof AdminActionSchema>;
 
@@ -146,6 +147,8 @@ export const AdminCustomerBookSchema = z.object({
     .nullable(),
   createdAt: z.iso.datetime(),
   deletedAt: z.iso.datetime().nullable(),
+  // Givet videre, og den, der spørger, må slette den for fortælleren.
+  canDeleteForNarrator: z.boolean().default(false),
 });
 export type AdminCustomerBook = z.infer<typeof AdminCustomerBookSchema>;
 
@@ -281,6 +284,7 @@ export const ADMIN_ACTION_AREA: Record<AdminAction, AdminActionArea> = {
   thresholds_changed: 'follow_up',
   audio_retried: 'book',
   account_closed_death: 'book',
+  handover_deleted: 'book',
 };
 
 /** Handlingerne i et område, i samme rækkefølge som AdminActionSchema. */
@@ -362,6 +366,10 @@ export const canCloseForDeath = ({ ready }: AdminDeathPreview): boolean =>
 /** Noten siger, hvilken dokumentation vi har set. */
 export const CloseAfterDeathSchema = z.object({ note: NoteSchema.min(1) });
 export type CloseAfterDeath = z.infer<typeof CloseAfterDeathSchema>;
+
+/** Noten siger, hvordan vi ved, at det er fortælleren, der beder om det. */
+export const DeleteForNarratorSchema = z.object({ note: NoteSchema.min(1) });
+export type DeleteForNarrator = z.infer<typeof DeleteForNarratorSchema>;
 
 /** Højst så mange ekstra sider på et gavekort, vi udsteder i admin. */
 export const ISSUED_GIFT_EXTRA_PAGES_MAX = 50;

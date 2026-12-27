@@ -271,3 +271,50 @@ describe('når fortælleren dør', () => {
     expect(await closedAt()).toBeNull();
   });
 });
+
+describe('når fortælleren vil have en overdraget bog slettet', () => {
+  // HEIR ejer bogen, og STRANGER kan læse den.
+  async function passedOn() {
+    const id = await handedOverBook();
+    await db.insert(bookAccess).values({ bookId: id, userId: STRANGER, role: 'recipient' });
+    return id;
+  }
+  const remove = (id: string, role = 'superadmin', owner = HEIR) =>
+    service.deleteForNarrator(STRANGER, role, owner, id, { note: 'Sag #1042' });
+
+  it('bogen forsvinder for ejeren og familien, og det står i loggen', async () => {
+    const id = await passedOn();
+    await remove(id);
+    await expect(booksService.get(HEIR, id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(booksService.get(STRANGER, id)).rejects.toBeInstanceOf(NotFoundException);
+    expect(await db.select().from(adminActions)).toMatchObject([
+      { staffId: STRANGER, customerId: HEIR, action: 'handover_deleted', targetId: id, note: 'Sag #1042' },
+    ]);
+  });
+
+  it('bogen kommer ikke igen, når ejeren åbner sin lukkede konto', async () => {
+    const id = await passedOn();
+    await closeAccount(db, HEIR, CLOSED);
+    await remove(id);
+    await reopenAccount(db, HEIR, BEFORE);
+    await expect(booksService.get(HEIR, id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('bogen kan ikke overtages af en tredje, når ejeren selv var ved at give den videre', async () => {
+    const id = await passedOn();
+    await closeAccount(db, HEIR, new Date(), [{ ...offer(id), toUserId: STRANGER }]);
+    await remove(id);
+    expect(await handovers.offers(STRANGER)).toEqual([]);
+  });
+
+  it('en bog, der ikke er givet videre, kan ikke slettes herfra', async () => {
+    const id = await sharedBook();
+    await expect(remove(id, 'superadmin', USER)).rejects.toBeInstanceOf(ConflictException);
+    expect((await db.select().from(books))[0]!.deletedAt).toBeNull();
+  });
+
+  it('kun en superadmin må', async () => {
+    const id = await passedOn();
+    await expect(remove(id, 'admin')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});

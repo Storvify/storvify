@@ -31,4 +31,5 @@ valgte i "Del bog".
 
 - At give en bog videre, når ingen er valgt.
 - At stoppe sletningen, når kontoen allerede var lukket før dødsfaldet.
-- At slette en overdraget bog fra admin, når fortælleren beder om det.
+- At slette en overdraget bog fra admin, når fortælleren beder om det. Bygget
+  bagefter, se `docs/DOMAIN.md`, "Giv bogen videre".

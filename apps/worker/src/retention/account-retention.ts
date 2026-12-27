@@ -6,6 +6,7 @@ import {
   accountReminderCutoff,
   deletePostHogPerson,
   type AccountClosedJob,
+  type HandoverDeletedJob,
   type Locale,
 } from '@storvify/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
@@ -31,6 +32,19 @@ export async function mailClosedAccount(db: Db, { userId, sharedBookIds }: Accou
   await mailTo(userId, 'closed', { locale: owner.locale, name: owner.name, deletedOn, death, given: handovers.map(({ title }) => title) });
   await mailOffers(handovers, owner.name, deletedOn, death);
   await mailFamily(db, 'family', sharedBookIds, owner.name, deletedOn);
+}
+
+/** Mail til den nye ejer, når fortælleren har fået os til at slette en overdraget bog. */
+export async function mailDeletedHandover(db: Db, { bookId }: HandoverDeletedJob): Promise<void> {
+  const [book] = await db
+    .select({ title: books.title, ownerId: books.creatorId, deletedAt: books.deletedAt, locale: profiles.locale })
+    .from(books)
+    .innerJoin(profiles, eq(profiles.id, books.creatorId))
+    .where(eq(books.id, bookId));
+  if (!book?.deletedAt) return;
+  // Bøger og konti slettes helt efter lige mange dage.
+  const deletedOn = accountDeletionDate(book.deletedAt);
+  await mailTo(book.ownerId, 'narrator', { locale: book.locale, titles: [book.title], deletedOn });
 }
 
 /** Påmindelsen, før kontoen slettes. Kunne mailen ikke sendes, prøves der igen næste dag. */

@@ -21,8 +21,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = { da, en };
  * når den lukkes, `reminder` før den slettes, og `family` til dem, der ikke
  * længere kan læse en færdig bog. `handover` spørger den, der er valgt til at
  * overtage en bog, og `unclaimed` siger til resten af familien, at ingen gør.
+ * `narrator` siger til den nye ejer, at fortælleren har fået bogen slettet.
  */
-export type AccountMail = 'closed' | 'reminder' | 'family' | 'handover' | 'unclaimed';
+export type AccountMail = 'closed' | 'reminder' | 'family' | 'handover' | 'unclaimed' | 'narrator';
 
 export type AccountMailInput = {
   locale: Locale;
@@ -59,9 +60,9 @@ export function accountMailContent(
     ...(unclaimed.length > 0 ? [fill('unclaimed', unclaimed)] : []),
   ];
 
-  // Familien kan ikke gøre noget, så deres mail har ingen knap.
+  // Familien og den nye ejer kan ikke gøre noget, så deres mail har ingen knap.
   const button =
-    mail === 'family' || mail === 'unclaimed'
+    mail === 'family' || mail === 'unclaimed' || mail === 'narrator'
       ? ''
       : `<tr><td class="sv-px" align="center" style="padding:32px 32px 0">${mailButton(MAIL_APP_URL, t('button'))}</td></tr>`;
   const html = mailDocument({

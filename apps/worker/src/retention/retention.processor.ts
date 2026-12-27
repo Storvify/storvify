@@ -21,6 +21,7 @@ import {
   AVATAR_BUCKET,
   BOOK_AUDIO_BUCKET,
   DELETED_BOOK_PURGE_DAYS,
+  HandoverDeletedJobSchema,
   JOB_NAMES,
   PAYER_REQUEST_DAYS,
   QUEUES,
@@ -35,7 +36,7 @@ import { deleteVoice, listClones } from '../audio/elevenlabs';
 import { DB } from '../db/db.module';
 import { supabase } from '../supabase/supabase';
 import { scheduleInProduction } from '../schedule';
-import { mailClosedAccount, purgeClosedAccounts, remindClosedAccounts } from './account-retention';
+import { mailClosedAccount, mailDeletedHandover, purgeClosedAccounts, remindClosedAccounts } from './account-retention';
 
 const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
 const PURGE_DELETED_BOOKS = 'purge-deleted-books';
@@ -83,6 +84,9 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   async process(job: Job): Promise<void> {
     if (job.name === JOB_NAMES.accountClosed) {
       return mailClosedAccount(this.db, AccountClosedJobSchema.parse(job.data));
+    }
+    if (job.name === JOB_NAMES.handoverDeleted) {
+      return mailDeletedHandover(this.db, HandoverDeletedJobSchema.parse(job.data));
     }
     if (job.name === PURGE_DELETED_BOOKS) {
       await remindClosedAccounts(this.db);

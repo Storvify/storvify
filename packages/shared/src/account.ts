@@ -40,3 +40,6 @@ export const AccountClosedJobSchema = z.object({
   sharedBookIds: z.array(z.uuid()),
 });
 export type AccountClosedJob = z.infer<typeof AccountClosedJobSchema>;
+
+export const HandoverDeletedJobSchema = z.object({ bookId: z.uuid() });
+export type HandoverDeletedJob = z.infer<typeof HandoverDeletedJobSchema>;

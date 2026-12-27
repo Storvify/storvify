@@ -24,6 +24,7 @@ import {
   GIFT_VALID_YEARS,
   QUEUES,
   actionsInArea,
+  canDeleteForNarrator,
   canGrantCredit,
   canReportDeath,
   HANDOVER_ENABLED,
@@ -381,7 +382,7 @@ export class CustomersService {
 
     const [[voice], bookRows, purchases, given, redeemed, threads, actions, credit] = await Promise.all([
       this.db.select().from(voices).where(eq(voices.userId, id)),
-      this.books(id),
+      this.books(id, role, closedAt),
       this.purchases(id),
       this.giftRows(and(eq(giftCards.purchaserId, id), isNotNull(giftCards.paidAt))),
       this.giftRows(eq(giftCards.redeemedBy, id)),
@@ -444,7 +445,7 @@ export class CustomersService {
   }
 
   // Kundens egne bøger, også slettede. Kun status og tal, aldrig indhold.
-  private async books(userId: string): Promise<AdminCustomerDetail['books']> {
+  private async books(userId: string, role: unknown, closedAt: Date | null): Promise<AdminCustomerDetail['books']> {
     // ${books}.id og ikke ${books.id}: uden join skriver Drizzle kolonnen uden
     // tabelnavn, og så peger "id" på underforespørgslens egen tabel.
     const rows = await this.db
@@ -470,6 +471,11 @@ export class CustomersService {
       failedJob: null,
       createdAt: book.createdAt.toISOString(),
       deletedAt: iso(book.deletedAt),
+      // Også når ejeren har lukket sin konto, for den kan åbnes igen, og så kommer bogen tilbage.
+      canDeleteForNarrator:
+        canDeleteForNarrator(role) &&
+        book.handedOverAt !== null &&
+        (book.deletedAt === null || book.deletedAt.getTime() === closedAt?.getTime()),
     }));
   }
 
