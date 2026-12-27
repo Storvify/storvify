@@ -19,7 +19,7 @@ Fortæl, og få bog og lydbog
 ### Reklametekst (170 tegn, kan ændres uden ny gennemgang)
 
 ```text
-Hvad ville du ønske, du havde spurgt dine bedsteforældre om? Fortæl dine egne historier med stemmen, og få dem samlet i en bog, familien kan læse og lytte til.
+Enhver historie fortjener at leve videre. Fortæl din med stemmen, og få den samlet i en bog, familien kan læse og lytte til.
 ```
 
 ### Beskrivelse (4.000 tegn)
@@ -100,7 +100,7 @@ Tell it, get a book and audio
 ### Promotional text (170 tegn)
 
 ```text
-What do you wish you had asked your grandparents? Tell your own stories out loud and have them gathered in a book your family can read and listen to.
+Every story deserves to live on. Tell yours out loud and have it gathered in a book your family can read and listen to.
 ```
 
 ### Description (4.000 tegn)
