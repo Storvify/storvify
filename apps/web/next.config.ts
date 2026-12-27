@@ -28,6 +28,13 @@ const nextConfig: NextConfig = {
   // De øvrige headers er sikkerhed og bliver: ingen indlejring i fremmede
   // sider (clickjacking), kun HTTPS, ingen MIME-gæt og ingen fuld URL i
   // Referer til andre sites.
+  // Lydeksemplet havde før sin egen side; nu står det på "Sådan virker det".
+  async redirects() {
+    return [
+      { source: '/hoer-et-eksempel', destination: '/saadan-virker-det#listen', permanent: true },
+      { source: '/hear-an-example', destination: '/how-it-works#listen', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

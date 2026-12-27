@@ -286,3 +286,62 @@ html:not([data-cookie-prompt]) .sv-cookie-banner {
     animation: none;
   }
 }
+
+/* Afspillerens skydebjælke, den samme som i appen (apps/app/src/index.css):
+   en tynd koral linje med et cremefarvet greb. */
+.sv-seek {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.sv-seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-secondary) var(--progress),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent) var(--progress)
+  );
+}
+.sv-seek::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-secondary) var(--progress),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent) var(--progress)
+  );
+}
+.sv-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-primary-content);
+  transition: transform 150ms ease;
+}
+.sv-seek::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-primary-content);
+  transition: transform 150ms ease;
+}
+.sv-seek:hover::-webkit-slider-thumb,
+.sv-seek:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.sv-seek:hover::-moz-range-thumb,
+.sv-seek:active::-moz-range-thumb {
+  transform: scale(1.2);
+}
+.sv-seek:focus-visible {
+  outline: 2px solid var(--color-primary-content);
+  outline-offset: 4px;
+  border-radius: 4px;
+}

@@ -24,7 +24,6 @@ export const redeemHash: Record<Locale, string> = { da: 'indlos', en: 'redeem' }
 // Undersidernes adresser pr. sprog, efter samme regel som giftSlug.
 export const pageSlug = {
   how: { da: 'saadan-virker-det', en: 'how-it-works' },
-  listen: { da: 'hoer-et-eksempel', en: 'hear-an-example' },
   price: { da: 'priser', en: 'pricing' },
   deleteAccount: { da: 'slet-konto', en: 'delete-account' },
   contact: { da: 'kontakt', en: 'contact' },
@@ -53,7 +52,6 @@ export const content = {
     nav: {
       label: 'Hovedmenu',
       how: 'Sådan virker det',
-      listen: 'Hør et eksempel',
       gift: 'Giv som gave',
       price: 'Priser',
       open: 'Menu',
@@ -64,6 +62,7 @@ export const content = {
       heading: ['Enhver historie fortjener', 'at leve videre'],
       lead: 'Fortæl din historie i en naturlig samtale. Storvify stiller de rigtige spørgsmål, lytter og samler dine minder til en bog og lydbog, familien kan bevare.',
       cta: 'Begynd din historie',
+      price: `Bog og lydbog fra ${giftPrice.amount} kr.`,
       bookTitle: 'Det, jeg vil give videre',
     },
     question: {
@@ -101,7 +100,7 @@ export const content = {
     },
     video: {
       heading: 'Fortalt én gang. Hørt hele livet.',
-      lead: 'Bogen bliver også en lydbog med den stemme, der fortalte den. Så kan historien høres igen og igen, også ved sengetid.',
+      lead: 'Bogen bliver også en lydbog med den stemme, der fortalte den. Så kan familien lytte, når der er tid, også ved sengetid.',
       play: 'Afspil videoen',
       pause: 'Sæt videoen på pause',
     },
@@ -115,11 +114,6 @@ export const content = {
       toLabel: 'Hvem skal have den?',
       fromLabel: 'Hvem er den fra?',
       cardLabel: 'Et gavebevis fra {from} til {to}',
-    },
-    listen: {
-      heading: 'Bogen kan læses op af dig',
-      lead: 'Hvis du siger ja, lærer Storvify din stemme at kende, så lydbogen bliver læst op af dig. Børnebørnene kan høre historien, som du ville fortælle den.',
-      consent: 'Din stemme bruges kun med dit samtykke, og du kan trække det tilbage.',
     },
     app: {
       heading: 'Fortæl, hvor du er',
@@ -334,13 +328,10 @@ export const content = {
       },
       finalHeading: 'Hvilken historie vil du give videre?',
     },
-    listenPage: {
-      title: 'Hør et eksempel – Storvify',
-      description:
-        'Lyt til et uddrag af en Storvify-bog, læst op med den stemme, der fortalte det.',
+    example: {
       heading: 'Sådan lyder en historie, der lever videre',
       lead: 'Lyt til et uddrag af en Storvify-bog, læst op med den stemme, der fortalte det. Sådan kan børnebørnene høre historien, som den blev fortalt.',
-      // Under afspilleren på forsiden, til siden med teksten.
+      // Under afspilleren på forsiden, til teksten på "Sådan virker det".
       readLink: 'Læs med i teksten',
       player: {
         play: 'Afspil uddraget',
@@ -349,11 +340,7 @@ export const content = {
         forward: `${SKIP_SECONDS} sekunder frem`,
         position: 'Hvor langt du er i uddraget',
       },
-      read: {
-        heading: 'I egne ord, med egen tone',
-        lead: 'Storvify skriver ud fra det, der bliver sagt. Ordene, humoren og pauserne er fortællerens egne.',
-      },
-      finalHeading: 'Hvilken historie skal din familie kunne høre?',
+      consent: 'Din stemme bruges kun med dit samtykke, og du kan trække det tilbage.',
     },
     pricePage: {
       title: 'Priser – Storvify',
@@ -399,15 +386,13 @@ export const content = {
         heading: 'Plads til hele familiens historier',
         lead: 'Dine bøger ligger i dit bibliotek, hvor du kan læse og lytte, når du vil. Bøger, du giver væk, tæller ikke med.',
         free: { title: 'Op til 2 bøger', body: 'Plads til dine første to bøger er med i prisen.' },
-        monthly: {
+        paid: {
           title: '3 bøger eller flere',
-          unit: 'kr. om måneden',
-          body: '[Hvad er med i abonnementet ud over plads til bøgerne?]',
-        },
-        yearly: {
-          title: 'Betal for et år',
-          unit: 'kr. om året',
-          body: 'Samme abonnement, betalt én gang om året.',
+          body: 'Et abonnement giver plads til den tredje bog og dem, der kommer efter.',
+          period: 'Betaling',
+          monthly: { label: 'Månedligt', unit: 'kr. om måneden' },
+          yearly: { label: 'Årligt', unit: 'kr. om året' },
+          save: (amount: number) => `Spar ${amount} kr.`,
         },
         kept: 'En betalt bog bliver aldrig slettet. Stopper abonnementet, bliver bøger ud over de to låst, og de åbner igen, når du starter det op.',
       },
@@ -598,7 +583,6 @@ export const content = {
     nav: {
       label: 'Main menu',
       how: 'How it works',
-      listen: 'Hear an example',
       gift: 'Give as a gift',
       price: 'Pricing',
       open: 'Menu',
@@ -609,6 +593,7 @@ export const content = {
       heading: ['Every story deserves', 'to live on'],
       lead: 'Tell your story in a natural conversation. Storvify asks the right questions, listens and gathers your memories into a book and audiobook your family can keep.',
       cta: 'Start your story',
+      price: `Book and audiobook from DKK ${giftPrice.amount}`,
       bookTitle: 'What I want to pass on',
     },
     question: {
@@ -644,7 +629,7 @@ export const content = {
     },
     video: {
       heading: 'Told once. Heard for a lifetime.',
-      lead: 'The book also becomes an audiobook in the voice that told it, so the story can be heard again and again, even at bedtime.',
+      lead: 'The book also becomes an audiobook in the voice that told it, so the family can listen whenever there is time, even at bedtime.',
       play: 'Play the video',
       pause: 'Pause the video',
     },
@@ -658,11 +643,6 @@ export const content = {
       toLabel: 'Who is it for?',
       fromLabel: 'Who is it from?',
       cardLabel: 'A gift card from {from} to {to}',
-    },
-    listen: {
-      heading: 'The book can be read aloud by you',
-      lead: 'If you say yes, Storvify learns your voice, so the audiobook is read by you. Your grandchildren can hear the story the way you would tell it.',
-      consent: 'Your voice is only used with your consent, and you can withdraw it.',
     },
     app: {
       heading: 'Tell your story wherever you are',
@@ -874,13 +854,10 @@ export const content = {
       },
       finalHeading: 'Which story do you want to pass on?',
     },
-    listenPage: {
-      title: 'Hear an example – Storvify',
-      description:
-        'Listen to an excerpt from a Storvify book, read aloud by the voice that told it.',
+    example: {
       heading: 'This is what a story sounds like when it lives on',
       lead: 'Listen to an excerpt from a Storvify book, read aloud by the voice that told it. This is how the grandchildren can hear the story, the way it was told.',
-      // Under afspilleren på forsiden, til siden med teksten.
+      // Under afspilleren på forsiden, til teksten på "Sådan virker det".
       readLink: 'Read along (translated from Danish)',
       player: {
         play: 'Play the excerpt',
@@ -889,11 +866,7 @@ export const content = {
         forward: `Forward ${SKIP_SECONDS} seconds`,
         position: 'How far you are in the excerpt',
       },
-      read: {
-        heading: 'In their own words, in their own tone',
-        lead: 'Storvify writes from what is said. The words, the humour and the pauses belong to the storyteller.',
-      },
-      finalHeading: 'Which story should your family be able to hear?',
+      consent: 'Your voice is only used with your consent, and you can withdraw it.',
     },
     pricePage: {
       title: 'Pricing – Storvify',
@@ -937,15 +910,13 @@ export const content = {
         heading: "Room for the whole family's stories",
         lead: 'Your books live in your library, where you can read and listen whenever you like. Books you give away do not count.',
         free: { title: 'Up to 2 books', body: 'Room for your first two books is included.' },
-        monthly: {
+        paid: {
           title: '3 books or more',
-          unit: 'DKK per month',
-          body: '[What does the subscription include besides room for the books?]',
-        },
-        yearly: {
-          title: 'Pay for a year',
-          unit: 'DKK per year',
-          body: 'The same subscription, paid once a year.',
+          body: 'A subscription makes room for your third book and the ones after it.',
+          period: 'Billing',
+          monthly: { label: 'Monthly', unit: 'DKK per month' },
+          yearly: { label: 'Yearly', unit: 'DKK per year' },
+          save: (amount: number) => `Save ${amount} DKK`,
         },
         kept: 'A paid book is never deleted. If the subscription stops, books beyond the first two are locked, and they open again when you restart it.',
       },

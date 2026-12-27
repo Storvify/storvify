@@ -5,7 +5,6 @@ import { StickyBar } from '@/components/sticky-bar';
 import { Wordmark } from '@/components/wordmark';
 import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, giftSlug, pageSlug, redeemHash, type Subpage } from '@/lib/content';
-import { landingExample } from '@/lib/example';
 import { container } from '@/lib/layout';
 import Image from 'next/image';
 import { LOGO } from '@/lib/brand';
@@ -30,8 +29,6 @@ export async function SiteHeader({
   const pageHref = (key: keyof typeof slugs, l: Locale = locale) => `${site[l]}/${slugs[key][l]}`;
   const links = [
     { key: 'how', href: pageHref('how'), label: t.nav.how },
-    // Først når lyden ligger der.
-    ...((await landingExample()) ? [{ key: 'listen', href: pageHref('listen'), label: t.nav.listen } as const] : []),
     { key: 'gift', href: pageHref('gift'), label: t.nav.gift },
     { key: 'price', href: pageHref('price'), label: t.nav.price },
   ] as const;

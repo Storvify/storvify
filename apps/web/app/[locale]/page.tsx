@@ -9,6 +9,7 @@ import { PhonePlayer } from '@/components/phone-player';
 import { QuestionCard } from '@/components/question-card';
 import { SiteFooterBar } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { StickyCta } from '@/components/sticky-cta';
 import { Trust } from '@/components/trust';
 import { VoiceWave } from '@/components/voice-wave';
 import { WaveEdge } from '@/components/wave-edge';
@@ -70,7 +71,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               {t.hero.heading[0]} <span className="lg:block">{t.hero.heading[1]}</span>
             </h1>
             <p className="sv-muted max-w-[52ch] text-lg sm:text-xl">{t.hero.lead}</p>
-            <div className="mt-1 flex flex-col gap-3 sm:flex-row">
+            <div id="hero-actions" className="mt-1 flex flex-col gap-3 sm:flex-row">
               <a href={signupHref} className="btn btn-primary btn-lg h-14 px-8 font-bold">
                 {t.hero.cta}
               </a>
@@ -81,6 +82,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 {t.gift.buyGift}
               </a>
             </div>
+            <p className="sv-muted -mt-3 text-base max-sm:text-center">{t.hero.price}</p>
           </div>
           <div aria-hidden="true" className="relative mr-[clamp(24px,4vw,64px)] max-lg:hidden">
             <BookCover
@@ -123,15 +125,15 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             {example && (
               <div className="relative -mt-px flex flex-col gap-6 bg-primary px-[clamp(16px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)]">
                 <ExamplePlayer
-                  t={t.listenPage.player}
+                  t={t.example.player}
                   example={example[locale]}
                   src={example.audioUrl}
                 />
                 <a
-                  href={`${site[locale]}/${pageSlug.listen[locale]}`}
+                  href={`${site[locale]}/${pageSlug.how[locale]}#listen`}
                   className="link self-center underline-offset-4"
                 >
-                  {t.listenPage.readLink}
+                  {t.example.readLink}
                 </a>
               </div>
             )}
@@ -265,6 +267,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           className="border-t border-primary-content/15"
         />
       </footer>
+
+      <StickyCta href={signupHref} label={t.hero.cta} />
     </div>
   );
 }

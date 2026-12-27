@@ -1,18 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { LandingExample, Locale } from '@storvify/shared';
 import { BackIcon, ForwardIcon, PauseIcon, PlayIcon } from '@/components/icons';
 import { SKIP_SECONDS, type content } from '@/lib/content';
 
-type ExamplePlayerText = (typeof content)[Locale]['listenPage']['player'];
+type ExamplePlayerText = (typeof content)[Locale]['example']['player'];
 
 function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// Afspilleren på "Hør et eksempel".
+// Afspilleren til lydeksemplet på forsiden og "Sådan virker det".
 export function ExamplePlayer({
   t,
   example,
@@ -76,7 +76,12 @@ export function ExamplePlayer({
           onChange={(e) => {
             if (audio.current) audio.current.currentTime = Number(e.target.value);
           }}
-          className="range range-xs w-full text-accent [--range-bg:color-mix(in_oklab,var(--color-primary-content)_20%,transparent)] [--range-thumb:var(--color-accent)]"
+          className="sv-seek w-full"
+          style={
+            {
+              '--progress': `${duration ? Math.min(100, (time / duration) * 100) : 0}%`,
+            } as CSSProperties
+          }
         />
         <div className="sv-muted flex justify-between text-[15px]">
           <span>{clock(time)}</span>
@@ -97,7 +102,7 @@ export function ExamplePlayer({
           type="button"
           aria-label={playing ? t.pause : t.play}
           onClick={toggle}
-          className="flex size-20 items-center justify-center rounded-full bg-accent text-accent-content transition-transform active:scale-95"
+          className="flex size-20 items-center justify-center rounded-full bg-primary-content text-primary transition-transform active:scale-95"
         >
           {playing ? (
             <PauseIcon className="size-8" />

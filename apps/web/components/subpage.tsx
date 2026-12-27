@@ -8,7 +8,7 @@ import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, pageSlug, siteUrl, type Subpage } from '@/lib/content';
 import { container, h2 } from '@/lib/layout';
 
-// Det fælles for undersiderne (Sådan virker det, Hør et eksempel, Priser):
+// Det fælles for undersiderne (Sådan virker det, Priser):
 // bordeaux-toppen fra gavesiden, afslutningen med bølgen og metadata.
 
 export function subpageMetadata(

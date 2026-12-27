@@ -44,27 +44,77 @@ function Shelf({ spines }: { spines: string[] }) {
   );
 }
 
-function Tier({
-  title,
-  amount,
-  unit,
-  body,
-}: {
-  title: string;
-  amount: number;
-  unit: string;
-  body: string;
-}) {
+function Price({ amount, unit }: { amount: number; unit: string }) {
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-xl font-bold">{title}</h3>
-      <p className="flex items-baseline gap-2">
-        <span className="font-display text-5xl font-bold tracking-[-0.03em] tabular-nums">
-          {amount}
-        </span>
-        <span className="sv-muted">{unit}</span>
-      </p>
-      <p className="sv-muted">{body}</p>
+    <>
+      <span className="font-display text-5xl font-bold tracking-[-0.03em] tabular-nums">
+        {amount}
+      </span>{' '}
+      <span className="sv-muted">{unit}</span>
+    </>
+  );
+}
+
+// Skiftet mellem måned og år er to radioknapper og CSS, uden JavaScript. Hver
+// knap beskrives af sin pris, så en skærmlæser hører den, når man skifter.
+function PaidTier({ text }: { text: (typeof content)[Locale]['pricePage']['library']['paid'] }) {
+  const saving = libraryPricing.monthly * 12 - libraryPricing.yearly;
+  const periods = [
+    { id: 'monthly', ...text.monthly, amount: libraryPricing.monthly },
+    { id: 'yearly', ...text.yearly, amount: libraryPricing.yearly, save: text.save(saving) },
+  ] as const;
+
+  return (
+    <div className="group/paid flex flex-col gap-2">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-3 max-lg:mb-2">
+        <h3 className="text-xl font-bold">{text.title}</h3>
+        <fieldset>
+          <legend className="sr-only">{text.period}</legend>
+          <div className="relative grid grid-cols-2 rounded-full bg-base-300 p-1">
+            {/* Den mørke brik glider hen under den valgte periode. */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-primary transition-transform duration-300 ease-out group-has-[input[value=yearly]:checked]/paid:translate-x-full motion-reduce:transition-none"
+            />
+            {periods.map((period) => (
+              <label
+                key={period.id}
+                className="relative flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-full px-5 text-base leading-tight font-bold transition-colors duration-300 has-checked:text-primary-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary motion-reduce:transition-none"
+              >
+                <input
+                  type="radio"
+                  name="library-period"
+                  value={period.id}
+                  defaultChecked={period.id === 'monthly'}
+                  aria-describedby={`library-price-${period.id}`}
+                  className="sr-only"
+                />
+                {period.label}
+                {'save' in period && (
+                  <span className="text-sm font-medium whitespace-nowrap">{period.save}</span>
+                )}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      {/* Begge priser ligger oven i hinanden, så højden ikke hopper. */}
+      <div className="grid">
+        {periods.map((period) => (
+          <p
+            key={period.id}
+            id={`library-price-${period.id}`}
+            className={`col-start-1 row-start-1 flex items-baseline gap-2 transition-[opacity,translate,visibility] duration-300 ease-out motion-reduce:transition-none ${
+              period.id === 'monthly'
+                ? 'group-has-[input[value=yearly]:checked]/paid:invisible group-has-[input[value=yearly]:checked]/paid:-translate-y-3 group-has-[input[value=yearly]:checked]/paid:opacity-0'
+                : 'invisible translate-y-3 opacity-0 group-has-[input[value=yearly]:checked]/paid:visible group-has-[input[value=yearly]:checked]/paid:translate-y-0 group-has-[input[value=yearly]:checked]/paid:opacity-100'
+            }`}
+          >
+            <Price amount={period.amount} unit={period.unit} />
+          </p>
+        ))}
+      </div>
+      <p className="sv-muted">{text.body}</p>
     </div>
   );
 }
@@ -226,17 +276,22 @@ export async function PricePage({ locale }: { locale: Locale }) {
               <h2 className={`${h2} max-w-[14ch]`}>{p.library.heading}</h2>
               <p className="sv-muted">{p.library.lead}</p>
             </div>
-            <div className="grid gap-x-10 gap-y-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div className="grid gap-x-10 gap-y-14 lg:grid-cols-2">
               <div className="flex flex-col gap-7">
                 <Shelf spines={freeSpines} />
-                <Tier {...p.library.free} amount={0} unit={currency} />
+                <div className="flex flex-col gap-2">
+                  <h3 className="flex min-h-14 items-center text-xl font-bold">
+                    {p.library.free.title}
+                  </h3>
+                  <p className="flex items-baseline gap-2">
+                    <Price amount={0} unit={currency} />
+                  </p>
+                  <p className="sv-muted">{p.library.free.body}</p>
+                </div>
               </div>
               <div className="flex flex-col gap-7">
                 <Shelf spines={paidSpines} />
-                <div className="grid gap-10 sm:grid-cols-2">
-                  <Tier {...p.library.monthly} amount={libraryPricing.monthly} />
-                  <Tier {...p.library.yearly} amount={libraryPricing.yearly} />
-                </div>
+                <PaidTier text={p.library.paid} />
               </div>
             </div>
             <p className="max-w-[68ch]">{p.library.kept}</p>
