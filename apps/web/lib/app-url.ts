@@ -35,6 +35,7 @@ export async function appLinks(locale: Locale) {
     login: link(appPaths.login),
     signup: link(appPaths.signup),
     gifts: link(appPaths.gifts),
+    account: link(appPaths.account),
   };
 }
 

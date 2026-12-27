@@ -20,7 +20,9 @@ import {
   LuPlay,
   LuRotateCcw,
   LuRotateCw,
+  LuSend,
   LuShield,
+  LuShuffle,
   LuSkipBack,
   LuSkipForward,
   LuSmartphone,
@@ -66,6 +68,8 @@ export const HeadphonesIcon = lucide(LuHeadphones);
 export const TextIcon = lucide(LuAlignLeft);
 export const BackIcon = lucide(LuRotateCcw);
 export const ForwardIcon = lucide(LuRotateCw);
+export const ShuffleIcon = lucide(LuShuffle);
+export const SendIcon = lucide(LuSend);
 export const PreviousIcon = lucide(LuSkipBack);
 export const NextIcon = lucide(LuSkipForward);
 

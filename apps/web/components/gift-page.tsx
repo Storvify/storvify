@@ -1,20 +1,19 @@
 import type { Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
-import { CheckIcon, ChevronRightIcon, ClockIcon, GiftIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/icons';
+import { BookScene, SceneSteps, TalkScene } from '@/components/how-steps';
+import { CheckIcon, ChevronRightIcon, GiftIcon } from '@/components/icons';
 import { SiteFooterBar } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { EasySection, Faq } from '@/components/subpage';
 import { WaveEdge } from '@/components/wave-edge';
 import { GiftCard } from '@/components/gift-card';
+import { sampleGiftCode } from '@/lib/brand';
 import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, giftPrice, giftSlug, redeemHash, siteUrl } from '@/lib/content';
 import { container, h2 } from '@/lib/layout';
 
 // Gavesiden til den, der giver: storvify.dk/gave og storvify.com/gift.
 // Tekst i [klammer] er forretningsregler, der ikke er afgjort endnu.
-
-const easyIcons = [MicIcon, PhoneIcon, ClockIcon, PenIcon];
-// Kun til tegningen af gavebeviset. Rigtige koder er lange og tilfældige.
-const sampleCode = 'K7Q2-9XMF-4T8P';
 
 // Sidens offentlige adresse og delebilledet (opengraph-image i sidens mappe).
 function giftPageUrl(locale: Locale): string {
@@ -88,13 +87,12 @@ export async function GiftPage({ locale }: { locale: Locale }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(product).replace(/</g, '\\u003c') }}
       />
       <SiteHeader locale={locale} page="gift" />
-      <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
+      <header className="relative overflow-hidden bg-primary pb-28 text-primary-content sm:pb-52">
         <div
-          className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:grid-cols-[1fr_400px] lg:gap-16`}
+          className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20`}
         >
           <div className="flex flex-col gap-6">
-            <span className="sv-eyebrow text-accent">{g.eyebrow}</span>
-            <h1 className="font-display text-[clamp(36px,4.1vw,58px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
+            <h1 className="font-display text-[clamp(40px,5.2vw,76px)] leading-[1.03] font-bold tracking-[-0.03em] text-balance">
               {g.heading}
             </h1>
             <p className="sv-muted max-w-2xl text-lg sm:text-xl">{g.lead}</p>
@@ -115,7 +113,7 @@ export async function GiftPage({ locale }: { locale: Locale }) {
                 den bordeaux top. */}
             <a
               href={`#${redeemHash[locale]}`}
-              className="flex w-full max-w-md items-center gap-3 rounded-xl border border-primary-content/25 bg-primary-content/10 px-4 py-3 text-base text-primary-content transition-colors hover:bg-primary-content/15"
+              className="flex w-full max-w-md items-center gap-3 rounded-2xl bg-primary-content/10 px-4 py-3 text-base text-primary-content transition-colors hover:bg-primary-content/15"
             >
               <GiftIcon className="size-6 shrink-0 text-secondary" />
               <span className="flex-1 font-bold">{t.redeem.giftPagePrompt}</span>
@@ -129,131 +127,91 @@ export async function GiftPage({ locale }: { locale: Locale }) {
             text={g.card}
             toName={g.card.toName}
             fromName={g.card.fromName}
-            code={sampleCode}
+            code={sampleGiftCode}
             label={g.card.label}
-            className="mx-auto max-w-[400px] -rotate-3"
+            className="mx-auto max-w-[560px] -rotate-3"
           />
         </div>
-
         <WaveEdge position="bottom" />
       </header>
 
       <main>
         <section
           id="how"
-          className={`${container} flex flex-col gap-8 pt-16 pb-12 sm:gap-10 sm:pt-24 sm:pb-18`}
+          className={`${container} flex flex-col gap-10 pt-16 pb-12 sm:gap-14 sm:pt-24 sm:pb-18`}
         >
-          <div className="flex max-w-2xl flex-col gap-3">
-            <span className="sv-eyebrow sv-muted">{g.how.eyebrow}</span>
-            <h2 className={h2}>{g.how.heading}</h2>
-          </div>
-          <ol className="grid gap-6 lg:grid-cols-3">
-            {g.how.steps.map((step, i) => (
-              <li key={step.title} className="card border border-base-300 bg-base-200">
-                <div className="card-body gap-3.5 p-6 text-lg sm:p-8">
-                  <div className="flex items-center gap-4 sm:flex-col sm:items-start sm:gap-3.5">
-                    <span
-                      aria-hidden="true"
-                      className="flex size-12 flex-none items-center justify-center rounded-full bg-primary font-display text-xl font-bold text-primary-content sm:size-14 sm:text-2xl"
-                    >
-                      {i + 1}
-                    </span>
-                    <h3 className="text-[22px] leading-tight font-bold sm:text-[26px]">
-                      {step.title}
-                    </h3>
-                  </div>
-                  <p className="sv-muted">{step.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <h2 className={`${h2} max-w-3xl`}>{g.how.heading}</h2>
+          <SceneSteps
+            steps={g.how.steps}
+            line="M570 150 H682 C 712 150, 710 92, 736 92 C 762 92, 758 132, 784 132 C 812 132, 812 76, 850 76 H 940"
+            scenes={[
+              // Gavebeviset på vej op af en kuvert.
+              <div key="card" className="absolute top-2 left-1 h-[264px] w-[310px] -rotate-2">
+                <span className="absolute inset-x-0 bottom-0 h-[190px] rounded-[10px] bg-base-300" />
+                <GiftCard
+                  text={g.card}
+                  toName={g.card.toName}
+                  fromName={g.card.fromName}
+                  code={sampleGiftCode}
+                  label={g.card.label}
+                  className="absolute top-0 left-[15px] max-w-[280px]"
+                />
+                <svg
+                  viewBox="0 0 310 150"
+                  className="absolute inset-x-0 bottom-0 h-[150px] w-full drop-shadow-[0_-3px_6px_rgba(69,6,42,0.18)]"
+                >
+                  <path
+                    d="M0 0 L155 78 L310 0 V140 Q310 150 300 150 H10 Q0 150 0 140 Z"
+                    fill="#fffdf9"
+                  />
+                </svg>
+              </div>,
+              <TalkScene key="talk" scene={t.how.scene} />,
+              <BookScene key="book" scene={t.how.scene} bookTitle={t.hero.bookTitle} />,
+            ]}
+          />
         </section>
 
-        <section className={`${container} flex flex-wrap gap-8 py-12 sm:gap-12 sm:py-18`}>
-          <div className="flex flex-[1_1_320px] flex-col gap-3">
-            <span className="sv-eyebrow sv-muted">{g.easy.eyebrow}</span>
-            <h2 className={h2}>{g.easy.heading}</h2>
-            <p className="sv-muted text-xl">{g.easy.lead}</p>
-          </div>
-          <ul className="grid flex-[999_1_520px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-6">
-            {g.easy.items.map((item, i) => {
-              const Icon = easyIcons[i] ?? MicIcon;
-              return (
-                <li key={item.title} className="flex items-start gap-4">
-                  <Icon className="size-7 flex-none" />
-                  <div className="flex flex-col gap-1">
-                    <h3 className="text-xl font-bold">{item.title}</h3>
-                    <p className="sv-muted">{item.body}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <EasySection {...g.easy} />
 
-        <section className="border-y border-base-300 bg-base-200">
+        <section className="bg-base-200">
           <div
-            className={`${container} flex flex-wrap items-center gap-8 py-16 sm:gap-12 sm:py-22`}
+            className={`${container} grid items-start gap-x-[clamp(40px,7vw,112px)] gap-y-14 py-20 sm:py-28 lg:grid-cols-2`}
           >
-            <div className="flex flex-[1_1_420px] flex-col gap-5">
-              <span className="sv-eyebrow sv-muted">{g.includes.eyebrow}</span>
+            <div className="flex flex-col gap-8">
               <h2 className={h2}>{g.includes.heading}</h2>
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-4 text-xl">
                 {g.includes.items.map((item) => (
                   <li key={item} className="flex items-start gap-3">
-                    <CheckIcon className="mt-1 size-6 flex-none text-primary" />
+                    <CheckIcon className="mt-1 size-6 flex-none" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="card flex-[1_1_340px] border border-base-300 bg-base-100">
-              <div className="card-body gap-5 p-6 text-lg sm:p-8">
-                <span className="sv-eyebrow badge badge-soft badge-secondary sv-coral-text">{t.gift.badge}</span>
-                <p className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="sv-muted text-xl">{t.gift.from}</span>
-                  <span className="text-[56px] leading-none font-bold tracking-[-0.02em]">
-                    {t.gift.price}
-                  </span>
-                </p>
-                <p className="sv-muted">{g.includes.priceNote}</p>
-                <p className="sv-muted">{g.includes.delivery}</p>
-                <div className="card-actions">{buy}</div>
-              </div>
+            <div className="flex flex-col items-start gap-6">
+              <p className="flex items-baseline gap-3">
+                <span className="sv-muted text-xl">{t.gift.from}</span>
+                <span className="font-display text-[clamp(72px,8vw,116px)] leading-[0.85] font-bold tracking-[-0.04em]">
+                  {t.gift.price}
+                </span>
+              </p>
+              <p className="max-w-[46ch] text-xl">{g.includes.priceNote}</p>
+              {buy}
+              <p className="sv-muted max-w-[56ch]">{g.includes.delivery}</p>
             </div>
           </div>
         </section>
 
-        <section
-          className={`${container} flex flex-wrap gap-8 pt-12 pb-16 sm:gap-12 sm:pt-18 sm:pb-24`}
-        >
-          <div className="flex flex-[1_1_280px] flex-col gap-3">
-            <span className="sv-eyebrow sv-muted">{g.faq.eyebrow}</span>
-            <h2 className={h2}>{g.faq.heading}</h2>
-          </div>
-          <div className="flex min-w-0 flex-[999_1_520px] flex-col border-b border-base-300">
-            {g.faq.items.map((item, i) => (
-              <details
-                key={item.q}
-                open={i === 0}
-                className="collapse collapse-arrow rounded-none border-t border-base-300"
-              >
-                <summary className="collapse-title pr-10 pl-0 text-xl font-bold">{item.q}</summary>
-                <div className="collapse-content px-0">
-                  <p className="sv-muted">{item.a}</p>
-                </div>
-              </details>
-            ))}
-          </div>
-        </section>
+        <Faq heading={g.faq.heading} items={g.faq.items} />
       </main>
 
       <footer className="relative bg-primary text-primary-content">
         <WaveEdge position="top" />
         <div
-          className={`${container} flex flex-col items-center gap-6 pt-36 pb-12 text-center sm:pt-60 sm:pb-16`}
+          className={`${container} flex flex-col items-center gap-8 pt-36 pb-16 text-center sm:pt-60 sm:pb-24`}
         >
-          <h2 className="max-w-[18ch] text-[clamp(32px,4.5vw,52px)] leading-[1.15] font-bold tracking-[-0.02em]">
+          <h2 className="max-w-[18ch] font-display text-[clamp(34px,4.2vw,60px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
             {g.finalHeading}
           </h2>
           {buy}

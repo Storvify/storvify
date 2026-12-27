@@ -57,7 +57,7 @@ export default async function LocaleLayout({
         <script dangerouslySetInnerHTML={{ __html: signedInScript }} />
         {ENV.META_PIXEL_ID && <script dangerouslySetInnerHTML={{ __html: cookiePromptScript }} />}
       </head>
-      <body className="min-h-screen bg-base-100 text-stone-900 antialiased">
+      <body className="min-h-screen bg-base-100 text-base-content antialiased">
         <SkipLink label={content[parsed.data].nav.skip} />
         {children}
         {/* Indløs gavekort: åbner fra #indlos på alle sider. */}

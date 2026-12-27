@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 type NavLink = { href: string; label: string };
 
-// Menuknap til mobil. Under md er sidens links skjult i toplinjen, og knappen
+// Menuknap til mobil og tablet. Under lg er sidens links skjult i toplinjen, og knappen
 // åbner en menu, der fylder hele skærmen under toplinjen: sidens links i stor
 // skrift, indløs gavekort, knappen til at begynde og nederst sprogskift og sociale medier. Menuen lukker ved
 // tryk på et link, på krydset eller Escape, og siden bagved kan hverken rulles
@@ -78,7 +78,7 @@ export function MobileNav({
       <button
         ref={button}
         type="button"
-        className="btn btn-ghost btn-circle -mr-2 -ml-3 size-11 text-primary-content md:hidden"
+        className="btn btn-ghost btn-circle -mr-2 -ml-3 size-11 text-primary-content lg:hidden"
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={open ? closeLabel : openLabel}
@@ -96,7 +96,7 @@ export function MobileNav({
         ref={panel}
         id={panelId}
         hidden={!open}
-        className={`${className ?? ''} absolute inset-x-0 top-full z-20 flex h-[calc(100dvh-100%)] flex-col overflow-y-auto rounded-t-[28px] bg-[#45062a] pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-[#fcf6ea] md:hidden [&[hidden]]:hidden`}
+        className={`${className ?? ''} absolute inset-x-0 top-full z-20 flex h-[calc(100dvh-100%)] flex-col overflow-y-auto rounded-t-[28px] bg-[#45062a] pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-[#fcf6ea] lg:hidden [&[hidden]]:hidden`}
       >
         <ul className="flex flex-col">
           {links.map((link, i) => (
