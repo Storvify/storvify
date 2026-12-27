@@ -77,6 +77,9 @@ export const books = pgTable(
     // Sat når skaberen sletter bogen. Bogen skjules for alle med adgang, og
     // workeren sletter den helt efter DELETED_BOOK_PURGE_DAYS.
     deletedAt: timestamp({ withTimezone: true }),
+    // Sat, når bogen er givet videre, og fortællerens svar er slettet. Bogen er
+    // færdig, uanset hvad der mangler, og ejeren kan ikke ændre den.
+    handedOverAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

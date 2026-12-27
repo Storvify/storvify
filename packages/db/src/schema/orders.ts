@@ -30,12 +30,12 @@ export const orderColumns = () => ({
  */
 export const orders = pgTable('orders', {
   id: uuid().primaryKey().defaultRandom(),
-  bookId: uuid()
-    .notNull()
-    .references(() => books.id, { onDelete: 'cascade' }),
-  userId: uuid()
-    .notNull()
-    .references(() => profiles.id, { onDelete: 'cascade' }),
+  // Null, når bogen er slettet helt. Købet bevares altid (docs/RETENTION.md).
+  bookId: uuid().references(() => books.id, { onDelete: 'set null' }),
+  // Null, når kontoen er slettet.
+  userId: uuid().references(() => profiles.id, { onDelete: 'set null' }),
+  // Bogtypen, så købet kan beskrives, når bogen er væk.
+  template: text(),
   // Null, når kreditten betalte det hele (docs/DOMAIN.md, "Kredit").
   stripeSessionId: text().unique(),
   // Køb i mobilappen betales med en PaymentIntent i stedet for en session.

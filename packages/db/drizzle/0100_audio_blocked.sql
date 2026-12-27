@@ -1,0 +1,7 @@
+ALTER TABLE "admin_actions" DROP CONSTRAINT "admin_actions_action_check";--> statement-breakpoint
+ALTER TABLE "admin_actions" DROP CONSTRAINT "admin_actions_target_type_check";--> statement-breakpoint
+ALTER TABLE "chapter_requests" ADD COLUMN "audio_blocked" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "chapter_audio" ADD COLUMN "blocked_paragraph_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "chapter_audio" ADD COLUMN "block_count" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "admin_actions" ADD CONSTRAINT "admin_actions_action_check" CHECK (action in ('gift_issued', 'gift_resent', 'gift_cancelled', 'credit_granted', 'refund_requested', 'refund_approved', 'refund_rejected', 'thread_replied', 'thread_closed', 'thread_reopened', 'thread_marked_unread', 'feedback_created', 'feedback_replied', 'feedback_archived', 'feedback_restored', 'question_created', 'question_updated', 'question_archived', 'question_restored', 'translation_edited', 'report_reasonable', 'report_not_reasonable', 'thresholds_changed', 'audio_retried'));--> statement-breakpoint
+ALTER TABLE "admin_actions" ADD CONSTRAINT "admin_actions_target_type_check" CHECK (target_type in ('gift_card', 'customer', 'refund', 'support_thread', 'feedback', 'question', 'follow_up_report', 'chapter_report', 'follow_up_thresholds', 'book'));

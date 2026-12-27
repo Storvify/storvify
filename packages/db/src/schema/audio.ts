@@ -65,6 +65,11 @@ export const chapterAudio = pgTable(
     durationMs: integer().notNull().default(0),
     words: jsonb().$type<ChapterWord[]>().notNull().default([]),
     error: text(),
+    // Afsnit, ElevenLabs har afvist, og som venter på brugeren. Rækken er 'failed'
+    // imens, og storage_path er kapitlet læst op uden dem.
+    blockedParagraphIds: jsonb().$type<string[]>().notNull().default([]),
+    // Hvor mange gange kapitlet er blevet afvist. Anden gang hjælper support.
+    blockCount: integer().notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

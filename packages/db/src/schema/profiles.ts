@@ -50,6 +50,11 @@ export const profiles = pgTable(
     // Kun med et ja til markedsføringscookies på landingen, og kun første gang.
     // Giver salg pr. opslag i admin. Slettes opslaget, bliver det null.
     sourcePostId: uuid().references((): AnyPgColumn => posts.id, { onDelete: 'set null' }),
+    // Brugeren har lukket kontoen. Den kan åbnes igen i ACCOUNT_REOPEN_DAYS, og
+    // derefter slettes den helt (docs/DOMAIN.md, "Sletning af konto").
+    closedAt: timestamp({ withTimezone: true }),
+    // Hvornår påmindelsen om sletningen blev sendt.
+    closeReminderAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

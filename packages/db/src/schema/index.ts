@@ -15,6 +15,8 @@ export * from './audio';
 export * from './orders';
 export * from './gifts';
 export * from './invites';
+export * from './handovers';
+export * from './payers';
 export * from './admin';
 export * from './credits';
 export * from './social';
