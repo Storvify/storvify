@@ -2,12 +2,14 @@ import { ApiError, useProfile } from '@storvify/api-client';
 import { isProfileComplete } from '@storvify/shared';
 import type { Session } from '@supabase/supabase-js';
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { ClosedAccount } from '../components/account/closed-account';
 import { LoadingScreen } from '../components/ui/splash-screen';
 import { useI18n } from '../i18n/i18n';
 import { getPendingGift } from '../lib/pending-gift';
 import { getPendingInvite } from '../lib/pending-invite';
+import { getPendingPayer } from '../lib/pending-payer';
 import { useSession } from '../lib/use-session';
-import { giftRedeemPath, invitePath } from '../lib/paths';
+import { giftRedeemPath, payLinkPath } from '../lib/paths';
 
 // Navn og fødselsdag er påkrævet. Indtil de er udfyldt, kommer brugeren kun til
 // /welcome, uanset hvilken adresse der åbnes.
@@ -22,6 +24,7 @@ export function RequireProfile() {
 
 function ProfileGate({ session }: { session: Session }) {
   const { t } = useI18n();
+  const location = useLocation();
   const { data: profile, isPending, error, refetch, isFetching } = useProfile(session.user.id);
 
   if (isPending) return <LoadingScreen />;
@@ -44,13 +47,20 @@ function ProfileGate({ session }: { session: Session }) {
       </main>
     );
   }
+  // En lukket konto kan kun genåbnes eller logges ud.
+  if (profile.closedAt) return <ClosedAccount userId={session.user.id} closedAt={profile.closedAt} />;
   if (!isProfileComplete(profile)) return <Navigate to="/welcome" replace />;
   // En ny bruger, der kom fra et gavebevis, skal tilbage og indløse det.
   const pendingGift = getPendingGift();
   if (pendingGift) return <Navigate to={giftRedeemPath(pendingGift)} replace />;
-  // Og en, der kom fra en invitation til en bog, skal tilbage og sige ja.
+  // Og en, der er bedt om at betale for en bog.
+  const pendingPayer = getPendingPayer();
+  if (pendingPayer) return <Navigate to={payLinkPath(pendingPayer)} replace />;
+  // Og en, der kom fra en invitation til en bog, skal se den i biblioteket.
   const pendingInvite = getPendingInvite();
-  if (pendingInvite) return <Navigate to={invitePath(pendingInvite)} replace />;
+  if (pendingInvite && (location.state as { invite?: string } | null)?.invite !== pendingInvite) {
+    return <Navigate to="/" replace state={{ invite: pendingInvite }} />;
+  }
   // Siderne uden layout (bogens flow) får sessionen som siderne i AppLayout.
   return <Outlet context={session} />;
 }

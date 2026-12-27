@@ -7,7 +7,8 @@ import { AppleIcon, GoogleIcon } from '../icons';
 type OAuthProvider = Extract<Provider, 'google' | 'apple'>;
 
 // Google og Apple på både login og opret konto. Hos udbyderen er der ingen
-// forskel: findes kontoen ikke, oprettes den.
+// forskel: findes kontoen ikke, oprettes den. Fra sm til lg ligger de på kortet i
+// AuthShell, som selv er base-200, så dér er de mørkere.
 export function ProviderButtons({
   redirectTo,
   disabled,
@@ -52,7 +53,7 @@ export function ProviderButtons({
     <div className="flex flex-col gap-3">
       <button
         type="button"
-        className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
+        className="btn border-0 bg-base-200 hover:bg-base-300 sm:max-lg:bg-base-100 sm:max-lg:hover:bg-base-300 btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
         disabled={busy}
         onClick={() => login('google')}
       >
@@ -65,7 +66,7 @@ export function ProviderButtons({
       </button>
       <button
         type="button"
-        className="btn border-0 bg-base-200 hover:bg-base-300 btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
+        className="btn border-0 bg-base-200 hover:bg-base-300 sm:max-lg:bg-base-100 sm:max-lg:hover:bg-base-300 btn-lg lg:btn-md lg:text-base 2xl:btn-lg 2xl:text-lg w-full gap-2"
         disabled={busy}
         onClick={() => login('apple')}
       >

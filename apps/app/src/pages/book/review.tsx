@@ -21,6 +21,7 @@ import {
   FlowFooter,
   FlowPage,
 } from '../../components/book/flow';
+import { ParagraphActions, ReportPanel, type ParagraphAction } from '../../components/book/report-text';
 import { ReviewGuide, reviewGuideSeen } from '../../components/book/review-guide';
 import { SoundWave } from '../../components/player/active-player';
 import {
@@ -146,7 +147,7 @@ function ReviewList({ id, book, text }: { id: string; book: Book; text: BookChap
           </Spaced>
         </p>
         <progress
-          className="progress progress-primary mt-3 h-2 w-full"
+          className="sv-progress progress progress-primary mt-3 h-2 w-full"
           value={readCount}
           max={chapters.length}
           aria-label={readLabel}
@@ -345,9 +346,13 @@ export function ReviewChapter() {
   const index = Number(number) - 1;
   const chapter = chapters.data?.chapters[index];
   const [guide, setGuide] = useState(false);
-  // Det afsnit, brugeren har markeret for at bede om en ændring i det. Det
-  // hører til kapitlet, så det glemmes, når man går til et andet kapitel.
-  const [mark, setMark] = useState<{ key: string; paragraphId: string } | null>(null);
+  // Det afsnit, brugeren har markeret, og hvad de vil med det (null, til de har
+  // valgt). Det hører til kapitlet, så det glemmes, når man går til et andet.
+  const [mark, setMark] = useState<{
+    key: string;
+    paragraphId: string;
+    action: ParagraphAction | null;
+  } | null>(null);
   const markKey = `${id}:${index}`;
   const marked = mark?.key === markKey ? mark.paragraphId : null;
   // Knappen nederst er trykket for et bestemt afsnit: afsnittene lyser svagt
@@ -363,12 +368,18 @@ export function ReviewChapter() {
     !!chapter,
   );
   const setMarked = (paragraphId: string | null) => {
-    setMark(paragraphId === null ? null : { key: markKey, paragraphId });
+    // Er afsnittet valgt fra "Bed om en ændring" nederst, er valget taget.
+    setMark(
+      paragraphId === null
+        ? null
+        : { key: markKey, paragraphId, action: picking ? 'change' : null },
+    );
     if (paragraphId === null) return;
     setPickKey(null);
     markGuideSeen(MARK_HINT_KEY);
     setHintSeen(true);
   };
+  const choose = (action: ParagraphAction) => setMark((now) => now && { ...now, action });
   const startPicking = () => {
     setPickKey(markKey);
     text.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -608,16 +619,28 @@ export function ReviewChapter() {
                   >
                     {paragraph.text}
                   </p>
-                  {isMarked && (
-                    <ChapterRequestPanel
-                      bookId={id}
-                      index={chapter.index}
-                      request={chapter.request}
-                      draftKey={draftKey}
-                      marked={paragraph}
-                      onClose={() => setMarked(null)}
-                    />
-                  )}
+                  {isMarked &&
+                    (!mark?.action ? (
+                      <ParagraphActions onChoose={choose} onClose={() => setMarked(null)} />
+                    ) : mark.action === 'report' ? (
+                      <ReportPanel
+                        bookId={id}
+                        index={chapter.index}
+                        paragraphId={paragraph.id}
+                        onChange={() => choose('change')}
+                        onClose={() => setMarked(null)}
+                      />
+                    ) : (
+                      <ChapterRequestPanel
+                        bookId={id}
+                        index={chapter.index}
+                        request={chapter.request}
+                        draftKey={draftKey}
+                        marked={paragraph}
+                        notSaid={mark.action === 'notSaid'}
+                        onClose={() => setMarked(null)}
+                      />
+                    ))}
                 </div>
               );
             })}

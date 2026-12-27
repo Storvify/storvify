@@ -7,7 +7,7 @@ import {
   useUpdateDisplay,
   useUpdateLocale,
 } from '@storvify/api-client';
-import { deviceName, LocaleSchema, since, type Locale, type UpdateDisplay } from '@storvify/shared';
+import { deviceName, isAppleRelayEmail, LocaleSchema, since, visibleEmail, type Locale, type UpdateDisplay } from '@storvify/shared';
 import type { Session, User } from '@supabase/supabase-js';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Link, useOutletContext } from 'react-router';
@@ -27,6 +27,7 @@ import {
   UserIcon,
 } from '../../components/icons';
 import { ChangeNameDialog } from '../../components/account/change-name-dialog';
+import { DeleteAccountDialog } from '../../components/account/delete-account-dialog';
 import { ThemePicker } from '../../components/account/theme-picker';
 import { ChangeEmailDialog } from '../../components/auth/change-email-dialog';
 import { ChangePasswordDialog } from '../../components/auth/change-password-dialog';
@@ -88,7 +89,7 @@ function RowButton({
   onClick,
   disabled,
 }: {
-  label: 'settings.edit' | 'settings.add' | 'settings.change';
+  label: 'settings.edit' | 'settings.add' | 'settings.change' | 'deleteAccount.open';
   onClick?: () => void;
   disabled?: boolean;
 }) {
@@ -131,6 +132,7 @@ function AccountRows({ session }: { session: Session }) {
       <EmailRow user={session.user} />
       <PasswordRow user={session.user} />
       <LanguageRow userId={session.user.id} />
+      <DeleteAccountRow userId={session.user.id} />
     </>
   );
 }
@@ -234,9 +236,11 @@ function EmailRow({ user }: { user: User }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
+  const hidden = isAppleRelayEmail(user.email);
+  const current = hidden ? t('settings.emailHidden') : (user.email ?? t('settings.notSet'));
   return (
-    <Row label={t('settings.email')} hint={saved ? t('changeEmail.saved', { email: user.email ?? '' }) : (user.email ?? t('settings.notSet'))}>
-      <RowButton label="settings.edit" onClick={() => setOpen(true)} />
+    <Row label={t('settings.email')} hint={saved ? t('changeEmail.saved', { email: user.email ?? '' }) : current}>
+      <RowButton label={hidden ? 'settings.add' : 'settings.edit'} onClick={() => setOpen(true)} />
       {open && <ChangeEmailDialog user={user} onClose={() => setOpen(false)} onSaved={() => setSaved(true)} />}
     </Row>
   );
@@ -251,6 +255,17 @@ function PasswordRow({ user }: { user: User }) {
     <Row label={t('settings.password')} hint={t(saved ? 'changePassword.saved' : 'settings.passwordHint')}>
       <RowButton label={hasPassword(user) ? 'settings.change' : 'settings.add'} onClick={() => setOpen(true)} />
       {open && <ChangePasswordDialog user={user} onClose={() => setOpen(false)} onSaved={() => setSaved(true)} />}
+    </Row>
+  );
+}
+
+function DeleteAccountRow({ userId }: { userId: string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <Row label={t('deleteAccount.title')} hint={t('deleteAccount.hint')}>
+      <RowButton label="deleteAccount.open" onClick={() => setOpen(true)} />
+      {open && <DeleteAccountDialog userId={userId} onClose={() => setOpen(false)} />}
     </Row>
   );
 }
@@ -555,7 +570,7 @@ export function Settings({ section = 'account' }: { section?: SectionKey }) {
         <Link to="/settings/account" className="flex items-center gap-3.5 rounded-[20px] bg-base-200 p-4">
           <Avatar name={name} url={avatarUrl} className="size-14 text-19" iconClassName="size-7" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-lg font-bold leading-snug">{name ?? session.user.email ?? t('account.guest')}</span>
+            <span className="text-lg font-bold leading-snug">{name ?? visibleEmail(session.user.email) ?? t('account.guest')}</span>
             <span className="sv-muted truncate text-15">{t('settings.account.summary')}</span>
           </span>
           <ChevronRightIcon className="size-5 shrink-0" />

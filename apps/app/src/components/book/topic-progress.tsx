@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { TOPIC_QUESTIONS, WORDS_PER_MINUTE, type TopicStatus } from '@storvify/shared';
 import { useI18n } from '../../i18n/i18n';
 import { CheckIcon } from '../icons';
@@ -65,8 +66,12 @@ export function TopicBar({
       {Array.from({ length: TOPIC_QUESTIONS }, (_, i) => (
         <span
           key={i}
-          className={`h-1.5 w-4 rounded-full ${(filled ? filled[i] : i < done) ? 'bg-primary' : i + 1 === current ? 'bg-primary/40' : 'bg-base-content/15'}`}
-        />
+          className={`h-1.5 w-4 overflow-hidden rounded-full ${i + 1 === current ? 'bg-primary/40' : 'bg-base-content/15'}`}
+        >
+          <span
+            className={`sv-stroke block h-full rounded-full bg-primary ${(filled ? filled[i] : i < done) ? '' : '-translate-x-full'}`}
+          />
+        </span>
       ))}
     </span>
   );
@@ -130,7 +135,8 @@ export function TopicRing({
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeDasharray={`${RING * p.share} ${RING}`}
-              className="stroke-primary"
+              style={{ '--sv-arc': `${RING * p.share}px` } as CSSProperties}
+              className="sv-ring stroke-primary"
             />
           )}
         </svg>

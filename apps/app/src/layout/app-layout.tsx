@@ -1,3 +1,4 @@
+import { visibleEmail } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useEffect, useState, type ComponentType, type SVGProps } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
@@ -149,5 +150,5 @@ export function AppLayout() {
 }
 
 function AccountMenu({ user }: { user: User }) {
-  return <ProfileMenu userId={user.id} name={useDisplayName(user)} email={user.email ?? null} avatarUrl={useAvatarUrl(user)} />;
+  return <ProfileMenu userId={user.id} name={useDisplayName(user)} email={visibleEmail(user.email)} avatarUrl={useAvatarUrl(user)} />;
 }

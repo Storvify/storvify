@@ -11,23 +11,19 @@ import { Logo } from '../ui/logo';
 // Rammen om login, opret konto, kodetrinnet og velkomsten. På mobil står
 // formularen direkte på siden uden kort, så det hele kan ses uden at scrolle;
 // fra sm står den i et kort. På desktop står den i venstre kolonne, og billedet
-// fylder højre side; billedet hentes kun, når det vises (public/auth.jpg). Med
-// `intro` (velkomsten) er der intet billede: intro'en står til venstre i hele
-// kolonnens bredde og formularen i et kort til højre.
+// fylder højre side; billedet hentes kun, når det vises (public/auth.jpg).
 // Logoet og linket øverst fører tilbage til landingen på brugerens sprog (på
 // mobil kun logoet), og bunden åbner privatliv og vilkår i en modal.
-// `switchLink` (login og opret konto) er skiftet til den anden side: på mobil
+// `switchLink` er skiftet til den anden side (på velkomsten "Log ud"): på mobil
 // står det øverst til højre i stedet for `footer`, fra sm står footer som før.
 export function AuthShell({
   children,
   footer,
   switchLink,
-  intro,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   switchLink?: ReactNode;
-  intro?: ReactNode;
 }) {
   const { locale, setLocale, t } = useI18n();
   const landing = onPageHost(locale === 'en' ? ENV.WEB_URL_EN : ENV.WEB_URL_DA);
@@ -35,11 +31,7 @@ export function AuthShell({
   const closeLegal = useCallback(() => setLegalDoc(null), []);
 
   return (
-    <div
-      className={
-        intro ? 'min-h-dvh' : 'min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]'
-      }
-    >
+    <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <main className="flex min-h-dvh flex-col px-5 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-10 lg:short:py-4 xl:px-20">
         <header className="flex items-center justify-between gap-4">
           <a href={landing} aria-label={t('auth.toLanding')}>
@@ -54,27 +46,14 @@ export function AuthShell({
           </a>
           {switchLink && <div className="sm:hidden">{switchLink}</div>}
         </header>
-        <div
-          className={
-            intro
-              ? 'flex flex-1 flex-col justify-center gap-8 py-8 sm:py-10 lg:mx-auto lg:grid lg:w-full lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-center lg:gap-16 lg:short:py-0'
-              : 'flex flex-1 flex-col items-center justify-center py-8 sm:py-10'
-          }
-        >
-          {intro && <div className="mx-auto w-full max-w-md lg:max-w-none">{intro}</div>}
+        <div className="flex flex-1 flex-col items-center justify-center py-8 sm:py-10">
           <div className="flex w-full flex-col items-center">
-            <section
-              className={`w-full max-w-md sm:rounded-box sm:border sm:border-base-300 sm:bg-base-200 sm:p-8 lg:short:p-6 ${
-                intro ? '' : 'lg:max-w-sm lg:border-0 lg:bg-transparent lg:p-0 2xl:max-w-md'
-              }`}
-            >
+            <section className="w-full max-w-md sm:rounded-box sm:border sm:border-base-300 sm:bg-base-200 sm:p-8 lg:max-w-sm lg:border-0 lg:bg-transparent lg:p-0 2xl:max-w-md">
               {children}
             </section>
             {footer && (
               <p
-                className={`mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:short:mt-4 lg:text-base 2xl:text-lg ${
-                  intro ? '' : 'lg:max-w-sm 2xl:max-w-md'
-                } ${switchLink ? 'max-sm:hidden' : ''}`}
+                className={`mt-6 w-full max-w-md text-center text-base sv-muted sm:text-lg lg:mt-8 lg:short:mt-4 lg:max-w-sm lg:text-base 2xl:max-w-md 2xl:text-lg ${switchLink ? 'max-sm:hidden' : ''}`}
               >
                 {footer}
               </p>
@@ -103,19 +82,17 @@ export function AuthShell({
         </footer>
         {legalDoc && <LegalModal doc={legalDoc} onClose={closeLegal} />}
       </main>
-      {!intro && (
-        <div className="sticky top-0 hidden h-dvh p-3 lg:block">
-          <picture>
-            {/* Kun desktop: en source uden match giver mobilen et tomt billede at hente. */}
-            <source media="(min-width: 64rem)" srcSet="/auth.jpg" />
-            <img
-              src="data:image/gif;base64,R0lGODlhAQABAAAAACw="
-              alt=""
-              className="h-full w-full rounded-box object-cover object-[55%_30%]"
-            />
-          </picture>
-        </div>
-      )}
+      <div className="sticky top-0 hidden h-dvh p-3 lg:block">
+        <picture>
+          {/* Kun desktop: en source uden match giver mobilen et tomt billede at hente. */}
+          <source media="(min-width: 64rem)" srcSet="/auth.jpg" />
+          <img
+            src="data:image/gif;base64,R0lGODlhAQABAAAAACw="
+            alt=""
+            className="h-full w-full rounded-box object-cover object-[55%_30%]"
+          />
+        </picture>
+      </div>
     </div>
   );
 }

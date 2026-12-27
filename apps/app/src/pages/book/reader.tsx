@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { ChevronLeftIcon, ChevronRightIcon, ListIcon, XIcon } from '../../components/icons';
+import { ReportTextLink } from '../../components/book/report-text';
 import { SheetHandle, useDragToClose } from '../../components/ui/drag-to-close';
 import { Spaced } from '../../components/ui/spaced';
 import { useI18n } from '../../i18n/i18n';
@@ -117,7 +118,15 @@ export function Reader() {
         ))}
       </div>
 
-      <nav aria-label={t('reader.pages')} className="mt-10 flex items-center justify-between gap-3">
+      <div className="mt-10 flex justify-center">
+        <ReportTextLink
+          key={number}
+          bookId={id}
+          index={chapter.index}
+          shown={(p) => current.paragraphIds.includes(p.id)}
+        />
+      </div>
+      <nav aria-label={t('reader.pages')} className="mt-4 flex items-center justify-between gap-3">
         <PageButton
           hidden={number === 1}
           label={t('reader.previous')}

@@ -14,7 +14,7 @@ export interface GiftDraft {
   deliverOn: string;
   deliverTime: string;
   copyToBuyer: boolean;
-  // Sider oven i bogen (GIFT_EXTRA_PAGES).
+  // Den valgte bog som ekstra sider (GIFT_BOOKS).
   extraPages: number;
 }
 

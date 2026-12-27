@@ -24,7 +24,7 @@ export function BookProgress({ percent }: { percent: number }) {
           aria-label={t('answers.fillLabel', { percent, mark: BOOK_ENOUGH_SHARE * 100 })}
           className="h-2 w-full overflow-hidden rounded-full bg-base-content/15"
         >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+          <div className="sv-fill h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
         <span
           aria-hidden

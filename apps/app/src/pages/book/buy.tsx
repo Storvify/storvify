@@ -1,12 +1,11 @@
-import { useBook, useBookSample, useCheckout, useWaiveWithdrawal } from '@storvify/api-client';
+import { useBook, useBookSample, useCheckout, usePayerRequest, useProfile, useWaiveWithdrawal } from '@storvify/api-client';
 import {
-  BASE_PAGES,
+  isAdult,
   pagesPrice,
   PAGE_STEP,
   formatPrice,
   type BookCoverColor,
   type BookSample,
-  type LegalDoc,
 } from '@storvify/shared';
 import {
   CheckoutElementsProvider,
@@ -14,20 +13,22 @@ import {
   PaymentElement,
   useCheckoutElements,
 } from '@stripe/react-stripe-js/checkout';
+import type { Session } from '@supabase/supabase-js';
 // pure: Stripe.js hentes først, når loadStripe kaldes, så scriptet kun
-// kører på betalingssiden (PROJECT.md).
+// kører på betalingssiderne (PROJECT.md).
 import type { Stripe } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useOutletContext, useParams } from 'react-router';
 import { ENV } from 'varlock/env';
+import { AskPayer } from '../../components/book/ask-payer';
+import { BuySummary } from '../../components/book/buy-summary';
 import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { FormError } from '../../components/ui/form-error';
 import { LegalModal } from '../../components/ui/legal-modal';
 import { GiftIcon, LockIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
-import { Spaced } from '../../components/ui/spaced';
 import { Logo } from '../../components/ui/logo';
 import { useDarkTheme } from '../../lib/theme';
 import { bookPath } from '../../lib/paths';
@@ -55,21 +56,8 @@ export function Buy() {
         to={bookPath(id, 'sample')}
         label={t('buy.back')}
         width={STORY_WIDTH}
-        // Logoet og "Betaling" på én linje i midten, så man kan se, hvem man
-        // betaler til, og hvor man er.
-        title={
-          <span className="flex items-center justify-center gap-3">
-            <Logo className="block h-6 sm:h-7" />
-            <span aria-hidden className="h-5 w-px bg-base-300" />
-            <span>{t('buy.title')}</span>
-          </span>
-        }
-        action={
-          <span className="inline-flex items-center gap-1.5 text-[15px] sv-muted">
-            <LockIcon className="size-4" />
-            <span className="max-sm:sr-only">{t('buy.secureShort')}</span>
-          </span>
-        }
+        title={<BuyTitle />}
+        action={<SecureNote />}
       />
       <main
         className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${STORY_WIDTH}`}
@@ -77,6 +65,29 @@ export function Buy() {
         <BuyForm id={id} title={book.title} cover={book.coverColor} locale={book.locale} sample={sample.data} />
       </main>
     </div>
+  );
+}
+
+// Logoet og "Betaling" på én linje i midten, så man kan se, hvem man betaler
+// til, og hvor man er.
+export function BuyTitle() {
+  const { t } = useI18n();
+  return (
+    <span className="flex items-center justify-center gap-3">
+      <Logo className="block h-6 sm:h-7" />
+      <span aria-hidden className="h-5 w-px bg-base-300" />
+      <span>{t('buy.title')}</span>
+    </span>
+  );
+}
+
+export function SecureNote() {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[15px] sv-muted">
+      <LockIcon className="size-4" />
+      <span className="max-sm:sr-only">{t('buy.secureShort')}</span>
+    </span>
   );
 }
 
@@ -99,22 +110,22 @@ function BuyForm({
   const recommended = Math.max(min, sample.recommendedPages);
   const options: number[] = [];
   for (let pages = min; pages <= recommended; pages += PAGE_STEP) options.push(pages);
-  const [pages, setPages] = useState(recommended);
+  const [chosen, setPages] = useState(recommended);
   const [useCredit, setUseCredit] = useState(false);
+  // Er man under 18, kan en voksen betale (docs/DOMAIN.md, "En voksen betaler").
+  // Imens er der ingen betaling her, så de to ikke lukker hinandens køb.
+  const profile = useProfile(useOutletContext<Session>().user.id).data;
+  const minor = !!profile && !isAdult(profile.birthDate);
+  const payer = usePayerRequest(id, { enabled: minor });
+  const asked = payer.data?.request?.declined === false ? payer.data.request : null;
+  const pages = asked?.pages ?? chosen;
   const base = sample.basePrice;
   if (!base) return <FormError>{t('sample.checkoutError')}</FormError>;
 
   const money = (amount: number) => formatPrice({ amount, currency: base.currency }, locale);
   const total = pagesPrice(base.amount, pages);
-  const covered = useCredit ? Math.min(sample.credit, total) : 0;
+  const covered = useCredit && !asked ? Math.min(sample.credit, total) : 0;
   const due = total - covered;
-  const lines = [
-    { label: t('buy.base', { pages: BASE_PAGES }), amount: money(base.amount) },
-    ...(pages > BASE_PAGES
-      ? [{ label: t('buy.extra', { pages: pages - BASE_PAGES }), amount: money(total - base.amount) }]
-      : []),
-    ...(covered > 0 ? [{ label: t('buy.gift'), amount: `−${money(covered)}`, credit: true }] : []),
-  ];
 
   return (
     // På mobil står bogen og oversigten lige under overskriften, før længde,
@@ -131,7 +142,7 @@ function BuyForm({
       <section className="contents lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:gap-7">
 
         {/* Er der kun én længde, er der intet at vælge. */}
-        {options.length > 1 && (
+        {options.length > 1 && !asked && (
           <fieldset className="flex flex-col gap-3.5 max-lg:order-2">
             <legend className="mb-1.5 flex flex-col gap-1.5">
               <span className="text-xl font-bold">{t('buy.lengthTitle')}</span>
@@ -173,7 +184,7 @@ function BuyForm({
           </fieldset>
         )}
 
-        {sample.credit > 0 && (
+        {sample.credit > 0 && !asked && (
           <GiftBox
             className="max-lg:order-2"
             amount={money(sample.credit)}
@@ -192,7 +203,9 @@ function BuyForm({
         )}
 
         <div className="max-lg:order-2">
-          {due === 0 ? (
+          {!profile || (minor && payer.isPending) ? (
+            <PaymentSkeleton due={money(due)} />
+          ) : asked ? null : due === 0 ? (
             <UseGift key="gift" id={id} pages={pages} />
           ) : (
             <Payment
@@ -204,49 +217,23 @@ function BuyForm({
             />
           )}
         </div>
+        {minor && (
+          <div className="max-lg:order-2">
+            <AskPayer id={id} pages={pages} />
+          </div>
+        )}
       </section>
 
-      <aside className="order-1 flex flex-col gap-6 rounded-3xl lg:order-none lg:col-start-2 lg:row-start-2 border border-base-300 bg-base-200 p-6 sm:p-8">
-        <div className="flex items-center gap-4">
-          <div
-            aria-hidden
-            className={`flex h-[100px] w-[72px] shrink-0 flex-col justify-end rounded-[3px_8px_8px_3px] border-l-[5px] sv-cover-${cover} p-2`}
-          >
-            <span className="flex gap-1">
-              <span className="size-1 rounded-full bg-(--sv-dot-1)" />
-              <span className="size-1 rounded-full bg-(--sv-dot-2)" />
-            </span>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-xl font-bold">{title}</span>
-            <Spaced className="text-[15px] sv-muted">
-              {t('buy.pages', { pages })}
-              {t('buy.withAudio')}
-            </Spaced>
-          </div>
-        </div>
-        <div className="flex flex-col gap-3 border-t border-base-300 pt-5">
-          {lines.map((line) => (
-            <div key={line.label} className="flex items-baseline justify-between gap-3 text-base">
-              <span>{line.label}</span>
-              <span className={'credit' in line ? 'font-bold text-success' : 'font-medium'}>
-                {line.amount}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col gap-1.5 border-t border-base-300 pt-5">
-          <div className="flex items-baseline justify-between">
-            <span className="text-lg font-bold">{t('buy.due')}</span>
-            <span className="text-[26px] font-bold">{money(due)}</span>
-          </div>
-          {/* Prisen er inkl. 25 % moms, så momsen er en femtedel af beløbet. */}
-          <span className="text-sm sv-muted">
-            {due > 0 ? t('buy.vatAmount', { vat: money(Math.round(due / 5)) }) : t('buy.vat')}
-          </span>
-        </div>
-        <TermsNote />
-      </aside>
+      <BuySummary
+        title={title}
+        cover={cover}
+        pages={pages}
+        base={base.amount}
+        covered={covered}
+        due={due}
+        money={money}
+        className="order-1 lg:order-none lg:col-start-2 lg:row-start-2"
+      />
     </div>
   );
 }
@@ -342,24 +329,6 @@ function WaiverNote() {
   );
 }
 
-// Vilkårene står i oversigten. Fortrydelsesretten står i teksten over betalingen.
-function TermsNote() {
-  const { t } = useI18n();
-  const [doc, setDoc] = useState<LegalDoc | null>(null);
-  return (
-    <>
-      <p className="border-t border-base-300 pt-5 text-sm text-pretty sv-muted">
-        {t('buy.termsBefore')}{' '}
-        <button type="button" className="link" onClick={() => setDoc('terms')}>
-          {t('buy.termsLink')}
-        </button>
-        {t('buy.termsAfter')}
-      </p>
-      {doc && <LegalModal doc={doc} onClose={() => setDoc(null)} />}
-    </>
-  );
-}
-
 // Stripe.js hentes én gang, første gang betalingen vises.
 let stripe: Promise<Stripe | null> | null = null;
 function stripeFor(locale: string) {
@@ -370,7 +339,7 @@ function stripeFor(locale: string) {
 // Payment Element med Stripes Checkout-session for den valgte længde og
 // kredit. Ændres en af dem, laves en ny session med det nye beløb; api'en
 // stopper den gamle, hvis den holdt på kredit.
-function Payment({
+export function Payment({
   id,
   pages,
   useCredit,

@@ -45,6 +45,7 @@ import {
   PlusIcon,
   RetryIcon,
 } from '../../components/icons';
+import { BlockedAudioCard } from '../../components/book/blocked-audio';
 import { BookCover } from '../../components/book/book-cover';
 import { BookProgress } from '../../components/book/book-progress';
 import { PaidDialog } from '../../components/book/paid-dialog';
@@ -488,7 +489,7 @@ function Journey({
                   ((step === 'facts' && extracting) ||
                     (step === 'sample' && drafting) ||
                     (step === 'review' && stage === 'writing') ||
-                    step === 'voicing')
+                    (step === 'voicing' && book.progress.actor !== 'user'))
                 }
               />
             </div>
@@ -769,7 +770,7 @@ function WritingProgress({ done, total }: { done: number; total: number }) {
           : t('journey.writingChecking')}
       </p>
       <progress
-        className="progress progress-primary mt-3 w-full"
+        className="sv-progress progress progress-primary mt-3 w-full"
         value={done}
         max={total}
         aria-label={t('journey.writingLabel', { done, total })}
@@ -809,7 +810,7 @@ function VoicingProgress({ book }: { book: Book }) {
   }, [allReady, id, queryClient]);
 
   if (!audio.data) return null;
-  const delayed = chapters.some((chapter) => chapter.status === 'failed');
+  const delayed = chapters.some((chapter) => chapter.status === 'failed' && !chapter.blocked);
   const label = t('voicing.progress', { done, total });
   return (
     <>
@@ -818,7 +819,7 @@ function VoicingProgress({ book }: { book: Book }) {
           {t(`voicing.title.${audio.data.voice}`)}
         </p>
         <progress
-          className="progress progress-primary mt-3 w-full"
+          className="sv-progress progress progress-primary mt-3 w-full"
           value={done}
           max={total}
           aria-label={label}
@@ -826,6 +827,18 @@ function VoicingProgress({ book }: { book: Book }) {
         <p className="mt-2 text-sm sv-muted">{label}</p>
         {delayed && <p className="mt-0.5 text-sm sv-muted">{t('voicing.delayed')}</p>}
       </div>
+      {chapters.map(
+        (chapter) =>
+          chapter.blocked && (
+            // Nøglen skifter, når forslaget kommer, så felterne får det.
+            <BlockedAudioCard
+              key={`${chapter.chapterId}-${chapter.blocked.state}`}
+              bookId={id}
+              chapter={chapter}
+              blocked={chapter.blocked}
+            />
+          ),
+      )}
       <Link to={bookPath(book, 'review')} className={JOURNEY_BUTTON}>
         <BookOpenIcon className="size-4" />
         {t('voicing.read')}

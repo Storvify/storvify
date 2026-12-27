@@ -3,8 +3,8 @@ import {
   CreateGiftSchema,
   GIFT_DEFAULT_SEND_TIME,
   giftLastDeliverOn,
-  GIFT_EXTRA_PAGES,
-  PAGE_STEPS,
+  GIFT_BOOKS,
+  giftCoversLife,
   giftSendsNow,
   giftToday,
   GIFT_NAME_MAX,
@@ -62,9 +62,7 @@ function initialDraft(today: string): GiftDraft {
     deliverOn: saved.deliverOn && saved.deliverOn >= today ? saved.deliverOn : today,
     deliverTime: saved.deliverTime ?? GIFT_DEFAULT_SEND_TIME,
     copyToBuyer: saved.copyToBuyer ?? false,
-    extraPages: (GIFT_EXTRA_PAGES as readonly number[]).includes(saved.extraPages ?? 0)
-      ? (saved.extraPages ?? 0)
-      : 0,
+    extraPages: giftCoversLife(saved.extraPages ?? 0) ? GIFT_BOOKS.life : GIFT_BOOKS.short,
   };
 }
 
@@ -182,9 +180,12 @@ export function GiftBuy() {
 
   // Grundprisen fra Stripe plus de ekstra sider, som api'en lægger til i købet.
   const base = gifts?.price ?? null;
-  const priceText = base
-    ? formatPrice({ ...base, amount: pagesPrice(base.amount, BASE_PAGES + draft.extraPages) }, locale)
-    : null;
+  const priceFor = (extraPages: number) =>
+    base && formatPrice({ ...base, amount: pagesPrice(base.amount, BASE_PAGES + extraPages) }, locale);
+  const priceText = priceFor(draft.extraPages);
+  const bookName = t(
+    giftCoversLife(draft.extraPages) ? 'gifts.buy.book.life' : 'gifts.buy.book.short',
+  );
   const inputClass = `${fieldClass} h-12`;
 
   return (
@@ -216,6 +217,38 @@ export function GiftBuy() {
                 ),
                 t('gifts.buy.recipientNameHint'),
               )}
+              <fieldset className="flex flex-col gap-3">
+                <legend className={`${labelClass} mb-3`}>{t('gifts.buy.book')}</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(['short', 'life'] as const).map((book) => (
+                    <label
+                      key={book}
+                      className="group relative flex cursor-pointer flex-col gap-3 rounded-[20px] border border-base-content/50 p-5 has-checked:border-2 has-checked:border-selected has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+                    >
+                      <input
+                        type="radio"
+                        name="book"
+                        checked={draft.extraPages === GIFT_BOOKS[book]}
+                        onChange={() => update({ extraPages: GIFT_BOOKS[book] })}
+                        className="sr-only"
+                      />
+                      <span className="flex items-center justify-between">
+                        <span className="text-lg font-bold">{t(`gifts.buy.book.${book}`)}</span>
+                        <span
+                          aria-hidden="true"
+                          className="size-[22px] rounded-full border-2 border-primary group-has-checked:border-[7px]"
+                        />
+                      </span>
+                      <span className="sv-muted text-15">
+                        {t(`gifts.buy.book.${book}Text`, { pages: BASE_PAGES + GIFT_BOOKS[book] })}
+                      </span>
+                      {base && (
+                        <span className="mt-auto text-lg font-bold">{priceFor(GIFT_BOOKS[book])}</span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <div className="flex flex-col gap-3">
                 <h2 className={labelClass}>{t('gifts.buy.includesTitle')}</h2>
                 <ul className="flex flex-col gap-2.5">
@@ -345,61 +378,12 @@ export function GiftBuy() {
 
           {step === 4 && (
             <>
-              {/* Køberen kan give ekstra sider med, hvert trin for sig eller
-                  begge (docs/DOMAIN.md, "Gavekort"). */}
-              <fieldset className="flex flex-col gap-3">
-                <legend className={`${labelClass} mb-1`}>{t('gifts.buy.length')}</legend>
-                <p className="sv-muted mb-2 text-15">{t('gifts.buy.lengthHint')}</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {PAGE_STEPS.map((pageStep) => {
-                    // Trinene er 5 og 10, så summen afgør entydigt, hvilke der er valgt.
-                    const chosen =
-                      draft.extraPages === pageStep.pages ||
-                      draft.extraPages === PAGE_STEPS.reduce((sum, s) => sum + s.pages, 0);
-                    return (
-                      <label
-                        key={pageStep.pages}
-                        className="group flex cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-base-content/50 p-4 has-checked:border-2 has-checked:border-selected has-checked:bg-base-200 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={chosen}
-                          onChange={() =>
-                            update({
-                              extraPages: draft.extraPages + (chosen ? -pageStep.pages : pageStep.pages),
-                            })
-                          }
-                          className="sr-only"
-                        />
-                        <span className="flex flex-col gap-0.5">
-                          <span className="text-17 font-bold">
-                            {t('gifts.buy.lengthExtra', { pages: pageStep.pages })}
-                          </span>
-                          {base && (
-                            <span className="sv-muted text-15">
-                              +{formatPrice({ ...base, amount: pageStep.amount * 100 }, locale)}
-                            </span>
-                          )}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="flex size-[22px] shrink-0 items-center justify-center rounded-md border-2 border-primary group-has-checked:bg-primary group-has-checked:text-primary-content"
-                        >
-                          <CheckIcon className="hidden size-3.5 group-has-checked:block" />
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {draft.extraPages > 0 && (
-                  <p className="text-15 font-bold">
-                    {t('gifts.buy.lengthTotal', { pages: draft.extraPages })}
-                  </p>
-                )}
-              </fieldset>
               <div className="flex flex-col">
                 <Summary label={t('gifts.buy.summaryTo')} onEdit={() => go(1)}>
                   {draft.recipientName}
+                </Summary>
+                <Summary label={t('gifts.buy.summaryBook')} onEdit={() => go(1)}>
+                  {bookName}
                 </Summary>
                 <Summary label={t('gifts.buy.summaryFrom')} onEdit={() => go(2)}>
                   {fromName}
@@ -489,6 +473,7 @@ export function GiftBuy() {
               <span className="font-bold">{t('gifts.buy.product')}</span>
               {priceText && <span className="font-bold">{priceText}</span>}
             </div>
+            <span className="text-15">{bookName}</span>
             <span className="sv-muted text-15">{t('gifts.buy.validity')}</span>
           </div>
         </aside>

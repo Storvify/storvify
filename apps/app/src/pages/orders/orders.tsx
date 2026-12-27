@@ -27,11 +27,10 @@ const FILTERS = [
   { kind: 'book', label: 'orders.books' },
 ] as const satisfies { kind: Order['kind'] | null; label: Key }[];
 
-/** Titlen på et køb: "Gavekort til Karen" eller "Bog: Mormors gård". */
+/** Titlen på et køb: "Gavekort til Karen", "Bog: Mormors gård" eller "Slettet bog". */
 function orderTitle(order: Order, t: Translate): string {
-  return order.kind === 'gift'
-    ? t('orders.giftTitle', { name: order.gift.recipientName })
-    : t('orders.bookTitle', { title: order.book.title });
+  if (order.kind === 'gift') return t('orders.giftTitle', { name: order.gift.recipientName });
+  return order.book.title ? t('orders.bookTitle', { title: order.book.title }) : t('orders.deletedBook');
 }
 
 /** Prisen, som Stripe opkrævede den. Ældre køb kan mangle beløbet. */

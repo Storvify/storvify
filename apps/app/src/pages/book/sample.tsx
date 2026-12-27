@@ -23,10 +23,10 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { FormError } from '../../components/ui/form-error';
 import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { OwnVoice, RedoOwnVoice } from '../../components/book/own-voice';
+import { ReportTextLink } from '../../components/book/report-text';
 import { SampleGuide } from '../../components/book/sample-guide';
 import {
   CircleCheckIcon,
-  DownloadIcon,
   HeadphonesIcon,
   HelpIcon,
   InfinityIcon,
@@ -38,7 +38,7 @@ import {
 } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n, type Key } from '../../i18n/i18n';
-import { BookCover } from '../../components/book/book-cover';
+import { BookCover, CoverBook } from '../../components/book/book-cover';
 import { audioSrc } from '../../lib/audio-src';
 import { bookPath } from '../../lib/paths';
 
@@ -178,20 +178,31 @@ function Listen({
 
   return (
     <>
-      <header className="sv-step-in flex flex-col gap-2.5">
+      <header className="sv-step-in hidden flex-col gap-2.5 lg:flex">
         {/* Sidens navn står i headeren, og bogens titel på omslaget, så
-            overskriften siger, hvad man ser her. */}
-        <h2 className="sv-display text-[32px] leading-tight lg:text-5xl">{t('sample.title')}</h2>
-        <p className="mt-1 text-[17px] leading-relaxed sv-muted lg:text-xl">{t('sample.lead')}</p>
+            overskriften siger, hvad man ser her. Kun på desktop: på mobil og
+            tablet begynder siden med bogen. */}
+        <h2 className="sv-display text-5xl leading-tight">{t('sample.title')}</h2>
+        <p className="mt-1 text-xl leading-relaxed sv-muted">{t('sample.lead')}</p>
       </header>
 
       {/* Desktop: omslaget og stemmevalget til venstre, teksten og boksen til
           højre. Omslaget og teksten deler første række, og stemmevalget og
           lås-op-boksen står side om side i rækken under, så de flugter.
-          Mobil: alt under hinanden. */}
+          Mobil og tablet: alt under hinanden, og omslaget og lås-op-boksen
+          er ét kort øverst (UnlockCover). */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-14 lg:gap-y-5">
         <div className="flex flex-col gap-5 lg:contents">
-          <div className="flex flex-col lg:col-start-1 lg:row-start-1">
+          {!ready && (
+            <UnlockCover
+              title={title}
+              cover={cover}
+              gift={gift}
+              price={price}
+              pages={sample.pages}
+            />
+          )}
+          <div className={`flex flex-col lg:col-start-1 lg:row-start-1 ${ready ? '' : 'max-lg:hidden'}`}>
             <BookCover title={title} cover={cover} />
           </div>
           <div className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-6 lg:col-start-1 lg:row-start-2">
@@ -260,6 +271,8 @@ function Listen({
               {sample.chapterTitle}
             </h2>
             <ReadAlong text={sample.text} words={started ? (track?.words ?? []) : []} time={time} />
+            {/* Kun de afsnit, smagsprøven viser begyndelsen af. */}
+            <ReportTextLink bookId={id} index={0} shown={(p) => sample.text.includes(p.text.trim().slice(0, 30))} />
           </article>
         </div>
         {!ready && <Unlock gift={gift} price={price} pages={sample.pages} />}
@@ -376,8 +389,71 @@ function Dock({
   );
 }
 
-// Lås-op-boksen under teksten, hvor den toner ud: det, man får med hele bogen.
-// En gavebog er betalt, så den siger bare, at stemmen skal vælges.
+const BENEFITS = [
+  { icon: InfinityIcon, label: 'sample.benefit.always' },
+  { icon: HeadphonesIcon, label: 'sample.benefit.audiobook' },
+  { icon: UsersIcon, label: 'sample.benefit.share' },
+] as const;
+
+// Mobil og tablet: bogen og det, man får med den, i ét kort øverst. Bogen
+// toner ud i kortet, så teksten står oven på det nederste af den.
+function UnlockCover({
+  title,
+  cover,
+  gift,
+  price,
+  pages,
+}: {
+  title: string;
+  cover: BookCoverColor;
+  gift: boolean;
+  price: string | null;
+  // Bogens sidetal, eller 0 fra en api, der ikke sender det.
+  pages: number;
+}) {
+  const { t } = useI18n();
+  const Icon = gift ? CircleCheckIcon : LockIcon;
+  return (
+    <section
+      aria-labelledby="sample-unlock-cover"
+      className="flex flex-col overflow-hidden rounded-3xl border border-base-300 bg-base-200 sm:flex-row sm:gap-5 sm:px-6 md:gap-8 md:px-8 lg:hidden"
+    >
+      <div className="flex h-[230px] shrink-0 justify-center pt-6 [mask-image:linear-gradient(to_bottom,#000_58%,transparent_88%)] sm:self-end md:px-6">
+        <CoverBook title={title} cover={cover} />
+      </div>
+      <div className="relative -mt-5 flex min-w-0 flex-1 flex-col gap-4 p-5 pt-0 sm:mt-0 sm:justify-center sm:px-0 sm:py-7">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="sample-unlock-cover" className="flex items-center gap-2.5 text-xl font-bold leading-snug">
+            <Icon className="size-5 shrink-0" />
+            {t(gift ? 'sample.giftTitle' : 'sample.unlockTitle')}
+          </h2>
+          {gift ? (
+            <p className="text-base sv-muted">{t('sample.giftNote')}</p>
+          ) : (
+            price && (
+              <p className="text-base sv-muted">
+                {pages > 0 ? t('sample.unlockPages', { pages, price }) : price}
+              </p>
+            )
+          )}
+        </div>
+        {!gift && (
+          <ul className="grid grid-cols-[auto_auto] justify-between gap-x-2 gap-y-3 border-t border-base-300 pt-4 sm:justify-start sm:gap-x-5 md:gap-x-8">
+            {BENEFITS.map(({ icon: BenefitIcon, label }) => (
+              <li key={label} className="flex items-center gap-1.5 text-15 font-medium leading-snug sm:gap-2">
+                <BenefitIcon className="size-4 shrink-0 sm:size-[18px]" />
+                {t(label)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// Desktop: lås-op-boksen under teksten, hvor den toner ud: det, man får med
+// hele bogen. En gavebog er betalt, så den siger bare, at stemmen skal vælges.
 function Unlock({
   gift,
   price,
@@ -389,18 +465,12 @@ function Unlock({
   pages: number;
 }) {
   const { t } = useI18n();
-  const benefits = [
-    { icon: InfinityIcon, label: t('sample.benefit.always') },
-    { icon: HeadphonesIcon, label: t('sample.benefit.audiobook') },
-    { icon: DownloadIcon, label: t('sample.benefit.download') },
-    { icon: UsersIcon, label: t('sample.benefit.share') },
-  ];
   const Icon = gift ? CircleCheckIcon : LockIcon;
 
   return (
     <section
       aria-labelledby="sample-unlock"
-      className="flex flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-5 sm:p-7 lg:col-start-2 lg:row-start-2"
+      className="hidden flex-col gap-5 rounded-3xl border border-base-300 bg-base-200 p-7 lg:col-start-2 lg:row-start-2 lg:flex"
     >
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
         <h2 id="sample-unlock" className="flex items-center gap-2.5 text-lg font-bold">
@@ -418,7 +488,7 @@ function Unlock({
       ) : (
         <>
           <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-4">
-            {benefits.map(({ icon: BenefitIcon, label }) => (
+            {BENEFITS.map(({ icon: BenefitIcon, label }) => (
               <li
                 key={label}
                 className="flex items-center gap-3 text-base font-medium leading-snug"
@@ -426,7 +496,7 @@ function Unlock({
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-base-300 bg-base-100">
                   <BenefitIcon className="size-[18px]" />
                 </span>
-                {label}
+                {t(label)}
               </li>
             ))}
           </ul>
