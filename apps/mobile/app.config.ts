@@ -13,7 +13,7 @@ export default (): ExpoConfig => ({
   slug: 'storvify',
   owner: 'arzonic.io',
   scheme: 'storvify',
-  version: '0.1.0',
+  version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   // En OTA-opdatering rammer kun builds med samme version, så ny native kode
