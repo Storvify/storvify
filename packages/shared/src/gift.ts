@@ -2,7 +2,7 @@ import { danishDay, TIME_ZONE } from './time';
 import { z } from 'zod';
 import type { GiftIssueReason } from './admin-customers';
 import { LocaleSchema } from './locale';
-import { GIFT_EXTRA_PAGES } from './pricing';
+import { BASE_PAGES, bookPages, GIFT_EXTRA_PAGES } from './pricing';
 import { BookPriceSchema } from './sample';
 import { EMAIL_MAX } from './support';
 
@@ -88,6 +88,17 @@ export const CreateGiftSchema = z
   });
 export type CreateGift = z.infer<typeof CreateGiftSchema>;
 
+/**
+ * De to gaver, køberen vælger mellem, som ekstra sider: en kort bog eller hele
+ * livet (docs/DOMAIN.md, "Gavekort"). Sidetallet følger bogtypen.
+ */
+export const GIFT_BOOKS = { short: 0, life: bookPages('life-story') - BASE_PAGES } as const;
+
+/** Om gaven dækker "Hele mit liv", så modtageren ikke selv skal betale. */
+export function giftCoversLife(extraPages: number): boolean {
+  return extraPages >= GIFT_BOOKS.life;
+}
+
 /** Køberens ændring af, hvornår en planlagt gave sendes. */
 export const UpdateGiftDeliverySchema = z.object({
   deliverOn: z.iso.date(),
@@ -112,6 +123,8 @@ export const GiftSchema = z.object({
   message: z.string().nullable(),
   delivery: GiftDeliverySchema,
   copyToBuyer: z.boolean(),
+  // Default, så en ny app tåler en ældre api.
+  extraPages: z.number().int().default(0),
   deliverOn: z.iso.date(),
   deliverTime: GiftTimeSchema,
   status: GiftStatusSchema,

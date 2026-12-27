@@ -107,6 +107,8 @@ describe('oplæsningen', () => {
       percent: 97,
       actor: 'storvify',
     });
+    // Et afsnit, der ikke kunne læses op, venter på brugeren.
+    expect(bookProgress({ ...written, audio: { done: 2, total: 3, blocked: 1 } }).actor).toBe('user');
     expect(bookProgress({ ...written, audio: null }).stage).toBe('ready');
     expect(bookProgress({ ...written, audio: { done: 3, total: 3 } }).stage).toBe('ready');
   });

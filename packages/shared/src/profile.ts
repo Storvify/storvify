@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MoneySchema } from './admin-customers';
+import { APP_PURCHASE_AGE, MIN_AGE } from './legal';
 import { LocaleSchema } from './locale';
 import { PERSON_NAME_MAX } from './support';
 
@@ -36,6 +37,9 @@ export const ProfileSchema = z.object({
   // Signeret URL til profilbilledet, der udløber (AVATAR_URL_SECONDS). Default,
   // så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
   avatarUrl: z.string().nullable().default(null),
+  // Hvornår brugeren lukkede kontoen. Så kan den kun åbnes igen (accountDeletionDate).
+  // Default, så en ny app kan læse svaret fra en api, der ikke har feltet endnu.
+  closedAt: z.string().nullable().default(null),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -58,9 +62,6 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
-/** Yngste alder for at bruge Storvify. */
-export const MIN_AGE = 13;
-
 /** Den seneste fødselsdag, der giver mindst MIN_AGE år i dag (ISO-dato). */
 export function latestBirthDate(today = new Date()): string {
   return new Date(
@@ -68,6 +69,23 @@ export function latestBirthDate(today = new Date()): string {
   )
     .toISOString()
     .slice(0, 10);
+}
+
+function ageOn(birthDate: string, today: Date): number {
+  const now = today.toISOString().slice(0, 10);
+  return (
+    Number(now.slice(0, 4)) -
+    Number(birthDate.slice(0, 4)) -
+    (now.slice(5) < birthDate.slice(5) ? 1 : 0)
+  );
+}
+
+/**
+ * Er brugeren gammel nok til at betale i iPhone-appen og for andres bøger
+ * (docs/DOMAIN.md)? Uden en fødselsdato er svaret nej.
+ */
+export function isAdult(birthDate: string | null, today = new Date()): boolean {
+  return birthDate !== null && ageOn(birthDate, today) >= APP_PURCHASE_AGE;
 }
 
 /**
@@ -79,11 +97,7 @@ export type LifeStage = z.infer<typeof LifeStageSchema>;
 
 /** Under 30 år er `young`, 30-64 er `middle`, og fra 65 er `senior`. */
 export function lifeStage(birthDate: string, today = new Date()): LifeStage {
-  const now = today.toISOString().slice(0, 10);
-  const age =
-    Number(now.slice(0, 4)) -
-    Number(birthDate.slice(0, 4)) -
-    (now.slice(5) < birthDate.slice(5) ? 1 : 0);
+  const age = ageOn(birthDate, today);
   if (age < 30) return 'young';
   return age < 65 ? 'middle' : 'senior';
 }
@@ -122,13 +136,13 @@ export type UpdateLocale = z.infer<typeof UpdateLocaleSchema>;
  * Versionen af teksten til samtykke 1, fortællingen (docs/DOMAIN.md,
  * "Samtykke"). Ret den, når teksten i velkomsten ændres.
  */
-export const STORY_CONSENT_VERSION = '2026-12-03-udkast';
+export const STORY_CONSENT_VERSION = '2026-12-26-udkast';
 
 /**
  * Versionen af teksten til analyse-samtykket (docs/DOMAIN.md, "Samtykke").
  * Ret den, når teksten i velkomsten eller indstillinger ændres.
  */
-export const ANALYTICS_CONSENT_VERSION = '2026-11-19';
+export const ANALYTICS_CONSENT_VERSION = '2026-12-26';
 
 /** Analyse-samtykket fra indstillinger: ja eller nej. */
 export const UpdateAnalyticsConsentSchema = z.object({ consent: z.boolean() });
@@ -152,4 +166,18 @@ export function isProfileComplete(profile: Profile): boolean {
  */
 export function providerFirstName(metadata: { full_name?: string; name?: string }): string | null {
   return (metadata.full_name ?? metadata.name)?.trim().split(/\s+/)[0] || null;
+}
+
+/**
+ * Kontoens mail, som den må vises. En kunde, der valgte "Hide My Email" hos
+ * Apple, har en tilfældig videresendelsesadresse, der ikke siger dem noget, så
+ * den giver null. Mails sendes stadig til adressen.
+ */
+export function visibleEmail(email: string | null | undefined): string | null {
+  return !email || isAppleRelayEmail(email) ? null : email;
+}
+
+/** Apples skjulte adresse ("Hide My Email"), som sender videre til kunden. */
+export function isAppleRelayEmail(email: string | null | undefined): boolean {
+  return email?.toLowerCase().endsWith('@privaterelay.appleid.com') ?? false;
 }

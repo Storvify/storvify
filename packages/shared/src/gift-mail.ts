@@ -1,5 +1,5 @@
 import type { GiftIssueReason } from './admin-customers';
-import { formatGiftCode, giftExpiresOn } from './gift';
+import { formatGiftCode, GIFT_BOOKS, giftCoversLife, giftExpiresOn } from './gift';
 import da from './i18n/gift-mail.da.json';
 import en from './i18n/gift-mail.en.json';
 import type { Locale } from './locale';
@@ -16,9 +16,10 @@ import {
   mailAsset,
   mailFooter,
   mailHeader,
+  mailStepNumber,
   MINT,
   PLUM,
-  ROSA,
+  SAND,
 } from './mail-layout';
 
 // Gavekortets mails. Ligger her og ikke i workeren, så admin kan vise mailen,
@@ -74,6 +75,14 @@ function expires(gift: GiftForMail): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
+// Gaver fra før de to valg, og udstedte, kan have andre sidetal. Kun de nævner siderne.
+const isGiftBook = (extraPages: number) =>
+  (Object.values(GIFT_BOOKS) as number[]).includes(extraPages);
+
+// Hvilke bøger gaven betaler helt.
+const coversKey = (gift: GiftForMail) =>
+  giftCoversLife(gift.extraPages) ? 'giftHtml.coversLife' : 'giftHtml.coversShort';
+
 function filler(gift: GiftForMail, url: string) {
   const messages = MESSAGES[gift.locale];
   return (key: string) =>
@@ -83,6 +92,7 @@ function filler(gift: GiftForMail, url: string) {
       .replaceAll('{code}', formatGiftCode(gift.code))
       .replaceAll('{expires}', expires(gift))
       .replaceAll('{pages}', String(gift.extraPages))
+      .replaceAll('{covers}', messages[coversKey(gift)] ?? '')
       .replaceAll('{url}', url);
 }
 
@@ -100,7 +110,7 @@ export function giftMail(gift: GiftForMail): GiftMail {
   const steps = [1, 2, 3]
     .map(
       (n) => `<tr><td style="padding:8px 0;vertical-align:top;width:36px">
-        <div style="width:28px;height:28px;border-radius:14px;background:${n === 1 ? MINT : ROSA};color:${PLUM};font:700 14px/28px ${FONT};text-align:center">${n}</div>
+        ${mailStepNumber(n, n === 1 ? MINT : SAND)}
       </td><td style="padding:8px 0;font:15px/1.5 ${FONT};color:${PLUM}">
         <strong>${t(`giftHtml.step${n}Title`)}</strong><br>${t(`giftHtml.step${n}Text`)}
       </td></tr>`,
@@ -110,7 +120,7 @@ export function giftMail(gift: GiftForMail): GiftMail {
   // Hilsenen står over kortet som et citat. Kortet har altid sloganet, som i appen.
   const greeting = gift.message
     ? `<tr><td class="sv-px" style="padding:28px 40px 0">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid ${ROSA};border-radius:16px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid ${SAND};border-radius:16px">
       <tr><td class="sv-quote" style="padding:20px 24px 4px;font:800 56px/0.6 ${DISPLAY};color:${KORAL}">&ldquo;</td></tr>
       <tr><td class="sv-quote sv-msg" style="padding:4px 24px 8px;font:italic 400 19px/1.5 ${DISPLAY};color:${PLUM}">${escape(gift.message).replaceAll('\n', '<br>')}</td></tr>
       <tr><td class="sv-quote" style="padding:4px 24px 20px;font:700 14px ${FONT};color:${PLUM}">${t('giftHtml.messageFrom')}</td></tr>
@@ -161,8 +171,9 @@ export function giftMail(gift: GiftForMail): GiftMail {
   </td></tr>
   <tr><td class="sv-px" style="padding:16px 40px 4px;font:15px/1.5 ${FONT};color:${PLUM};text-align:center">${t('giftHtml.fallback').replace('{site}', `<a href="https://${t('giftHtml.fallbackSite')}" style="font-weight:700;color:${PLUM}">${t('giftHtml.fallbackSite')}</a>`)}</td></tr>
   <tr><td class="sv-px" align="center" style="padding:8px 40px 28px">
-    <span style="display:inline-block;background:${CREME};border:2px dashed ${ROSA};border-radius:12px;padding:12px 20px;font:700 20px monospace;letter-spacing:.12em;color:${PLUM};white-space:nowrap">${escape(formatGiftCode(gift.code))}</span>
-    <p style="margin:12px 0 0;font:14px/1.5 ${FONT};color:${PLUM}">${t('giftHtml.validUntil')}${gift.extraPages > 0 ? ` &middot; ${t('giftHtml.extraPages')}` : ''}</p>
+    <span style="display:inline-block;background:${CREME};border:2px dashed ${SAND};border-radius:12px;padding:12px 20px;font:700 20px monospace;letter-spacing:.12em;color:${PLUM};white-space:nowrap">${escape(formatGiftCode(gift.code))}</span>
+    <p style="margin:12px 0 0;font:14px/1.5 ${FONT};color:${PLUM}">${t('giftHtml.validUntil')}</p>
+    <p style="margin:4px 0 0;font:14px/1.5 ${FONT};color:${PLUM}">${t(coversKey(gift))}${isGiftBook(gift.extraPages) ? '' : `<br>${t('giftHtml.extraPages')}`}</p>
   </td></tr>
   <tr><td class="sv-px" style="padding:0 32px 24px">
     <h2 style="margin:0 0 8px;font:800 18px ${DISPLAY};color:${PLUM}">${t('giftHtml.howTitle')}</h2>
@@ -220,7 +231,7 @@ function testMail(gift: GiftForMail): GiftMail {
     title: t('test.subject'),
     rows: `${mailHeader({ kicker: t('test.kicker'), title: t('test.title'), lead: t('test.lead') })}
   <tr><td class="sv-px" style="padding:28px 40px 0">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${ROSA};border-radius:16px"><tr><td style="padding:20px 24px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${SAND};border-radius:16px"><tr><td style="padding:20px 24px">
       <h2 style="margin:0 0 6px;font:800 18px ${DISPLAY};color:${PLUM}">${t('test.firstTitle')}</h2>
       <table role="presentation" cellpadding="0" cellspacing="0">${first}</table>
     </td></tr></table>
@@ -252,7 +263,16 @@ export function giftCopyMail(gift: GiftForMail): GiftMail {
 }
 
 /** Til køberen, når modtageren har indløst gaven. */
-export function giftThanksMail(gift: GiftForMail): Omit<GiftMail, 'html'> {
-  const fill = filler(gift, `${MAIL_APP_URL}/gifts/${gift.id}`);
-  return { subject: fill('giftThanks.subject'), text: fill('giftThanks.text') };
+export function giftThanksMail(gift: GiftForMail): GiftMail {
+  const url = `${MAIL_APP_URL}/gifts/${gift.id}`;
+  const fill = filler(gift, url);
+  const t = (key: string) => escape(fill(`giftThanks.${key}`));
+  const html = mailDocument({
+    locale: gift.locale,
+    title: t('subject'),
+    rows: `${mailHeader({ kicker: t('kicker'), title: t('title'), lead: t('lead') })}
+  <tr><td class="sv-px" align="center" style="padding:32px">${mailButton(url, t('button'))}</td></tr>
+  ${mailFooter(gift.locale, t('footer'))}`,
+  });
+  return { subject: fill('giftThanks.subject'), text: fill('giftThanks.text'), html };
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BookCoverColorSchema } from './book';
 
 // Adgang til en bog for familien og køberen (docs/DOMAIN.md, "Adgang til en bog").
 
@@ -32,6 +33,8 @@ export type BookAccess = z.infer<typeof BookAccessSchema>;
 export const InvitePreviewSchema = z.object({
   bookId: z.uuid(),
   title: z.string(),
+  // Default, så en ny app tåler en api, der endnu ikke sender feltet.
+  coverColor: BookCoverColorSchema.default('bordeaux'),
   fromName: z.string().nullable(),
   // Om bogen er færdig. Før det kan modtageren ikke se den endnu.
   ready: z.boolean(),

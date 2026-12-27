@@ -5,10 +5,13 @@ import type {
   AdminStockPhotoList,
   Dictation,
   AppPaymentInput,
+  AskPayer,
   CheckoutInput,
+  PayerRequest,
   AdminActionFilter,
   AdminCustomerFilter,
   AdminGiftCardFilter,
+  AdminOrderFilter,
   AdminPostFilter,
   CreateCampaign,
   CreateConsent,
@@ -23,6 +26,7 @@ import type {
   SetContentIdeaStatus,
   SocialResultsFilter,
   CancelGift,
+  CloseAccount,
   GrantCredit,
   IssueGift,
   ResendGift,
@@ -35,6 +39,7 @@ import type {
   AdminFeedbackFilter,
   AdminFollowUpReportFilter,
   FollowUpReportVerdict,
+  CreateChapterReport,
   FollowUpThresholds,
   SaveFixedCost,
   SetCostsFrom,
@@ -76,6 +81,7 @@ import type {
   RejectRefund,
   RequestRefund,
   RequestAiDraft,
+  ResolveBlocked,
 } from '@storvify/shared';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { ApiError, type ApiClient } from './client';
@@ -254,6 +260,50 @@ export function useCompleteOnboarding(userId: string) {
   return useMutation({
     mutationFn: () => api.me.completeOnboarding(),
     onSuccess: (profile) => queryClient.setQueryData(queryKeys.me(userId), profile),
+  });
+}
+
+/** Lukker kontoen. Alle enheder er logget ud bagefter, så appen skal også logge ud. */
+export function useCloseAccount() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (input: CloseAccount) => api.me.close(input) });
+}
+
+/** Færdige bøger, der kan gives videre. Hentes på ny, hver gang arket åbnes. */
+export function useHandoverOptions(userId: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.handoverOptions(userId),
+    queryFn: () => api.me.handoverOptions(),
+    staleTime: 0,
+  });
+}
+
+/** Bøger, andre vil give til brugeren. */
+export function useHandoverOffers(userId: string) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.handoverOffers(userId), queryFn: () => api.me.handoverOffers() });
+}
+
+export function useAnswerHandover(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bookId, accept }: { bookId: string; accept: boolean }) => api.me.answerHandover(bookId, { accept }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.handoverOffers(userId) }),
+  });
+}
+
+/** Åbner en lukket konto igen og henter bøgerne på ny. */
+export function useReopenAccount(userId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.me.reopen(),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(queryKeys.me(userId), profile);
+      return queryClient.invalidateQueries();
+    },
   });
 }
 
@@ -817,17 +867,26 @@ export function useCreateChapterRequest(id: string, index: number) {
   return useMutation({
     // paragraphId er det markerede afsnit, hvis ønsket gælder ét afsnit.
     mutationFn: (
-      input: ({ text: string } | { audio: Blob; durationMs: number }) & { paragraphId?: string },
+      input: ({ text: string } | { audio: Blob; durationMs: number }) & { paragraphId?: string; notSaid?: boolean },
     ) =>
       'text' in input
-        ? api.books.createRequest(id, index, { wish: input.text, paragraphId: input.paragraphId })
+        ? api.books.createRequest(id, index, { wish: input.text, paragraphId: input.paragraphId, notSaid: input.notSaid })
         : api.books.createAudioRequest(
             id,
             index,
-            { durationMs: input.durationMs, paragraphId: input.paragraphId },
+            { durationMs: input.durationMs, paragraphId: input.paragraphId, notSaid: input.notSaid },
             input.audio,
           ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books.chapters(id) }),
+  });
+}
+
+// "Anmeld teksten" om ét afsnit. Bogen ændres ikke, så intet hentes igen.
+export function useReportChapter(id: string) {
+  const api = useApiClient();
+  return useMutation({
+    mutationFn: ({ index, ...input }: CreateChapterReport & { index: number }) =>
+      api.books.reportChapter(id, index, input),
   });
 }
 
@@ -1166,6 +1225,25 @@ export function useAdminFollowUpReports(filter: Partial<AdminFollowUpReportFilte
   });
 }
 
+// Meldinger om bogens tekst.
+export function useAdminChapterReports(filter: Partial<AdminFollowUpReportFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.chapterReports(filter),
+    queryFn: () => api.admin.chapterReports.list(filter),
+  });
+}
+
+export function useReviewChapterReport() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reportId, verdict }: { reportId: string; verdict: FollowUpReportVerdict }) =>
+      api.admin.chapterReports.review(reportId, { verdict }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.chapterReports() }),
+  });
+}
+
 // Fortællerens svar hentes først, når en melding åbnes.
 export function useAdminFollowUpReportAnswers(reportId: string, enabled: boolean) {
   const api = useApiClient();
@@ -1277,7 +1355,7 @@ export function useUpdateThread() {
   });
 }
 
-// Bogens oplæsning. Mens kapitler læses op, spørges der igen hvert 5. sekund.
+// Bogens oplæsning. Mens kapitler læses op, eller et forslag er på vej, spørges der igen hvert 5. sekund.
 // Uden oplæsning (fejl fra api'en) spørges der ikke igen.
 export function useBookAudio(id: string) {
   const api = useApiClient();
@@ -1286,7 +1364,26 @@ export function useBookAudio(id: string) {
     queryFn: () => api.books.audio(id),
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.chapters.some((chapter) => chapter.status === 'queued') ? 5000 : false,
+      query.state.data?.chapters.some(
+        (chapter) => chapter.status === 'queued' || chapter.blocked?.state === 'preparing',
+      )
+        ? 5000
+        : false,
+  });
+}
+
+// Skaberens svar på et afsnit, der ikke kunne læses op.
+export function useResolveBlocked(id: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ chapterId, input }: { chapterId: string; input: ResolveBlocked }) =>
+      api.books.resolveBlocked(id, chapterId, input),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.books.audio(id), data);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.books.chapters(id) });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
+    },
   });
 }
 
@@ -1341,6 +1438,54 @@ export function useAcceptInvite(token: string) {
   });
 }
 
+// Den voksne, skaberen har bedt betale (docs/DOMAIN.md, "En voksen betaler").
+export function usePayerRequest(bookId: string, { enabled = true } = {}) {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.payers.request(bookId), queryFn: () => api.payers.current(bookId), enabled });
+}
+
+export function useChangePayerRequest(bookId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const onSuccess = (data: PayerRequest) => queryClient.setQueryData(queryKeys.payers.request(bookId), data);
+  return {
+    ask: useMutation({ mutationFn: (input: AskPayer) => api.payers.ask(bookId, input), onSuccess }),
+    withdraw: useMutation({ mutationFn: () => api.payers.withdraw(bookId), onSuccess }),
+  };
+}
+
+// Bøger, der venter på, at brugeren betaler for en anden.
+export function usePayableBooks() {
+  const api = useApiClient();
+  return useQuery({ queryKey: queryKeys.payers.books, queryFn: () => api.payers.books() });
+}
+
+// Mens Stripe har pengene, og webhooken ikke er kommet, spørges der igen.
+export function usePayableBook(bookId: string, { awaitingPayment = false } = {}) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.payers.book(bookId),
+    queryFn: () => api.payers.book(bookId),
+    retry: false,
+    refetchInterval: ({ state: { data } }) =>
+      data && !data.paid && (awaitingPayment || data.paymentPending) ? 3000 : false,
+  });
+}
+
+export function useOpenPayerLink() {
+  const api = useApiClient();
+  return useMutation({ mutationFn: (token: string) => api.payers.open(token) });
+}
+
+export function useDeclinePayableBook(bookId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.payers.decline(bookId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.payers.books, exact: true }),
+  });
+}
+
 // Kunder, gavekort og loggen i admin (#86).
 export function useAdminCustomers(filter: Partial<AdminCustomerFilter>) {
   const api = useApiClient();
@@ -1363,6 +1508,15 @@ export function useAdminGiftCards(filter: Partial<AdminGiftCardFilter>) {
   return useQuery({
     queryKey: queryKeys.admin.giftCards(filter),
     queryFn: () => api.admin.giftCards.list(filter),
+  });
+}
+
+/** Alle betalte køb, også fra slettede konti. */
+export function useAdminOrders(filter: Partial<AdminOrderFilter>) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.admin.orders(filter),
+    queryFn: () => api.admin.orders.list(filter),
   });
 }
 
@@ -1416,6 +1570,16 @@ export function useGrantCredit(customerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: GrantCredit) => api.admin.customers.grantCredit(customerId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
+  });
+}
+
+/** Sæt oplæsningen af en bog, der hænger, i gang igen. */
+export function useRetryBookAudio() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bookId: string) => api.admin.retryBookAudio(bookId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
   });
 }

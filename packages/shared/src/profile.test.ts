@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isProfileComplete, lifeStage, UpdateProfileSchema, type Profile } from './profile';
+import { isProfileComplete, lifeStage, UpdateProfileSchema, visibleEmail, type Profile } from './profile';
 
 const profile: Profile = {
   id: '00000000-0000-4000-8000-000000000000',
@@ -14,6 +14,7 @@ const profile: Profile = {
   theme: 'system',
   onboarded: true,
   avatarUrl: null,
+  closedAt: null,
 };
 
 describe('samtykker på velkomsten', () => {
@@ -49,4 +50,9 @@ describe('livsfase', () => {
     expect(lifeStage('1961-11-12', today)).toBe('middle');
     expect(lifeStage('1961-11-11', today)).toBe('senior');
   });
+});
+
+it('viser aldrig Apples skjulte adresse', () => {
+  expect(visibleEmail('Abc123@PrivateRelay.appleid.com')).toBeNull();
+  expect(visibleEmail('karen@mail.dk')).toBe('karen@mail.dk');
 });

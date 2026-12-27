@@ -25,6 +25,16 @@ describe('giftMail', () => {
     expect(mail.text).toContain('22. november 2029');
   });
 
+  it('siger, om gaven dækker en kort bog eller også hele livet', () => {
+    const short = giftMail(gift);
+    const life = giftMail({ ...gift, extraPages: 10 });
+    for (const body of ['html', 'text'] as const) {
+      expect(short[body]).toContain('Det, jeg vil give videre');
+      expect(short[body]).not.toContain('Hele mit liv');
+      expect(life[body]).toContain('Hele mit liv');
+    }
+  });
+
   it('siger ikke "via Storvify" om et gavekort, vi selv har udstedt', () => {
     const mail = giftMail({ ...gift, fromName: 'Storvify', issueReason: 'compensation' });
     expect(mail.html).toContain('fordi Storvify har givet dig en gave');

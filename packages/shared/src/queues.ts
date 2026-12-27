@@ -65,6 +65,8 @@ export const JOB_NAMES = {
   orderPaid: 'order-paid',
   // transcription-køen: tale til tekst for ét lydsvar (TranscribeAnswerJob).
   transcribe: 'transcribe',
+  // retention-køen: mails, når en konto er lukket (AccountClosedJob).
+  accountClosed: 'account-closed',
 } as const;
 
 export const GiftRedeemedJobSchema = z.object({
@@ -161,6 +163,16 @@ export const ChapterRequestJobSchema = z.object({
   requestId: z.uuid(),
 });
 export type ChapterRequestJob = z.infer<typeof ChapterRequestJobSchema>;
+
+/** Jobbets indstillinger. Ønskets id er job-id, så samme ønske aldrig køres to gange. */
+export function chapterRequestJob(requestId: string) {
+  return {
+    jobId: requestId,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 30_000 },
+    removeOnComplete: true,
+  } as const;
+}
 
 // Ét job pr. bruger: stemmen hører til brugeren, ikke bogen. full: vent, til
 // der er lyd til hele prøven (under interviewet); ellers klippes det, der er.

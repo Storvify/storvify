@@ -45,6 +45,12 @@ export const BookSchema = z.object({
   id: z.uuid(),
   // Default for en api, der ikke sender rollen endnu.
   role: BookRoleSchema.default('creator'),
+  // Bogen er givet videre til brugeren: må dele og slette, men ikke ændre. Eget
+  // felt, fordi ældre apps afviser en ny rolle.
+  keeper: z.boolean().default(false),
+  // Navnet på ejeren, når bogen er delt med brugeren. Null for ens egen bog,
+  // og når ejeren ikke har et navn.
+  sharedBy: z.string().nullable().default(null),
   // Null, indtil alle bøger har fået en kode, og for en api, der ikke sender den.
   code: BookCodeSchema.nullable().default(null),
   title: z.string().min(1).max(BOOK_TITLE_MAX),
@@ -78,6 +84,9 @@ export const BookSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type Book = z.infer<typeof BookSchema>;
+
+/** Må dele bogen, fjerne adgang og slette den. */
+export const ownsBook = (book: Pick<Book, 'role' | 'keeper'>): boolean => book.role === 'creator' || book.keeper;
 
 // Titel og sprog sætter api'en ud fra skabelonen og brugerens profil. Bogen
 // oprettes, når opsætningen er færdig, så emnerne kommer med, når bogtypen

@@ -33,7 +33,8 @@ export const OrderSchema = z.discriminatedUnion('kind', [
   OrderBase.extend({ kind: z.literal('gift'), gift: GiftSchema }),
   OrderBase.extend({
     kind: z.literal('book'),
-    // id er null, når bogen er slettet; købet står der stadig.
+    // id er null, når bogen er slettet; købet står der stadig. Titlen er tom,
+    // når bogen er slettet helt.
     book: z.object({ id: z.uuid().nullable(), title: z.string() }),
   }),
 ]);

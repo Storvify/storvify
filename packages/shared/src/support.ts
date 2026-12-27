@@ -63,8 +63,21 @@ export const CreateContactRequestSchema = z.object({
 });
 export type CreateContactRequest = z.infer<typeof CreateContactRequestSchema>;
 
+/**
+ * Kontaktformularen på landingen, uden login. website er et felt, mennesker
+ * ikke ser; er det udfyldt, er afsenderen en robot.
+ */
+export const CreatePublicContactSchema = CreateContactRequestSchema.omit({ topic: true }).extend({
+  locale: LocaleSchema,
+  website: z.string().max(200).default(''),
+});
+export type CreatePublicContact = z.infer<typeof CreatePublicContactSchema>;
+
 /** Højst så mange af hver slags pr. bruger i timen. */
 export const SUPPORT_RATE_LIMIT_PER_HOUR = 10;
+
+/** Højst så mange beskeder fra landingens kontaktformular pr. IP i timen. */
+export const PUBLIC_CONTACT_LIMIT_PER_HOUR = 5;
 
 /** Admin: én feedback med den bruger, der skrev den. */
 export const AdminFeedbackSchema = z.object({

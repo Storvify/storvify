@@ -1,3 +1,4 @@
+import { ACCOUNT_REOPEN_DAYS } from './account';
 import type { Locale } from './locale';
 
 // Minimumsteksten til privatliv og vilkår. Vises i modalen på login og opret
@@ -30,6 +31,26 @@ export const CONTACT_EMAIL = 'mail@storvify.com';
  */
 export const SUPPORT_EMAIL = 'support@storvify.com';
 
+/**
+ * Yngste alder for at bruge Storvify: den danske grænse for selv at give
+ * samtykke (databeskyttelsesloven § 6). Sat 22. dec. 2026, ikke juridisk
+ * tjekket. Står her og ikke i profile.ts af samme grund som SUPPORT_EMAIL.
+ */
+export const MIN_AGE = 15;
+
+/**
+ * Alderen for at betale i iPhone-appen. Apple kræver en spærring for forældre
+ * ved hvert køb uden om Apple for yngre, men kun hvis de får det tilbudt.
+ */
+export const APP_PURCHASE_AGE = 18;
+
+/**
+ * Så længe gemmer vi beskeder til os uden en konto, regnet fra den seneste
+ * besked i tråden. Retention-jobbet sletter dem. Står her og ikke i support.ts
+ * af samme grund som SUPPORT_EMAIL.
+ */
+export const SUPPORT_THREAD_KEEP_MONTHS = 12;
+
 export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   da: {
     privacy: {
@@ -49,19 +70,21 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
             'Dit sprogvalg og de historier, du fortæller og skriver i Storvify.',
             'En kort prøve af din stemme, hvis du har sagt ja til, at bogen læses op med den.',
             'Dine køb: hvad du har købt, beløbet, tidspunktet og typen af betaling, fx MobilePay eller kort. Dit kortnummer går direkte til Stripe, og vi ser det aldrig.',
+            'Det, du skriver til os, når du kontakter os: dit navn, din mail, din besked og eventuelle filer, du sender med.',
           ],
         },
         {
           heading: 'Hvorfor',
           body: [
             'For at give dig en konto, logge dig ind, gemme dine historier og lave dine bøger. Vi sender kun mails, der handler om din konto, medmindre du selv siger ja til mere.',
+            'Skriver du til os, bruger vi dine oplysninger til at svare dig og hjælpe dig. Det sker ud fra vores legitime interesse i at besvare henvendelser.',
           ],
         },
         {
           heading: 'Dine samtykker',
           body: [
             'Nogle ting gør vi kun, fordi du har sagt ja. Hvert samtykke er et flueben for sig, og vi gemmer, hvornår du sagde ja, og til hvilken tekst.',
-            'Din fortælling: Det, du fortæller, rummer ofte personlige oplysninger, fx om helbred eller tro. Vi optager det, skriver det ned og bruger det til din bog, fordi du har givet samtykke til det, da du startede. Samtykket er påkrævet, for uden det kan bogen ikke skrives. Du trækker det tilbage ved at slette din konto, og så sletter vi dine svar og bøger.',
+            'Din fortælling: Det, du fortæller, rummer ofte personlige oplysninger, fx om helbred eller tro. Vi optager det, skriver det ned og bruger det til din bog, fordi du har givet samtykke til det, da du startede. Samtykket er påkrævet, for uden det kan bogen ikke skrives. Du trækker det tilbage ved at slette din konto. Dine svar og bøger bliver skjult med det samme og slettet, når fristen for at fortryde er gået.',
             'Din stemme: Vil du have bogen læst op med din egen stemme, beder vi om et ekstra samtykke. Vi gemmer en kort prøve af din stemme og laver en kopi af den, som kun findes, mens oplæsningen bliver lavet. Det er frivilligt. Slår du det fra under indstillinger, sletter vi prøven med det samme.',
             'Hjælp os med at gøre Storvify bedre: Frivilligt. Hvad det dækker, står under Cookies, og du kan ændre det under indstillinger.',
           ],
@@ -86,7 +109,12 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Hvor længe',
           body: [
-            'Så længe du har en konto. Beder du os slette den, sletter vi dine oplysninger, medmindre loven kræver, at vi gemmer noget, for eksempel regnskab.',
+            `Så længe du har en konto. Du kan selv slette den under Indstillinger. Så lukkes den med det samme, og du har ${ACCOUNT_REOPEN_DAYS} dage til at fortryde. Derefter sletter vi din profil, dine bøger, svar og optagelser, din stemme og familiens adgang til dine bøger.`,
+            'Dine køb gemmer vi uden dit navn, din mail og bogens titel, fordi loven kræver, at vi gemmer vores regnskab i mindst 5 år. Stripe gemmer også selv oplysninger om betalingen.',
+            'Har du købt en gave, gælder den stadig, når din konto er slettet. Derfor gemmer vi gavebeviset med modtagerens navn og mail, det navn, du skrev som afsender, og din hilsen.',
+            `Beskeder til os, der er knyttet til din konto, sletter vi sammen med den. Andre beskeder, fx fra kontaktformularen på hjemmesiden, sletter vi ${SUPPORT_THREAD_KEEP_MONTHS} måneder efter den seneste besked i samtalen.`,
+            'Vores sikkerhedskopier bliver slettet løbende. Der kan gå op til 30 dage, før det, vi har slettet, også er væk dér.',
+            'Har du sagt ja til at hjælpe os med at gøre Storvify bedre, slettes målingerne af, hvordan du har brugt appen, senest efter 1 år.',
           ],
         },
         {
@@ -99,7 +127,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Vilkår',
-      updated: 'Senest opdateret 25. november 2026',
+      updated: 'Senest opdateret 22. december 2026',
       sections: [
         {
           heading: 'Om Storvify',
@@ -110,7 +138,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Din konto',
           body: [
-            'Du skal være mindst 13 år eller have en forælders tilladelse. Hold din adgangskode for dig selv. Du er ansvarlig for det, der sker på din konto.',
+            `Du skal være mindst ${MIN_AGE} år. Hold din adgangskode for dig selv. Du er ansvarlig for det, der sker på din konto.`,
           ],
         },
         {
@@ -174,19 +202,21 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
             'Your language choice and the stories you tell and write in Storvify.',
             'A short sample of your voice, if you have agreed to have the book read aloud with it.',
             'Your purchases: what you bought, the amount, the time and the type of payment, such as MobilePay or card. Your card number goes straight to Stripe, and we never see it.',
+            'What you send us when you contact us: your name, your email, your message and any files you attach.',
           ],
         },
         {
           heading: 'Why',
           body: [
             'To give you an account, sign you in, keep your stories and make your books. We only send emails about your account unless you agree to more.',
+            'If you write to us, we use your information to reply and help you. We do this based on our legitimate interest in answering enquiries.',
           ],
         },
         {
           heading: 'Your consents',
           body: [
             'Some things we only do because you said yes. Each consent is its own checkbox, and we store when you said yes and to which text.',
-            'Your story: What you tell often includes personal information, such as health or faith. We record it, transcribe it and use it for your book because you consented to this when you started. This consent is required, because the book cannot be written without it. You withdraw it by deleting your account, and we then delete your answers and books.',
+            'Your story: What you tell often includes personal information, such as health or faith. We record it, transcribe it and use it for your book because you consented to this when you started. This consent is required, because the book cannot be written without it. You withdraw it by deleting your account. Your answers and books are hidden right away and deleted when the time to change your mind has passed.',
             'Your voice: If you want the book read aloud in your own voice, we ask for a separate consent. We store a short sample of your voice and make a copy of it that only exists while the reading is being made. It is optional. If you turn it off in settings, we delete the sample right away.',
             'Help us make Storvify better: Optional. What it covers is described under Cookies, and you can change it in settings.',
           ],
@@ -211,7 +241,12 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'How long',
           body: [
-            'For as long as you have an account. If you ask us to delete it, we delete your information unless the law requires us to keep something, such as accounting records.',
+            `For as long as you have an account. You can delete it yourself in Settings. It then closes right away, and you have ${ACCOUNT_REOPEN_DAYS} days to change your mind. After that we delete your profile, your books, answers and recordings, your voice and your family’s access to your books.`,
+            'We keep your purchases without your name, your email or the book’s title, because the law requires us to keep our accounting records for at least 5 years. Stripe also keeps its own record of the payment.',
+            'If you bought a gift, it is still valid after your account is deleted. That is why we keep the gift card with the recipient’s name and email, the sender name you wrote and your message.',
+            `We delete messages to us that are linked to your account together with the account. We delete other messages, such as those from the contact form on our website, ${SUPPORT_THREAD_KEEP_MONTHS} months after the latest message in the conversation.`,
+            'Our backups are deleted on a rolling basis. It can take up to 30 days before what we have deleted is gone from them too.',
+            'If you agreed to help us make Storvify better, the data about how you used the app is deleted within 1 year.',
           ],
         },
         {
@@ -224,7 +259,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Terms',
-      updated: 'Last updated 25 November 2026',
+      updated: 'Last updated 22 December 2026',
       sections: [
         {
           heading: 'About Storvify',
@@ -235,7 +270,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Your account',
           body: [
-            'You must be at least 13 or have a parent’s permission. Keep your password to yourself. You are responsible for what happens on your account.',
+            `You must be at least ${MIN_AGE}. Keep your password to yourself. You are responsible for what happens on your account.`,
           ],
         },
         {

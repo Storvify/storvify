@@ -40,6 +40,7 @@ export const AdminActionSchema = z.enum([
   'report_reasonable',
   'report_not_reasonable',
   'thresholds_changed',
+  'audio_retried',
 ]);
 export type AdminAction = z.infer<typeof AdminActionSchema>;
 
@@ -52,7 +53,9 @@ export const AdminTargetSchema = z.enum([
   'feedback',
   'question',
   'follow_up_report',
+  'chapter_report',
   'follow_up_thresholds',
+  'book',
 ]);
 export type AdminTarget = z.infer<typeof AdminTargetSchema>;
 
@@ -247,6 +250,7 @@ export const AdminActionAreaSchema = z.enum([
   'feedback',
   'question',
   'follow_up',
+  'book',
 ]);
 export type AdminActionArea = z.infer<typeof AdminActionAreaSchema>;
 
@@ -274,6 +278,7 @@ export const ADMIN_ACTION_AREA: Record<AdminAction, AdminActionArea> = {
   report_reasonable: 'follow_up',
   report_not_reasonable: 'follow_up',
   thresholds_changed: 'follow_up',
+  audio_retried: 'book',
 };
 
 /** Handlingerne i et område, i samme rækkefølge som AdminActionSchema. */
