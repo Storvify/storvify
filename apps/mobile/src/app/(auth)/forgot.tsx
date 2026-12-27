@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { AuthScreen } from '../../components/auth/auth-screen';
 import { VerifyCode } from '../../components/auth/verify-code';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
@@ -74,7 +74,7 @@ export default function Forgot() {
             {t('signup.passwordHint', { min: PASSWORD_MIN_LENGTH })}
           </Text>
         </View>
-        {error ? <Alert message={error} /> : null}
+        {error ? <ErrorToast message={error} /> : null}
         <Button label={pending ? t('newPassword.submitting') : t('newPassword.submit')} loading={pending} onPress={save} />
       </AuthScreen>
     );
@@ -97,7 +97,7 @@ export default function Forgot() {
         </Text>
       </View>
       <Field label={t('login.email')} kind="email" value={email} onChangeText={setEmail} placeholder={t('login.emailPlaceholder')} />
-      {error ? <Alert message={error} /> : null}
+      {error ? <ErrorToast message={error} /> : null}
       <Button label={pending ? t('forgot.submitting') : t('forgot.submit')} loading={pending} className="min-h-[56px]" onPress={send} />
     </AuthScreen>
   );

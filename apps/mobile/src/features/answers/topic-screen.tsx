@@ -29,14 +29,12 @@ import { Redirect, router, useFocusEffect, useNavigation, usePreventRemove, type
 import { useCallback, useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Header } from '../../components/ui/header';
 import { Loading } from '../../components/ui/loading';
@@ -55,6 +53,8 @@ import { TellMore } from './tell-more';
 import { TextArea } from './text-area';
 import { ThreadRow } from './thread-row';
 import { Loader } from '../../components/ui/loader';
+import { ErrorToast } from '../../components/ui/toast';
+import { usePageGutter } from '../../lib/tablet';
 
 type Topic = BookAnswers['topics'][number];
 
@@ -117,6 +117,7 @@ function TopicEditor({
   const { t, locale } = useI18n();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter();
   const navigation = useNavigation();
   const update = useUpdateAnswer(id);
   const removal = useUpdateAnswer(id);
@@ -279,10 +280,10 @@ function TopicEditor({
     return { text: t('answers.words', { count: countWords(group.answers.map(draftOf).join(' ')) }) };
   }
 
-  const footer = { paddingBottom: Math.max(16, insets.bottom) };
+  const footer = { paddingBottom: Math.max(16, insets.bottom), ...gutter };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-base-100">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-base-100">
       <Header
         title={topic.title}
         backLabel={t('answers.toAnswers')}
@@ -291,6 +292,7 @@ function TopicEditor({
       <ScrollView
         className="flex-1"
         contentContainerClassName="gap-5 px-4 pb-8 pt-4"
+        contentContainerStyle={gutter}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
@@ -461,7 +463,7 @@ function TopicEditor({
       ) : changed.length > 0 || update.isPending ? (
         // Står kun, når der er rettet noget.
         <View style={footer} className="gap-3 border-t border-base-300 bg-base-100 px-4 pt-3">
-          {update.isError ? <Alert message={t('answers.saveError')} /> : null}
+          {update.isError ? <ErrorToast message={t('answers.saveError')} /> : null}
           <Button label={t('answers.save')} loading={update.isPending} onPress={() => void save()} />
         </View>
       ) : null}

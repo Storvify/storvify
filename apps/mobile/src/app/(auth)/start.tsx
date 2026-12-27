@@ -4,11 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { AuthScreen } from '../../components/auth/auth-screen';
 import { Button } from '../../components/ui/button';
 import { Logo } from '../../components/ui/logo';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { themeVars } from '../../lib/theme';
+import { useTablet } from '../../lib/tablet';
 
 const shade = tokens.colors.light.primary;
 
@@ -21,6 +23,27 @@ export default function Start() {
   const focused = useIsFocused();
   // Med meget stor tekst når teksten op over ansigterne, så er billedet mørkt hele vejen.
   const largeText = useWindowDimensions().fontScale > 1.4;
+  const text = (
+    <View className="gap-3">
+      <Text variant="h1" accessibilityRole="header" maxFontSizeMultiplier={1.5} className="text-[34px] leading-[40px]">
+        {t('mobile.start.title')}
+      </Text>
+      <Text maxFontSizeMultiplier={2}>{t('mobile.start.lead')}</Text>
+    </View>
+  );
+  const signup = <Button label={t('login.toSignup')} className="min-h-[56px]" onPress={() => router.push('/signup')} />;
+  // På en tablet står den som login: teksten til venstre og billedet til højre.
+  if (useTablet()) {
+    return (
+      <AuthScreen>
+        {text}
+        <View className="gap-3">
+          {signup}
+          <Button variant="soft" label={t('mobile.start.haveAccount')} className="min-h-[56px]" onPress={() => router.push('/login')} />
+        </View>
+      </AuthScreen>
+    );
+  }
   return (
     <View style={[themeVars.dark, { backgroundColor: shade }]} className="flex-1">
       {/* Skærmen ligger under login, så den må kun styre statuslinjen, når den ses. */}
@@ -50,14 +73,9 @@ export default function Start() {
           <Logo tone="cream" />
         </View>
         <View className="gap-7">
+          {text}
           <View className="gap-3">
-            <Text variant="h1" accessibilityRole="header" maxFontSizeMultiplier={1.5} className="text-[34px] leading-[40px]">
-              {t('mobile.start.title')}
-            </Text>
-            <Text maxFontSizeMultiplier={2}>{t('mobile.start.lead')}</Text>
-          </View>
-          <View className="gap-3">
-            <Button label={t('login.toSignup')} className="min-h-[56px]" onPress={() => router.push('/signup')} />
+            {signup}
             <View className="rounded-field bg-base-content/20">
               <Button variant="ghost" label={t('mobile.start.haveAccount')} className="min-h-[56px]" onPress={() => router.push('/login')} />
             </View>

@@ -1,4 +1,4 @@
-import { currentStagePath, newBookPath, type Book, type SentBookStage } from '@storvify/shared';
+import { bookPath, currentStagePath, newBookPath, type Book, type PayableBooks, type SentBookStage } from '@storvify/shared';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -19,7 +19,7 @@ const talking: SentBookStage[] = ['interview', 'memories'];
  */
 export function ContinueCard({ book }: { book: Book }) {
   const { t } = useI18n();
-  const { stage, percent } = book.progress;
+  const { stage, percent, actor } = book.progress;
   // Bogen er skrevet, men låst, til den bliver købt: intet at fortsætte og ingen bjælke at fylde.
   const locked = stage === 'sample';
   const counting = counted(book);
@@ -32,7 +32,7 @@ export function ContinueCard({ book }: { book: Book }) {
           {t(
             locked
               ? 'continue.readyEyebrow'
-              : stage === 'writing' || stage === 'voicing'
+              : stage === 'writing' || (stage === 'voicing' && actor !== 'user')
                 ? 'continue.writingEyebrow'
                 : 'continue.eyebrow',
           )}
@@ -45,7 +45,7 @@ export function ContinueCard({ book }: { book: Book }) {
           ? [t('continue.readyLead')]
           : // Under oplæsningen arbejder vi: "Kapitel 6 af 6" ville ligne, at der var noget at gøre.
             stage === 'voicing'
-            ? [t('continue.voicingLead')]
+            ? [t(actor === 'user' ? 'books.stage.voicing.user' : 'continue.voicingLead')]
             : book[counting].total > 0
             ? [t(`continue.lastActive.${counting}`, book[counting])]
             : []
@@ -85,11 +85,40 @@ export function ExampleContinueCard() {
   );
 }
 
+/** Forsiden uden bøger, når turen er slut: én boks, der begynder den første bog. */
+export function FirstBookCard() {
+  const { t } = useI18n();
+  return (
+    <Panel
+      title={t('library.empty')}
+      lines={[t('books.newHint')]}
+      icon="plus"
+      label={t('continue.example.button')}
+      onPress={() => router.push(newBookPath() as Href)}
+    />
+  );
+}
+
 function Eyebrow({ children }: { children: string }) {
   return (
     <Text variant="label" muted>
       {children}
     </Text>
+  );
+}
+
+/** En bog, en anden beder brugeren betale (docs/DOMAIN.md, "En voksen betaler"). */
+export function PayableCard({ book }: { book: PayableBooks['books'][number] }) {
+  const { t } = useI18n();
+  return (
+    <Panel
+      cover={<CoverStripe cover={book.coverColor} />}
+      title={book.fromName ? t('payer.from', { from: book.fromName }) : t('payer.fromNoName')}
+      lines={[book.title]}
+      icon="card"
+      label={t('payer.seePrice')}
+      onPress={() => router.push(bookPath(book.id, 'pay') as Href)}
+    />
   );
 }
 
@@ -104,8 +133,8 @@ function Panel({
   onPress,
   faded = false,
 }: {
-  eyebrow: ReactNode;
-  cover: ReactNode;
+  eyebrow?: ReactNode;
+  cover?: ReactNode;
   title: string;
   lines: string[];
   percent?: number;
@@ -120,18 +149,18 @@ function Panel({
   // I mørk står knappen lys (primary) som de andre hovedknapper; i lys er den koral.
   const dark = scheme === 'dark';
   return (
-    <View className="gap-5 rounded-box border border-base-300 bg-base-200 p-5">
+    <View className="gap-5 rounded-box border border-base-300 bg-base-200 p-5 md:px-[40px] md:py-[32px]">
       {/* Eksemplets mærke står over den nedtonede del, så det kan læses. */}
       {faded ? eyebrow : null}
       <View className={`flex-row gap-3 ${faded ? 'opacity-60' : ''}`}>
         {cover}
         <View className="min-w-0 flex-1 gap-1">
           {faded ? null : eyebrow}
-          <Text variant="h3" accessibilityRole="header" numberOfLines={3} className="font-sans-bold text-[22px] leading-[27px]">
+          <Text variant="h3" accessibilityRole="header" numberOfLines={3} className="font-sans-bold text-[22px] leading-[27px] md:text-[28px] md:leading-[34px]">
             {title}
           </Text>
           {lines.map((line) => (
-            <Text key={line} variant="bodySm" muted>
+            <Text key={line} variant="bodySm" muted className="md:text-[18px] md:leading-[27px]">
               {line}
             </Text>
           ))}
@@ -150,7 +179,7 @@ function Panel({
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
-        className={`min-h-14 flex-row items-center justify-center gap-2 rounded-field px-6 py-2 active:opacity-80 ${dark ? 'bg-primary' : 'bg-secondary'}`}
+        className={`min-h-14 flex-row items-center justify-center gap-2 rounded-field px-6 py-2 active:opacity-80 md:self-start md:px-[28px] ${dark ? 'bg-primary' : 'bg-secondary'}`}
       >
         <Icon name={icon} size={22} color={dark ? colors.primaryContent : colors.secondaryContent} />
         <Text className={`shrink text-center font-sans-bold ${dark ? 'text-primary-content' : 'text-secondary-content'}`}>{label}</Text>

@@ -1,9 +1,9 @@
 import { useSaveTextAnswer } from '@storvify/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../interview/text-drafts';
@@ -64,7 +64,7 @@ export function WriteMemory({
   return (
     <View className="w-full gap-4 rounded-box border border-base-300 bg-base-100 px-4 py-5">
       <Text className="font-sans-bold">{question ?? t('memories.textLabel')}</Text>
-      {save.isError ? <Alert message={t('memories.saveError')} /> : null}
+      {save.isError ? <ErrorToast message={t('memories.saveError')} /> : null}
       <TextInput
         autoFocus
         multiline

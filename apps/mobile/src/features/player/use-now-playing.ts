@@ -1,5 +1,5 @@
 import { useBook, useBookAudio, useBookChapters, useChapterTrack } from '@storvify/api-client';
-import { sentences, type ChapterWord } from '@storvify/shared';
+import { readByText, sentences, type ChapterWord } from '@storvify/shared';
 import { useMemo } from 'react';
 import { useI18n } from '../../i18n/i18n';
 import { usePlayer } from './use-player';
@@ -21,11 +21,7 @@ export function useNowPlaying(bookId: string) {
     book,
     chapterTitle: chapter?.title ?? '',
     chapterLabel: text ? t('player.chapter', { current: chapterIndex + 1, total: text.chapters.length }) : '',
-    voice: !audio
-      ? ''
-      : audio.voice === 'own'
-        ? t('player.ownVoice')
-        : t('player.stockVoice', { name: t(`sample.voices.${audio.voice}`) }),
+    voice: audio && book ? readByText(audio.voice, book, t) : '',
     lines,
     words: track?.words ?? NO_WORDS,
   };

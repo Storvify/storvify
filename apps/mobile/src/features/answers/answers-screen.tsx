@@ -14,18 +14,19 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Header } from '../../components/ui/header';
 import { Loading } from '../../components/ui/loading';
 import { ProgressBar } from '../../components/ui/progress-bar';
 import { Sheet } from '../../components/ui/sheet';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { TopicRing } from '../interview/topic-progress';
 import { BackTo } from './back-to';
 import { HelpButton, HelpSheet, useGuide } from './help-sheet';
+import { usePageGutter } from '../../lib/tablet';
 
 type Topic = BookAnswers['topics'][number];
 
@@ -37,6 +38,7 @@ type Topic = BookAnswers['topics'][number];
 export function AnswersScreen({ id }: { id: string }) {
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter();
   const { data: book, isPending, error } = useBook(id);
   const answers = useBookAnswers(id, locale);
   const story = useBookStory(id, locale);
@@ -96,7 +98,7 @@ export function AnswersScreen({ id }: { id: string }) {
       />
       <ScrollView
         contentContainerClassName="gap-3 px-4 pt-4"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32, ...gutter }}
       >
         {/* Forklaringen står i guiden, så længe svarene kan rettes. */}
         {!editable ? (
@@ -225,7 +227,7 @@ function BookCard({
       {editable ? (
         <View className="mt-4 gap-3">
           <Text muted>{tip}</Text>
-          {failed ? <Alert message={t('facts.startError')} /> : null}
+          {failed ? <ErrorToast message={t('facts.startError')} /> : null}
           <Button label={t('answers.gather')} loading={pending} disabled={!enough} onPress={onGather} />
         </View>
       ) : null}

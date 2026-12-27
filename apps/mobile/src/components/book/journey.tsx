@@ -19,6 +19,7 @@ import { useTheme } from '../../lib/theme';
 import { Icon, type IconName } from '../icons';
 import { ProgressBar } from '../ui/progress-bar';
 import { Text } from '../ui/text';
+import { BlockedAudioCard } from './blocked-audio';
 import { NowDot, WorkingArc } from './motion';
 import { WaitingProgress } from './waiting-progress';
 
@@ -141,7 +142,7 @@ export function Journey({
                   ((step === 'facts' && extracting) ||
                     (step === 'sample' && drafting) ||
                     (step === 'review' && stage === 'writing') ||
-                    step === 'voicing')
+                    (step === 'voicing' && book.progress.actor !== 'user'))
                 }
               />
               {last ? null : <View className={`w-1 flex-1 ${index < currentIndex ? 'bg-primary' : 'bg-base-300'}`} />}
@@ -419,7 +420,7 @@ function VoicingProgress({ book }: { book: Book }) {
   }, [allReady, id, queryClient]);
 
   if (!audio.data) return null;
-  const delayed = chapters.some((chapter) => chapter.status === 'failed');
+  const delayed = chapters.some((chapter) => chapter.status === 'failed' && !chapter.blocked);
   const label = t('voicing.progress', { done, total });
   return (
     <>
@@ -439,6 +440,17 @@ function VoicingProgress({ book }: { book: Book }) {
           </Text>
         ) : null}
       </View>
+      {chapters.map((chapter) =>
+        chapter.blocked ? (
+          // Nøglen skifter, når forslaget kommer, så felterne får det.
+          <BlockedAudioCard
+            key={`${chapter.chapterId}-${chapter.blocked.state}`}
+            bookId={id}
+            chapter={chapter}
+            blocked={chapter.blocked}
+          />
+        ) : null,
+      )}
       <PillLink onCard icon="book" label={t('voicing.read')} onPress={() => router.push(bookPath(book, 'review') as Href)} />
     </>
   );

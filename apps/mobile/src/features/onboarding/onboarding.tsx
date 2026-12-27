@@ -1,6 +1,6 @@
 import { useCompleteOnboarding } from '@storvify/api-client';
 import { newBookPath, type AppTextKey } from '@storvify/shared';
-import { router, type Href } from 'expo-router';
+import { router, useIsFocused, useNavigation, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -16,15 +16,41 @@ import { tourTarget, type TourName } from './tour-target';
 
 // Onboardingen i biblioteket for en ny bruger, som på web (#119,
 // docs/STORY_FLOW.md): først en velkomst med "Sådan bliver din bog til" (#128).
-// "Opret min bog" går til "Hvilken bog vil du skabe?", "Ikke nu" viser en kort
-// tur, og krydset lukker det hele. Profilen markeres som onboardet, når
-// brugeren går videre til en bog, lukker velkomsten, eller turen er slut eller
+// "Opret min bog" går til "Hvilken bog vil du skabe?", og turen venter, til man
+// kommer tilbage. "Ikke nu" viser turen med det samme, og krydset lukker det
+// hele. Har brugeren allerede en bog, springes velkomsten over. Profilen
+// markeres som onboardet, når velkomsten lukkes, eller turen er slut eller
 // springes over. Webbens video er ikke med, fordi den kræver et nyt native build.
 
-type Phase = 'welcome' | 'tour' | 'done';
+// away: væk fra biblioteket. back: tilbage, men turen er ikke begyndt.
+type Phase = 'welcome' | 'away' | 'back' | 'tour' | 'done';
 
-export function Onboarding({ userId, scrollBy }: { userId: string; scrollBy: (dy: number, animated: boolean) => void }) {
-  const [phase, setPhase] = useState<Phase>('welcome');
+export function Onboarding({
+  userId,
+  hasBook,
+  loading,
+  scrollBy,
+}: {
+  userId: string;
+  hasBook: boolean;
+  // Bøgerne hentes. Turen venter, så målene ikke flytter sig under den.
+  loading: boolean;
+  scrollBy: (dy: number, animated: boolean) => void;
+}) {
+  const navigation = useNavigation();
+  const focused = useIsFocused();
+  const [phase, setPhase] = useState<Phase>(() => (!hasBook ? 'welcome' : focused ? 'back' : 'away'));
+  // iOS kan ikke vise turens Modal, mens skærmen glider ind.
+  useEffect(
+    () => navigation.addListener('transitionEnd' as never, () => setPhase((now) => (now === 'away' ? 'back' : now))),
+    [navigation],
+  );
+  // I næste billede, så bøgerne står på skærmen, før turen leder efter sine mål.
+  useEffect(() => {
+    if (phase !== 'back' || !focused || loading) return;
+    const frame = requestAnimationFrame(() => setPhase('tour'));
+    return () => cancelAnimationFrame(frame);
+  }, [phase, focused, loading]);
   const complete = useCompleteOnboarding(userId);
   // Lukker med det samme i stedet for at vente på, at profilen er gemt.
   const finish = useCallback(() => {
@@ -36,7 +62,7 @@ export function Onboarding({ userId, scrollBy }: { userId: string; scrollBy: (dy
     return (
       <Welcome
         onCreate={() => {
-          finish();
+          setPhase('away');
           router.push(newBookPath() as Href);
         }}
         onLater={() => setPhase('tour')}

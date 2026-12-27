@@ -14,6 +14,7 @@ import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { HelpButton } from '../answers/help-sheet';
+import { ReportTextLink } from '../review/report-text';
 import { OwnVoice, RedoOwnVoice } from '../voice/own-voice';
 import { RecordVoice, type RecordReason } from '../voice/record-voice';
 import { clipId, Dock, DockAction, SamplePlayer } from './dock';
@@ -21,6 +22,7 @@ import { ReadAlong } from './read-along';
 import { SampleGuide } from './sample-guide';
 import { Unlock } from './unlock';
 import { useBuy } from './use-buy';
+import { usePageGutter } from '../../lib/tablet';
 
 /**
  * Smagsprøven og købet (webbens pages/book/sample.tsx på mobilbredde):
@@ -100,6 +102,7 @@ function TopBar({ onHelp }: { onHelp?: () => void }) {
 function Listen({ id, book, sample }: { id: string; book: Book; sample: BookSample }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
+  const gutter = usePageGutter(768);
   const [guide, setGuide] = useState(false);
   const [record, setRecord] = useState<RecordReason | null>(null);
   const closeRecord = useCallback(() => setRecord(null), []);
@@ -158,7 +161,7 @@ function Listen({ id, book, sample }: { id: string; book: Book; sample: BookSamp
     <View className="flex-1 bg-base-100">
       <Stack.Screen options={{ gestureEnabled: true }} />
       <TopBar onHelp={() => setGuide(true)} />
-      <ScrollView className="flex-1" contentContainerClassName="gap-8 px-4 pb-10 pt-3">
+      <ScrollView className="flex-1" contentContainerClassName="gap-8 px-4 pb-10 pt-3" contentContainerStyle={gutter}>
         <View className="gap-2">
           <Text variant="h1" accessibilityRole="header">
             {t('sample.title')}
@@ -210,6 +213,8 @@ function Listen({ id, book, sample }: { id: string; book: Book; sample: BookSamp
             {sample.chapterTitle}
           </Text>
           <ReadAlong text={sample.text} words={track?.words ?? []} clipId={clipId(id, voice)} />
+          {/* Kun de afsnit, smagsprøven viser begyndelsen af. */}
+          <ReportTextLink bookId={id} index={0} shown={(p) => sample.text.includes(p.text.trim().slice(0, 30))} />
         </View>
         {ready ? null : <Unlock gift={gift} price={price} pages={sample.pages} />}
       </ScrollView>

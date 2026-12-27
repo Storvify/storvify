@@ -11,9 +11,10 @@ import { askStore } from './store';
 /**
  * Betalingen: butikkens besked, ordren i api'en og Stripes ark. Går den
  * igennem, viser overblikket takken og venter på webhooken; kun den markerer
- * bogen betalt.
+ * bogen betalt. Med onPaid bliver man på skærmen (en voksen, der har betalt for
+ * en andens bog og ikke kan åbne den).
  */
-export function usePayment(id: string) {
+export function usePayment(id: string, onPaid?: () => void) {
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const { mutateAsync } = useAppPayment(id);
   const { scheme, colors } = useTheme();
@@ -23,6 +24,7 @@ export function usePayment(id: string) {
 
   // Smagsprøven tages af stakken, så "tilbage" ikke viser købet igen.
   function thanks() {
+    if (onPaid) return onPaid();
     void queryClient.invalidateQueries({ queryKey: queryKeys.books.sample(id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.books.detail(id) });
     router.dismissTo('/');
@@ -60,7 +62,7 @@ export function usePayment(id: string) {
     } catch (err) {
       Sentry.captureException(err);
       // Er bogen betalt et andet sted imens, sender smagsprøvens svar brugeren videre.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.books.sample(id) });
+      void queryClient.invalidateQueries({ queryKey: onPaid ? queryKeys.payers.book(id) : queryKeys.books.sample(id) });
       setError('sample.checkoutError');
     } finally {
       setBusy(false);

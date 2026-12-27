@@ -4,9 +4,11 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { ClosedAccount } from '../../components/account/closed-account';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Loading } from '../../components/ui/loading';
+import { ToastHost } from '../../components/ui/toast';
 import { PlayerProvider } from '../../features/player';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/session';
@@ -41,9 +43,12 @@ function Themed() {
   return (
     <View style={themeVars[palette]} className="flex-1 bg-base-100">
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <PlayerProvider>
-        <Screens />
-      </PlayerProvider>
+      {/* Egen vært, så toasten får profilens tema og ikke telefonens. */}
+      <ToastHost>
+        <PlayerProvider>
+          <Screens />
+        </PlayerProvider>
+      </ToastHost>
     </View>
   );
 }
@@ -64,6 +69,9 @@ function Screens() {
       </View>
     );
   }
+
+  // En lukket konto kan kun genåbnes eller logges ud.
+  if (profile.closedAt) return <ClosedAccount userId={profile.id} closedAt={profile.closedAt} />;
 
   // Som RequireProfile på web: mangler navn, fødselsdag, vilkår eller samtykke 1,
   // er velkomsten den eneste skærm. Når den er gemt, skifter vagten til appen.
@@ -92,6 +100,7 @@ function Screens() {
         <Stack.Screen name="books/[id]/review/[number]" />
         <Stack.Screen name="books/[id]/sample" />
         <Stack.Screen name="books/[id]/buy" />
+        <Stack.Screen name="books/[id]/pay" />
         <Stack.Screen name="books/[id]/read/index" />
         <Stack.Screen name="books/[id]/read/[page]" />
       </Stack.Protected>

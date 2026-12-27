@@ -29,16 +29,17 @@ import {
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Redirect, router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../../i18n/i18n';
-import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Header } from '../ui/header';
 import { Loading } from '../ui/loading';
+import { ErrorToast } from '../ui/toast';
 import { BookTypePicker } from './book-type-picker';
 import { PeriodPicker } from './period-picker';
 import { BookContents, BookSummary, BookSummaryBar, TopicList, TopicModePicker } from './topic-picker';
+import { usePageGutter } from '../../lib/tablet';
 
 // Opsætningen af en ny bog, som apps/app (pages/book/book-setup.tsx, docs/STORY_FLOW.md).
 // Bogen oprettes først, når opsætningen er færdig, så et afbrudt forløb ikke
@@ -331,14 +332,15 @@ function SetupShell({
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter();
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-base-100">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-base-100">
       <Header title={title} backLabel={backLabel} />
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 pt-4" keyboardShouldPersistTaps="handled">
+      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 pt-4" contentContainerStyle={gutter} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
-      <View style={{ paddingBottom: Math.max(insets.bottom, 16) }} className="gap-4 bg-base-100 px-4 pt-3">
-        {error ? <Alert message={t('flow.error')} /> : null}
+      <View style={{ paddingBottom: Math.max(insets.bottom, 16), ...gutter }} className="gap-4 bg-base-100 px-4 pt-3">
+        {error ? <ErrorToast message={t('flow.error')} /> : null}
         {action}
       </View>
     </KeyboardAvoidingView>

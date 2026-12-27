@@ -12,8 +12,18 @@ const sources = {
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+// Filernes mål. Bredden regnes ud fra højden, så logoet ikke får luft i siderne og flugter med indholdet.
+const RATIO = 1422 / 424;
+
 // `tone` vælger en udgave uafhængigt af temaet, fx cream oven på forsidens foto.
-export function Logo({ className = 'h-10 w-40', tone }: { className?: string; tone?: keyof typeof sources }) {
+export function Logo({ height = 35, tone }: { height?: number; tone?: keyof typeof sources }) {
   const theme = useTheme();
-  return <Image source={sources[tone ?? theme.scheme]} accessibilityLabel="Storvify" resizeMode="contain" className={className} />;
+  return (
+    <Image
+      source={sources[tone ?? theme.scheme]}
+      accessibilityLabel="Storvify"
+      resizeMode="contain"
+      style={{ height, width: height * RATIO }}
+    />
+  );
 }

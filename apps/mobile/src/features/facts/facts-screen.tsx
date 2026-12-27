@@ -1,14 +1,14 @@
 import { useApproveFacts, useBook, useBookFacts, useBookStory, useStartFacts } from '@storvify/api-client';
 import { bookPath, inDoubt, isCheckedKind, type Fact } from '@storvify/shared';
 import { Redirect } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Header } from '../../components/ui/header';
 import { Loading } from '../../components/ui/loading';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { BackTo } from '../answers/back-to';
@@ -16,6 +16,7 @@ import { HelpButton, HelpSheet, useGuide } from '../answers/help-sheet';
 import { DoubtCard } from './doubt-card';
 import { Timeline } from './timeline';
 import { Understood } from './understood';
+import { usePageGutter } from '../../lib/tablet';
 
 /**
  * Faktatjekket (webbens pages/book/facts.tsx på mobilbredde): tidslinjen, det
@@ -38,7 +39,8 @@ export function FactsScreen({ id }: { id: string }) {
   if (status !== 'review' && status !== 'failed') return <BackTo href={bookPath(id, 'story')} />;
 
   return (
-    <View className="flex-1 bg-base-100">
+    // På iOS flytter ScrollView selv feltet fri af tastaturet (automaticallyAdjustKeyboardInsets).
+    <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} className="flex-1 bg-base-100">
       <Header
         title={t('facts.pageTitle')}
         backLabel={t('book.toOverview')}
@@ -46,7 +48,7 @@ export function FactsScreen({ id }: { id: string }) {
       />
       {review ? <Review id={id} facts={facts.data.facts} /> : <Failed id={id} />}
       {review && guide.open ? <FactsGuide onClose={guide.close} /> : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -54,13 +56,14 @@ export function FactsScreen({ id }: { id: string }) {
 function Failed({ id }: { id: string }) {
   const { t } = useI18n();
   const start = useStartFacts(id);
+  const gutter = usePageGutter();
   return (
-    <ScrollView contentContainerClassName="gap-3 px-4 pb-8 pt-4">
+    <ScrollView contentContainerClassName="gap-3 px-4 pb-8 pt-4" contentContainerStyle={gutter}>
       <Text variant="h1" accessibilityRole="header">
         {t('facts.failed')}
       </Text>
       <Text muted>{t('facts.failedLead')}</Text>
-      {start.isError ? <Alert message={t('facts.startError')} /> : null}
+      {start.isError ? <ErrorToast message={t('facts.startError')} /> : null}
       <Button label={t('facts.retry')} loading={start.isPending} onPress={() => start.mutate()} className="mt-4" />
     </ScrollView>
   );
@@ -69,6 +72,7 @@ function Failed({ id }: { id: string }) {
 function Review({ id, facts }: { id: string; facts: Fact[] }) {
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter();
   const approve = useApproveFacts(id);
   const story = useBookStory(id, locale);
   const titles = new Map(story.data?.topics.map((topic) => [topic.key, topic.title]) ?? []);
@@ -86,6 +90,7 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
       <ScrollView
         className="flex-1"
         contentContainerClassName="gap-8 px-4 pb-8 pt-4"
+        contentContainerStyle={gutter}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
@@ -126,10 +131,10 @@ function Review({ id, facts }: { id: string; facts: Fact[] }) {
       </ScrollView>
 
       <View
-        style={{ paddingBottom: Math.max(16, insets.bottom) }}
+        style={{ paddingBottom: Math.max(16, insets.bottom), ...gutter }}
         className="gap-2.5 border-t border-base-300 bg-base-100 px-4 pt-3"
       >
-        {approve.isError ? <Alert message={t('facts.approveError')} /> : null}
+        {approve.isError ? <ErrorToast message={t('facts.approveError')} /> : null}
         {/* Efter godkendelsen er status "approved", og skærmen går selv videre. */}
         <Button
           label={t('facts.approve')}

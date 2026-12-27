@@ -51,6 +51,7 @@ export function ToldSheet({
 
   return (
     <Sheet
+      maxWidth={768}
       full
       onClose={onClose}
       header={

@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Icon, type IconName } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Sheet } from '../../components/ui/sheet';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 
@@ -86,7 +86,7 @@ export function AnswerMenu({
                 <Text numberOfLines={3}>{text}</Text>
               </View>
               <Text muted>{t('answers.deleteText')}</Text>
-              {deleteFailed ? <Alert message={t('answers.deleteError')} /> : null}
+              {deleteFailed ? <ErrorToast message={t('answers.deleteError')} /> : null}
               <View className="gap-2">
                 <Button
                   variant="error"
@@ -158,7 +158,7 @@ export function UnsavedSheet({
         return (
           <ScrollView className="shrink" contentContainerClassName="gap-4 px-6 pb-6 pt-4">
             <Text muted>{t('answers.unsavedText')}</Text>
-            {failed ? <Alert message={t('answers.saveError')} /> : null}
+            {failed ? <ErrorToast message={t('answers.saveError')} /> : null}
             <View className="gap-2">
               <Button
                 label={t('answers.save')}

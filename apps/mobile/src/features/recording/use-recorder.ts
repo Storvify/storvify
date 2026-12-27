@@ -2,6 +2,7 @@ import { MAX_ANSWER_SECONDS, type AudioMimeType } from '@storvify/shared';
 import * as Crypto from 'expo-crypto';
 import {
   RecordingPresets,
+  requestNotificationPermissionsAsync,
   requestRecordingPermissionsAsync,
   useAudioRecorder,
   useAudioRecorderState,
@@ -9,6 +10,7 @@ import {
   type RecordingStatus,
 } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 import { enterRecordingMode, leaveRecordingMode } from '../player/audio-mode';
 import { beginDraft, deleteDraft, deleteRecording, finishDraft, type Draft, type DraftKey } from './drafts';
 
@@ -31,6 +33,12 @@ const OPTIONS: RecordingOptions = {
 // optagelse deles hvert 5. minut, så en del kan sendes, før Cloudflare
 // afbryder en upload efter ca. 100 sekunder, også på langsomt net.
 const PART_SECONDS = 5 * 60;
+// Android giver ikke mikrofonen til en ny del, der starter i baggrunden: den
+// optager bare stilhed. Der skiftes derfor kun del, mens appen er fremme
+// (effekten i useRecorder), og i baggrunden fortsætter delen, til den ikke må
+// blive længere, og stopper så med "Gem".
+const android = Platform.OS === 'android';
+const PART_LIMIT_SECONDS = android ? MAX_ANSWER_SECONDS : PART_SECONDS;
 // Så længe skal mikrofonen give helt nul lyd, før skærmen siger det, som på
 // web (DEAD_SECONDS). Måleren giver -160 dBFS ved nul lyd; en mikrofon, der
 // virker, giver altid lidt støj langt over -120, også i et stille rum.
@@ -48,8 +56,9 @@ type Part = {
   roll: boolean;
   draftKey: DraftKey | null;
 };
-// Hvorfor optageren stoppes. null: den stoppede af sig selv ved loftet.
-type Stopping = 'stop' | 'park' | 'discard' | null;
+// Hvorfor optageren stoppes. roll: videre i en ny del. null: den stoppede af sig
+// selv ved loftet, eller med Stop i Androids notifikation.
+type Stopping = 'stop' | 'park' | 'discard' | 'roll' | null;
 
 /**
  * Optager ét svar med expo-audio. Appens udgave af webbens useRecorder med
@@ -82,7 +91,7 @@ export function useRecorder() {
       const current = part.current;
       if (!current) return;
       stopping.current = 'park';
-      const durationMs = lastDurationMs.current;
+      const durationMs = recordedMs();
       // Uden en nøgle (stemmeprøven) er der ingen kladde at hente ind igen, så lyden slettes.
       void recorderRef.current
         ?.stop()
@@ -107,6 +116,14 @@ export function useRecorder() {
   const draft = useRef<{ key: DraftKey | null; recording: Recording } | null>(null);
   // Delens optagne tid, som den sidst blev målt. Optageren nulstiller den, når den stopper.
   const lastDurationMs = useRef(0);
+  // Android stopper målingen (en timer), mens appen er i baggrunden, så dér
+  // tælles tiden med uret: det optagne før en pause, og hvornår den nu kører fra.
+  const clock = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
+  function recordedMs() {
+    if (!android) return lastDurationMs.current;
+    const { ms, since } = clock.current;
+    return since === null ? ms : ms + Date.now() - since;
+  }
   // Om delen er kommet i gang, så en pause fra systemet kan skelnes fra opstarten.
   const heard = useRef(false);
   // Hvor i tiden den nuværende del startede.
@@ -149,6 +166,7 @@ export function useRecorder() {
     heard.current = false;
     lastDurationMs.current = 0;
     recorder.record({ forDuration: limit });
+    clock.current = { ms: 0, since: Date.now() };
     setPartStart(from);
     // Blev der trykket stop midt i skiftet til en ny del, stoppes den nye med det samme.
     const requested = stopping.current;
@@ -165,7 +183,7 @@ export function useRecorder() {
     const done: Recording = {
       id: current.id,
       uri: finished.url ?? current.uri,
-      durationMs: Math.min(lastDurationMs.current, current.limit * 1000),
+      durationMs: Math.min(recordedMs(), current.limit * 1000),
     };
 
     if (why === 'discard' || finished.hasError || !finished.url || done.durationMs === 0) {
@@ -178,11 +196,11 @@ export function useRecorder() {
     }
     if (current.draftKey) void finishDraft(done.id, done.durationMs);
 
-    // Loftet er nået: delen gives videre, og optagelsen fortsætter i en ny.
-    if (why === null && current.roll && onPartRef.current) {
+    // Delen gives videre, og optagelsen fortsætter i en ny.
+    if ((why === 'roll' || (why === null && !android)) && current.roll && onPartRef.current) {
       onPartRef.current(done);
       const from = current.start + Math.round(done.durationMs / 1000);
-      record(from, PART_SECONDS, true, current.draftKey).catch(() => {
+      record(from, PART_LIMIT_SECONDS, true, current.draftKey).catch(() => {
         void leaveRecordingMode().catch(() => undefined);
         setError('failed');
         setState('idle');
@@ -215,13 +233,16 @@ export function useRecorder() {
       setError(permission ? 'denied' : 'failed');
       return false;
     }
+    // Android viser en notifikation, mens der optages i baggrunden, men fra
+    // Android 13 kun med lov. Et nej stopper ikke optagelsen.
+    if (android) await requestNotificationPermissionsAsync().catch(() => undefined);
     try {
       await enterRecordingMode();
       onPartRef.current = onPart ?? null;
       stopping.current = null;
       await record(
         offsetSeconds,
-        onPart ? PART_SECONDS : MAX_ANSWER_SECONDS - offsetSeconds,
+        onPart ? PART_LIMIT_SECONDS : MAX_ANSWER_SECONDS - offsetSeconds,
         Boolean(onPart),
         draftKey ?? null,
       );
@@ -244,6 +265,13 @@ export function useRecorder() {
     if (part.current) void recorder.stop().catch(() => undefined);
   }
 
+  // På Android skiftes delen her og ikke ved optagerens eget loft (PART_LIMIT_SECONDS).
+  // Målingen tegner skærmen igen, så længe appen er fremme, og så tjekkes tiden.
+  useEffect(() => {
+    if (!android || state !== 'recording' || !part.current?.roll || stopping.current) return;
+    if (AppState.currentState === 'active' && recordedMs() >= PART_SECONDS * 1000) stopAs('roll');
+  });
+
   function stop(then?: (recording: Recording) => void) {
     onRecorded.current = then ?? null;
     stopAs('stop');
@@ -252,12 +280,14 @@ export function useRecorder() {
   function pause() {
     if (state !== 'recording') return;
     recorder.pause();
+    clock.current = { ms: recordedMs(), since: null };
     setState('paused');
   }
 
   function resume() {
     if (state !== 'paused') return;
     recorder.record();
+    clock.current = { ...clock.current, since: Date.now() };
     setState('recording');
   }
 

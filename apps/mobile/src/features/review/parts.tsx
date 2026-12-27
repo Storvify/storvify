@@ -6,6 +6,7 @@ import { NowDot } from '../../components/book/motion';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
+import { usePageGutter } from '../../lib/tablet';
 
 /**
  * Bunden, der står fast nederst: en fejl, knappen og en note under den.
@@ -24,9 +25,10 @@ export function Footer({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter(768);
   return (
     <View
-      style={{ paddingBottom: Math.max(24, insets.bottom) }}
+      style={{ paddingBottom: Math.max(24, insets.bottom), ...gutter }}
       className="gap-3 border-t border-base-300 bg-base-100 px-4 pt-3"
     >
       {scrollHint ? <ScrollHint label={scrollHint} /> : null}

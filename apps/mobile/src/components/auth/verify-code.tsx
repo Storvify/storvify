@@ -3,16 +3,28 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
-import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
 import { Text } from '../ui/text';
+import { ErrorToast } from '../ui/toast';
 
 // Kodetrinnet efter opret konto, efter login med en mail, der ikke er bekræftet
-// endnu (signup), og når adgangskoden er glemt (recovery), som på web
+// endnu (signup), når adgangskoden er glemt (recovery), og når mailen skiftes fra
+// indstillinger (email_change, koden går til den nye mail), som på web
 // (apps/app components/auth/verify-code). Koden er lige sendt, når trinnet vises.
 // Passer koden, giver Supabase en session, og _layout skifter ruten.
-export function VerifyCode({ email, type, onBack }: { email: string; type: 'signup' | 'recovery'; onBack: () => void }) {
+// Fra indstillinger skifter ruten ikke, så der kaldes onVerified.
+export function VerifyCode({
+  email,
+  type,
+  onBack,
+  onVerified,
+}: {
+  email: string;
+  type: 'signup' | 'recovery' | 'email_change';
+  onBack: () => void;
+  onVerified?: () => void;
+}) {
   const { t } = useI18n();
   const [code, setCode] = useState('');
   const [pending, setPending] = useState<'verify' | 'resend' | null>(null);
@@ -32,7 +44,7 @@ export function VerifyCode({ email, type, onBack }: { email: string; type: 'sign
     setPending('verify');
     const { error } = await supabase.auth.verifyOtp({ email, token, type });
     // Ved succes skifter sessionen ruten; knappen forbliver optaget.
-    if (!error) return;
+    if (!error) return onVerified?.();
     setError(t(error.code === 'otp_expired' ? 'verify.errorCode' : 'verify.errorGeneric'));
     setCode('');
     setPending(null);
@@ -75,7 +87,7 @@ export function VerifyCode({ email, type, onBack }: { email: string; type: 'sign
         </Text>
       </View>
       <Field label={t('verify.code')} kind="code" value={code} onChangeText={onChange} />
-      {error ? <Alert message={error} /> : null}
+      {error ? <ErrorToast message={error} /> : null}
       {notice && !error ? <Text>{notice}</Text> : null}
       <Button
         label={pending === 'verify' ? t('verify.verifying') : t('verify.submit')}

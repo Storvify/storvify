@@ -26,8 +26,10 @@ import { markSeen, seen } from '../interview/seen';
 import { OpenRequestPanel, RequestButton, RequestForm } from './chapter-request';
 import { isOpenRequest, markRead, readChapters } from './chapters';
 import { Footer, HelpButton, Working } from './parts';
+import { ParagraphActions, ReportPanel, type ParagraphAction } from './report-text';
 import { ReviewGuide } from './review-guide';
 import { useReadingScroll } from './use-reading-scroll';
+import { usePageGutter } from '../../lib/tablet';
 
 const MARK_HINT_KEY = 'storvify.markHintSeen';
 
@@ -93,12 +95,15 @@ function Chapter({
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter(768);
   const [headerHeight, setHeaderHeight] = useState(insets.top + 56);
-  const { scroll, content, progress, hidden, reachedEnd, reveal, onScroll, onLayout, onContentSizeChange } =
+  const { scroll, content, progress, hidden, reachedEnd, nearEnd, reveal, onScroll, onLayout, onContentSizeChange } =
     useReadingScroll(headerHeight);
   const [guide, setGuide] = useState(false);
   // Det afsnit, brugeren har markeret for at bede om en ændring i det.
   const [marked, setMarked] = useState<string | null>(null);
+  // Hvad de vil med det. Null, til de har valgt i ParagraphActions.
+  const [action, setAction] = useState<ParagraphAction | null>(null);
   // Der er valgt "Et bestemt afsnit": et tryk på et afsnit markerer det.
   const [picking, setPicking] = useState(false);
   // Feltet til et ønske for hele kapitlet er åbnet. Et ønske, AI'en ikke kunne
@@ -127,6 +132,8 @@ function Chapter({
 
   function mark(paragraphId: string) {
     setMarked(marked === paragraphId ? null : paragraphId);
+    // Er afsnittet valgt fra "Bed om en ændring" nederst, er valget taget.
+    setAction(picking ? 'change' : null);
     setPicking(false);
     setHint(false);
     markSeen(MARK_HINT_KEY);
@@ -178,20 +185,34 @@ function Chapter({
         if (paragraphId || wholeOpen || typing) reveal(panel, 'nearest');
       }}
     >
-      <RequestForm
-        key={paragraphId ?? 'chapter'}
-        bookId={id}
-        index={chapter.index}
-        request={request}
-        draftKey={draftKey}
-        paragraphId={paragraphId}
-        onClose={() => (paragraphId ? setMarked(null) : setWholeOpen(false))}
-      />
+      {paragraphId && action === null ? (
+        <ParagraphActions onChoose={setAction} onClose={() => setMarked(null)} />
+      ) : paragraphId && action === 'report' ? (
+        <ReportPanel
+          key={paragraphId}
+          bookId={id}
+          index={chapter.index}
+          paragraphId={paragraphId}
+          onChange={() => setAction('change')}
+          onClose={() => setMarked(null)}
+        />
+      ) : (
+        <RequestForm
+          key={paragraphId ?? 'chapter'}
+          bookId={id}
+          index={chapter.index}
+          request={request}
+          draftKey={draftKey}
+          paragraphId={paragraphId}
+          notSaid={paragraphId !== undefined && action === 'notSaid'}
+          onClose={() => (paragraphId ? setMarked(null) : setWholeOpen(false))}
+        />
+      )}
     </View>
   );
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-base-100">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-base-100">
       <View className="flex-1 overflow-hidden">
         <ScrollView
           ref={scroll}
@@ -200,13 +221,16 @@ function Chapter({
           onContentSizeChange={onContentSizeChange}
           onLayout={(event) => {
             onLayout(event);
-            // Tastaturet tog noget af pladsen.
-            if (formOpen && typing) reveal(panel, 'nearest');
+            // Tastaturet tog noget af pladsen. Android ruller lidt efter selv
+            // skrivefeltet frem og skjuler "Send", så der ventes på det.
+            if (!formOpen || !typing) return;
+            if (Platform.OS === 'android') setTimeout(() => reveal(panel, 'nearest'), 500);
+            else reveal(panel, 'nearest');
           }}
           keyboardShouldPersistTaps="handled"
           scrollIndicatorInsets={{ top: headerHeight - insets.top }}
         >
-          <View ref={content} collapsable={false} style={{ paddingTop: headerHeight + 16 }} className="px-4 pb-10">
+          <View ref={content} collapsable={false} style={{ paddingTop: headerHeight + 16, ...gutter }} className="px-4 pb-10">
             <View ref={text} collapsable={false}>
               <Text variant="h1" accessibilityRole="header">
                 {chapter.title}
@@ -333,7 +357,8 @@ function Chapter({
 
       {/* Mens man skriver et ønske, får feltet pladsen. */}
       {!typing && (
-        <Footer scrollHint={canMark && !readToEnd ? t('review.readToEnd') : undefined}>
+        // Pilen ville dække teksten i feltet til et ønske, så dér er den også væk.
+        <Footer scrollHint={canMark && !readToEnd && !nearEnd && !formOpen ? t('review.readToEnd') : undefined}>
           <View className="flex-row items-center gap-3">
             <Pressable
               accessibilityRole="button"

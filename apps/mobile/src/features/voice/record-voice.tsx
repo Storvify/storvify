@@ -20,6 +20,7 @@ import { usePlayerTime } from '../player';
 import { audioBody, useRecorder, type Recording } from '../recording';
 import { useClip } from './use-clip';
 import { useVoiceCheck } from './use-voice-check';
+import { usePageGutter } from '../../lib/tablet';
 
 /** Hvorfor brugeren læser op: prøven fra interviewet dur ikke, eller den skal laves om. */
 export type RecordReason = { issue?: VoiceSampleIssue; redo?: boolean };
@@ -44,6 +45,7 @@ export function RecordVoice({
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter(768);
   const chapters = useBookChapters(bookId);
   const recorder = useRecorder();
   const save = useSaveVoiceSample(bookId);
@@ -125,7 +127,7 @@ export function RecordVoice({
         </Pressable>
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-2">
+      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-2" contentContainerStyle={gutter}>
         <Text variant="h1" accessibilityRole="header">
           {t('voice.recordTitle')}
         </Text>
@@ -143,7 +145,7 @@ export function RecordVoice({
       </ScrollView>
 
       <View
-        style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+        style={{ paddingBottom: Math.max(insets.bottom, 16), ...gutter }}
         className="gap-3 border-t border-base-300 bg-base-100 px-4 pt-4"
       >
         {error ? <Alert message={error} /> : null}

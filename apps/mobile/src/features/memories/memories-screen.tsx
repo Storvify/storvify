@@ -8,7 +8,7 @@ import {
 import { bookPath, type BookMemories, type GapQuestion } from '@storvify/shared';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
@@ -23,6 +23,8 @@ import { audioBody, loadDraft, useAnswerParts, useRecorder, type Recording } fro
 import { Gaps, Idea, MemoryList } from './parts';
 import { WriteMemory } from './write-memory';
 import { Loader } from '../../components/ui/loader';
+import { ErrorToast } from '../../components/ui/toast';
+import { usePageGutter } from '../../lib/tablet';
 
 /**
  * Fortæl frit (webbens pages/book/memories.tsx, docs/STORY_FLOW.md): ingen
@@ -44,6 +46,7 @@ export function MemoriesScreen({
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter(512);
   // Uden emner ligger kladden, den skrevne og den optagede, under ét fast navn.
   const draftKey = { userId, bookId, topicKey: 'memories' };
   const recorder = useRecorder();
@@ -131,9 +134,9 @@ export function MemoriesScreen({
   const denied = recorder.error === 'denied';
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-base-100">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-base-100">
       <View style={{ paddingTop: insets.top }}>
-        <View className="h-16 flex-row items-center px-4">
+        <View style={gutter} className="h-16 flex-row items-center px-4">
           <Pressable
             accessibilityRole="button"
             onPress={close}
@@ -145,7 +148,7 @@ export function MemoriesScreen({
         </View>
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-6 px-4 pb-8 pt-4" keyboardShouldPersistTaps="handled">
+      <ScrollView className="flex-1" contentContainerClassName="gap-6 px-4 pb-8 pt-4" contentContainerStyle={gutter} keyboardShouldPersistTaps="handled">
         <View className="gap-3">
           <Text variant="h1" accessibilityRole="header">
             {t('memories.title')}
@@ -185,7 +188,7 @@ export function MemoriesScreen({
       </ScrollView>
 
       <View
-        style={{ paddingBottom: Math.max(16, insets.bottom) }}
+        style={{ paddingBottom: Math.max(16, insets.bottom), ...gutter }}
         className="items-center gap-3 border-t border-base-300 bg-base-200 px-4 pt-4"
       >
         {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
@@ -309,7 +312,7 @@ function Told({ id, data, enough }: { id: string; data: BookMemories; enough: bo
       </Text>
       {enough ? (
         <View className="mt-1 gap-2">
-          {start.isError ? <Alert message={t('facts.startError')} /> : null}
+          {start.isError ? <ErrorToast message={t('facts.startError')} /> : null}
           <Button label={t('facts.start')} loading={start.isPending} onPress={ready} className="min-h-14" />
         </View>
       ) : null}

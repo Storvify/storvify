@@ -14,6 +14,7 @@ import { Loading } from '../../components/ui/loading';
 import { Logo } from '../../components/ui/logo';
 import { ProgressBar } from '../../components/ui/progress-bar';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { BirthDateField } from '../../components/welcome/birth-date-field';
 
 // Alle komponenter i begge temaer, til at holde dem op mod designsystemet.
@@ -25,6 +26,7 @@ export default function Komponenter() {
   const [checked, setChecked] = useState(false);
   const [birthDate, setBirthDate] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [toast, setToast] = useState(false);
   if (!__DEV__) return <Redirect href="/" />;
   return (
     <ScrollView className="bg-base-100" contentContainerClassName="gap-6 px-4 py-16">
@@ -48,6 +50,8 @@ export default function Komponenter() {
       <Button variant="soft" label={da['welcome.storyRead']} onPress={() => setSheet(true)} />
       <LegalSheet doc={sheet ? 'storyConsent' : null} onClose={() => setSheet(false)} />
       <Alert message={da['login.errorGeneric']} />
+      <Button variant="soft" label="ErrorToast" onPress={() => setToast(true)} />
+      {toast ? <ErrorToast message={da['login.errorCredentials']} onClose={() => setToast(false)} /> : null}
       <BookCard title={da['books.title']} subtitle={[da['books.bookAndAudio'], da['library.chapterCount.other'].replace('{count}', '6')]} />
       <EmptyState title={da['books.title']} text={da['books.newHint']} actionLabel={da['books.new']} onAction={() => {}} />
       <Header title={da['story.title']} backLabel={da['flow.back']} />

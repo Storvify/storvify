@@ -1,11 +1,13 @@
-import { bookPath } from '@storvify/shared';
+import { bookPath, type BookCoverColor } from '@storvify/shared';
 import { router, usePathname, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Icon, type IconName } from '../../components/icons';
+import { COVERS } from '../../components/book/book-cover';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { PlayerPill, Progress, RateButton, Transport } from './controls';
@@ -14,6 +16,7 @@ import { Lyrics } from './lyrics';
 import { usePlayerTheme } from './player-theme';
 import { useNowPlaying } from './use-now-playing';
 import { usePlayer } from './use-player';
+import { useTablet } from '../../lib/tablet';
 
 // Som de andre ark (docs/STYLEGUIDE.md, "Ark og modaler"): det står stille de
 // første 16 px, og kun et langt træk lukker.
@@ -21,7 +24,7 @@ const SLOP = 16;
 const MIN_CLOSE = 120;
 
 /**
- * Den åbne afspiller: et ark i bordeaux over hele skærmen med Lyt og Tekst. Det
+ * Den åbne afspiller: et ark over hele skærmen med Lyt og Tekst. Det
  * lukkes med pilen ned, telefonens tilbage eller et træk ned, og lyden spiller
  * videre. "Afslut" stopper lyden.
  */
@@ -34,6 +37,7 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
   const { vars, colors } = usePlayerTheme();
   const { chapterIndex, error } = usePlayer();
   const { book, chapterTitle, chapterLabel, voice, lines, words } = useNowPlaying(bookId);
+  const tablet = useTablet();
   const [view, setView] = useState<'listen' | 'text'>('listen');
   const [y] = useState(() => new Animated.Value(still ? 0 : screen));
 
@@ -90,6 +94,49 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
     </>
   );
 
+  const listen = (
+    <>
+      <Cover title={book?.title ?? ''} cover={book?.coverColor ?? 'bordeaux'} size={tablet ? Math.min(560, screen * 0.42) : Math.min(300, screen * 0.32)} />
+      <View className="gap-1">
+        <Text variant="h3" accessibilityRole="header" className="font-sans-bold text-primary-content md:text-[30px] md:leading-[38px]">
+          {chapterTitle}
+        </Text>
+        <View className="flex-row flex-wrap gap-x-3">
+          <Text variant="bodySm" className="text-primary-content/80 md:text-[18px]">{chapterLabel}</Text>
+          <Text variant="bodySm" className="text-primary-content/80 md:text-[18px]">{voice}</Text>
+        </View>
+      </View>
+      {controls}
+    </>
+  );
+  const lyrics = (
+    <>
+      <View className="flex-row items-center gap-2 px-6 pt-1 md:pt-[16px]">
+        <Icon name="audioLines" size={18} color={colors.accent} />
+        <Text variant="bodySm" className="flex-1 text-primary-content/80">{t('player.following')}</Text>
+      </View>
+      <View className="flex-1">
+        <Lyrics key={chapterIndex} lines={lines} words={words} />
+        {/* Teksten toner ud foroven og forneden, så en linje ikke klippes midt over. */}
+        {tablet ? (
+          <View pointerEvents="none" className="absolute inset-0">
+            <Svg width="100%" height="100%">
+              <Defs>
+                <LinearGradient id="lyrics-fade" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={colors.primary} stopOpacity={1} />
+                  <Stop offset="0.08" stopColor={colors.primary} stopOpacity={0} />
+                  <Stop offset="0.82" stopColor={colors.primary} stopOpacity={0} />
+                  <Stop offset="1" stopColor={colors.primary} stopOpacity={1} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#lyrics-fade)" />
+            </Svg>
+          </View>
+        ) : null}
+      </View>
+    </>
+  );
+
   return (
     <Modal
       visible
@@ -108,10 +155,10 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
           className="bg-primary"
         >
           <View {...pan.panHandlers}>
-            <View className="items-center pt-2">
+            <View className="items-center pt-2 md:hidden">
               <View className="h-1.5 w-10 rounded-full bg-primary-content/35" />
             </View>
-            <View className="flex-row items-center gap-2 px-3 py-1">
+            <View className="flex-row items-center gap-2 px-3 py-1 md:px-[24px] md:py-[12px]">
               {/* Siderne er lige brede, så titlen står i midten. */}
               <View className="flex-1 items-start">
                 <Pressable
@@ -144,7 +191,7 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
                 </Pressable>
               </View>
             </View>
-            <View accessibilityRole="tablist" accessibilityLabel={t('player.views')} className="items-center pb-2 pt-1">
+            <View accessibilityRole="tablist" accessibilityLabel={t('player.views')} className="items-center pb-2 pt-1 md:pb-[16px]">
               <View className="flex-row gap-1 rounded-field bg-primary-content/10 p-1">
                 <Tab icon="headphones" label={t('player.listen')} active={view === 'listen'} onPress={() => setView('listen')} />
                 <Tab icon="text" label={t('player.text')} active={view === 'text'} onPress={() => setView('text')} />
@@ -159,28 +206,12 @@ export function PlayerSheet({ bookId, onClose }: { bookId: string; onClose: () =
           ) : null}
 
           {view === 'listen' ? (
-            <View {...pan.panHandlers} className="w-full max-w-[560px] flex-1 self-center">
-              <Fitted>
-                <Cover title={book?.title ?? ''} size={Math.min(300, screen * 0.32)} />
-                <View className="gap-1">
-                  <Text variant="h3" accessibilityRole="header" className="font-sans-bold text-primary-content">
-                    {chapterTitle}
-                  </Text>
-                  <View className="flex-row flex-wrap gap-x-3">
-                    <Text variant="bodySm" className="text-primary-content/80">{chapterLabel}</Text>
-                    <Text variant="bodySm" className="text-primary-content/80">{voice}</Text>
-                  </View>
-                </View>
-                {controls}
-              </Fitted>
+            <View {...pan.panHandlers} className="w-full max-w-[560px] flex-1 self-center md:max-w-[602px]">
+              <Fitted>{listen}</Fitted>
             </View>
           ) : (
-            <View className="w-full max-w-[560px] flex-1 self-center">
-              <View className="flex-row items-center gap-2 px-6 pt-1">
-                <Icon name="audioLines" size={18} color={colors.accent} />
-                <Text variant="bodySm" className="flex-1 text-primary-content/80">{t('player.following')}</Text>
-              </View>
-              <Lyrics key={chapterIndex} lines={lines} words={words} />
+            <View className="w-full max-w-[560px] flex-1 self-center md:max-w-[768px]">
+              {lyrics}
               <View className="gap-3 px-6 pt-2">{controls}</View>
             </View>
           )}
@@ -201,7 +232,7 @@ function Fitted({ children }: { children: ReactNode }) {
       onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
       onContentSizeChange={(_, height) => setContent(height)}
       contentContainerStyle={{ flexGrow: 1 }}
-      contentContainerClassName="justify-center gap-5 px-6 py-2"
+      contentContainerClassName="justify-center gap-5 px-6 py-2 md:gap-[28px]"
     >
       {children}
     </ScrollView>
@@ -225,18 +256,20 @@ function Tab({ icon, label, active, onPress }: { icon: IconName; label: string; 
   );
 }
 
-// Omslaget er en tegning, så titlen følger ikke tekststørrelsen.
-function Cover({ title, size }: { title: string; size: number }) {
+// Omslaget har bogens egen farve og er en tegning, så titlen følger ikke tekststørrelsen.
+function Cover({ title, cover, size }: { title: string; cover: BookCoverColor; size: number }) {
+  const color = COVERS[cover];
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size }}
-      className="justify-between self-center rounded-box bg-base-100 p-6"
+      style={{ width: size, height: size, backgroundColor: color.bg }}
+      className="justify-between self-center rounded-box border border-primary-content/20 p-6"
     >
       <View className="flex-row gap-1.5">
-        <View className="h-2.5 w-2.5 rounded-full bg-secondary" />
-        <View className="h-2.5 w-2.5 rounded-full bg-primary" />
+        {color.dots.map((dot) => (
+          <View key={dot} className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: dot }} />
+        ))}
       </View>
       <Text
         variant="h1"
@@ -244,7 +277,7 @@ function Cover({ title, size }: { title: string; size: number }) {
         numberOfLines={4}
         adjustsFontSizeToFit
         minimumFontScale={0.6}
-        style={{ fontSize: 30, lineHeight: 34 }}
+        style={{ color: color.text, fontSize: size * 0.1, lineHeight: size * 0.114 }}
       >
         {title}
       </Text>

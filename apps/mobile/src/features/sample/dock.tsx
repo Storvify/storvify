@@ -1,29 +1,16 @@
 import { queryKeys, useApiClient } from '@storvify/api-client';
 import type { BookSample, SampleTrack, SampleVoice } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
-import { useTheme, varsFor } from '../../lib/theme';
 import { Progress, SoundWave, stop, useIsRecording, usePlayerTheme } from '../player';
 import { useClip } from '../voice/use-clip';
 import { Loader } from '../../components/ui/loader';
-
-// Købsbjælken (sv-bar på web): bordeaux i lys, som afspilleren, og i mørk den
-// mørke temas egen flade (base-200) med dens tekst i stedet for lys bordeaux.
-function useBarTheme() {
-  const player = usePlayerTheme();
-  const { scheme, colors } = useTheme();
-  const dark = useMemo(() => {
-    if (scheme === 'light') return null;
-    const bar = { ...colors, primary: colors.base200, primaryContent: colors.baseContent };
-    return { vars: varsFor(bar), colors: bar };
-  }, [scheme, colors]);
-  return dark ?? player;
-}
+import { usePageGutter } from '../../lib/tablet';
 
 export const clipId = (bookId: string, voice: SampleVoice) => `sample:${bookId}:${voice}`;
 
@@ -35,9 +22,10 @@ export const clipId = (bookId: string, voice: SampleVoice) => `sample:${bookId}:
  */
 export function Dock({ message, children }: { message: string | null; children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { vars } = useBarTheme();
+  const gutter = usePageGutter(768);
+  const { vars } = usePlayerTheme();
   return (
-    <View style={[vars, { paddingBottom: Math.max(insets.bottom, 12) }]} className="gap-3 bg-primary px-4 pt-3">
+    <View style={[vars, { paddingBottom: Math.max(insets.bottom, 12), ...gutter }]} className="gap-3 bg-primary px-4 pt-3">
       {children}
       {message ? (
         <Text variant="bodySm" accessibilityRole="alert" className="text-center text-primary-content">
@@ -96,7 +84,7 @@ export function SamplePlayer({
   note?: string;
 }) {
   const { t } = useI18n();
-  const { colors } = useBarTheme();
+  const { colors } = usePlayerTheme();
   const recording = useIsRecording();
   const api = useApiClient();
   const queryClient = useQueryClient();

@@ -6,6 +6,7 @@ import { Text } from '../../components/ui/text';
 import { useTheme } from '../../lib/theme';
 import { seek } from './engine';
 import { usePlayerTime } from './use-player';
+import { useTablet } from '../../lib/tablet';
 
 // Sætningerne som lyrics: læste og kommende står dæmpet, og i den aktuelle
 // lyser ordene op ét ad gangen, når de siges. Et tryk på en sætning springer
@@ -85,6 +86,7 @@ const Line = memo(
     onPlaced: (place: { y: number; height: number }) => void;
   }) {
     const { textScale } = useTheme();
+    const size = useTablet() ? 34 : 26;
     return (
       <Pressable
         accessibilityRole="button"
@@ -96,7 +98,7 @@ const Line = memo(
         onLayout={(event) => onPlaced(event.nativeEvent.layout)}
         className="rounded-lg py-1.5 active:opacity-70"
       >
-        <Text className={`font-sans-bold ${tone[place]}`} style={{ fontSize: 26 * textScale, lineHeight: 34 * textScale }}>
+        <Text className={`font-sans-bold ${tone[place]}`} style={{ fontSize: size * textScale, lineHeight: Math.round(size * 1.3) * textScale }}>
           {place === 'now' ? <SpokenWords line={line} words={words} /> : line.text}
         </Text>
       </Pressable>

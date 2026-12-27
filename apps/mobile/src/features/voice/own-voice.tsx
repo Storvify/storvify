@@ -11,6 +11,7 @@ import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { Loader } from '../../components/ui/loader';
+import { ErrorToast } from '../../components/ui/toast';
 
 const POINTS = ['voice.point.own', 'voice.point.delete', 'voice.point.withdraw'] as const;
 
@@ -127,7 +128,7 @@ export function OwnVoice({ bookId, onRecord }: { bookId: string; onRecord: (issu
           </Checkbox>
         </View>
       )}
-      {consent.isError ? <Alert message={t('voice.error')} /> : null}
+      {consent.isError ? <ErrorToast message={t('voice.error')} /> : null}
       <Button
         icon="mic"
         label={t(data.consented ? 'voice.prepare' : 'voice.unlock')}

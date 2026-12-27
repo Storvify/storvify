@@ -24,14 +24,15 @@ import { BookScene } from '../../../../components/book/book-scene';
 import { Journey, nextStep, PillLink, type NextStep } from '../../../../components/book/journey';
 import { StoryGuide } from '../../../../components/book/story-guide';
 import { Icon, type IconName } from '../../../../components/icons';
-import { Alert } from '../../../../components/ui/alert';
 import { Button } from '../../../../components/ui/button';
 import { Header } from '../../../../components/ui/header';
 import { Loading } from '../../../../components/ui/loading';
 import { ProgressBar } from '../../../../components/ui/progress-bar';
 import { Text } from '../../../../components/ui/text';
+import { ErrorToast } from '../../../../components/ui/toast';
 import { PaidSheet } from '../../../../features/sample/paid-sheet';
 import { useI18n } from '../../../../i18n/i18n';
+import { usePageGutter } from '../../../../lib/tablet';
 
 // Bogens overblik efter opsætningen (storyflowet, docs/STORY_FLOW.md), som
 // pages/book/story.tsx i apps/app på mobilbredde: bogens kort eller omslag,
@@ -42,6 +43,7 @@ export default function Story() {
   const { id, paid } = useLocalSearchParams<{ id: string; paid?: string }>();
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter();
   const { data: book, isPending, error } = useBook(id);
   const story = useBookStory(id, locale);
   // Svarene giver, hvor meget der er fortalt under hvert emne (stregerne i rejsen).
@@ -115,7 +117,7 @@ export default function Story() {
           </Pressable>
         }
       />
-      <ScrollView contentContainerClassName="gap-10 px-4 pb-8 pt-4">
+      <ScrollView contentContainerClassName="gap-10 px-4 pb-8 pt-4" contentContainerStyle={gutter}>
         <View>
           {telling ? <UnclearNotice book={book} topics={answers.data?.topics ?? []} /> : null}
           {/* Mens vi arbejder, står scenen. Efter interviewet holder vi os til
@@ -197,7 +199,7 @@ export default function Story() {
           interviewet, eller det næste skridt bagefter. */}
       {telling || next ? (
         <View
-          style={{ paddingBottom: Math.max(24, insets.bottom) }}
+          style={{ paddingBottom: Math.max(24, insets.bottom), ...gutter }}
           className="gap-2.5 border-t border-base-300 bg-base-100 px-4 pt-3"
         >
           {next ? (
@@ -247,7 +249,7 @@ function StartFactsButton({ id }: { id: string }) {
   const start = useStartFacts(id);
   return (
     <>
-      {start.isError ? <Alert message={t('facts.startError')} /> : null}
+      {start.isError ? <ErrorToast message={t('facts.startError')} /> : null}
       <Button label={t('facts.start')} loading={start.isPending} onPress={() => start.mutate()} />
     </>
   );

@@ -11,8 +11,10 @@ import { Text } from '../../../../../components/ui/text';
 import { usePlayerInset } from '../../../../../features/player';
 import { ChapterRow } from '../../../../../features/reader/chapter-row';
 import { saveReaderPlace } from '../../../../../features/reader/place';
+import { ReportTextLink } from '../../../../../features/review/report-text';
 import { useI18n } from '../../../../../i18n/i18n';
 import { useTheme } from '../../../../../lib/theme';
+import { usePageGutter } from '../../../../../lib/tablet';
 
 // Læseren (pages/book/reader.tsx i apps/app på mobilbredde): en færdig bog læses
 // side for side. Siderne deles med samme regel som sidetallet (readerPages). Man
@@ -23,6 +25,7 @@ export default function Reader() {
   const { t } = useI18n();
   const { colors, textScale } = useTheme();
   const bottom = usePlayerInset();
+  const gutter = usePageGutter(768);
   const { data: book, isPending } = useBook(id);
   const { data: text, isPending: textPending } = useBookChapters(id);
   const list = text?.chapters;
@@ -77,7 +80,7 @@ export default function Reader() {
         <ScrollView
           key={number}
           contentContainerClassName="px-5 pt-2"
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom + 8 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom + 8, ...gutter }}
         >
           <View className="flex-row items-center justify-between gap-3">
             <View className="min-w-0 flex-1 flex-row flex-wrap gap-x-3">
@@ -94,7 +97,7 @@ export default function Reader() {
             </Pressable>
           </View>
 
-          {opens ? <Text variant="h1" accessibilityRole="header" className="mt-6">{chapter.title}</Text> : null}
+          {opens ? <Text variant="h1" accessibilityRole="header" className="mt-6 md:mt-[32px] md:text-[32px] md:leading-[40px]">{chapter.title}</Text> : null}
           <View className="mt-6 gap-5">
             {current.paragraphIds.map((pid) => (
               <Text key={pid} style={{ fontSize: 20 * textScale, lineHeight: 34 * textScale }}>
@@ -103,7 +106,15 @@ export default function Reader() {
             ))}
           </View>
 
-          <View accessibilityLabel={t('reader.pages')} className="mt-auto flex-row items-center justify-between gap-3 pt-10">
+          <View className="mt-auto pt-10">
+            <ReportTextLink
+              key={number}
+              bookId={id}
+              index={chapter.index}
+              shown={(p) => current.paragraphIds.includes(p.id)}
+            />
+          </View>
+          <View accessibilityLabel={t('reader.pages')} className="flex-row items-center justify-between gap-3 pt-4">
             <PageButton label={t('reader.previous')} hidden={number === 1} className="bg-base-200" onPress={() => go(number - 1)}>
               <Icon name="chevronLeft" size={26} />
             </PageButton>
@@ -170,6 +181,7 @@ function Contents({
   return (
     <Sheet
       full
+      maxWidth={512}
       onClose={onClose}
       header={<Text variant="h3" accessibilityRole="header" className="font-sans-bold">{t('reader.contents')}</Text>}
     >

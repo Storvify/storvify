@@ -2,8 +2,8 @@ import { useSaveTextAnswer } from '@storvify/api-client';
 import { askInput, type Ask } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../interview/text-drafts';
 import { TextArea } from './text-area';
@@ -69,7 +69,7 @@ export function AddText({
           onChangeText={change}
           disabled={saveText.isPending}
         />
-        {saveText.isError ? <Alert message={t('interview.saveError')} /> : null}
+        {saveText.isError ? <ErrorToast message={t('interview.saveError')} /> : null}
         <View className="flex-row flex-wrap justify-end gap-2">
           {/* Lukker feltet, men teksten bliver liggende som kladde. */}
           <Button variant="ghost" label={t('answers.cancel')} disabled={saveText.isPending} onPress={onDone} />

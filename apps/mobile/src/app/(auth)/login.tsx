@@ -5,10 +5,10 @@ import { AuthScreen, OrDivider } from '../../components/auth/auth-screen';
 import { LegalNotice } from '../../components/auth/legal-notice';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { VerifyCode } from '../../components/auth/verify-code';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 
@@ -53,7 +53,7 @@ export default function Login() {
   }
 
   return (
-    <AuthScreen onBack={() => router.back()}>
+    <AuthScreen onBack={() => router.back()} footer={<LegalNotice />}>
       <View className="gap-2">
         <Text variant="h1">{t('login.title')}</Text>
         <Text variant="lead" muted>
@@ -69,14 +69,14 @@ export default function Login() {
         className="-my-3 -mr-6 self-end"
         onPress={() => router.push({ pathname: '/forgot', params: { email } })}
       />
-      {error ? <Alert message={noMatch ? `${error} ${t('login.newHere')}` : error} /> : null}
+      {error ? <ErrorToast message={error} onClose={() => setError(null)} /> : null}
+      <Button label={pending ? t('login.submitting') : t('login.submit')} loading={pending} className="min-h-[56px]" onPress={signIn} />
+      {/* Under Log ind, så den knap ikke flytter sig, når den her kommer frem. */}
       {noMatch ? (
         <Button variant="soft" label={t('login.signupWithEmail')} onPress={() => router.push({ pathname: '/signup', params: { email } })} />
       ) : null}
-      <Button label={pending ? t('login.submitting') : t('login.submit')} loading={pending} className="min-h-[56px]" onPress={signIn} />
       <OrDivider />
       <ProviderButtons onError={setError} />
-      <LegalNotice />
     </AuthScreen>
   );
 }

@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { deviceLocale, I18nProvider, useI18n } from '../i18n/i18n';
 import { StartupSplash } from '../components/ui/startup-splash';
+import { ToastHost } from '../components/ui/toast';
 import { api } from '../lib/api';
 import { Sentry } from '../lib/sentry';
 import { SessionProvider, useSession } from '../lib/session';
@@ -79,17 +80,19 @@ function Shell() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {ready ? (
         <ThemeProvider value={navTheme}>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
-            {/* Under glemt adgangskode er der en session, men brugeren bliver i (auth) til den nye adgangskode er gemt. */}
-            <Stack.Protected guard={!!session && !recovering}>
-              <Stack.Screen name="(app)" />
-            </Stack.Protected>
-            <Stack.Protected guard={!session || recovering}>
-              <Stack.Screen name="(auth)" />
-            </Stack.Protected>
-            <Stack.Screen name="auth" />
-            <Stack.Screen name="dev/komponenter" />
-          </Stack>
+          <ToastHost>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
+              {/* Under glemt adgangskode er der en session, men brugeren bliver i (auth) til den nye adgangskode er gemt. */}
+              <Stack.Protected guard={!!session && !recovering}>
+                <Stack.Screen name="(app)" />
+              </Stack.Protected>
+              <Stack.Protected guard={!session || recovering}>
+                <Stack.Screen name="(auth)" />
+              </Stack.Protected>
+              <Stack.Screen name="auth" />
+              <Stack.Screen name="dev/komponenter" />
+            </Stack>
+          </ToastHost>
         </ThemeProvider>
       ) : null}
       {/* Først når det gemte tema er læst, så opstarten får de rigtige farver. */}
