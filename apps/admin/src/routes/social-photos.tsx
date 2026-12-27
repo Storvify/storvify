@@ -105,6 +105,7 @@ export function SocialPhotos() {
   return (
     <div className="space-y-6">
       <PageHeader
+        tabs={<LibraryTabs />}
         title={t('nav.library')}
         lead={t('social.photosLead')}
         action={
@@ -193,7 +194,6 @@ export function SocialPhotos() {
           </div>
         }
       />
-      <LibraryTabs />
       {failed && (
         <p role="alert" className="text-error">
           {t('photos.uploadFailed')}
@@ -511,7 +511,9 @@ function PhotoImage({
   );
   return (
     <div className="relative">
-      {!loaded && <span aria-hidden className="skeleton absolute inset-0 block rounded-none bg-base-300" />}
+      {!loaded && (
+        <span aria-hidden className="skeleton absolute inset-0 block rounded-none bg-base-300" />
+      )}
       {onOpen ? (
         <button type="button" className="block w-full cursor-zoom-in" onClick={onOpen}>
           {image}

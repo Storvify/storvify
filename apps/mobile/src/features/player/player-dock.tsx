@@ -2,6 +2,7 @@ import { currentSentence } from '@storvify/shared';
 import { usePathname } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COVERS } from '../../components/book/book-cover';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { PlayButton } from './controls';
@@ -37,15 +38,16 @@ export function PlayerDock({ title, onOpen }: { title: string; onOpen: () => voi
 function MiniPlayer({ bookId, onOpen }: { bookId: string; onOpen: () => void }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { vars } = usePlayerTheme();
+  const { vars, edge } = usePlayerTheme();
   const { error } = usePlayer();
   const { book, chapterTitle, chapterLabel, lines, words } = useNowPlaying(bookId);
+  const cover = COVERS[book?.coverColor ?? 'bordeaux'];
   const sentence = usePlayerTime((time) => currentSentence(lines, words, time));
   const under = error ? t('mobile.player.error') : (lines[sentence]?.text ?? book?.title ?? '');
   return (
     <View
       style={[vars, { bottom: Math.max(insets.bottom, GAP), height: MINI_HEIGHT }]}
-      className="absolute inset-x-2 flex-row items-center gap-2 overflow-hidden rounded-[20px] bg-primary pl-2.5 pr-3"
+      className={`absolute inset-x-2 flex-row md:inset-x-[24px] items-center gap-2 overflow-hidden rounded-[20px] bg-primary pl-2.5 pr-3 ${edge}`}
     >
       <Pressable
         accessibilityRole="button"
@@ -53,9 +55,13 @@ function MiniPlayer({ bookId, onOpen }: { bookId: string; onOpen: () => void }) 
         onPress={onOpen}
         className="h-full min-w-0 flex-1 flex-row items-center gap-3 active:opacity-80"
       >
-        <View className="h-12 w-12 flex-row items-center justify-center gap-1 rounded-[10px] bg-base-100">
-          <View className="h-1.5 w-1.5 rounded-full bg-secondary" />
-          <View className="h-1.5 w-1.5 rounded-full bg-primary" />
+        <View
+          className="h-12 w-12 flex-row items-center justify-center gap-1 rounded-[10px] border border-primary-content/20"
+          style={{ backgroundColor: cover.bg }}
+        >
+          {cover.dots.map((dot) => (
+            <View key={dot} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: dot }} />
+          ))}
         </View>
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="font-sans-bold text-primary-content" style={{ fontSize: 17, lineHeight: 23 }}>
@@ -75,15 +81,15 @@ function MiniPlayer({ bookId, onOpen }: { bookId: string; onOpen: () => void }) 
 function Pill({ title, onOpen }: { title: string; onOpen: () => void }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { vars, colors } = usePlayerTheme();
+  const { vars, colors, edge } = usePlayerTheme();
   const { playing } = usePlayer();
   return (
-    <View style={[vars, { bottom: Math.max(insets.bottom, GAP) }]} className="absolute right-3">
+    <View style={[vars, { bottom: Math.max(insets.bottom, GAP) }]} className="absolute right-3 md:right-[24px]">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('player.open', { title })}
         onPress={onOpen}
-        className="h-14 w-20 items-center justify-center overflow-hidden rounded-box bg-primary active:opacity-90"
+        className={`h-14 w-20 items-center justify-center overflow-hidden rounded-box bg-primary active:opacity-90 ${edge}`}
       >
         <SoundWave playing={playing} color={colors.primaryContent} height={24} />
         <ProgressLine />

@@ -51,8 +51,9 @@ export function bookProgress(book: {
   // Om bogen er betalt (Stripe-webhooken har sat books.paid_at).
   paid?: boolean;
   // Oplæsningen af hele bogen: kapitler med lyd ud af alle. Null for en bog
-  // uden oplæsning (købt før lydbøgerne).
-  audio?: { done: number; total: number } | null;
+  // uden oplæsning (købt før lydbøgerne). blocked: kapitler med et afsnit, der
+  // ikke kunne læses op, og som venter på brugeren.
+  audio?: { done: number; total: number; blocked?: number } | null;
 }): BookProgress {
   const flow = resolveFlow(book);
   const total = flow.reduce((sum, stage) => sum + STAGES[stage].weight, 0);
@@ -83,7 +84,7 @@ export function bookProgress(book: {
       if (!locked) return at('review', 0);
       const audio = book.audio;
       return audio && audio.done < audio.total
-        ? at('voicing', audio.done / audio.total)
+        ? at('voicing', audio.done / audio.total, audio.blocked ? 'user' : 'storvify')
         : at('ready', 0);
     }
     const choosing = book.outlineStatus === 'choosing' || book.outlineStatus === 'failed';

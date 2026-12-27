@@ -92,6 +92,29 @@ export type StockVoice = z.infer<typeof StockVoiceSchema>;
 export const ChooseStockVoiceSchema = z.object({ voice: StockVoiceSchema.optional() }).default({});
 export type ChooseStockVoice = z.infer<typeof ChooseStockVoiceSchema>;
 
+/**
+ * Afsnit, ElevenLabs ikke vil læse op, med et forslag til hvert. `preparing`:
+ * forslaget er på vej. `ask`: brugeren vælger. `support`: afvist igen, så vi
+ * hjælper, men brugeren kan stadig rette eller springe over.
+ */
+export const BlockedAudioSchema = z.object({
+  state: z.enum(['preparing', 'ask', 'support']),
+  paragraphs: z.array(z.object({ id: z.string(), text: z.string(), suggestion: z.string().nullable() })),
+});
+export type BlockedAudio = z.infer<typeof BlockedAudioSchema>;
+
+/** Brugerens svar: spring afsnittene over i lyden, eller godkend en ny tekst til dem. */
+export const ResolveBlockedSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('skip') }),
+  z.object({
+    action: z.literal('approve'),
+    paragraphs: z
+      .array(z.object({ id: z.string(), text: z.string().trim().min(1).max(MAX_SEGMENT_CHARS) }))
+      .min(1),
+  }),
+]);
+export type ResolveBlocked = z.infer<typeof ResolveBlockedSchema>;
+
 /** Bogens oplæsning: stemmen og status pr. kapitel. */
 export const BookAudioSchema = z.object({
   voice: SampleVoiceSchema,
@@ -101,6 +124,8 @@ export const BookAudioSchema = z.object({
       index: z.number().int().min(0),
       title: z.string(),
       status: AudioTrackStatusSchema,
+      // Kun til skaberen. Default, så en ny app tåler en ældre api.
+      blocked: BlockedAudioSchema.nullable().default(null),
     }),
   ),
 });

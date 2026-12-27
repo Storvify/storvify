@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 // Kun versionsnummeret hentes, så resten af package.json ikke ender i bundlen.
 import { version } from '../../../package.json';
 import { useI18n } from '../../i18n/i18n';
@@ -254,6 +254,20 @@ export function LoadingScreen() {
   return boot ? <SplashScreen /> : <PageLoader />;
 }
 
+// En <dialog> ligger over alt andet, også splashen, så en modal, der åbner af sig
+// selv ved opstart, venter med useStarted, til splashen er væk.
+let started = false;
+const waiting = new Set<() => void>();
+const onStarted = (notify: () => void) => {
+  waiting.add(notify);
+  return () => void waiting.delete(notify);
+};
+
+/** Om opstartens splash er væk, så siden kan ses. */
+export function useStarted(): boolean {
+  return useSyncExternalStore(onStarted, () => started);
+}
+
 export function StartupSplash() {
   const [phase, setPhase] = useState<'show' | 'drawn' | 'fade' | 'gone'>(() =>
     window.matchMedia('(prefers-reduced-motion: reduce)').matches || bootDone ? 'gone' : 'show',
@@ -273,6 +287,12 @@ export function StartupSplash() {
     if (phase !== 'drawn' && phase !== 'fade') return;
     const id = setTimeout(() => setPhase(phase === 'drawn' ? 'fade' : 'gone'), phase === 'drawn' ? 100 : 300);
     return () => clearTimeout(id);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'gone') return;
+    started = true;
+    waiting.forEach((notify) => notify());
   }, [phase]);
 
   if (phase === 'gone') return null;

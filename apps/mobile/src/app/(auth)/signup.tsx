@@ -3,13 +3,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, View, type TextInput } from 'react-native';
 import { AuthScreen, OrDivider } from '../../components/auth/auth-screen';
+import { LegalNotice } from '../../components/auth/legal-notice';
 import { ProviderButtons } from '../../components/auth/provider-buttons';
 import { VerifyCode } from '../../components/auth/verify-code';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Sheet } from '../../components/ui/sheet';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
 
@@ -71,7 +72,7 @@ export default function Signup() {
   }
 
   return (
-    <AuthScreen onBack={() => router.back()}>
+    <AuthScreen onBack={() => router.back()} footer={<LegalNotice />}>
       <View className="gap-2">
         <Text variant="h1">{t('signup.title')}</Text>
         <Text variant="lead" muted>
@@ -85,7 +86,7 @@ export default function Signup() {
           {t('signup.passwordHint', { min: PASSWORD_MIN_LENGTH })}
         </Text>
       </View>
-      {error ? <Alert message={error} /> : null}
+      {error ? <ErrorToast message={error} onClose={() => setError(null)} /> : null}
       <Button label={pending ? t('signup.submitting') : t('signup.submit')} loading={pending} className="min-h-[56px]" onPress={signUp} />
       <OrDivider />
       <ProviderButtons onError={setError} />

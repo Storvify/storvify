@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { aiUsage, books, creditEntries, giftCards, orders, profiles, type Db } from '@storvify/db';
+import { aiUsage, books, creditEntries, giftCards, orders, profiles, refunds, type Db } from '@storvify/db';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -92,6 +92,23 @@ describe('omkostninger pr. bog', () => {
       expect.objectContaining({ bookId: issued, paid: 0, net: 0, cost: 680, margin: -680 }),
     ]);
     expect(report.perBook.margin).toBe(Math.round((15520 + 23292 - 1360 - 680) / 2));
+  });
+
+  it('butikken tager 10 % af det, kunden ender med at betale i appen', async () => {
+    const bookId = await book(true, '1');
+    const [order] = await db
+      .insert(orders)
+      .values({ bookId, userId: BUYER, store: 'apple', paidAt: new Date(), amount: 24900, currency: 'dkk' })
+      .returning();
+    await db.insert(refunds).values({
+      orderId: order!.id, amount: 10000, currency: 'dkk', reason: 'other', note: '', status: 'succeeded', succeededAt: new Date(),
+    });
+
+    const report = await costs.report();
+
+    // 249 kr.: 199,20 kr. uden moms minus 5,535 kr. til Stripe = 193,67 kr.
+    // Refusionen er 80 kr. uden moms, og Apple får 10 % af de 149 kr., der er tilbage.
+    expect(report.perBook.net).toBe(19367 - 8000 - 1490);
   });
 
   it('bøger, der aldrig blev købt, og kald uden bog står som spild i måneden', async () => {

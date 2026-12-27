@@ -7,7 +7,7 @@ import {
   useUpdateDisplay,
   useUpdateLocale,
 } from '@storvify/api-client';
-import { deviceName, LocaleSchema, since, type DeviceKind, type TextSize, type Theme } from '@storvify/shared';
+import { deviceName, isAppleRelayEmail, LocaleSchema, since, type DeviceKind, type TextSize } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
@@ -16,8 +16,11 @@ import { appUrl } from '../../lib/api';
 import { Icon, type IconName } from '../icons';
 import { Text } from '../ui/text';
 import { Avatar, pickSquareJpeg } from './avatar';
+import { DeleteAccountSheet } from './delete-account-sheet';
+import { EmailSheet } from './email-sheet';
 import { NameSheet } from './name-sheet';
 import { Row, RowButton, Segmented, Switch } from './rows';
+import { ThemePicker } from './theme-picker';
 
 // Indstillingernes sektioner, som /settings/:section i apps/app. Alt gemmes i
 // profilen med det samme og gælder både i appen og på web.
@@ -42,7 +45,7 @@ export function SectionRows({ section, user }: { section: SettingsSection; user:
 }
 
 // Mail og adgangskode skiftes på web indtil videre; skærmene til det hører
-// til konto-flowene. Slet konto har kun en plads, til det er besluttet.
+// til konto-flowene. Kun Apples skjulte adresse skiftes her (EmailRow).
 function AccountRows({ user }: { user: User }) {
   const { t } = useI18n();
   const openWeb = () => Linking.openURL(`${appUrl}/settings/account`);
@@ -50,15 +53,32 @@ function AccountRows({ user }: { user: User }) {
     <>
       <AvatarRow userId={user.id} />
       <NameRow userId={user.id} />
-      <Row label={t('settings.email')} hint={user.email ?? t('settings.notSet')}>
-        <RowButton label={t('settings.edit')} onPress={openWeb} accessibilityHint={t('mobile.settings.opensWeb')} />
-      </Row>
+      <EmailRow user={user} openWeb={openWeb} />
       <Row label={t('settings.password')} hint={t('settings.passwordHint')}>
         <RowButton label={t('settings.change')} onPress={openWeb} accessibilityHint={t('mobile.settings.opensWeb')} />
       </Row>
       <LanguageRow userId={user.id} />
-      <Row label={t('mobile.settings.deleteAccount')} hint={t('mobile.settings.deleteAccountHint')} />
+      <DeleteAccountRow userId={user.id} />
     </>
+  );
+}
+
+// Apples skjulte adresse vises ikke; kunden kan skrive sin egen i stedet. Er der
+// oprettet en adgangskode, skal den tastes først, og det sker på web.
+function EmailRow({ user, openWeb }: { user: User; openWeb: () => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const hidden = isAppleRelayEmail(user.email);
+  const inApp = hidden && user.user_metadata.has_password !== true;
+  return (
+    <Row label={t('settings.email')} hint={hidden ? t('settings.emailHidden') : (user.email ?? t('settings.notSet'))}>
+      <RowButton
+        label={t(hidden ? 'settings.add' : 'settings.edit')}
+        onPress={inApp ? () => setOpen(true) : openWeb}
+        accessibilityHint={inApp ? undefined : t('mobile.settings.opensWeb')}
+      />
+      {open ? <EmailSheet user={user} onClose={() => setOpen(false)} /> : null}
+    </Row>
   );
 }
 
@@ -114,6 +134,17 @@ function NameRow({ userId }: { userId: string }) {
     <Row label={t('settings.name')} hint={name ?? t('settings.notSet')}>
       <RowButton label={t('settings.edit')} onPress={() => setOpen(true)} />
       {open ? <NameSheet userId={userId} name={name ?? ''} onClose={() => setOpen(false)} /> : null}
+    </Row>
+  );
+}
+
+function DeleteAccountRow({ userId }: { userId: string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <Row label={t('deleteAccount.title')} hint={t('deleteAccount.hint')}>
+      <RowButton label={t('deleteAccount.open')} onPress={() => setOpen(true)} accessibilityHint={t('deleteAccount.title')} />
+      {open ? <DeleteAccountSheet userId={userId} onClose={() => setOpen(false)} /> : null}
     </Row>
   );
 }
@@ -187,12 +218,6 @@ function DisplayRows({ userId }: { userId: string }) {
   );
 }
 
-const themes: { value: Theme; label: 'settings.themeSystem' | 'settings.themeLight' | 'settings.themeDark' }[] = [
-  { value: 'system', label: 'settings.themeSystem' },
-  { value: 'light', label: 'settings.themeLight' },
-  { value: 'dark', label: 'settings.themeDark' },
-];
-
 function ThemeRows({ userId }: { userId: string }) {
   const { t } = useI18n();
   const { data: profile } = useProfile(userId);
@@ -202,12 +227,7 @@ function ThemeRows({ userId }: { userId: string }) {
       <Text variant="bodySm" muted>
         {update.isError ? t('settings.saveError') : t('settings.themeHint')}
       </Text>
-      <Segmented
-        label={t('settings.theme.title')}
-        value={profile?.theme ?? 'light'}
-        options={themes.map(({ value, label }) => ({ value, label: t(label) }))}
-        onChange={(value) => update.mutate({ theme: value })}
-      />
+      <ThemePicker value={profile?.theme ?? 'light'} onChange={(value) => update.mutate({ theme: value })} />
     </View>
   );
 }

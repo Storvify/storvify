@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/literata": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
     "@storvify/shared": "workspace:*",
     "@varlock/nextjs-integration": "^2.0.1",

@@ -92,7 +92,7 @@ export function TellMore({
         ) : null}
       </View>
 
-      {recorder.interrupted ? <Alert message={t('mobile.interview.interrupted')} /> : null}
+      {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
       {saveAudio.isError ? (
         <Alert message={t('interview.saveError')} />
       ) : recorder.error ? (

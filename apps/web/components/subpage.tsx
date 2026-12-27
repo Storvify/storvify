@@ -1,13 +1,14 @@
 import type { Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { ClockIcon, MicIcon, PenIcon, PhoneIcon } from '@/components/icons';
 import { SiteFooterBar } from '@/components/site-footer';
 import { WaveEdge } from '@/components/wave-edge';
 import { appLinks, siteUrls } from '@/lib/app-url';
 import { content, pageSlug, siteUrl, type Subpage } from '@/lib/content';
 import { container, h2 } from '@/lib/layout';
 
-// Det fælles for undersiderne (Sådan virker det, Hør et eksempel, Priser):
+// Det fælles for undersiderne (Sådan virker det, Priser):
 // bordeaux-toppen fra gavesiden, afslutningen med bølgen og metadata.
 
 export function subpageMetadata(
@@ -31,26 +32,23 @@ export function subpageMetadata(
 
 /** Bordeaux-toppen med bølgen forneden. children står til højre for teksten fra lg. */
 export function SubpageHero({
-  eyebrow,
   heading,
   lead,
   actions,
   children,
 }: {
-  eyebrow: string;
   heading: string;
   lead: string;
   actions?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <header className="relative overflow-hidden bg-primary pb-24 text-primary-content sm:pb-40">
+    <header className="relative overflow-hidden bg-primary pb-28 text-primary-content sm:pb-52">
       <div
-        className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-16`}
+        className={`${container} grid items-center gap-14 pt-10 sm:pt-16 lg:gap-16 ${children ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]' : ''}`}
       >
         <div className="flex flex-col gap-6">
-          <span className="sv-eyebrow text-accent">{eyebrow}</span>
-          <h1 className="font-display text-[clamp(36px,4.1vw,58px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
+          <h1 className="font-display text-[clamp(40px,5.2vw,76px)] leading-[1.03] font-bold tracking-[-0.03em] text-balance">
             {heading}
           </h1>
           <p className="sv-muted max-w-2xl text-lg sm:text-xl">{lead}</p>
@@ -83,9 +81,9 @@ export async function SubpageFinale({
     <footer className="relative bg-primary text-primary-content">
       <WaveEdge position="top" />
       <div
-        className={`${container} flex flex-col items-center gap-6 pt-36 pb-12 text-center sm:pt-60 sm:pb-16`}
+        className={`${container} flex flex-col items-center gap-8 pt-36 pb-16 text-center sm:pt-60 sm:pb-24`}
       >
-        <h2 className="max-w-[18ch] text-[clamp(32px,4.5vw,52px)] leading-[1.15] font-bold tracking-[-0.02em]">
+        <h2 className="max-w-[18ch] font-display text-[clamp(34px,4.2vw,60px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
           {heading}
         </h2>
         <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-7">
@@ -108,25 +106,60 @@ export async function SubpageFinale({
   );
 }
 
+const easyIcons = [MicIcon, PhoneIcon, ClockIcon, PenIcon];
+
+/** "Kan du tale i telefon": de fire grunde til, at alle kan være med. */
+export function EasySection({
+  heading,
+  lead,
+  items,
+}: {
+  heading: string;
+  lead?: string;
+  items: readonly { title: string; body: string }[];
+}) {
+  return (
+    <section
+      className={`${container} grid gap-x-16 gap-y-10 pt-12 pb-20 sm:pt-18 sm:pb-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
+    >
+      <div className="flex flex-col gap-3">
+        <h2 className={h2}>{heading}</h2>
+        {lead && <p className="sv-muted text-xl">{lead}</p>}
+      </div>
+      <ul className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
+        {items.map((item, i) => {
+          const Icon = easyIcons[i] ?? MicIcon;
+          return (
+            <li key={item.title} className="flex items-start gap-4">
+              <Icon className="size-7 flex-none" />
+              <div className="flex flex-col gap-1">
+                <h3 className="text-xl font-bold">{item.title}</h3>
+                <p className="sv-muted">{item.body}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Spørgsmål og svar som på forsiden og gavesiden. Det første er åbent. */
 export function Faq({
-  eyebrow,
   heading,
   items,
 }: {
-  eyebrow: string;
   heading: string;
   items: readonly { q: string; a: string }[];
 }) {
   return (
     <section
-      className={`${container} flex flex-wrap gap-8 pt-12 pb-16 sm:gap-12 sm:pt-18 sm:pb-24`}
+      className={`${container} grid gap-x-16 gap-y-10 py-20 sm:py-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
     >
-      <div className="flex flex-[1_1_280px] flex-col gap-3">
-        <span className="sv-eyebrow sv-muted">{eyebrow}</span>
+      <div className="flex flex-col gap-3">
         <h2 className={h2}>{heading}</h2>
       </div>
-      <div className="flex min-w-0 flex-[999_1_520px] flex-col border-b border-base-300">
+      <div className="flex min-w-0 flex-col border-b border-base-300">
         {items.map((item, i) => (
           <details
             key={item.q}

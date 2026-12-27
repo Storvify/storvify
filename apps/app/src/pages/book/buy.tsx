@@ -1,12 +1,11 @@
-import { useBook, useBookSample, useCheckout, useWaiveWithdrawal } from '@storvify/api-client';
+import { useBook, useBookSample, useCheckout, usePayerRequest, useProfile, useWaiveWithdrawal } from '@storvify/api-client';
 import {
-  BASE_PAGES,
+  isAdult,
   pagesPrice,
   PAGE_STEP,
   formatPrice,
   type BookCoverColor,
   type BookSample,
-  type LegalDoc,
 } from '@storvify/shared';
 import {
   CheckoutElementsProvider,
@@ -14,20 +13,22 @@ import {
   PaymentElement,
   useCheckoutElements,
 } from '@stripe/react-stripe-js/checkout';
+import type { Session } from '@supabase/supabase-js';
 // pure: Stripe.js hentes først, når loadStripe kaldes, så scriptet kun
-// kører på betalingssiden (PROJECT.md).
+// kører på betalingssiderne (PROJECT.md).
 import type { Stripe } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useOutletContext, useParams } from 'react-router';
 import { ENV } from 'varlock/env';
+import { AskPayer } from '../../components/book/ask-payer';
+import { BuySummary } from '../../components/book/buy-summary';
 import { FlowBackBar, STORY_WIDTH } from '../../components/book/flow';
 import { FormError } from '../../components/ui/form-error';
 import { LegalModal } from '../../components/ui/legal-modal';
 import { GiftIcon, LockIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/ui/splash-screen';
 import { useI18n } from '../../i18n/i18n';
-import { Spaced } from '../../components/ui/spaced';
 import { Logo } from '../../components/ui/logo';
 import { useDarkTheme } from '../../lib/theme';
 import { bookPath } from '../../lib/paths';
@@ -55,21 +56,8 @@ export function Buy() {
         to={bookPath(id, 'sample')}
         label={t('buy.back')}
         width={STORY_WIDTH}
-        // Logoet og "Betaling" på én linje i midten, så man kan se, hvem man
-        // betaler til, og hvor man er.
-        title={
-          <span className="inline-flex items-center gap-3">
-            <Logo className="block h-6 sm:h-7" />
-            <span aria-hidden className="h-5 w-px bg-base-300" />
-            <span>{t('buy.title')}</span>
-          </span>
-        }
-        action={
-          <span className="inline-flex items-center gap-1.5 text-[15px] sv-muted">
-            <LockIcon className="size-4" />
-            <span className="max-sm:sr-only">{t('buy.secureShort')}</span>
-          </span>
-        }
+        title={<BuyTitle />}
+        action={<SecureNote />}
       />
       <main
         className={`mx-auto flex w-full flex-1 flex-col px-4 pt-6 pb-16 sm:px-8 lg:px-12 lg:pt-12 lg:pb-24 ${STORY_WIDTH}`}
@@ -77,6 +65,29 @@ export function Buy() {
         <BuyForm id={id} title={book.title} cover={book.coverColor} locale={book.locale} sample={sample.data} />
       </main>
     </div>
+  );
+}
+
+// Logoet og "Betaling" på én linje i midten, så man kan se, hvem man betaler
+// til, og hvor man er.
+export function BuyTitle() {
+  const { t } = useI18n();
+  return (
+    <span className="flex items-center justify-center gap-3">
+      <Logo className="block h-6 sm:h-7" />
+      <span aria-hidden className="h-5 w-px bg-base-300" />
+      <span>{t('buy.title')}</span>
+    </span>
+  );
+}
+
+export function SecureNote() {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[15px] sv-muted">
+      <LockIcon className="size-4" />
+      <span className="max-sm:sr-only">{t('buy.secureShort')}</span>
+    </span>
   );
 }
 
@@ -99,25 +110,22 @@ function BuyForm({
   const recommended = Math.max(min, sample.recommendedPages);
   const options: number[] = [];
   for (let pages = min; pages <= recommended; pages += PAGE_STEP) options.push(pages);
-  const [pages, setPages] = useState(recommended);
+  const [chosen, setPages] = useState(recommended);
   const [useCredit, setUseCredit] = useState(false);
-  // Fluebenet om fortrydelsesret. Står i BuyForm, så det ikke nulstilles,
-  // når gavekortet slås til eller fra.
-  const [waived, setWaived] = useState(false);
+  // Er man under 18, kan en voksen betale (docs/DOMAIN.md, "En voksen betaler").
+  // Imens er der ingen betaling her, så de to ikke lukker hinandens køb.
+  const profile = useProfile(useOutletContext<Session>().user.id).data;
+  const minor = !!profile && !isAdult(profile.birthDate);
+  const payer = usePayerRequest(id, { enabled: minor });
+  const asked = payer.data?.request?.declined === false ? payer.data.request : null;
+  const pages = asked?.pages ?? chosen;
   const base = sample.basePrice;
   if (!base) return <FormError>{t('sample.checkoutError')}</FormError>;
 
   const money = (amount: number) => formatPrice({ amount, currency: base.currency }, locale);
   const total = pagesPrice(base.amount, pages);
-  const covered = useCredit ? Math.min(sample.credit, total) : 0;
+  const covered = useCredit && !asked ? Math.min(sample.credit, total) : 0;
   const due = total - covered;
-  const lines = [
-    { label: t('buy.base', { pages: BASE_PAGES }), amount: money(base.amount) },
-    ...(pages > BASE_PAGES
-      ? [{ label: t('buy.extra', { pages: pages - BASE_PAGES }), amount: money(total - base.amount) }]
-      : []),
-    ...(covered > 0 ? [{ label: t('buy.gift'), amount: `−${money(covered)}`, credit: true }] : []),
-  ];
 
   return (
     // På mobil står bogen og oversigten lige under overskriften, før længde,
@@ -134,7 +142,7 @@ function BuyForm({
       <section className="contents lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:gap-7">
 
         {/* Er der kun én længde, er der intet at vælge. */}
-        {options.length > 1 && (
+        {options.length > 1 && !asked && (
           <fieldset className="flex flex-col gap-3.5 max-lg:order-2">
             <legend className="mb-1.5 flex flex-col gap-1.5">
               <span className="text-xl font-bold">{t('buy.lengthTitle')}</span>
@@ -176,7 +184,7 @@ function BuyForm({
           </fieldset>
         )}
 
-        {sample.credit > 0 && (
+        {sample.credit > 0 && !asked && (
           <GiftBox
             className="max-lg:order-2"
             amount={money(sample.credit)}
@@ -195,8 +203,10 @@ function BuyForm({
         )}
 
         <div className="max-lg:order-2">
-          {due === 0 ? (
-            <UseGift key="gift" id={id} pages={pages} waived={waived} onWaive={setWaived} />
+          {!profile || (minor && payer.isPending) ? (
+            <PaymentSkeleton due={money(due)} />
+          ) : asked ? null : due === 0 ? (
+            <UseGift key="gift" id={id} pages={pages} />
           ) : (
             <Payment
               id={id}
@@ -204,54 +214,26 @@ function BuyForm({
               useCredit={useCredit}
               due={money(due)}
               locale={locale}
-              waived={waived}
-              onWaive={setWaived}
             />
           )}
         </div>
+        {minor && (
+          <div className="max-lg:order-2">
+            <AskPayer id={id} pages={pages} />
+          </div>
+        )}
       </section>
 
-      <aside className="order-1 flex flex-col gap-6 rounded-3xl lg:order-none lg:col-start-2 lg:row-start-2 border border-base-300 bg-base-200 p-6 sm:p-8">
-        <div className="flex items-center gap-4">
-          <div
-            aria-hidden
-            className={`flex h-[100px] w-[72px] shrink-0 flex-col justify-end rounded-[3px_8px_8px_3px] border-l-[5px] sv-cover-${cover} p-2`}
-          >
-            <span className="flex gap-1">
-              <span className="size-1 rounded-full bg-(--sv-dot-1)" />
-              <span className="size-1 rounded-full bg-(--sv-dot-2)" />
-            </span>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-xl font-bold">{title}</span>
-            <Spaced className="text-[15px] sv-muted">
-              {t('buy.pages', { pages })}
-              {t('buy.withAudio')}
-            </Spaced>
-          </div>
-        </div>
-        <div className="flex flex-col gap-3 border-t border-base-300 pt-5">
-          {lines.map((line) => (
-            <div key={line.label} className="flex items-baseline justify-between gap-3 text-base">
-              <span>{line.label}</span>
-              <span className={'credit' in line ? 'font-bold text-success' : 'font-medium'}>
-                {line.amount}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col gap-1.5 border-t border-base-300 pt-5">
-          <div className="flex items-baseline justify-between">
-            <span className="text-lg font-bold">{t('buy.due')}</span>
-            <span className="text-[26px] font-bold">{money(due)}</span>
-          </div>
-          {/* Prisen er inkl. 25 % moms, så momsen er en femtedel af beløbet. */}
-          <span className="text-sm sv-muted">
-            {due > 0 ? t('buy.vatAmount', { vat: money(Math.round(due / 5)) }) : t('buy.vat')}
-          </span>
-        </div>
-        <TermsNote />
-      </aside>
+      <BuySummary
+        title={title}
+        cover={cover}
+        pages={pages}
+        base={base.amount}
+        covered={covered}
+        due={due}
+        money={money}
+        className="order-1 lg:order-none lg:col-start-2 lg:row-start-2"
+      />
     </div>
   );
 }
@@ -303,26 +285,16 @@ function GiftBox({
 
 // Kreditten dækker det hele: api'en betaler med den og sender tilbage til
 // smagsprøven, der viser, at bogen er låst op.
-function UseGift({
-  id,
-  pages,
-  waived,
-  onWaive,
-}: {
-  id: string;
-  pages: number;
-  waived: boolean;
-  onWaive: (waived: boolean) => void;
-}) {
+function UseGift({ id, pages }: { id: string; pages: number }) {
   const { t } = useI18n();
   const checkout = useCheckout(id);
   return (
     <div className="sv-step-in flex flex-col gap-3.5">
-      <Waiver checked={waived} onChange={onWaive} />
+      <WaiverNote />
       {checkout.isError && <FormError>{t('sample.checkoutError')}</FormError>}
       <button
         type="button"
-        disabled={checkout.isPending || !waived}
+        disabled={checkout.isPending}
         onClick={() =>
           checkout.mutate(
             { pages, useCredit: true, waiveWithdrawal: true },
@@ -339,52 +311,21 @@ function UseGift({
 }
 
 // Afkaldet på fortrydelsesretten (forbrugeraftaleloven § 18, stk. 2, nr. 13):
-// et flueben, der ikke er sat fra start, lige over knappen. Knappen kan ikke
-// trykkes, før det er sat. Ordren gemmer tidspunktet, og
-// ordrebekræftelsen gentager det (docs/DOMAIN.md). Linket åbner vilkårene ved
-// afsnittet om fortrydelsesret; det står uden for label, så et tryk på det ikke
-// sætter fluebenet. Teksten fylder spaltens bredde, så den med linket står på
-// to linjer på desktop.
-function Waiver({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+// en tekst lige over "Betal" om, at bogen går i gang med det samme, og at
+// fortrydelsesretten så bortfalder. Der er intet flueben; at betale er
+// samtykket. Ordren gemmer tidspunktet, og ordrebekræftelsen gentager det
+// (docs/DOMAIN.md). Linket åbner vilkårene ved afsnittet om fortrydelsesret.
+function WaiverNote() {
   const { t } = useI18n();
   const [reading, setReading] = useState(false);
   return (
-    <div className="flex items-start gap-3 text-[15px] leading-snug text-pretty">
-      <input
-        id="buy-waiver"
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="checkbox checkbox-primary mt-0.5 shrink-0"
-      />
-      <p>
-        <label htmlFor="buy-waiver" className="cursor-pointer">
-          {t('buy.waiver')}
-        </label>{' '}
-        <button type="button" className="link" onClick={() => setReading(true)}>
-          {t('buy.waiverLink')}
-        </button>
-      </p>
+    <p className="text-[15px] leading-snug text-pretty sv-muted">
+      {t('buy.waiver')}{' '}
+      <button type="button" className="link" onClick={() => setReading(true)}>
+        {t('buy.waiverLink')}
+      </button>
       {reading && <LegalModal doc="terms" section="withdrawal" onClose={() => setReading(false)} />}
-    </div>
-  );
-}
-
-// Vilkårene står i oversigten. Fortrydelsesretten står ved fluebenet.
-function TermsNote() {
-  const { t } = useI18n();
-  const [doc, setDoc] = useState<LegalDoc | null>(null);
-  return (
-    <>
-      <p className="border-t border-base-300 pt-5 text-sm text-pretty sv-muted">
-        {t('buy.termsBefore')}{' '}
-        <button type="button" className="link" onClick={() => setDoc('terms')}>
-          {t('buy.termsLink')}
-        </button>
-        {t('buy.termsAfter')}
-      </p>
-      {doc && <LegalModal doc={doc} onClose={() => setDoc(null)} />}
-    </>
+    </p>
   );
 }
 
@@ -398,22 +339,18 @@ function stripeFor(locale: string) {
 // Payment Element med Stripes Checkout-session for den valgte længde og
 // kredit. Ændres en af dem, laves en ny session med det nye beløb; api'en
 // stopper den gamle, hvis den holdt på kredit.
-function Payment({
+export function Payment({
   id,
   pages,
   useCredit,
   due,
   locale,
-  waived,
-  onWaive,
 }: {
   id: string;
   pages: number;
   useCredit: boolean;
   due: string;
   locale: string;
-  waived: boolean;
-  onWaive: (waived: boolean) => void;
 }) {
   const { t } = useI18n();
   const checkout = useCheckout(id);
@@ -459,7 +396,7 @@ function Payment({
   }, [pages, useCredit, mutateAsync]);
 
   if (checkout.isError) return <FormError>{t('sample.checkoutError')}</FormError>;
-  if (session?.key !== key) return <PaymentSkeleton due={due} waived={waived} onWaive={onWaive} />;
+  if (session?.key !== key) return <PaymentSkeleton due={due} />;
   return (
     // Skiftes temaet, tegnes felterne igen i det nye.
     <CheckoutElementsProvider
@@ -467,23 +404,15 @@ function Payment({
       stripe={stripeFor(locale)}
       options={{ clientSecret: session.secret, elementsOptions: { appearance: appearance(dark) } }}
     >
-      <PayForm id={id} due={due} waived={waived} onWaive={onWaive} />
+      <PayForm id={id} due={due} />
     </CheckoutElementsProvider>
   );
 }
 
 // Står, mens Stripe henter felterne: fire rækker i samme højde som Stripes
-// betalingsmetoder, så siden ikke hopper, når de kommer. Fluebenet og
-// "Betal" står der allerede; knappen kan først trykkes, når felterne er klar.
-function PaymentSkeleton({
-  due,
-  waived,
-  onWaive,
-}: {
-  due: string;
-  waived: boolean;
-  onWaive: (waived: boolean) => void;
-}) {
+// betalingsmetoder, så siden ikke hopper, når de kommer. Teksten om
+// fortrydelsesretten over "Betal" står der allerede; knappen kan først trykkes, når felterne er klar.
+function PaymentSkeleton({ due }: { due: string }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-6">
@@ -495,30 +424,19 @@ function PaymentSkeleton({
           <div key={i} aria-hidden className="skeleton h-[55px] rounded-xl" />
         ))}
       </div>
-      <PayFooter
-        due={due}
-        waived={waived}
-        onWaive={onWaive}
-        ready={false}
-        busy={false}
-        error={null}
-      />
+      <PayFooter due={due} ready={false} busy={false} error={null} />
     </div>
   );
 }
 
-// Fluebenet, en evt. fejl og "Betal" under felterne, også mens de hentes.
+// En evt. fejl og "Betal" under felterne, også mens de hentes.
 function PayFooter({
   due,
-  waived,
-  onWaive,
   ready,
   busy,
   error,
 }: {
   due: string;
-  waived: boolean;
-  onWaive: (waived: boolean) => void;
   ready: boolean;
   busy: boolean;
   error: string | null;
@@ -526,12 +444,12 @@ function PayFooter({
   const { t } = useI18n();
   return (
     <>
-      <Waiver checked={waived} onChange={onWaive} />
       {error && <FormError>{error}</FormError>}
       <div className="flex flex-col gap-3.5">
+        <WaiverNote />
         <button
           type="submit"
-          disabled={!ready || busy || !waived}
+          disabled={!ready || busy}
           className="btn btn-secondary btn-lg h-15 rounded-full border-0 text-lg font-bold transition-transform duration-150 ease-out active:scale-[0.97]"
         >
           {busy && <span className="loading loading-spinner loading-sm" />}
@@ -575,17 +493,7 @@ function appearance(dark: boolean) {
   };
 }
 
-function PayForm({
-  id,
-  due,
-  waived,
-  onWaive,
-}: {
-  id: string;
-  due: string;
-  waived: boolean;
-  onWaive: (waived: boolean) => void;
-}) {
+function PayForm({ id, due }: { id: string; due: string }) {
   const { t } = useI18n();
   const result = useCheckoutElements();
   const waive = useWaiveWithdrawal(id);
@@ -599,7 +507,7 @@ function PayForm({
   const [express, setExpress] = useState(false);
 
   if (result.type === 'loading') {
-    return <PaymentSkeleton due={due} waived={waived} onWaive={onWaive} />;
+    return <PaymentSkeleton due={due} />;
   }
   if (result.type === 'error') return <FormError>{t('sample.checkoutError')}</FormError>;
 
@@ -630,12 +538,7 @@ function PayForm({
       }}
     >
       <div className={express ? 'flex flex-col gap-5' : 'hidden'}>
-        {/* Apple Pay og Google Pay kan først trykkes, når fluebenet er sat,
-            ligesom "Betal". */}
-        <div
-          aria-disabled={!waived}
-          className={`transition-opacity duration-200 ${waived ? '' : 'pointer-events-none opacity-40'}`}
-        >
+        <div>
           <ExpressCheckoutElement
             options={{
               buttonHeight: 52,
@@ -671,7 +574,7 @@ function PayForm({
         </p>
       </div>
       <PaymentElement options={{ layout: 'accordion' }} />
-      <PayFooter due={due} waived={waived} onWaive={onWaive} ready busy={busy} error={error} />
+      <PayFooter due={due} ready busy={busy} error={error} />
     </form>
   );
 }

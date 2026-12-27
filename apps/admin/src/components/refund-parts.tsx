@@ -8,10 +8,10 @@ import { formatMoney, toOre } from '../lib/format';
 import { Spaced } from './spaced';
 
 const refundBadge: Record<RefundStatus, string> = {
-  requested: 'bg-secondary text-secondary-content',
+  requested: 'bg-secondary font-medium text-secondary-content',
   pending: 'bg-base-300',
   succeeded: 'bg-primary text-primary-content',
-  rejected: 'border border-base-300 sv-muted',
+  rejected: 'border border-line sv-muted',
   failed: 'border border-dashed border-secondary',
 };
 
@@ -73,7 +73,7 @@ export function RefundForm({ purchase, onDone }: { purchase: AdminPurchase; onDo
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-box border border-base-300 bg-base-100 p-4 text-left sm:p-5">
+    <form onSubmit={submit} className="space-y-4 rounded-box border border-line bg-base-100 p-4 text-left sm:p-5">
       <p className="text-[15px]">{t(canApprove ? 'refunds.form.leadSuperadmin' : 'refunds.form.lead')}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('refunds.form.amount')} hint={t('refunds.form.max', { amount: formatMoney(max, currency, locale) })}>
@@ -161,7 +161,7 @@ export function RefundDecision({ id, amount }: { id: string; amount: string }) {
         </button>
       </div>
       {mode === 'approve' && (
-        <div className="space-y-3 rounded-box border border-base-300 bg-base-100 p-4">
+        <div className="space-y-3 rounded-box border border-line bg-base-100 p-4">
           <p className="text-[15px]">{t('refunds.approveLead', { amount })}</p>
           <button type="button" disabled={pending} onClick={() => approve.mutate(id)} className="btn btn-secondary">
             {approve.isPending && <span className="loading loading-spinner loading-sm" />}
@@ -171,7 +171,7 @@ export function RefundDecision({ id, amount }: { id: string; amount: string }) {
       )}
       {mode === 'reject' && (
         <form
-          className="space-y-3 rounded-box border border-base-300 bg-base-100 p-4"
+          className="space-y-3 rounded-box border border-line bg-base-100 p-4"
           onSubmit={(event) => {
             event.preventDefault();
             reject.mutate({ id, input: { note: note.trim() } });

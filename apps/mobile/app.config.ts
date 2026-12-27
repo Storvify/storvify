@@ -13,7 +13,7 @@ export default (): ExpoConfig => ({
   slug: 'storvify',
   owner: 'arzonic.io',
   scheme: 'storvify',
-  version: '0.1.0',
+  version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   // En OTA-opdatering rammer kun builds med samme version, så ny native kode
@@ -27,10 +27,14 @@ export default (): ExpoConfig => ({
     // Kun standardkryptering (HTTPS og AES til den gemte session), så Apple kræver
     // ingen papirer, så længe appen ikke udgives i Frankrig (docs/DEPLOYMENT.md).
     config: { usesNonExemptEncryption: false },
+    // Betaling uden om App Store. Kun lande, appen udgives i.
+    entitlements: { 'com.apple.developer.storekit.custom-purchase-link.allowed-regions': ['dk'] },
   },
   android: {
     package: 'com.storvify.app',
-    adaptiveIcon: { foregroundImage: './assets/icon.png', backgroundColor: '#45062a' },
+    // Android skærer ikonet til og viser kun de midterste to tredjedele, så S'et
+    // er mindre i Androids udgave end i icon.png.
+    adaptiveIcon: { foregroundImage: './assets/icon-android.png', backgroundColor: '#45062a' },
     // expo-image-picker beder om kameraet, men appen vælger kun billeder fra
     // galleriet. Uden kameraet er der en tilladelse mindre at forklare i Google Play.
     blockedPermissions: ['android.permission.CAMERA'],
@@ -48,16 +52,27 @@ export default (): ExpoConfig => ({
     // Interviewet optager videre, når appen går i baggrunden eller skærmen slukkes (#36).
     // Teksten til mikrofon-tilladelsen står pr. sprog i locales/.
     ['expo-audio', { enableBackgroundRecording: true }],
+    // Telefonens egen startskærm er kun baggrundsfarven (billedet er gennemsigtigt,
+    // ellers viser Android app-ikonet). StartupSplash tegner logoet på samme
+    // flade, så opstarten ses som én skærm og ikke et stillestående S og så et til.
+    // Den er altid mørk, uanset tema: den kan ikke læse appens tema, så én farve
+    // giver aldrig et skift mellem to forskellige flader.
     [
       'expo-splash-screen',
       {
-        image: './assets/splash.png',
-        backgroundColor: '#fcf6ea',
+        image: './assets/splash-blank.png',
+        backgroundColor: '#1c0a12',
         imageWidth: 200,
-        dark: { backgroundColor: '#1c0a12' },
       },
     ],
     ['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }],
+    // Stripes ark til købet (docs/superpowers/plans/2026-12-22-betaling-i-mobilappen.md).
+    // Apple Pay kræver merchantIdentifier og slås til for sig.
+    ['@stripe/stripe-react-native', { enableGooglePay: true }],
+    // Googles besked om betaling uden om Google Play (kun Android).
+    'expo-iap',
+    // Stripes iOS-pakke kræver dynamiske frameworks.
+    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
   ],
   // Systemets tekster pr. sprog, fx hvorfor appen beder om mikrofonen.
   locales: { da: './locales/da.json', en: './locales/en.json' },

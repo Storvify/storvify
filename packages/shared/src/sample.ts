@@ -100,6 +100,10 @@ export const BookSampleSchema = z.object({
   // (docs/DOMAIN.md, "Kredit"). Default som ovenfor.
   credit: z.number().int().min(0).default(0),
   paid: z.boolean(),
+  // Stripe har gennemført betalingen, men webhooken har ikke markeret bogen
+  // betalt endnu. Siden venter så i stedet for at vise købet igen. Default
+  // som ovenfor.
+  paymentPending: z.boolean().default(false),
 });
 export type BookSample = z.infer<typeof BookSampleSchema>;
 

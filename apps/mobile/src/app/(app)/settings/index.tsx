@@ -1,16 +1,19 @@
 import { useProfile } from '@storvify/api-client';
+import { visibleEmail } from '@storvify/shared';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../../components/icons';
 import { Avatar } from '../../../components/settings/avatar';
+import { TabletSettings } from '../../../components/settings/tablet-settings';
 import { Button } from '../../../components/ui/button';
 import { Header } from '../../../components/ui/header';
 import { Text } from '../../../components/ui/text';
 import { useI18n } from '../../../i18n/i18n';
 import { useSession } from '../../../lib/session';
 import { signOut } from '../../../lib/session';
+import { useTablet } from '../../../lib/tablet';
 
 // Oversigten over indstillinger, som /settings i apps/app på mobilbredde:
 // konto øverst, så enheder, så appens egne valg og til sidst Log ud.
@@ -21,6 +24,7 @@ export default function Settings() {
   const profile = useProfile(user.id).data;
   const textSize = profile?.textSize ?? 'normal';
   const theme = profile?.theme ?? 'light';
+  if (useTablet()) return <TabletSettings user={user} />;
 
   return (
     <View className="flex-1">
@@ -34,7 +38,7 @@ export default function Settings() {
           <Avatar name={profile?.name ?? null} url={profile?.avatarUrl ?? null} size={56} />
           <View className="min-w-0 flex-1">
             <Text className="font-sans-bold" numberOfLines={1}>
-              {profile?.name ?? user.email ?? t('account.guest')}
+              {profile?.name ?? visibleEmail(user.email) ?? t('account.guest')}
             </Text>
             <Text variant="bodySm" muted>
               {t('settings.account.summary')}

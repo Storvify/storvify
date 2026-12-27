@@ -48,38 +48,40 @@ export function StoryGuide({ open, onClose }: { open: boolean; onClose: () => vo
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityLabel={t('guide.close')} onPress={onClose} className="flex-1 bg-overlay" />
-      <View
-        accessibilityViewIsModal
-        style={{ paddingBottom: Math.max(24, insets.bottom) }}
-        className="max-h-[90%] rounded-t-box bg-base-100 px-6 pt-6"
-      >
-        <View className="flex-row items-start justify-between gap-3">
-          <Text variant="h1" accessibilityRole="header" className="flex-1 text-[26px] leading-[32px]">
-            {t('storyGuide.title')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('guide.close')}
-            onPress={onClose}
-            hitSlop={8}
-            className="-mr-2 -mt-1 h-12 w-12 items-center justify-center rounded-full active:bg-base-200"
-          >
-            <Icon name="close" size={20} />
-          </Pressable>
-        </View>
-        <ScrollView className="mt-5" contentContainerClassName="gap-5">
-          {items.map((item) => (
-            <View key={item.key} className="flex-row gap-4">
-              <View className="w-14 items-center pt-0.5">{item.icon}</View>
-              <View className="flex-1">
-                <Text variant="body" className="font-sans-bold">{item.title}</Text>
-                <Text variant="body" muted className="mt-0.5">{item.text}</Text>
+      <View className="flex-1 md:items-center md:justify-center">
+        <Pressable accessibilityLabel={t('guide.close')} onPress={onClose} className="flex-1 bg-overlay md:absolute md:inset-0" />
+        <View
+          accessibilityViewIsModal
+          style={{ paddingBottom: Math.max(24, insets.bottom) }}
+          className="max-h-[90%] rounded-t-box bg-base-100 px-6 pt-6 md:w-[576px] md:rounded-box"
+        >
+          <View className="flex-row items-start justify-between gap-3">
+            <Text variant="h1" accessibilityRole="header" className="flex-1 text-[26px] leading-[32px]">
+              {t('storyGuide.title')}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('guide.close')}
+              onPress={onClose}
+              hitSlop={8}
+              className="-mr-2 -mt-1 h-12 w-12 items-center justify-center rounded-full active:bg-base-200"
+            >
+              <Icon name="close" size={20} />
+            </Pressable>
+          </View>
+          <ScrollView className="mt-5" contentContainerClassName="gap-5">
+            {items.map((item) => (
+              <View key={item.key} className="flex-row gap-4">
+                <View className="w-14 items-center pt-0.5">{item.icon}</View>
+                <View className="flex-1">
+                  <Text variant="body" className="font-sans-bold">{item.title}</Text>
+                  <Text variant="body" muted className="mt-0.5">{item.text}</Text>
+                </View>
               </View>
-            </View>
-          ))}
-        </ScrollView>
-        <Button label={t('help.done')} onPress={onClose} className="mt-7" />
+            ))}
+          </ScrollView>
+          <Button label={t('help.done')} onPress={onClose} className="mt-7" />
+        </View>
       </View>
     </Modal>
   );

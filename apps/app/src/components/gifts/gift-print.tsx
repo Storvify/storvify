@@ -1,4 +1,4 @@
-import { formatGiftCode, type Gift } from '@storvify/shared';
+import { formatGiftCode, giftCoversLife, type Gift } from '@storvify/shared';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -74,6 +74,9 @@ export function GiftPrint({ gift }: { gift: Gift }) {
                   ),
                 )}
               </ol>
+              <p className="text-[2.2cqw] opacity-80">
+                {t(giftCoversLife(gift.extraPages) ? 'gifts.print.coversLife' : 'gifts.print.coversShort')}
+              </p>
             </div>
             <div className="flex flex-col gap-[1cqw]">
               <span className="text-[2.2cqw] opacity-80">{t('gifts.print.orCode')}</span>

@@ -2,7 +2,8 @@ import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google
 import { ENV } from 'varlock/env';
 import { useI18n } from '../../i18n/i18n';
 import { supabase } from '../../lib/supabase';
-import { Button } from '../ui/button';
+import { Icon } from '../icons';
+import { PROVIDER_ICON_SIZE, ProviderButton } from './provider-button';
 
 // webClientId giver et id-token, Supabase kan godkende; iosClientId er appens
 // egen klient. "Skip nonce checks" er slået til i Supabase, fordi Googles
@@ -27,5 +28,14 @@ export function GoogleButton({ onError }: { onError: (message: string) => void }
     }
   }
 
-  return <Button variant="soft" className="min-h-[56px]" icon="google" label={t('login.google')} onPress={signIn} />;
+  // Googles neutrale tema (#F2F2F2, tekst #1F1F1F), uden kant, som reglen om knapper kræver.
+  return (
+    <ProviderButton
+      icon={<Icon name="google" size={PROVIDER_ICON_SIZE} />}
+      label={t('login.google')}
+      background="#F2F2F2"
+      color="#1F1F1F"
+      onPress={signIn}
+    />
+  );
 }

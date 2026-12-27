@@ -84,7 +84,7 @@ function ContentsRow({ topic, index }: { topic: Topic; index: number }) {
 export function HowItWorks() {
   const { t } = useI18n();
   return (
-    <aside aria-labelledby="saadan" className="hidden flex-col gap-7 lg:sticky lg:top-16 lg:flex">
+    <aside aria-labelledby="saadan" className="hidden flex-col gap-7 lg:sticky lg:top-[76px] lg:flex">
       <h2 id="saadan" className="sv-eyebrow">
         {t('flow.topics.how')}
       </h2>
@@ -140,7 +140,7 @@ export function BookSummary({
   return (
     <aside
       aria-labelledby="din-bog"
-      className="sv-panel sv-panel-light flex flex-col rounded-box bg-primary p-6 text-primary-content lg:sticky lg:top-16 lg:p-8 lg:short:p-6"
+      className="sv-panel sv-panel-light flex flex-col rounded-box bg-primary p-6 text-primary-content lg:sticky lg:top-[76px] lg:p-8 lg:short:p-6"
     >
       <div className="flex items-baseline justify-between gap-4">
         <h2 id="din-bog" className="sv-eyebrow">

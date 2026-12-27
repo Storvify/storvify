@@ -8,18 +8,21 @@ import {
 } from '@storvify/shared';
 import { useEffect, useRef } from 'react';
 import { BackHandler, Linking, Pressable, ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
+import { ClockText } from '../../components/ui/clock-text';
 import { Loading } from '../../components/ui/loading';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { MainSlot } from '../interview/slots';
 import { usePlayerTime } from '../player';
-import { audioBody, useRecorder, type Recording } from '../recording';
+import { audioBody, levelTransition, useRecorder, type Recording } from '../recording';
 import { useClip } from './use-clip';
 import { useVoiceCheck } from './use-voice-check';
+import { usePageGutter } from '../../lib/tablet';
 
 /** Hvorfor brugeren læser op: prøven fra interviewet dur ikke, eller den skal laves om. */
 export type RecordReason = { issue?: VoiceSampleIssue; redo?: boolean };
@@ -44,6 +47,7 @@ export function RecordVoice({
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter(768);
   const chapters = useBookChapters(bookId);
   const recorder = useRecorder();
   const save = useSaveVoiceSample(bookId);
@@ -125,7 +129,7 @@ export function RecordVoice({
         </Pressable>
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-2">
+      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-8 pt-2" contentContainerStyle={gutter}>
         <Text variant="h1" accessibilityRole="header">
           {t('voice.recordTitle')}
         </Text>
@@ -143,7 +147,7 @@ export function RecordVoice({
       </ScrollView>
 
       <View
-        style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+        style={{ paddingBottom: Math.max(insets.bottom, 16), ...gutter }}
         className="gap-3 border-t border-base-300 bg-base-100 px-4 pt-4"
       >
         {error ? <Alert message={error} /> : null}
@@ -164,12 +168,10 @@ export function RecordVoice({
 
         {active ? (
           <>
-            {recorder.interrupted ? <Alert message={t('mobile.interview.interrupted')} /> : null}
+            {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
             <View className="flex-row items-center justify-center gap-3">
               <Level level={recorder.level} />
-              <Text className="font-display text-[32px] leading-[40px]" style={{ fontVariant: ['tabular-nums'] }}>
-                {clock(recorder.seconds)}
-              </Text>
+              <ClockText seconds={recorder.seconds} size={32} line={40} />
             </View>
             <Button icon="square" label={t('interview.stop')} onPress={() => recorder.stop()} className="min-h-14" />
           </>
@@ -215,7 +217,10 @@ function Level({ level }: { level: number | null }) {
       importantForAccessibility="no-hide-descendants"
       className="h-8 w-8 items-center justify-center"
     >
-      <View style={{ transform: [{ scale: 0.4 + 0.6 * loudness }] }} className="h-8 w-8 rounded-full bg-accent" />
+      <Animated.View
+        style={[{ transform: [{ scale: 0.4 + 0.6 * loudness }] }, levelTransition('transform')]}
+        className="h-8 w-8 rounded-full bg-accent"
+      />
     </View>
   );
 }

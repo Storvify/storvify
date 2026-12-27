@@ -12,13 +12,13 @@ import {
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Icon } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { appUrl } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
 import { Sheet } from '../../components/ui/sheet';
+import { ErrorToast } from '../../components/ui/toast';
 import { TopicBar, TopicMark } from './topic-progress';
 
 /**
@@ -236,9 +236,7 @@ export function ShapeSheet({
             </Text>
           </View>
           {failed && (
-            <View className="mt-4">
-              <Alert message={t('flow.error')} />
-            </View>
+            <ErrorToast message={t('flow.error')} />
           )}
           <View className="mt-6 gap-2">
             <Button label={t(`interview.shape.${to}.button`)} loading={pending} onPress={() => onConfirm(close)} />

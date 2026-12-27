@@ -88,6 +88,7 @@ export function toGift(row: PaidGift): Gift {
     message: row.message,
     delivery: row.delivery,
     copyToBuyer: row.copyToBuyer,
+    extraPages: row.extraPages,
     deliverOn: row.deliverOn,
     deliverTime: row.deliverTime.slice(0, 5),
     status: giftStatus(row),
@@ -285,7 +286,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
       recipientName: gift.recipientName,
       fromName: gift.fromName,
       message: gift.message,
-      state: gift.redeemedBy ? 'redeemed' : gift.cancelledAt ? 'cancelled' : isExpired(gift) ? 'expired' : 'open',
+      state: gift.redeemedAt ? 'redeemed' : gift.cancelledAt ? 'cancelled' : isExpired(gift) ? 'expired' : 'open',
       expiresOn: giftExpiresOn(gift.paidAt, gift.issueReason),
       locale: gift.locale,
     };
@@ -294,16 +295,17 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
   // Idempotent for den, der allerede har indløst den.
   async redeem(userId: string, code: string, email?: string): Promise<GiftPreview> {
     const gift = await this.find(userId, code);
-    if (!gift.redeemedBy && gift.cancelledAt) throw new GoneException('The gift is cancelled');
-    if (!gift.redeemedBy && isExpired(gift)) throw new GoneException('The gift has expired');
-    // Kun en ikke-indløst, ikke annulleret kode opdateres, så to samtidige
+    if (!gift.redeemedAt && gift.cancelledAt) throw new GoneException('The gift is cancelled');
+    if (!gift.redeemedAt && isExpired(gift)) throw new GoneException('The gift has expired');
+    // redeemedAt og ikke redeemedBy: den er tom, når kontoen er slettet, men
+    // gaven er stadig brugt. Kun en ikke-indløst, ikke annulleret kode opdateres, så to samtidige
     // indløsninger (eller en annullering) ikke begge vinder.
-    const [redeemed] = gift.redeemedBy
+    const [redeemed] = gift.redeemedAt
       ? [gift]
       : await this.db
           .update(giftCards)
           .set({ redeemedBy: userId, redeemedAt: new Date() })
-          .where(and(eq(giftCards.id, gift.id), isNull(giftCards.redeemedBy), isNull(giftCards.cancelledAt)))
+          .where(and(eq(giftCards.id, gift.id), isNull(giftCards.redeemedAt), isNull(giftCards.cancelledAt)))
           .returning();
     if (!redeemed || redeemed.redeemedBy !== userId) {
       throw new ConflictException('The gift is already redeemed');
@@ -312,7 +314,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
     for (const giftId of claimed) this.thank(giftId);
     // Workeren takker køberen, men kun første gang. Gaven er indløst nu, så
     // svaret venter ikke på køen; uden Redis ville det ellers hænge.
-    if (!gift.redeemedBy) this.thank(gift.id);
+    if (!gift.redeemedAt) this.thank(gift.id);
     return await this.toPreview(userId, redeemed as PaidGift, email);
   }
 
@@ -348,7 +350,7 @@ success_url: `${appUrl}/gifts/${id}?paid=1`,
   // `email` er den indloggede kontos mail. En print-gave har ingen modtagermail,
   // og uden mail på kontoen kan vi ikke sammenligne; så advares der ikke.
   private async toPreview(userId: string, gift: PaidGift, email?: string): Promise<GiftPreview> {
-    const redeemed = gift.redeemedBy
+    const redeemed = gift.redeemedAt
       ? gift.redeemedBy === userId
         ? 'byYou'
         : 'byOther'

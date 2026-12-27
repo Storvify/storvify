@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useInView } from 'motion/react';
+import { useId, useRef, useState } from 'react';
 
 type Slice = { label: string; value: number; color: string };
 
@@ -24,6 +25,9 @@ export function Donut({
   format: (n: number) => string;
   ariaLabel: string;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, amount: 0.3 });
+  const mask = useId();
   const [hover, setHover] = useState<number | null>(null);
   const sum = slices.reduce((acc, slice) => acc + slice.value, 0);
   const visible = slices.filter((slice) => slice.value > 0);
@@ -43,7 +47,7 @@ export function Donut({
 
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row">
-      <div className="relative shrink-0">
+      <div ref={ref} data-seen={seen} className="relative shrink-0">
         <svg
           viewBox={`0 0 ${SIZE} ${SIZE}`}
           className="block size-48 sm:size-52"
@@ -58,7 +62,20 @@ export function Donut({
             strokeWidth={STROKE}
             className="stroke-base-300"
           />
-          <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}>
+          {/* Ringen tegnes med uret fra toppen: masken er en streg, der bliver længere. */}
+          <mask id={mask} maskUnits="userSpaceOnUse" x={0} y={0} width={SIZE} height={SIZE}>
+            <circle
+              cx={SIZE / 2}
+              cy={SIZE / 2}
+              r={RADIUS}
+              fill="none"
+              stroke="white"
+              strokeWidth={STROKE + 4}
+              pathLength={1}
+              className="sv-sweep"
+            />
+          </mask>
+          <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`} mask={`url(#${mask})`}>
             {arcs.map(({ slice, length, start }, i) => (
               <circle
                 key={slice.label}
@@ -74,6 +91,7 @@ export function Donut({
                 strokeDasharray={`${length} ${CIRCUMFERENCE - length}`}
                 strokeDashoffset={-start}
                 opacity={hover === null || hover === i ? 1 : 0.55}
+                className="transition-opacity duration-(--t-fast)"
                 onPointerEnter={() => setHover(i)}
                 onPointerLeave={() => setHover(null)}
               />

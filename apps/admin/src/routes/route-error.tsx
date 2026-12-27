@@ -18,7 +18,7 @@ export function RouteError({ inLayout = false }: { inLayout?: boolean }) {
         role="alert"
         className="flex w-full max-w-lg flex-col items-center gap-6 text-center"
       >
-        <span aria-hidden className="inline-flex size-[72px] items-center justify-center rounded-full border border-base-300 bg-base-200">
+        <span aria-hidden className="inline-flex size-[72px] items-center justify-center rounded-full border border-line bg-base-200">
           <WarningIcon className="size-8 text-secondary" />
         </span>
         <div className="flex flex-col gap-2">
@@ -37,7 +37,7 @@ export function RouteError({ inLayout = false }: { inLayout?: boolean }) {
             {t('error.home')}
           </Link>
         </div>
-        <details className="w-full rounded-[20px] border border-base-300 bg-base-200 px-5 py-4 text-left text-sm">
+        <details className="w-full rounded-[20px] border border-line bg-base-200 px-5 py-4 text-left text-sm">
           <summary className="cursor-pointer font-medium">{t('error.details')}</summary>
           <pre className="sv-muted mt-3 overflow-x-auto whitespace-pre-wrap break-words">{detail}</pre>
         </details>

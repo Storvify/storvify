@@ -11,6 +11,7 @@ import { useTheme } from '../../lib/theme';
 import { audioBody, useRecorder } from '../recording';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from './text-drafts';
 import { Loader } from '../../components/ui/loader';
+import { ErrorToast } from '../../components/ui/toast';
 
 /**
  * Bunden, når man skriver i stedet for at tale (webbens WriteCard): et felt,
@@ -107,7 +108,7 @@ export function WriteCard({
           <Icon name="close" size={16} />
         </Pressable>
       </View>
-      {saveText.isError && <Alert message={t('interview.saveError')} />}
+      {saveText.isError && <ErrorToast message={t('interview.saveError')} />}
       <TextInput
         autoFocus
         multiline
@@ -189,6 +190,8 @@ function DictateButton({
 
   return (
     <View className="gap-3">
+      {/* Som de andre optagere: siger det, når et opkald eller Siri afbryder, eller mikrofonen er død. */}
+      {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
       {error && (
         <View className="gap-2">
           <Alert message={error} />

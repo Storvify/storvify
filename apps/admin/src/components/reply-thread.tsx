@@ -122,7 +122,7 @@ function MessageItem({ message }: { message: SupportMessage }) {
         className={`min-w-0 space-y-2 p-4 sm:p-5 ${
           ours
             ? 'rounded-[20px_20px_6px_20px] bg-base-300'
-            : 'rounded-[20px_20px_20px_6px] border border-base-300 bg-base-100'
+            : 'rounded-[20px_20px_20px_6px] border border-line bg-base-100'
         }`}
       >
         <p className="sv-muted text-[13px]">
@@ -178,7 +178,7 @@ function Attachments({ attachments }: { attachments: SupportMessage['attachments
             <button
               type="button"
               onClick={() => open.mutate(attachment.id)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-base-300 px-3 py-1.5 text-sm hover:bg-base-300/60"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line px-3 py-1.5 text-sm hover:bg-base-300/60"
             >
               <PaperclipIcon className="size-4" />
               <span className="break-all">{attachment.name}</span>
@@ -312,7 +312,7 @@ export function ReplyComposer({
       onSubmit={submit}
       onDragOver={(event) => images.enabled && event.preventDefault()}
       onDrop={onDrop}
-      className="space-y-3 rounded-[20px] border border-base-300 bg-base-100 p-3 sm:p-4"
+      className="space-y-3 rounded-[20px] border border-line bg-base-100 p-3 sm:p-4"
     >
       {!editSubject && (
         <div className="sv-muted flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[13px]">
@@ -352,7 +352,7 @@ export function ReplyComposer({
         <ul className="flex flex-wrap gap-2" aria-label={t('reply.images')}>
           {images.images.map(({ attachment, preview }) => (
             <li key={attachment.id} className="relative">
-              <img src={preview} alt={attachment.name} className="size-20 rounded-xl border border-base-300 object-cover" />
+              <img src={preview} alt={attachment.name} className="size-20 rounded-xl border border-line object-cover" />
               <button
                 type="button"
                 onClick={() => images.remove(attachment.id)}

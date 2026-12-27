@@ -1,7 +1,8 @@
-import { Controller, Get, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import type { BookAudio, ChapterTrack } from '@storvify/shared';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { ResolveBlockedSchema, type BookAudio, type ChapterTrack, type ResolveBlocked } from '@storvify/shared';
 import { BookIdPipe } from '../books/book-id.pipe';
 import { AuthGuard, UserId } from '../common/auth.guard';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { BookAudioService } from './book-audio.service';
 
 @Controller('books/:id/audio')
@@ -21,5 +22,16 @@ export class BookAudioController {
     @Param('chapterId', ParseUUIDPipe) chapterId: string,
   ): Promise<ChapterTrack> {
     return this.bookAudio.track(userId, id, chapterId);
+  }
+
+  @Post(':chapterId/blocked')
+  @HttpCode(200)
+  resolveBlocked(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Param('chapterId', ParseUUIDPipe) chapterId: string,
+    @Body(new ZodValidationPipe(ResolveBlockedSchema)) input: ResolveBlocked,
+  ): Promise<BookAudio> {
+    return this.bookAudio.resolveBlocked(userId, id, chapterId, input);
   }
 }

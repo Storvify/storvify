@@ -35,17 +35,16 @@ login / opret konto
   `story_consent_version`. Vilkårene accepteres med "Fortsæt" (linjen over
   knappen), og tidspunktet gemmes i `profiles.terms_accepted_at`. "Fortsæt" er
   låst, til alt er udfyldt. En bruger uden samtykke 1 sendes til velkomsten
-  igen. Der er ingen vej udenom, kun "Log ud". På desktop står et
-  bogomslag over overskriften i den farve, den første bog får
-  (`nextCoverColor(0)`), og fornavnet står på det, mens det skrives ("Marc
-  fortæller"). Fødselsdagen står ikke på omslaget.
+  igen. Der er ingen vej udenom, kun "Log ud". Siden har kun det nødvendige:
+  overskrift, to felter, to flueben og én linje om vilkår. Bogomslaget og de
+  forklarende tekster er fjernet (26. dec. 2026).
 - **`RequireProfile`** står om alle sider bag login. Mangler navn, fødselsdag
   eller accept af vilkår (`isProfileComplete`), sendes brugeren til
   `/welcome`, uanset hvilken adresse der åbnes.
 - **Mobilappen** har den samme velkomst (`apps/mobile/src/app/(app)/welcome.tsx`)
   med de samme tekster, flueben og regler, og `(app)/_layout.tsx` gør det,
   `RequireProfile` gør på web. Fødselsdagen vælges med telefonens egen
-  datovælger (hjulet på iOS, kalenderen på Android), der starter i 1960.
+  datovælger (hjulet i et ark på iOS, kalenderen på Android), der starter i 1960.
   Samtykket, vilkårene og privatliv åbner som et ark i appen. Bagefter kommer
   brugeren til biblioteket, fordi en bog endnu ikke kan oprettes på mobilen.
   Apple sender kun navnet ved første login, så appen gemmer det i brugerens
@@ -74,13 +73,19 @@ login / opret konto
 - **"Ny bog"** i headeren og på overblikket går til `/books/create`.
 - **Dashboardet uden bøger.** Har brugeren ingen bøger, viser overblikket (`/`)
   et eksempel på "Fortsæt hvor du slap" med dummy-indhold, mærket "Eksempel",
-  og knappen starter den første bog. Der er ingen redirect til
+  og knappen starter den første bog. Når turen er slut, forsvinder
+  eksemplerne, og der står boksen "Din første bog" med samme knap
+  og en nedtonet bog under "Dine bøger"
+  (26. dec. 2026; `examples` i `library.tsx` og `library-screen.tsx`
+  bestemmer det). Der er ingen redirect til
   `/books/create` længere (ændret 26. nov. 2026, #120).
 - **Onboarding (#119).** Første gang en ny bruger kommer ind i dashboardet
   (`profiles.onboarded_at` er null): en velkomst med en video helt ud til
   kanten, "Dit liv, fortalt som en bog" og "Sådan bliver din bog til" med de
   fire trin fra #128 (åben på desktop, sammenklappet på mobil). "Opret min bog" går til
-  `/books/create`. "Ikke nu" viser en kort tur: "Ny bog", "Fortsæt hvor du
+  `/books/create`, og turen kommer, første gang man er tilbage på overblikket
+  (26. dec. 2026). Har brugeren allerede en bog, springes velkomsten over, og
+  turen vises med det samme. "Ikke nu" viser turen: "Ny bog", "Fortsæt hvor du
   slap", "Din bog" (den første bog i listen) og profilmenuen. Har brugeren
   ingen bøger, viser biblioteket eksempelbogen "Mit liv" både i "Fortsæt hvor
   du slap" og som et nedtonet bogkort mærket "Eksempel", og turen peger på
@@ -91,9 +96,8 @@ login / opret konto
   udenfor; Escape lukker det hele. Turen kan springes over på hvert trin. Temaet
   er ikke en del af onboardingen; Lys er standard, og det skiftes under
   Indstillinger (ændret 4. dec. 2026). `POST /me/onboarded` sættes, når
-  brugeren går videre til en bog, lukker velkomsten, eller turen er slut
-  eller springes over, så det følger brugeren på alle enheder. Brugere fra
-  før 26. nov. 2026 er markeret som onboardet. Komponenten er
+  velkomsten lukkes, eller turen er slut eller springes over, så det følger
+  brugeren på alle enheder. Brugere fra før 26. nov. 2026 er markeret som onboardet. Komponenten er
   `components/onboarding/onboarding.tsx`, og målene er elementer med
   `data-tour`. Videoen er en demovideo fra Pexels i
   `apps/app/public/onboarding/intro.mp4`, til vi har vores egen.
@@ -163,12 +167,14 @@ login / opret konto
   skriver sit ønske til hele kapitlet (#17, `docs/BOOK_PIPELINE.md`). Gælder
   ønsket ét afsnit, markerer brugeren det: på en computer med blyanten i
   margenen ud for afsnittet (den kommer frem, når musen er over afsnittet), på
-  mobil ved at trykke på afsnittet. Afsnittet fremhæves, og feltet åbner lige
-  under det. Teksten står i midten af siden for at give plads til blyanten.
+  mobil ved at trykke på afsnittet. Afsnittet fremhæves, og lige
+  under det åbner "Hvad vil du gøre?" med "Bed om en ændring", "Det har jeg ikke
+  sagt" og "Anmeld teksten" (`docs/BOOK_PIPELINE.md`, "Meldinger om teksten"). Teksten står i midten af siden for at give plads til blyanten.
   På mobil står vinket "Tryk på et afsnit …" under titlen, til man har
   markeret et afsnit én gang på enheden. "Bed om en ændring" nederst spørger
   "Et bestemt afsnit" eller "Hele kapitlet"; et afsnit ruller op til teksten,
-  hvor afsnittene lyser svagt op, til man trykker på ét.
+  hvor afsnittene lyser svagt op, til man trykker på ét, og så åbner feltet til
+  ønsket med det samme.
   Mens AI'en arbejder, spørger siden igen hvert 3. sekund. Et markeret
   afsnit får et lysskær hen over teksten (daisyUI's `skeleton-text`, teksten
   kan stadig læses) og "Vi skriver afsnittet om …" under sig; et ønske til
@@ -215,24 +221,35 @@ login / opret konto
     kredit, som trækkes fra prisen (docs/DOMAIN.md, "Gavemodtagere betaler
     med kredit"). Er bogen allerede betalt, viser boksen stemmevalget uden
     pris, og "Åbn bogen" gemmer valget, så bogen er klar.
-  - Tilbage fra Stripe (`?paid=1`) venter siden på webhooken. Er bogen ikke
-    betalt efter 30 sek., siger siden, at det tager længere end normalt, og
-    viser vejen til overblikket. Når bogen er betalt, siger tak-siden, at
-    resten skrives nu, og "Følg med i skrivningen" fører til overblikket;
-    ellers går siden selv dertil efter 8 sek. Resten af forløbet (skrivning,
-    gennemlæsning, oplæsning) følges i overblikket (18. dec. 2026). Webhooken
+  - Tilbage fra Stripe (`?paid=1`) går smagsprøven straks til overblikket
+    (`/books/:id/story?paid=1`), og takken står oven på det som en dialog
+    (web: `PaidDialog`, mobil: `PaidSheet`). Den venter på webhooken; trinene
+    (betaling modtaget, kvittering, i gang med bogen) får først flueben, når
+    bogen er betalt. Er den ikke betalt efter 30 sek., siger dialogen, at det
+    tager længere end normalt, og viser vejen til biblioteket. Når bogen er
+    betalt, lukker den selv efter 6 sek. (eller med "Følg med i skrivningen"),
+    og overblikket bag den viser skrivningen. Dialogen kan altid lukkes, så
+    ingen sidder fast i en ventetid. Resten af forløbet (skrivning,
+    gennemlæsning, oplæsning) følges i overblikket (18. dec. 2026; takken som
+    dialog 21. dec. 2026).
+  - Et nej fra api'en (4xx, fx 404 for en bog fra en anden konto) prøves ikke
+    igen (`refused` i `@storvify/api-client`), så siden viser det med det
+    samme i stedet for at loade. Webhooken
     starter skrivningen af resten, og bogen går til `writing` og så `review`. Regler i `docs/DOMAIN.md` ("Smagsprøve og
     betaling"). Samtykketeksten er et udkast, som en jurist skal læse.
 - **Trinnet `voicing`** følges på storyflowet (`/books/:id/story`), ligesom
   skrivningen. "Godkend bogen" lander her og erstatter kapitellisten i
   browserens historik, så tilbage ikke går til en godkendt liste (#112,
   27. nov. 2026). Efter godkendelsen læses hele bogen op (vores tur,
-  `docs/BOOK_PIPELINE.md`, "Oplæsning"). Under "Bogen gøres færdig" i rejsen
-  står en boks, hvor titlen følger stemmen ("Vi læser din bog op med din
+  `docs/BOOK_PIPELINE.md`, "Oplæsning"). Under "Bogen færdiggøres" i rejsen
+  står en boks, hvor titlen følger stemmen ("Vi læser op med din
   stemme / Idas / Mads' stemme"), med en linje for, hvor mange kapitler der
   er læst op (`GET /books/:id/audio`, spurgt igen hvert 5. sekund, mens
   kapitler venter). "Læs bogen imens" går til gennemlæsningen. Er et kapitel
-  fejlet, står der, at det tager længere end ventet. Når alle kapitler har
+  fejlet, står der, at det tager længere end ventet. Kunne et afsnit ikke læses
+  op, får kapitlet et kort i boksen med et forslag, som skaberen godkender,
+  retter eller springer over i lyden, og biblioteket siger "Et afsnit venter
+  på dig" (`docs/BOOK_PIPELINE.md`, "Oplæsning"). Når alle kapitler har
   lyd, er bogen klar. `/books/:id/voicing` findes kun for gamle links og
   sender videre til bogens trin.
 - **`/books/:id/read`** er trinnet `ready` (designet "Bogen er klar", D15):
@@ -351,9 +368,11 @@ login / opret konto
   trin, brugeren oplever (besluttet 23. nov. 2026): Opsætning, Interview
   (eller Dine minder), Fakta, Smagsprøve (`outline` og `sample`; mens vi
   skriver, arbejder trinnet uden knap, og på brugerens tur: læs begyndelsen,
-  hør stemmen, køb; samlet 26. nov. 2026) og Bogen gøres færdig (`writing`, `review` og `voicing`
-  efter købet). Gennemlæsningen findes stadig; "Gennemlæs bogen" står i det
-  sidste trin, når det er brugerens tur. Det aktuelle trin står i et
+  hør stemmen, køb; samlet 26. nov. 2026), Gennemlæsning (`writing` og `review`: vi skriver
+  resten, så læser og godkender brugeren bogen) og Bogen færdiggøres
+  (`voicing`: hele bogen læses op). De to sidste er låst med en hængelås,
+  indtil bogen er købt, og stemmen er valgt (delt i to 21. dec. 2026).
+  Teksterne i deres bokse er så korte, at de står på én linje på mobil. Det aktuelle trin står i et
   kort med mærket "Nu", færdige trin er dæmpede, og "Næste: …" står fast
   nederst på mobil og tablet og i kortet på desktop (7. dec. 2026). Indtil
   interviewet bygges, er alle emner `todo`. En bog åbnes altid det rigtige
@@ -762,7 +781,7 @@ ikke tæller med i udvælgelsen.
 
 | Hvor | Felt | Betydning |
 | --- | --- | --- |
-| `profiles` | `name`, `birth_date` | Udfyldes på `/welcome`. Mindst `MIN_AGE` (13) år |
+| `profiles` | `name`, `birth_date` | Udfyldes på `/welcome`. Mindst `MIN_AGE` (15) år |
 | `books` | `template`, `title` | Sættes ud fra bogtypen |
 | `books` | `code` | Kort kode til adressen (`/books/k7qm2xpa`). Api'ens `BookIdPipe` tager imod koden eller uuid'en og giver uuid'en videre, så gamle links virker. Uuid'en er stadig bogens id overalt indenfor |
 | `book_setup_steps` | `answers`, `completed_at` | Én række pr. bog og trin. Svarene gives til AI'en, når bogen skrives |
@@ -862,7 +881,7 @@ Rækkefølge og vægte er et første bud og skal justeres, når trinene bygges.
 | Smagsprøve, stemme og betaling (kapitel 1 skrives først) | `awaiting_payment` | 10 % | Vores, så din | |
 | Bogen bliver til (resten efter købet) | `writing` | 15 % | Vores | Kapitler skrevet |
 | Gennemlæsning | `text_review` | 10 % | Din | |
-| Oplæsning (hele bogen) | `voicing` | 5 % | Vores | Kapitler med lyd |
+| Oplæsning (hele bogen) | `voicing` | 5 % | Vores (brugerens, når et afsnit ikke kunne læses op) | Kapitler med lyd |
 | Klar | `ready` | = 100 % | | |
 
 - **Stemmen vælges på smagsprøven.** Trinnet `voice` er udgået (14. nov.
@@ -915,7 +934,8 @@ Skærmene i rækkefølge:
 4. **Interviewet.** Optageknappen er det primære, "Skriv i stedet" er der
    altid. Der er intet tidspunkt, hvor man kun kan det ene.
 5. *Udgår.* Kortet midt i interviewet er erstattet af spørgsmålet på skærm 3.
-6. **Købsboksen på smagsprøven** (efter gennemlæsningen). Brugeren vælger
+6. **Købsboksen på smagsprøven** (efter gennemlæsningen). Når kapitel 1
+   er skrevet til en ubetalt bog, får brugeren én mail (`sample`) med et link hertil. Brugeren vælger
    stemmen: Ida, Mads eller "Din stemme". Er der en prøve, kan egen stemme
    høres og vælges med det samme. Ellers viser boksen tilbuddet og fluebenet
    for samtykke 2, og et ja klipper prøven ud af interviewet eller fører til

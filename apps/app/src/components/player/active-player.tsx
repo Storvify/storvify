@@ -1,8 +1,8 @@
 import { useBook, useBookAudio, useBookChapters, useChapterTrack } from '@storvify/api-client';
-import { clock, spokenClock, currentSentence, sentenceStart, sentences, type BookAudio, type ChapterWord, type Sentence } from '@storvify/shared';
+import { clock, spokenClock, currentSentence, readByText, sentenceStart, sentences, type BookCoverColor, type ChapterWord, type Sentence } from '@storvify/shared';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useI18n, type Translate } from '../../i18n/i18n';
+import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../ui/spaced';
 import { useImmersive } from '../../lib/immersive';
 import {
@@ -89,7 +89,7 @@ function DockButton({ bookId }: { bookId: string }) {
       type="button"
       onClick={() => player.setOpen(true)}
       aria-label={t('player.open', { title })}
-      className="fixed bottom-4 right-3 z-30 flex h-[52px] items-center justify-center sv-book overflow-hidden rounded-box bg-primary px-5 text-primary-content shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
+      className="fixed bottom-4 right-3 z-30 flex h-[52px] items-center justify-center sv-book overflow-hidden rounded-box bg-primary px-5 text-primary-content shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:ring-1 dark:ring-base-content/10 dark:focus-visible:outline-primary-content md:hidden"
     >
       <SoundWave playing={player.playing} className="h-[22px]" />
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-primary-content/20">
@@ -226,13 +226,14 @@ function Loaded({ id }: { id: string }) {
   };
 
   const info: Info = {
+    cover: book.data.coverColor,
     bookTitle: book.data.title,
     chapterTitle: chapterText.title,
     chapterLabel: t('player.chapter', {
       current: player.chapterIndex + 1,
       total: text.data?.chapters.length ?? 0,
     }),
-    voice: voiceLabel(audio.data.voice, t),
+    voice: readByText(audio.data.voice, book.data, t),
     line: lines[sentence]?.text ?? '',
   };
 
@@ -254,12 +255,6 @@ function Loaded({ id }: { id: string }) {
   );
 }
 
-function voiceLabel(voice: BookAudio['voice'], t: Translate): string {
-  return voice === 'own'
-    ? t('player.ownVoice')
-    : t('player.stockVoice', { name: t(`sample.voices.${voice}`) });
-}
-
 interface Controls {
   playing: boolean;
   time: number;
@@ -275,6 +270,7 @@ interface Controls {
 }
 
 interface Info {
+  cover: BookCoverColor;
   bookTitle: string;
   chapterTitle: string;
   chapterLabel: string;
@@ -374,7 +370,7 @@ function VolumeButton() {
   const level = muted ? 0 : volume;
   const Icon = level === 0 ? VolumeOffIcon : level < 0.5 ? VolumeLowIcon : VolumeIcon;
   return (
-    <div className="flex h-9 shrink-0 items-center rounded-selector border border-primary-content/35">
+    <div className="flex h-9 shrink-0 items-center">
       <button
         type="button"
         onClick={player.toggleMute}
@@ -394,7 +390,7 @@ function VolumeButton() {
         aria-label={t('player.volume')}
         aria-valuetext={`${Math.round(level * 100)} %`}
         className="sv-seek ml-1 mr-3 w-24 shrink-0"
-        style={{ '--progress': `${level * 100}%` } as CSSProperties}
+        style={{ '--progress': level } as CSSProperties}
       />
     </div>
   );
@@ -421,7 +417,7 @@ function Progress({ controls, inline = false }: { controls: Controls; inline?: b
           total: spokenClock(controls.duration, t),
         })}
         className="sv-seek w-full min-w-0 flex-1"
-        style={{ '--progress': `${controls.duration ? Math.min(100, (controls.time / controls.duration) * 100) : 0}%` } as CSSProperties}
+        style={{ '--progress': controls.duration ? Math.min(1, controls.time / controls.duration) : 0 } as CSSProperties}
       />
       {inline ? (
         <span className="w-10">{left}</span>
@@ -482,12 +478,15 @@ export function SoundWave({ playing, className }: { playing: boolean; className:
   );
 }
 
+// Bogens egen farve. Den tynde kant skiller et bordeaux omslag fra afspilleren, som er bordeaux i lys.
+const coverClass = (cover: BookCoverColor) => `sv-cover-${cover} ring-1 ring-primary-content/20`;
+
 // Det lille omslag i mini-playeren og afspillerbaren.
-function Thumb({ className }: { className: string }) {
+function Thumb({ cover, className }: { cover: BookCoverColor; className: string }) {
   return (
-    <span aria-hidden className={`flex shrink-0 items-center justify-center gap-1 bg-base-100 ${className}`}>
-      <span className="size-1.5 rounded-full bg-secondary" />
-      <span className="size-1.5 rounded-full bg-primary" />
+    <span aria-hidden className={`flex shrink-0 items-center justify-center gap-1 ${coverClass(cover)} ${className}`}>
+      <span className="size-1.5 rounded-full bg-(--sv-dot-1)" />
+      <span className="size-1.5 rounded-full bg-(--sv-dot-2)" />
     </span>
   );
 }
@@ -500,14 +499,14 @@ function MiniPlayer({ controls, info, onOpen }: { controls: Controls; info: Info
   const percent = controls.duration ? Math.min(100, (controls.time / controls.duration) * 100) : 0;
   const title = `${info.chapterLabel}, ${info.chapterTitle}`;
   return (
-    <div className={`fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 h-[68px] md:flex ${immersive ? 'flex' : 'hidden'} items-center gap-2 sv-book overflow-hidden rounded-[20px] bg-primary pl-2.5 pr-2 text-primary-content md:inset-x-0 md:bottom-0 md:h-24 md:gap-6 md:rounded-none md:px-6`}>
+    <div className={`fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 h-[68px] md:flex ${immersive ? 'flex' : 'hidden'} items-center gap-2 sv-book overflow-hidden rounded-[20px] bg-primary pl-2.5 pr-2 text-primary-content dark:ring-1 dark:ring-base-content/10 md:inset-x-0 md:bottom-0 md:h-24 md:gap-6 md:rounded-none md:px-6`}>
       <button
         type="button"
         onClick={onOpen}
         aria-label={t('player.open', { title })}
         className="flex h-full min-w-0 flex-1 items-center gap-3 text-left md:flex-[1_1_260px] md:gap-3.5"
       >
-        <Thumb className="size-11 rounded-[10px] md:size-14 md:rounded-xl" />
+        <Thumb cover={info.cover} className="size-11 rounded-[10px] md:size-14 md:rounded-xl" />
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-15 font-bold md:text-base">{info.chapterTitle}</span>
           <span className="truncate text-[13px] text-primary-content/80 md:text-sm">{info.line || info.bookTitle}</span>
@@ -596,8 +595,8 @@ function Sheet({
   }, [open, setOpen]);
 
   const tab = (active: boolean) =>
-    `flex h-9 items-center gap-1.5 rounded-selector px-5 text-15 font-bold ${
-      active ? 'bg-primary-content text-primary' : 'text-primary-content/80 hover:bg-primary-content/10'
+    `relative flex h-9 items-center justify-center gap-1.5 rounded-selector px-5 text-15 font-bold motion-safe:transition-colors motion-safe:duration-200 ${
+      active ? 'text-primary' : 'text-primary-content/80 hover:bg-primary-content/10'
     }`;
 
   return (
@@ -644,7 +643,14 @@ function Sheet({
       </div>
 
       <div role="tablist" aria-label={t('player.views')} className="flex justify-center pb-2 pt-1 md:hidden">
-        <div className="flex gap-1 rounded-field bg-primary-content/10 p-1">
+        {/* Fanerne er lige brede, så markeringen kan glide mellem dem. */}
+        <div className="relative grid grid-cols-2 gap-1 rounded-field bg-primary-content/10 p-1">
+          <span
+            aria-hidden
+            className={`absolute inset-y-1 left-1 w-[calc(50%-6px)] rounded-selector bg-primary-content motion-safe:transition-[translate] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              view === 'text' ? 'translate-x-[calc(100%+4px)]' : ''
+            }`}
+          />
           <button type="button" role="tab" aria-selected={view === 'listen'} onClick={() => setView('listen')} className={tab(view === 'listen')}>
             <HeadphonesIcon className="size-[18px]" />
             {t('player.listen')}
@@ -662,10 +668,10 @@ function Sheet({
           aria-label={t('player.listen')}
           className={`min-h-0 flex-1 touch-none flex-col justify-center gap-6 overflow-y-auto px-6 pb-10 pt-2 md:flex md:touch-auto md:justify-start md:overflow-visible md:p-0 ${view === 'listen' ? 'flex' : 'hidden'}`}
         >
-          <div className="flex aspect-square w-full max-w-[300px] shrink-0 flex-col justify-between self-center rounded-box bg-base-100 p-6 text-primary md:max-w-[340px] md:self-start md:p-8">
+          <div className={`flex aspect-square w-full max-w-[300px] shrink-0 flex-col justify-between self-center rounded-box p-6 md:max-w-[340px] md:self-start md:p-8 ${coverClass(info.cover)}`}>
             <span aria-hidden className="flex gap-1.5">
-              <span className="size-2.5 rounded-full bg-secondary md:size-3" />
-              <span className="size-2.5 rounded-full bg-primary md:size-3" />
+              <span className="size-2.5 rounded-full bg-(--sv-dot-1) md:size-3" />
+              <span className="size-2.5 rounded-full bg-(--sv-dot-2) md:size-3" />
             </span>
             <span className="sv-display text-[30px] leading-[1.1] md:text-[40px]">{info.bookTitle}</span>
           </div>

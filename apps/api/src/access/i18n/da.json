@@ -3,5 +3,13 @@
   "invite.subjectNoName": "Du er inviteret til at læse en bog på Storvify",
   "invite.textNew": "Hej\n\n{fromLine} har delt bogen \"{title}\" med dig på Storvify, så du kan læse den og lytte til den.\n\nOpret en gratis konto for at åbne bogen. Det tager et øjeblik og koster ingenting:\n{url}\n\nNår du har oprettet dig, ligger bogen i dit bibliotek.\n\nVenlig hilsen\nStorvify",
   "invite.textMember": "Hej\n\n{fromLine} har delt bogen \"{title}\" med dig på Storvify, så du kan læse den og lytte til den.\n\nLog ind og se bogen her:\n{url}\n\nNår du har sagt ja, ligger bogen i dit bibliotek.\n\nVenlig hilsen\nStorvify",
+  "invite.kicker": "Delt med dig",
+  "invite.title": "{fromLine} har delt sin bog med dig",
+  "invite.lead": "Nu kan du læse den og lytte til den.",
+  "invite.buttonNew": "Opret konto og åbn bogen",
+  "invite.buttonMember": "Log ind og åbn bogen",
+  "invite.noteNew": "Kontoen er gratis. Når du har oprettet dig, ligger bogen i dit bibliotek.",
+  "invite.noteMember": "Når du har sagt ja, ligger bogen i dit bibliotek.",
+  "invite.footer": "Du får denne mail, fordi en bog er delt med dig på Storvify.",
   "invite.someone": "En fra din familie"
 }

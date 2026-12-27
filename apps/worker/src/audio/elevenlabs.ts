@@ -12,7 +12,7 @@ import { normalizeNumbers } from './danish-numbers';
  */
 
 const ELEVENLABS = 'https://api.elevenlabs.io/v1';
-export const MODEL = 'eleven_multilingual_v2';
+export const MODEL = 'eleven_v4';
 
 const logger = new Logger('ElevenLabs');
 
@@ -31,13 +31,22 @@ export interface Alignment {
   character_end_times_seconds: number[];
 }
 
+/** ElevenLabs vil ikke læse teksten op. Et nyt forsøg med samme tekst hjælper ikke. */
+export class TextRejectedError extends Error {}
+
+/** Teksten før og efter, så tonefaldet hænger sammen mellem afsnittene. */
+export interface SpeakContext {
+  previousText?: string;
+  nextText?: string;
+}
+
 // 192 kbps kræver ElevenLabs Creator eller højere; på en lavere plan afvises kaldet.
 // Tal skrives ud som danske ord, før teksten sendes (ElevenLabs udtaler fx 1962
 // forkert). Tiderne, der returneres, passer til den tekst, der blev givet ind.
 export async function speak(
   voiceId: string,
   text: string,
-  context: { previousText?: string; nextText?: string } = {},
+  context: SpeakContext = {},
 ): Promise<{ audio: Buffer; alignment: Alignment }> {
   const { spoken, spokenIndex } = normalizeNumbers(text);
   const response = await fetch(
@@ -45,7 +54,6 @@ export async function speak(
     {
       method: 'POST',
       headers: { 'xi-api-key': ENV.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
-      // Teksten før og efter, så tonefaldet hænger sammen mellem afsnittene.
       body: JSON.stringify({
         text: spoken,
         model_id: MODEL,
@@ -55,7 +63,10 @@ export async function speak(
     },
   );
   if (!response.ok) {
-    throw new Error(`Text to speech failed with ${response.status}: ${await response.text()}`);
+    const body = await response.text();
+    const message = `Text to speech failed with ${response.status}: ${body}`;
+    if (response.status === 403 && body.includes('content_against_policy')) throw new TextRejectedError(message);
+    throw new Error(message);
   }
   const body = (await response.json()) as { audio_base64: string; alignment: Alignment };
   return { audio: Buffer.from(body.audio_base64, 'base64'), alignment: toOriginalText(body.alignment, spokenIndex) };

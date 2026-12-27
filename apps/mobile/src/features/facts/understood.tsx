@@ -3,10 +3,10 @@ import { CHECKED_FACT_KINDS, type CheckedFactKind, type Fact } from '@storvify/s
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Icon } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 
 // Så mange vises i en gruppe, før man trykker "Vis alle".
@@ -128,7 +128,7 @@ function FactItem({ id, fact }: { id: string; fact: Fact }) {
       <View className="gap-4 py-3">
         <Field label={t('facts.value')} value={value} onChangeText={setValue} />
         <Field label={t('facts.detail')} value={detail} onChangeText={setDetail} />
-        {update.isError ? <Alert message={t('facts.saveError')} /> : null}
+        {update.isError ? <ErrorToast message={t('facts.saveError')} /> : null}
         <View className="flex-row flex-wrap gap-2">
           <Button
             label={t('facts.save')}

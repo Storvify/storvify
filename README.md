@@ -52,6 +52,15 @@ docker compose up -d   # Redis til BullMQ
 pnpm dev
 ```
 
+Uden Redis kan api'en ikke lægge job i kø: bøger bliver ikke skrevet, og et
+køb giver en fejl efter 5 sekunder. Har du allerede Redis på `127.0.0.1:6379` (fx Homebrew
+eller Memurai på Windows), behøver du ikke Docker.
+
+En betaling bliver først bekræftet, når Stripes webhook når api'en. Lokalt
+kræver det, at `stripe listen` kører (kommandoen står i
+`docs/DEPLOYMENT.md` under api'ens nøgler). Ellers venter takken efter købet,
+til den siger, at det tager længere end normalt.
+
 | App | Adresse |
 | --- | --- |
 | web | http://localhost:3000 |

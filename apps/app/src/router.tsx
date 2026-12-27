@@ -14,6 +14,8 @@ import { Gifts } from './pages/gifts/gifts';
 import { Help } from './pages/support/help';
 import { Family } from './pages/account/family';
 import { Invite } from './pages/invite/invite';
+import { Pay } from './pages/pay/pay';
+import { PayLink } from './pages/pay/pay-link';
 import { Library } from './pages/library/library';
 import { Login } from './pages/auth/login';
 import { Orders } from './pages/orders/orders';
@@ -37,7 +39,7 @@ import { Buy } from './pages/book/buy';
 import { Story } from './pages/book/story';
 import { Topics } from './pages/book/topics';
 import { Welcome } from './pages/auth/welcome';
-import { bookPath, casePath, giftPath, giftRedeemPath, invitePath, newBookPath, orderPath } from './lib/paths';
+import { bookPath, casePath, giftPath, giftRedeemPath, invitePath, newBookPath, orderPath, payLinkPath } from './lib/paths';
 
 const routes: RouteObject[] = [
   { path: '/login', element: <Login />, handle: { title: 'login.title' } },
@@ -46,6 +48,7 @@ const routes: RouteObject[] = [
   { path: giftRedeemPath(':code'), element: <GiftRedeem />, handle: { title: 'giftRedeem.title' } },
   { path: '/gifts/redeem', element: <GiftCode />, handle: { title: 'giftCode.title' } },
   { path: invitePath(':token'), element: <Invite />, handle: { title: 'invite.title' } },
+  { path: payLinkPath(':token'), element: <PayLink />, handle: { title: 'payer.signedOutTitle' } },
   { path: '/welcome', element: <Welcome />, handle: { title: 'welcome.title' } },
   {
     element: <RequireProfile />,
@@ -66,6 +69,7 @@ const routes: RouteObject[] = [
       { path: bookPath(':id', 'answers', ':topic'), element: <AnswerTopic />, handle: { title: 'answers.title' } },
       { path: bookPath(':id', 'sample'), element: <Sample />, handle: { title: 'sample.pageTitle' } },
       { path: bookPath(':id', 'buy'), element: <Buy />, handle: { title: 'buy.title' } },
+      { path: bookPath(':id', 'pay'), element: <Pay />, handle: { title: 'buy.title' } },
       // Oplæsningen havde sin egen side; gamle links sendes til bogens trin.
       { path: bookPath(':id', 'voicing'), element: <BookEntry /> },
       {

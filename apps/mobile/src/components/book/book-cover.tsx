@@ -7,7 +7,7 @@ import { Text } from '../ui/text';
 
 // Samme farver som .sv-cover-* i apps/app/src/index.css. En ny farve tilføjes
 // begge steder og i BookCoverColorSchema.
-const COVERS = {
+export const COVERS = {
   bordeaux: { bg: '#45062a', text: '#fcf6ea', border: 'rgba(0,0,0,0.35)', dots: ['#ff665e', '#fcf6ea'] },
   coral: { bg: '#ff665e', text: '#45062a', border: 'rgba(0,0,0,0.15)', dots: ['#45062a', '#fcf6ea'] },
   cream: { bg: '#efe3cd', text: '#45062a', border: 'rgba(69,6,42,0.25)', dots: ['#ff665e', '#45062a'] },
@@ -20,6 +20,19 @@ const mark = require('../../../assets/cover-mark.png');
 const WIDTH = 170;
 // Titlens mindste skrift, som på web (FitTitle). Er den stadig for lang, klippes den.
 const MIN_FONT = 12;
+
+/** En smal stribe i bogens farve, hvor omslaget vil fylde for meget. */
+export function CoverStripe({ cover }: { cover: BookCoverColor }) {
+  const { bg, border } = COVERS[cover];
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="w-1.5 self-stretch rounded-full"
+      style={{ backgroundColor: bg, borderWidth: 1, borderColor: border }}
+    />
+  );
+}
 
 /** Omslaget i overblikket og på bogsiden: bogen midt på en flade. */
 export function BookCover({ title, cover }: { title: string; cover: BookCoverColor }) {

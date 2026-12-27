@@ -1,11 +1,30 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  AnswerHandoverSchema,
+  CloseAccountSchema,
   SetSourcePostSchema,
   UpdateAnalyticsConsentSchema,
   UpdateDisplaySchema,
   UpdateLocaleSchema,
   UpdateNameSchema,
   UpdateProfileSchema,
+  type AnswerHandover,
+  type CloseAccount,
+  type HandoverOffer,
+  type HandoverOption,
   type MyCredit,
   type Profile,
   type SetSourcePost,
@@ -15,18 +34,65 @@ import {
   type UpdateName,
   type UpdateProfile,
 } from '@storvify/shared';
-import { AuthGuard, UserId } from '../common/auth.guard';
+import { AllowClosedAccount, AuthGuard, UserId, UserRole } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { AccountService } from './account.service';
+import { HandoverService } from './handover.service';
 import { ProfilesService } from './profiles.service';
 
 @Controller('me')
 @UseGuards(AuthGuard)
 export class ProfilesController {
-  constructor(private readonly profiles: ProfilesService) {}
+  constructor(
+    private readonly profiles: ProfilesService,
+    private readonly account: AccountService,
+    private readonly handovers: HandoverService,
+  ) {}
 
   @Get()
+  @AllowClosedAccount()
   get(@UserId() userId: string): Promise<Profile> {
     return this.profiles.get(userId);
+  }
+
+  // Lukker kontoen og logger alle enheder ud.
+  @Post('close')
+  @HttpCode(204)
+  close(
+    @UserId() userId: string,
+    @UserRole() role: unknown,
+    @Body(new ZodValidationPipe(CloseAccountSchema)) input: CloseAccount,
+  ): Promise<void> {
+    return this.account.close(userId, role, input);
+  }
+
+  @Post('reopen')
+  @AllowClosedAccount()
+  async reopen(@UserId() userId: string): Promise<Profile> {
+    await this.account.reopen(userId);
+    return this.profiles.get(userId);
+  }
+
+  // Færdige bøger, der kan gives videre, når kontoen slettes.
+  @Get('handover-options')
+  handoverOptions(@UserId() userId: string): Promise<HandoverOption[]> {
+    return this.handovers.options(userId);
+  }
+
+  // Bøger, andre vil give til brugeren.
+  @Get('handovers')
+  handoverOffers(@UserId() userId: string): Promise<HandoverOffer[]> {
+    return this.handovers.offers(userId);
+  }
+
+  @Post('handovers/:bookId')
+  @HttpCode(204)
+  answerHandover(
+    @UserId() userId: string,
+    @Param('bookId', ParseUUIDPipe) bookId: string,
+    @Body(new ZodValidationPipe(AnswerHandoverSchema)) input: AnswerHandover,
+  ): Promise<void> {
+    return this.handovers.answer(userId, bookId, input.accept);
   }
 
   @Get('credit')

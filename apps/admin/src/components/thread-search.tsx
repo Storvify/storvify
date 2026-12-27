@@ -187,7 +187,7 @@ export function ThreadSearch({
           id={listId}
           role="listbox"
           aria-label={t('contact.search.suggestions')}
-          className="absolute inset-x-0 top-full z-20 mt-2 space-y-4 rounded-box border border-base-300 bg-base-200 p-4 shadow-[0_18px_40px_-16px_var(--sv-shadow)]"
+          className="absolute inset-x-0 top-full z-20 mt-2 space-y-4 rounded-box border border-line bg-base-200 p-4 shadow-(--shadow-menu)"
         >
           {number && (
             <p className="text-[15px]">

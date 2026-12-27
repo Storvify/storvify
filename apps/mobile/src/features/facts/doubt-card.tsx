@@ -3,10 +3,10 @@ import type { CheckedFactKind, Fact } from '@storvify/shared';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Icon, type IconName } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 
@@ -132,9 +132,7 @@ export function DoubtCard({ id, fact, titles }: { id: string; fact: Fact; titles
       ) : null}
 
       {update.isError || remove.isError ? (
-        <View className="mt-4">
-          <Alert message={t('facts.saveError')} />
-        </View>
+        <ErrorToast message={t('facts.saveError')} />
       ) : null}
 
       <View className="mt-6 gap-2">

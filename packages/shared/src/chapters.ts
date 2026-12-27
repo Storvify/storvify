@@ -39,6 +39,8 @@ const ParagraphIdSchema = z.string().min(1).max(64).optional();
 export const CreateChapterRequestSchema = z.object({
   wish: z.string().trim().min(1).max(MAX_WISH_CHARS),
   paragraphId: ParagraphIdSchema,
+  // "Det har jeg ikke sagt": ønsket er det, der er forkert i afsnittet.
+  notSaid: z.boolean().optional(),
 });
 export type CreateChapterRequest = z.infer<typeof CreateChapterRequestSchema>;
 
@@ -49,6 +51,8 @@ export const SaveAudioRequestSchema = z.object({
     .min(1)
     .max(MAX_ANSWER_SECONDS * 1000),
   paragraphId: ParagraphIdSchema,
+  // Som i CreateChapterRequestSchema. Tekst, fordi den står i adressen.
+  notSaid: z.stringbool().optional(),
 });
 export type SaveAudioRequest = z.infer<typeof SaveAudioRequestSchema>;
 

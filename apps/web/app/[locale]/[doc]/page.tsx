@@ -1,13 +1,7 @@
-import {
-  CONTACT_EMAIL,
-  legal,
-  legalSlugs,
-  LocaleSchema,
-  type LegalDoc,
-  type Locale,
-} from '@storvify/shared';
+import { legal, legalSlugs, LocaleSchema, type LegalDoc, type Locale } from '@storvify/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DocumentHeader } from '@/components/document-header';
 import {
   BookIcon,
   GlobeIcon,
@@ -19,15 +13,15 @@ import {
   TrashIcon,
 } from '@/components/icons';
 import { SiteFooterBar } from '@/components/site-footer';
-import { Wordmark } from '@/components/wordmark';
+import { WaveEdge } from '@/components/wave-edge';
 import { siteUrls } from '@/lib/app-url';
-import { content, siteUrl } from '@/lib/content';
+import { content, pageSlug, siteUrl } from '@/lib/content';
 import { container } from '@/lib/layout';
 
 // Privatliv og vilkår med samme tekst som modalen i appen (@storvify/shared).
 // Adressen følger domænets sprog: /privatliv og /vilkaar på .dk, /privacy og
 // /terms på .com. Opbygningen er lånt fra Rankys PolicyTemplate: titel,
-// fire korte løfter med ikoner og derefter afsnittene.
+// fire korte løfter med ikoner og derefter afsnittene med en indholdsliste.
 
 export const dynamicParams = false;
 
@@ -82,64 +76,72 @@ export default async function LegalPage({
 
   return (
     <div className="text-lg leading-relaxed">
-      <header className="bg-primary text-primary-content">
-        <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}>
-          <a href={site[locale]} aria-label={t.home}>
-            <Wordmark />
-          </a>
-          <a href={site[locale]} className="link-hover text-base font-medium">
-            {t.legal.back}
-          </a>
-        </div>
-        <div className={`${container} flex flex-col items-center gap-3 pt-12 pb-16 text-center`}>
-          <h1 className="font-display text-[clamp(40px,5vw,64px)] leading-[1.06] font-bold tracking-[-0.03em]">
+      <DocumentHeader locale={locale}>
+        <div className={`${container} flex flex-col gap-3 pt-8 sm:pt-12`}>
+          <h1 className="font-display text-[clamp(40px,5.2vw,76px)] leading-[1.03] font-bold tracking-[-0.03em]">
             {page.title}
           </h1>
           <p className="sv-muted text-base">{page.updated}</p>
         </div>
-      </header>
+      </DocumentHeader>
 
       <main>
-        <section className="border-b border-base-300">
-          <ul className={`${container} grid grid-cols-2 gap-4 py-10 md:grid-cols-4`}>
-            {t.legal.highlights[doc].map((label, i) => {
-              const Icon = icons[i] ?? ShieldIcon;
-              return (
-                <li key={label} className="flex flex-col items-center gap-3 p-2 text-center">
-                  <span className="flex size-12 items-center justify-center rounded-full bg-base-200">
-                    <Icon className="size-6 text-primary" />
-                  </span>
-                  <span className="text-base font-bold">{label}</span>
+        <ul
+          className={`${container} grid gap-x-10 gap-y-4 pt-12 pb-14 sm:grid-cols-2 sm:pt-16 sm:pb-20 lg:grid-cols-4`}
+        >
+          {t.legal.highlights[doc].map((label, i) => {
+            const Icon = icons[i] ?? ShieldIcon;
+            return (
+              <li key={label} className="flex items-center gap-3 font-bold">
+                <Icon className="size-7 flex-none" />
+                {label}
+              </li>
+            );
+          })}
+        </ul>
+
+        <div
+          className={`${container} grid gap-x-16 pb-24 sm:pb-36 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]`}
+        >
+          <nav aria-label={page.title} className="max-lg:hidden">
+            <ol className="sticky top-10 flex flex-col gap-2.5 text-base">
+              {page.sections.map((section, i) => (
+                <li key={section.heading}>
+                  <a href={`#s${i + 1}`} className="sv-muted link-hover">
+                    {section.heading}
+                  </a>
                 </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-16 md:py-20">
-          {page.sections.map((section) => (
-            <section key={section.heading}>
-              <h2 className="text-[clamp(24px,3vw,30px)] leading-tight font-bold tracking-[-0.01em]">
-                {section.heading}
-              </h2>
-              {section.body.map((paragraph) => (
-                <p key={paragraph} className="sv-muted mt-3">
-                  {paragraph}
-                </p>
               ))}
-            </section>
-          ))}
-
-          <div className="flex flex-col items-center gap-4 border-t border-base-300 pt-12 text-center">
-            <p className="sv-muted text-base">{t.legal.question}</p>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="btn btn-primary btn-lg px-8 font-bold">
-              {t.legal.write}
-            </a>
+            </ol>
+          </nav>
+          <div className="flex max-w-[68ch] flex-col gap-12">
+            {page.sections.map((section, i) => (
+              <section key={section.heading} id={`s${i + 1}`} className="scroll-mt-8">
+                <h2 className="font-display text-[clamp(26px,2.4vw,34px)] leading-tight font-bold tracking-[-0.02em]">
+                  {section.heading}
+                </h2>
+                {section.body.map((paragraph) => (
+                  <p key={paragraph} className="sv-muted mt-3">
+                    {paragraph}
+                  </p>
+                ))}
+              </section>
+            ))}
+            <div className="flex flex-col items-start gap-5 rounded-[28px] bg-base-200 p-8 sm:p-10">
+              <p className="text-xl font-bold">{t.legal.question}</p>
+              <a
+                href={`${site[locale]}/${pageSlug.contact[locale]}`}
+                className="btn btn-primary btn-lg h-14 px-8 font-bold"
+              >
+                {t.legal.write}
+              </a>
+            </div>
           </div>
         </div>
       </main>
 
-      <footer className="bg-primary text-primary-content">
+      <footer className="relative bg-primary pt-24 text-primary-content sm:pt-36">
+        <WaveEdge position="top" />
         <SiteFooterBar
           locale={locale}
           otherLocaleHref={`${site[otherLocale]}/${legalSlugs[otherLocale][doc]}`}

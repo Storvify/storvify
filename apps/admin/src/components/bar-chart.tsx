@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useInView } from 'motion/react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useWidth } from './use-width';
 
 type Bar = { label: string; tooltipLabel: string; value: number };
-type Props = { bars: Bar[]; format: (n: number) => string; ariaLabel: string };
+// Den sidste søjle er den igangværende uge og har fremskridtsfarven.
+type Props = { bars: Bar[]; format: (n: number) => string; ariaLabel: string; height?: number };
 
-const HEIGHT = 220;
 const PAD = { top: 12, bottom: 30 };
 // Luft mellem y-aksens tal og søjlerne.
 const GAP = 8;
@@ -13,8 +14,9 @@ const RADIUS = 6;
 // Mindste bredde pr. label på x-aksen, før der springes labels over.
 const LABEL_SPACE = 28;
 
-export function BarChart({ bars, format, ariaLabel }: Props) {
+export function BarChart({ bars, format, ariaLabel, height = 220 }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
+  const seen = useInView(ref, { once: true, amount: 0.3 });
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [labelW, setLabelW] = useState(0);
@@ -38,7 +40,7 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
   }, [width, tickLabels]);
   const left = labelW + GAP;
   const innerW = Math.max(width - left, 0);
-  const innerH = HEIGHT - PAD.top - PAD.bottom;
+  const innerH = height - PAD.top - PAD.bottom;
   const band = innerW / bars.length;
   const barW = Math.min(MAX_BAR, band - 2);
   // Labels med fast afstand, talt fra den nyeste søjle, så den altid har en.
@@ -48,9 +50,9 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
   const active = hover === null ? null : bars[hover];
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} data-seen={seen} className="relative" style={{ minHeight: height }}>
       {width > 0 && (
-        <svg ref={svgRef} width={width} height={HEIGHT} role="img" aria-label={ariaLabel} className="block">
+        <svg ref={svgRef} width={width} height={height} role="img" aria-label={ariaLabel} className="block">
           {ticks.map((tick) => (
             <g key={tick}>
               <line
@@ -87,13 +89,15 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
               />
               <path
                 d={columnPath(cx(i) - barW / 2, y(bar.value), barW, y(0) - y(bar.value))}
-                fill="var(--chart-series)"
+                fill={i === bars.length - 1 ? 'var(--chart-now)' : 'var(--chart-series)'}
                 opacity={hover === null || hover === i ? 1 : 0.55}
+                className="sv-column"
+                style={{ '--i': i } as CSSProperties}
               />
               {(bars.length - 1 - i) % labelEvery === 0 && (
                 <text
                   x={cx(i)}
-                  y={HEIGHT - 8}
+                  y={height - 8}
                   textAnchor="middle"
                   className="fill-[var(--chart-muted)] text-[13px] tabular-nums"
                 >
@@ -107,8 +111,8 @@ export function BarChart({ bars, format, ariaLabel }: Props) {
       {active && hover !== null && (
         // daisyUI's tooltip, så den ligner tooltips i resten af Storvify.
         <div
-          className="tooltip tooltip-open pointer-events-none absolute size-0"
-          style={{ left: cx(hover), top: y(active.value) }}
+          className="sv-glide tooltip tooltip-open pointer-events-none absolute top-0 left-0 size-0"
+          style={{ transform: `translate(${cx(hover)}px, ${y(active.value)}px)` }}
           data-tip={`${active.tooltipLabel}: ${format(active.value)}`}
         />
       )}

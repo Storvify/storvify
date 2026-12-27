@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { BadRequestException, ConflictException, ForbiddenException, GoneException } from '@nestjs/common';
 import * as schema from '@storvify/db';
-import { books, creditEntries, giftCards, orders, profiles, refunds, type Db } from '@storvify/db';
+import { books, creditEntries, giftCards, orders, profiles, refunds, storeReports, type Db } from '@storvify/db';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { eq } from 'drizzle-orm';
@@ -223,5 +223,42 @@ describe('refusion', () => {
     expect(row).toMatchObject({ status: 'succeeded', requestedBy: null, stripeRefundId: 're_dash' });
     const [book] = await db.select({ paidAt: books.paidAt }).from(books).where(eq(books.id, bookId));
     expect(book!.paidAt).toBeNull();
+  });
+
+  // Et køb i mobilappen har en PaymentIntent og ingen Checkout-session.
+  async function paidInApp() {
+    const { bookId, orderId } = await paidBook();
+    await db.update(orders).set({ stripeSessionId: null, stripePaymentIntentId: 'pi_app' }).where(eq(orders.id, orderId));
+    await db.insert(storeReports).values({
+      store: 'google', kind: 'purchase', status: 'sent', orderId, token: 'tok', amount: 29900,
+      currency: 'dkk', occurredAt: new Date(), sendAfter: new Date(),
+    });
+    return { bookId, orderId };
+  }
+
+  it('et køb i mobilappen kan refunderes, og refusionen meldes til butikken én gang', async () => {
+    const { bookId, orderId } = await paidInApp();
+
+    const refund = await service.request(MARC, 'superadmin', full(orderId));
+    expect(stripe.refunds.create.mock.calls[0]![0]).toMatchObject({ payment_intent: 'pi_app' });
+    const succeeded = stripeRefund({ id: 're_1', status: 'succeeded', amount: 29900, metadata: { refundId: refund.id } });
+    await service.sync(succeeded);
+    await service.sync(succeeded);
+
+    const [book] = await db.select({ paidAt: books.paidAt }).from(books).where(eq(books.id, bookId));
+    expect(book!.paidAt).toBeNull();
+    const reports = await db.select().from(storeReports).where(eq(storeReports.kind, 'refund'));
+    expect(reports).toMatchObject([{ amount: 29900, status: 'pending', refundId: refund.id }]);
+  });
+
+  it('en refusion af et app-køb lavet i Stripe-dashboardet gemmes og meldes til butikken', async () => {
+    const { bookId, orderId } = await paidInApp();
+
+    await service.sync(stripeRefund({ id: 're_dash', status: 'succeeded', amount: 29900, payment_intent: 'pi_app' }));
+
+    expect(await db.select().from(refunds)).toMatchObject([{ orderId, status: 'succeeded', stripeRefundId: 're_dash' }]);
+    const [book] = await db.select({ paidAt: books.paidAt }).from(books).where(eq(books.id, bookId));
+    expect(book!.paidAt).toBeNull();
+    expect(await db.select().from(storeReports).where(eq(storeReports.kind, 'refund'))).toHaveLength(1);
   });
 });

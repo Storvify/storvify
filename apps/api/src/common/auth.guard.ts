@@ -3,11 +3,13 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  SetMetadata,
   UnauthorizedException,
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import type { Db } from '@storvify/db';
+import { Reflector } from '@nestjs/core';
+import { profiles, type Db } from '@storvify/db';
 import { StaffRoleSchema } from '@storvify/shared';
 import { createClient } from '@supabase/supabase-js';
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
@@ -18,6 +20,11 @@ import { DB } from '../db/db.module';
 
 type AuthedRequest = Request & { userId?: string; email?: string; sessionId?: string; role?: unknown };
 
+const ALLOW_CLOSED = 'allow-closed-account';
+
+/** Ruten kan bruges, selvom kontoen er lukket (docs/DOMAIN.md, "Sletning af konto"). */
+export const AllowClosedAccount = () => SetMetadata(ALLOW_CLOSED, true);
+
 /**
  * Kræver et gyldigt Supabase access token i `Authorization: Bearer`. getClaims
  * tjekker signaturen mod projektets JWKS og spørger kun Auth-serveren, hvis
@@ -25,6 +32,8 @@ type AuthedRequest = Request & { userId?: string; email?: string; sessionId?: st
  *
  * Tokenets session skal også stadig findes i auth.sessions. Ellers ville en
  * enhed, der er logget ud fra Indstillinger, virke til tokenet udløber.
+ *
+ * En lukket konto får 403, undtagen på ruter med `AllowClosedAccount`.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -32,7 +41,10 @@ export class AuthGuard implements CanActivate {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly reflector: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<AuthedRequest>();
@@ -41,8 +53,9 @@ export class AuthGuard implements CanActivate {
     const { data, error } = await this.supabase.auth.getClaims(token);
     if (error || !data) throw new UnauthorizedException();
     const [session] = await this.db
-      .select({ id: authSessions.id })
+      .select({ id: authSessions.id, closedAt: profiles.closedAt })
       .from(authSessions)
+      .leftJoin(profiles, eq(profiles.id, authSessions.userId))
       .where(
         and(
           eq(authSessions.id, data.claims.session_id),
@@ -51,6 +64,11 @@ export class AuthGuard implements CanActivate {
         ),
       );
     if (!session) throw new UnauthorizedException();
+    const allowClosed = this.reflector.getAllAndOverride<boolean>(ALLOW_CLOSED, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (session.closedAt && !allowClosed) throw new ForbiddenException('account_closed');
     req.userId = data.claims.sub;
     req.email = data.claims.email || undefined;
     req.sessionId = data.claims.session_id;

@@ -144,7 +144,7 @@ export function QuestionEditor({
         aria-labelledby="editor-title"
         className="relative flex h-full w-full max-w-xl flex-col bg-base-100 shadow-[-24px_0_48px_-16px_var(--sv-shadow)]"
       >
-        <header className="flex items-center justify-between border-b border-base-300 px-5 py-4 sm:px-7">
+        <header className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-7">
           <h2 id="editor-title" className="text-[22px] font-bold">
             {t(editing ? 'editor.edit' : 'editor.new')}
           </h2>
@@ -195,7 +195,7 @@ export function QuestionEditor({
           </div>
 
           {text.trim() && (
-            <figure className="rounded-[20px] border border-base-300 bg-base-200 p-5">
+            <figure className="rounded-[20px] border border-line bg-base-200 p-5 sm:p-7">
               <figcaption className="sv-eyebrow flex items-center gap-2">
                 <SpeakerIcon className="size-4" />
                 {t('editor.preview')}
@@ -367,7 +367,7 @@ export function QuestionEditor({
           </section>
         </div>
 
-        <footer className="space-y-3 border-t border-base-300 bg-base-100 px-5 py-4 sm:px-7">
+        <footer className="space-y-3 border-t border-line bg-base-100 px-5 py-4 sm:px-7">
           {failed && (
             <p role="alert" className={alertClass}>
               {t('editor.saveError')}
@@ -404,7 +404,7 @@ function TranslationField({ question, locale }: { question: Question; locale: Lo
   const id = `translation-${locale}`;
 
   return (
-    <div className="rounded-[20px] border border-base-300 bg-base-200 p-4">
+    <div className="rounded-[20px] border border-line bg-base-200 p-4">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={id} className="text-[15px]">
           {t(`locale.${locale}`)}

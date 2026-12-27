@@ -6,6 +6,13 @@ import {
   type ArchiveFeedback,
   type ChooseOutline,
   type ChooseStockVoice,
+  type AnswerHandover,
+  type CloseAccount,
+  type ChooseHeir,
+  type HandoverOffer,
+  type HandoverOption,
+  HandoverOfferSchema,
+  HandoverOptionSchema,
   type CreatedFeedback,
   type TranslatedPost,
   type TranslatePost,
@@ -19,6 +26,7 @@ import {
   AdminCustomerListSchema,
   AdminGiftCardDetailSchema,
   AdminGiftCardListSchema,
+  AdminOrderListSchema,
   AdminCampaignListSchema,
   AdminPostCommentListSchema,
   AdminPostCommentSchema,
@@ -80,8 +88,14 @@ import {
   type AdminGiftCardDetail,
   type AdminGiftCardFilter,
   type AdminGiftCardList,
+  type AdminOrderFilter,
+  type AdminOrderList,
   type CancelGift,
   type GrantCredit,
+  AdminDeathPreviewSchema,
+  type AdminDeathPreview,
+  type CloseAfterDeath,
+  type DeleteForNarrator,
   type IssueGift,
   type ResendGift,
   type UpdateAnalyticsConsent,
@@ -113,6 +127,7 @@ import {
   AdminFeedbackListSchema,
   AdminFollowUpReportAnswersSchema,
   AdminFollowUpReportListSchema,
+  AdminChapterReportListSchema,
   AdminFollowUpStatsSchema,
   AdminFollowUpGuardrailsSchema,
   FollowUpThresholdPreviewSchema,
@@ -127,6 +142,7 @@ import {
   type AdminFollowUpReportAnswers,
   type AdminFollowUpReportFilter,
   type AdminFollowUpReportList,
+  type AdminChapterReportList,
   type AdminFollowUpStats,
   type AdminFollowUpGuardrails,
   type FollowUpThresholdPreview,
@@ -153,6 +169,7 @@ import {
   BookAudioSchema,
   ChapterTrackSchema,
   type BookAudio,
+  type ResolveBlocked,
   type ChapterTrack,
   type ChooseQuestion,
   type ReportFollowUp,
@@ -160,7 +177,12 @@ import {
   PublicGiftSchema,
   GiftsSchema,
   OrdersSchema,
+  AppPaymentSchema,
   CheckoutSchema,
+  OpenPayerLinkResultSchema,
+  PayableBookSchema,
+  PayableBooksSchema,
+  PayerRequestSchema,
   InterviewAnswerSchema,
   DictationResultSchema,
   type Dictation,
@@ -176,6 +198,7 @@ import {
   type BookAnswers,
   type BookChapters,
   type ChapterRequest,
+  type CreateChapterReport,
   type CreateChapterRequest,
   type SaveAudioRequest,
   type BookFacts,
@@ -200,7 +223,14 @@ import {
   type GiftGreeting,
   type Orders,
   type UpdateGiftDelivery,
+  type AppPayment,
+  type AppPaymentInput,
+  type AskPayer,
   type Checkout,
+  type OpenPayerLinkResult,
+  type PayableBook,
+  type PayableBooks,
+  type PayerRequest,
   type CheckoutInput,
   type SampleVoice,
   type CreateBook,
@@ -264,6 +294,15 @@ export class ApiError extends Error {
 /** Om fejlen er et svar fra api'en med en af de statuskoder. */
 export function hasStatus(error: unknown, ...statuses: number[]): error is ApiError {
   return error instanceof ApiError && statuses.includes(error.status);
+}
+
+/**
+ * Et nej fra api'en (4xx, fx 404 for en bog, man ikke har adgang til). Det
+ * giver samme svar igen, så det prøves ikke igen, og siden kan vise det med
+ * det samme i stedet for at loade. 408 og 429 kan gå næste gang.
+ */
+export function refused(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
 }
 
 /** Filter til en query string. Tomme værdier udelades. */
@@ -343,10 +382,28 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookAccessSchema, `/books/${encodeURIComponent(bookId)}/invites/${encodeURIComponent(inviteId)}`, { method: 'DELETE' }),
       remove: (bookId: string, userId: string): Promise<BookAccess> =>
         request(BookAccessSchema, `/books/${encodeURIComponent(bookId)}/access/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+      setHeir: (bookId: string, choice: ChooseHeir): Promise<BookAccess> =>
+        request(BookAccessSchema, `/books/${encodeURIComponent(bookId)}/heir`, { method: 'PUT', body: JSON.stringify(choice) }),
       preview: (token: string): Promise<InvitePreview> =>
         request(InvitePreviewSchema, `/invites/${encodeURIComponent(token)}`),
       accept: (token: string): Promise<AcceptInviteResult> =>
         request(AcceptInviteResultSchema, `/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
+    },
+    // En voksen betaler (docs/DOMAIN.md, "En voksen betaler").
+    payers: {
+      current: (bookId: string): Promise<PayerRequest> =>
+        request(PayerRequestSchema, `/books/${encodeURIComponent(bookId)}/payer`),
+      ask: (bookId: string, input: AskPayer): Promise<PayerRequest> =>
+        request(PayerRequestSchema, `/books/${encodeURIComponent(bookId)}/payer`, { method: 'POST', body: JSON.stringify(input) }),
+      withdraw: (bookId: string): Promise<PayerRequest> =>
+        request(PayerRequestSchema, `/books/${encodeURIComponent(bookId)}/payer`, { method: 'DELETE' }),
+      open: (token: string): Promise<OpenPayerLinkResult> =>
+        request(OpenPayerLinkResultSchema, `/payer-links/${encodeURIComponent(token)}/open`, { method: 'POST' }),
+      books: (): Promise<PayableBooks> => request(PayableBooksSchema, '/payable-books'),
+      book: (bookId: string): Promise<PayableBook> =>
+        request(PayableBookSchema, `/payable-books/${encodeURIComponent(bookId)}`),
+      decline: (bookId: string): Promise<void> =>
+        request(z.undefined(), `/payable-books/${encodeURIComponent(bookId)}/decline`, { method: 'POST' }),
     },
     gifts: {
       list: (): Promise<Gifts> => request(GiftsSchema, '/gifts'),
@@ -392,6 +449,16 @@ export function createApiClient(options: ApiClientOptions) {
     },
     me: {
       get: (): Promise<Profile> => request(ProfileSchema, '/me'),
+      close: (input: CloseAccount): Promise<void> =>
+        request(z.undefined(), '/me/close', { method: 'POST', body: JSON.stringify(input) }),
+      reopen: (): Promise<Profile> => request(ProfileSchema, '/me/reopen', { method: 'POST' }),
+      handoverOptions: (): Promise<HandoverOption[]> => request(z.array(HandoverOptionSchema), '/me/handover-options'),
+      handoverOffers: (): Promise<HandoverOffer[]> => request(z.array(HandoverOfferSchema), '/me/handovers'),
+      answerHandover: (bookId: string, input: AnswerHandover): Promise<void> =>
+        request(z.undefined(), `/me/handovers/${encodeURIComponent(bookId)}`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
       credit: (): Promise<MyCredit> => request(MyCreditSchema, '/me/credit'),
       update: (input: UpdateProfile): Promise<Profile> =>
         request(ProfileSchema, '/me', { method: 'PATCH', body: JSON.stringify(input) }),
@@ -509,9 +576,16 @@ export function createApiClient(options: ApiClientOptions) {
           `/books/${encodeURIComponent(id)}/chapters/${encodeURIComponent(index)}/requests/audio${query({
             durationMs: input.durationMs,
             paragraphId: input.paragraphId ?? undefined,
+            notSaid: input.notSaid || undefined,
           })}`,
           { method: 'POST', body: audio, headers: { 'Content-Type': audio.type } },
         ),
+      // "Anmeld teksten" om ét afsnit.
+      reportChapter: (id: string, index: number, input: CreateChapterReport): Promise<void> =>
+        request(z.undefined(), `/books/${encodeURIComponent(id)}/chapters/${encodeURIComponent(index)}/reports`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
       keepRequest: (id: string, requestId: string): Promise<BookChapters> =>
         request(BookChaptersSchema, `/books/${encodeURIComponent(id)}/chapters/requests/${encodeURIComponent(requestId)}/keep`, {
           method: 'POST',
@@ -526,10 +600,18 @@ export function createApiClient(options: ApiClientOptions) {
       audio: (id: string): Promise<BookAudio> => request(BookAudioSchema, `/books/${encodeURIComponent(id)}/audio`),
       chapterTrack: (id: string, chapterId: string): Promise<ChapterTrack> =>
         request(ChapterTrackSchema, `/books/${encodeURIComponent(id)}/audio/${encodeURIComponent(chapterId)}`),
+      // Svaret på et afsnit, der ikke kunne læses op: ny tekst, eller spring det over.
+      resolveBlocked: (id: string, chapterId: string, input: ResolveBlocked): Promise<BookAudio> =>
+        request(BookAudioSchema, `/books/${encodeURIComponent(id)}/audio/${encodeURIComponent(chapterId)}/blocked`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
       requestSampleVoice: (id: string, voice: SampleVoice): Promise<BookSample> =>
         request(BookSampleSchema, `/books/${encodeURIComponent(id)}/sample/voices/${encodeURIComponent(voice)}`, { method: 'POST' }),
       checkout: (id: string, input: CheckoutInput = {}): Promise<Checkout> =>
         request(CheckoutSchema, `/books/${encodeURIComponent(id)}/sample/checkout`, { method: 'POST', body: JSON.stringify(input) }),
+      pay: (id: string, input: AppPaymentInput): Promise<AppPayment> =>
+        request(AppPaymentSchema, `/books/${encodeURIComponent(id)}/sample/payment`, { method: 'POST', body: JSON.stringify(input) }),
       waiveWithdrawal: (id: string): Promise<void> =>
         request(z.undefined(), `/books/${encodeURIComponent(id)}/sample/checkout/waive-withdrawal`, { method: 'POST' }),
       chooseTextOnly: (id: string, voice: StockVoice): Promise<BookVoice> =>
@@ -664,6 +746,16 @@ export function createApiClient(options: ApiClientOptions) {
         usage: (): Promise<TranslationUsage> =>
           request(TranslationUsageSchema, '/admin/questions/usage'),
       },
+      // Meldinger om bogens tekst.
+      chapterReports: {
+        list: (filter: Partial<AdminFollowUpReportFilter>): Promise<AdminChapterReportList> =>
+          request(AdminChapterReportListSchema, `/admin/chapter-reports${query(filter)}`),
+        review: (reportId: string, input: ReviewFollowUpReport): Promise<void> =>
+          request(z.undefined(), `/admin/chapter-reports/${encodeURIComponent(reportId)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(input),
+          }),
+      },
       // Moderering af AI'ens opfølgende spørgsmål (M9, #103).
       followUps: {
         reports: (filter: Partial<AdminFollowUpReportFilter>): Promise<AdminFollowUpReportList> =>
@@ -698,7 +790,16 @@ export function createApiClient(options: ApiClientOptions) {
         // Kun en superadmin (docs/DOMAIN.md, "Kredit").
         grantCredit: (id: string, input: GrantCredit): Promise<AdminCustomerDetail> =>
           request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/credit`, { method: 'POST', body: JSON.stringify(input) }),
+        // Kun en superadmin (docs/DOMAIN.md, "Giv bogen videre").
+        deathPreview: (id: string): Promise<AdminDeathPreview> =>
+          request(AdminDeathPreviewSchema, `/admin/customers/${encodeURIComponent(id)}/death`),
+        closeAfterDeath: (id: string, input: CloseAfterDeath): Promise<AdminCustomerDetail> =>
+          request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/death`, { method: 'POST', body: JSON.stringify(input) }),
+        deleteForNarrator: (id: string, bookId: string, input: DeleteForNarrator): Promise<AdminCustomerDetail> =>
+          request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/books/${encodeURIComponent(bookId)}/delete-for-narrator`, { method: 'POST', body: JSON.stringify(input) }),
       },
+      retryBookAudio: (bookId: string): Promise<void> =>
+        request(z.undefined(), `/admin/books/${encodeURIComponent(bookId)}/audio/retry`, { method: 'POST' }),
       giftCards: {
         list: (filter: Partial<AdminGiftCardFilter>): Promise<AdminGiftCardList> =>
           request(AdminGiftCardListSchema, `/admin/gift-cards${query(filter)}`),
@@ -788,6 +889,10 @@ export function createApiClient(options: ApiClientOptions) {
       },
       actions: (filter: Partial<AdminActionFilter>): Promise<AdminActionList> =>
         request(AdminActionListSchema, `/admin/actions${query(filter)}`),
+      orders: {
+        list: (filter: Partial<AdminOrderFilter>): Promise<AdminOrderList> =>
+          request(AdminOrderListSchema, `/admin/orders${query(filter)}`),
+      },
       refunds: {
         list: (filter: Partial<RefundFilter>): Promise<RefundList> =>
           request(RefundListSchema, `/admin/refunds${query(filter)}`),

@@ -5,7 +5,9 @@ import { ENV } from 'varlock/env';
 export interface SupportMail {
   to: string;
   subject: string;
+  // Tekstudgaven. HTML'en er i den fælles ramme (mail-layout.ts).
   body: string;
+  html: string;
   // Uden reply-to svarer modtageren til afsenderen.
   replyTo?: string;
   // Se OutgoingMail i @storvify/shared. Standard er support.
@@ -16,7 +18,7 @@ export interface SupportMail {
 
 /**
  * Api'ens mails via den fælles afsendelse (sendBrevoMail i @storvify/shared).
- * Ren tekst og evt. billeder fra admin; Brevo gemmer indholdet i sin log
+ * HTML med tekstudgave og evt. billeder fra admin; Brevo gemmer indholdet i sin log
  * (docs/RETENTION.md).
  */
 @Injectable()
@@ -24,11 +26,12 @@ export class BrevoService {
   private readonly logger = new Logger(BrevoService.name);
 
   /** Brevos Message-ID (normaliseret), eller null hvis mailen ikke blev sendt. */
-  async send({ to, subject, body, replyTo, from, attachments = [] }: SupportMail): Promise<string | null> {
+  async send({ to, subject, body, html, replyTo, from, attachments = [] }: SupportMail): Promise<string | null> {
     const result = await sendBrevoMail(ENV.BREVO_API_KEY, {
       to,
       subject,
       text: body,
+      html,
       from,
       replyTo,
       attachments: attachments.map((file) => ({ name: file.name, content: file.content.toString('base64') })),

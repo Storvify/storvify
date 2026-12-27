@@ -1,5 +1,6 @@
 import { Text as RNText, type TextProps } from 'react-native';
 import { useTheme } from '../../lib/theme';
+import { useTablet } from '../../lib/tablet';
 
 // Typografien fra designsystemet. Nunito kun i h1; al anden tekst i DM Sans.
 // Aldrig løbende tekst under 16px: bodySm og label er til hjælpetekst og meta.
@@ -23,7 +24,8 @@ const hasTextColor = /\btext-(base-content|primary-content|secondary-content|acc
 
 // En egen størrelse (text-[19px], leading-[24px]) læses ud af className, fordi
 // style ellers vinder over den, og fordi den også skal følge tekststørrelsen.
-const px = (className: string, kind: 'text' | 'leading') => {
+// md:text-[36px] gælder på en tablet.
+const px = (className: string, kind: 'text' | 'leading' | 'md:text' | 'md:leading') => {
   const match = className.match(new RegExp(`(?:^|\\s)${kind}-\\[(\\d+(?:\\.\\d+)?)px\\]`));
   return match ? Number(match[1]) : undefined;
 };
@@ -38,9 +40,13 @@ export function Text({
   ...props
 }: TextProps & { variant?: TextVariant; muted?: boolean; className?: string }) {
   const { textScale, highContrast } = useTheme();
+  const tablet = useTablet();
   const { className: font, ...standard } = variants[variant];
-  const size = px(className, 'text') ?? standard.size;
-  const line = px(className, 'leading') ?? Math.round((size * standard.line) / standard.size);
+  const size = (tablet ? px(className, 'md:text') : undefined) ?? px(className, 'text') ?? standard.size;
+  const line =
+    (tablet ? px(className, 'md:leading') : undefined) ??
+    px(className, 'leading') ??
+    Math.round((size * standard.line) / standard.size);
   const opacity = highContrast ? 'opacity-[0.92]' : 'opacity-[0.72]';
   return (
     <RNText

@@ -4,17 +4,19 @@ import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Icon } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Header } from '../../components/ui/header';
 import { Loading } from '../../components/ui/loading';
+import { Sheet } from '../../components/ui/sheet';
 import { ProgressBar } from '../../components/ui/progress-bar';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { isOpenRequest, readChapters } from './chapters';
 import { Footer, HelpButton, Working } from './parts';
 import { ReviewGuide, reviewGuideSeen } from './review-guide';
+import { usePageGutter } from '../../lib/tablet';
 
 /**
  * Gennemlæsningen (webbens pages/book/review.tsx, docs/STORY_FLOW.md):
@@ -72,6 +74,9 @@ export function ReviewScreen({ id }: { id: string }) {
 function ReviewList({ id, book, text, read }: { id: string; book: Book; text: BookChapters; read: number[] }) {
   const { t } = useI18n();
   const approve = useApproveChapters(id);
+  const gutter = usePageGutter(768);
+  // Arket, der spørger, før teksten låses.
+  const [confirming, setConfirming] = useState(false);
   const { chapters, locked } = text;
   const approved = approvedChapters(
     chapters.map((chapter) => chapter.index),
@@ -86,7 +91,7 @@ function ReviewList({ id, book, text, read }: { id: string; book: Book; text: Bo
 
   return (
     <>
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 pt-3">
+      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 pt-3" contentContainerStyle={gutter}>
         <View className="mb-3 flex-row flex-wrap gap-x-4">
           {[
             t(chapters.length === 1 ? 'library.chapterCount.one' : 'library.chapterCount.other', { count: chapters.length }),
@@ -124,24 +129,45 @@ function ReviewList({ id, book, text, read }: { id: string; book: Book; text: Bo
 
       {!locked && (
         <Footer
-          note={
-            openRequest
-              ? t('review.requestOpen')
-              : allRead
-                ? t('review.lockNote')
-                : t('review.readFirst', { left: chapters.length - approved.size })
-          }
-          error={approve.isError && <Alert message={t('review.approveError')} />}
+          // At alle kapitler skal godkendes først, står i hjælpen (?). At teksten
+          // låses, siger arket, der åbner ved tryk.
+          note={openRequest ? t('review.requestOpen') : undefined}
+          error={approve.isError && <ErrorToast message={t('review.approveError')} />}
         >
-          <Button
-            label={t('review.approve')}
-            loading={approve.isPending}
-            disabled={openRequest || !allRead}
-            // Bogens side erstatter kapitellisten, så tilbage ikke fører til en
-            // liste, der er godkendt (#112).
-            onPress={() => approve.mutate(undefined, { onSuccess: () => router.replace(bookPath(book) as Href) })}
-          />
+          <Button label={t('review.approve')} disabled={openRequest || !allRead} onPress={() => setConfirming(true)} />
         </Footer>
+      )}
+      {confirming && (
+        <Sheet
+          onClose={() => setConfirming(false)}
+          header={
+            <Text variant="h3" accessibilityRole="header" className="font-sans-bold">
+              {t('review.confirmTitle')}
+            </Text>
+          }
+        >
+          {(close) => (
+            <View className="gap-3 px-6 pb-6 pt-2">
+              <Text variant="body" muted>
+                {t('review.lockNote')}
+              </Text>
+              <Button
+                label={t('review.approve')}
+                loading={approve.isPending}
+                // Bogens side erstatter kapitellisten, så tilbage ikke fører til
+                // en liste, der er godkendt (#112).
+                onPress={() =>
+                  approve.mutate(undefined, {
+                    onSuccess: () => router.replace(bookPath(book) as Href),
+                    onError: close,
+                  })
+                }
+                className="mt-3 min-h-14"
+              />
+              <Button variant="soft" label={t('review.confirmCancel')} onPress={close} />
+            </View>
+          )}
+        </Sheet>
       )}
     </>
   );

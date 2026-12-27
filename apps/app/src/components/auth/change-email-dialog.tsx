@@ -1,3 +1,4 @@
+import { isAppleRelayEmail } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -20,6 +21,7 @@ export function ChangeEmailDialog({ user, onClose, onSaved }: { user: User; onCl
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const withPassword = hasPassword(user);
+  const hidden = isAppleRelayEmail(user.email);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -75,9 +77,9 @@ export function ChangeEmailDialog({ user, onClose, onSaved }: { user: User; onCl
         ) : (
           <form onSubmit={submit} className="flex flex-col">
             <h2 id="change-email-title" className="text-22 font-bold leading-tight">
-              {t('changeEmail.title')}
+              {t(hidden ? 'changeEmail.hiddenTitle' : 'changeEmail.title')}
             </h2>
-            <p className="sv-muted mt-2">{t('changeEmail.lead')}</p>
+            <p className="sv-muted mt-2">{t(hidden ? 'changeEmail.hiddenLead' : 'changeEmail.lead')}</p>
             <fieldset className="fieldset mt-4">
               <legend className="fieldset-legend">
                 <label htmlFor="change-email-new">{t('changeEmail.new')}</label>

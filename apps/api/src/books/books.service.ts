@@ -92,6 +92,7 @@ import {
   type StoryBibleStatus,
   type WriteBookJob,
   type WritingStatus,
+  ownsBook,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import {
@@ -116,6 +117,7 @@ import {
 } from 'drizzle-orm';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { DB } from '../db/db.module';
+import { enqueue } from '../queues/enqueue';
 
 type BookRow = typeof books.$inferSelect;
 
@@ -151,6 +153,8 @@ interface BookState {
   // færdig lyd og deres samlede længde i ms. 0 rækker: ingen oplæsning.
   audioTotal: number;
   audioReady: number;
+  // Kapitler med et afvist afsnit, der venter på brugeren.
+  audioBlocked: number;
   audioMs: number;
   // Antal svar pr. emne (null er minder i Fortæl frit) og det seneste svar.
   answers: Map<string | null, number>;
@@ -160,15 +164,18 @@ interface BookState {
 // Næste trin udledes af de klarede trin i book_setup_steps. Flowet følger af
 // bogtypen (docs/BOOK_FLOWS.md). Kapitlerne er dispositionens, når den er
 // valgt, og ellers skabelonens.
-function toBook(row: BookRow, role: BookRole, state: BookState): Book {
+function toBook(row: BookRow, role: BookRole, state: BookState, userId?: string, ownerName: string | null = null): Book {
   const method = storyMethod(row.template);
   const template = getTemplate(row.template, row.templateVersion);
   const setupStep = nextSetupStep(setupSteps(template), state.completed);
   const topics = bookTopics(template, state.topics ?? undefined);
-  const total = state.outlineChapters ?? topics.length;
+  const total = row.handedOverAt ? state.chaptersWritten : (state.outlineChapters ?? topics.length);
+  const keeper = row.handedOverAt !== null && role === 'recipient' && row.creatorId === userId;
   return {
     id: row.id,
     role,
+    keeper,
+    sharedBy: ownsBook({ role, keeper }) ? null : ownerName,
     code: row.code,
     title: row.title,
     coverColor: row.coverColor,
@@ -178,25 +185,32 @@ function toBook(row: BookRow, role: BookRole, state: BookState): Book {
     templateVersion: row.templateVersion,
     extraPages: row.extraPages,
     setupStep,
-    progress: bookProgress({
-      method,
-      setupStep,
-      memoryMinutes: state.memoryMinutes,
-      extraPages: row.extraPages,
-      factsStatus: state.factsStatus,
-      outlineStatus: state.outlineStatus,
-      writing: state.writingStatus
-        ? {
-            status: state.writingStatus,
-            done: state.chaptersWritten,
-            total,
-            locked: state.chaptersWritten > 0 && state.chaptersLocked === state.chaptersWritten,
-          }
-        : null,
-      readAloud: row.readAloud,
-      paid: row.paidAt !== null,
-      audio: state.audioTotal > 0 ? { done: state.audioReady, total: state.audioTotal } : null,
-    }),
+    // Svar og disposition er slettet, når bogen er givet videre, så trinnet kan
+    // ikke regnes ud af dem.
+    progress: row.handedOverAt
+      ? { stage: 'ready', percent: 100, actor: 'user' }
+      : bookProgress({
+          method,
+          setupStep,
+          memoryMinutes: state.memoryMinutes,
+          extraPages: row.extraPages,
+          factsStatus: state.factsStatus,
+          outlineStatus: state.outlineStatus,
+          writing: state.writingStatus
+            ? {
+                status: state.writingStatus,
+                done: state.chaptersWritten,
+                total,
+                locked: state.chaptersWritten > 0 && state.chaptersLocked === state.chaptersWritten,
+              }
+            : null,
+          readAloud: row.readAloud,
+          paid: row.paidAt !== null,
+          audio:
+            state.audioTotal > 0
+              ? { done: state.audioReady, total: state.audioTotal, blocked: state.audioBlocked }
+              : null,
+        }),
     flow: resolveFlow({ method }),
     chapters: { done: state.chaptersWritten, total },
     // Et emne er fortalt, når det har mindst ét svar med indhold (answerRows).
@@ -420,6 +434,7 @@ export class BooksService {
           chaptersLocked: 0,
           audioTotal: 0,
           audioReady: 0,
+          audioBlocked: 0,
           audioMs: 0,
           answers: new Map(),
           lastAnswerAt: null,
@@ -462,6 +477,7 @@ export class BooksService {
           bookId: chapterAudio.bookId,
           total: count(),
           ready: sql<number>`count(*) filter (where ${chapterAudio.status} = 'ready')`.mapWith(Number),
+          blocked: sql<number>`count(*) filter (where ${chapterAudio.blockedParagraphIds} <> '[]'::jsonb)`.mapWith(Number),
           ms: sql<number>`coalesce(sum(${chapterAudio.durationMs}) filter (where ${chapterAudio.status} = 'ready'), 0)`.mapWith(
             Number,
           ),
@@ -494,6 +510,7 @@ export class BooksService {
       const state = states.get(row.bookId)!;
       state.audioTotal = row.total;
       state.audioReady = row.ready;
+      state.audioBlocked = row.blocked;
       state.audioMs = row.ms;
     }
     return states;
@@ -501,15 +518,23 @@ export class BooksService {
 
   async list(userId: string): Promise<Book[]> {
     const rows = await this.db
-      .select({ book: books, role: bookAccess.role })
+      .select({ book: books, role: bookAccess.role, ownerName: profiles.name })
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
+      .leftJoin(profiles, eq(profiles.id, books.creatorId))
       // Biblioteket viser den nyeste bog først efter oprettelse, ikke efter seneste ændring.
       .orderBy(desc(books.createdAt));
     const states = await this.states(rows.map((r) => r.book.id));
-    const list = rows.map((r) => ({ row: r.book, book: toBook(r.book, r.role, states.get(r.book.id)!) }));
+    const list = rows.map((r) => ({ row: r.book, book: toBook(r.book, r.role, states.get(r.book.id)!, userId, r.ownerName) }));
     await Promise.all(list.map(({ row, book }) => this.trackStage(userId, row, book)));
     return list.map(({ book }) => book).filter(visible);
+  }
+
+  /** Færdige bøger, brugeren ejer, dem familien kan se. */
+  async readyBookIds(userId: string): Promise<string[]> {
+    return (await this.list(userId))
+      .filter((book) => ownsBook(book) && book.progress.stage === 'ready')
+      .map((book) => book.id);
   }
 
   // Trinnet for hver bog, der ikke er slettet, til admins analytics. Udregnes
@@ -528,13 +553,14 @@ export class BooksService {
 
   async get(userId: string, id: string): Promise<Book> {
     const [row] = await this.db
-      .select({ book: books, role: bookAccess.role })
+      .select({ book: books, role: bookAccess.role, ownerName: profiles.name })
       .from(books)
       .innerJoin(bookAccess, hasAccess(userId))
+      .leftJoin(profiles, eq(profiles.id, books.creatorId))
       .where(eq(books.id, id));
     if (!row) throw new NotFoundException(`Book ${id} not found`);
     const states = await this.states([id]);
-    const book = toBook(row.book, row.role, states.get(id)!);
+    const book = toBook(row.book, row.role, states.get(id)!, userId, row.ownerName);
     if (!visible(book)) throw new NotFoundException(`Book ${id} not found`);
     await this.trackStage(userId, row.book, book);
     return book;
@@ -564,6 +590,13 @@ export class BooksService {
   async getAsCreator(userId: string, id: string): Promise<Book> {
     const book = await this.get(userId, id);
     if (book.role !== 'creator') throw new ForbiddenException('Only the creator can do this');
+    return book;
+  }
+
+  /** Bogen for den, der ejer den: skaberen, eller den, bogen er givet videre til. */
+  async getAsOwner(userId: string, id: string): Promise<Book> {
+    const book = await this.get(userId, id);
+    if (!ownsBook(book)) throw new ForbiddenException('Only the owner can do this');
     return book;
   }
 
@@ -1386,16 +1419,10 @@ export class BooksService {
     return this.get(userId, id);
   }
 
-  // Kun skaberen kan slette bogen. Den skjules straks for alle med adgang, og
+  // Kun ejeren kan slette bogen. Den skjules straks for alle med adgang, og
   // workeren sletter den helt efter DELETED_BOOK_PURGE_DAYS.
   async delete(userId: string, id: string): Promise<void> {
-    const [row] = await this.db
-      .select({ role: bookAccess.role })
-      .from(books)
-      .innerJoin(bookAccess, hasAccess(userId))
-      .where(eq(books.id, id));
-    if (!row) throw new NotFoundException(`Book ${id} not found`);
-    if (row.role !== 'creator') throw new ForbiddenException('Only the creator can delete a book');
+    await this.getAsOwner(userId, id);
     await this.db.update(books).set({ deletedAt: new Date() }).where(eq(books.id, id));
   }
 
@@ -1424,10 +1451,8 @@ export class BooksService {
       .where(and(eq(bookWritings.bookId, bookId), ne(bookWritings.status, 'written')))
       .returning({ bookId: bookWritings.bookId });
     if (!writing) return;
-    await this.writingQueue.add(
-      JOB_NAMES.writeBook,
-      { bookId },
-      { ...WRITE_BOOK_JOB, jobId: `write-rest_${bookId}` },
+    await enqueue(
+      this.writingQueue.add(JOB_NAMES.writeBook, { bookId }, { ...WRITE_BOOK_JOB, jobId: `write-rest_${bookId}` }),
     );
   }
 

@@ -4,20 +4,30 @@ import {
   audioTracks,
   books,
   chapterAudio,
+  deleteExpiredBooks,
+  deleteExpiredPayerRequests,
+  deleteExpiredThreads,
   interviewMessages,
   profiles,
+  settleHandovers,
   supportAttachments,
   voices,
   type Db,
 } from '@storvify/db';
 import {
+  accountCutoff,
+  AccountClosedJobSchema,
   AUDIO_BUCKET,
   AVATAR_BUCKET,
   BOOK_AUDIO_BUCKET,
   DELETED_BOOK_PURGE_DAYS,
+  HandoverDeletedJobSchema,
+  JOB_NAMES,
+  PAYER_REQUEST_DAYS,
   QUEUES,
   RAW_AUDIO_MAX_AGE_DAYS,
   SUPPORT_ATTACHMENT_BUCKET,
+  SUPPORT_THREAD_KEEP_MONTHS,
   VOICE_SAMPLE_BUCKET,
 } from '@storvify/shared';
 import type { Job, Queue } from 'bullmq';
@@ -26,9 +36,12 @@ import { deleteVoice, listClones } from '../audio/elevenlabs';
 import { DB } from '../db/db.module';
 import { supabase } from '../supabase/supabase';
 import { scheduleInProduction } from '../schedule';
+import { mailClosedAccount, mailDeletedHandover, purgeClosedAccounts, remindClosedAccounts } from './account-retention';
 
 const DELETE_EXPIRED_AUDIO = 'delete-expired-audio';
 const PURGE_DELETED_BOOKS = 'purge-deleted-books';
+const DELETE_EXPIRED_THREADS = 'delete-expired-support-threads';
+const DELETE_EXPIRED_PAYER_REQUESTS = 'delete-expired-payer-requests';
 const DELETE_ORPHAN_ATTACHMENTS = 'delete-orphan-support-attachments';
 const DELETE_ORPHAN_CLONES = 'delete-orphan-clones';
 const DELETE_ORPHAN_FILES = 'delete-orphan-files';
@@ -40,7 +53,8 @@ const BATCH = 1000;
  * (docs/DOMAIN.md). Oprydningen kigger på filerne i bucket'en og ikke på
  * svarene, så den også tager filer, hvis række aldrig blev skrevet.
  *
- * Slettede bøger slettes helt efter DELETED_BOOK_PURGE_DAYS.
+ * Slettede bøger slettes helt efter DELETED_BOOK_PURGE_DAYS, og lukkede konti
+ * efter ACCOUNT_REOPEN_DAYS.
  */
 @Processor(QUEUES.retention)
 export class RetentionProcessor extends WorkerHost implements OnModuleInit {
@@ -60,22 +74,43 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
   async onModuleInit() {
     await scheduleInProduction(this.queue, DELETE_EXPIRED_AUDIO, { every: 60 * 60 * 1000 });
     await scheduleInProduction(this.queue, PURGE_DELETED_BOOKS, { every: 24 * 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, DELETE_EXPIRED_THREADS, { every: 24 * 60 * 60 * 1000 });
+    await scheduleInProduction(this.queue, DELETE_EXPIRED_PAYER_REQUESTS, { every: 24 * 60 * 60 * 1000 });
     await scheduleInProduction(this.queue, DELETE_ORPHAN_ATTACHMENTS, { every: 60 * 60 * 1000 });
     await scheduleInProduction(this.queue, DELETE_ORPHAN_CLONES, { every: 60 * 60 * 1000 });
     await scheduleInProduction(this.queue, DELETE_ORPHAN_FILES, { every: 60 * 60 * 1000 });
   }
 
   async process(job: Job): Promise<void> {
-    if (job.name === PURGE_DELETED_BOOKS) return this.purgeDeletedBooks();
+    if (job.name === JOB_NAMES.accountClosed) {
+      return mailClosedAccount(this.db, AccountClosedJobSchema.parse(job.data));
+    }
+    if (job.name === JOB_NAMES.handoverDeleted) {
+      return mailDeletedHandover(this.db, HandoverDeletedJobSchema.parse(job.data));
+    }
+    if (job.name === PURGE_DELETED_BOOKS) {
+      await remindClosedAccounts(this.db);
+      // Før bøgerne: en bog, ingen vil overtage, slettes i samme kørsel.
+      const { handedOver, deleted } = await settleHandovers(this.db, accountCutoff());
+      if (handedOver + deleted > 0) this.logger.log(`Handed over ${handedOver} books, ${deleted} without a yes`);
+      await this.purgeDeletedBooks();
+      // Efter bøgerne: en konto kan ikke slettes, før dens bøger er væk.
+      return purgeClosedAccounts(this.db);
+    }
+    if (job.name === DELETE_EXPIRED_THREADS) return this.deleteExpiredThreads();
+    if (job.name === DELETE_EXPIRED_PAYER_REQUESTS) {
+      return deleteExpiredPayerRequests(this.db, PAYER_REQUEST_DAYS);
+    }
     if (job.name === DELETE_ORPHAN_ATTACHMENTS) return this.deleteOrphanAttachments();
     if (job.name === DELETE_ORPHAN_CLONES) return this.deleteOrphanClones();
     if (job.name === DELETE_ORPHAN_FILES) return this.deleteOrphanFiles();
     return this.deleteExpiredAudio();
   }
 
-  // Svar, sessioner, opsætning, jobs og ai_usage følger med via cascade. Den
-  // rå lyd er allerede væk efter 7 dage. Bogens lyd (book-audio: teaserne og
-  // kapitlernes lyd) slettes først, fordi cascade kun tager rækkerne.
+  // Svar, sessioner, opsætning, jobs og ai_usage følger med via cascade, men
+  // betalte køb bevares. Den rå lyd er allerede væk efter 7 dage. Bogens lyd
+  // (book-audio: teaserne og kapitlernes lyd) slettes først, fordi cascade kun
+  // tager rækkerne.
   private async purgeDeletedBooks(): Promise<void> {
     const cutoff = new Date(Date.now() - DELETED_BOOK_PURGE_DAYS * 24 * 60 * 60 * 1000);
     const teasers = await this.db
@@ -93,11 +128,14 @@ export class RetentionProcessor extends WorkerHost implements OnModuleInit {
       const { error } = await this.storage.from(BOOK_AUDIO_BUCKET).remove(paths);
       if (error) throw error;
     }
-    const purged = await this.db
-      .delete(books)
-      .where(lt(books.deletedAt, cutoff))
-      .returning({ id: books.id });
-    if (purged.length > 0) this.logger.log(`Purged ${purged.length} deleted books`);
+    const purged = await deleteExpiredBooks(this.db, cutoff);
+    if (purged > 0) this.logger.log(`Purged ${purged} deleted books`);
+  }
+
+  // Tråde uden konto. Filerne tages af deleteOrphanAttachments, når rækkerne er væk.
+  private async deleteExpiredThreads(): Promise<void> {
+    const deleted = await deleteExpiredThreads(this.db, SUPPORT_THREAD_KEEP_MONTHS);
+    if (deleted > 0) this.logger.log(`Deleted ${deleted} expired support threads`);
   }
 
   // Kloner lever kun i et lydjob (docs/DOMAIN.md, "Stemmen"). Et nedbrud kan

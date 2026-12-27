@@ -695,7 +695,7 @@ function InterviewScreen({
       {/* Headeren står fast øverst, så "Gem og luk" altid kan nås. */}
       <header className="sticky top-0 z-20 bg-base-100 pt-[env(safe-area-inset-top)]">
         <div
-          className={`mx-auto flex h-16 items-center gap-3 px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
+          className={`mx-auto flex h-[68px] items-center gap-3 px-4 sm:px-8 lg:px-12 ${STORY_WIDTH}`}
         >
           {/* På mobil er "Gem og luk" en rund knap med et kryds, samme sted og i
               samme stil som tilbage-knappen på de andre sider, så emnet kan stå

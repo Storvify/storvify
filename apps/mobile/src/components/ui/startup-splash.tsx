@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image } from 'react-native';
 import Animated, {
   runOnJS,
   useAnimatedProps,
@@ -121,24 +121,19 @@ const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
 
 /** Ligger over appen. `ready`: skrifter og session er hentet, så appen kan vises. */
 export function StartupSplash({ ready }: { ready: boolean }) {
-  // Med "reducer bevægelse" bliver telefonens egen startskærm stående, til appen er klar.
+  // Med "reducer bevægelse" står logoet færdigtegnet fra start.
   const still = useReducedMotion();
   const [gone, setGone] = useState(false);
-
-  useEffect(() => {
-    if (still && ready) SplashScreen.hide();
-  }, [still, ready]);
-
-  if (still || gone) return null;
-  return <Pen ready={ready} onGone={() => setGone(true)} />;
+  if (gone) return null;
+  return <Pen ready={ready} still={still} onGone={() => setGone(true)} />;
 }
 
-function Pen({ ready, onGone }: { ready: boolean; onGone: () => void }) {
+function Pen({ ready, still, onGone }: { ready: boolean; still: boolean; onGone: () => void }) {
   const { t } = useI18n();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const [drawn, setDrawn] = useState(false);
-  const time = useSharedValue(0);
+  const [drawn, setDrawn] = useState(still);
+  const time = useSharedValue(still ? ANIM : 0);
   const opacity = useSharedValue(1);
 
   const clock = useFrameCallback(({ timeSincePreviousFrame }) => {
@@ -162,6 +157,8 @@ function Pen({ ready, onGone }: { ready: boolean; onGone: () => void }) {
   }, [drawn, ready]);
 
   const fading = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  // Navnet i bunden toner ind med pennen, så det ikke springer frem efter telefonens tomme startskærm.
+  const signing = useAnimatedStyle(() => ({ opacity: easeOut(seg(time.value, 0, 0.5)) }));
   const growing = useAnimatedStyle(() => ({ transform: [{ scale: lerp(0.97, 1, easeOut(seg(time.value, 0, 1.3))) }] }));
   const line = useAnimatedProps(() => ({
     strokeDashoffset: LENGTH * (1 - drawnTo(time.value)),
@@ -229,7 +226,10 @@ function Pen({ ready, onGone }: { ready: boolean; onGone: () => void }) {
           <AnimatedCircle animatedProps={ball} fill="url(#pen)" />
         </Svg>
       </Animated.View>
-      <View className="absolute inset-x-0 bottom-0 items-center gap-1.5" style={{ paddingBottom: Math.max(24, insets.bottom) }}>
+      <Animated.View
+        className="absolute inset-x-0 bottom-0 items-center gap-1.5"
+        style={[{ paddingBottom: Math.max(24, insets.bottom) }, signing]}
+      >
         {/* Ensfarvet: bordeaux på lys og creme på mørk. */}
         <Image
           // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -241,7 +241,7 @@ function Pen({ ready, onGone }: { ready: boolean; onGone: () => void }) {
         <Text variant="bodySm" muted className="text-[13px] leading-[18px]" style={{ opacity: ready ? 1 : 0 }}>
           {t('mobile.splash.version', { version: Constants.expoConfig?.version ?? '' })}
         </Text>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

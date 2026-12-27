@@ -110,7 +110,7 @@ function ViewerBody({
       </div>
 
       <div className="flex w-full flex-col md:w-96 md:shrink-0">
-        <div className="flex items-center gap-1 border-b border-base-300 px-4 py-3">
+        <div className="flex items-center gap-1 border-b border-line px-4 py-3">
           <span className="sv-muted mr-auto text-[13px] tabular-nums">{position}</span>
           <button
             type="button"
@@ -174,7 +174,7 @@ function ViewerBody({
           <p className="text-[15px] break-words whitespace-pre-line">{post.caption}</p>
         </div>
 
-        <div className="space-y-2 border-t border-base-300 px-4 py-3">
+        <div className="space-y-2 border-t border-line px-4 py-3">
           {blocked && (
             <p role="alert" className="text-[14px] text-error">
               {t('social.noConsent')}

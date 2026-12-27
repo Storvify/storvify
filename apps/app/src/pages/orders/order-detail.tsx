@@ -166,7 +166,7 @@ export function OrderDetail({ order }: { order: Order }) {
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="sv-muted text-13 font-medium tracking-[0.12em] uppercase">{t(`orders.kind.${order.kind}`)}</span>
           <h2 id="order-title" className="sv-display text-3xl leading-tight md:text-[28px]">
-            {gift ? t('gifts.to', { name: gift.recipientName }) : order.kind === 'book' && order.book.title}
+            {gift ? t('gifts.to', { name: gift.recipientName }) : order.kind === 'book' && (order.book.title || t('orders.deletedBook'))}
           </h2>
           <span className="sv-muted flex flex-wrap items-center gap-x-3 text-15">
             {t('orders.number', { number })}
@@ -260,7 +260,7 @@ export function OrderDetail({ order }: { order: Order }) {
             </Row>
           )}
           {gift && <Row label={t('orders.detail.from')}>{gift.fromName}</Row>}
-          {order.kind === 'book' && <Row label={t('orders.detail.book')}>{order.book.title}</Row>}
+          {order.kind === 'book' && order.book.title && <Row label={t('orders.detail.book')}>{order.book.title}</Row>}
           <Row label={t('orders.detail.payment')}>
             <Spaced>
               {price}

@@ -4,6 +4,7 @@ import {
   bookChapters,
   bookOutlines,
   bookWritings,
+  chapterAudio,
   chapterRequests,
   type Db,
 } from '@storvify/db';
@@ -17,6 +18,7 @@ import {
   scribeCost,
   transcribe,
   writingWords,
+  type Locale,
 } from '@storvify/shared';
 import type { Job } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
@@ -33,14 +35,29 @@ import {
   type AiHooks,
 } from '../ai/steps';
 import { DB } from '../db/db.module';
+import { sendBookMail } from '../mail/book-mail';
 import { supabase } from '../supabase/supabase';
+
+// Står foran ønsket i prompten og faktatjekket, så det, der er forkert, ikke
+// læses som noget, der skal med i bogen.
+const NOT_SAID: Record<Locale, string> = {
+  da: 'Det her har jeg ikke sagt, så det skal ud af teksten:',
+  en: 'I did not say this, so it must be taken out of the text:',
+};
+
+// Ønsket, når det er oplæsningen og ikke brugeren, der beder om en ændring.
+const SOFTEN: Record<Locale, string> = {
+  da: 'Oplæsningen kan ikke læse afsnittet op, som det står. Fortæl det samme mere nænsomt og uden grove eller voldsomme detaljer. Behold alle fakta, og find ikke på noget.',
+  en: 'The narration cannot read the paragraph as it stands. Tell the same thing more gently, without graphic details. Keep every fact, and do not invent anything.',
+};
 
 /**
  * Et ønske om en ændring i ét kapitel (docs/BOOK_PIPELINE.md, "Gennemlæsning
  * og lås"): et indtalt ønske transskriberes, og lyden slettes; Jev vælger
  * handling og afsnit; Opus omskriver dem; kodetjek (5a) og faktatjek (5b)
  * kører på det ændrede, med ønsket som kilde. Forslaget venter på, at
- * brugeren vælger Behold eller Fortryd i api'en.
+ * brugeren vælger Behold eller Fortryd i api'en. Kan et afsnit ikke læses op
+ * (audioBlocked), er ønsket og afsnittene givet, og brugeren får en mail.
  */
 @Processor(QUEUES.chapterRequests)
 export class ChapterRequestProcessor extends WorkerHost {
@@ -61,8 +78,10 @@ export class ChapterRequestProcessor extends WorkerHost {
           .update(chapterRequests)
           .set({ status: 'failed', error: errorMessage(err) })
           .where(and(eq(chapterRequests.id, requestId), eq(chapterRequests.status, 'pending')))
-          .returning({ audioPath: chapterRequests.audioPath });
+          .returning();
         if (request?.audioPath) await this.removeAudio(requestId, request.audioPath);
+        // Uden et forslag kan brugeren stadig rette afsnittet eller springe det over.
+        if (request) await this.tellBlocked(request);
       }
       throw err;
     }
@@ -83,17 +102,28 @@ export class ChapterRequestProcessor extends WorkerHost {
     if (!book) return;
     const hooks = bookAiHooks(this.db, bookId);
 
-    let wish = request.wish;
+    const [audio] = await this.db
+      .select({ blocked: chapterAudio.blockedParagraphIds })
+      .from(chapterAudio)
+      .where(eq(chapterAudio.chapterId, chapter.id));
+
+    let wish = request.audioBlocked ? SOFTEN[book.language] : request.wish;
     if (wish === null) wish = await this.transcribeWish(hooks, requestId, request, book.language);
 
     // Har brugeren markeret et afsnit, får Jev kun det, så kun det kan ændres.
     // Er afsnittet væk (kapitlet er skrevet om siden), vælger Jev i hele kapitlet.
     const marked = chapter.content.filter((p) => p.id === request.paragraphId);
-    const route = await routeRequest(hooks, {
-      narrator: book.narrator,
-      wish,
-      paragraphs: (marked.length > 0 ? marked : chapter.content).map(({ id, text }) => ({ id, text })),
-    });
+    // "Det har jeg ikke sagt" om et afsnit er allerede et valg: ret fakta i det.
+    if (request.notSaid) wish = `${NOT_SAID[book.language]} ${wish}`;
+    const route = request.audioBlocked
+      ? { action: 'tone' as const, paragraphIds: audio?.blocked ?? [] }
+      : request.notSaid && marked.length > 0
+        ? { action: 'facts' as const, paragraphIds: marked.map((p) => p.id) }
+        : await routeRequest(hooks, {
+            narrator: book.narrator,
+            wish,
+            paragraphs: (marked.length > 0 ? marked : chapter.content).map(({ id, text }) => ({ id, text })),
+          });
     if (!route) {
       await this.db
         .update(chapterRequests)
@@ -170,7 +200,7 @@ export class ChapterRequestProcessor extends WorkerHost {
       extra: [{ label: wishSource.label, text: wish }],
     });
 
-    await this.db
+    const [proposed] = await this.db
       .update(chapterRequests)
       .set({
         status: 'proposed',
@@ -178,8 +208,20 @@ export class ChapterRequestProcessor extends WorkerHost {
         paragraphs: changed,
         issues: [...codeIssues, ...claimIssues],
       })
-      .where(and(eq(chapterRequests.id, requestId), eq(chapterRequests.status, 'pending')));
+      .where(and(eq(chapterRequests.id, requestId), eq(chapterRequests.status, 'pending')))
+      .returning();
+    if (proposed) await this.tellBlocked(proposed);
     this.logger.log(`Proposed ${changed.length} paragraphs for request ${requestId}`);
+  }
+
+  /** Mail til skaberen, når et afsnit, der ikke kunne læses op, venter på et svar. */
+  private async tellBlocked(request: typeof chapterRequests.$inferSelect): Promise<void> {
+    if (!request.audioBlocked) return;
+    const [chapter] = await this.db
+      .select({ bookId: bookChapters.bookId })
+      .from(bookChapters)
+      .where(eq(bookChapters.id, request.chapterId));
+    if (chapter) await sendBookMail(this.db, chapter.bookId, 'blocked');
   }
 
   /** Transskriberer et indtalt ønske, gemmer teksten og sletter lyden. */

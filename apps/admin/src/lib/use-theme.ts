@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 
 type Theme = 'light' | 'dark';
 
@@ -12,8 +13,13 @@ export function useTheme() {
 
   function toggleTheme() {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
-    setThemeState(next);
-    document.documentElement.dataset.theme = next;
+    const apply = () => {
+      document.documentElement.dataset.theme = next;
+      flushSync(() => setThemeState(next));
+    };
+    // Hele siden toner samlet over, i stedet for at hver flade skifter for sig.
+    if (document.startViewTransition) document.startViewTransition(apply);
+    else apply();
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {

@@ -13,6 +13,8 @@ import {
   AdminCustomerFilterSchema,
   AdminGiftCardFilterSchema,
   CancelGiftSchema,
+  CloseAfterDeathSchema,
+  DeleteForNarratorSchema,
   GrantCreditSchema,
   IssueGiftSchema,
   ResendGiftSchema,
@@ -21,10 +23,13 @@ import {
   type AdminCustomerDetail,
   type AdminCustomerFilter,
   type AdminCustomerList,
+  type AdminDeathPreview,
   type AdminGiftCardDetail,
   type AdminGiftCardFilter,
   type AdminGiftCardList,
   type CancelGift,
+  type CloseAfterDeath,
+  type DeleteForNarrator,
   type GrantCredit,
   type IssueGift,
   type ResendGift,
@@ -32,17 +37,20 @@ import {
 } from '@storvify/shared';
 import { AuthGuard, StaffGuard, UserId, UserRole } from '../common/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { AccountService } from '../profiles/account.service';
 import { SampleService } from '../sample/sample.service';
 import { CustomersService } from './customers.service';
 
 // Kunder, gavekort og loggen i admin (#86). Kun for os (StaffGuard); begge
-// roller må både se og ændre, undtagen at tildele kredit (kun superadmin).
+// roller må både se og ændre, undtagen at tildele kredit, melde et dødsfald og
+// slette en overdraget bog for fortælleren (kun superadmin).
 @Controller('admin')
 @UseGuards(AuthGuard, StaffGuard)
 export class CustomersController {
   constructor(
     private readonly customers: CustomersService,
     private readonly sample: SampleService,
+    private readonly accounts: AccountService,
   ) {}
 
   @Get('customers')
@@ -65,6 +73,34 @@ export class CustomersController {
     @Body(new ZodValidationPipe(GrantCreditSchema)) input: GrantCredit,
   ): Promise<AdminCustomerDetail> {
     return this.customers.grantCredit(staffId, role, id, input);
+  }
+
+  @Get('customers/:id/death')
+  deathPreview(@UserRole() role: unknown, @Param('id', ParseUUIDPipe) id: string): Promise<AdminDeathPreview> {
+    return this.accounts.deathPreview(role, id);
+  }
+
+  @Post('customers/:id/death')
+  async closeAfterDeath(
+    @UserId() staffId: string,
+    @UserRole() role: unknown,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(CloseAfterDeathSchema)) input: CloseAfterDeath,
+  ): Promise<AdminCustomerDetail> {
+    await this.accounts.closeAfterDeath(staffId, role, id, input);
+    return this.customers.detail(id, role);
+  }
+
+  @Post('customers/:id/books/:bookId/delete-for-narrator')
+  async deleteForNarrator(
+    @UserId() staffId: string,
+    @UserRole() role: unknown,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('bookId', ParseUUIDPipe) bookId: string,
+    @Body(new ZodValidationPipe(DeleteForNarratorSchema)) input: DeleteForNarrator,
+  ): Promise<AdminCustomerDetail> {
+    await this.accounts.deleteForNarrator(staffId, role, id, bookId, input);
+    return this.customers.detail(id, role);
   }
 
   @Get('gift-cards')

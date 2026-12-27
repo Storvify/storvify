@@ -6,4 +6,4 @@ import { MARKETING_CONSENT_COOKIE } from '@storvify/shared';
 // (.sv-cookie-banner i globals.css). Samme mønster som signedInScript.
 // Ligger uden for meta-pixel.tsx, fordi en værdi fra en 'use client'-fil ikke
 // kan læses som tekst i server-layoutet.
-export const cookiePromptScript = `if(!/(?:^|; )${MARKETING_CONSENT_COOKIE}=[01](?:;|$)/.test(document.cookie))document.documentElement.dataset.cookiePrompt=''`;
+export const cookiePromptScript = `if(!/(?:^|; )${MARKETING_CONSENT_COOKIE}=[01](?:[.;]|$)/.test(document.cookie))document.documentElement.dataset.cookiePrompt=''`;

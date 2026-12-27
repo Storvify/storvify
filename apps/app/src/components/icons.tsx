@@ -54,6 +54,8 @@ import {
   LuPalette,
   LuPause,
   LuPencil,
+  LuFlag,
+  LuMessageCircleOff,
   LuPlay,
   LuPlus,
   LuPrinter,
@@ -128,6 +130,8 @@ export const AlertIcon = lucide(LuCircleAlert);
 export const ClockIcon = lucide(LuClock);
 export const MailIcon = lucide(LuMail);
 export const PencilIcon = lucide(LuPencil);
+export const FlagIcon = lucide(LuFlag);
+export const NotSaidIcon = lucide(LuMessageCircleOff);
 export const MessageIcon = lucide(LuMessageCircle);
 export const DownloadIcon = lucide(LuDownload);
 export const TrashIcon = lucide(LuTrash2);

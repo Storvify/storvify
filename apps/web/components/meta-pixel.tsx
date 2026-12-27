@@ -1,13 +1,17 @@
 'use client';
 
 import {
+  CONSENT_TEXT_VERSION,
   isPostId,
+  landingCookie,
   MARKETING_CONSENT_COOKIE,
   MARKETING_CONSENT_DAYS,
+  parseConsent,
   POST_UTM_PARAM,
   SOURCE_POST_COOKIE,
   SOURCE_POST_DAYS,
   SOURCE_POST_PARAM,
+  type ConsentLog,
   type MetaEvent,
   type MetaEventName,
 } from '@storvify/shared';
@@ -48,23 +52,42 @@ function readCookie(name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
-// storvify.dk og storvify.com: på hele domænet, så valget også gælder på en
-// anden underside. Lokalt kun på hosten.
-function cookieDomain(): string {
-  const parts = location.hostname.split('.');
-  return parts.length >= 2 && !/^\d+$/.test(parts.at(-1)!) ? `; domain=.${parts.slice(-2).join('.')}` : '';
+// Ikke crypto.randomUUID: den findes kun på https og localhost.
+function randomId(): string {
+  return crypto.getRandomValues(new Uint32Array(4)).join('-');
 }
 
-function writeConsent(granted: boolean) {
-  const maxAge = MARKETING_CONSENT_DAYS * 24 * 60 * 60;
-  document.cookie = `${MARKETING_CONSENT_COOKIE}=${granted ? '1' : '0'}; max-age=${maxAge}; path=/; SameSite=Lax; Secure${cookieDomain()}`;
+async function writeConsent(granted: boolean, apiUrl: string) {
+  const previous = parseConsent(readCookie(MARKETING_CONSENT_COOKIE));
+  // Kun et skift logges: et nyt ja, eller et ja, der trækkes tilbage.
+  const changed = granted !== (previous?.granted ?? false);
+  const id = previous?.id ?? (granted && changed ? randomId() : undefined);
+  const value = `${granted ? '1' : '0'}${id ? `.${id}` : ''}`;
+  document.cookie = landingCookie(MARKETING_CONSENT_COOKIE, value, MARKETING_CONSENT_DAYS, location);
   if (!granted) {
     // Metas egne cookies og opslaget, man kom fra, fjernes, når et ja trækkes tilbage.
-    for (const name of ['_fbp', '_fbc', SOURCE_POST_COOKIE]) document.cookie = `${name}=; max-age=0; path=/${cookieDomain()}`;
+    for (const name of ['_fbp', '_fbc', SOURCE_POST_COOKIE]) document.cookie = landingCookie(name, '', 0, location);
   }
   // Skjuler banneret (lib/cookie-prompt.ts).
   delete document.documentElement.dataset.cookiePrompt;
   window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
+  // Safari giver højst 7 dage til en cookie, der er sat fra JavaScript. Serveren
+  // sætter den igen, så valget huskes i det halve år (app/api/consent).
+  const remember = fetch('/api/consent', { method: 'POST', body: value, keepalive: true }).catch(() => undefined);
+  const log =
+    changed && id
+      ? fetch(`${apiUrl}/meta/consents`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            consentId: id,
+            choice: granted ? 'granted' : 'withdrawn',
+            textVersion: CONSENT_TEXT_VERSION,
+          } satisfies ConsentLog),
+          keepalive: true,
+        }).catch(() => undefined)
+      : undefined;
+  await Promise.all([remember, log]);
 }
 
 function subscribe(onChange: () => void) {
@@ -74,8 +97,8 @@ function subscribe(onChange: () => void) {
 
 // '1', '0' eller 'unset'. På serveren null.
 function consentSnapshot(): string {
-  const value = readCookie(MARKETING_CONSENT_COOKIE);
-  return value === '1' || value === '0' ? value : 'unset';
+  const consent = parseConsent(readCookie(MARKETING_CONSENT_COOKIE));
+  return consent ? (consent.granted ? '1' : '0') : 'unset';
 }
 
 // Kommer den besøgende fra et af vores opslag (utm_content er opslagets id,
@@ -84,8 +107,7 @@ function consentSnapshot(): string {
 function rememberSourcePost() {
   const id = new URLSearchParams(location.search).get(POST_UTM_PARAM);
   if (!id || !isPostId(id)) return;
-  const maxAge = SOURCE_POST_DAYS * 24 * 60 * 60;
-  document.cookie = `${SOURCE_POST_COOKIE}=${id}; max-age=${maxAge}; path=/; SameSite=Lax; Secure${cookieDomain()}`;
+  document.cookie = landingCookie(SOURCE_POST_COOKIE, id, SOURCE_POST_DAYS, location);
 }
 
 function loadPixel(pixelId: string) {
@@ -107,7 +129,7 @@ function loadPixel(pixelId: string) {
 }
 
 function track(apiUrl: string, eventName: MetaEventName) {
-  const eventId = crypto.randomUUID();
+  const eventId = randomId();
   window.fbq?.('track', eventName, {}, { eventID: eventId });
   const event: MetaEvent = {
     eventName,
@@ -190,11 +212,14 @@ export function MetaPixel({
     return () => document.removeEventListener('click', onClick, { capture: true });
   }, [granted, appUrl, apiUrl]);
 
-  function choose(value: boolean) {
-    writeConsent(value);
+  async function choose(value: boolean) {
+    const saved = writeConsent(value, apiUrl);
     setSettingsOpen(false);
     // Et ja, der trækkes tilbage: siden genindlæses, så pixlen ikke kører videre.
-    if (!value && granted) location.reload();
+    if (!value && granted) {
+      await saved;
+      location.reload();
+    }
   }
 
   return (

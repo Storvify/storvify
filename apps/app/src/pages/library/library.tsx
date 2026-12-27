@@ -1,17 +1,21 @@
 import type { Session } from '@supabase/supabase-js';
-import { useBooks, useProfile } from '@storvify/api-client';
-import { formatDuration, BOOK_STAGES, bookCardSubtitle, sinceDays, type Book, type SentBookStage } from '@storvify/shared';
-import { useState } from 'react';
-import { Link, useOutletContext } from 'react-router';
+import { useBooks, usePayableBooks, useProfile } from '@storvify/api-client';
+import { formatDuration, BOOK_STAGES, bookCardSubtitle, ownsBook, sharedByText, type Book, type SentBookStage } from '@storvify/shared';
+import { useState, type CSSProperties } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
+import { CoverBook } from '../../components/book/book-cover';
 import { BookMenu } from '../../components/book/book-menu';
-import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon } from '../../components/icons';
+import { BookOpenIcon, CheckIcon, GiftIcon, GridIcon, ListIcon, LockIcon, MicIcon, PlayIcon, PlusIcon, UsersIcon } from '../../components/icons';
 import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../../components/ui/spaced';
 import { useAvatarUrl, useDisplayName } from '../../lib/user';
 import { Avatar } from '../../components/ui/avatar';
+import { useDarkTheme } from '../../lib/theme';
 import { currentStagePath } from '../../lib/stages';
 import { bookPath, newBookPath } from '../../lib/paths';
 import { FitTitle } from '../../components/book/fit-title';
+import { HandoverOffers } from '../../components/library/handover-card';
+import { InviteDialog } from '../../components/library/invite-dialog';
 import { DarkModeHint } from '../../components/account/dark-mode-hint';
 import { Onboarding } from '../../components/onboarding/onboarding';
 
@@ -58,6 +62,35 @@ function CardSubtitle({ text }: { text: string | string[] }) {
       {[text].flat().map((part) => (
         <span key={part}>{part}</span>
       ))}
+    </span>
+  );
+}
+
+// En bog, en anden har delt med brugeren, så den ikke forveksles med ens egne:
+// et ikon i kortets hjørne, der folder "Delt med dig" ud, når musen er over det,
+// eller en linje i listen (inline). På mobil står navnet i ⋯-menuen.
+function SharedBy({ book, inline = false }: { book: Book; inline?: boolean }) {
+  const { t } = useI18n();
+  const text = sharedByText(book, t);
+  if (!text) return null;
+  if (inline) {
+    return (
+      <span className="sv-muted flex items-center gap-1.5 text-sm md:text-15">
+        <UsersIcon className="size-4 shrink-0" />
+        <span className="truncate">{text}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="group/shared sv-muted absolute right-1.5 bottom-3 flex h-9 min-w-9 items-center justify-center rounded-full bg-base-100/80 px-2 md:right-3 md:h-11 md:min-w-11 md:px-3">
+      <span
+        aria-hidden
+        className="max-w-0 overflow-hidden text-sm whitespace-nowrap opacity-0 transition-all duration-200 group-hover/shared:mr-2 group-hover/shared:max-w-32 group-hover/shared:opacity-100 group-focus-visible:mr-2 group-focus-visible:max-w-32 group-focus-visible:opacity-100 motion-reduce:transition-none"
+      >
+        {t('books.shared')}
+      </span>
+      <UsersIcon className="size-[18px] shrink-0 md:size-5" />
+      <span className="sr-only">{text}</span>
     </span>
   );
 }
@@ -134,7 +167,17 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
   const counting = counted(book);
   const { done, total } = book[counting];
   // Uden emner eller kapitler (Fortæl frit, før AI'en har fundet dem) er der intet at tælle.
-  if (total === 0) return null;
+  // Så står der, hvad man skal gøre: fortælle.
+  if (total === 0) {
+    return (
+      <span className={base}>
+        <span aria-hidden className={dot}>
+          <MicIcon className="size-3 md:size-4" />
+        </span>
+        {t('books.tellBadge')}
+      </span>
+    );
+  }
   return (
     <span className={base}>
       {total > 0 && done >= total ? (
@@ -152,8 +195,9 @@ function CornerBadge({ book, inline = false }: { book: Book; inline?: boolean })
             fill="none"
             strokeWidth="2.5"
             strokeLinecap="round"
-            strokeDasharray={`${total > 0 ? (RING * done) / total : 0} ${RING}`}
-            className="stroke-primary"
+            strokeDasharray={`${(RING * done) / total} ${RING}`}
+            style={{ '--sv-arc': `${(RING * done) / total}px` } as CSSProperties}
+            className="sv-ring stroke-primary"
           />
         </svg>
       )}
@@ -243,15 +287,23 @@ function LibrarySkeleton({ view }: { view: View }) {
 export function Library() {
   const { t, locale } = useI18n();
   const session = useOutletContext<Session>();
-  const { data: books, isPending, error } = useBooks();
+  const { data: books, isPending, isFetching, error } = useBooks();
   const name = useDisplayName(session.user);
   const avatarUrl = useAvatarUrl(session.user);
   const [view, setView] = useView();
   const onboarded = useProfile(session.user.id).data?.onboarded ?? true;
+  // Turen peger på eksemplerne. Sæt den til true for altid at vise dem uden bøger.
+  const examples = !onboarded;
+  // En invitation til en bog (pages/invite/invite.tsx) åbner i en modal her.
+  const invite = (useLocation().state as { invite?: string } | null)?.invite;
+  // Kom man fra en invitation, må der ikke dukke et ark om temaet op bagefter.
+  const [invited] = useState(!!invite);
+  const navigate = useNavigate();
 
   if (isPending) return <LibrarySkeleton view={view} />;
   if (error) return <p>{t('library.error')}</p>;
 
+  const empty = books.length === 0 && !examples;
   // Boksen følger trinnet, ikke status: status er 'ready' fra købet, men bogen
   // bliver stadig skrevet, gennemlæst og læst op, og det skal bjælken vise.
   const current = books
@@ -259,6 +311,9 @@ export function Library() {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   // Bogen er skrevet, men låst, til den bliver købt.
   const locked = current?.progress.stage === 'sample';
+  // "Begynd en ny bog" som flise kun ved ingen eller én bog. Derefter er
+  // "Ny bog" i toppen nok.
+  const showNewTile = books.length < 2;
   const bookCount = t(books.length === 1 ? 'library.bookCount.one' : 'library.bookCount.other', {
     count: books.length,
   });
@@ -287,10 +342,13 @@ export function Library() {
         </div>
       </section>
 
-      <DarkModeHint userId={session.user.id} />
+      <PayableBooks />
+      <HandoverOffers userId={session.user.id} />
 
-      {/* Uden bøger står et eksempel, så en ny bruger kan se, hvad boksen viser (#120). */}
-      {books.length === 0 && <ExampleContinue />}
+      {/* Uden bøger står et eksempel, så en ny bruger kan se, hvad boksen viser (#120),
+          og når turen er slut, én boks, der begynder den første bog. */}
+      {empty && <FirstBook />}
+      {books.length === 0 && examples && <ExampleContinue />}
       {current && (
         <section
           aria-labelledby="fortsaet"
@@ -300,34 +358,37 @@ export function Library() {
           {/* På store skærme står tekst og knap på én række, så kortet er lavt. */}
           <div className="flex flex-col gap-3 md:gap-4">
             {/* En færdig, låst bog har ikke noget at fortsætte og ingen bjælke at
-                fylde: boksen siger, at bogen er klar, og hvad man får ved at låse op. */}
+                fylde: boksen siger, at første kapitel er klar, og hvad man får ved at låse op. */}
             <span className="sv-eyebrow">
               {t(
                 locked
                   ? 'continue.readyEyebrow'
-                  : current.progress.stage === 'writing'
+                  : current.progress.stage === 'writing' ||
+                      (current.progress.stage === 'voicing' && current.progress.actor !== 'user')
                     ? 'continue.writingEyebrow'
                     : 'continue.eyebrow',
               )}
             </span>
-            <div className="flex flex-col gap-0.5">
-              <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
-                {current.title}
-              </h2>
-              <p className="text-15 text-primary-content/80 md:text-lg">
-                {/* Emner under interviewet, kapitler fra skrivningen, som ringen
-                    på kortet. En Fortæl frit-bog har ingen emner eller kapitler,
-                    før AI'en finder dem. */}
-                {locked
-                  ? t('continue.readyLead')
-                  : (
-                    <Spaced>
-                      {current[counted(current)].total > 0 &&
-                        t(`continue.lastActive.${counted(current)}`, current[counted(current)])}
-                      {t('continue.lastActiveWhen', { when: sinceDays(current.updatedAt, locale) })}
-                    </Spaced>
-                  )}
-              </p>
+            {/* Striben har bogens farve, så to bøger med samme titel kan kendes fra hinanden. */}
+            <div className="flex gap-3">
+              <span aria-hidden className={`w-1.5 shrink-0 rounded-full ring-1 ring-primary-content/30 sv-cover-${current.coverColor}`} />
+              <div className="flex flex-col gap-0.5">
+                <h2 id="fortsaet" className="text-22 font-bold leading-tight md:text-28">
+                  {current.title}
+                </h2>
+                <p className="text-15 text-primary-content/80 md:text-lg">
+                  {/* Emner under interviewet, kapitler fra skrivningen, som ringen
+                      på kortet. En Fortæl frit-bog har ingen emner eller kapitler,
+                      før AI'en finder dem. */}
+                  {locked
+                        ? t('continue.readyLead')
+                        : // Under oplæsningen arbejder vi; et kapiteltal ville ligne noget at gøre.
+                          current.progress.stage === 'voicing'
+                          ? t(current.progress.actor === 'user' ? 'books.stage.voicing.user' : 'continue.voicingLead')
+                          : current[counted(current)].total > 0 &&
+                            t(`continue.lastActive.${counted(current)}`, current[counted(current)])}
+                </p>
+              </div>
             </div>
           </div>
           <div className="flex lg:justify-end">
@@ -349,6 +410,7 @@ export function Library() {
         </section>
       )}
 
+      {!empty && (
       <section aria-labelledby="boeger" className="flex flex-col gap-[18px] md:gap-6">
         <div className="flex items-baseline justify-between">
           <h2 id="boeger" className="text-22 font-bold leading-tight md:text-28">
@@ -415,6 +477,7 @@ export function Library() {
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="line-clamp-2 text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
+                      <SharedBy book={book} inline />
                       <CardSubtitle text={bookCardSubtitle(book, t, locale)} />
                     </span>
                   </Link>
@@ -422,17 +485,19 @@ export function Library() {
                   <div className="flex min-w-[84px] shrink-0 md:min-w-32">
                     <CornerBadge book={book} inline />
                   </div>
-                  <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={bookCardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} inline />
+                  <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={[sharedByText(book, t) ?? [], bookCardSubtitle(book, t, locale)].flat()} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} owner={ownsBook(book)} inline />
                 </div>
               );
             })}
             {books.length === 0 && <ExampleBookRow />}
-            <Link to={newBookPath()} data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
-              <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
-                <PlusIcon className="size-5" />
-              </span>
-              {t('books.new')}
-            </Link>
+            {showNewTile && (
+              <Link to={newBookPath()} data-tour="new-book" className="mt-4 flex items-center gap-3 self-start rounded-full bg-base-200 py-2 pr-5 pl-2 font-bold hover:bg-base-300">
+                <span className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-content">
+                  <PlusIcon className="size-5" />
+                </span>
+                {t('books.new')}
+              </Link>
+            )}
           </div>
         ) : (
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-8 md:short:gap-6 lg:grid-cols-4">
@@ -445,7 +510,7 @@ export function Library() {
                     over ⋯ på mobil (BookMenu, top-3), 16 px fra md. Mellem sm og
                     md er kortet højt og bredt nok til 24 px; fra md ville omslaget
                     så ramme hjørnets badge i de smallere kolonner. */}
-                <div className="flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-3 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 sm:h-[288px] sm:pb-6 md:short:h-[240px] md:rounded-box md:pb-4">
+                <div className="relative flex h-[224px] items-end justify-center rounded-[20px] bg-base-200 pb-3 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-300 sm:h-[288px] sm:pb-6 md:short:h-[240px] md:rounded-box md:pb-4">
                   <div
                     className={`flex h-[148px] w-[104px] flex-col justify-between rounded-[3px_8px_8px_3px] border-l-[5px] px-[11px] py-3 sm:h-[200px] sm:w-[140px] sm:rounded-[4px_10px_10px_4px] sm:border-l-[7px] sm:px-4 sm:py-[18px] sv-cover-${book.coverColor}`}
                   >
@@ -456,34 +521,113 @@ export function Library() {
                       <span className="size-[5px] rounded-full bg-(--sv-dot-2) sm:size-1.5" />
                     </span>
                   </div>
+                  <SharedBy book={book} />
                 </div>
                 <div className="flex flex-col gap-0.5 md:gap-1">
                   <span className="text-base font-bold leading-snug [overflow-wrap:anywhere] md:text-lg">{book.title}</span>
-                  <CardSubtitle text={bookCardSubtitle(book, t, locale)} />
+                      <CardSubtitle text={bookCardSubtitle(book, t, locale)} />
                 </div>
               </Link>
               <CornerBadge book={book} />
-              <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={bookCardSubtitle(book, t, locale)} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} />
+              <BookMenu id={book.id} title={book.title} cover={book.coverColor} subtitle={[sharedByText(book, t) ?? [], bookCardSubtitle(book, t, locale)].flat()} to={bookLink(book)} ready={book.status === 'ready'} creator={book.role === 'creator'} owner={ownsBook(book)} />
               </div>
             );
           })}
           {books.length === 0 && <ExampleBookCard />}
-          <Link to={newBookPath()} data-tour="new-book" className="group flex flex-col gap-2.5 md:gap-4">
-            <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center transition-colors group-hover:bg-base-200 group-focus-visible:bg-base-200 sm:h-[288px] md:gap-3.5 md:rounded-box">
-              <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
-                <PlusIcon className="size-[22px] md:size-6" />
-              </span>
-              <span className="text-base font-bold leading-snug md:text-17">{t('books.new')}</span>
-            </div>
-            <span className="sv-muted hidden text-15 md:block">{t('books.newHint')}</span>
-          </Link>
+          {showNewTile && (
+            <Link to={newBookPath()} data-tour="new-book" className="group flex flex-col gap-2.5 md:gap-4">
+              <div className="flex h-[224px] flex-col items-center justify-center gap-3 rounded-[20px] border border-base-300 px-3 text-center transition-colors group-hover:bg-base-200 group-focus-visible:bg-base-200 sm:h-[288px] md:gap-3.5 md:rounded-box">
+                <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-content md:size-14">
+                  <PlusIcon className="size-[22px] md:size-6" />
+                </span>
+                <span className="text-base font-bold leading-snug md:text-17">{t('books.new')}</span>
+              </div>
+              <span className="sv-muted hidden text-15 md:block">{t('books.newHint')}</span>
+            </Link>
+          )}
         </div>
         )}
       </section>
+      )}
+
+      {empty && <EmptyShelf />}
 
       <GiftBanner />
-      {!onboarded && <Onboarding userId={session.user.id} />}
+      {invite && <InviteDialog key={invite} token={invite} onClose={() => navigate('/', { replace: true, state: null })} />}
+      {!onboarded && !invite && <Onboarding userId={session.user.id} hasBook={books.length > 0} loading={isFetching} />}
+      {!invited && <DarkModeHint userId={session.user.id} createdAt={session.user.created_at} />}
     </div>
+  );
+}
+
+// Bøger, en anden beder brugeren betale (docs/DOMAIN.md, "En voksen betaler").
+function PayableBooks() {
+  const { t } = useI18n();
+  const { data } = usePayableBooks();
+  return data?.books.map((book) => (
+    <section
+      key={book.id}
+      aria-labelledby={`betal-${book.id}`}
+      className="flex flex-col gap-4 rounded-box bg-base-200 p-5 md:flex-row md:items-center md:gap-10 md:px-10 md:py-8 lg:py-7"
+    >
+      <div className="flex min-w-0 gap-3">
+        <span aria-hidden className={`w-1.5 shrink-0 rounded-full sv-cover-${book.coverColor}`} />
+        <div className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
+          <h2 id={`betal-${book.id}`} className="text-21 font-bold leading-tight md:text-26">
+            {book.fromName ? t('payer.from', { from: book.fromName }) : t('payer.fromNoName')}
+          </h2>
+          <p className="text-base md:text-lg">{book.title}</p>
+        </div>
+      </div>
+      <Link to={bookPath(book.id, 'pay')} className="btn btn-secondary h-auto min-h-[52px] shrink-0 px-7 text-17 font-bold md:ml-auto md:min-h-14">
+        {t('payer.seePrice')}
+      </Link>
+    </section>
+  ));
+}
+
+// Overblikket uden bøger, når turen er slut.
+function FirstBook() {
+  const { t } = useI18n();
+  return (
+    <section
+      aria-labelledby="foerste"
+      className="sv-panel sv-panel-light grid gap-4 rounded-box bg-primary p-5 text-primary-content md:gap-5 md:px-10 md:py-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:py-7"
+    >
+      <div className="flex flex-col gap-0.5">
+        <h2 id="foerste" className="text-22 font-bold leading-tight md:text-28">
+          {t('library.empty')}
+        </h2>
+        <p className="text-15 text-primary-content/80 md:text-lg">{t('books.newHint')}</p>
+      </div>
+      <Link
+        to={newBookPath()}
+        className="btn h-auto min-h-12 w-full border-0 bg-primary-content px-6 text-base font-bold text-primary md:w-auto"
+      >
+        <PlusIcon className="size-5" />
+        {t('continue.example.button')}
+      </Link>
+    </section>
+  );
+}
+
+// En nedtonet bog, hvor den første bog kommer til at stå. Bordeaux kan næsten
+// ikke ses på den mørke flade, så dér er bogen creme.
+function EmptyShelf() {
+  const { t } = useI18n();
+  const dark = useDarkTheme();
+  return (
+    <section aria-labelledby="hylde" className="flex flex-col gap-[18px] md:gap-6">
+      <h2 id="hylde" className="text-22 font-bold leading-tight md:text-28">
+        {t('books.title')}
+      </h2>
+      <div className="flex flex-col items-center gap-5 rounded-box bg-base-200 px-5 py-10">
+        <div className="opacity-60">
+          <CoverBook title={t('continue.example.title')} cover={dark ? 'cream' : 'bordeaux'} />
+        </div>
+        <p className="sv-muted text-center">{t('library.emptyShelf')}</p>
+      </div>
+    </section>
   );
 }
 
@@ -567,16 +711,19 @@ function ExampleContinue() {
             {t('continue.example.badge')}
           </span>
         </span>
-        <div className="flex flex-col gap-0.5 opacity-60">
-          <h2 id="eksempel" className="text-22 font-bold leading-tight md:text-28">
-            {t('continue.example.title')}
-          </h2>
-          <p className="text-15 text-primary-content/80 md:text-lg">
-            <Spaced>
-              {t('continue.example.lead')}
-              {t('continue.example.when')}
-            </Spaced>
-          </p>
+        <div className="flex gap-3">
+          <span aria-hidden className="w-1.5 shrink-0 rounded-full ring-1 ring-primary-content/30 sv-cover-cream" />
+          <div className="flex flex-col gap-0.5 opacity-60">
+            <h2 id="eksempel" className="text-22 font-bold leading-tight md:text-28">
+              {t('continue.example.title')}
+            </h2>
+            <p className="text-15 text-primary-content/80 md:text-lg">
+              <Spaced>
+                {t('continue.example.lead')}
+                {t('continue.example.when')}
+              </Spaced>
+            </p>
+          </div>
         </div>
       </div>
       <div className="flex lg:justify-end">

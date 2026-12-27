@@ -46,7 +46,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
         'Which story from your life do you always end up telling?',
       ],
       [
-        ['Hvor og hvornår var det?', 'Where and when was it?'],
+        ['Hvor var det?', 'Where was it?'],
         ['Hvem var med?', 'Who was there?'],
         ['Hvordan endte det?', 'How did it end?'],
       ],
@@ -279,7 +279,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
         ['Hvilke rejser og ture husker du?', 'Which trips and journeys do you remember?'],
         [
           'Hvordan var brylluppet eller en anden stor dag?',
-          'What was the wedding or another big day like?',
+          'What big days have you had?',
         ],
         ['Hvilken dag ville du gerne opleve igen?', 'Which day would you like to live again?'],
       ],
@@ -399,7 +399,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
       ['En dag, du aldrig glemmer', 'A day you never forget'],
       ['Hvilken dag i dit liv glemmer du aldrig?', 'Which day in your life will you never forget?'],
       [
-        ['Hvor og hvornår var det?', 'Where and when was it?'],
+        ['Hvor var det?', 'Where was it?'],
         ['Hvem var med?', 'Who was there?'],
         ['Hvad skete der, fra morgen til aften?', 'What happened, from morning to evening?'],
       ],
@@ -427,8 +427,8 @@ export const broadTopicCatalog: TemplateTopic[] = [
       [
         ['Hvor var du?', 'Where were you?'],
         [
-          'Hvordan var vejret, og hvad kunne du se?',
-          'What was the weather like, and what could you see?',
+          'Hvad kunne du se?',
+          'What could you see?',
         ],
         ['Hvorfor har den sat sig fast?', 'Why has it stayed with you?'],
       ],
@@ -441,7 +441,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
       ['Hvornår tog dit liv en ny retning?', 'When did your life take a new turn?'],
       [
         ['Hvordan så dit liv ud lige før?', 'What did your life look like just before?'],
-        ['Hvad skete der, eller hvad besluttede du?', 'What happened, or what did you decide?'],
+        ['Hvad skete der?', 'What happened?'],
         ['Hvad blev anderledes bagefter?', 'What changed afterwards?'],
       ],
     ],

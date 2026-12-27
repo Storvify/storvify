@@ -14,7 +14,7 @@ export function Header({ title, backLabel, right }: { title: string; backLabel: 
     else router.replace('/');
   }
   return (
-    <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-2 pb-2">
+    <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-2 pb-2 md:px-[16px] md:py-[12px]">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={backLabel}

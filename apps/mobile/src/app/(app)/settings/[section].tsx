@@ -4,10 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../../components/icons';
 import { Card } from '../../../components/settings/rows';
 import { SectionRows, settingsSections, type SettingsSection } from '../../../components/settings/sections';
+import { TabletSettings } from '../../../components/settings/tablet-settings';
 import { Header } from '../../../components/ui/header';
 import { Text } from '../../../components/ui/text';
 import { useI18n } from '../../../i18n/i18n';
 import { useSession } from '../../../lib/session';
+import { useTablet } from '../../../lib/tablet';
 
 // Én sektion af indstillinger, som /settings/:section i apps/app på mobilbredde.
 export default function SettingsSectionScreen() {
@@ -15,9 +17,11 @@ export default function SettingsSectionScreen() {
   const insets = useSafeAreaInsets();
   const user = useSession().session!.user;
   const { section } = useLocalSearchParams<{ section: string }>();
+  const tablet = useTablet();
 
   if (!settingsSections.includes(section as SettingsSection)) return <Redirect href="/settings" />;
   const key = section as SettingsSection;
+  if (tablet) return <TabletSettings user={user} initial={key} />;
 
   return (
     <View className="flex-1">

@@ -42,8 +42,7 @@ export function giftValue(
 
 /**
  * Sider, en gave kan gøres længere med (docs/DOMAIN.md, "Gavekort"). Køberen
- * af gavekortet kan vælge hvert trin i PAGE_STEPS for sig og begge, så
- * modtagerens bog skrives op til 15 sider længere.
+ * vælger nu kun mellem 0 og 10 (GIFT_BOOKS); 5 og 15 kommer fra gamle bundles.
  */
 export const GIFT_EXTRA_PAGES = [0, 5, 10, 15] as const;
 

@@ -33,6 +33,14 @@ export function DictateButton({
 
   useEffect(() => onState(state), [onState, state]);
 
+  // Bliver mikrofonen væk (micLost), holder optageren pause. En diktering er
+  // kort og har ingen "Fortsæt", så den stoppes, og det sagte skrives ned.
+  useEffect(() => {
+    if (recorder.state === 'paused') recorder.stop();
+    // stop skifter identitet ved hver render; kun et skift til pause tæller.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recorder.state]);
+
   // Både "Stop" og loftet på optagelsen ender her.
   useEffect(() => {
     if (recording) send();
@@ -65,7 +73,9 @@ export function DictateButton({
     : dictate.isError
       ? // Uden net er det det, brugeren kan gøre noget ved; ellers er det os.
         t(navigator.onLine ? 'interview.dictateError' : 'interview.dictateOffline')
-      : null;
+      : recorder.micLost && state === 'writing'
+        ? t('interview.dictateMicLost')
+        : null;
 
   return (
     <>

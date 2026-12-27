@@ -24,7 +24,10 @@ import {
   GIFT_VALID_YEARS,
   QUEUES,
   actionsInArea,
+  canDeleteForNarrator,
   canGrantCredit,
+  canReportDeath,
+  HANDOVER_ENABLED,
   stripeDashboardUrl,
   type AdminActionEntry,
   type AdminActionFilter,
@@ -64,7 +67,7 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 const contains = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 
 // "SV-1001", "sv1001" eller "1001".
-const orderNumber = (q: string) => {
+export const orderNumber = (q: string) => {
   const match = /^(?:sv-?)?(\d{4,9})$/i.exec(q);
   return match ? Number(match[1]) : null;
 };
@@ -361,6 +364,7 @@ export class CustomersService {
         storyConsentAt: profiles.storyConsentAt,
         analyticsConsentAt: profiles.analyticsConsentAt,
         analyticsConsentVersion: profiles.analyticsConsentVersion,
+        closedAt: profiles.closedAt,
       })
       .from(profiles)
       .innerJoin(users, eq(users.id, profiles.id))
@@ -372,12 +376,13 @@ export class CustomersService {
       storyConsentAt,
       analyticsConsentAt,
       analyticsConsentVersion,
+      closedAt,
       ...customer
     } = row;
 
     const [[voice], bookRows, purchases, given, redeemed, threads, actions, credit] = await Promise.all([
       this.db.select().from(voices).where(eq(voices.userId, id)),
-      this.books(id),
+      this.books(id, role, closedAt),
       this.purchases(id),
       this.giftRows(and(eq(giftCards.purchaserId, id), isNotNull(giftCards.paidAt))),
       this.giftRows(eq(giftCards.redeemedBy, id)),
@@ -407,6 +412,7 @@ export class CustomersService {
       threads,
       actions,
       canGrantCredit: canGrantCredit(role),
+      canCloseAfterDeath: HANDOVER_ENABLED && canReportDeath(role) && closedAt === null,
     };
   }
 
@@ -439,7 +445,7 @@ export class CustomersService {
   }
 
   // Kundens egne bøger, også slettede. Kun status og tal, aldrig indhold.
-  private async books(userId: string): Promise<AdminCustomerDetail['books']> {
+  private async books(userId: string, role: unknown, closedAt: Date | null): Promise<AdminCustomerDetail['books']> {
     // ${books}.id og ikke ${books.id}: uden join skriver Drizzle kolonnen uden
     // tabelnavn, og så peger "id" på underforespørgslens egen tabel.
     const rows = await this.db
@@ -465,6 +471,11 @@ export class CustomersService {
       failedJob: null,
       createdAt: book.createdAt.toISOString(),
       deletedAt: iso(book.deletedAt),
+      // Også når ejeren har lukket sin konto, for den kan åbnes igen, og så kommer bogen tilbage.
+      canDeleteForNarrator:
+        canDeleteForNarrator(role) &&
+        book.handedOverAt !== null &&
+        (book.deletedAt === null || book.deletedAt.getTime() === closedAt?.getTime()),
     }));
   }
 
@@ -474,7 +485,7 @@ export class CustomersService {
       this.db
         .select({ order: orders, title: books.title })
         .from(orders)
-        .innerJoin(books, eq(books.id, orders.bookId))
+        .leftJoin(books, eq(books.id, orders.bookId))
         .where(and(eq(orders.userId, userId), isNotNull(orders.paidAt))),
       this.db
         .select()
@@ -502,12 +513,17 @@ export class CustomersService {
       refundTotals(this.db, 'gift', giftRows.map((gift) => gift.id)),
     ]);
     return [
-      ...bookRows.map(({ order, title }): AdminPurchase => ({
-        ...common(order),
-        kind: 'book',
-        title,
-        refunds: purchaseRefunds(bookRefunds.get(order.id), order.stripeSessionId ? order.amount : null, null),
-      })),
+      ...bookRows.map(({ order, title }): AdminPurchase => {
+        // Et køb i mobilappen har en betaling og ingen Checkout-session.
+        const stripeId = order.stripeSessionId ?? order.stripePaymentIntentId;
+        return {
+          ...common(order),
+          kind: 'book',
+          title: title ?? '',
+          stripeUrl: stripeDashboardUrl(stripeId),
+          refunds: purchaseRefunds(bookRefunds.get(order.id), stripeId ? order.amount : null, null),
+        };
+      }),
       ...giftRows.map((gift): AdminPurchase => ({
         ...common(gift),
         kind: 'gift',

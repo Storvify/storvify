@@ -95,7 +95,7 @@ export function FlowBackBar({
       }`}
     >
       <div
-        className={`mx-auto grid h-16 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 sm:h-14 sm:px-8 lg:px-12 ${width}`}
+        className={`mx-auto grid h-[68px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 sm:px-8 lg:px-12 ${width}`}
       >
         <Link
           to={to}

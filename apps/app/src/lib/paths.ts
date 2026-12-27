@@ -7,5 +7,7 @@ export const giftPath = (id: string) => `/gifts/${id}`;
 /** Siden, hvor modtageren indløser et gavekort. */
 export const giftRedeemPath = (code: string) => `/gift/${code}`;
 export const invitePath = (token: string) => `/invite/${token}`;
+/** Linket i mailen til en voksen, der er bedt om at betale. */
+export const payLinkPath = (token: string) => `/pay/${token}`;
 export const orderPath = (id: string) => `/orders/${id}`;
 export const casePath = (number: string | number) => `/help/cases/${number}`;

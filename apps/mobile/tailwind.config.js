@@ -8,6 +8,8 @@ module.exports = {
   content: ['./src/**/*.{ts,tsx}'],
   presets: [require('nativewind/preset')],
   theme: {
+    // Tablet: samme grænse som useTablet i src/lib/tablet.ts, så også en iPad mini (744) tæller med.
+    screens: { md: '700px' },
     extend: {
       // Samme rollenavne som daisyUI i apps/app. Værdierne sættes pr. tema i src/lib/theme.ts.
       colors: {

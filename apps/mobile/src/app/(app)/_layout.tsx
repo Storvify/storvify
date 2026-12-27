@@ -4,13 +4,15 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { ClosedAccount } from '../../components/account/closed-account';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Loading } from '../../components/ui/loading';
+import { ToastHost } from '../../components/ui/toast';
 import { PlayerProvider } from '../../features/player';
 import { useI18n } from '../../i18n/i18n';
 import { useSession } from '../../lib/session';
-import { DisplayProvider, themeVars, useTheme } from '../../lib/theme';
+import { DisplayProvider, saveTheme, themeVars, useTheme } from '../../lib/theme';
 
 export default function AppLayout() {
   const { session } = useSession();
@@ -21,6 +23,11 @@ export default function AppLayout() {
   useEffect(() => {
     if (profile) setLocale(profile.locale);
   }, [profile, setLocale]);
+
+  // Temaet gemmes på enheden, så næste opstart kan vises i det, før profilen er hentet.
+  useEffect(() => {
+    if (profile) saveTheme(profile.theme);
+  }, [profile]);
 
   // Logget ind styrer profilens visning tema, kontrast og tekststørrelse, som
   // på web. Indtil profilen er hentet, følger temaet telefonen.
@@ -36,9 +43,12 @@ function Themed() {
   return (
     <View style={themeVars[palette]} className="flex-1 bg-base-100">
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <PlayerProvider>
-        <Screens />
-      </PlayerProvider>
+      {/* Egen vært, så toasten får profilens tema og ikke telefonens. */}
+      <ToastHost>
+        <PlayerProvider>
+          <Screens />
+        </PlayerProvider>
+      </ToastHost>
     </View>
   );
 }
@@ -59,6 +69,9 @@ function Screens() {
       </View>
     );
   }
+
+  // En lukket konto kan kun genåbnes eller logges ud.
+  if (profile.closedAt) return <ClosedAccount userId={profile.id} closedAt={profile.closedAt} />;
 
   // Som RequireProfile på web: mangler navn, fødselsdag, vilkår eller samtykke 1,
   // er velkomsten den eneste skærm. Når den er gemt, skifter vagten til appen.
@@ -86,6 +99,8 @@ function Screens() {
         <Stack.Screen name="books/[id]/review/index" />
         <Stack.Screen name="books/[id]/review/[number]" />
         <Stack.Screen name="books/[id]/sample" />
+        <Stack.Screen name="books/[id]/buy" />
+        <Stack.Screen name="books/[id]/pay" />
         <Stack.Screen name="books/[id]/read/index" />
         <Stack.Screen name="books/[id]/read/[page]" />
       </Stack.Protected>

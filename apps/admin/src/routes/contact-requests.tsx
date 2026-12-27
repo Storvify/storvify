@@ -120,7 +120,7 @@ export function ContactRequests() {
       <section
         className={`min-h-0 min-w-0 flex-col gap-4 xl:overflow-y-auto xl:pr-1 ${id ? 'hidden' : 'flex'} ${split ? 'xl:flex' : ''}`}
       >
-        <PageHeader title={t('contact.title')} />
+        <PageHeader title={t('nav.contact')} />
         {/* Søgning med emne og kilde som mærker, og et lille statusfilter til højre. */}
         <div className="flex items-start gap-2">
           <ThreadSearch
@@ -151,7 +151,7 @@ export function ContactRequests() {
               <p className="sv-muted py-6 text-center">{t(status || topic || origin || q ? 'contact.emptyFilter' : 'contact.empty')}</p>
             </Card>
           ) : (
-            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
+            <ul className="divide-y divide-line overflow-hidden rounded-box border border-line bg-base-200">
               {list.data.items.map((item) => (
                 <ListRow key={item.id} item={item} selected={item.id === id} search={search} />
               ))}
@@ -164,7 +164,7 @@ export function ContactRequests() {
         {id ? (
           <Detail key={id} id={id} search={search} full={full} onToggleFull={toggleFull} />
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-box border border-dashed border-base-300 p-10 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-box border border-dashed border-line p-10 text-center">
             <InboxIcon className="size-8 opacity-70" />
             <p className="sv-muted">{t('contact.select')}</p>
           </div>
@@ -286,8 +286,8 @@ function Detail({
   const closed = item.closedAt !== null;
 
   return (
-    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200">
-      <header className="shrink-0 space-y-3 border-b border-base-300 px-4 py-4 sm:px-6">
+    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-line bg-base-200">
+      <header className="shrink-0 space-y-3 border-b border-line px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           {back}
           <button
@@ -344,7 +344,7 @@ function Detail({
 
       <MessageList messages={item.messages} className="min-h-0 flex-1 px-4 py-5 sm:px-6" />
 
-      <div className="shrink-0 border-t border-base-300 p-3 sm:p-4">
+      <div className="shrink-0 border-t border-line p-3 sm:p-4">
         <ReplyComposer target={{ thread: item.id }} defaultSubject={replySubject(item)} />
       </div>
     </article>

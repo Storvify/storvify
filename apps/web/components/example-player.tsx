@@ -1,25 +1,47 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import type { Locale } from '@storvify/shared';
-import { BackIcon, ForwardIcon, PauseIcon, PlayIcon } from '@/components/icons';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import type { LandingExample, Locale } from '@storvify/shared';
+import { Back15Icon, Forward15Icon, PauseIcon, PlayIcon } from '@/components/icons';
 import { SKIP_SECONDS, type content } from '@/lib/content';
 
-type ExamplePlayerText = (typeof content)[Locale]['listenPage']['player'];
+type ExamplePlayerText = (typeof content)[Locale]['example']['player'];
 
 function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// Afspilleren på "Hør et eksempel". Uden lydfil (src null) er knapperne slået
-// fra, og der står, at eksemplet mangler.
-export function ExamplePlayer({ t, src }: { t: ExamplePlayerText; src: string | null }) {
+// Afspilleren til lydeksemplet på forsiden og "Sådan virker det".
+export function ExamplePlayer({
+  t,
+  example,
+  src,
+}: {
+  t: ExamplePlayerText;
+  example: LandingExample[Locale];
+  src: string;
+}) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const disabled = src === null;
+
+  // Browseren kan have læst længden, før React lytter efter onLoadedMetadata.
+  useEffect(() => {
+    if (audio.current?.duration) setDuration(audio.current.duration);
+  }, []);
+
+  // onTimeUpdate kommer kun ca. 4 gange i sekundet. Mens der spilles, læses
+  // tiden hver frame, så tidslinjen glider.
+  useEffect(() => {
+    if (!playing) return;
+    let frame = requestAnimationFrame(function tick() {
+      if (audio.current) setTime(audio.current.currentTime);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
 
   const toggle = () => {
     const el = audio.current;
@@ -33,87 +55,80 @@ export function ExamplePlayer({ t, src }: { t: ExamplePlayerText; src: string | 
   };
 
   const iconButton =
-    'flex size-12 items-center justify-center rounded-full text-primary-content transition-colors hover:bg-primary-content/10 disabled:opacity-40 disabled:hover:bg-transparent';
+    'flex size-12 items-center justify-center rounded-full text-primary-content transition-colors hover:bg-primary-content/10';
 
   return (
-    <div className="flex flex-col gap-6 rounded-box bg-primary-content/5 p-6 ring-1 ring-primary-content/15 ring-inset sm:p-8">
-      {src && (
-        <audio
-          ref={audio}
-          src={src}
-          preload="metadata"
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-        />
-      )}
-      <div className="flex flex-col gap-1">
-        <span className="sv-muted text-[15px]">{t.chapter}</span>
-        <span className="font-display text-[30px] leading-tight font-bold tracking-[-0.01em]">
-          {t.title}
-        </span>
-        <span className="sv-muted text-[15px]">{t.narrator}</span>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-[28px] bg-primary-content/10 p-5 sm:p-6">
+      <audio
+        ref={audio}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+      />
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          aria-label={playing ? t.pause : t.play}
+          onClick={toggle}
+          className="flex size-14 flex-none items-center justify-center rounded-full bg-primary-content text-primary transition-transform active:scale-95"
+        >
+          {playing ? (
+            <PauseIcon className="size-6" />
+          ) : (
+            <PlayIcon className="size-6 translate-x-0.5" />
+          )}
+        </button>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="sv-muted text-[15px]">{example.chapter}</span>
+          <span className="font-display text-[22px] leading-tight font-bold tracking-[-0.01em] sm:text-[24px]">
+            {example.title}
+          </span>
+          <span className="sv-muted text-[15px]">{example.narrator}</span>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col">
         <input
           type="range"
           min={0}
           max={duration || 1}
-          step={1}
+          step="any"
           value={time}
-          disabled={disabled}
           aria-label={t.position}
+          aria-valuetext={clock(time)}
           onChange={(e) => {
-            if (audio.current) audio.current.currentTime = Number(e.target.value);
+            const next = Number(e.target.value);
+            setTime(next);
+            if (audio.current) audio.current.currentTime = next;
           }}
-          className="range range-xs w-full text-accent [--range-bg:color-mix(in_oklab,var(--color-primary-content)_20%,transparent)] [--range-thumb:var(--color-accent)] disabled:opacity-60"
+          className="sv-seek w-full"
+          style={{ '--progress': duration ? Math.min(1, time / duration) : 0 } as CSSProperties}
         />
-        <div className="sv-muted flex justify-between text-[15px]">
-          {disabled ? (
-            <span>{t.missing}</span>
-          ) : (
-            <>
-              <span>{clock(time)}</span>
-              <span>{clock(duration)}</span>
-            </>
-          )}
+        <div className="flex items-center justify-between text-[15px] tabular-nums">
+          <span className="sv-muted w-12">{clock(time)}</span>
+          <div className="flex gap-4">
+            <button
+              type="button"
+              aria-label={t.back}
+              onClick={() => skip(-SKIP_SECONDS)}
+              className={iconButton}
+            >
+              <Back15Icon className="size-7" />
+            </button>
+            <button
+              type="button"
+              aria-label={t.forward}
+              onClick={() => skip(SKIP_SECONDS)}
+              className={iconButton}
+            >
+              <Forward15Icon className="size-7" />
+            </button>
+          </div>
+          <span className="sv-muted w-12 text-right">{clock(duration)}</span>
         </div>
-      </div>
-
-      <div className="flex items-center justify-center gap-6">
-        <button
-          type="button"
-          aria-label={t.back}
-          disabled={disabled}
-          onClick={() => skip(-SKIP_SECONDS)}
-          className={iconButton}
-        >
-          <BackIcon className="size-6" />
-        </button>
-        <button
-          type="button"
-          aria-label={playing ? t.pause : t.play}
-          disabled={disabled}
-          onClick={toggle}
-          className="flex size-20 items-center justify-center rounded-full bg-accent text-accent-content transition-transform active:scale-95 disabled:opacity-60"
-        >
-          {playing ? (
-            <PauseIcon className="size-8" />
-          ) : (
-            <PlayIcon className="size-8 translate-x-0.5" />
-          )}
-        </button>
-        <button
-          type="button"
-          aria-label={t.forward}
-          disabled={disabled}
-          onClick={() => skip(SKIP_SECONDS)}
-          className={iconButton}
-        >
-          <ForwardIcon className="size-6" />
-        </button>
       </div>
     </div>
   );

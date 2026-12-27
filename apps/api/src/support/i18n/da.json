@@ -3,5 +3,18 @@
   "confirmation.greeting": "Hej {name}",
   "confirmation.greetingNoName": "Hej",
   "confirmation.text": "{greeting}\n\nTak, fordi du skrev til os. Din sag har nummer #{number}, og vi svarer så hurtigt, vi kan.\n\nDu kan følge sagen og skrive videre i den her:\n{url}\n\nVenlig hilsen\nStorvify",
-  "reply.footer": "\n\n—\nSvar os helst via din sag, så samler vi alt ét sted, og du kan vedhæfte filer:\n{url}\n\nDu kan også svare på denne mail."
+  "confirmation.kicker": "Sag #{number}",
+  "confirmation.title": "Vi har modtaget din besked",
+  "confirmation.lead": "{greeting}. Tak, fordi du skrev til os. Vi svarer så hurtigt, vi kan.",
+  "confirmation.button": "Se din sag",
+  "confirmation.note": "Vil du tilføje noget, kan du skrive videre i sagen.",
+  "confirmation.footer": "Du får denne mail, fordi du har skrevet til Storvify.",
+  "reply.footer": "\n\n—\nSvar os helst via din sag, så samler vi alt ét sted, og du kan vedhæfte filer:\n{url}\n\nDu kan også svare på denne mail.",
+  "reply.kicker": "Sag #{number}",
+  "reply.kickerNoCase": "Support",
+  "reply.title": "Svar fra Storvify",
+  "reply.button": "Svar i din sag",
+  "reply.note": "I sagen er alt samlet ét sted, og du kan vedhæfte filer. Du kan også svare på denne mail.",
+  "reply.noteNoCase": "Du kan svare direkte på denne mail.",
+  "reply.mailFooter": "Du får denne mail, fordi du har skrevet til Storvify."
 }

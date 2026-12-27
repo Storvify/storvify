@@ -1,84 +1,39 @@
 import { useAdminPosts, useSavePost } from '@storvify/api-client';
-import { POST_SLOTS, type AdminPost, type PostProfile } from '@storvify/shared';
-import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { POST_SLOTS, type AdminPost } from '@storvify/shared';
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  FacebookIcon,
-  ImageIcon,
-  InstagramIcon,
-  PlusIcon,
-  VideoIcon,
-} from '../components/icons';
-import { inSlot, PostEditor } from '../components/post-editor';
+  addDays,
+  at,
+  minutesOf,
+  movable,
+  offSlot,
+  PlatformIcons,
+  statusStyle,
+  usePostLabel,
+  type Shared,
+} from '../components/calendar-parts';
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../components/icons';
+import { PostEditor } from '../components/post-editor';
 import { usePostMenu } from '../components/post-menu';
 import { groupPosts, profilesOf, siblingsOf } from '../components/post-groups';
 import { LoadState, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
-import { CalendarHeader } from '../components/social-header';
+import { SectionHeader } from '../components/section-header';
+import { Pill } from '../components/tab-header';
+import { TimeGrid } from '../components/time-grid';
+import { Toast, type ToastMessage } from '../components/toast';
 import { localDay, mondayOf, weekNumber } from '../lib/dates';
 
 type View = 'month' | 'week' | 'day';
 const VIEWS = ['month', 'week', 'day'] as const;
 
-// Uge- og dagsvisningen: højden på en time og på et opslag. Opslag har ingen
-// varighed, så kortet har fast højde og lægges ved siden af hinanden, hvis de
-// overlapper.
-const HOUR_HEIGHT = 64;
-const CARD_HEIGHT = 56;
-// Et opslag, der trækkes i tidsgitteret, lander på hele kvarterer.
-const SNAP_MINUTES = 15;
 // Så mange opslag vises pr. dag i månedsvisningen, før resten samles i "+N".
 const MONTH_MAX = 3;
 
 // Under md er ugen for bred til skærmen; der åbner kalenderen på dagen, og
 // et tryk på en dag i måneden åbner dagen.
 const isNarrow = () => !window.matchMedia('(min-width: 48rem)').matches;
-
-const statusStyle: Record<AdminPost['status'], { bar: string; dot: string; card: string }> = {
-  draft: { bar: 'border-base-content/35', dot: 'bg-base-content/40', card: 'bg-base-100' },
-  approved: { bar: 'border-info', dot: 'bg-info', card: 'bg-base-100' },
-  published: { bar: 'border-success', dot: 'bg-success', card: 'bg-base-100' },
-  failed: { bar: 'border-error', dot: 'bg-error', card: 'bg-error/10' },
-  rejected: {
-    bar: 'border-base-300',
-    dot: 'bg-base-300',
-    card: 'bg-base-100 opacity-55 line-through',
-  },
-};
-
-// Kun kladder og godkendte kan flyttes; de andre sætter workeren.
-const movable = (post: AdminPost) => post.status === 'draft' || post.status === 'approved';
-
-function addDays(date: Date, by: number): Date {
-  const next = new Date(date);
-  next.setDate(date.getDate() + by);
-  return next;
-}
-
-function minutesOf(date: Date): number {
-  return date.getHours() * 60 + date.getMinutes();
-}
-
-/** Opslagets tid som "hh:mm", uanset sprog (Intl giver "07.00" på dansk). */
-function offSlot(post: AdminPost): boolean {
-  const date = new Date(post.scheduledAt);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return !inSlot(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
-}
-
-function toMinutes(time: string): number {
-  const [hours = 0, minutes = 0] = time.split(':').map(Number);
-  return hours * 60 + minutes;
-}
-
-/** Dagen kl. hh:mm lokal tid. */
-function at(day: string, minutes: number): Date {
-  const date = new Date(`${day}T00:00:00`);
-  date.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
-  return date;
-}
 
 /** Første og sidste dag (eksklusiv), visningen dækker. Måneden fylder hele uger. */
 function rangeOf(view: View, anchor: Date): { start: Date; end: Date } {
@@ -96,32 +51,6 @@ function rangeOf(view: View, anchor: Date): { start: Date; end: Date } {
   return { start, end: addDays(mondayOf(last), 7) };
 }
 
-/** Opslag, der overlapper i tid, deler bredden i baner. */
-function layout(posts: AdminPost[]) {
-  const out: { post: AdminPost; top: number; lane: number; lanes: number }[] = [];
-  let cluster: typeof out = [];
-  let laneEnds: number[] = [];
-  let clusterEnd = -1;
-  const flush = () => {
-    for (const item of cluster) item.lanes = laneEnds.length;
-    cluster = [];
-    laneEnds = [];
-  };
-  for (const post of posts) {
-    const top = (minutesOf(new Date(post.scheduledAt)) / 60) * HOUR_HEIGHT;
-    if (top >= clusterEnd) flush();
-    let lane = laneEnds.findIndex((end) => end <= top);
-    if (lane === -1) lane = laneEnds.push(0) - 1;
-    laneEnds[lane] = top + CARD_HEIGHT;
-    clusterEnd = Math.max(clusterEnd, top + CARD_HEIGHT);
-    const item = { post, top, lane, lanes: 1 };
-    cluster.push(item);
-    out.push(item);
-  }
-  flush();
-  return out;
-}
-
 // Kalenderen over opslag: måned, uge eller dag. Visning og dato står i
 // adressen (?view=month&date=YYYY-MM-DD), så den kan deles og overlever en
 // genindlæsning. Kladder og godkendte opslag kan trækkes til en ny dag eller
@@ -136,6 +65,10 @@ export function SocialCalendar() {
     [dateParam],
   );
   const { start, end } = useMemo(() => rangeOf(view, anchor), [view, anchor]);
+  // Flyttede opslag står på deres nye plads, fra de slippes, til serveren har svaret.
+  const [moved, setMoved] = useState<Record<string, string>>({});
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [spoken, setSpoken] = useState('');
   const list = useAdminPosts({ from: start.toISOString(), to: end.toISOString() });
   const save = useSavePost();
   const postMenu = usePostMenu();
@@ -145,19 +78,15 @@ export function SocialCalendar() {
   const now = useNow();
   const today = localDay(now);
 
-  // Et opslag, der er ved at blive flyttet, vises allerede på sin nye plads.
-  const moving = save.isPending ? save.variables : undefined;
   // Ét kort pr. opslag: den danske udgave står for begge (post-groups).
   const all = useMemo(() => list.data?.items ?? [], [list.data]);
   const profiles = useMemo(() => profilesOf(all), [all]);
   const items = useMemo(
     () =>
       groupPosts(all)
-        .map((post) =>
-          post.id === moving?.id ? { ...post, scheduledAt: moving.input.scheduledAt } : post,
-        )
+        .map((post) => ({ ...post, scheduledAt: moved[post.id] ?? post.scheduledAt }))
         .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
-    [all, moving],
+    [all, moved],
   );
   const byDay = useMemo(() => {
     const map = new Map<string, AdminPost[]>();
@@ -179,22 +108,50 @@ export function SocialCalendar() {
     else go({ date: addDays(anchor, view === 'week' ? by * 7 : by) });
   };
 
+  /** "torsdag kl. 14", og med dato, når det er mere end en uge væk. */
+  function when(date: Date): string {
+    const near = Math.abs(date.getTime() - Date.now()) < 6 * 86_400_000;
+    const day = new Intl.DateTimeFormat(
+      locale,
+      near ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' },
+    ).format(date);
+    const time =
+      locale === 'da' && date.getMinutes() === 0
+        ? String(date.getHours())
+        : new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(date);
+    return t('social.drag.when', { day, time });
+  }
+
   // Api'en flytter den anden udgave med (samme tidspunkt i en gruppe).
-  function move(post: AdminPost, to: Date) {
-    if (to.getTime() === new Date(post.scheduledAt).getTime() || to < new Date()) return;
-    save.mutate({
-      id: post.id,
-      input: {
-        status: post.status === 'approved' ? 'approved' : 'draft',
-        scheduledAt: to.toISOString(),
-        platforms: post.platforms,
-        caption: post.caption,
-        mediaUrl: post.mediaUrl,
-        mediaType: post.mediaType,
-        carouselUrls: post.carouselUrls,
-        bookId: post.bookId,
-      },
+  function move(post: AdminPost, to: Date, undoable = true) {
+    const from = new Date(post.scheduledAt);
+    if (to.getTime() === from.getTime() || to < new Date()) return;
+    const scheduledAt = to.toISOString();
+    setMoved((was) => ({ ...was, [post.id]: scheduledAt }));
+    setToast({
+      id: Date.now(),
+      text: t('social.drag.done', { when: when(to) }),
+      action:
+        undoable && from > new Date()
+          ? { label: t('social.drag.undo'), run: () => move({ ...post, scheduledAt }, from, false) }
+          : undefined,
     });
+    save.mutate(
+      {
+        id: post.id,
+        input: {
+          status: post.status === 'approved' ? 'approved' : 'draft',
+          scheduledAt,
+          platforms: post.platforms,
+          caption: post.caption,
+          mediaUrl: post.mediaUrl,
+          mediaType: post.mediaType,
+          carouselUrls: post.carouselUrls,
+          bookId: post.bookId,
+        },
+      },
+      { onError: () => setToast(null), onSettled: () => setMoved({}) },
+    );
   }
 
   // Piletasterne bladrer, T går til i dag. Ikke mens man skriver eller redigerer.
@@ -267,7 +224,7 @@ export function SocialCalendar() {
 
   return (
     <div className="space-y-5">
-      <CalendarHeader
+      <SectionHeader
         action={
           <button
             type="button"
@@ -328,9 +285,10 @@ export function SocialCalendar() {
               type="button"
               aria-pressed={v === view}
               onClick={() => go({ view: v })}
-              className="inline-flex h-9 items-center rounded-full px-4 text-[15px] text-base-content/72 transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content"
+              className="relative inline-flex h-9 items-center rounded-full px-4 text-[15px] text-(--muted) transition-colors hover:text-base-content aria-pressed:font-medium aria-pressed:text-base-content"
             >
-              {t(`social.view.${v}`)}
+              {v === view && <Pill id="calendar-view" value={v} />}
+              <span className="relative">{t(`social.view.${v}`)}</span>
             </button>
           ))}
         </div>
@@ -368,10 +326,15 @@ export function SocialCalendar() {
       ) : (
         <TimeGrid
           {...shared}
+          announce={(step, date) => setSpoken(t(`social.drag.${step}`, { when: when(date) }))}
           days={view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(start, i)) : [start]}
           onDay={(day) => go({ view: 'day', date: day })}
         />
       )}
+      <p aria-live="assertive" className="sr-only">
+        {spoken}
+      </p>
+      <Toast message={toast} onClose={() => setToast(null)} />
       {editing && (
         <PostEditor
           posts={editing.posts}
@@ -383,22 +346,6 @@ export function SocialCalendar() {
     </div>
   );
 }
-
-type Shared = {
-  byDay: Map<string, AdminPost[]>;
-  // Profilerne pr. kort (DA, EN eller begge).
-  profiles: Map<string, PostProfile[]>;
-  // Opslagene er hentet (første gang).
-  loaded: boolean;
-  today: string;
-  now: Date;
-  onOpen: (post: AdminPost) => void;
-  // Et nyt opslag den dag, evt. på det klokkeslæt ("hh:mm"), man klikkede på.
-  onNew: (day: string, time?: string) => void;
-  onMove: (post: AdminPost, to: Date) => void;
-  // Højreklik: Forsøg igen og Slet (usePostMenu).
-  onMenu: (post: AdminPost) => (event: MouseEvent<HTMLElement>) => void;
-};
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -415,79 +362,20 @@ function useNow(): Date {
 }
 
 /** Opslaget, der trækkes lige nu. HTML-træk giver ikke data under dragover. */
-let dragged: { post: AdminPost; grabY: number } | null = null;
+let dragged: { post: AdminPost } | null = null;
 
 function dragProps(post: AdminPost) {
   if (!movable(post)) return {};
   return {
     draggable: true,
     onDragStart: (event: DragEvent<HTMLElement>) => {
-      dragged = { post, grabY: event.clientY - event.currentTarget.getBoundingClientRect().top };
+      dragged = { post };
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', post.id);
     },
     onDragEnd: () => {
       dragged = null;
     },
-  };
-}
-
-function PlatformIcons({
-  post,
-  profiles,
-}: {
-  post: AdminPost;
-  profiles: PostProfile[] | undefined;
-}) {
-  const { t } = useI18n();
-  return (
-    <span className="sv-muted inline-flex shrink-0 items-center gap-0.5">
-      {post.platforms.includes('instagram') && <InstagramIcon className="size-3.5" />}
-      {post.platforms.includes('facebook') && <FacebookIcon className="size-3.5" />}
-      {(profiles ?? [post.profile]).map((profile) => (
-        <span key={profile} className="ml-0.5 text-[11px] font-semibold tracking-wide">
-          {t(`social.profile.${profile}`)}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function Thumb({ post, size }: { post: AdminPost; size: string }) {
-  if (post.mediaType === 'video') {
-    return (
-      <span className={`${size} grid shrink-0 place-items-center rounded-lg bg-base-300`}>
-        <VideoIcon className="sv-muted size-4" />
-      </span>
-    );
-  }
-  return post.mediaUrl ? (
-    <img
-      src={post.mediaUrl}
-      alt=""
-      loading="lazy"
-      draggable={false}
-      className={`${size} shrink-0 rounded-lg bg-base-300 object-cover`}
-    />
-  ) : (
-    <span className={`${size} grid shrink-0 place-items-center rounded-lg bg-base-300`}>
-      <ImageIcon className="sv-muted size-4" />
-    </span>
-  );
-}
-
-function usePostLabel() {
-  const { t, locale } = useI18n();
-  const timeFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
-  return {
-    time: (post: AdminPost) => timeFormat.format(new Date(post.scheduledAt)),
-    label: (post: AdminPost) =>
-      [
-        timeFormat.format(new Date(post.scheduledAt)),
-        t(`social.status.${post.status}`),
-        post.platforms.map((p) => t(`social.platform.${p}`)).join(', '),
-        post.caption.slice(0, 80),
-      ].join(', '),
   };
 }
 
@@ -534,12 +422,15 @@ function MonthView({
   }
 
   return (
-    <div className="overflow-x-auto rounded-box border border-base-300 bg-base-200">
+    <div className="overflow-x-auto rounded-box border border-line bg-base-200">
       <div className="md:min-w-[760px]">
-        <div className="grid grid-cols-[28px_repeat(7,minmax(0,1fr))] border-b border-base-300 md:grid-cols-[40px_repeat(7,minmax(0,1fr))]">
+        <div className="grid grid-cols-[28px_repeat(7,minmax(0,1fr))] border-b border-line md:grid-cols-[40px_repeat(7,minmax(0,1fr))]">
           <span />
           {Array.from({ length: 7 }, (_, i) => (
-            <span key={i} className="sv-muted px-1 py-2 text-center text-[12px] uppercase tracking-wider md:px-3 md:text-left md:text-[13px]">
+            <span
+              key={i}
+              className="sv-muted px-1 py-2 text-center text-[12px] md:px-3 md:text-left md:text-[13px]"
+            >
               {weekday.format(addDays(start, i)).replace('.', '')}
             </span>
           ))}
@@ -547,7 +438,7 @@ function MonthView({
         {weeks.map((monday) => (
           <div
             key={localDay(monday)}
-            className="grid grid-cols-[28px_repeat(7,minmax(0,1fr))] border-b border-base-300 last:border-b-0 md:grid-cols-[40px_repeat(7,minmax(0,1fr))]"
+            className="grid grid-cols-[28px_repeat(7,minmax(0,1fr))] border-b border-line last:border-b-0 md:grid-cols-[40px_repeat(7,minmax(0,1fr))]"
           >
             <button
               type="button"
@@ -589,7 +480,7 @@ function MonthView({
                     if (isNarrow()) onDay(date);
                     else if (!past) onNew(day);
                   }}
-                  className={`group flex min-h-16 cursor-pointer flex-col items-center gap-1 border-l border-base-300 p-1 transition-colors md:min-h-32 md:items-stretch md:p-1.5 ${
+                  className={`group flex min-h-16 cursor-pointer flex-col items-center gap-1 border-l border-line p-1 transition-colors md:min-h-32 md:items-stretch md:p-1.5 ${
                     over === day ? 'bg-primary/10' : outside ? 'bg-base-100/40' : ''
                   } ${past ? 'md:cursor-default' : 'hover:bg-base-300/30'}`}
                 >
@@ -633,7 +524,7 @@ function MonthView({
                       }`}
                     >
                       <span
-                        className={`font-bold tabular-nums ${offSlot(post) ? 'text-warning' : ''}`}
+                        className={`font-bold tabular-nums ${offSlot(post) ? 'sv-off-slot' : ''}`}
                       >
                         {time(post)}
                       </span>
@@ -652,12 +543,20 @@ function MonthView({
                   )}
                   {/* På en smal skærm en prik pr. opslag i statusfarven; dagen viser dem. */}
                   {posts.length > 0 && (
-                    <span aria-hidden className="flex flex-wrap items-center justify-center gap-1 md:hidden">
+                    <span
+                      aria-hidden
+                      className="flex flex-wrap items-center justify-center gap-1 md:hidden"
+                    >
                       {posts.slice(0, MONTH_MAX).map((post) => (
-                        <span key={post.id} className={`size-1.5 rounded-full ${statusStyle[post.status].dot}`} />
+                        <span
+                          key={post.id}
+                          className={`size-1.5 rounded-full ${statusStyle[post.status].dot}`}
+                        />
                       ))}
                       {posts.length > MONTH_MAX && (
-                        <span className="sv-muted text-[11px] leading-none">+{posts.length - MONTH_MAX}</span>
+                        <span className="sv-muted text-[11px] leading-none">
+                          +{posts.length - MONTH_MAX}
+                        </span>
                       )}
                     </span>
                   )}
@@ -666,286 +565,6 @@ function MonthView({
             })}
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-// Uge og dag: et tidsgitter med døgnets timer, de faste tidsrum fremhævet og
-// en linje for "nu". Opslag kan trækkes til en anden dag og et andet
-// tidspunkt (hele kvarterer). Et klik på en tom plads giver et nyt opslag på
-// det kvarter, man klikkede på.
-function TimeGrid({
-  days,
-  byDay,
-  profiles,
-  today,
-  now,
-  loaded,
-  onOpen,
-  onNew,
-  onMove,
-  onMenu,
-  onDay,
-}: Shared & { days: Date[]; onDay: (day: Date) => void }) {
-  const { t, locale } = useI18n();
-  const { time, label } = usePostLabel();
-  const scroller = useRef<HTMLDivElement>(null);
-  const [over, setOver] = useState<{ day: string; minutes: number } | null>(null);
-  // Det kvarter, musen står over, hvor et klik laver et nyt opslag.
-  const [hover, setHover] = useState<{ day: string; minutes: number } | null>(null);
-  const single = days.length === 1;
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-  const longDay = new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  const hourFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
-  const cols = single
-    ? 'grid-cols-[56px_minmax(0,1fr)]'
-    : 'grid-cols-[56px_repeat(7,minmax(0,1fr))]';
-
-  // Rul til periodens første opslag, ellers til morgenens tidsrum. Kun når
-  // perioden skifter, ikke når et opslag flyttes.
-  const firstDay = localDay(days[0]!);
-  const earliest = Math.min(
-    ...days.flatMap((date) =>
-      (byDay.get(localDay(date)) ?? []).map((post) => minutesOf(new Date(post.scheduledAt))),
-    ),
-  );
-  const scrolledFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!loaded || !scroller.current || scrolledFor.current === firstDay) return;
-    scrolledFor.current = firstDay;
-    const minutes = Number.isFinite(earliest) ? earliest : toMinutes(POST_SLOTS[0].from);
-    scroller.current.scrollTop = (minutes / 60 - 1) * HOUR_HEIGHT;
-  }, [loaded, firstDay, earliest]);
-
-  function target(
-    day: string,
-    event: DragEvent<HTMLElement>,
-  ): { minutes: number; to: Date } | null {
-    if (!dragged) return null;
-    const y = event.clientY - event.currentTarget.getBoundingClientRect().top - dragged.grabY;
-    const raw = (y / HOUR_HEIGHT) * 60;
-    const minutes = Math.min(
-      24 * 60 - SNAP_MINUTES,
-      Math.max(0, Math.round(raw / SNAP_MINUTES) * SNAP_MINUTES),
-    );
-    const to = at(day, minutes);
-    return to > new Date() ? { minutes, to } : null;
-  }
-
-  /** Kvarteret under musen, hvis det ikke er gået, og musen ikke står på et opslag. */
-  function spot(day: string, event: MouseEvent<HTMLElement>): number | null {
-    if ((event.target as HTMLElement).closest('button')) return null;
-    const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
-    const minutes = Math.min(
-      24 * 60 - SNAP_MINUTES,
-      Math.max(0, Math.floor(((y / HOUR_HEIGHT) * 60) / SNAP_MINUTES) * SNAP_MINUTES),
-    );
-    return at(day, minutes) > new Date() ? minutes : null;
-  }
-
-  return (
-    <div className="overflow-x-auto rounded-box border border-base-300 bg-base-200">
-      <div className={single ? '' : 'min-w-[860px]'}>
-        <div className={`grid ${cols} border-b border-base-300`}>
-          <span />
-          {days.map((date) => {
-            const day = localDay(date);
-            const isToday = day === today;
-            return (
-              <div
-                key={day}
-                className="flex items-center justify-between gap-1 border-l border-base-300 px-2 py-2"
-              >
-                <button
-                  type="button"
-                  onClick={() => onDay(date)}
-                  disabled={single}
-                  className="flex items-center gap-1.5 rounded-full pr-2 transition-colors enabled:hover:bg-base-300"
-                >
-                  <span
-                    className={`grid size-8 place-items-center rounded-full text-[15px] font-bold tabular-nums ${isToday ? 'bg-primary text-primary-content' : ''}`}
-                  >
-                    {date.getDate()}
-                  </span>
-                  <span className="sv-muted text-[13px] uppercase tracking-wider">
-                    {weekday.format(date).replace('.', '')}
-                  </span>
-                </button>
-                {day >= today && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-circle btn-xs"
-                    aria-label={t('social.newOn', { day: longDay.format(date) })}
-                    onClick={() => onNew(day)}
-                  >
-                    <PlusIcon className="size-4" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <div ref={scroller} className="max-h-[68vh] overflow-y-auto">
-          <div className={`grid ${cols}`} style={{ height: 24 * HOUR_HEIGHT }}>
-            <div className="relative">
-              {Array.from({ length: 23 }, (_, i) => (
-                <span
-                  key={i}
-                  className="sv-muted absolute right-2 -translate-y-1/2 text-[12px] tabular-nums"
-                  style={{ top: (i + 1) * HOUR_HEIGHT }}
-                >
-                  {hourFormat.format(at(today, (i + 1) * 60))}
-                </span>
-              ))}
-            </div>
-            {days.map((date) => {
-              const day = localDay(date);
-              const isToday = day === today;
-              const past = day < today;
-              return (
-                <div
-                  key={day}
-                  role="group"
-                  aria-label={longDay.format(date)}
-                  className={`relative border-l border-base-300 ${past ? 'bg-base-100/40' : ''} ${hover?.day === day ? 'cursor-pointer' : ''}`}
-                  onMouseMove={(event) => {
-                    const minutes = spot(day, event);
-                    if (minutes === null) return setHover(null);
-                    if (hover?.day !== day || hover.minutes !== minutes) setHover({ day, minutes });
-                  }}
-                  onMouseLeave={() => setHover(null)}
-                  onClick={(event) => {
-                    const minutes = spot(day, event);
-                    if (minutes === null) return;
-                    setHover(null);
-                    onNew(
-                      day,
-                      `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
-                    );
-                  }}
-                  onDragOver={(event) => {
-                    const hit = target(day, event);
-                    if (!hit) return setOver(null);
-                    event.preventDefault();
-                    if (over?.day !== day || over.minutes !== hit.minutes)
-                      setOver({ day, minutes: hit.minutes });
-                  }}
-                  onDragLeave={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-                      setOver(null);
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    const hit = target(day, event);
-                    setOver(null);
-                    if (dragged && hit) onMove(dragged.post, hit.to);
-                  }}
-                >
-                  {Array.from({ length: 24 }, (_, i) => (
-                    <div
-                      key={i}
-                      className="border-b border-base-300/70"
-                      style={{ height: HOUR_HEIGHT }}
-                    />
-                  ))}
-                  {POST_SLOTS.map((slot) => {
-                    const from = toMinutes(slot.from);
-                    return (
-                      <div
-                        key={slot.from}
-                        aria-hidden
-                        className="pointer-events-none absolute inset-x-0 bg-secondary/7"
-                        style={{
-                          top: (from / 60) * HOUR_HEIGHT,
-                          height: ((toMinutes(slot.to) - from) / 60) * HOUR_HEIGHT,
-                        }}
-                      />
-                    );
-                  })}
-                  {isToday && (
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-secondary"
-                      style={{ top: (minutesOf(now) / 60) * HOUR_HEIGHT }}
-                    >
-                      <span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-secondary" />
-                    </div>
-                  )}
-                  {over?.day === day && (
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-1 z-10 rounded-lg border-2 border-dashed border-primary/50 bg-primary/10 px-2 py-1 text-[13px] font-bold tabular-nums"
-                      style={{ top: (over.minutes / 60) * HOUR_HEIGHT, height: CARD_HEIGHT }}
-                    >
-                      {hourFormat.format(at(day, over.minutes))}
-                    </div>
-                  )}
-                  {hover?.day === day && !over && (
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-1 z-10 flex items-start gap-1 rounded-lg border-2 border-dashed border-primary/40 px-2 py-1 text-[13px] font-bold tabular-nums"
-                      style={{ top: (hover.minutes / 60) * HOUR_HEIGHT, height: CARD_HEIGHT }}
-                    >
-                      <PlusIcon className="mt-0.5 size-3.5" />
-                      {hourFormat.format(at(day, hover.minutes))}
-                    </div>
-                  )}
-                  {layout(byDay.get(day) ?? []).map(({ post, top, lane, lanes }) => {
-                    const style = statusStyle[post.status];
-                    const compact = lanes > 1 && !single;
-                    return (
-                      <button
-                        key={post.id}
-                        type="button"
-                        {...dragProps(post)}
-                        onClick={() => onOpen(post)}
-                        onContextMenu={onMenu(post)}
-                        aria-label={label(post)}
-                        title={label(post)}
-                        className={`absolute z-[5] flex gap-2 overflow-hidden rounded-lg border-l-[3px] p-1.5 text-left shadow-sm transition-[filter] hover:brightness-95 ${style.bar} ${style.card} ${
-                          movable(post) ? 'cursor-grab active:cursor-grabbing' : ''
-                        }`}
-                        style={{
-                          top,
-                          height: CARD_HEIGHT - 2,
-                          left: `calc(${(lane / lanes) * 100}% + 3px)`,
-                          width: `calc(${100 / lanes}% - 6px)`,
-                        }}
-                      >
-                        {!compact && <Thumb post={post} size={single ? 'size-11' : 'size-10'} />}
-                        <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-                          <span className="flex items-center gap-1.5 text-[13px]">
-                            <span
-                              className={`font-bold tabular-nums ${offSlot(post) ? 'text-warning' : ''}`}
-                            >
-                              {time(post)}
-                            </span>
-                            {!compact && (
-                              <PlatformIcons post={post} profiles={profiles.get(post.id)} />
-                            )}
-                            {single && (
-                              <span className="sv-muted ml-auto">
-                                {t(`social.status.${post.status}`)}
-                              </span>
-                            )}
-                          </span>
-                          <span className={`text-[13px] ${single ? 'line-clamp-1' : 'truncate'}`}>
-                            {post.caption}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -3,13 +3,13 @@ import { VOICE_CONSENT_VERSION } from '@storvify/shared';
 import { useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 import { Icon, type IconName } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { appUrl } from '../../lib/api';
 import { markSeen, seen } from './seen';
 import { Sheet } from '../../components/ui/sheet';
+import { ErrorToast } from '../../components/ui/toast';
 
 // Interviewets guides: mini-guiden første gang, hjælpearket om måden, emnet
 // fortælles på (?-knappen), og spørgsmålet om stemmen (samtykke 2). Som på
@@ -219,9 +219,7 @@ export function VoiceConsentSheet({ bookId, onDone }: { bookId: string; onDone: 
             {t('voiceConsent.later')}
           </Text>
           {consent.isError && (
-            <View className="mt-3">
-              <Alert message={t('voice.error')} />
-            </View>
+            <ErrorToast message={t('voice.error')} />
           )}
           {/* Ja og nej har samme størrelse; nej er ikke gemt væk. */}
           <View className="mt-6 gap-2">

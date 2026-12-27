@@ -1,15 +1,14 @@
 import { useDeleteBook, useRenameBook, useUpdateBookCover } from '@storvify/api-client';
-import { BOOK_TITLE_MAX, BookCoverColorSchema, bookCardSubtitle, type Book, type BookCoverColor } from '@storvify/shared';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BOOK_TITLE_MAX, BookCoverColorSchema, bookCardSubtitle, ownsBook, sharedByText, type Book, type BookCoverColor } from '@storvify/shared';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Cover } from '../../components/book/book-cover';
 import { Icon, type IconName } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Sheet } from '../../components/ui/sheet';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { stop, usePlayer } from '../player';
@@ -20,19 +19,18 @@ type Page = 'menu' | 'rename' | 'color' | 'delete';
 /**
  * ⋯-menuen på bogkortet (webbens BookMenu og dens dialoger). Alt står i ét
  * ark, der skifter indhold: iOS kan ikke åbne et nyt ark, mens et andet lukker.
- * Kun skaberen kan omdøbe, skifte farve og slette.
+ * Kun skaberen kan omdøbe og skifte farve, og kun ejeren kan slette.
  */
 export function BookMenu({ book, onClose }: { book: Book; onClose: () => void }) {
   const { t, locale } = useI18n();
   const [page, setPage] = useState<Page>('menu');
-  const keyboard = useKeyboardHeight();
   const titles: Record<Page, string> = {
     menu: book.title,
     rename: t('books.rename.title'),
     color: t('books.color.title'),
     delete: t('books.delete.title', { title: book.title }),
   };
-  const subtitle = page === 'menu' ? [bookCardSubtitle(book, t, locale)].flat() : page === 'color' ? [t('books.color.hint')] : [];
+  const subtitle = page === 'menu' ? [sharedByText(book, t) ?? [], bookCardSubtitle(book, t, locale)].flat() : page === 'color' ? [t('books.color.hint')] : [];
   return (
     <Sheet
       onClose={onClose}
@@ -58,8 +56,7 @@ export function BookMenu({ book, onClose }: { book: Book; onClose: () => void })
           keyboardShouldPersistTaps="handled"
           alwaysBounceVertical={false}
           className="shrink grow-0"
-          contentContainerClassName="px-6 pt-1"
-          contentContainerStyle={{ paddingBottom: 16 + keyboard }}
+          contentContainerClassName="px-6 pb-4 pt-1"
         >
           {page === 'menu' ? <Items book={book} onPage={setPage} onClose={onClose} /> : null}
           {page === 'rename' ? <Rename book={book} close={close} /> : null}
@@ -88,6 +85,10 @@ function Items({ book, onPage, onClose }: { book: Book; onPage: (page: Page) => 
         <>
           <Item icon="pencil" label={t('books.menu.rename')} onPress={() => onPage('rename')} />
           <Item icon="palette" label={t('books.menu.color')} onPress={() => onPage('color')} />
+        </>
+      ) : null}
+      {ownsBook(book) ? (
+        <>
           <View className="my-1.5 h-px bg-base-300" />
           <Item danger icon="trash" label={t('books.menu.delete')} onPress={() => onPage('delete')} />
         </>
@@ -173,9 +174,7 @@ function CoverColor({ book, close }: { book: Book; close: () => void }) {
         ))}
       </View>
       {update.isError ? (
-        <View className="mt-4">
-          <Alert message={t('books.color.error')} />
-        </View>
+        <ErrorToast message={t('books.color.error')} />
       ) : null}
       <Actions>
         <Button variant="ghost" label={t('books.color.close')} onPress={close} />
@@ -201,9 +200,7 @@ function Delete({ book, close }: { book: Book; close: () => void }) {
     <View>
       <Text muted>{t('books.delete.text')}</Text>
       {remove.isError ? (
-        <View className="mt-4">
-          <Alert message={t('books.delete.error')} />
-        </View>
+        <ErrorToast message={t('books.delete.error')} />
       ) : null}
       <Actions>
         <Button
@@ -217,21 +214,4 @@ function Delete({ book, close }: { book: Book; close: () => void }) {
       </Actions>
     </View>
   );
-}
-
-// Arket står i bunden af en Modal, som iOS ikke selv flytter over tastaturet.
-// På Android flytter systemet vinduet.
-function useKeyboardHeight() {
-  const { bottom } = useSafeAreaInsets();
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    const show = Keyboard.addListener('keyboardWillShow', (event) => setHeight(event.endCoordinates.height));
-    const hide = Keyboard.addListener('keyboardWillHide', () => setHeight(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return Math.max(0, height - bottom);
 }

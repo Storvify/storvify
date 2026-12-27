@@ -573,7 +573,7 @@ function SetupShell({
         {books && books.length > 0 ? (
           <FlowBackBar to="/" label={t('nav.toLibrary')} width={STORY_WIDTH} title={headerTitle} />
         ) : (
-          <div className="flex h-14 items-center justify-center px-4 pt-[env(safe-area-inset-top)]">
+          <div className="flex h-[68px] items-center justify-center px-4 pt-[env(safe-area-inset-top)]">
             {headerTitle && <h1 className="truncate text-[17px] font-bold">{headerTitle}</h1>}
           </div>
         )}

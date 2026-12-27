@@ -29,7 +29,6 @@ export async function SiteHeader({
   const pageHref = (key: keyof typeof slugs, l: Locale = locale) => `${site[l]}/${slugs[key][l]}`;
   const links = [
     { key: 'how', href: pageHref('how'), label: t.nav.how },
-    { key: 'listen', href: pageHref('listen'), label: t.nav.listen },
     { key: 'gift', href: pageHref('gift'), label: t.nav.gift },
     { key: 'price', href: pageHref('price'), label: t.nav.price },
   ] as const;
@@ -76,7 +75,7 @@ export async function SiteHeader({
               key={link.href}
               href={link.href}
               aria-current={link.key === page ? 'page' : undefined}
-              className="link-hover underline-offset-[6px] max-md:hidden aria-[current=page]:underline aria-[current=page]:decoration-2"
+              className="link-hover underline-offset-[6px] max-lg:hidden aria-[current=page]:underline aria-[current=page]:decoration-2"
             >
               {link.label}
             </a>

@@ -32,8 +32,8 @@ export const creditEntries = pgTable(
       .references(() => giftCards.id, { onDelete: 'set null' }),
     // Tildelingen, et forbrug trækker fra.
     grantId: uuid().references((): AnyPgColumn => creditEntries.id, { onDelete: 'cascade' }),
-    // Ordren, et forbrug betalte. Slettes ordren med bogen, er kreditten
-    // stadig brugt.
+    // Ordren, et forbrug betalte. En betalt ordre bevares; en ubetalt slettes
+    // med bogen og giver kreditten tilbage (deleteExpiredBooks).
     orderId: uuid().references(() => orders.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },

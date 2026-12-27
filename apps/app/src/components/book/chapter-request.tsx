@@ -7,7 +7,16 @@ import type { DraftKey } from '../../lib/answer-draft';
 import { deleteTextDraft, loadTextDraft, saveTextDraft } from '../../lib/text-draft';
 import { recorderErrorKey, useRecorder } from '../../lib/use-recorder';
 import { FormError } from '../ui/form-error';
-import { KeyboardIcon, LightbulbIcon, MicIcon, PencilIcon, SendIcon, XIcon } from '../icons';
+import { MicLostDialog } from '../recording/mic-lost-dialog';
+import {
+  KeyboardIcon,
+  LightbulbIcon,
+  MicIcon,
+  PencilIcon,
+  SendIcon,
+  SquareIcon,
+  XIcon,
+} from '../icons';
 
 // "Bed om en ændring" nederst på et kapitel i gennemlæsningen
 // (docs/BOOK_PIPELINE.md, "Gennemlæsning og lås"). Brugeren fortæller sit
@@ -24,6 +33,7 @@ export function ChapterRequestPanel({
   request,
   draftKey,
   marked = null,
+  notSaid = false,
   quote = null,
   onClose,
   onPick,
@@ -36,6 +46,8 @@ export function ChapterRequestPanel({
   draftKey: DraftKey;
   // Det markerede afsnit, som ønsket skal gælde.
   marked?: Paragraph | null;
+  // "Det har jeg ikke sagt": ønsket er det, der er forkert i afsnittet.
+  notSaid?: boolean;
   // Teksten i det afsnit, et sendt ønske gælder.
   quote?: string | null;
   onClose?: () => void;
@@ -109,6 +121,7 @@ export function ChapterRequestPanel({
       notice={notice}
       draftKey={draftKey}
       marked={marked}
+      notSaid={notSaid}
       onClose={onClose}
       onPick={onPick}
     />
@@ -121,6 +134,7 @@ function RequestForm({
   notice,
   draftKey,
   marked,
+  notSaid,
   onClose,
   onPick,
 }: {
@@ -129,6 +143,7 @@ function RequestForm({
   notice: string | null;
   draftKey: DraftKey;
   marked: Paragraph | null;
+  notSaid: boolean;
   onClose?: () => void;
   onPick?: () => void;
 }) {
@@ -137,6 +152,7 @@ function RequestForm({
   // markeret afsnit åbner det med det samme.
   const [open, setOpen] = useState(notice !== null || marked !== null);
   const paragraphId = marked?.id;
+  const title = notSaid ? 'request.notSaidTitle' : 'request.title';
   // Knappen er trykket, og brugeren vælger mellem hele kapitlet og et afsnit.
   const [choosing, setChoosing] = useState(false);
   // På mobil åbner panelet under afsnittet, ofte under skærmkanten, så det
@@ -170,11 +186,11 @@ function RequestForm({
   function send(recording = recorder.recording) {
     if (!recording) return;
     const { blob, durationMs } = recording;
-    create.mutate({ audio: blob, durationMs, paragraphId }, { onSuccess: reset });
+    create.mutate({ audio: blob, durationMs, paragraphId, notSaid }, { onSuccess: reset });
   }
   function sendWritten() {
     create.mutate(
-      { text, paragraphId },
+      { text, paragraphId, notSaid },
       {
         onSuccess: () => {
           deleteTextDraft(draftKey);
@@ -238,7 +254,7 @@ function RequestForm({
   return (
     <Box inline={marked !== null} ref={box}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[17px] font-bold">{t('request.title')}</p>
+        <p className="text-[17px] font-bold">{t(title)}</p>
         {/* Krydset lukker begge slags panel. En optagelse i gang kasseres. */}
         <button
           type="button"
@@ -255,7 +271,7 @@ function RequestForm({
         </button>
       </div>
       <p className="text-[15px] leading-relaxed sv-muted">
-        {t(marked ? 'request.leadMarked' : 'request.lead')}
+        {t(notSaid ? 'request.notSaidLead' : marked ? 'request.leadMarked' : 'request.lead')}
       </p>
       {notice && (
         <div role="status" className="alert alert-warning alert-soft text-[15px]">
@@ -290,12 +306,43 @@ function RequestForm({
         </div>
       )}
 
+      {/* Bliver mikrofonen væk (micLost), holder optagelsen pause: mikrofonen
+          bliver til "Fortsæt", og stop gemmer det sagte som ønsket. */}
+      {recorder.micLost && <MicLostDialog onClose={recorder.dismissMicLost} />}
+      {recorder.state === 'paused' && (
+        <div className="flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={recorder.resume}
+            aria-label={t('interview.resume')}
+            className="btn btn-primary btn-circle size-16 active:scale-[0.97]"
+          >
+            <MicIcon className="size-7" />
+          </button>
+          <p className="text-[15px] sv-muted" aria-live="polite">
+            <Spaced>
+              <span className="tabular-nums">{clock(recorder.seconds)}</span>
+              {t('interview.paused')}
+            </Spaced>
+          </p>
+          <button
+            type="button"
+            onClick={() => recorder.stop()}
+            className="btn border-0 bg-base-200 hover:bg-base-300 rounded-full px-5 font-medium"
+          >
+            <SquareIcon className="size-4" />
+            {t('interview.stop')}
+          </button>
+        </div>
+      )}
+
       {/* Som i interviewet: mikrofonen i midten og "Skriv" som et mindre valg
           til højre. Skriver man, forsvinder mikrofonen, og feltet får hele
           bredden med knapperne under, så de ikke tager plads fra teksten. */}
       {recorder.state === 'idle' && !writing && (
         <div className="mx-auto grid w-full max-w-sm grid-cols-[1fr_auto_1fr] items-start justify-items-center">
-          <button
+          {/* Eksemplerne er ønsker om ændringer, så de passer ikke her. */}
+          {notSaid ? <span /> : <button
             type="button"
             onClick={() => setShowExamples((shown) => !shown)}
             aria-expanded={showExamples}
@@ -313,12 +360,12 @@ function RequestForm({
               <LightbulbIcon className="size-5" />
             </span>
             <span className="text-[13px] font-medium sv-muted">{t('request.examples')}</span>
-          </button>
+          </button>}
           <div className="flex flex-col items-center gap-3">
             <button
               type="button"
               onClick={() => void recorder.start()}
-              aria-label={t('request.record')}
+              aria-label={t(notSaid ? 'request.notSaidRecord' : 'request.record')}
               className="btn btn-primary btn-circle size-16 active:scale-[0.97]"
             >
               <MicIcon className="size-7" />
@@ -365,7 +412,7 @@ function RequestForm({
           className="flex w-full flex-col gap-3"
         >
           <label className="sr-only" htmlFor={`request-${index}`}>
-            {t('request.title')}
+            {t(title)}
           </label>
           <textarea
             id={`request-${index}`}
@@ -376,7 +423,7 @@ function RequestForm({
               setText(event.target.value);
               saveTextDraft(draftKey, event.target.value);
             }}
-            placeholder={t('request.placeholder')}
+            placeholder={t(notSaid ? 'request.notSaidPlaceholder' : 'request.placeholder')}
             maxLength={MAX_WISH_CHARS}
             className="textarea min-h-0 w-full resize-none rounded-xl px-4 py-3 text-[17px] leading-relaxed [field-sizing:content]"
           />
@@ -451,7 +498,7 @@ function SendButton({
 }
 
 // Under et markeret afsnit står boksen tæt på afsnittet; ellers nederst.
-function Box({
+export function Box({
   children,
   inline = false,
   ref,

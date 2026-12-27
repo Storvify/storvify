@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BookCoverColorSchema } from './book';
 
 // Adgang til en bog for familien og køberen (docs/DOMAIN.md, "Adgang til en bog").
 
@@ -19,8 +20,12 @@ export const BookAccessSchema = z.object({
       // Køberen af gavekortet, bogen blev lavet med.
       giftBuyer: z.boolean(),
       since: z.iso.datetime(),
+      // Skal passe på bogen efter ejeren. Højst én.
+      heir: z.boolean().default(false),
     }),
   ),
+  // Om ejeren kan vælge det. Default, så en ny app tåler en ældre api.
+  canChooseHeir: z.boolean().default(false),
   // Mails, der ikke er brugt endnu.
   invites: z.array(z.object({ id: z.uuid(), email: z.string(), sentAt: z.iso.datetime() })),
   // Det åbne delelink, eller null.
@@ -32,6 +37,8 @@ export type BookAccess = z.infer<typeof BookAccessSchema>;
 export const InvitePreviewSchema = z.object({
   bookId: z.uuid(),
   title: z.string(),
+  // Default, så en ny app tåler en api, der endnu ikke sender feltet.
+  coverColor: BookCoverColorSchema.default('bordeaux'),
   fromName: z.string().nullable(),
   // Om bogen er færdig. Før det kan modtageren ikke se den endnu.
   ready: z.boolean(),

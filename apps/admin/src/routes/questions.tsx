@@ -22,6 +22,7 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import { Card } from '../components/card';
 import { InfoIcon, PlusIcon, SearchIcon, TranslateIcon } from '../components/icons';
+import { Meter } from '../components/meter';
 import { badgeClass, FilterChips, PageHeader, softButton } from '../components/support-parts';
 import { QuestionEditor, type EditorTarget } from '../components/question-editor';
 import { QuestionText } from '../components/question-text';
@@ -127,7 +128,7 @@ export function Questions() {
         missing={active.filter(needsTranslation).length + followUps.filter(needsTranslation).length}
       />
 
-      <p className="flex items-start gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4 text-[15px] leading-relaxed">
+      <p className="flex items-start gap-3 rounded-box border border-line bg-base-100 px-5 py-4 text-[15px] leading-relaxed">
         <InfoIcon className="mt-1 size-[18px] shrink-0" />
         {t('questions.usageNote')}
       </p>
@@ -165,18 +166,10 @@ function TranslationBar({ missing }: { missing: number }) {
     : 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-box border border-base-300 bg-base-200 px-5 py-4 sm:px-7">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-box border border-line bg-base-200 px-5 py-4 sm:px-7">
       {usage.data && (
         <div className="flex min-w-56 flex-1 items-center gap-3">
-          <div
-            className="h-2 w-32 overflow-hidden rounded-full bg-base-300"
-            aria-hidden
-          >
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${Math.min(share * 100, 100)}%` }}
-            />
-          </div>
+          <Meter share={share} className="h-2 w-32" fill="bg-primary" />
           <span className="text-[15px] tabular-nums">
             {t('translation.usage', {
               used: number.format(usage.data.characterCount),
@@ -247,7 +240,7 @@ function ReserveCoverage({
             <tr>
               <th className="w-44" />
               {Array.from({ length: columns }, (_, i) => (
-                <th key={i} scope="col" className="px-1 pb-1 text-[13px] font-normal text-base-content/72">
+                <th key={i} scope="col" className="px-1 pb-1 text-[13px] font-normal text-(--muted)">
                   {t('questions.mainQuestion', { n: i + 1 })}
                 </th>
               ))}
@@ -295,7 +288,7 @@ function ReserveCoverage({
 // er stiplede: der mangler et spørgsmål af den type i kategorien.
 function cellClass(count: number, selected: boolean) {
   if (selected) return 'bg-secondary font-bold text-secondary-content';
-  if (count === 0) return 'border border-dashed border-base-content/30 text-base-content/72 hover:bg-base-300/60';
+  if (count === 0) return 'border border-dashed border-base-content/30 text-(--muted) hover:bg-base-300/60';
   if (count === 1) return 'bg-base-300 hover:bg-base-content/20';
   if (count <= 3) return 'bg-base-content/25 hover:bg-base-content/35';
   return 'bg-primary font-bold text-primary-content hover:opacity-90';
@@ -330,7 +323,7 @@ function CoverageMatrix({
 
   return (
     // Foldet sammen, fordi interviewet ikke vælger efter kategori og type endnu.
-    <details className="rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+    <details className="rounded-box border border-line bg-base-200 p-5 sm:p-7">
       <summary className="cursor-pointer text-lg font-bold">{t('questions.matrix')}</summary>
       <p className="sv-muted mt-2 mb-5 text-[15px]">{t('questions.matrixHint')}</p>
       <div className="-mx-5 overflow-x-auto px-5 sm:-mx-7 sm:px-7">
@@ -344,13 +337,13 @@ function CoverageMatrix({
                     type="button"
                     onClick={() => pick(undefined, type)}
                     aria-pressed={!filters.category && filters.type === type}
-                    className="w-full truncate rounded-md px-1 py-1 text-[13px] text-base-content/72 hover:text-base-content aria-pressed:font-bold aria-pressed:text-base-content"
+                    className="w-full truncate rounded-md px-1 py-1 text-[13px] text-(--muted) hover:text-base-content aria-pressed:font-bold aria-pressed:text-base-content"
                   >
                     {t(`type.${type}`)}
                   </button>
                 </th>
               ))}
-              <th scope="col" className="px-1 pb-1 text-[13px] font-normal text-base-content/72">
+              <th scope="col" className="px-1 pb-1 text-[13px] font-normal text-(--muted)">
                 {t('questions.total')}
               </th>
             </tr>
@@ -553,7 +546,7 @@ function QuestionList({
           </button>
         )}
         {reserveTopic && (
-          <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
+          <span className={`${badgeClass} font-medium bg-primary text-primary-content`}>
             <Spaced>
               {t('questions.reserve', {
                 topic: topics.find((topic) => topic.key === reserveTopic)?.title ?? reserveTopic,
@@ -563,12 +556,12 @@ function QuestionList({
           </span>
         )}
         {filters.category && (
-          <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
+          <span className={`${badgeClass} font-medium bg-primary text-primary-content`}>
             {t(`category.${filters.category}`)}
           </span>
         )}
         {filters.type && (
-          <span className={`${badgeClass} bg-primary font-medium text-primary-content`}>
+          <span className={`${badgeClass} font-medium bg-primary text-primary-content`}>
             {t(`type.${filters.type}`)}
           </span>
         )}
@@ -588,7 +581,7 @@ function QuestionList({
           {t('questions.empty')}
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-base-300 border-t border-base-300">
+        <ul className="mt-3 divide-y divide-line border-t border-line">
           {shown.map((question) => (
             <li
               key={question.id}
@@ -631,7 +624,7 @@ function QuestionList({
                   );
                 })}
                 {!filters.category && (
-                  <span className={`${badgeClass} border border-base-300`}>
+                  <span className={`${badgeClass} border border-line`}>
                     {t(`category.${question.category}`)}
                   </span>
                 )}
@@ -717,7 +710,7 @@ function FollowUpLadder({ followUps }: { followUps: FollowUp[] }) {
         {STEPS.map((step) => (
           <li
             key={step}
-            className="flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-line bg-base-100 p-4"
           >
             <p className="flex items-center gap-2 text-sm font-bold">
               <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] text-primary-content">

@@ -37,6 +37,8 @@ export const QUEUES = {
   // Kommentarer på vores opslag: hentes hvert kvarter med et svarforslag fra
   // Claude, og vores svar fra admin sendes til Meta.
   socialComments: 'social-comments',
+  // Salg og refusioner i mobilappen, der meldes til Apple og Google.
+  storeReports: 'store-reports',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -63,6 +65,10 @@ export const JOB_NAMES = {
   orderPaid: 'order-paid',
   // transcription-køen: tale til tekst for ét lydsvar (TranscribeAnswerJob).
   transcribe: 'transcribe',
+  // retention-køen: mails, når en konto er lukket (AccountClosedJob).
+  accountClosed: 'account-closed',
+  // retention-køen: mail til den nye ejer, når fortælleren har fået bogen slettet (HandoverDeletedJob).
+  handoverDeleted: 'handover-deleted',
 } as const;
 
 export const GiftRedeemedJobSchema = z.object({
@@ -159,6 +165,16 @@ export const ChapterRequestJobSchema = z.object({
   requestId: z.uuid(),
 });
 export type ChapterRequestJob = z.infer<typeof ChapterRequestJobSchema>;
+
+/** Jobbets indstillinger. Ønskets id er job-id, så samme ønske aldrig køres to gange. */
+export function chapterRequestJob(requestId: string) {
+  return {
+    jobId: requestId,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 30_000 },
+    removeOnComplete: true,
+  } as const;
+}
 
 // Ét job pr. bruger: stemmen hører til brugeren, ikke bogen. full: vent, til
 // der er lyd til hele prøven (under interviewet); ellers klippes det, der er.

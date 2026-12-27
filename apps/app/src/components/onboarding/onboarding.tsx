@@ -11,15 +11,36 @@ import { clock } from '@storvify/shared';
 
 // Onboardingen i dashboardet for en ny bruger (#119): først en velkomst med
 // en video og "Sådan bliver din bog til" (#128). "Opret min bog" går til
-// "Hvilken bog vil du skabe?", "Ikke nu" viser en kort tur (#121), og krydset
-// lukker det hele. Profilen markeres som onboardet, når brugeren går videre
-// til en bog, lukker velkomsten, eller turen er slut eller springes over.
-// Genindlæses siden undervejs, starter den forfra.
+// "Hvilken bog vil du skabe?", og turen (#121) venter, til man kommer tilbage.
+// "Ikke nu" viser turen med det samme, og Escape lukker det hele. Har brugeren
+// allerede en bog, springes velkomsten over. Profilen markeres som onboardet,
+// når velkomsten lukkes, eller turen er slut eller springes over. Genindlæses
+// siden uden en bog, starter den forfra.
 
-type Phase = 'welcome' | 'tour' | 'done';
+// back: tilbage i biblioteket, men turen er ikke begyndt.
+type Phase = 'welcome' | 'back' | 'tour' | 'done';
 
-export function Onboarding({ userId }: { userId: string }) {
-  const [phase, setPhase] = useState<Phase>('welcome');
+// Den, der valgte "Opret min bog". Biblioteket forsvinder imens, så det kan
+// ikke ligge i komponenten.
+let createdBy: string | null = null;
+
+export function Onboarding({
+  userId,
+  hasBook,
+  loading,
+}: {
+  userId: string;
+  hasBook: boolean;
+  // Bøgerne hentes. Turen venter, så målene ikke skiftes ud under den.
+  loading: boolean;
+}) {
+  const [phase, setPhase] = useState<Phase>(() => (hasBook || createdBy === userId ? 'back' : 'welcome'));
+  // I næste billede, så bøgerne står på siden, før turen leder efter sine mål.
+  useEffect(() => {
+    if (phase !== 'back' || loading) return;
+    const frame = requestAnimationFrame(() => setPhase('tour'));
+    return () => cancelAnimationFrame(frame);
+  }, [phase, loading]);
   const complete = useCompleteOnboarding(userId);
   const navigate = useNavigate();
   // Lukker med det samme i stedet for at vente på, at profilen er gemt.
@@ -32,7 +53,7 @@ export function Onboarding({ userId }: { userId: string }) {
     return (
       <Welcome
         onCreate={() => {
-          finish();
+          createdBy = userId;
           navigate(newBookPath());
         }}
         onLater={() => setPhase('tour')}
@@ -285,7 +306,7 @@ function Player({ onClose }: { onClose: () => void }) {
             }}
             aria-label={t('onboarding.welcome.progress')}
             className="sv-seek min-w-0 flex-1"
-            style={{ '--progress': `${duration ? Math.min(100, (time / duration) * 100) : 0}%` } as CSSProperties}
+            style={{ '--progress': duration ? Math.min(1, time / duration) : 0 } as CSSProperties}
           />
           <span className="w-10">-{clock(Math.max(0, duration - time))}</span>
           {document.fullscreenEnabled && (

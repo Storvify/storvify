@@ -277,6 +277,25 @@ describe('kunder i admin', () => {
     });
   });
 
+  it('et køb i mobilappen kan refunderes fra kundens side og linker til Stripe', async () => {
+    const [book] = await db
+      .insert(books)
+      .values({ creatorId: BUYER, title: 'Mors bog', template: 'one-chapter', language: 'da' })
+      .returning();
+    await db.insert(orders).values({
+      bookId: book!.id,
+      userId: BUYER,
+      stripePaymentIntentId: 'pi_app',
+      paidAt: new Date(),
+      amount: 24900,
+      currency: 'dkk',
+    });
+
+    const { purchases } = await customers.detail(BUYER);
+    expect(purchases).toMatchObject([{ refunds: { refundable: 24900, blocked: null } }]);
+    expect(purchases[0]!.stripeUrl).toContain('pi_app');
+  });
+
   it('en bruger med en henvendelse står under Har skrevet til os', async () => {
     await db.insert(supportThreads).values([
       {

@@ -39,7 +39,7 @@ const giftBadge: Record<GiftStatus, string> = {
   scheduled: 'bg-base-300',
   sent: 'bg-primary text-primary-content',
   redeemed: 'bg-secondary text-secondary-content',
-  expired: 'border border-base-300 sv-muted',
+  expired: 'border border-line sv-muted',
   cancelled: 'border border-dashed border-base-content',
 };
 
@@ -66,8 +66,9 @@ export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   );
 }
 
-// Hvor en handling i loggen fører hen. Feedback og AI-spørgsmål har ingen side pr. række.
-const targetPath: Record<AdminTarget, (id: string) => string> = {
+// Hvor en handling i loggen fører hen. Feedback og AI-spørgsmål har ingen side pr. række,
+// og en bog ses hos kunden.
+const targetPath: Record<AdminTarget, (id: string, customerId?: string) => string> = {
   gift_card: (id) => paths.giftCard(id),
   customer: (id) => paths.user(id),
   refund: () => paths.refunds,
@@ -75,7 +76,9 @@ const targetPath: Record<AdminTarget, (id: string) => string> = {
   feedback: () => paths.feedback,
   question: () => paths.questions,
   follow_up_report: () => paths.followUps,
+  chapter_report: () => paths.chapterReports,
   follow_up_thresholds: () => paths.followUps,
+  book: (_id, customerId) => (customerId ? paths.user(customerId) : paths.users),
 };
 
 /** Loggen over handlinger, nyeste først. Det, der blev ændret, og kunden er links. */
@@ -89,11 +92,11 @@ export function ActionLog({
   const { t, locale } = useI18n();
   if (actions.length === 0) return <p className="sv-muted text-[15px]">{t('log.empty')}</p>;
   return (
-    <ul className="divide-y divide-base-300">
+    <ul className="divide-y divide-line">
       {actions.map((action) => (
         <li key={action.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
           <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
-            <Link to={targetPath[action.targetType](action.targetId)} className="link font-medium">
+            <Link to={targetPath[action.targetType](action.targetId, action.customer?.id)} className="link font-medium">
               {t(`log.action.${action.action}`)}
               {action.threadNumber !== null && ` #${action.threadNumber}`}
             </Link>
@@ -243,7 +246,7 @@ export function IssueGiftPanel({
   }
 
   const segment =
-    'flex-1 h-10 rounded-full px-4 text-[15px] text-base-content/72 transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
+    'flex-1 h-10 rounded-full px-4 text-[15px] text-(--muted) transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content';
 
   return (
     <div
@@ -258,7 +261,7 @@ export function IssueGiftPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby="issue-title"
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-2xl sm:rounded-box"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-line bg-base-200 shadow-(--shadow-sheet) sm:max-w-2xl sm:rounded-box"
       >
         {/* Mens mailen vises, er der kun mailen og knappen tilbage; titlen står kun for skærmlæsere. */}
         {previewing ? (
@@ -290,7 +293,7 @@ export function IssueGiftPanel({
               title={t('issue.preview')}
               // Uden scripts og uden klik videre: mailen skal kun ses.
               sandbox=""
-              className="h-[60dvh] w-full rounded-xl border border-base-300 bg-white"
+              className="h-[60dvh] w-full rounded-xl border border-line bg-white"
               srcDoc={
                 giftMail({
                   id: '',
@@ -451,7 +454,7 @@ export function IssueGiftPanel({
                 {t('issue.extraPagesMax', { count: ISSUED_GIFT_EXTRA_PAGES_MAX })}
               </span>
             </legend>
-            <div className="divide-y divide-base-300 rounded-[var(--radius-input)] border border-[var(--sv-field-border)]">
+            <div className="divide-y divide-line rounded-[var(--radius-input)] border border-[var(--sv-field-border)]">
               {PAGE_STEPS.map((step, i) => (
                 <div key={step.pages} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <span className="flex flex-col">
@@ -524,7 +527,7 @@ export function IssueGiftPanel({
           {issue.isError && <p className={alertClass}>{t('issue.error')}</p>}
         </div>
 
-        <footer className="flex flex-wrap justify-end gap-2 border-t border-base-300 px-5 py-4 sm:px-8">
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-8">
           {delivery === 'email' && (
             <button
               type="button"
@@ -556,7 +559,7 @@ export function IssueGiftPanel({
               aria-modal="true"
               aria-labelledby="issue-leave-title"
               aria-describedby="issue-leave-text"
-              className="w-full max-w-sm space-y-4 rounded-box border border-base-300 bg-base-100 p-6 shadow-[0_25px_50px_-12px_var(--sv-shadow)]"
+              className="w-full max-w-sm space-y-4 rounded-box border border-line bg-base-100 p-6 shadow-(--shadow-sheet)"
             >
               <div className="space-y-1.5">
                 <h3 id="issue-leave-title" className="text-lg font-bold">
@@ -634,7 +637,7 @@ export function GiftActions({ gift }: { gift: AdminGiftCard }) {
   }
 
   return (
-    <div className="space-y-4 border-t border-base-300 pt-6">
+    <div className="space-y-4 border-t border-line pt-6">
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -656,7 +659,7 @@ export function GiftActions({ gift }: { gift: AdminGiftCard }) {
       {mode && (
         <form
           onSubmit={submit}
-          className="space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5"
+          className="space-y-4 rounded-box border border-line bg-base-100 p-4 sm:p-5"
         >
           <p className="text-[15px]">
             {t(mode === 'resend' ? 'giftCards.resendLead' : 'giftCards.cancelLead')}
@@ -910,7 +913,7 @@ export function KeyFigure({
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 rounded-box border border-base-300 bg-base-200 px-5 py-4">
+    <div className="min-w-0 rounded-box border border-line bg-base-200 px-5 py-4">
       <dt className="sv-muted text-[13px] uppercase tracking-[0.08em]">{label}</dt>
       <dd
         className={`mt-1 break-words text-2xl font-bold tabular-nums ${empty ? 'sv-muted' : ''}`}
@@ -954,7 +957,7 @@ export function GrantCreditPanel({ customerId, onClose }: { customerId: string; 
         role="dialog"
         aria-modal="true"
         aria-labelledby="credit-title"
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-lg sm:rounded-box"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-line bg-base-200 shadow-(--shadow-sheet) sm:max-w-2xl sm:rounded-box"
       >
         <header className="flex items-start justify-between gap-4 px-5 pt-6 sm:px-8 sm:pt-8">
           <div className="space-y-1">
@@ -1014,7 +1017,7 @@ export function GrantCreditPanel({ customerId, onClose }: { customerId: string; 
           </Field>
           {grant.isError && <p className={alertClass}>{t('credit.error')}</p>}
         </div>
-        <footer className="flex flex-wrap justify-end gap-2 border-t border-base-300 px-5 py-4 sm:px-8">
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-8">
           <button type="button" onClick={onClose} className="btn btn-ghost">
             {t('issue.cancel')}
           </button>

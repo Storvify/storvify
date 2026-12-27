@@ -1,5 +1,6 @@
 import type { Translate } from './app-text';
-import type { Book } from './book';
+import { ownsBook, type Book } from './book';
+import type { BookAudio } from './book-audio';
 
 export function sinceDays(iso: string, locale: string): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(
@@ -36,7 +37,7 @@ export function bookCardSubtitle(book: Book, t: Translate, locale: string): stri
     case 'review':
       return t('books.stage.review');
     case 'voicing':
-      return t('books.stage.voicing');
+      return t(`books.stage.voicing.${turn}`);
   }
   // Uden lyd er bogen kun en bog, indtil oplæsningen er bygget.
   if (book.status === 'ready') {
@@ -47,4 +48,17 @@ export function bookCardSubtitle(book: Book, t: Translate, locale: string): stri
     ];
   }
   return t(`status.${book.status}`);
+}
+
+/** Hvem en delt bog kommer fra, eller null for ens egen. */
+export function sharedByText(book: Book, t: Translate): string | null {
+  if (ownsBook(book)) return null;
+  return book.sharedBy ? t('books.sharedBy', { name: book.sharedBy }) : t('books.shared');
+}
+
+/** Hvem der læser bogen op. "Din stemme" er kun fortællerens egen: andre ser navnet. */
+export function readByText(voice: BookAudio['voice'], book: Book, t: Translate): string {
+  if (voice !== 'own') return t('player.stockVoice', { name: t(`sample.voices.${voice}`) });
+  if (book.role === 'creator') return t('player.ownVoice');
+  return book.sharedBy ? t('player.stockVoice', { name: book.sharedBy }) : t('player.narratorVoice');
 }

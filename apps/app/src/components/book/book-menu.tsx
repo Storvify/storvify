@@ -6,7 +6,7 @@ import { useI18n } from '../../i18n/i18n';
 import { Spaced } from '../ui/spaced';
 import { DeleteBookDialog } from './delete-book-dialog';
 import type { BookCoverColor } from '@storvify/shared';
-import { BookOpenIcon, DownloadIcon, MicIcon, MoreIcon, PaletteIcon, PencilIcon, TrashIcon, UserPlusIcon } from '../icons';
+import { BookOpenIcon, MicIcon, MoreIcon, PaletteIcon, PencilIcon, TrashIcon, UserPlusIcon } from '../icons';
 import { CoverColorDialog } from './cover-color-dialog';
 import { RenameBookDialog } from './rename-book-dialog';
 import { ShareBookDialog } from './share-book-dialog';
@@ -14,9 +14,8 @@ import { ShareBookDialog } from './share-book-dialog';
 // ⋯-knappen på bogkortet: dropdown fra md og op, bottom sheet på mobil. Lukker
 // ved klik udenfor, Escape og enhver navigation, ligesom profilmenuen.
 // Første punkt fortsætter bogen, indtil den er færdig. Derefter åbner det den,
-// og skaberen kan dele den med familien ("Del bog").
-// "Omdøb", "Skift farve" og "Slet bog" lukker menuen og åbner hver sin dialog. Download har
-// ingen backend endnu, så den vises, men er slået fra.
+// og ejeren kan dele den med familien ("Del bog").
+// "Omdøb", "Skift farve" og "Slet bog" lukker menuen og åbner hver sin dialog.
 export function BookMenu({
   id,
   title,
@@ -25,6 +24,7 @@ export function BookMenu({
   to,
   ready,
   creator = true,
+  owner = creator,
   inline = false,
 }: {
   id: string;
@@ -33,8 +33,10 @@ export function BookMenu({
   subtitle: string | string[];
   to: string;
   ready: boolean;
-  // Kun skaberen kan omdøbe og slette. Familien og køberen kan kun åbne bogen.
+  // Kun skaberen kan omdøbe og skifte farve. Familien og køberen kan kun åbne bogen.
   creator?: boolean;
+  // Skaberen, eller den, bogen er givet videre til: kan dele og slette.
+  owner?: boolean;
   // I listevisningen står knappen i rækken i stedet for i kortets hjørne.
   inline?: boolean;
 }) {
@@ -53,7 +55,7 @@ export function BookMenu({
     setOpen(false);
     setSharing(true);
   };
-  const canShare = creator && ready;
+  const canShare = owner && ready;
   const [renaming, setRenaming] = useState(false);
   const askRename = () => {
     setOpen(false);
@@ -80,8 +82,7 @@ export function BookMenu({
           { key: 'color', icon: PaletteIcon, label: t('books.menu.color'), onClick: askColor },
         ]
       : []),
-    { key: 'download', icon: DownloadIcon, label: t('books.menu.download') },
-    ...(creator ? [{ key: 'delete', icon: TrashIcon, label: t('books.menu.delete'), onClick: askDelete, danger: true }] : []),
+    ...(owner ? [{ key: 'delete', icon: TrashIcon, label: t('books.menu.delete'), onClick: askDelete, danger: true }] : []),
   ];
 
   useEffect(() => {
@@ -173,7 +174,7 @@ type MenuItem = {
   key: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   label: string;
-  // Et link, eller en knap med onClick. Uden nogen af dem er punktet slået fra.
+  // Et link, eller en knap med onClick.
   to?: string;
   onClick?: () => void;
   // Slet: rød og fed, og adskilt fra resten af en streg.
@@ -197,13 +198,6 @@ function MenuItems({ items, sheet = false }: { items: MenuItem[]; sheet?: boolea
         <Link key={key} role="menuitem" to={to} className={`${base} font-medium ${hover}`}>
           {content}
         </Link>
-      );
-    }
-    if (!onClick) {
-      return (
-        <button key={key} type="button" role="menuitem" disabled className={`${base} text-left font-medium opacity-50`}>
-          {content}
-        </button>
       );
     }
     return (

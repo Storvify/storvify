@@ -4,7 +4,6 @@ import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Icon } from '../../components/icons';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
@@ -12,6 +11,7 @@ import { useTheme } from '../../lib/theme';
 import { SideSlot } from './slots';
 import { TopicRing } from './topic-progress';
 import { Loader } from '../../components/ui/loader';
+import { ErrorToast } from '../../components/ui/toast';
 
 // Idéerne til et åbent spørgsmål står højst så mange ad gangen, og knappen
 // skifter til de næste; de deles ligeligt, så sidste omgang ikke står med én.
@@ -148,7 +148,7 @@ export function Finished({
             {t(enough ? 'interview.reviewLead' : 'interview.moreLead')}
           </Text>
         </View>
-        {start.isError && <Alert message={t('facts.startError')} />}
+        {start.isError && <ErrorToast message={t('facts.startError')} />}
         <View className="gap-2">
           {!enough && <Button icon="mic" label={t('interview.tellMore')} onPress={onMore} />}
           <Button variant={enough ? 'primary' : 'ghost'} label={t('interview.reviewAnswers')} onPress={review} />

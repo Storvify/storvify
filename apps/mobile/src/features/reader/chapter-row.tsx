@@ -39,8 +39,8 @@ export function ChapterRow({
       <View className={`h-10 w-10 shrink-0 items-center justify-center rounded-full ${card ? 'bg-base-100' : 'border border-base-300'}`}>
         <Text variant="bodySm" maxFontSizeMultiplier={1.2} className="font-sans-bold">{number}</Text>
       </View>
-      <View className="min-w-0 flex-1">
-        <Text className={current ? 'font-sans-bold' : 'font-sans-medium'}>{title}</Text>
+      <View className="min-w-0 flex-1 md:flex-row md:items-center md:gap-[16px]">
+        <Text className={`md:flex-1 ${current ? 'font-sans-bold' : 'font-sans-medium'}`}>{title}</Text>
         <Text variant="bodySm" muted>{detail}</Text>
       </View>
       {children}

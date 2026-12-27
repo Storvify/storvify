@@ -19,6 +19,7 @@ import { useTheme } from '../../lib/theme';
 import { Icon, type IconName } from '../icons';
 import { ProgressBar } from '../ui/progress-bar';
 import { Text } from '../ui/text';
+import { BlockedAudioCard } from './blocked-audio';
 import { NowDot, WorkingArc } from './motion';
 import { WaitingProgress } from './waiting-progress';
 
@@ -70,21 +71,22 @@ export function PillLink({
 type StageState = 'done' | 'current' | 'upcoming';
 
 // Rejsen, som brugeren ser den. Backendens trin samles: dispositionen, kapitel
-// 1 og smagsprøven er ét trin, og alt efter købet er ét trin.
-type JourneyStep = 'setup' | 'interview' | 'memories' | 'facts' | 'sample' | 'finishing';
+// 1 og smagsprøven er ét trin. Efter købet er der to: gennemlæsningen (vi
+// skriver resten, så læser og godkender brugeren) og oplæsningen.
+type JourneyStep = 'setup' | 'interview' | 'memories' | 'facts' | 'sample' | 'review' | 'voicing';
 
 function journeySteps(book: Book): JourneyStep[] {
   const told = book.flow.filter(
     (stage): stage is 'setup' | 'interview' | 'memories' | 'facts' =>
       stage === 'setup' || stage === 'interview' || stage === 'memories' || stage === 'facts',
   );
-  return [...told, 'sample', 'finishing'];
+  return [...told, 'sample', 'review', 'voicing'];
 }
 
 function currentJourneyStep(book: Book): JourneyStep | null {
   const { stage } = book.progress;
   if (stage === 'outline') return 'sample';
-  if (stage === 'writing' || stage === 'review' || stage === 'voicing') return 'finishing';
+  if (stage === 'writing') return 'review';
   if (stage === 'ready' || stage === 'unknown') return null;
   return stage;
 }
@@ -134,12 +136,13 @@ export function Journey({
             <View className="w-7 items-center">
               <StageMark
                 state={state}
-                locked={step === 'finishing' && state === 'upcoming'}
+                locked={(step === 'review' || step === 'voicing') && currentIndex < steps.indexOf('review')}
                 working={
                   state === 'current' &&
                   ((step === 'facts' && extracting) ||
                     (step === 'sample' && drafting) ||
-                    (step === 'finishing' && stage !== 'review'))
+                    (step === 'review' && stage === 'writing') ||
+                    (step === 'voicing' && book.progress.actor !== 'user'))
                 }
               />
               {last ? null : <View className={`w-1 flex-1 ${index < currentIndex ? 'bg-primary' : 'bg-base-300'}`} />}
@@ -165,7 +168,8 @@ export function Journey({
                   </View>
                 ) : null}
               </View>
-              {state === 'upcoming' ? null : (
+              {/* Efter købet siger trinnets boks det samme bedre. */}
+              {state === 'upcoming' || (state === 'current' && (step === 'review' || step === 'voicing')) ? null : (
                 <Text variant="bodySm" muted className="mt-0.5">
                   {t(
                     step === 'sample' && state === 'current' && drafting
@@ -176,10 +180,11 @@ export function Journey({
                   )}
                 </Text>
               )}
-              {step === 'finishing' && stage === 'writing' && book.chapters.total > 0 ? (
+              {step === 'review' && stage === 'writing' && book.chapters.total > 0 ? (
                 <WritingProgress done={book.chapters.done} total={book.chapters.total} />
               ) : null}
-              {step === 'finishing' && stage === 'voicing' ? <VoicingProgress book={book} /> : null}
+              {step === 'review' && stage === 'review' ? <Written /> : null}
+              {step === 'voicing' && stage === 'voicing' ? <VoicingProgress book={book} /> : null}
               {step === 'facts' && state === 'current' && extracting ? <FactsProgress book={book} /> : null}
               {step === 'sample' && state === 'current' && drafting ? <SampleProgress book={book} /> : null}
               {step === 'interview' && state === 'current' && topics.length > 0 ? (
@@ -234,7 +239,7 @@ export function Journey({
   );
 }
 
-// Resten af bogen er låst, indtil den er købt, så det sidste trin har en lås.
+// Resten af bogen er låst, indtil den er købt, så de to sidste trin har en lås.
 function StageMark({ state, working, locked }: { state: StageState; working: boolean; locked: boolean }) {
   const { colors } = useTheme();
   if (state === 'done') {
@@ -387,6 +392,18 @@ function WritingProgress({ done, total }: { done: number; total: number }) {
   );
 }
 
+// Bogen er skrevet og venter på gennemlæsningen (webbens Written):
+// boksen siger, at skrivningen er færdig, og at det er ens tur.
+function Written() {
+  const { t } = useI18n();
+  return (
+    <View accessibilityLiveRegion="polite" className="mt-3 rounded-box border border-base-300 bg-base-100 p-4">
+      <Text variant="body" className="font-sans-bold">{t('journey.written')}</Text>
+      <Text variant="bodySm" muted className="mt-0.5">{t('journey.writtenLead')}</Text>
+    </View>
+  );
+}
+
 // Mens bogen læses op: stemmen og hvor mange kapitler, der er læst op. Når
 // alle har lyd, hentes bogen igen, så trinnet skifter til ready.
 function VoicingProgress({ book }: { book: Book }) {
@@ -403,7 +420,7 @@ function VoicingProgress({ book }: { book: Book }) {
   }, [allReady, id, queryClient]);
 
   if (!audio.data) return null;
-  const delayed = chapters.some((chapter) => chapter.status === 'failed');
+  const delayed = chapters.some((chapter) => chapter.status === 'failed' && !chapter.blocked);
   const label = t('voicing.progress', { done, total });
   return (
     <>
@@ -415,9 +432,25 @@ function VoicingProgress({ book }: { book: Book }) {
           <ProgressBar percent={total > 0 ? Math.round((done / total) * 100) : 0} accessibilityLabel={label} />
         </View>
         <Text variant="bodySm" muted className="mt-2">
-          {label} {t(delayed ? 'voicing.delayed' : 'voicing.lead')}
+          {label}
         </Text>
+        {delayed ? (
+          <Text variant="bodySm" muted className="mt-0.5">
+            {t('voicing.delayed')}
+          </Text>
+        ) : null}
       </View>
+      {chapters.map((chapter) =>
+        chapter.blocked ? (
+          // Nøglen skifter, når forslaget kommer, så felterne får det.
+          <BlockedAudioCard
+            key={`${chapter.chapterId}-${chapter.blocked.state}`}
+            bookId={id}
+            chapter={chapter}
+            blocked={chapter.blocked}
+          />
+        ) : null,
+      )}
       <PillLink onCard icon="book" label={t('voicing.read')} onPress={() => router.push(bookPath(book, 'review') as Href)} />
     </>
   );

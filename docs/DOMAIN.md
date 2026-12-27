@@ -29,7 +29,9 @@ sandheden for typerne. Ret begge steder i samme ændring.
 - **AI må kun skrive ud fra den godkendte story bible.** Ingen opdigtede fakta
   om rigtige personer.
 - **Tekst låses før lyd.** Lyd er dyr og langsom og må ikke genereres om ved
-  hver rettelse (fx 3 gratis genindspilninger af et kapitel).
+  hver rettelse (fx 3 gratis genindspilninger af et kapitel). Eneste undtagelse:
+  et afsnit, ElevenLabs ikke vil læse op, kan skaberen ændre i den låste bog
+  (docs/BOOK_PIPELINE.md, "Oplæsning").
 - **Hvert trin har status**, så det kan fejle og genstartes uden at miste
   betaling eller tidligere arbejde.
 - **Prompts versioneres**, og hver bog gemmer hvilken version der blev brugt
@@ -133,13 +135,15 @@ interviewblok er ikke bygget.
   med gavekortet", og bogen er betalt med det samme uden Stripe.
 - **Fortrydelsesret.** Bogen er digitalt indhold, så fortrydelsesretten
   bortfalder, når skrivningen går i gang, men kun med brugerens udtrykkelige
-  samtykke (forbrugeraftaleloven § 18, stk. 2, nr. 13). Over knappen står et
-  flueben, der ikke er sat fra start, og knappen (og Apple Pay og Google Pay)
-  kan først trykkes, når det er sat. Tidspunktet gemmes i
+  samtykke (forbrugeraftaleloven § 18, stk. 2, nr. 13). Over betalingen står en
+  tekst om, at bogen går i gang med det samme, og at fortrydelsesretten så
+  bortfalder; der er intet flueben, så at betale (knappen, Apple Pay eller
+  Google Pay) er samtykket. Besluttet 21. dec. 2026 af Marc; om en tekst uden
+  flueben er nok som udtrykkeligt samtykke, er ikke afklaret. Tidspunktet gemmes i
   `orders.withdrawal_waived_at`: ved kortbetaling lige før Stripe bekræfter
   (`POST /books/:id/sample/checkout/waive-withdrawal`, fordi ordren oprettes,
   når siden åbner), ved gavekort i selve købet (`waiveWithdrawal`). Linket
-  "Læs om fortrydelsesretten" ved fluebenet åbner vilkårene ved afsnittet
+  "Læs om fortrydelsesretten" i teksten åbner vilkårene ved afsnittet
   Fortrydelsesret (14 dage, hvornår den bortfalder, hvordan man fortryder;
   `legal.ts`). Ikke juridisk tjekket endnu.
 - **Ordrebekræftelse.** Når bogen er betalt (webhooken eller kreditten),
@@ -152,7 +156,14 @@ interviewblok er ikke bygget.
   Sessions med `ui_mode: 'elements'`); en ny længde giver en ny session. En
   ældre app uden `embedded` sendes stadig til Stripes egen side. I begge
   tilfælde sætter webhooken (`checkout.session.completed`) `orders.paid_at`
-  og `books.paid_at`. Kun den markerer en kortbetaling betalt.
+  og `books.paid_at`. Kun den markerer en kortbetaling betalt. Mobilappen
+  bruger en PaymentIntent (se "Køb i mobilappen").
+- **Betalt hos Stripe, før webhooken er kommet.** Har Stripe gennemført en
+  session for bogen (`status: complete`), uden at webhooken har markeret den
+  betalt, sender smagsprøven `paymentPending`, og smagsprøven går til
+  overblikket med takken (`?paid=1`) og venter i stedet for købet, også når bogen åbnes igen fra biblioteket
+  (`sample/payment-pending.ts`). Det markerer ikke bogen betalt. Besluttet
+  21. dec. 2026.
 - **"Ordrer og gaver"** (`/orders`) viser brugerens betalte køb af bøger og
   gavekort i én liste med det beløb, Stripe opkrævede (`orders.amount`,
   `gift_cards.amount`). Se "Ordrer og gaver" nedenfor.
@@ -167,6 +178,85 @@ interviewblok er ikke bygget.
   "Kredit"), og modtageren køber bogen på smagsprøven som alle andre. Kapitel
   1 skrives før købet, også for dem, fordi længden vælges ved købet.
 - **Ikke bygget:** PDF, download og deling.
+
+## Køb i mobilappen
+
+Besluttet og bygget 22. dec. 2026 (#39). Ikke udgivet endnu: det venter på
+Apples tilladelse og Googles program (`docs/DEPLOYMENT.md`, "Køb i
+mobilappen").
+
+- **Stripes ark i appen,** ikke Apples og Googles egen betaling: MobilePay,
+  kort og Google Pay i et ark i bunden af skærmen. Det koster 10 % til butikken i
+  stedet for 15 %, og et gavekort kan dække en del af prisen. Apple Pay kommer
+  først med, når Apple har svaret på, om det må bruges til digitalt indhold.
+- **Aldrig et link til web,** og appen nævner ikke, at man kan købe dér.
+- **Kun Danmark først.** Apples regler gælder EU, og MobilePay i Stripe gælder
+  kun Danmark og Finland.
+- **Gavekøb og abonnement er ikke med.** Appen har intet gavekøb i dag, og
+  MobilePay i Stripe kan ikke gentagne betalinger.
+- **Forløbet:** "Køb bogen" på smagsprøven åbner betalingsskærmen med længde,
+  gavekort, pris med moms og teksten om fortrydelsesret, som på web. Dækker
+  gavekortet det hele, er bogen betalt med det samme, og intet meldes til
+  butikken. Ellers viser "Betal" først butikkens egen besked om, at man handler
+  med Storvify, og så Stripes ark. At trykke "Betal" er samtykket til, at
+  fortrydelsesretten bortfalder (`waiveWithdrawal`).
+- **Betalt** er bogen først, når webhooken siger det
+  (`payment_intent.succeeded`), aldrig når appens ark siger det. Ordren har en
+  PaymentIntent (`orders.stripe_payment_intent_id`) i stedet for en
+  Checkout-session.
+- **Et opgivet køb med gavekort** giver kreditten fri efter 31 minutter, næste
+  gang smagsprøven eller et køb åbnes. Et nyt køb af samme bog annullerer det
+  gamle først; er det gamle betalt, svarer api'en 409.
+- **Under 18 på iPhone** kan ikke betale i appen, kun bede en voksen betale
+  ("En voksen betaler" nedenfor) eller bruge et gavekort, der dækker hele bogen.
+  Prisen vises, men i stedet for "Betal" står, at man skal være 18. Apple kræver
+  en forældrespærring for yngre, men kun hvis de får betalingen tilbudt. Api'en
+  afviser det også (`isAdult`). Google har ikke kravet.
+- **Ældre iPhones:** kan butikkens besked ikke vises, er knappen erstattet af en
+  tekst om at opdatere.
+
+### En voksen betaler
+
+En skaber under 18 kan bede en voksen betale for bogen, på web og i mobilappen
+(`apps/api/src/payers`, tabellen `book_payers`).
+
+- **Den unge** vælger længden på betalingssiden og skriver den voksnes mail.
+  Længden ligger fast i anmodningen. Imens er den unges egen betaling skjult, til
+  anmodningen trækkes tilbage, eller den voksne siger nej. Højst 5 mails i
+  døgnet, og én åben anmodning pr. bog.
+- **Den voksne** åbner linket (`/pay/:token`), logger ind eller opretter en konto
+  og betaler på `/books/:id/pay` eller i mobilappen. Er kontoens bekræftede mail
+  den, der blev skrevet til, står bogen også på forsiden uden linket.
+- **Den voksne skal være 18** efter fødselsdatoen på profilen. Den er selvoplyst.
+- **Den voksne kan ikke læse med.** De ser titel, omslagets farve, længde, pris og
+  den unges navn, og får ingen række i `book_access`. Vil den unge dele bogen, er
+  det en almindelig invitation.
+- **Betalingen** går gennem de samme kald som skaberens eget køb. Api'en bruger
+  anmodningens længde og aldrig kredit fra den voksnes gavekort. Ordren er den
+  voksnes, og de får ordrebekræftelsen. Den unge får en mail om, at bogen er låst
+  op.
+- **Linket** virker i 30 dage (`PAYER_REQUEST_DAYS`) og for én konto.
+
+### Melding til butikkerne
+
+Salget er pligtigt at melde: til Google inden 24 timer, til Apple senest 15 dage
+efter månedens udgang. Api'en skriver en række i `store_reports` i samme
+transaktion, som markerer købet betalt eller refunderet, og workeren sender de
+ventende hvert 10. minut (`apps/worker/src/store-reports`).
+
+- **Meldes:** salget, hver refusion (også delvise) og, kun til Apple, en
+  kvittering, der ikke blev til et køb inden et døgn.
+- **Beløbet** er det, Stripe opkrævede. Kredit fra et gavekort er ikke med.
+- **Fejler en melding,** bliver den liggende med fejlen i `error` og prøves
+  igen. Bogen er betalt uanset. Jobbet fejler, så Sentry giver besked.
+- **Uden kvittering** (iPhones før iOS 27.2) får salget status `manual` og skal
+  meldes til Apple i hånden hver måned:
+
+```sql
+select id, kind, amount, currency, occurred_at from store_reports
+where status = 'manual'
+order by occurred_at;
+```
 
 ## Sider og pris
 
@@ -392,35 +482,131 @@ bogen i api'en (`Book.role`).
 - **recipient:** køberen af gaven og familien. Kan kun læse og lytte (bogen,
   kapitlerne og lyden). Ser først bogen, når den er færdig (trinnet `ready`);
   før det findes den ikke for dem (404), heller ikke i biblioteket.
+- **Den, bogen er givet videre til** ("Giv bogen videre" nedenfor), er stadig
+  `recipient`, men `Book.keeper` er sand: må dele bogen, fjerne adgang, give den
+  videre og slette den, men ikke ændre den. `role` får ingen ny værdi, for ældre
+  mobilapps afviser så hele biblioteket. `ownsBook()` og `getAsOwner()` dækker
+  skaberen og den nye ejer.
 - Køberen af et gavekort får `recipient` automatisk, når modtageren laver sin
   bog med gaven. Modtageren kan fjerne adgangen igen.
 - Skaberen inviterer familien fra `/family` (`book_invites`): en **mail** sendes
   via Brevo og kan bruges én gang; et **delelink** sender skaberen selv videre,
   og det virker for alle, til skaberen lukker det. Begge fører til
-  `/invite/{token}`, hvor man logger ind og får `recipient`. En færdig bog kan
-  også deles med "Del bog" i bogmenuen og på `/books/:id/read` (en modal med
-  mail og en liste over, hvem der har adgang). Mailen findes i to udgaver: har
+  `/invite/{token}`, hvor man logger ind. Invitationen åbner så i en modal på
+  biblioteket, hvor man siger ja og får `recipient`, eller ser, at bogen
+  allerede er delt med en. `/family` viser bøgerne og åbner modalen "Del bog",
+  som også åbnes fra bogmenuen og `/books/:id/read`. Al redigering sker i
+  modalen: invitér, fjern en med adgang eller en ventende invitation, og lav
+  eller luk linket. Mailen findes i to udgaver: har
   adressen en konto, står der "log ind og se bogen", ellers "opret en gratis
   konto". Skaberen ser ikke, hvilken der blev sendt. At lukke et link
   fjerner ikke adgang, der allerede er givet; det gør "Fjern" på personen.
 
+- En bog, en anden har delt, har et ikon på kortet i biblioteket, der folder
+  "Delt med dig" ud, når musen er over det. "Delt af {navn}" (`Book.sharedBy`,
+  ejerens navn) står i listevisningen og i ⋯-menuen på mobil.
+
 ## Sletning af en bog
 
-- Kun skaberen kan slette en bog, fra ⋯-menuen på bogkortet og efter en
+- Kun ejeren kan slette en bog, fra ⋯-menuen på bogkortet og efter en
   bekræftelse.
 - Sletningen er en soft delete: `books.deleted_at` sættes, og bogen skjules
   straks for alle med adgang. Den tæller ikke med i biblioteket.
 - Workeren sletter bogen helt efter `DELETED_BOOK_PURGE_DAYS` (30). Svar,
   transskriptioner, opsætning, jobs og `ai_usage` følger med via cascade. Rå
   lyd er allerede væk efter 7 dage.
+- **Betalte køb slettes aldrig** (besluttet 22. dec. 2026). `orders.book_id` og
+  `orders.user_id` sættes til null, og refusionerne følger købet.
+  `orders.template` gemmer bogtypen; titlen gemmes ikke. Kunden og admin ser
+  "Slettet bog". Alle betalte køb står i admin under Brugere, Ordrer, også
+  når kontoen er væk ("Slettet bruger"). Et køb, der aldrig blev betalt, slettes med bogen, og kredit
+  reserveret til det gives tilbage.
 - Stemmen hører til brugeren og ikke til bogen, så den slettes ikke med.
-- **En konto med bøger kan ikke slettes.** `books.creator_id` er `restrict`,
-  så en sletning af brugeren (også fra Supabase-dashboardet) fejler, så længe
-  vedkommende er skaber af en bog, også en slettet, der ikke er purget endnu.
-  Familien må ikke miste en bog uden varsel. Bøgerne skal slettes eller gives
-  videre først. Hvordan man giver en bog videre, er ikke bygget endnu.
+- **En konto slettes først helt, når dens bøger er væk.** `books.creator_id` er
+  `restrict`, så en sletning direkte i Supabase-dashboardet fejler, så længe
+  brugeren er skaber af en bog, også en slettet, der ikke er purget endnu.
+  Brugeren sletter selv kontoen i appen ("Sletning af konto" nedenfor), og
+  familien får en mail, før bøgerne er væk for altid.
 - Ikke afklaret endnu: hvad en modtager af en gave kan (fjerne bogen fra sit
   eget bibliotek?), og om en betalt bog eller en bog givet væk kan slettes.
+
+## Sletning af konto
+
+Bygget 22. dec. 2026 i api, worker, mobilapp og web
+(`docs/superpowers/plans/2026-12-22-slet-konto.md`). Landingen har en offentlig
+side om det, som Google Play kræver: `/slet-konto` og `/delete-account`.
+"Skriv til os" dér og på privatliv og vilkår fører til `/kontakt` og
+`/contact`, som kun linkes derfra og ikke må i menu eller søgemaskiner.
+
+- Brugeren lukker selv kontoen (`POST /me/close`). `profiles.closed_at` sættes,
+  og alle enheder logges ud. Vores egne konti (staff) kan ikke lukkes her.
+- Brugerens egne bøger får `deleted_at` med **præcis samme tidspunkt** og følger
+  reglerne for slettede bøger. Bøger, andre har delt, røres ikke.
+- Kontoen kan åbnes igen i `ACCOUNT_REOPEN_DAYS` (30, samme frist som en slettet
+  bog) med `POST /me/reopen`. Login alene åbner den ikke. Kun bøger med kontoens
+  tidspunkt kommer tilbage, så en bog, brugeren selv slettede før, forbliver
+  slettet. Efter fristen svarer api'en 410.
+- `AuthGuard` svarer 403 `account_closed` på alt andet end `GET /me` og
+  genåbning. En rute åbnes for lukkede konti med `@AllowClosedAccount()`.
+- **Mails:** brugeren får én, når kontoen lukkes, og en påmindelse
+  `ACCOUNT_REMINDER_DAYS` (7) før sletningen (`profiles.close_reminder_at`).
+  Familien får én mail, kun om færdige bøger, for andre har de aldrig set.
+- **Log ind med Apple** trækkes tilbage, når kontoen lukkes i iPhone-appen: Apples
+  ark vises, og api'en bruger koden derfra. Annullerer brugeren arket, lukkes
+  kontoen ikke. Siger Apple nej, lukkes kontoen alligevel, og fejlen logges. Fra
+  web og Android trækkes det ikke tilbage. Efter en genåbning virker Apple-login igen.
+- **Apples skjulte adresse** ("Hide My Email", `@privaterelay.appleid.com`) vises
+  aldrig i menuen eller indstillinger (`visibleEmail`). Der står "Skjult af
+  Apple", og kunden kan skrive sin egen mail, som bekræftes med en kode og
+  erstatter den. Indtil da går alle mails gennem Apple.
+- **Den endelige sletning** kører i workerens daglige oprydning, efter bøgerne.
+  Personen og hændelserne slettes først i PostHog. Så slettes kontoen i Supabase
+  Auth, resten følger med via cascade, og filerne tages af oprydningen af filer
+  uden række. Fejler én konto, også hos PostHog, prøves den igen næste dag. Samme mail kan derefter oprette en ny, tom konto.
+- **Et indløst gavekort er brugt, også når kontoen er slettet.**
+  `gift_cards.redeemed_by` bliver null, så det er `redeemed_at`, der afgør det.
+
+## Giv bogen videre
+
+Bygget 26. dec. 2026 og **slået til** 27. dec. 2026 (`HANDOVER_ENABLED` i
+`packages/shared`) uden juristgennemgang, efter udviklerens beslutning (`docs/superpowers/specs/2026-12-26-giv-bogen-videre-design.md`).
+
+- Kan familien læse en færdig bog, vælger fortælleren pr. bog, når kontoen
+  slettes: giv den videre til en bestemt person, eller slet den også. Kun et valg
+  fra "Del bog" er sat på forhånd, og at give videre kræver altid sit eget flueben
+  (`HANDOVER_CONSENT_VERSION`).
+- **Hvem der skal passe på bogen efter ejeren** (bygget 27. dec. 2026) vælges i
+  "Del bog" blandt dem, der har adgang: højst én pr. bog (`book_heirs`), med et
+  flueben for sig (`HEIR_CONSENT_VERSION`). Den valgte får ingen besked og ingen
+  ekstra rettigheder. Valget kan altid skiftes og forsvinder med adgangen.
+  Mobilappen har ikke "Del bog", men bruger valget, når kontoen slettes.
+- Valget ligger i `book_handovers`, og intet flyttes i de 30 dage. Bogen skjules
+  ikke, så familien læser videre. En genåbnet konto fjerner valget.
+- Modtageren får en mail og et kort på forsiden og skal selv sige ja. Svaret kan
+  ikke laves om. 7 dage før fristen spørges der igen, og resten af familien får
+  besked, hvis ingen har sagt ja.
+- Når fristen er gået, afgør workeren det (`settleHandovers`), før bøgerne
+  slettes. Har modtageren sagt ja og stadig adgang og en åben konto, skifter
+  `books.creator_id`, og `books.handed_over_at` sættes. Ellers slettes bogen med
+  kontoen.
+- Kun bogen, dens lyd og familiens adgang følger med. Svar, fakta, disposition og
+  opslag om bogen slettes (`HANDOVER_DELETES`). En ny tabel med `book_id` skal
+  sættes i den liste eller i `HANDOVER_KEEPS`; en test fejler ellers.
+- Trinnet for en overdraget bog er altid `ready`, for det, trinnet ellers regnes
+  ud af, er slettet.
+- **Ved et dødsfald** (bygget 27. dec. 2026) skriver familien til os. En superadmin
+  trykker "Dødsfald" på brugeren i admin og skriver, hvilken dokumentation vi har
+  set. Kontoen lukkes som ellers, og den valgte har 30 dage til at sige ja. Hver
+  færdig bog skal have en valgt person, ellers kan kontoen ikke lukkes herfra.
+  Den lukkede konto får stadig en mail og kan åbnes igen, hvis det er en fejl.
+  Mailene har egne tekster (`account.*.death.*`).
+- **Fortælleren kan få en overdraget bog slettet** (bygget 27. dec. 2026) ved at
+  skrive til os, som samtykket lover. En superadmin trykker "Slet for fortælleren"
+  på bogen hos den nye ejer og skriver, hvordan vi ved, at det er fortælleren, for
+  kontoen er væk. Bogen forsvinder straks for alle og slettes helt efter 30 dage.
+  Den nye ejer får en mail (`account.narrator.*`). Knappen følger ikke
+  `HANDOVER_ENABLED`: en bog, der er givet videre, skal altid kunne slettes.
+- Ikke bygget: ny oplæsning med en afdøds stemme (#130).
 
 ## Gavekort
 
@@ -432,12 +618,14 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
   betaler med Stripe Checkout til samme pris som en bog og lander på
   kvitteringen `/gifts/{id}?paid=1`. Webhooken sætter `gift_cards.paid_at`;
   kun den markerer et gavebevis betalt. Stripe sender kvitteringen.
-- **Ekstra sider** (bygget 15. nov. 2026): køberen kan give +5 og +10
-  sider med i trin 4, hver for sig eller begge, så op til +15
-  (`GIFT_EXTRA_PAGES`). De koster som "Sider og pris" (29 kr., 49 kr., begge
-  78 kr.) og er en linje mere i Stripe Checkout. Siden 23. nov. 2026 bliver
-  de til kredit sammen med resten af gaven (se "Kredit"); modtageren vælger
-  selv længden ved købet.
+- **To gaver** (bygget 26. dec. 2026): køberen vælger i trin 1 mellem "En kort
+  bog" (10 sider, 249 kr.) og "Hele livet" (20 sider, 298 kr.). Valget er
+  ekstra sider i `gift_cards.extra_pages` (`GIFT_BOOKS`, 0 eller 10), og prisen
+  følger "Sider og pris" med en linje mere i Stripe Checkout. Mailen og det
+  printede gavekort siger, hvilke bøger gaven dækker (`giftCoversLife`). Gaven
+  er stadig kredit (se "Kredit"), så modtageren kan vælge en anden bog og selv
+  betale resten. Gamle bundles kan stadig sende 5 og 15 (`GIFT_EXTRA_PAGES`),
+  og kun de gaver, og udstedte med andre sidetal, nævner antallet i mailen.
 - **Levering** (`gift_cards.delivery`): `email` eller `print`.
   - `email`: workeren mailer gavekortet (HTML og tekst) til modtageren, når
     datoen (højst et år frem) og klokkeslættet (`deliver_time`, standard
@@ -447,8 +635,8 @@ Bygget 11. nov. 2026 (#21), kun digitalt. Udseende og flow efter designet
     udstedt, gensendt eller flyttet, så den ikke venter på næste runde. En gave, der er indløst før datoen,
     sendes ikke. Har køberen bedt om det (`copy_to_buyer`), får køberen en
     kopi på sin login-mail.
-  - Mailen viser koden, sidste dag den kan indløses og eventuelle ekstra
-    sider. Skabelonen ligger i `@storvify/shared` (`giftMail`), så admin kan
+  - Mailen viser koden, sidste dag den kan indløses og hvilke bøger gaven
+    dækker. Skabelonen ligger i `@storvify/shared` (`giftMail`), så admin kan
     vise den ("Se mailen"), før et gavekort udstedes; workeren sender den.
     Logoet er tekst, og skrifterne hentes ikke udefra (ingen Google Fonts),
     så mailklienten viser Arial.
@@ -591,7 +779,8 @@ anmode i appen.
   egen anmodning godkendes med det samme. Hvert trin står i loggen
   (`admin_actions`). Rollerne: Marc er `superadmin`, Tobias og Mikkel er
   `admin` (se docs/ARCHITECTURE.md om roller).
-- **Hvad der kan refunderes:** kun køb med en kortbetaling i Stripe. Et køb
+- **Hvad der kan refunderes:** kun køb med en betaling i Stripe, fra web
+  (Checkout-session) eller mobilappen (PaymentIntent). Et køb
   betalt helt med kredit og et udstedt gavekort har ingen betaling at
   refundere. Et indløst gavekort kan ikke refunderes; modtageren beholder
   sin kredit og sin bog.
@@ -620,8 +809,12 @@ anmode i appen.
   og gemmer refusionen (uden anmoder), og følgerne sker som ved en godkendt.
 - **Kunden** ser det refunderede beløb under Ordrer og gaver. Stripe sender
   kvitteringen for refusionen.
+- **Købt i mobilappen:** en gennemført refusion meldes også til Apple eller
+  Google (se "Melding til butikkerne").
 - **Omkostningerne** (#107) trækker en delvis refusion fra omsætningen uden
-  moms; Stripe beholder gebyret. En helt refunderet bog er ikke betalt mere,
+  moms; Stripe beholder gebyret. For et køb i mobilappen trækkes også
+  butikkens 10 % fra (`STORE_FEE`), regnet af beløbet inkl. moms efter
+  refusioner, til Apple har svaret på, om det er med eller uden moms. En helt refunderet bog er ikke betalt mere,
   så dens AI-forbrug tæller som spild.
 
 ## Delte bøger
@@ -635,6 +828,11 @@ og ruten i `apps/web` er fjernet, indtil featuren bygges (M10, #108).
 En henvendelse fra "Skriv til os" eller en mail til support@ er en sag
 (`support_threads`). Kunden ser sine sager under Hjælp (`/help/cases/:nummer`),
 når tråden hører til kundens konto; tråde om en feedback vises kun i admin.
+
+Kontaktformularen på landingen (`/kontakt` og `/contact`, uden login) giver også
+en sag. Mailen er ikke bekræftet, så sagen kobles aldrig til en konto, kunden
+får ingen bekræftelse på mail, og den vises kun i admin. Højst
+`PUBLIC_CONTACT_LIMIT_PER_HOUR` pr. IP i timen.
 
 - **Status for kunden:** Lukket, hvis vi har lukket sagen. Ellers "Venter på
   os", når seneste besked er kundens, og "Besvaret", når den er vores. En mail,
@@ -693,7 +891,8 @@ oprettes med den feature, der bruger dem.
 | `generation_jobs` | book_id, step, status, attempts, error |
 | `ai_usage` | job_id, step, model, input_tokens, output_tokens, cost, confidence |
 | `book_assets` | fotos, omslag, PDF i Storage |
-| `orders` | stripe_session_id (null, når kreditten betalte det hele), number, beløb, payment_method, receipt_url |
+| `orders` | stripe_session_id (web) eller stripe_payment_intent_id (mobilappen), begge null, når kreditten betalte det hele, store, store_token, number, beløb, payment_method, receipt_url |
+| `store_reports` | store (apple / google), kind (purchase / refund / unused), status (pending / sent / manual), order_id, refund_id, purchase_id, token, amount, currency, occurred_at, send_after, sent_at, error |
 | `credit_entries` | user_id, amount (øre, + tildeling / - forbrug), currency, expires_on, gift_card_id, grant_id, order_id |
 | `gift_cards` | code, purchaser_id, stripe_session_id, paid_at, modtagerens navn og mail, number, payment_method, receipt_url, from_name, message, deliver_on, deliver_time, sent_at, opened_at, redeemed_by, redeemed_at, book_id |
 | `book_access` | book_id, user_id, role (creator / recipient), archived_at |

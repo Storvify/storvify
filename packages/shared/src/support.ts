@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LocaleSchema, type Locale } from './locale';
+import { SUPPORT_EMAIL } from './legal';
 import { MAIL_APP_URL } from './mail-layout';
 
 /**
@@ -62,8 +63,21 @@ export const CreateContactRequestSchema = z.object({
 });
 export type CreateContactRequest = z.infer<typeof CreateContactRequestSchema>;
 
+/**
+ * Kontaktformularen på landingen, uden login. website er et felt, mennesker
+ * ikke ser; er det udfyldt, er afsenderen en robot.
+ */
+export const CreatePublicContactSchema = CreateContactRequestSchema.omit({ topic: true }).extend({
+  locale: LocaleSchema,
+  website: z.string().max(200).default(''),
+});
+export type CreatePublicContact = z.infer<typeof CreatePublicContactSchema>;
+
 /** Højst så mange af hver slags pr. bruger i timen. */
 export const SUPPORT_RATE_LIMIT_PER_HOUR = 10;
+
+/** Højst så mange beskeder fra landingens kontaktformular pr. IP i timen. */
+export const PUBLIC_CONTACT_LIMIT_PER_HOUR = 5;
 
 /** Admin: én feedback med den bruger, der skrev den. */
 export const AdminFeedbackSchema = z.object({
@@ -284,12 +298,6 @@ export const SendSupportMessageSchema = z.object({
   attachmentIds: z.array(z.uuid()).max(SUPPORT_ATTACHMENTS_PER_MESSAGE).optional(),
 });
 export type SendSupportMessage = z.infer<typeof SendSupportMessageSchema>;
-
-/**
- * Afsender og reply-to på vores mails. Svaret finder tråden via In-Reply-To/
- * References, og ellers kundens seneste åbne tråd (InboundMailService).
- */
-export const SUPPORT_EMAIL = 'support@storvify.com';
 
 // Emnet, editoren foreslår, på brugerens sprog. Sagsnummeret står i emnet, så
 // brugeren kan henvise til det, og så svar kan findes igen (#58).

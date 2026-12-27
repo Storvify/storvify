@@ -6,7 +6,6 @@ import { useI18n } from '../../i18n/i18n';
 const BENEFITS = [
   { key: 'always', icon: 'infinity' },
   { key: 'audiobook', icon: 'headphones' },
-  { key: 'download', icon: 'download' },
   { key: 'share', icon: 'users' },
 ] as const satisfies readonly { key: string; icon: IconName }[];
 

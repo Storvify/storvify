@@ -30,7 +30,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
@@ -48,6 +48,8 @@ import { ToldSheet } from './told-sheet';
 import { TopicBar } from './topic-progress';
 import { WriteCard } from './write-card';
 import { Loader } from '../../components/ui/loader';
+import { ErrorToast } from '../../components/ui/toast';
+import { usePageGutter } from '../../lib/tablet';
 
 // Så længe ventes der på emnets næste spørgsmål, før man får valget mellem at
 // fortælle mere om emnet og gå videre.
@@ -96,6 +98,7 @@ export function InterviewScreen({
 }) {
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
+  const gutter = usePageGutter(768);
   const params = useLocalSearchParams<{ topic?: string; more?: string; main?: string; question?: string; write?: string }>();
   const fromParam = topics.findIndex((topic) => topic.key === params.topic);
   const firstOpen = topics.findIndex((topic) => topic.status !== 'done');
@@ -457,10 +460,10 @@ export function InterviewScreen({
   );
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-base-100">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-base-100">
       {/* Toppen: luk, emnet (åbner listen med emner) og hjælp. */}
       <View style={{ paddingTop: insets.top }} className="bg-base-100">
-        <View className="h-16 flex-row items-center gap-3 px-4">
+        <View className="h-16 flex-row items-center gap-3 px-4 md:h-[76px] md:px-[24px]">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('interview.close')}
@@ -504,9 +507,9 @@ export function InterviewScreen({
         </View>
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-6" keyboardShouldPersistTaps="handled">
+      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-6" contentContainerStyle={gutter} keyboardShouldPersistTaps="handled">
         {topic ? (
-          <View key={topic.key} className="mt-4">
+          <View key={topic.key} className="mt-4 md:mt-[32px]">
             {waitingNow ? (
               <View accessibilityLiveRegion="polite" className="gap-4">
                 <Text variant="label" muted>
@@ -564,7 +567,7 @@ export function InterviewScreen({
                     )}
                   </View>
                 )}
-                <Text variant="h1" accessibilityRole="header" className="text-[26px] leading-[32px]">
+                <Text variant="h1" accessibilityRole="header" className="text-[26px] leading-[32px] md:text-[32px] md:leading-[40px]">
                   {asking}
                 </Text>
               </>
@@ -572,7 +575,7 @@ export function InterviewScreen({
 
             {/* Ledetrådene er hjælp, ikke en tjekliste. */}
             {!waitingNow && prompts.length > 0 && (
-              <View className="-mx-4 mt-6 border-y border-base-300 bg-base-200 px-4 py-4">
+              <View className="-mx-4 mt-6 border-y border-base-300 bg-base-200 px-4 py-4 md:mx-0 md:rounded-box md:border md:px-[24px] md:py-[24px]">
                 {ideas ? (
                   <>
                     <Text variant="bodySm" muted className="mb-3 font-sans-medium">
@@ -589,7 +592,7 @@ export function InterviewScreen({
                       {prompts.map((prompt) => (
                         <View key={prompt} className="flex-row gap-2.5">
                           <View className="mt-[11px] h-1.5 w-1.5 rounded-full bg-primary" />
-                          <Text variant="body" className="flex-1 text-[17px] leading-[24px]">
+                          <Text variant="body" className="flex-1 text-[17px] leading-[24px] md:text-[19px] md:leading-[28px]">
                             {prompt}
                           </Text>
                         </View>
@@ -612,9 +615,7 @@ export function InterviewScreen({
               </View>
             )}
             {(choose.isError || skip.isError) && (
-              <View className="mt-4">
-                <Alert message={t('flow.error')} />
-              </View>
+              <ErrorToast message={t('flow.error')} />
             )}
           </View>
         ) : (
@@ -625,10 +626,10 @@ export function InterviewScreen({
       {/* Handlingerne står fast nederst på en sandfarvet bund. */}
       {topic && (
         <View
-          style={{ paddingBottom: Math.max(16, insets.bottom) }}
+          style={{ paddingBottom: Math.max(16, insets.bottom), ...gutter }}
           className="items-center gap-3 border-t border-base-300 bg-base-200 px-4 pt-4"
         >
-          {recorder.interrupted && <Alert message={t('mobile.interview.interrupted')} />}
+          {recorder.notice && <Alert message={t(`mobile.interview.${recorder.notice}`)} />}
           {(micError || saveFailed) && (
             <View className="w-full gap-2">
               <Alert

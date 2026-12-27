@@ -2,16 +2,17 @@ import { useCreateChapterRequest, useDecideChapterRequest } from '@storvify/api-
 import { clock, MAX_WISH_CHARS, wordDiff, type ChapterRequest } from '@storvify/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { MainSlot, SideSlot, Slots } from '../interview/slots';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../interview/text-drafts';
-import { audioBody, useRecorder } from '../recording';
+import { audioBody, levelTransition, useRecorder } from '../recording';
 import { Working } from './parts';
 
 // "Bed om en ændring" (webbens components/book/chapter-request.tsx). Brugeren
@@ -60,7 +61,7 @@ export function OpenRequestPanel({
       </Text>
       {removed.length > 0 && <Quote label={t('request.before')} text={removed.join(' … ')} />}
       {request.wish && <Wish text={request.wish} />}
-      {decide.isError && <Alert message={t('request.decideError')} />}
+      {decide.isError && <ErrorToast message={t('request.decideError')} />}
       <View className="mt-2 gap-2">
         <Button
           label={t('request.keep')}
@@ -121,6 +122,7 @@ export function RequestForm({
   request,
   draftKey,
   paragraphId,
+  notSaid = false,
   onClose,
 }: {
   bookId: string;
@@ -130,6 +132,8 @@ export function RequestForm({
   draftKey: TextDraftKey;
   // Det markerede afsnit, som ønsket skal gælde. Uden det gælder det kapitlet.
   paragraphId?: string;
+  // "Det har jeg ikke sagt": ønsket er det, der er forkert i afsnittet.
+  notSaid?: boolean;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -168,11 +172,11 @@ export function RequestForm({
     const { recording } = recorder;
     if (!recording) return;
     create
-      .mutateAsync({ audio: audioBody(recording), durationMs: Math.max(1, recording.durationMs), paragraphId })
+      .mutateAsync({ audio: audioBody(recording), durationMs: Math.max(1, recording.durationMs), paragraphId, notSaid })
       .then(recorder.reset, () => undefined);
   }
   function sendWritten() {
-    create.mutateAsync({ text, paragraphId }).then(
+    create.mutateAsync({ text, paragraphId, notSaid }).then(
       () => deleteTextDraft(draftKey),
       () => undefined,
     );
@@ -180,6 +184,7 @@ export function RequestForm({
 
   const notice =
     request?.status === 'unclear' ? t('request.unclear') : request?.status === 'failed' ? t('request.failed') : null;
+  const title = notSaid ? 'request.notSaidTitle' : 'request.title';
   const denied = recorder.error === 'denied';
   const error = create.isError
     ? t('request.sendError')
@@ -191,7 +196,7 @@ export function RequestForm({
     <Box>
       <View className="flex-row items-start gap-3">
         <Text variant="body" className="flex-1 font-sans-bold">
-          {t('request.title')}
+          {t(title)}
         </Text>
         {/* En optagelse i gang kasseres. */}
         <Pressable
@@ -209,7 +214,7 @@ export function RequestForm({
         </Pressable>
       </View>
       <Text variant="bodySm" muted>
-        {t(paragraphId ? 'request.leadMarked' : 'request.lead')}
+        {t(notSaid ? 'request.notSaidLead' : paragraphId ? 'request.leadMarked' : 'request.lead')}
       </Text>
       {notice && (
         <View accessibilityLiveRegion="polite" className="flex-row gap-3 rounded-box bg-base-100 px-4 py-3">
@@ -228,7 +233,7 @@ export function RequestForm({
           ingen pause og ikke interviewets store optagekort. */}
       {(recorder.state === 'recording' || recorder.state === 'paused') && (
         <View className="items-center gap-3 py-2">
-          {recorder.interrupted && <Alert message={t('mobile.interview.interrupted')} />}
+          {recorder.notice && <Alert message={t(`mobile.interview.${recorder.notice}`)} />}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('interview.stop')}
@@ -252,11 +257,16 @@ export function RequestForm({
       {recorder.state === 'idle' && !writing && (
         <View className="items-center">
           <Slots>
-            <SideSlot
-              icon={<Icon name="lightbulb" size={20} />}
-              label={t('request.examples')}
-              onPress={() => setShowExamples(!showExamples)}
-            />
+            {/* Eksemplerne er ønsker om ændringer, så de passer ikke her. */}
+            {notSaid ? (
+              <View className="flex-1" />
+            ) : (
+              <SideSlot
+                icon={<Icon name="lightbulb" size={20} />}
+                label={t('request.examples')}
+                onPress={() => setShowExamples(!showExamples)}
+              />
+            )}
             <MainSlot
               accent
               icon={(color) => <Icon name="mic" size={36} color={color} />}
@@ -305,9 +315,9 @@ export function RequestForm({
             editable={!create.isPending}
             value={text}
             onChangeText={change}
-            placeholder={t('request.placeholder')}
+            placeholder={t(notSaid ? 'request.notSaidPlaceholder' : 'request.placeholder')}
             placeholderTextColor={`${colors.baseContent}99`}
-            accessibilityLabel={t('request.title')}
+            accessibilityLabel={t(title)}
             maxLength={MAX_WISH_CHARS}
             textAlignVertical="top"
             style={{ fontSize: 18 * textScale, lineHeight: 27 * textScale }}
@@ -353,7 +363,7 @@ export function RequestForm({
   );
 }
 
-function Box({ children }: { children: ReactNode }) {
+export function Box({ children }: { children: ReactNode }) {
   return <View className="gap-3 rounded-box border border-base-300 bg-base-200 p-5">{children}</View>;
 }
 
@@ -393,9 +403,9 @@ function VoiceWave({ level }: { level: number | null }) {
   return (
     <View className="h-9 flex-row items-center gap-1">
       {WAVE_SHAPE.map((shape, i) => (
-        <View
+        <Animated.View
           key={i}
-          style={{ height: `${(WAVE_REST + (1 - WAVE_REST) * loudness * shape) * 100}%` }}
+          style={[{ height: `${(WAVE_REST + (1 - WAVE_REST) * loudness * shape) * 100}%` }, levelTransition('height')]}
           className="w-1 rounded-full bg-accent-content"
         />
       ))}

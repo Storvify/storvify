@@ -1,4 +1,4 @@
-import { hasStatus, useAdminCustomer, useAdminCustomers } from '@storvify/api-client';
+import { hasStatus, useAdminCustomer, useAdminCustomers, useRetryBookAudio } from '@storvify/api-client';
 import {
   AdminCustomerKindSchema,
   contactStatusOf,
@@ -23,7 +23,9 @@ import {
   KeyFigure,
   SearchBox,
 } from '../components/customer-parts';
-import { CheckIcon, CloseIcon, GiftIcon, LockIcon } from '../components/icons';
+import { DeathPanel } from '../components/death-panel';
+import { NarratorDelete } from '../components/narrator-delete';
+import { CheckIcon, CloseIcon, GiftIcon, LockIcon, RetryIcon } from '../components/icons';
 import {
   badgeClass,
   FilterButton,
@@ -34,7 +36,7 @@ import {
 } from '../components/support-parts';
 import { PurchaseRefund, RefundForm } from '../components/refund-parts';
 import { RowsSkeleton } from '../components/skeleton';
-import { UsersHeader } from '../components/users-header';
+import { UsersHeader } from '../components/section-header';
 import { useI18n } from '../i18n/i18n';
 import { Spaced } from '../components/spaced';
 import { paths } from '../lib/paths';
@@ -104,7 +106,7 @@ export function Customers() {
           </Card>
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 lg:block">
+            <div className="hidden overflow-x-auto rounded-box border border-line bg-base-200 lg:block">
               <table className="table text-[15px] tabular-nums">
                 <thead>
                   <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
@@ -182,7 +184,7 @@ export function Customers() {
                 </tbody>
               </table>
             </div>
-            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 lg:hidden">
+            <ul className="divide-y divide-line overflow-hidden rounded-box border border-line bg-base-200 lg:hidden">
               {list.data.items.map((customer) => (
                 <li key={customer.id}>
                   <Link
@@ -237,7 +239,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="space-y-4 rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+    <section className="space-y-4 rounded-box border border-line bg-base-200 p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{title}</h2>
         {action}
@@ -255,6 +257,7 @@ export function CustomerDetail() {
   const query = useAdminCustomer(id);
   const [issuing, setIssuing] = useState(false);
   const [granting, setGranting] = useState(false);
+  const [reportingDeath, setReportingDeath] = useState(false);
   const data = query.data;
 
   const crumbs = (
@@ -330,6 +333,11 @@ export function CustomerDetail() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {data.canCloseAfterDeath && (
+            <button type="button" className={softButton} onClick={() => setReportingDeath(true)}>
+              {t('death.title')}
+            </button>
+          )}
           {data.canGrantCredit && (
             <button type="button" className={softButton} onClick={() => setGranting(true)}>
               {t('credit.title')}
@@ -380,6 +388,13 @@ export function CustomerDetail() {
             locale: customer.locale,
           }}
           onClose={() => setIssuing(false)}
+        />
+      )}
+      {reportingDeath && (
+        <DeathPanel
+          customerId={customer.id}
+          name={customer.name ?? customer.email ?? t('customers.noName')}
+          onClose={() => setReportingDeath(false)}
         />
       )}
       {granting && <GrantCreditPanel customerId={customer.id} onClose={() => setGranting(false)} />}
@@ -437,7 +452,7 @@ function Consents({ data }: { data: AdminCustomerDetail }) {
           {voice && (
             <dd className="mt-1.5">
               <span
-                className={`${badgeClass} ${voice.hasSample ? 'bg-accent text-accent-content' : 'border border-base-300'}`}
+                className={`${badgeClass} ${voice.hasSample ? 'bg-accent text-accent-content' : 'border border-line'}`}
               >
                 {t(voice.hasSample ? 'customers.consent.sample' : 'customers.consent.noSample')}
               </span>
@@ -497,7 +512,7 @@ function AiCost({ usd }: { usd: number }) {
 }
 
 // Kasse inde i en sektion, som bøgerne og gaverne står i.
-const itemClass = 'space-y-4 rounded-2xl border border-base-300 bg-base-100 p-4 sm:p-5';
+const itemClass = 'space-y-4 rounded-2xl border border-line bg-base-100 p-4 sm:p-5';
 
 function Books({ data }: { data: AdminCustomerDetail }) {
   const { t, locale } = useI18n();
@@ -514,7 +529,7 @@ function Books({ data }: { data: AdminCustomerDetail }) {
               </h3>
               <span className="flex flex-wrap gap-2">
                 <span
-                  className={`${badgeClass} ${book.paidBy ? 'bg-base-content text-base-100' : 'border border-base-300'}`}
+                  className={`${badgeClass} ${book.paidBy ? 'bg-base-content text-base-100' : 'border border-line'}`}
                 >
                   {book.paidBy ? t(`customers.paidBy.${book.paidBy}`) : t('customers.unpaid')}
                 </span>
@@ -540,10 +555,36 @@ function Books({ data }: { data: AdminCustomerDetail }) {
               </Stat>
               <Stat label={t('customers.createdAt')}>{formatDate(book.createdAt, locale)}</Stat>
             </div>
+            {book.status === 'generating_audio' && !book.deletedAt && <RetryAudio bookId={book.id} />}
+            {book.canDeleteForNarrator && <NarratorDelete customerId={data.customer.id} bookId={book.id} />}
           </article>
         ))
       )}
     </Section>
+  );
+}
+
+// Når oplæsningen er gået i stå. Et tryk for meget gør ingen skade: kapitler
+// med lyd læses ikke op igen.
+function RetryAudio({ bookId }: { bookId: string }) {
+  const { t } = useI18n();
+  const retry = useRetryBookAudio();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={() => retry.mutate(bookId)}
+        disabled={retry.isPending || retry.isSuccess}
+        className={softButton}
+      >
+        <RetryIcon className="size-4" />
+        {t('customers.retryAudio')}
+      </button>
+      <p role="status" className="text-[15px]">
+        {retry.isSuccess && t('customers.retryAudioDone')}
+        {retry.isError && t('customers.retryAudioError')}
+      </p>
+    </div>
   );
 }
 
@@ -589,9 +630,11 @@ function Purchases({ data }: { data: AdminCustomerDetail }) {
                   </td>
                   <td className="text-center">
                     {t(
-                      purchase.kind === 'book'
-                        ? 'customers.purchase.book'
-                        : 'customers.purchase.gift',
+                      purchase.kind === 'gift'
+                        ? 'customers.purchase.gift'
+                        : purchase.title
+                          ? 'customers.purchase.book'
+                          : 'customers.purchase.deletedBook',
                       { title: purchase.title },
                     )}
                   </td>
@@ -710,7 +753,7 @@ function Threads({ data }: { data: AdminCustomerDetail }) {
             <li key={thread.id}>
               <Link
                 to={thread.origin === 'feedback' ? paths.feedback : paths.contactRequest(thread.id)}
-                className="block rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-[15px] transition-colors hover:border-base-content/40"
+                className="block rounded-xl border border-line bg-base-100 px-4 py-3 text-[15px] transition-colors hover:border-base-content/40"
               >
                 <span className="block font-medium">
                   {thread.subject || t('contact.noSubject')}

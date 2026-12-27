@@ -17,6 +17,7 @@ export type BookPage =
   | 'answers'
   | 'sample'
   | 'buy'
+  | 'pay'
   | 'read'
   | 'listen'
   | 'voicing';

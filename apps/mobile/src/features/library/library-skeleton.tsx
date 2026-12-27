@@ -23,17 +23,18 @@ export function LibrarySkeleton({ tile }: { tile: number }) {
               }
         }
       >
-        <View className="gap-8">
+        <View className="gap-8 md:gap-[40px]">
           <View className="gap-2.5">
             <View className="h-8 w-48 rounded-input bg-base-200" />
             <View className="h-4 w-56 rounded-input bg-base-200" />
           </View>
           <View className="h-[256px] rounded-box bg-base-200" />
-          <View className="gap-4">
+          <View className="gap-4 md:gap-[24px]">
             <View className="h-7 w-32 rounded-input bg-base-200" />
-            <View className="flex-row gap-3">
-              <View style={{ width: tile }} className="h-[224px] rounded-[20px] bg-base-200" />
-              <View style={{ width: tile }} className="h-[224px] rounded-[20px] bg-base-200" />
+            <View className="flex-row gap-3 md:gap-[32px]">
+              <View style={{ width: tile }} className="h-[224px] rounded-[20px] bg-base-200 md:h-[288px] md:rounded-box" />
+              <View style={{ width: tile }} className="h-[224px] rounded-[20px] bg-base-200 md:h-[288px] md:rounded-box" />
+              <View style={{ width: tile }} className="hidden h-[288px] rounded-box bg-base-200 md:flex" />
             </View>
           </View>
         </View>

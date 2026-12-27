@@ -1,4 +1,4 @@
-import { ORDER_NUMBER_START } from '@storvify/shared';
+import { ORDER_NUMBER_START, type Store } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
 import { integer, pgSequence, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { books } from './books';
@@ -23,20 +23,27 @@ export const orderColumns = () => ({
 
 /**
  * Et køb af en bog med Stripe Checkout (docs/DOMAIN.md, "Smagsprøve og
- * betaling"). Rækken oprettes, når brugeren sendes til Stripe, og webhooken
- * sætter paid_at. Webhooken er eneste sandhed for betaling. Ingen kortdata:
- * Stripe har dem. Uden policies: kun api'en læser tabellen.
+ * betaling"). Mobilappen bruger en PaymentIntent i stedet. Rækken oprettes,
+ * når brugeren sendes til Stripe, og webhooken sætter paid_at. Webhooken er
+ * eneste sandhed for betaling. Ingen kortdata: Stripe har dem. Uden policies:
+ * kun api'en læser tabellen.
  */
 export const orders = pgTable('orders', {
   id: uuid().primaryKey().defaultRandom(),
-  bookId: uuid()
-    .notNull()
-    .references(() => books.id, { onDelete: 'cascade' }),
-  userId: uuid()
-    .notNull()
-    .references(() => profiles.id, { onDelete: 'cascade' }),
+  // Null, når bogen er slettet helt. Købet bevares altid (docs/RETENTION.md).
+  bookId: uuid().references(() => books.id, { onDelete: 'set null' }),
+  // Null, når kontoen er slettet.
+  userId: uuid().references(() => profiles.id, { onDelete: 'set null' }),
+  // Bogtypen, så købet kan beskrives, når bogen er væk.
+  template: text(),
   // Null, når kreditten betalte det hele (docs/DOMAIN.md, "Kredit").
   stripeSessionId: text().unique(),
+  // Køb i mobilappen betales med en PaymentIntent i stedet for en session.
+  // En ordre har højst én af de to.
+  stripePaymentIntentId: text().unique(),
+  // Butikken, salget skal meldes til, og dens kvittering for købet.
+  store: text().$type<Store>(),
+  storeToken: text(),
   // Beløbet i mindste enhed (øre) og valutaen, som Stripe opkrævede.
   amount: integer(),
   currency: text(),

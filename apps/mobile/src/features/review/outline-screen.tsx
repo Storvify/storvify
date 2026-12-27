@@ -11,13 +11,14 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSelectedBorder } from '../../components/setup/choice-card';
-import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Header } from '../../components/ui/header';
 import { Loading } from '../../components/ui/loading';
 import { Text } from '../../components/ui/text';
+import { ErrorToast } from '../../components/ui/toast';
 import { useI18n } from '../../i18n/i18n';
 import { Footer } from './parts';
+import { usePageGutter } from '../../lib/tablet';
 
 /**
  * Dispositionen (webbens pages/book/outline.tsx). Ventetiden står i
@@ -55,15 +56,16 @@ function BackTo({ path }: { path: string }) {
 function Failed({ id }: { id: string }) {
   const { t } = useI18n();
   const retry = useRetryOutline(id);
+  const gutter = usePageGutter(768);
   return (
-    <ScrollView contentContainerClassName="gap-3 px-4 pb-8 pt-4">
+    <ScrollView contentContainerClassName="gap-3 px-4 pb-8 pt-4" contentContainerStyle={gutter}>
       <Text variant="h1" accessibilityRole="header">
         {t('outline.failed')}
       </Text>
       <Text variant="body" muted>
         {t('outline.failedLead')}
       </Text>
-      {retry.isError && <Alert message={t('outline.error')} />}
+      {retry.isError && <ErrorToast message={t('outline.error')} />}
       <Button label={t('outline.retry')} loading={retry.isPending} onPress={() => retry.mutate()} className="mt-4" />
     </ScrollView>
   );
@@ -75,11 +77,12 @@ function Choose({ id, proposals }: { id: string; proposals: OutlineProposal[] })
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const border = useSelectedBorder();
+  const gutter = usePageGutter(768);
   const choose = useChooseOutline(id);
   const [selected, setSelected] = useState(0);
   const [summaries, setSummaries] = useState(false);
   const track = useRef<ComponentRef<typeof ScrollView>>(null);
-  const card = Math.round(width * 0.86);
+  const card = Math.round(Math.min(560, width * 0.86));
 
   // Det forslag, man har bladret hen til, er det valgte.
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -94,7 +97,7 @@ function Choose({ id, proposals }: { id: string; proposals: OutlineProposal[] })
   return (
     <>
       <ScrollView className="flex-1" contentContainerClassName="pb-6 pt-4">
-        <View className="gap-3 px-4">
+        <View style={gutter} className="gap-3 px-4">
           <Text variant="h1" accessibilityRole="header">
             {t('outline.title')}
           </Text>
@@ -176,7 +179,7 @@ function Choose({ id, proposals }: { id: string; proposals: OutlineProposal[] })
         />
       </ScrollView>
 
-      <Footer note={t('outline.chooseNote')} error={choose.isError && <Alert message={t('outline.error')} />}>
+      <Footer note={t('outline.chooseNote')} error={choose.isError && <ErrorToast message={t('outline.error')} />}>
         {/* Når valget er gemt, har dispositionen en ny status, og skærmen går selv videre. */}
         <Button label={t('outline.choose')} loading={choose.isPending} onPress={() => choose.mutate(selected)} />
       </Footer>

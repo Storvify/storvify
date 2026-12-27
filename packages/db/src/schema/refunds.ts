@@ -19,7 +19,7 @@ export const refunds = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     // Præcis én af de to: købet af en bog eller af et gavekort. Følger købet,
-    // så den slettes med det (fx når en slettet bog fjernes helt).
+    // som bevares, når bogen og kontoen slettes.
     orderId: uuid().references(() => orders.id, { onDelete: 'cascade' }),
     giftCardId: uuid().references(() => giftCards.id, { onDelete: 'cascade' }),
     // I mindste enhed (øre), i købets valuta.

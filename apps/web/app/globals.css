@@ -4,6 +4,9 @@
 @import '@fontsource/dm-sans/500.css';
 @import '@fontsource/dm-sans/700.css';
 @import '@fontsource/nunito/700.css';
+/* Bogens skrift: kun til det, der er trykt i en bog. */
+@import '@fontsource/literata/400.css';
+@import '@fontsource/literata/500.css';
 
 /* Temaet er designsystemet "Storvify - Designsystem" (tokens.json), som i apps/app. */
 @plugin 'daisyui' {
@@ -42,6 +45,7 @@
 @theme {
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-display: 'Nunito', ui-rounded, system-ui, sans-serif;
+  --font-book: 'Literata', Georgia, serif;
 }
 
 html {
@@ -128,23 +132,16 @@ html {
   );
 }
 
+/* Lille linje over overskriften på 404-siden. */
 .sv-eyebrow {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 /* Koral som lille tekst på en lys flade. Ren koral giver kun 2,7:1 på creme;
    blandet med bordeaux når den 5,1:1 (WCAG 1.4.3 kræver 4,5:1). */
 .sv-coral-text {
   color: color-mix(in srgb, var(--color-secondary) 60%, var(--color-primary));
-}
-
-.sv-grad-text {
-  background: linear-gradient(90deg, #ffd0cb 0%, #ff8a80 60%, #ff665e 100%);
-  background-clip: text;
-  color: transparent;
 }
 
 /* Stemmebølgerne i hero'en */
@@ -278,4 +275,76 @@ main:focus {
    ikke er truffet et valg (lib/cookie-prompt.ts). */
 html:not([data-cookie-prompt]) .sv-cookie-banner {
   display: none;
+}
+
+/* Et nyt spørgsmål i taleboblen (components/question-card.tsx). */
+.sv-ask {
+  animation: sv-menu-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-ask {
+    animation: none;
+  }
+}
+
+/* Afspillerens skydebjælke, den samme som i appen (apps/app/src/index.css):
+   en tynd koral linje med et cremefarvet greb. --progress er 0-1, og fyldet
+   slutter midt i grebet (14 px bredt). */
+.sv-seek {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.sv-seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-secondary) calc(7px + (100% - 14px) * var(--progress)),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent)
+      calc(7px + (100% - 14px) * var(--progress))
+  );
+}
+.sv-seek::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-secondary) calc(7px + (100% - 14px) * var(--progress)),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent)
+      calc(7px + (100% - 14px) * var(--progress))
+  );
+}
+.sv-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-primary-content);
+  transition: transform 150ms ease;
+}
+.sv-seek::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-primary-content);
+  transition: transform 150ms ease;
+}
+.sv-seek:hover::-webkit-slider-thumb,
+.sv-seek:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.sv-seek:hover::-moz-range-thumb,
+.sv-seek:active::-moz-range-thumb {
+  transform: scale(1.2);
+}
+.sv-seek:focus-visible {
+  outline: 2px solid var(--color-primary-content);
+  outline-offset: 4px;
+  border-radius: 4px;
 }

@@ -85,7 +85,7 @@ export function TasteCard() {
   return (
     <Card title={t('social.taste.title')}>
       <p className="sv-muted mb-3 text-[14px]">{t('social.taste.hint')}</p>
-      <ul className="divide-y divide-base-300">
+      <ul className="divide-y divide-line">
         {items.map((post) => (
           <li key={post.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
             <div className="min-w-0 flex-1 space-y-1">

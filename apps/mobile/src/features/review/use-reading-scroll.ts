@@ -15,6 +15,8 @@ const HIDE_AFTER = 160;
 const MIN_MOVE = 8;
 // Så tæt på bunden tæller som at have læst kapitlet til ende.
 const END_SLACK = 24;
+// Så tæt på bunden er pilen, der viser, at der er mere, væk.
+const NEAR_END = 200;
 // Luften om det, der rulles frem.
 const MARGIN = 16;
 
@@ -31,6 +33,7 @@ export function useReadingScroll(headerHeight: number) {
   // 0: toppen står fremme. 1: den er gledet væk.
   const [hidden] = useState(() => new Animated.Value(0));
   const [reachedEnd, setReachedEnd] = useState(false);
+  const [nearEnd, setNearEnd] = useState(false);
   const at = useRef({ y: 0, turn: 0, hidden: false, view: 0, total: 0 });
 
   function setHidden(next: boolean) {
@@ -45,6 +48,7 @@ export function useReadingScroll(headerHeight: number) {
     const room = total - view;
     progress.setValue(room > 0 ? Math.min(1, Math.max(0, y / room)) : 1);
     if (y >= room - END_SLACK) setReachedEnd(true);
+    setNearEnd(y >= room - NEAR_END);
   }
 
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -80,6 +84,7 @@ export function useReadingScroll(headerHeight: number) {
     progress,
     hidden,
     reachedEnd,
+    nearEnd,
     reveal,
     onScroll,
     onLayout: (event: LayoutChangeEvent) => {

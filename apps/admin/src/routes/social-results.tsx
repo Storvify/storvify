@@ -13,7 +13,7 @@ import { OverviewSkeleton } from '../components/skeleton';
 import { StatTile } from '../components/stat-tile';
 import { badgeClass, formatDateTime, LoadState } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
-import { StatsHeader } from '../components/stats-header';
+import { SectionHeader } from '../components/section-header';
 import { formatMoney } from '../lib/format';
 
 // Resultater: tallene fra Meta for vores udgivne opslag (post_metrics, hentes
@@ -72,7 +72,7 @@ export function SocialResults() {
   );
   const header = (
     <>
-      <StatsHeader />
+      <SectionHeader />
       {toolbar}
     </>
   );
@@ -150,7 +150,7 @@ export function SocialResults() {
             </Card>
           </div>
           <Card title={t('results.top')}>
-            <ol className="divide-y divide-base-300">
+            <ol className="divide-y divide-line">
               {data.top.map((post, i) => (
                 <li key={post.id} className="flex gap-4 py-4 first:pt-0 last:pb-0">
                   {post.mediaType === 'video' ? (

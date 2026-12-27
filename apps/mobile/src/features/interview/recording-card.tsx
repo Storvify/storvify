@@ -1,18 +1,28 @@
-import { clock } from '@storvify/shared';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Icon } from '../../components/icons';
+import { ClockText } from '../../components/ui/clock-text';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
+import { levelTransition } from '../recording';
 import { MainSlot, SideSlot, Slots } from './slots';
 
-// Ulige antal, så der er én søjle i midten. Bølgen er spejlet og højest i midten.
-const BARS = 25;
+// Ulige antal, så der er én søjle i midten. Bølgen er højest i midten og spids udad.
+const BARS = 29;
 // Laveste højde, så bølgen ikke forsvinder, når man tier.
-const REST = 0.12;
+const REST = 0.08;
+// Gør søjlerne let ujævne, så det ligner en lydbølge og ikke en glat bue.
+const JAG = [0.8, 1, 0.75, 0.95, 0.85, 1, 0.7, 0.9];
 // Niveauet i dBFS, der regnes som stilhed og som fuld stemme.
 const QUIET_DB = -55;
 const LOUD_DB = -10;
+// Pulsen bag prikken ved "Optager": går lidt ud og toner væk. Prikken står fast.
+const PULSE = {
+  '0%': { opacity: 0.5, transform: [{ scale: 1 }] },
+  '70%': { opacity: 0, transform: [{ scale: 1.8 }] },
+  '100%': { opacity: 0, transform: [{ scale: 1.8 }] },
+};
 
 /**
  * Interviewets optagelse (webbens components/recording/recording-card.tsx):
@@ -49,6 +59,7 @@ export function RecordingCard({
   onClose?: () => void;
 }) {
   const { t } = useI18n();
+  const still = useReducedMotion();
   const short = progress !== undefined && progress < 1;
   const locked = short && onResume !== undefined;
   const [hint, setHint] = useState(false);
@@ -86,14 +97,29 @@ export function RecordingCard({
         )}
         <View accessibilityLiveRegion="polite" className="items-center gap-1.5">
           <View className="flex-row items-center gap-2">
-            {paused ? <Icon name="pause" size={14} /> : <View className="h-2.5 w-2.5 rounded-full bg-accent" />}
+            {paused ? (
+              <Icon name="pause" size={14} />
+            ) : (
+              <View className="h-2.5 w-2.5">
+                {!still && (
+                  <Animated.View
+                    style={{
+                      animationName: PULSE,
+                      animationDuration: 2000,
+                      animationTimingFunction: 'ease-out',
+                      animationIterationCount: 'infinite',
+                    }}
+                    className="absolute h-2.5 w-2.5 rounded-full bg-accent"
+                  />
+                )}
+                <View className="h-2.5 w-2.5 rounded-full bg-accent" />
+              </View>
+            )}
             <Text variant="label" muted>
               {paused ? (pausedLabel ?? t('interview.paused')) : t('interview.recording')}
             </Text>
           </View>
-          <Text className="font-display text-[44px] leading-[48px]" style={{ fontVariant: ['tabular-nums'] }}>
-            {clock(seconds)}
-          </Text>
+          <ClockText seconds={seconds} size={44} line={48} />
         </View>
         <View
           accessibilityElementsHidden
@@ -102,10 +128,15 @@ export function RecordingCard({
         >
           {Array.from({ length: BARS }, (_, i) => {
             const distance = Math.abs(i - (BARS - 1) / 2) / ((BARS - 1) / 2);
-            const rest = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
-            const height = Math.max(rest * 0.6, REST + (1 - REST) * loudness * (1 - distance * 0.55));
+            const shape = 0.15 + 0.85 * Math.cos((distance * Math.PI) / 2);
+            const jag = JAG[i % JAG.length]!;
+            const height = REST + shape * jag * Math.max(0.2, (1 - REST) * loudness);
             return (
-              <View key={i} style={{ height: `${Math.min(1, height) * 100}%` }} className="w-1.5 rounded-full bg-accent" />
+              <Animated.View
+                key={i}
+                style={[{ height: `${height * 100}%` }, levelTransition('height')]}
+                className="w-1.5 rounded-full bg-accent"
+              />
             );
           })}
         </View>

@@ -3,6 +3,8 @@ export const queryKeys = {
   me: (userId: string) => ['me', userId] as const,
   sessions: (userId: string) => ['me', userId, 'sessions'] as const,
   credit: (userId: string) => ['me', userId, 'credit'] as const,
+  handoverOptions: (userId: string) => ['me', userId, 'handover-options'] as const,
+  handoverOffers: (userId: string) => ['me', userId, 'handovers'] as const,
   books: {
     all: ['books'] as const,
     detail: (id: string) => ['books', id] as const,
@@ -30,6 +32,11 @@ export const queryKeys = {
     book: (bookId: string) => ['books', bookId, 'access'] as const,
     invite: (token: string) => ['invites', token] as const,
   },
+  payers: {
+    request: (bookId: string) => ['books', bookId, 'payer'] as const,
+    books: ['payable-books'] as const,
+    book: (bookId: string) => ['payable-books', bookId] as const,
+  },
   gifts: {
     all: ['gifts'] as const,
     preview: (code: string) => ['gifts', 'redeem', code] as const,
@@ -53,6 +60,7 @@ export const queryKeys = {
     actions: (filter: object) => ['admin', 'customers', 'actions', filter] as const,
     // Under kunder, fordi en refusion ændrer kundens køb og loggen.
     refunds: (filter: object) => ['admin', 'customers', 'refunds', filter] as const,
+    orders: (filter: object) => ['admin', 'customers', 'orders', filter] as const,
     questions: ['admin', 'questions'] as const,
     translationUsage: ['admin', 'questions', 'usage'] as const,
     support: ['admin', 'support'] as const,
@@ -76,6 +84,7 @@ export const queryKeys = {
     socialFeedback: ['admin', 'social', 'feedback'] as const,
     socialAiDraft: (jobId: string) => ['admin', 'social', 'ai-draft', jobId] as const,
     followUps: ['admin', 'follow-ups'] as const,
+    chapterReports: (filter?: object) => ['admin', 'chapter-reports', ...(filter ? [filter] : [])] as const,
     followUpReports: (filter: object) => ['admin', 'follow-ups', 'reports', filter] as const,
     followUpReportAnswers: (id: string) => ['admin', 'follow-ups', 'answers', id] as const,
     followUpStats: ['admin', 'follow-ups', 'stats'] as const,

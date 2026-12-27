@@ -9,9 +9,10 @@ import {
   mailDocument,
   mailFooter,
   mailHeader,
+  mailStepNumber,
   MUTED,
   PLUM,
-  ROSA,
+  SAND,
 } from './mail-layout';
 
 export interface OrderForMail {
@@ -26,6 +27,9 @@ export interface OrderForMail {
   // Hvornår brugeren gav afkald på fortrydelsesretten (fluebenet); null for
   // køb fra før fluebenet.
   withdrawalWaivedAt: Date | null;
+  // Køberen har betalt for en andens bog og kan ikke selv åbne den.
+  forOther?: { name: string | null } | null;
+  // Bogen, eller ordren, når bogen er en andens.
   url: string;
 }
 
@@ -36,8 +40,11 @@ const TEXT = {
     title: 'Tak for dit køb',
     hello: (o: OrderForMail) => (o.name ? `Hej ${o.name}` : 'Hej'),
     thanks: (o: OrderForMail) =>
-      `Vi skriver nu resten af "${o.title}", og du får en mail, når bogen er klar til at blive læst.`,
+      o.forOther
+        ? `Du har betalt for "${o.title}". Vi har skrevet til ${o.forOther.name ?? 'den, bogen handler om'}, at vi går i gang med resten.`
+        : `Vi skriver nu resten af "${o.title}", og du får en mail, når bogen er klar til at blive læst.`,
     button: 'Se din bog',
+    buttonOrder: 'Se din ordre',
     order: 'Ordre nr.',
     book: 'Bog',
     length: 'Længde',
@@ -55,7 +62,7 @@ const TEXT = {
     withdrawalTitle: 'Fortrydelsesret',
     withdrawal: (date: string) =>
       `Den ${date} bad du os gå i gang med bogen med det samme og bekræftede, at du ikke kan fortryde købet, når vi er gået i gang. Vi er gået i gang, så købet kan ikke fortrydes.`,
-    see: (o: OrderForMail) => `Se din bog: ${o.url}`,
+    see: (o: OrderForMail) => `${o.forOther ? 'Se din ordre' : 'Se din bog'}: ${o.url}`,
     bye: 'Venlig hilsen\nStorvify',
     footer: 'Du får denne mail, fordi du har købt en bog hos Storvify.',
   },
@@ -65,8 +72,11 @@ const TEXT = {
     title: 'Thank you for your purchase',
     hello: (o: OrderForMail) => (o.name ? `Hi ${o.name}` : 'Hi'),
     thanks: (o: OrderForMail) =>
-      `We are now writing the rest of "${o.title}", and you will get an email when the book is ready to read.`,
+      o.forOther
+        ? `You have paid for "${o.title}". We have told ${o.forOther.name ?? 'the storyteller'} that we are starting on the rest.`
+        : `We are now writing the rest of "${o.title}", and you will get an email when the book is ready to read.`,
     button: 'See your book',
+    buttonOrder: 'See your order',
     order: 'Order no.',
     book: 'Book',
     length: 'Length',
@@ -84,7 +94,7 @@ const TEXT = {
     withdrawalTitle: 'Right of withdrawal',
     withdrawal: (date: string) =>
       `On ${date} you asked us to start on the book right away and confirmed that you cannot withdraw from the purchase once we have started. We have started, so the purchase cannot be withdrawn.`,
-    see: (o: OrderForMail) => `See your book: ${o.url}`,
+    see: (o: OrderForMail) => `${o.forOther ? 'See your order' : 'See your book'}: ${o.url}`,
     bye: 'Kind regards\nStorvify',
     footer: 'You are receiving this email because you bought a book from Storvify.',
   },
@@ -131,7 +141,7 @@ export function orderMail(
   ].join('\n\n');
 
   const line = (label: string, value: string, last = false) =>
-    `<tr><td style="padding:12px 0;${last ? '' : `border-bottom:1px solid ${ROSA};`}font:15px ${FONT};color:${MUTED}">${escape(label)}</td><td align="right" style="padding:12px 0;${last ? '' : `border-bottom:1px solid ${ROSA};`}font:700 15px ${FONT};color:${PLUM}">${escape(value)}</td></tr>`;
+    `<tr><td style="padding:12px 0;${last ? '' : `border-bottom:1px solid ${SAND};`}font:15px ${FONT};color:${MUTED}">${escape(label)}</td><td align="right" style="padding:12px 0;${last ? '' : `border-bottom:1px solid ${SAND};`}font:700 15px ${FONT};color:${PLUM}">${escape(value)}</td></tr>`;
   const lines = [
     line(t.order, String(order.number)),
     line(t.book, order.title),
@@ -143,7 +153,7 @@ export function orderMail(
   const steps = t.next
     .map(
       ([title, body], i) => `<tr><td style="padding:6px 0;vertical-align:top;width:36px">
-        <div style="width:26px;height:26px;border-radius:13px;background:${ROSA};color:${PLUM};font:700 13px/26px ${FONT};text-align:center">${i + 1}</div>
+        ${mailStepNumber(i + 1, SAND)}
       </td><td style="padding:6px 0;font:15px/1.5 ${FONT};color:${PLUM}"><strong>${escape(title)}</strong><br>${escape(body)}</td></tr>`,
     )
     .join('');
@@ -155,15 +165,20 @@ export function orderMail(
     title: escape(t.subject(order)),
     rows: `${mailHeader({ kicker: escape(t.kicker), title: escape(t.title), lead: escape(t.thanks(order)) })}
   <tr><td class="sv-px" style="padding:28px 40px 0">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid ${ROSA};border-radius:16px"><tr><td style="padding:4px 20px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid ${SAND};border-radius:16px"><tr><td style="padding:4px 20px">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines}</table>
     </td></tr></table>
   </td></tr>
-  <tr><td class="sv-px" align="center" style="padding:24px 32px 0">${mailButton(order.url, escape(t.button))}</td></tr>
-  <tr><td class="sv-px" style="padding:28px 40px 0">
+  <tr><td class="sv-px" align="center" style="padding:24px 32px 0">${mailButton(order.url, escape(order.forOther ? t.buttonOrder : t.button))}</td></tr>
+  ${
+    // Trinene er for den, der laver bogen.
+    order.forOther
+      ? ''
+      : `<tr><td class="sv-px" style="padding:28px 40px 0">
     ${heading(t.nextTitle)}
     <table role="presentation" cellpadding="0" cellspacing="0">${steps}</table>
-  </td></tr>
+  </td></tr>`
+  }
   ${
     date
       ? `<tr><td class="sv-px" style="padding:24px 40px 0">

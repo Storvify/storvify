@@ -3,5 +3,18 @@
   "confirmation.greeting": "Hi {name}",
   "confirmation.greetingNoName": "Hi",
   "confirmation.text": "{greeting}\n\nThank you for writing to us. Your case number is #{number}, and we will reply as soon as we can.\n\nYou can follow the case and write more in it here:\n{url}\n\nBest regards\nStorvify",
-  "reply.footer": "\n\n—\nPlease reply through your case, so everything is in one place and you can attach files:\n{url}\n\nYou can also reply to this email."
+  "confirmation.kicker": "Case #{number}",
+  "confirmation.title": "We have received your message",
+  "confirmation.lead": "{greeting}. Thank you for writing to us. We will reply as soon as we can.",
+  "confirmation.button": "See your case",
+  "confirmation.note": "If you want to add something, you can write more in the case.",
+  "confirmation.footer": "You are receiving this email because you wrote to Storvify.",
+  "reply.footer": "\n\n—\nPlease reply through your case, so everything is in one place and you can attach files:\n{url}\n\nYou can also reply to this email.",
+  "reply.kicker": "Case #{number}",
+  "reply.kickerNoCase": "Support",
+  "reply.title": "Reply from Storvify",
+  "reply.button": "Reply in your case",
+  "reply.note": "The case keeps everything in one place, and you can attach files. You can also reply to this email.",
+  "reply.noteNoCase": "You can reply directly to this email.",
+  "reply.mailFooter": "You are receiving this email because you wrote to Storvify."
 }

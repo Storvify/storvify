@@ -1,17 +1,23 @@
 import {
+  ChapterReportReasonSchema,
   ChapterRequestActionSchema,
   ChapterRequestStatusSchema,
+  FollowUpReportVerdictSchema,
   OPEN_REQUEST_STATUSES,
   WritingStatusSchema,
+  type ChapterReportReason,
   type ChapterRequestAction,
   type ChapterRequestStatus,
   type ChapterIssue,
+  type FollowUpReportVerdict,
   type Paragraph,
   type WritingStatus,
 } from '@storvify/shared';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -23,6 +29,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { books } from './books';
 import { createdAt, oneOf, updatedAt } from './columns';
+import { profiles } from './profiles';
 
 /**
  * Skrivningen af en bog (docs/BOOK_PIPELINE.md, fase 4): én række pr. bog med
@@ -90,6 +97,10 @@ export const chapterRequests = pgTable(
     wish: text(),
     // Det afsnit, brugeren markerede; null, når ønsket gælder hele kapitlet.
     paragraphId: text(),
+    // "Det har jeg ikke sagt": ønsket er det, der er forkert i afsnittet.
+    notSaid: boolean().notNull().default(false),
+    // Lavet af oplæsningen og ikke af brugeren: et forslag til afviste afsnit.
+    audioBlocked: boolean().notNull().default(false),
     audioPath: text(),
     audioDurationMs: integer(),
     status: text().$type<ChapterRequestStatus>().notNull().default('pending'),
@@ -108,5 +119,39 @@ export const chapterRequests = pgTable(
     uniqueIndex('chapter_requests_open_unique')
       .on(t.chapterId)
       .where(sql.raw(`status in (${OPEN_REQUEST_STATUSES.map((s) => `'${s}'`).join(', ')})`)),
+  ],
+).enableRLS();
+
+/**
+ * Brugerens meldinger om et afsnit i bogen ("Det har jeg ikke sagt" og "Anmeld
+ * teksten"). text er afsnittet, som det stod, så admin kun ser det og ikke
+ * resten af bogen (docs/RETENTION.md). RLS er slået til uden policies: kun
+ * api'en læser og skriver.
+ */
+export const chapterReports = pgTable(
+  'chapter_reports',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    chapterId: uuid()
+      .notNull()
+      .references(() => bookChapters.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    reason: text().$type<ChapterReportReason>().notNull(),
+    text: text().notNull(),
+    note: text(),
+    createdAt: createdAt(),
+    // Admins vurdering. Null, til en fra staff har set meldingen.
+    verdict: text().$type<FollowUpReportVerdict>(),
+    reviewedAt: timestamp({ withTimezone: true }),
+    reviewedBy: uuid().references(() => profiles.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    index('chapter_reports_chapter_idx').on(t.chapterId),
+    index('chapter_reports_user_idx').on(t.userId),
+    index('chapter_reports_created_at_idx').on(t.createdAt),
+    check('chapter_reports_reason_check', oneOf('reason', ChapterReportReasonSchema.options)),
+    check('chapter_reports_verdict_check', oneOf('verdict', FollowUpReportVerdictSchema.options)),
   ],
 ).enableRLS();

@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react';
 import './lib/sentry';
-import { ApiClientProvider, ApiError, hasStatus } from '@storvify/api-client';
+import { ApiClientProvider, ApiError, hasStatus, refused } from '@storvify/api-client';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -24,7 +24,7 @@ function signOutWhenRejected(error: Error) {
 
 // Svarer serveren ikke, eller fejler den (5xx), prøves der igen i ca. 30
 // sekunder, fx mens api'en starter i dev eller genstarter ved et deploy.
-// Andre fejl (fx 404) prøves 3 gange som før.
+// Et nej fra api'en (refused, fx 404) prøves ikke igen.
 const unavailable = (error: Error) => !(error instanceof ApiError) || error.status >= 500;
 
 const queryClient = new QueryClient({
@@ -32,7 +32,7 @@ const queryClient = new QueryClient({
   mutationCache: new MutationCache({ onError: signOutWhenRejected }),
   defaultOptions: {
     queries: {
-      retry: (failures, error) => failures < (unavailable(error) ? 8 : 3),
+      retry: (failures, error) => !refused(error) && failures < (unavailable(error) ? 8 : 3),
       retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
     },
   },

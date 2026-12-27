@@ -48,13 +48,13 @@ export function SocialComments() {
           {handled.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-lg font-bold">{t('comments.handled')}</h2>
-              <ul className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-200">
+              <ul className="divide-y divide-line rounded-box border border-line bg-base-200">
                 {handled.map((comment) => (
                   <li key={comment.id} className="space-y-1 px-5 py-4">
                     <CommentMeta comment={comment} />
                     <p className="whitespace-pre-line text-[15px]">{comment.body}</p>
                     {comment.reply && (
-                      <p className="sv-muted whitespace-pre-line border-l-2 border-base-300 pl-3 text-[15px]">
+                      <p className="sv-muted whitespace-pre-line border-l-2 border-line pl-3 text-[15px]">
                         {comment.reply}
                       </p>
                     )}
@@ -99,7 +99,7 @@ function CommentCard({ comment }: { comment: AdminPostComment }) {
         <p className="whitespace-pre-line text-[16px]">{comment.body}</p>
         {comment.status === 'failed' && <p className={alertClass}>{t('comments.failed')}</p>}
         {sending ? (
-          <p className="sv-muted whitespace-pre-line border-l-2 border-base-300 pl-3 text-[15px]">{comment.reply}</p>
+          <p className="sv-muted whitespace-pre-line border-l-2 border-line pl-3 text-[15px]">{comment.reply}</p>
         ) : (
           <form
             className="space-y-3"
