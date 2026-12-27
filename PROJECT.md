@@ -54,18 +54,21 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
 
 ## Faldgruber
 
-- **Claude committer og pusher aldrig.** Det gør udvikleren selv. Lav
-  ændringerne, og stop dér. Det gælder også, når en skill eller et flow lægger
-  op til at committe. Mind gerne om at committe, når en ændring er færdig.
-  Hvorfor: Storvify er en skoleopgave, og commit-historikken og
-  bidragsyderlisten på GitHub bliver sandsynligvis set igennem. Den skal vise
-  gruppens eget arbejde, ikke Claude som bidragsyder.
+- **Claude må committe på `develop`.** Commit, når en ændring er færdig og
+  tjekket, og kun de filer, der hører til den: flere sessioner kan arbejde i
+  mappen samtidig. Push, merge, tag og release kun, når udvikleren beder om det.
 - **Arbejd på `develop`, og kom til `main` med en pull request.** `main` er
-  det, der kører live, og hvert merge dertil udrulles. Efter et merge tagges
-  `main` med `vX.Y.Z` (ny funktion: mellemste tal op, ren rettelse: sidste tal
-  op). Tagget `submission-v0.1.0` er den afleverede opgave og må aldrig
-  flyttes eller slettes. Ingen worktrees eller spekulative branches ud over
-  `develop`. Parker aldrig arbejde i en stash, commit det.
+  det, der kører live, og hvert merge dertil udrulles. Ingen worktrees eller
+  spekulative branches ud over `develop`. Parker aldrig arbejde i en stash,
+  commit det.
+- **Hver udgivelse får sit eget versionstag.** Find den seneste med
+  `git fetch --tags && git tag -l 'v*' --sort=-v:refname`. Ny funktion: mellemste
+  tal op, ren rettelse: sidste tal op. Skriv versionen i pull requestens titel.
+  Efter merget tagges merge-commitet på `main` med `vX.Y.Z` (`git tag -a`), og
+  der laves en GitHub-release fra tagget. Tag aldrig `develop`, og flyt eller
+  genbrug aldrig et tag. `submission-v0.1.0` er den afleverede opgave: det
+  tæller ikke med i versionerne og må aldrig flyttes eller slettes. Mobilappens
+  `version` følger butikkerne, ikke tagget (`docs/DEPLOYMENT.md`).
 - **Ingen værdier i env-filer.** Alle værdier ligger i Infisical (projekt
   "Storvify", EU). `.env.schema` beskriver kun nøglerne, og `.env.local` har kun
   de fire `INFISICAL_*`-bootstrapnøgler. En ny nøgle tilføjes med `=infisical()`
