@@ -55,7 +55,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const site = await siteUrls();
   const signupHref = (await appLinks(locale)).signup;
   const giftPageHref = `${site[locale]}/${giftSlug[locale]}`;
-  const example = await landingExample();
+  const example = await landingExample(locale);
 
   return (
     <div className="overflow-x-clip text-lg leading-relaxed">
@@ -127,7 +127,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               <div className="relative -mt-px bg-primary px-[clamp(16px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)] lg:col-start-2 lg:-mt-48 lg:bg-transparent lg:pl-0">
                 <ExamplePlayer
                   t={t.example.player}
-                  example={example[locale]}
+                  example={example}
                   src={example.audioUrl}
                 />
               </div>

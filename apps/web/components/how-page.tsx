@@ -15,8 +15,7 @@ export async function HowPage({ locale }: { locale: Locale }) {
   const t = content[locale];
   const p = t.howPage;
   // Eksemplet vises først, når lyden ligger der.
-  const landing = await landingExample();
-  const example = landing?.[locale];
+  const example = await landingExample(locale);
   const e = t.example;
 
   return (
@@ -61,7 +60,7 @@ export async function HowPage({ locale }: { locale: Locale }) {
         </section>
 
         {/* "Hør et eksempel": afspilleren og uddraget sat som en side i bogen. */}
-        {landing && example && (
+        {example && (
           <section id="listen" className={`${container} scroll-mt-24 py-8 sm:py-12`}>
             <ExampleListen
               t={e.player}
@@ -69,8 +68,8 @@ export async function HowPage({ locale }: { locale: Locale }) {
               lead={e.lead}
               consent={e.consent}
               example={example}
-              times={landing.times}
-              src={landing.audioUrl}
+              times={example.times}
+              src={example.audioUrl}
             />
           </section>
         )}
