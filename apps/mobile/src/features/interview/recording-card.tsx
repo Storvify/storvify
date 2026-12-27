@@ -113,7 +113,7 @@ export function RecordingCard({
               <Animated.View
                 key={i}
                 style={[{ height: `${height * 100}%` }, levelTransition('height')]}
-                className="w-1 rounded-full bg-accent"
+                className="w-1.5 rounded-full bg-accent"
               />
             );
           })}
