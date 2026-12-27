@@ -103,6 +103,14 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
   viser (en knap, hvis navn siger, hvad den gør). Åbner arket af sig selv
   første gang, gives det en `seenKey`, så det huskes på enheden.
 
+## Bevægelse i fremgang
+
+- Fremgang tegnes roligt op, når den vises, og glider videre, når den ændrer
+  sig: bjælker med `sv-fill`, daisyUI's `progress` med `sv-progress` og ringe
+  med `sv-ring` (`index.css`). Tallet ved siden af står fast og tæller ikke op.
+- Spørgsmålene i interviewet, optageren, læseren og betalingen har ingen
+  bevægelse af den slags. Alt vises straks ved reduceret bevægelse.
+
 ## Afspilleren
 
 - Afspilleren ligger i `AppLayout` (`components/player/`), så lyden fortsætter
@@ -137,7 +145,7 @@ En modal er et bundark på mobil og en dialog midt på skærmen fra `sm`
   tændes lyden. Ikonet følger niveauet (fuld, lav, slukket). På iOS kan siden
   ikke styre lydstyrken, så knappen vises ikke; der bruges telefonens knapper.
 - På desktop står afspillerbaren i bunden på alle sider.
-- Den åbne afspiller fylder skærmen i bordeaux, men indholdet (topbjælken med
+- Den åbne afspiller fylder hele skærmen, men indholdet (topbjælken med
   "Luk" og "Afslut", betjeningen og teksten) holder appens standardbredde
   som topmenuen: `max-w-[1440px]` med `px-6 lg:px-12 xl:px-24`.
 - Bogsiden (`/books/:id/read`) har ingen menu og ingen bundmenu
@@ -153,8 +161,10 @@ Appen har fire daisyUI-temaer i `index.css`: `storvify` (lys),
 `storvify-dark`, `storvify-contrast` og `storvify-contrast-dark`. Brugeren
 vælger System, Lys eller Mørk under Udseende i Indstillinger
 (`ThemePicker`). Temaet er ikke en del af onboardingen; står enheden i mørk
-visning og appen i lys, spørger biblioteket én gang på enheden, om appen
-skal følge enheden (`DarkModeHint`, 4. dec. 2026). Valget gemmes i profilen
+visning og appen i lys, spørger et ark én gang på enheden, om
+appen skal følge enheden (`DarkModeHint`, 26. dec. 2026), men først når
+kontoen er en uge gammel. "Prøv nu" skifter med
+det samme, og arket spørger så, om man vil beholde det. Valget gemmes i profilen
 (`profiles.theme`) og spejles i localStorage (`storvify.theme`), så
 `index.html` kan sætte temaet før appen er hentet. Logikken står i
 `lib/theme.ts`. Besluttet 25. nov. 2026. Lys er standard, også på login,
@@ -165,8 +175,10 @@ enheden.
   aldrig faste hex- eller rgba-værdier. De ser forkerte ud i mørk.
 - Skygger under menuer og bundark er `shadow-(--sv-shadow-menu)` og
   `shadow-(--sv-shadow-sheet)`, som har en mørk udgave.
-- `primary` er bordeaux i lys og dæmpet creme i mørk. Afspilleren skal være
-  bordeaux i begge; den får klassen `sv-book`.
+- `primary` er bordeaux i lys og dæmpet creme i mørk. Afspilleren får klassen
+  `sv-book`: den er bordeaux i lys, og i mørk temaets egen flade (`base-200`),
+  så bogens omslag træder frem. På mobil er det `usePlayerTheme`. Besluttet
+  27. dec. 2026.
 - Bogomslag har bogens egen farve (`books.cover_color`), som er den samme i
   begge temaer: `sv-cover-${book.coverColor}` giver flade, tekst og ryg, og
   prikkerne er `bg-(--sv-dot-1)` og `bg-(--sv-dot-2)`.
@@ -189,6 +201,13 @@ enheden.
   giver træk ned for at lukke, og Androids tilbageknap lukker det. Modalen
   ligger uden for temaets `View` i roden, så arket sætter `themeVars` igen
   (`components/legal-sheet.tsx`).
+- **Slår en handling fejl, vises det som en toast** (`ErrorToast` fra
+  `components/ui/toast.tsx`): øverst, i 10 sekunder og med et kryds, så intet
+  på siden flytter sig. Gælder også login. `Alert` på siden bruges kun, når
+  indholdet mangler, eller når fejlen hører til optageren eller har sin egen
+  knap ("Prøv igen", "Åbn indstillinger"). Hver `Modal`, der kan vise en
+  toast, skal have sin egen `ToastHost`; `Sheet` har den. Besluttet
+  26. dec. 2026.
 - Oversigten over dem i begge temaer er `/dev/komponenter`
   (`storvify://dev/komponenter`), og den findes kun i development builds.
 - `react-native-css-interop` er en direkte afhængighed af `apps/mobile`, fordi

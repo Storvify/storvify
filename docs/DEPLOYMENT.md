@@ -260,7 +260,8 @@ som med Sentry.
   gang pr. dag, fordi hashet skifter dagligt. Nøglen er
   `POSTHOG_PERSONAL_API_KEY` (`phx_…`, hemmelig, kun i `apps/api` og
   `apps/worker`): en personlig
-  API-nøgle med kun `query:read` og kun adgang til Storvify-projektet. Den skal
+  API-nøgle med kun `query:read` og `person:write` og kun adgang til
+  Storvify-projektet. Den skal
   ligge i Infisical under både Development og Production, ellers starter api'en
   ikke.
 - **Besøg pr. opslag** (`packages/shared/src/posthog-query.ts`): samme nøgle.
@@ -268,6 +269,9 @@ som med Sentry.
   giver tallet til Claude med ugens bedste opslag. Et opslags link har
   `utm_content` = opslagets id. Fejler PostHog, vises "–", og udkastene laves
   uden tallet.
+- **Sletning af konto** (`apps/worker/src/retention/account-retention.ts`):
+  workeren sletter personen og hændelserne med samme nøgle (`person:write`).
+  Mangler scopet, bliver ingen lukkede konti slettet; det står i workerens log.
 - **Api'en** (`apps/api/src/analytics/`) sender `book_stage_reached` med trin og
   bogtype, når skaberens bog har nået et nyt trin. `books.tracked_stage` husker
   det sidst målte, så hvert trin sendes én gang. Trinnet udregnes, når bogen
@@ -484,6 +488,18 @@ tager den ikke med. Rodens `pnpm dev` starter den heller ikke; det gør
   <mappe>/Build/Products/Debug-iphonesimulator/Storvify.app`. Åbn til sidst
   appen; den henter koden fra Metro.
 
+### Log ind med Apple trækkes tilbage
+
+Når en konto lukkes i iPhone-appen, trækker api'en Apple-login tilbage
+(`apps/api/src/profiles/apple-revoke.ts`). Nøglerne skal ligge i Infisical under
+både Development og Production, ellers starter api'en ikke:
+
+| Nøgle | Hvor den kommer fra |
+| --- | --- |
+| `APPLE_TEAM_ID` | Apple Developer, Membership details |
+| `APPLE_SIGNIN_KEY_ID` | Apple Developer, Keys, "Storvify Sign in with Apple" |
+| `APPLE_SIGNIN_PRIVATE_KEY` | Hele nøglens `.p8`-fil, også linjerne `BEGIN` og `END`. Mangler de, lukkes kontoen, men Apple-login trækkes ikke tilbage, og fejlen står i api'ens log |
+
 ### Køb i mobilappen
 
 Reglerne står i `docs/DOMAIN.md`, "Køb i mobilappen". Før det første rigtige
@@ -585,7 +601,9 @@ Guide til Play Console (gøres af Marc, kræver login):
      en vej i appen og et weblink, hvor man kan bede om at få kontoen og
      dens data slettet
      ([Google](https://support.google.com/googleplay/android-developer/answer/13327111)).
-     Linket skal også stå i dataformularen.
+     Linket skal også stå i dataformularen: `https://storvify.dk/slet-konto`
+     (engelsk: `https://storvify.com/delete-account`). Siden skal kunne åbnes
+     uden Zero Trust, når Google gennemgår appen.
    - **Indholdsvurdering**: IARC-spørgeskemaet.
    - **Målgruppe**: aldersgrupperne fra `MIN_AGE` (15 år) og op, ikke børn.
    - **Forgrundstjenester**: appen bruger `mediaPlayback` (afspilleren) og

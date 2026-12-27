@@ -332,7 +332,11 @@ skriver rækken bagefter, så en række aldrig peger på en manglende fil. Højs
 5. minut og gemmer hver del som et svar til samme spørgsmål, mens man taler
 videre (`apps/app/src/lib/answer-parts.ts`). En del ligger på enheden, til
 api'en har den. 5 minutter (ca. 5 MB) er valgt, fordi Cloudflare afbryder en
-upload efter ca. 100 sekunder (524), så en del også når frem på langsomt net. Skrevne svar går til
+upload efter ca. 100 sekunder (524), så en del også når frem på langsomt net.
+På Android skifter mobilappen kun del, mens den er fremme, for Android giver
+ikke mikrofonen til en del, der starter i baggrunden (den optager stilhed). I
+baggrunden fortsætter delen op til de 10 minutter og stopper så med "Gem"
+(`apps/mobile/src/features/recording/use-recorder.ts`). Skrevne svar går til
 `POST /books/:id/interview/answers`.
 
 Når lydsvaret er gemt, lægger api'en et job i køen `transcription` med svarets
@@ -466,7 +470,7 @@ tæller stadig ord ved 130 i minuttet. Besluttet 2. dec. 2026. Trinnet er `follo
   men admin kan se hvad og hvorfor, og de står blandt de stillede, så Haiku
   ikke foreslår dem igen. Spørgsmål fra før 20. nov. 2026 har ingen tal.
 - Fortælleren kan melde et spørgsmål med "Passer ikke?" (`follow_up_reports`,
-  M9, #101). I admin ("AI-spørgsmål", #103) ses meldingerne med grund,
+  M9, #101). I admin ("AI-meldinger", #103) ses meldingerne med grund,
   Jevs tal og promptversion, og ved et klik svarene, spørgsmålet blev lavet
   ud fra. Staff vurderer hver melding som rimelig (AI'en tog fejl) eller ikke
   rimelig. Siden viser også pr. promptversion, hvor mange spørgsmål der er
@@ -892,6 +896,25 @@ Dommeren (5c) og rettelsesrunderne kører ikke på ønsker. Pris logges som
 `chapter_request_*` og tæller med i loftet pr. bog. Ikke kørt mod den rigtige
 API endnu.
 
+**Meldinger om teksten (bygget 24. dec. 2026).** Trykker brugeren på et afsnit,
+vælger de mellem tre ting:
+
+- **"Bed om en ændring"**: et ønske som ovenfor.
+- **"Det har jeg ikke sagt"**: også et ønske (`chapter_requests.not_said`), men
+  brugeren fortæller, hvad der er forkert. Jev springes over, handlingen er
+  altid "ret fakta" i det afsnit, og ønsket får en linje foran i prompten og
+  faktatjekket, så det forkerte ikke læses som en kilde. Api'en gemmer samtidig
+  en melding, så vi kan se, hvor AI'en digter.
+- **"Anmeld teksten"**: stødende, krænker en person eller noget andet
+  (`POST /books/:id/chapters/:index/reports`). Teksten ændres ikke; bagefter
+  tilbydes "Bed om en ændring".
+
+På smagsprøven og i en færdig bog kan teksten ikke ændres. Dér åbner "Noget
+galt med teksten?" et ark, hvor "Det har jeg ikke sagt" er en af grundene og kun
+en melding. Google Play kræver, at AI-tekst kan anmeldes inde i appen.
+Meldingerne ligger i `chapter_reports` og vurderes i admin under "AI-meldinger",
+fanen "Bogens tekst", hvor vi kun ser det meldte afsnit.
+
 ### Hvem gør hvad
 
 | Model | Opgaver | Hvorfor |
@@ -988,14 +1011,35 @@ Workeren laver én klon for hele bogen (egen stemme) og læser kapitlerne op
 ét ad gangen, afsnit for afsnit (`audioSegments`: titlen og hvert afsnit, et
 afsnit over 9000 tegn deles ved en sætning), med `previous_text` og
 `next_text`, så tonefaldet hænger sammen. Segmenterne sættes sammen med
-ffmpeg til én mp3 pr. kapitel (`book-audio/{bogId}/chapters/{kapitelId}.mp3`),
+ffmpeg til én mp3 pr. kapitel (`book-audio/{bogId}/chapters/{kapitelId}.mp3`)
+med 0,9 sekunds stilhed efter titlen og 0,4 mellem afsnit,
 og ordenes tider samles til kapitlet (`joinTimings`, `chapter_audio.words`).
 Kapitler med lyd springes over, så et nyt forsøg fortsætter. Når alle
 kapitler har lyd, får brugeren mailen "bogen er klar" (`sendBookMail`,
-`ready`). Efter sidste forsøg bliver resten `failed`, og support får en mail.
+`ready`). En fejl i ét kapitel stopper ikke de næste. Efter sidste forsøg
+bliver resten `failed`, og support får en mail. Hænger en bog, sætter "Prøv
+oplæsningen igen" på kundens side i admin de fejlede kapitler i gang igen
+(`POST /admin/books/:id/audio/retry`).
 Lyden har sit eget loft: den forventede pris for bogens tegn × 1,2
-(`audioBudget`, $0,30 pr. 1000 tegn). Prisen logges som `book_audio`, og
+(`audioBudget`, $0,30 pr. 1000 tegn). Et afvist kapitel hæver loftet med sin
+længde, og hvert tryk på "Prøv oplæsningen igen" hæver det med hele bogen, så
+fejlede forsøg ikke spærrer for resten. Prisen logges som `book_audio`, og
 loftet på $15 pr. bog gælder kun teksten.
+
+**Afviste afsnit** (bygget 26. dec. 2026): svarer ElevenLabs 403 med
+`content_against_policy`, prøves afsnittet én gang uden teksten før og efter,
+for det kan være naboen, der er problemet. Afvises det stadig, læses kapitlet
+op uden afsnittet, rækken bliver `failed` med afsnittets id i
+`blocked_paragraph_ids`, og resten af bogen læses færdig. Et ønske med
+`audio_blocked` får AI'en til at foreslå en mildere tekst
+(`ChapterRequestProcessor`), og skaberen får mailen `blocked`. På storyflowet
+godkender skaberen forslaget, evt. rettet, så kun det afsnit ændres, og kapitlet
+læses op igen, eller springer det over, så lyden uden afsnittet bruges
+(`POST /books/:id/audio/:chapterId/blocked`). Afvises den nye tekst også
+(`block_count` 2), får support en mail i stedet for et nyt forslag. Loftet hæves
+med kapitlets længde for hver afvisning. Afvises alle afsnit i et kapitel med
+flere, er det en almindelig fejl. En afvist titel udelades, og support får besked.
+
 Loftet over køen (punkt 2) er `AUDIO_CONCURRENCY = 3`
 (`setGlobalConcurrency`), og oprydningsjobbet (punkt 4,
 `delete-orphan-clones` i retention) sletter hver time kloner over en time

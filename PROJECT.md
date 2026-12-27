@@ -95,7 +95,8 @@ over skills, der presser på for flere tests, TDD-skills inklusive.
   transskription, bogtekst, stemmeprøve eller afspiller, og brugeren kendes kun
   på profil-id. Ellers kører der ingen scripts ved siden af brugerens session
   på `my.storvify.com`, undtagen Stripe.js på betalingssiden
-  (`/books/:id/buy`), hentet med `@stripe/stripe-js/pure`, så det først
+  (`/books/:id/buy`, og `/books/:id/pay`, når en voksen betaler for en andens
+  bog), hentet med `@stripe/stripe-js/pure`, så det først
   indlæses dér (besluttet 23. nov. 2026). Mobilappen bruger Stripes SDK, og kun
   på betalingsskærmen (besluttet 22. dec. 2026). Smagsprøven åbner kun forbindelsen
   til Stripe i forvejen (`preconnect`, intet script, ingen cookies), så længe
