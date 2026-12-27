@@ -29,6 +29,7 @@ import {
   LuTrash,
   LuX,
 } from 'react-icons/lu';
+import { TbRewindBackward15, TbRewindForward15 } from 'react-icons/tb';
 import { SiBluesky, SiFacebook, SiInstagram, SiThreads, SiX } from 'react-icons/si';
 
 // Alle ikoner kommer fra react-icons. Lucide får designsystemets streg på 1.8.
@@ -68,6 +69,9 @@ export const HeadphonesIcon = lucide(LuHeadphones);
 export const TextIcon = lucide(LuAlignLeft);
 export const BackIcon = lucide(LuRotateCcw);
 export const ForwardIcon = lucide(LuRotateCw);
+// Lucide har ikke spoleikoner med tal, så de kommer fra Tabler.
+export const Back15Icon = lucide(TbRewindBackward15);
+export const Forward15Icon = lucide(TbRewindForward15);
 export const ShuffleIcon = lucide(LuShuffle);
 export const SendIcon = lucide(LuSend);
 export const PreviousIcon = lucide(LuSkipBack);

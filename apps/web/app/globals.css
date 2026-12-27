@@ -288,7 +288,8 @@ html:not([data-cookie-prompt]) .sv-cookie-banner {
 }
 
 /* Afspillerens skydebjælke, den samme som i appen (apps/app/src/index.css):
-   en tynd koral linje med et cremefarvet greb. */
+   en tynd koral linje med et cremefarvet greb. --progress er 0-1, og fyldet
+   slutter midt i grebet (14 px bredt). */
 .sv-seek {
   appearance: none;
   -webkit-appearance: none;
@@ -301,8 +302,9 @@ html:not([data-cookie-prompt]) .sv-cookie-banner {
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--color-secondary) var(--progress),
-    color-mix(in oklab, var(--color-primary-content) 20%, transparent) var(--progress)
+    var(--color-secondary) calc(7px + (100% - 14px) * var(--progress)),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent)
+      calc(7px + (100% - 14px) * var(--progress))
   );
 }
 .sv-seek::-moz-range-track {
@@ -310,8 +312,9 @@ html:not([data-cookie-prompt]) .sv-cookie-banner {
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--color-secondary) var(--progress),
-    color-mix(in oklab, var(--color-primary-content) 20%, transparent) var(--progress)
+    var(--color-secondary) calc(7px + (100% - 14px) * var(--progress)),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent)
+      calc(7px + (100% - 14px) * var(--progress))
   );
 }
 .sv-seek::-webkit-slider-thumb {
