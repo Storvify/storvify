@@ -743,6 +743,13 @@
       "when": 1798376492557,
       "tag": "0105_wooden_richard_fisk",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798387927762,
+      "tag": "0106_account_closed_death",
+      "breakpoints": true
     }
   ]
 }
