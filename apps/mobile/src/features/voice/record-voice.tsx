@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
+import { ClockText } from '../../components/ui/clock-text';
 import { Loading } from '../../components/ui/loading';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
@@ -170,9 +171,7 @@ export function RecordVoice({
             {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
             <View className="flex-row items-center justify-center gap-3">
               <Level level={recorder.level} />
-              <Text variant="h1" className="text-[32px] leading-[40px]">
-                {clock(recorder.seconds)}
-              </Text>
+              <ClockText seconds={recorder.seconds} size={32} line={40} />
             </View>
             <Button icon="square" label={t('interview.stop')} onPress={() => recorder.stop()} className="min-h-14" />
           </>

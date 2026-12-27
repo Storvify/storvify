@@ -1,8 +1,8 @@
-import { clock } from '@storvify/shared';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Icon } from '../../components/icons';
+import { ClockText } from '../../components/ui/clock-text';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { levelTransition } from '../recording';
@@ -17,11 +17,11 @@ const JAG = [0.8, 1, 0.75, 0.95, 0.85, 1, 0.7, 0.9];
 // Niveauet i dBFS, der regnes som stilhed og som fuld stemme.
 const QUIET_DB = -55;
 const LOUD_DB = -10;
-// Prikken ved "Optager" ånder svagt, som pulse på web.
+// Pulsen bag prikken ved "Optager": går lidt ud og toner væk. Prikken står fast.
 const PULSE = {
-  '0%': { opacity: 1, transform: [{ scale: 1 }] },
-  '50%': { opacity: 0.5, transform: [{ scale: 0.85 }] },
-  '100%': { opacity: 1, transform: [{ scale: 1 }] },
+  '0%': { opacity: 0.5, transform: [{ scale: 1 }] },
+  '70%': { opacity: 0, transform: [{ scale: 1.8 }] },
+  '100%': { opacity: 0, transform: [{ scale: 1.8 }] },
 };
 
 /**
@@ -97,29 +97,29 @@ export function RecordingCard({
         )}
         <View accessibilityLiveRegion="polite" className="items-center gap-1.5">
           <View className="flex-row items-center gap-2">
-            {paused ? <Icon name="pause" size={14} /> : (
-              <Animated.View
-                style={
-                  still
-                    ? undefined
-                    : {
-                        animationName: PULSE,
-                        animationDuration: 2000,
-                        animationTimingFunction: 'ease-in-out',
-                        animationIterationCount: 'infinite',
-                      }
-                }
-                className="h-2.5 w-2.5 rounded-full bg-accent"
-              />
+            {paused ? (
+              <Icon name="pause" size={14} />
+            ) : (
+              <View className="h-2.5 w-2.5">
+                {!still && (
+                  <Animated.View
+                    style={{
+                      animationName: PULSE,
+                      animationDuration: 2000,
+                      animationTimingFunction: 'ease-out',
+                      animationIterationCount: 'infinite',
+                    }}
+                    className="absolute h-2.5 w-2.5 rounded-full bg-accent"
+                  />
+                )}
+                <View className="h-2.5 w-2.5 rounded-full bg-accent" />
+              </View>
             )}
             <Text variant="label" muted>
               {paused ? (pausedLabel ?? t('interview.paused')) : t('interview.recording')}
             </Text>
           </View>
-          {/* h1 giver Nunito, hvor tallene er lige brede, så tælleren ikke rykker sig. */}
-          <Text variant="h1" className="text-[44px] leading-[48px]">
-            {clock(seconds)}
-          </Text>
+          <ClockText seconds={seconds} size={44} line={48} />
         </View>
         <View
           accessibilityElementsHidden
