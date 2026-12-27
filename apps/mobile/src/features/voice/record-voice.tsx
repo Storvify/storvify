@@ -8,6 +8,7 @@ import {
 } from '@storvify/shared';
 import { useEffect, useRef } from 'react';
 import { BackHandler, Linking, Pressable, ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
@@ -17,7 +18,7 @@ import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { MainSlot } from '../interview/slots';
 import { usePlayerTime } from '../player';
-import { audioBody, useRecorder, type Recording } from '../recording';
+import { audioBody, levelTransition, useRecorder, type Recording } from '../recording';
 import { useClip } from './use-clip';
 import { useVoiceCheck } from './use-voice-check';
 import { usePageGutter } from '../../lib/tablet';
@@ -217,7 +218,10 @@ function Level({ level }: { level: number | null }) {
       importantForAccessibility="no-hide-descendants"
       className="h-8 w-8 items-center justify-center"
     >
-      <View style={{ transform: [{ scale: 0.4 + 0.6 * loudness }] }} className="h-8 w-8 rounded-full bg-accent" />
+      <Animated.View
+        style={[{ transform: [{ scale: 0.4 + 0.6 * loudness }] }, levelTransition('transform')]}
+        className="h-8 w-8 rounded-full bg-accent"
+      />
     </View>
   );
 }

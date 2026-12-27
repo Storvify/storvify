@@ -1,9 +1,11 @@
 import { clock } from '@storvify/shared';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
+import { levelTransition } from '../recording';
 import { MainSlot, SideSlot, Slots } from './slots';
 
 // Ulige antal, så der er én søjle i midten. Bølgen er spejlet og højest i midten.
@@ -105,7 +107,11 @@ export function RecordingCard({
             const rest = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
             const height = Math.max(rest * 0.6, REST + (1 - REST) * loudness * (1 - distance * 0.55));
             return (
-              <View key={i} style={{ height: `${Math.min(1, height) * 100}%` }} className="w-1.5 rounded-full bg-accent" />
+              <Animated.View
+                key={i}
+                style={[{ height: `${Math.min(1, height) * 100}%` }, levelTransition('height')]}
+                className="w-1.5 rounded-full bg-accent"
+              />
             );
           })}
         </View>

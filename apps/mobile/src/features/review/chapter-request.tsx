@@ -2,7 +2,7 @@ import { useCreateChapterRequest, useDecideChapterRequest } from '@storvify/api-
 import { clock, MAX_WISH_CHARS, wordDiff, type ChapterRequest } from '@storvify/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Icon } from '../../components/icons';
 import { Alert } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -12,7 +12,7 @@ import { useI18n } from '../../i18n/i18n';
 import { useTheme } from '../../lib/theme';
 import { MainSlot, SideSlot, Slots } from '../interview/slots';
 import { deleteTextDraft, loadTextDraft, saveTextDraft, type TextDraftKey } from '../interview/text-drafts';
-import { audioBody, useRecorder } from '../recording';
+import { audioBody, levelTransition, useRecorder } from '../recording';
 import { Working } from './parts';
 
 // "Bed om en ændring" (webbens components/book/chapter-request.tsx). Brugeren
@@ -403,9 +403,9 @@ function VoiceWave({ level }: { level: number | null }) {
   return (
     <View className="h-9 flex-row items-center gap-1">
       {WAVE_SHAPE.map((shape, i) => (
-        <View
+        <Animated.View
           key={i}
-          style={{ height: `${(WAVE_REST + (1 - WAVE_REST) * loudness * shape) * 100}%` }}
+          style={[{ height: `${(WAVE_REST + (1 - WAVE_REST) * loudness * shape) * 100}%` }, levelTransition('height')]}
           className="w-1 rounded-full bg-accent-content"
         />
       ))}

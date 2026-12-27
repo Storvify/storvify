@@ -3,4 +3,10 @@
 export { latestDraftTopic, loadDraft, type DraftKey, type PartInput } from './drafts';
 export { audioBody, useAnswerParts } from './use-answer-parts';
 export { useMicPermission, type MicPermission } from './use-mic-permission';
-export { RECORDING_MIME_TYPE, useRecorder, type Recording } from './use-recorder';
+export {
+  LEVEL_MS,
+  levelTransition,
+  RECORDING_MIME_TYPE,
+  useRecorder,
+  type Recording,
+} from './use-recorder';

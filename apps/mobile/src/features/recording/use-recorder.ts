@@ -29,6 +29,15 @@ const OPTIONS: RecordingOptions = {
   bitRate: 96_000,
   isMeteringEnabled: true,
 };
+// Så tit læses optageren, og dermed lydniveauet. Sjældnere hakker bølgen.
+export const LEVEL_MS = 100;
+// Bølgen glider hen til hver ny måling i stedet for at springe. Kører på
+// UI-tråden, så den ikke venter på, at skærmen tegnes igen.
+export const levelTransition = (property: 'height' | 'transform') => ({
+  transitionProperty: property,
+  transitionDuration: LEVEL_MS,
+  transitionTimingFunction: 'linear' as const,
+});
 // Samme deling som på web (apps/app/src/lib/use-recorder.ts): en lang
 // optagelse deles hvert 5. minut, så en del kan sendes, før Cloudflare
 // afbryder en upload efter ca. 100 sekunder, også på langsomt net.
@@ -102,7 +111,7 @@ export function useRecorder() {
   );
   const recorder = useAudioRecorder(OPTIONS, (status) => onFinished.current(status));
   recorderRef.current = recorder;
-  const status = useAudioRecorderState(recorder, 250);
+  const status = useAudioRecorderState(recorder, LEVEL_MS);
 
   const [state, setState] = useState<RecorderState>('idle');
   const [stoppedSeconds, setSeconds] = useState(0);

@@ -1,10 +1,10 @@
 import { checkVoiceLevels, type VoiceSampleIssue } from '@storvify/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import type { Recording } from '../recording';
+import { LEVEL_MS, type Recording } from '../recording';
 
 // Så mange målinger skal der til (ca. 10 sekunder), før de siger noget om lyden.
-const MIN_LEVELS = 40;
+const MIN_LEVELS = 10_000 / LEVEL_MS;
 
 /**
  * Tjekker den oplæste stemmeprøve for lydniveau og støj, før den kan gemmes
