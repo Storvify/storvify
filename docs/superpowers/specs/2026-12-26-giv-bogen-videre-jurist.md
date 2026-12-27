@@ -20,15 +20,26 @@ fra (`HANDOVER_ENABLED`), til spørgsmål 1-5 er besvaret.
 >
 > Fortælleren sætter selv dette flueben:
 >
-> *"Jeg siger ja til, at Storvify gemmer bogen og oplæsningen af den og giver dem
-> videre, også når den er læst op med en kopi af min stemme, og også det
-> personlige, jeg har fortalt, fx om helbred eller tro. Vil jeg senere have
-> bogen slettet, kan jeg skrive til support@storvify.com."*
+> *"Jeg siger ja til, at bogen og oplæsningen gives videre, også det personlige og
+> min stemme"*
+>
+> Under fluebenet står linket "Læs, hvad du siger ja til". Det åbner denne tekst:
+>
+> - **Hvornår.** Den, du vælger, kan overtage bogen, når din konto slettes, eller
+>   hvis du dør. Personen skal selv sige ja først.
+> - **Det følger med.** Bogen og oplæsningen af den, også når den er læst op med en
+>   kopi af din stemme. Bogen rummer det personlige, du har fortalt, fx om helbred
+>   eller tro.
+> - **Det kan personen.** Læse og lytte, dele bogen med familien, give den videre
+>   og slette den. Personen kan ikke ændre den.
+> - **Det sletter vi.** Dine svar, dine optagelser og prøven af din stemme.
+> - **Hvis du fortryder.** Så længe du har din konto, kan du ændre dit valg. Er
+>   bogen givet videre, kan du skrive til support@storvify.com og få den slettet.
 >
 > Vi har fem spørgsmål:
 >
 > 1. **Følsomme oplysninger.** Bogen kan rumme helbred og tro og handle om andre
->    mennesker. Er fluebenet nok til, at vi må gemme bogen hos den nye ejer, når
+>    mennesker. Er fluebenet og linket nok til, at vi må gemme bogen hos den nye ejer, når
 >    fortællerens konto er væk? Hvad mangler der ellers? Og hvordan kan
 >    fortælleren trække det tilbage bagefter?
 > 2. **Stemmen.** Samtykket til stemmen falder væk med kontoen, og stemmeprøven
@@ -44,9 +55,8 @@ fra (`HANDOVER_ENABLED`), til spørgsmål 1-5 er besvaret.
 >
 > 5. **Valgt på forhånd og ved dødsfald.** Når bogen deles, kan fortælleren vælge,
 >    hvem der skal passe på den bagefter, med dette flueben: *"Jeg siger ja til, at
->    {navn} kan overtage bogen og oplæsningen af den, når min konto slettes, eller
->    hvis jeg dør. Det gælder også, når den er læst op med en kopi af min stemme,
->    og det personlige, jeg har fortalt, fx om helbred eller tro."* Er det nok til,
+>    {navn} kan overtage min bog og oplæsningen, også det personlige og min
+>    stemme"* og samme link til forklaringen. Er det nok til,
 >    at vi giver bogen til personen efter et dødsfald, og hvilken dokumentation
 >    skal vi se?
 >

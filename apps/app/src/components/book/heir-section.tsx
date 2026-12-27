@@ -1,14 +1,23 @@
 import { useChangeBookAccess } from '@storvify/api-client';
 import { HEIR_CONSENT_VERSION, type BookAccess } from '@storvify/shared';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useI18n } from '../../i18n/i18n';
+import { HandoverDetailsLink } from '../account/handover-details';
 import { FormError } from '../ui/form-error';
 
 const button = 'btn h-11 shrink-0 rounded-full border-0 bg-base-300 px-5 text-base font-bold';
 
 // Hvem der skal passe på bogen efter ejeren, i "Del bog" (docs/DOMAIN.md, "Giv
 // bogen videre"). Kun en, der har adgang, og kun med et flueben for sig.
-export function HeirSection({ bookId, access }: { bookId: string; access: BookAccess }) {
+export function HeirSection({
+  bookId,
+  access,
+  onRead,
+}: {
+  bookId: string;
+  access: BookAccess;
+  onRead: (event: MouseEvent<HTMLElement>) => void;
+}) {
   const { t } = useI18n();
   const { setHeir } = useChangeBookAccess(bookId);
   const [choosing, setChoosing] = useState(false);
@@ -62,15 +71,18 @@ export function HeirSection({ bookId, access }: { bookId: string; access: BookAc
             ))}
           </div>
           {next && (
-            <label className="flex cursor-pointer items-start gap-3">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(event) => setConsent(event.target.checked)}
-                className="checkbox checkbox-primary shrink-0"
-              />
-              <span className="min-w-0 text-15 leading-relaxed [overflow-wrap:anywhere]">{t('heir.consent', { name: next.name })}</span>
-            </label>
+            <div className="flex flex-col">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="checkbox checkbox-primary shrink-0"
+                />
+                <span className="min-w-0 font-medium leading-snug [overflow-wrap:anywhere]">{t('heir.consent', { name: next.name })}</span>
+              </label>
+              <HandoverDetailsLink onClick={onRead} />
+            </div>
           )}
           <div className="flex flex-wrap gap-2">
             <button

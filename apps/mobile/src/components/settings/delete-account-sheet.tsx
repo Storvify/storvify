@@ -1,5 +1,5 @@
 import { hasStatus, useCloseAccount, useHandoverOptions, useMyCredit } from '@storvify/api-client';
-import { chosenHandovers, formatPrice, handoverReady, heirChoices, type HandoverChoices, SUPPORT_EMAIL } from '@storvify/shared';
+import { chosenHandovers, formatPrice, handoverReady, heirChoices, type HandoverChoices } from '@storvify/shared';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
@@ -13,6 +13,7 @@ import { Sheet } from '../ui/sheet';
 import { Text } from '../ui/text';
 import { ErrorToast } from '../ui/toast';
 import { HandoverChoice } from './handover-choice';
+import { HandoverDetails } from './handover-details';
 
 /**
  * Slet konto fra indstillinger (docs/DOMAIN.md, "Sletning af konto"). Viser, hvad
@@ -32,6 +33,7 @@ export function DeleteAccountSheet({ userId, onClose }: { userId: string; onClos
   const choices = { ...heirChoices(options ?? []), ...changed };
   const [consent, setConsent] = useState(false);
   const [chosen, setChosen] = useState(false);
+  const [reading, setReading] = useState(false);
   const handovers = chosenHandovers(choices);
   const choosing = !!options?.length && !chosen;
   const lost = [
@@ -70,13 +72,16 @@ export function DeleteAccountSheet({ userId, onClose }: { userId: string; onClos
       onClose={onClose}
       header={
         <Text variant="h3" accessibilityRole="header" className="pb-3 font-sans-bold text-[22px] leading-[28px]">
-          {t('deleteAccount.title')}
+          {t(reading ? 'handoverDetails.title' : 'deleteAccount.title')}
         </Text>
       }
     >
       {(close) => (
-        <ScrollView alwaysBounceVertical={false} className="shrink grow-0" contentContainerClassName="gap-5 px-6 pb-4 pt-1">
-          {choosing ? (
+        // Nøglen: forklaringen skal begynde øverst.
+        <ScrollView key={reading ? 'details' : 'account'} alwaysBounceVertical={false} className="shrink grow-0" contentContainerClassName="gap-5 px-6 pb-4 pt-1">
+          {reading ? (
+            <HandoverDetails onBack={() => setReading(false)} />
+          ) : choosing ? (
             <>
               {options.map((option) => (
                 <HandoverChoice
@@ -88,7 +93,15 @@ export function DeleteAccountSheet({ userId, onClose }: { userId: string; onClos
               ))}
               {handovers.length > 0 ? (
                 <Checkbox checked={consent} onChange={setConsent}>
-                  <Text className="font-sans-medium">{t('handover.consent', { email: SUPPORT_EMAIL })}</Text>
+                  <Text className="font-sans-medium">{t('handover.consent')}</Text>
+                  <Text
+                    variant="bodySm"
+                    accessibilityRole="link"
+                    onPress={() => setReading(true)}
+                    className="py-2 font-sans-medium underline"
+                  >
+                    {t('handoverDetails.link')}
+                  </Text>
                 </Checkbox>
               ) : null}
               <View className="gap-2">

@@ -6,6 +6,7 @@ import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { FormError } from '../ui/form-error';
 import { useI18n } from '../../i18n/i18n';
 import { CheckIcon, CopyIcon, MailIcon, XIcon } from '../icons';
+import { HandoverDetails, useHandoverDetails } from '../account/handover-details';
 import { HeirSection } from './heir-section';
 
 const softButton = 'btn h-11 shrink-0 rounded-full border-0 bg-base-200 px-5 text-base font-bold hover:bg-base-300';
@@ -19,6 +20,13 @@ export function ShareBookDialog({ id, title, onClose }: { id: string; title: str
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useDragToClose(() => ref.current?.close());
   const { data: access, isError } = useBookAccess(id);
+  const details = useHandoverDetails();
+  // Træk ned i håndtaget for at lukke (mobil).
+  const handle = (
+    <div {...drag.handle} className="-mx-6 -mt-6 flex justify-center pb-5 pt-4 sm:hidden">
+      <SheetHandle />
+    </div>
+  );
 
   useEffect(() => {
     ref.current?.showModal();
@@ -30,34 +38,34 @@ export function ShareBookDialog({ id, title, onClose }: { id: string; title: str
         {...drag.sheet}
         className="modal-box flex flex-col gap-6 bg-base-100 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-17 sm:max-w-lg sm:p-8"
       >
-        <div>
-          {/* Træk ned i håndtaget for at lukke (mobil). */}
-          <div {...drag.handle} className="-mx-6 -mt-6 flex justify-center pb-5 pt-4 sm:hidden">
-            <SheetHandle />
+        {details.reading && <HandoverDetails handle={handle} onBack={details.back} />}
+        <div className={details.reading ? 'hidden' : 'contents'}>
+          <div>
+            {handle}
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="share-book-title" className="pt-2 text-22 font-bold leading-tight [overflow-wrap:anywhere]">
+                {t('share.title', { title })}
+              </h2>
+              <button
+                type="button"
+                onClick={() => ref.current?.close()}
+                aria-label={t('books.menu.close')}
+                className="btn btn-circle size-11 shrink-0 border-0 bg-base-200 hover:bg-base-300"
+              >
+                <XIcon className="size-5" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-start justify-between gap-4">
-            <h2 id="share-book-title" className="pt-2 text-22 font-bold leading-tight [overflow-wrap:anywhere]">
-              {t('share.title', { title })}
-            </h2>
-            <button
-              type="button"
-              onClick={() => ref.current?.close()}
-              aria-label={t('books.menu.close')}
-              className="btn btn-circle size-11 shrink-0 border-0 bg-base-200 hover:bg-base-300"
-            >
-              <XIcon className="size-5" />
-            </button>
-          </div>
+          <InviteByMail bookId={id} />
+          {isError && <FormError>{t('family.error')}</FormError>}
+          {access && (
+            <>
+              <People bookId={id} access={access} />
+              <HeirSection bookId={id} access={access} onRead={details.open} />
+              <ShareLink bookId={id} access={access} />
+            </>
+          )}
         </div>
-        <InviteByMail bookId={id} />
-        {isError && <FormError>{t('family.error')}</FormError>}
-        {access && (
-          <>
-            <People bookId={id} access={access} />
-            <HeirSection bookId={id} access={access} />
-            <ShareLink bookId={id} access={access} />
-          </>
-        )}
       </motion.div>
       <form method="dialog" className="modal-backdrop">
         <button type="submit">{t('books.menu.close')}</button>

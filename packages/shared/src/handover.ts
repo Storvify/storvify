@@ -4,11 +4,11 @@ import { BookCoverColorSchema } from './book';
 /** Slået fra, til juristen har svaret (specs/2026-12-26-giv-bogen-videre-design.md). */
 export const HANDOVER_ENABLED: boolean = false;
 
-/** Versionen af teksten ved fluebenet (`handover.consent`). Ny tekst, ny version. */
-export const HANDOVER_CONSENT_VERSION = '2';
+/** Versionen af teksten ved fluebenet (`handover.consent` og `handoverDetails`). Ny tekst, ny version. */
+export const HANDOVER_CONSENT_VERSION = '3';
 
-/** Versionen af teksten ved fluebenet (`heir.consent`). Ny tekst, ny version. */
-export const HEIR_CONSENT_VERSION = '1';
+/** Versionen af teksten ved fluebenet (`heir.consent` og `handoverDetails`). Ny tekst, ny version. */
+export const HEIR_CONSENT_VERSION = '2';
 
 /** Hvem der skal passe på bogen efter ejeren, eller null for ingen. */
 export const ChooseHeirSchema = z.union([
