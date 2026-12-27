@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   adminActions,
+  deleteExpiredThreads,
   feedback,
   profiles,
   supportMessages,
@@ -17,13 +18,14 @@ import {
 } from '@storvify/db';
 import * as schema from '@storvify/db';
 import {
+  PUBLIC_CONTACT_LIMIT_PER_HOUR,
   SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_EMAIL,
   SUPPORT_ATTACHMENT_UPLOADS_PER_HOUR,
   SUPPORT_RATE_LIMIT_PER_HOUR,
   type CreateCase,
 } from '@storvify/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,6 +48,7 @@ const STAFF = '00000000-0000-4000-8000-000000000003';
 let db: Db;
 let threads: SupportThreadsService;
 let cases: CasesService;
+let support: SupportService;
 let sent: SupportMail[];
 let brevoFails: boolean;
 
@@ -97,7 +100,8 @@ beforeEach(async () => {
   db = drizzle(client, { casing: 'snake_case' }) as unknown as Db;
   await db.insert(profiles).values([{ id: ANNA }, { id: BO }, { id: STAFF }]);
   threads = new SupportThreadsService(db, brevo, storage);
-  cases = new CasesService(db, new SupportService(db, threads, brevo), threads, storage);
+  support = new SupportService(db, threads, brevo);
+  cases = new CasesService(db, support, threads, storage);
 });
 
 /** Id'et på tråden bag et sagsnummer, til admin-kaldene. */
@@ -311,6 +315,15 @@ describe('mails med link til sagen', () => {
     expect(detail.messages.at(-1)!.text).toBe('Vi har refunderet');
   });
 
+  it('en adresse i vores svar kan klikkes på, og resten er ren tekst', async () => {
+    const created = await cases.create(ANNA, request);
+    await threads.reply(await threadId(created.number), STAFF, {
+      subject: 'Re',
+      body: 'Se <b>her</b>:\nhttps://storvify.com/hjaelp?a=1&b=2.',
+    });
+    expect(sent.at(-1)!.html).toContain('Se &lt;b&gt;her&lt;/b&gt;:<br><a href="https://storvify.com/hjaelp?a=1&amp;b=2"');
+  });
+
   it('svar på en mail fra en ukendt afsender har intet link', async () => {
     const thread = await threads.create(db, {
       origin: 'mail',
@@ -418,6 +431,48 @@ describe('misbrug', () => {
   it('en bekræftelse til login-mailen hilser med navnet', async () => {
     await cases.create(ANNA, { ...request, email: 'ANNA@example.com' });
     expect(sent[0]!.body).toContain('Anna');
+  });
+});
+
+describe('kontaktformularen på landingen', () => {
+  const message = { name: 'Anna', email: 'anna@example.com', message: 'Hej', locale: 'da' as const, website: '' };
+
+  it('bliver en sag i admin, men ikke i kontoen med samme mail, og sender ingen mail', async () => {
+    await support.createPublicContact('1.1.1.1', message);
+    const { items } = await threads.list({ offset: 0 });
+    expect(items).toMatchObject([{ customerEmail: 'anna@example.com', userId: null, preview: 'Hej' }]);
+    expect(await cases.list(ANNA)).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('gemmer intet, når det skjulte felt er udfyldt', async () => {
+    await support.createPublicContact('1.1.1.1', { ...message, website: 'https://spam.example' });
+    expect((await threads.list({ offset: 0 })).total).toBe(0);
+  });
+
+  it('afviser for mange fra samme IP, men ikke fra en anden', async () => {
+    for (let i = 0; i < PUBLIC_CONTACT_LIMIT_PER_HOUR; i++) await support.createPublicContact('1.1.1.1', message);
+    await expect(support.createPublicContact('1.1.1.1', message)).rejects.toMatchObject({ status: 429 });
+    await expect(support.createPublicContact('2.2.2.2', message)).resolves.toBeUndefined();
+  });
+});
+
+describe('sletning af gamle tråde', () => {
+  it('sletter kun tråde uden konto, hvis seneste besked er for gammel', async () => {
+    const add = async (subject: string, userId: string | null, age: string) => {
+      const thread = await threads.create(db, { origin: 'mail', customerEmail: 'x@example.com', userId, subject });
+      await db
+        .update(supportThreads)
+        .set({ createdAt: sql`now() - interval '3 years'`, lastMessageAt: sql`now() - ${age}::interval` })
+        .where(eq(supportThreads.id, thread.id));
+    };
+    await add('gammel uden konto', null, '12 months 1 day');
+    await add('nyere svar', null, '11 months');
+    await add('gammel med konto', ANNA, '2 years');
+
+    expect(await deleteExpiredThreads(db, 12)).toBe(1);
+    const left = await db.select({ subject: supportThreads.subject }).from(supportThreads);
+    expect(left.map((row) => row.subject).sort()).toEqual(['gammel med konto', 'nyere svar']);
   });
 });
 

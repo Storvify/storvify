@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
@@ -11,10 +12,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  CreateChapterReportSchema,
   CreateChapterRequestSchema,
   SaveAudioRequestSchema,
   type BookChapters,
   type ChapterRequest,
+  type CreateChapterReport,
   type CreateChapterRequest,
   type SaveAudioRequest,
 } from '@storvify/shared';
@@ -62,6 +65,18 @@ export class ChaptersController {
   ): Promise<ChapterRequest> {
     const { mimeType, audio } = rawAudio(contentType, body);
     return this.chapters.createAudioRequest(userId, id, index, input, mimeType, audio);
+  }
+
+  // "Anmeld teksten" om ét afsnit.
+  @Post(':index/reports')
+  @HttpCode(204)
+  report(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Param('index', ParseIntPipe) index: number,
+    @Body(new ZodValidationPipe(CreateChapterReportSchema)) input: CreateChapterReport,
+  ): Promise<void> {
+    return this.chapters.report(userId, id, index, input);
   }
 
   @Post('requests/:requestId/keep')

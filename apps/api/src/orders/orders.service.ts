@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { books, giftCards, orders, type Db } from '@storvify/db';
+import { bookAccess, books, giftCards, orders, type Db } from '@storvify/db';
 import type { Order, Orders } from '@storvify/shared';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { DB } from '../db/db.module';
@@ -41,9 +41,10 @@ export class OrdersService {
   async list(userId: string): Promise<Orders> {
     const [bookRows, giftRows] = await Promise.all([
       this.db
-        .select({ order: orders, title: books.title, deletedAt: books.deletedAt })
+        .select({ order: orders, title: books.title, deletedAt: books.deletedAt, accessId: bookAccess.id })
         .from(orders)
-        .innerJoin(books, eq(books.id, orders.bookId))
+        .leftJoin(books, eq(books.id, orders.bookId))
+        .leftJoin(bookAccess, and(eq(bookAccess.bookId, orders.bookId), eq(bookAccess.userId, userId)))
         .where(and(eq(orders.userId, userId), isNotNull(orders.paidAt))),
       this.db
         .select()
@@ -56,11 +57,13 @@ export class OrdersService {
       refundTotals(this.db, 'gift', giftRows.map((row) => row.id)),
     ]);
     const list: Order[] = [
-      ...bookRows.map(({ order, title, deletedAt }): Order => ({
+      ...bookRows.map(({ order, title, deletedAt, accessId }): Order => ({
         ...base(order, bookRefunds.get(order.id)?.succeeded),
         kind: 'book',
-        // En slettet bog kan ikke åbnes, men købet står der stadig.
-        book: { id: deletedAt ? null : order.bookId, title },
+        // En slettet bog kan ikke åbnes, og det kan en, man har betalt for en
+        // anden, heller ikke, men købet står der stadig.
+        // Titlen er tom, når bogen er slettet helt.
+        book: { id: deletedAt || !accessId ? null : order.bookId, title: title ?? '' },
       })),
       ...giftRows.map((row): Order => ({ ...base(row, giftRefunds.get(row.id)?.succeeded), kind: 'gift', gift: toGift(row) })),
     ];

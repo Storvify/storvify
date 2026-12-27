@@ -1,7 +1,7 @@
 import { GoneException, HttpException } from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
 import * as schema from '@storvify/db';
-import { bookAccess, type Db } from '@storvify/db';
+import { bookAccess, books as booksTable, profiles, type Db } from '@storvify/db';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -23,7 +23,7 @@ const COUSIN = '00000000-0000-4000-8000-000000000003';
 let db: Db;
 let access: AccessService;
 let bookId: string;
-let sent: { to: string; body: string }[];
+let sent: { to: string; body: string; html: string }[];
 
 beforeEach(async () => {
   const client = new PGlite();
@@ -44,7 +44,7 @@ beforeEach(async () => {
 
   sent = [];
   const brevo = {
-    send: async (mail: { to: string; body: string }) => {
+    send: async (mail: { to: string; body: string; html: string }) => {
       sent.push(mail);
       return 'brevo-1@smtp-relay.mailin.fr';
     },
@@ -86,6 +86,17 @@ describe('invitationer', () => {
     expect(sent[0]!.body).toContain('Log ind');
     expect(sent[0]!.body).not.toContain('Opret');
     expect(sent[1]!.body).toContain('Opret en gratis konto');
+  });
+
+  // Afsenderen bestemmer selv navn og titel, og mailen går til fremmede.
+  it('navn og titel kan ikke lægge HTML ind i mailen', async () => {
+    await db.update(profiles).set({ name: '<a href="https://ond.test">Klik</a>' }).where(eq(profiles.id, CREATOR));
+    await db.update(booksTable).set({ title: '<img src=x>' }).where(eq(booksTable.id, bookId));
+    await access.inviteByEmail(CREATOR, bookId, { email: 'ny@example.com' });
+
+    expect(sent[0]!.html).toContain(`/invite/${token(sent[0]!.body)}"`);
+    expect(sent[0]!.html).not.toContain('<a href="https://ond.test">');
+    expect(sent[0]!.html).not.toContain('<img src=x>');
   });
 
   it('et delelink virker for flere, til skaberen lukker det, og givet adgang bliver', async () => {

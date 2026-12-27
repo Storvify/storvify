@@ -64,7 +64,7 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 const contains = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 
 // "SV-1001", "sv1001" eller "1001".
-const orderNumber = (q: string) => {
+export const orderNumber = (q: string) => {
   const match = /^(?:sv-?)?(\d{4,9})$/i.exec(q);
   return match ? Number(match[1]) : null;
 };
@@ -474,7 +474,7 @@ export class CustomersService {
       this.db
         .select({ order: orders, title: books.title })
         .from(orders)
-        .innerJoin(books, eq(books.id, orders.bookId))
+        .leftJoin(books, eq(books.id, orders.bookId))
         .where(and(eq(orders.userId, userId), isNotNull(orders.paidAt))),
       this.db
         .select()
@@ -508,7 +508,7 @@ export class CustomersService {
         return {
           ...common(order),
           kind: 'book',
-          title,
+          title: title ?? '',
           stripeUrl: stripeDashboardUrl(stripeId),
           refunds: purchaseRefunds(bookRefunds.get(order.id), stripeId ? order.amount : null, null),
         };

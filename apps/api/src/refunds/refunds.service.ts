@@ -320,16 +320,19 @@ export class RefundsService {
 
     if (target.kind === 'book') {
       // Kun hvis ordren er bogens nyeste betalte køb; ellers er bogen købt igen.
-      const newer = tx
-        .select({ id: orders.id })
-        .from(orders)
-        .where(and(eq(orders.bookId, purchase.bookId!), gt(orders.paidAt, purchase.paidAt)));
-      await tx
-        .update(books)
-        .set({ paidAt: null })
-        .where(and(eq(books.id, purchase.bookId!), sql`not exists (${newer})`));
+      // Er bogen slettet helt, er der intet at låse.
+      if (purchase.bookId) {
+        const newer = tx
+          .select({ id: orders.id })
+          .from(orders)
+          .where(and(eq(orders.bookId, purchase.bookId), gt(orders.paidAt, purchase.paidAt)));
+        await tx
+          .update(books)
+          .set({ paidAt: null })
+          .where(and(eq(books.id, purchase.bookId), sql`not exists (${newer})`));
+        this.logger.log(`Bog ${purchase.bookId} er refunderet og låst igen`);
+      }
       await releaseCredit(tx, target.id);
-      this.logger.log(`Bog ${purchase.bookId} er refunderet og låst igen`);
       return;
     }
     const [cancelled] = await tx

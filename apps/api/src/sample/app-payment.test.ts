@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import * as schema from '@storvify/db';
 import { books, creditEntries, orders, profiles, storeReports, type Db } from '@storvify/db';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -132,6 +132,20 @@ describe('køb i mobilappen', () => {
     await credit(10000);
     await service.pay(USER, bookId, { ...input, useCredit: true });
     expect(intents.get('pi_1')!.amount).toBe(14900);
+  });
+
+  it('under 18 på iPhone kan kun købe med et gavekort, der dækker det hele', async () => {
+    const year = new Date().getUTCFullYear();
+    await db.update(profiles).set({ birthDate: `${year - 16}-01-01` });
+    await credit(10000);
+    const young = { ...input, useCredit: true, store: 'apple' } as const;
+    await expect(service.pay(USER, bookId, young)).rejects.toBeInstanceOf(ForbiddenException);
+    // Intet hænger: ingen ordre, og gavekortet er der stadig.
+    expect(await db.select().from(orders)).toHaveLength(0);
+    expect(await creditBalance(db, USER, 'dkk')).toBe(10000);
+
+    await credit(14900);
+    expect(await service.pay(USER, bookId, young)).toEqual({ paid: true, clientSecret: null });
   });
 
   it('dækker gavekortet det hele, er bogen betalt uden Stripe og uden melding', async () => {

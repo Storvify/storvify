@@ -1,0 +1,13 @@
+{
+  "payer.subject": "{from} is asking you to pay for a book",
+  "payer.kicker": "The book is waiting for you",
+  "payer.title": "{from} needs your help",
+  "payer.lead": "{from} is making a book on Storvify and is asking you to pay for it.",
+  "payer.buttonNew": "Create account and see the price",
+  "payer.buttonMember": "Sign in and see the price",
+  "payer.note": "You must be 18 or over to pay. You can also say no thanks on the page. The link works for {days} days.",
+  "payer.textNew": "Hi\n\n{from} is making the book \"{title}\" on Storvify and is asking you to pay for it.\n\nCreate a free account to see the price:\n{url}\n\nYou must be 18 or over to pay. You can also say no thanks on the page. The link works for {days} days.\n\nBest regards\nStorvify",
+  "payer.textMember": "Hi\n\n{from} is making the book \"{title}\" on Storvify and is asking you to pay for it.\n\nSign in and see the price here:\n{url}\n\nYou must be 18 or over to pay. You can also say no thanks on the page. The link works for {days} days.\n\nBest regards\nStorvify",
+  "payer.footer": "You are receiving this email because {from} entered your address on Storvify.",
+  "payer.someone": "Someone in your family"
+}

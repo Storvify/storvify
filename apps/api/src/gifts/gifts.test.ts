@@ -192,6 +192,19 @@ describe('gavebeviser', () => {
     expect((await gifts.preview(OTHER, code)).redeemed).toBe('byOther');
   });
 
+  it('en indløst gave kan ikke bruges igen, når kontoen, der indløste den, er slettet', async () => {
+    const code = await gift({ recipientEmail: 'r@example.com' });
+    await db.update(giftCards).set({ sentAt: new Date() }).where(eq(giftCards.code, code));
+    await gifts.redeem(RECIPIENT, code);
+    await db.execute(sql`delete from auth.users where id = ${RECIPIENT}`);
+
+    expect((await gifts.publicPreview('1.2.3.4', code)).state).toBe('redeemed');
+    await expect(gifts.redeem(OTHER, code)).rejects.toBeInstanceOf(ConflictException);
+    // En ny konto med samme mail får den heller ikke af sig selv.
+    await db.execute(sql`update auth.users set email = 'r@example.com', email_confirmed_at = now() where id = ${OTHER}`);
+    expect(await grantGiftCredit(db, OTHER, BASE)).toEqual([]);
+  });
+
   it('advarer, når en mail-gave åbnes af en konto med en anden mail', async () => {
     const code = await gift({ recipientEmail: 'Mor@Example.com' });
     expect((await gifts.preview(OTHER, code, 'o@example.com')).sentToOtherEmail).toBe(true);

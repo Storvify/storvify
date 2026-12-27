@@ -38,12 +38,13 @@ const columns = {
   theme: profiles.theme,
   onboarded: sql<boolean>`${profiles.onboardedAt} is not null`,
   avatarPath: profiles.avatarPath,
+  closedAt: profiles.closedAt,
 };
 
 // En konto er ny i et døgn, til opslaget, den kom fra (setSourcePost).
 const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
 
-type ProfileRow = Omit<Profile, 'avatarUrl'> & { avatarPath: string | null };
+type ProfileRow = Omit<Profile, 'avatarUrl' | 'closedAt'> & { avatarPath: string | null; closedAt: Date | null };
 
 @Injectable()
 export class ProfilesService {
@@ -171,7 +172,8 @@ export class ProfilesService {
     if (error) this.logger.error(`Could not remove the old avatar ${path}: ${error.message}`);
   }
 
-  private async toProfile({ avatarPath, ...row }: ProfileRow): Promise<Profile> {
+  private async toProfile({ avatarPath, closedAt, ...rest }: ProfileRow): Promise<Profile> {
+    const row = { ...rest, closedAt: closedAt?.toISOString() ?? null };
     if (!avatarPath) return { ...row, avatarUrl: null };
     const { data, error } = await this.avatars.createSignedUrl(avatarPath, AVATAR_URL_SECONDS);
     if (error) this.logger.error(`Could not sign the avatar for ${row.id}: ${error.message}`);

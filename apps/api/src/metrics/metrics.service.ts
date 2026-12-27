@@ -172,11 +172,11 @@ export class MetricsService {
   }
 
   // Betalende kunder: betalte bøger og gavekort. Et gavekort købt uden konto
-  // (eller fra en slettet konto) tæller som sin egen kunde. Et gavekort, vi
+  // og et køb fra en slettet konto tæller hver som sin egen kunde. Et gavekort, vi
   // har udstedt fra admin, er ikke betalt af nogen og tæller ikke.
   private payingCustomers() {
     const payments = this.db
-      .select({ payer: sql<string>`${orders.userId}::text`.as('payer'), paidAt: orders.paidAt })
+      .select({ payer: sql<string>`coalesce(${orders.userId}::text, ${orders.id}::text)`.as('payer'), paidAt: orders.paidAt })
       .from(orders)
       .where(isNotNull(orders.paidAt))
       .unionAll(

@@ -33,7 +33,7 @@ async function claimGiftsByEmail(db: Exec, userId: string): Promise<string[]> {
     .where(
       and(
         sql`lower(trim(${giftCards.recipientEmail})) = ${email}`,
-        isNull(giftCards.redeemedBy),
+        isNull(giftCards.redeemedAt),
         isNull(giftCards.cancelledAt),
         isNotNull(giftCards.paidAt),
         isNotNull(giftCards.sentAt),
@@ -46,7 +46,7 @@ async function claimGiftsByEmail(db: Exec, userId: string): Promise<string[]> {
     const [row] = await db
       .update(giftCards)
       .set({ redeemedBy: userId, redeemedAt: new Date() })
-      .where(and(eq(giftCards.id, gift.id), isNull(giftCards.redeemedBy), isNull(giftCards.cancelledAt)))
+      .where(and(eq(giftCards.id, gift.id), isNull(giftCards.redeemedAt), isNull(giftCards.cancelledAt)))
       .returning({ id: giftCards.id });
     if (row) claimed.push(row.id);
   }

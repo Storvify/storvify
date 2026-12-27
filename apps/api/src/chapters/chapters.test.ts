@@ -13,6 +13,7 @@ import {
   bookSetupSteps,
   books,
   bookWritings,
+  chapterReports,
   chapterRequests,
   storyBibles,
   type Db,
@@ -122,6 +123,34 @@ describe('ønsker om ændringer', () => {
       service.createRequest(OTHER_ID, bookId, 0, { wish: 'Gør det kortere' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.approve(OTHER_ID, bookId)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('"Det har jeg ikke sagt" er både et ønske og en melding med kun det afsnit', async () => {
+    await service.createRequest(OWNER_ID, bookId, 0, {
+      wish: 'Det var ikke i 1964', paragraphId: 'p1', notSaid: true,
+    });
+    expect(await db.select().from(chapterRequests)).toMatchObject([{ notSaid: true, paragraphId: 'p1' }]);
+    expect(await db.select().from(chapterReports)).toMatchObject([
+      { reason: 'not_said', text: 'Vi flyttede til Vejle i 1964.', note: null },
+    ]);
+  });
+
+  it('oplæsningens forslag til et afvist afsnit står ikke som et ønske i gennemlæsningen', async () => {
+    await db.insert(chapterRequests).values({ chapterId, input: 'text', wish: '', audioBlocked: true, baseVersion: 1 });
+    expect((await service.get(OWNER_ID, bookId)).chapters[0]!.request).toBeNull();
+  });
+
+  it('et afsnit kan anmeldes i en låst bog, men ikke af en, der ikke kan læse den', async () => {
+    await db.update(bookChapters).set({ lockedAt: new Date() });
+    const input = { paragraphId: 'p2', reason: 'offensive' } as const;
+    await expect(service.report(OTHER_ID, bookId, 0, input)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.report(OWNER_ID, bookId, 0, { ...input, paragraphId: 'p9' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await service.report(OWNER_ID, bookId, 0, input);
+    expect(await db.select().from(chapterReports)).toMatchObject([
+      { userId: OWNER_ID, reason: 'offensive', text: 'Bageriet lå på hjørnet, og der duftede altid af brød.' },
+    ]);
   });
 
   it('et kapitel har højst ét åbent ønske ad gangen', async () => {

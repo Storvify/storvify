@@ -3,5 +3,13 @@
   "invite.subjectNoName": "You're invited to read a book on Storvify",
   "invite.textNew": "Hi\n\n{fromLine} has shared the book \"{title}\" with you on Storvify, so you can read it and listen to it.\n\nCreate a free account to open the book. It only takes a moment and costs nothing:\n{url}\n\nOnce you've signed up, the book will be in your library.\n\nBest regards\nStorvify",
   "invite.textMember": "Hi\n\n{fromLine} has shared the book \"{title}\" with you on Storvify, so you can read it and listen to it.\n\nSign in and see the book here:\n{url}\n\nOnce you've accepted, the book will be in your library.\n\nBest regards\nStorvify",
+  "invite.kicker": "Shared with you",
+  "invite.title": "{fromLine} has shared their book with you",
+  "invite.lead": "You can now read it and listen to it.",
+  "invite.buttonNew": "Create account and open the book",
+  "invite.buttonMember": "Sign in and open the book",
+  "invite.noteNew": "The account is free. Once you've signed up, the book will be in your library.",
+  "invite.noteMember": "Once you've accepted, the book will be in your library.",
+  "invite.footer": "You are receiving this email because a book was shared with you on Storvify.",
   "invite.someone": "Someone in your family"
 }

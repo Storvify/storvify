@@ -7,9 +7,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { bookChapters, bookWritings, chapterRequests, isUniqueViolation, type Db } from '@storvify/db';
+import { bookChapters, bookWritings, chapterReports, chapterRequests, isUniqueViolation, type Db } from '@storvify/db';
 import {
   AUDIO_BUCKET,
+  chapterRequestJob,
   countWords,
   OPEN_REQUEST_STATUSES,
   QUEUES,
@@ -17,6 +18,7 @@ import {
   type BookChapters,
   type ChapterRequest,
   type ChapterRequestJob,
+  type CreateChapterReport,
   type CreateChapterRequest,
   type SaveAudioRequest,
 } from '@storvify/shared';
@@ -91,9 +93,13 @@ export class ChaptersService {
             .select()
             .from(chapterRequests)
             .where(
-              inArray(
-                chapterRequests.chapterId,
-                rows.map((row) => row.id),
+              and(
+                inArray(
+                  chapterRequests.chapterId,
+                  rows.map((row) => row.id),
+                ),
+                // Oplæsningens egne forslag vises ved lyden (BookAudioService).
+                eq(chapterRequests.audioBlocked, false),
               ),
             )
             .orderBy(desc(chapterRequests.createdAt));
@@ -148,8 +154,9 @@ export class ChaptersService {
       input: 'text',
       wish: input.wish,
       paragraphId: input.paragraphId ?? null,
+      notSaid: input.notSaid ?? false,
       baseVersion: chapter.version,
-    });
+    }, this.notSaidReport(userId, chapter, input));
   }
 
   async createAudioRequest(
@@ -171,14 +178,49 @@ export class ChaptersService {
         chapterId: chapter.id,
         input: 'audio',
         paragraphId: input.paragraphId ?? null,
+        notSaid: input.notSaid ?? false,
         audioPath: path,
         audioDurationMs: input.durationMs,
         baseVersion: chapter.version,
-      });
+      }, this.notSaidReport(userId, chapter, input));
     } catch (err) {
       await this.audio.remove([path]);
       throw err;
     }
+  }
+
+  /**
+   * En melding om et afsnit ("Anmeld teksten"). Alle, der kan læse bogen, kan
+   * melde, også i smagsprøven og en færdig bog. Teksten ændres ikke.
+   */
+  async report(userId: string, bookId: string, index: number, input: CreateChapterReport): Promise<void> {
+    // get afgør, hvad brugeren må læse (før købet kun kapitel 1).
+    const readable = (await this.get(userId, bookId)).chapters.find((c) => c.index === index);
+    const paragraph = readable?.paragraphs.find((p) => p.id === input.paragraphId);
+    if (!paragraph) throw new NotFoundException(`Paragraph ${input.paragraphId} is not in chapter ${index}`);
+    const [chapter] = await this.db
+      .select({ id: bookChapters.id })
+      .from(bookChapters)
+      .where(and(eq(bookChapters.bookId, bookId), eq(bookChapters.index, index)));
+    await this.db.insert(chapterReports).values({
+      chapterId: chapter!.id,
+      userId,
+      reason: input.reason,
+      text: paragraph.text,
+      // Kun "Noget andet" har en tekst; den gemmes ikke ved de faste grunde.
+      note: input.reason === 'other' ? input.note || null : null,
+    });
+  }
+
+  // "Det har jeg ikke sagt" om et afsnit er også en melding til os, så vi kan
+  // se, hvor AI'en digter. Ønsket selv sendes ikke med.
+  private notSaidReport(
+    userId: string,
+    chapter: { id: string; content: { id: string; text: string }[] },
+    { notSaid, paragraphId }: { notSaid?: boolean; paragraphId?: string },
+  ): typeof chapterReports.$inferInsert | null {
+    const paragraph = notSaid ? chapter.content.find((p) => p.id === paragraphId) : undefined;
+    return paragraph ? { chapterId: chapter.id, userId, reason: 'not_said', text: paragraph.text } : null;
   }
 
   /**
@@ -273,10 +315,17 @@ export class ChaptersService {
     return chapter;
   }
 
-  private async insertRequest(values: typeof chapterRequests.$inferInsert) {
+  private async insertRequest(
+    values: typeof chapterRequests.$inferInsert,
+    report: typeof chapterReports.$inferInsert | null,
+  ) {
     let row: RequestRow;
     try {
-      [row] = (await this.db.insert(chapterRequests).values(values).returning()) as [RequestRow];
+      row = await this.db.transaction(async (tx) => {
+        const [created] = await tx.insert(chapterRequests).values(values).returning();
+        if (report) await tx.insert(chapterReports).values(report);
+        return created!;
+      });
     } catch (err) {
       // Det unikke indeks fanger to ønsker sendt på samme tid.
       if (isUniqueViolation(err)) {
@@ -284,17 +333,7 @@ export class ChaptersService {
       }
       throw err;
     }
-    // Ønskets id som job-id, så samme ønske aldrig køres to gange.
-    await this.queue.add(
-      'chapter-request',
-      { requestId: row.id },
-      {
-        jobId: row.id,
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 30_000 },
-        removeOnComplete: true,
-      },
-    );
+    await this.queue.add('chapter-request', { requestId: row.id }, chapterRequestJob(row.id));
     return toRequest(row);
   }
 

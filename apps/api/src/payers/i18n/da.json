@@ -1,0 +1,13 @@
+{
+  "payer.subject": "{from} beder dig betale for en bog",
+  "payer.kicker": "Bogen venter på dig",
+  "payer.title": "{from} har brug for din hjælp",
+  "payer.lead": "{from} er ved at lave en bog på Storvify og beder dig betale for den.",
+  "payer.buttonNew": "Opret konto og se prisen",
+  "payer.buttonMember": "Log ind og se prisen",
+  "payer.note": "Du skal være fyldt 18 år for at betale. Du kan også sige nej tak på siden. Linket virker i {days} dage.",
+  "payer.textNew": "Hej\n\n{from} er ved at lave bogen \"{title}\" på Storvify og beder dig betale for den.\n\nOpret en gratis konto for at se prisen:\n{url}\n\nDu skal være fyldt 18 år for at betale. Du kan også sige nej tak på siden. Linket virker i {days} dage.\n\nVenlig hilsen\nStorvify",
+  "payer.textMember": "Hej\n\n{from} er ved at lave bogen \"{title}\" på Storvify og beder dig betale for den.\n\nLog ind og se prisen her:\n{url}\n\nDu skal være fyldt 18 år for at betale. Du kan også sige nej tak på siden. Linket virker i {days} dage.\n\nVenlig hilsen\nStorvify",
+  "payer.footer": "Du får denne mail, fordi {from} har skrevet din adresse på Storvify.",
+  "payer.someone": "En fra din familie"
+}

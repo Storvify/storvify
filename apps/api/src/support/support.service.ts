@@ -2,11 +2,13 @@ import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from
 import { contactRequests, feedback, profiles, supportMessages, supportThreads, type Db } from '@storvify/db';
 import {
   caseUrl,
+  PUBLIC_CONTACT_LIMIT_PER_HOUR,
   SUPPORT_EMAIL,
   SUPPORT_RATE_LIMIT_PER_HOUR,
   supportReplySubject,
   type CreateContactRequest,
   type CreateFeedback,
+  type CreatePublicContact,
   type Locale,
 } from '@storvify/shared';
 import { and, count, eq, gt, sql } from 'drizzle-orm';
@@ -16,11 +18,17 @@ import { BrevoService } from '../mail/brevo.service';
 import { confirmationMail } from './support-mail';
 import { SupportThreadsService } from './support-threads.service';
 
+const HOUR_MS = 60 * 60 * 1000;
+
 type SupportTable = typeof feedback | typeof contactRequests;
 
 // Feedback og henvendelser fra appen. Admin læser dem i AdminSupportService.
 @Injectable()
 export class SupportService {
+  // Beskeder fra landingen pr. IP den seneste time. I hukommelsen, fordi api'en
+  // kører som én proces, og så IP'en aldrig gemmes.
+  private readonly publicSent = new Map<string, number[]>();
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly threads: SupportThreadsService,
@@ -83,6 +91,47 @@ export class SupportService {
     });
     await this.brevo.send({ to: input.email, ...mail, replyTo: SUPPORT_EMAIL });
     return { threadId: thread.id, number: thread.number };
+  }
+
+  // Kontaktformularen på landingen. Mailen er ikke bekræftet, så sagen kobles
+  // aldrig til en konto, selvom mailen findes; ellers kunne en fremmed skrive
+  // i kundens sager i appen. Af samme grund sendes ingen bekræftelse, så
+  // formularen ikke kan bruges til at sende mails til andre.
+  async createPublicContact(ip: string, input: CreatePublicContact): Promise<void> {
+    if (input.website) return;
+    this.limitPublic(ip);
+    await this.db.transaction(async (tx) => {
+      const thread = await this.threads.create(tx, {
+        origin: 'contact',
+        customerEmail: input.email,
+        customerName: input.name,
+        subject: '',
+        locale: input.locale,
+      });
+      const subject = supportReplySubject(input.locale, 'contact', thread.number);
+      await tx.update(supportThreads).set({ subject }).where(eq(supportThreads.id, thread.id));
+      await tx.insert(supportMessages).values({
+        threadId: thread.id,
+        direction: 'in',
+        status: 'received',
+        fromEmail: input.email,
+        fromName: input.name,
+        subject,
+        body: input.message,
+      });
+    });
+  }
+
+  private limitPublic(ip: string): void {
+    const since = Date.now() - HOUR_MS;
+    for (const [key, times] of this.publicSent) {
+      if (times.at(-1)! <= since) this.publicSent.delete(key);
+    }
+    const recent = (this.publicSent.get(ip) ?? []).filter((time) => time > since);
+    if (recent.length >= PUBLIC_CONTACT_LIMIT_PER_HOUR) {
+      throw new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    this.publicSent.set(ip, [...recent, Date.now()]);
   }
 
   // Højst SUPPORT_RATE_LIMIT_PER_HOUR af hver slags pr. bruger den seneste time.

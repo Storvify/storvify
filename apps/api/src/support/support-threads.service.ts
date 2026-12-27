@@ -36,7 +36,7 @@ import { DB } from '../db/db.module';
 import { attachToMessage, saveAttachment, type UploadedFile } from './attachments';
 import { BrevoService } from '../mail/brevo.service';
 import { SupportStorage } from './support-storage';
-import { replyFooter } from './support-mail';
+import { replyMail } from './support-mail';
 
 /** Db eller en transaktion fra db.transaction(). */
 export type Tx = Db | Transaction;
@@ -317,14 +317,13 @@ export class SupportThreadsService {
     );
     // Kan kunden se sagen i appen, beder mailen dem svare der. Linket gemmes
     // ikke i beskeden.
-    const footer =
+    const supportCase =
       thread.userId && thread.origin !== 'feedback'
-        ? replyFooter(thread.locale ?? 'da', caseUrl(thread.number))
-        : '';
+        ? { number: thread.number, url: caseUrl(thread.number) }
+        : null;
     const messageId = await this.brevo.send({
       to: thread.customerEmail,
-      subject: input.subject,
-      body: input.body + footer,
+      ...replyMail(thread.locale ?? 'da', { subject: input.subject, body: input.body, supportCase }),
       replyTo: SUPPORT_EMAIL,
       attachments,
     });

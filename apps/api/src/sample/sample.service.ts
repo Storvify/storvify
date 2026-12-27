@@ -1,10 +1,12 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { audioTracks, bookChapters, books, creditEntries, giftCards, orders, voices, type Db, type Tx } from '@storvify/db';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { audioTracks, bookChapters, books, creditEntries, giftCards, orders, profiles, voices, type Db, type Tx } from '@storvify/db';
 import {
   BOOK_AUDIO_BUCKET,
   bookPages,
+  bookPath,
   BASE_PAGES,
+  isAdult,
   isPageChoice,
   JOB_NAMES,
   pagesPrice,
@@ -22,7 +24,7 @@ import {
   type TeaserAudioJob,
 } from '@storvify/shared';
 import type { Queue } from 'bullmq';
-import { and, desc, eq, exists, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, exists, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { ENV } from 'varlock/env';
 import { BookAudioService, SIGNED_URL_SECONDS } from '../book-audio/book-audio.service';
@@ -35,6 +37,7 @@ import { sendDueGiftsNow } from '../gifts/send-now';
 import { queuePurchase, queueUnused } from '../store-reports/store-reports';
 import { creditCouponName, extraPagesLine } from '../stripe/checkout-lines';
 import { STRIPE } from '../stripe/stripe.module';
+import { claimRequest, findPayerRequest, useUpRequests } from '../payers/payer-requests';
 import { cancelBookIntents, releaseStaleIntents } from './payment-intents';
 import { paymentPending } from './payment-pending';
 
@@ -187,6 +190,38 @@ export class SampleService {
     );
   }
 
+  /** Er bogen klar til at blive købt i den længde? Ellers kastes der. */
+  async choosePages(creatorId: string, bookId: string, pages?: number) {
+    const { book, paid } = await this.sampleBook(creatorId, bookId);
+    if (paid) throw new ConflictException('The book is already paid');
+    // Længden vælges mellem bogtypens og den, materialet kan bære
+    // (docs/DOMAIN.md, "Sider og pris").
+    const chosen = pages ?? bookPages(book.templateId);
+    if (!isPageChoice(book.templateId, await this.books.toldMinutesPerTopic(bookId), chosen)) {
+      throw new BadRequestException('The length is not available');
+    }
+    return { book, chosen };
+  }
+
+  // Skaberen betaler selv, eller en voksen gør det (docs/DOMAIN.md, "En voksen
+  // betaler"). Den voksne betaler hele prisen for den længde, skaberen valgte.
+  private async payerFor(userId: string, bookId: string) {
+    const request = await findPayerRequest(this.db, userId, bookId);
+    if (!request) return null;
+    if (request.usedUp) throw new ConflictException('The book is already paid');
+    if (!isAdult(await this.birthDate(userId))) throw new ForbiddenException('Only an adult can pay for others');
+    await claimRequest(this.db, request.id, userId);
+    return request;
+  }
+
+  private async birthDate(userId: string): Promise<string | null> {
+    const [profile] = await this.db
+      .select({ birthDate: profiles.birthDate })
+      .from(profiles)
+      .where(eq(profiles.id, userId));
+    return profile?.birthDate ?? null;
+  }
+
   // Fælles for købet på web og i mobilappen: længden tjekkes, ældre køb
   // stoppes, ordren oprettes, og kreditten reserveres. due 0: kreditten
   // betalte det hele, og bogen er betalt.
@@ -199,16 +234,12 @@ export class SampleService {
       waiveWithdrawal: boolean;
       store?: Store | null;
       storeToken?: string | null;
+      // Kun gavekort: brugeren må ikke betale det, kreditten ikke dækker.
+      creditOnly?: boolean;
     },
   ) {
-    const { book, paid } = await this.sampleBook(userId, bookId);
-    if (paid) throw new ConflictException('The book is already paid');
-    // Længden vælges mellem bogtypens og den, materialet kan bære
-    // (docs/DOMAIN.md, "Sider og pris").
-    const chosen = input.pages ?? bookPages(book.templateId);
-    if (!isPageChoice(book.templateId, await this.books.toldMinutesPerTopic(bookId), chosen)) {
-      throw new BadRequestException('The length is not available');
-    }
+    const payer = await this.payerFor(userId, bookId);
+    const { book, chosen } = await this.choosePages(payer?.creatorId ?? userId, bookId, payer?.pages ?? input.pages);
     // Grundprisen er Stripe-prisen. En længere bog får en linje mere med det,
     // siderne ud over grundprisens koster.
     const extraPages = chosen - BASE_PAGES;
@@ -219,7 +250,7 @@ export class SampleService {
 
     await this.grantCredit(userId, base);
     // Et tidligere køb, der ikke blev betalt, kan holde på kreditten.
-    await this.cancelOpenCheckouts(bookId);
+    await this.cancelOpenCheckouts(userId, bookId);
     await cancelBookIntents(this.db, this.stripe, bookId);
     await releaseStaleIntents(this.db, this.stripe, userId);
 
@@ -229,12 +260,15 @@ export class SampleService {
         .values({
           bookId,
           userId,
+          template: book.templateId,
           withdrawalWaivedAt: input.waiveWithdrawal ? new Date() : null,
           store: input.store ?? null,
           storeToken: input.storeToken ?? null,
         })
         .returning();
-      const credit = input.useCredit ? await reserveCredit(tx, userId, order!.id, base.currency, total) : 0;
+      const credit = input.useCredit && !payer ? await reserveCredit(tx, userId, order!.id, base.currency, total) : 0;
+      // Fejlen ruller ordren og den reserverede kredit tilbage.
+      if (input.creditOnly && credit < total) throw new ForbiddenException('Too young to pay in the app');
       if (credit === total) {
         await tx
           .update(orders)
@@ -249,13 +283,16 @@ export class SampleService {
       this.logger.log(`Book ${bookId} is paid with credit`);
       await this.afterPaid(bookId, orderId);
     }
-    return { book, base, orderId, credit, due: total - credit, extraPages, bookExtraPages };
+    return { book, base, orderId, credit, due: total - credit, extraPages, bookExtraPages, byPayer: payer !== null };
   }
 
   // Købet i mobilappen (docs/DOMAIN.md, "Køb i mobilappen"): appen åbner
   // Stripes ark med clientSecret, og webhooken markerer bogen betalt.
   async pay(userId: string, bookId: string, input: AppPaymentInput, email?: string): Promise<AppPayment> {
-    const { base, orderId, due, bookExtraPages } = await this.openOrder(userId, bookId, input);
+    // Apple kræver en forældrespærring, hvis yngre får betalingen tilbudt
+    // (docs/DOMAIN.md, "Køb i mobilappen"). Google har ikke kravet.
+    const creditOnly = input.store !== 'google' && !isAdult(await this.birthDate(userId));
+    const { base, orderId, due, bookExtraPages } = await this.openOrder(userId, bookId, { ...input, creditOnly });
     if (due === 0) return { paid: true, clientSecret: null };
     let intent: Stripe.PaymentIntent;
     try {
@@ -293,12 +330,12 @@ export class SampleService {
     { pages, embedded = false, useCredit = true, waiveWithdrawal = false }: CheckoutInput = {},
     email?: string,
   ): Promise<Checkout> {
-    const { book, base, orderId, credit, due, extraPages, bookExtraPages } = await this.openOrder(userId, bookId, {
+    const { book, base, orderId, credit, due, extraPages, bookExtraPages, byPayer } = await this.openOrder(userId, bookId, {
       pages,
       useCredit,
       waiveWithdrawal,
     });
-    const back = `${appUrl}/books/${bookId}/sample`;
+    const back = `${appUrl}${bookPath(bookId, byPayer ? 'pay' : 'sample')}`;
     if (due === 0) return { url: `${back}?paid=1`, clientSecret: null };
 
     let session: Stripe.Checkout.Session;
@@ -360,8 +397,9 @@ export class SampleService {
   }
 
   // Stopper ubetalte køb af bogen, der har reserveret kredit, så kreditten kan
-  // bruges i det nye. Er et af dem betalt imens, er bogen betalt.
-  private async cancelOpenCheckouts(bookId: string): Promise<void> {
+  // bruges i det nye, og køb, en anden har åbent, så to ikke betaler for den
+  // samme bog. Er et af dem betalt imens, er bogen betalt.
+  private async cancelOpenCheckouts(userId: string, bookId: string): Promise<void> {
     const open = await this.db
       .select({ id: orders.id, sessionId: orders.stripeSessionId })
       .from(orders)
@@ -370,7 +408,10 @@ export class SampleService {
           eq(orders.bookId, bookId),
           isNull(orders.paidAt),
           isNotNull(orders.stripeSessionId),
-          exists(this.db.select({ id: creditEntries.id }).from(creditEntries).where(eq(creditEntries.orderId, orders.id))),
+          or(
+            ne(orders.userId, userId),
+            exists(this.db.select({ id: creditEntries.id }).from(creditEntries).where(eq(creditEntries.orderId, orders.id))),
+          ),
         ),
       );
     for (const order of open) {
@@ -409,6 +450,7 @@ export class SampleService {
       .set({ paidAt: new Date(), status: 'ready', extraPages })
       .where(and(eq(books.id, bookId), isNull(books.paidAt)));
     await linkGiftsToBook(tx, orderId, bookId, userId);
+    await useUpRequests(tx, bookId);
   }
 
   // Før købet blev kun kapitel 1 skrevet (betalingsmuren). Nu skrives resten.
@@ -497,6 +539,8 @@ export class SampleService {
         }
         return;
       }
+      // Et ubetalt køb slettes med bogen og kontoen, så de er her altid.
+      if (!order.bookId || !order.userId) return;
       // Køb fra før valget af længde har ingen extraPages: bogtypens længde.
       await this.markBookPaid(tx, order.id, order.bookId, order.userId, Number(session.metadata?.extraPages ?? 0) || 0);
       this.logger.log(`Book ${order.bookId} is paid`);
@@ -509,7 +553,7 @@ export class SampleService {
       .select({ bookId: orders.bookId, orderId: orders.id })
       .from(orders)
       .where(and(eq(orders.stripeSessionId, session.id), isNotNull(orders.paidAt)));
-    if (book) await this.afterPaid(book.bookId, book.orderId);
+    if (book?.bookId) await this.afterPaid(book.bookId, book.orderId);
   }
 
   // Idempotent som resten af webhooken: afterPaid kører også ved en gentaget
@@ -525,7 +569,7 @@ export class SampleService {
         .set({ paidAt: new Date(), amount: intent.amount_received, currency: intent.currency, ...details })
         .where(and(mine, isNull(orders.paidAt)))
         .returning();
-      if (!order) return;
+      if (!order?.bookId || !order.userId) return;
       await this.markBookPaid(tx, order.id, order.bookId, order.userId, Number(intent.metadata.extraPages ?? 0) || 0);
       await queuePurchase(tx, order);
       this.logger.log(`Book ${order.bookId} is paid in the app`);
@@ -534,7 +578,7 @@ export class SampleService {
       .select({ id: orders.id, bookId: orders.bookId })
       .from(orders)
       .where(and(mine, isNotNull(orders.paidAt)));
-    if (paid) await this.afterPaid(paid.bookId, paid.id);
+    if (paid?.bookId) await this.afterPaid(paid.bookId, paid.id);
   }
 
   // Betalingsmetoden og kvitteringen til "Ordrer og gaver". Fejler opslaget,

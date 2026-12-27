@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { bookAccess, bookInvites, books, giftCards, profiles, type Db } from '@storvify/db';
 import { type BookAccess, type InviteByEmail, type InvitePreview } from '@storvify/shared';
-import { and, asc, count, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
 import { authUsersWithEmail, userIdByEmail } from '../db/auth-users';
@@ -30,7 +30,7 @@ function newToken(): string {
 
 /**
  * Hvem der kan læse og lytte til en bog (docs/DOMAIN.md, "Adgang til en bog").
- * Kun skaberen inviterer og fjerner adgang; den inviterede får en
+ * Kun ejeren (skaberen, eller den, bogen er givet videre til) inviterer og fjerner adgang; den inviterede får en
  * `recipient`-række i book_access.
  */
 @Injectable()
@@ -42,7 +42,7 @@ export class AccessService {
   ) {}
 
   async overview(userId: string, bookId: string): Promise<BookAccess> {
-    await this.books.getAsCreator(userId, bookId);
+    await this.books.getAsOwner(userId, bookId);
     const [people, [gift], invites] = await Promise.all([
       this.db
         .select({
@@ -54,7 +54,8 @@ export class AccessService {
         .from(bookAccess)
         .leftJoin(profiles, eq(profiles.id, bookAccess.userId))
         .leftJoin(authUsersWithEmail, eq(authUsersWithEmail.id, bookAccess.userId))
-        .where(and(eq(bookAccess.bookId, bookId), eq(bookAccess.role, 'recipient')))
+        // Den, bogen er givet videre til, er selv modtager.
+        .where(and(eq(bookAccess.bookId, bookId), eq(bookAccess.role, 'recipient'), ne(bookAccess.userId, userId)))
         .orderBy(asc(bookAccess.createdAt)),
       this.db.select({ buyer: giftCards.purchaserId }).from(giftCards).where(eq(giftCards.bookId, bookId)),
       this.db
@@ -81,7 +82,7 @@ export class AccessService {
 
   /** Sender en invitation på mail. Den kan bruges én gang. */
   async inviteByEmail(userId: string, bookId: string, input: InviteByEmail): Promise<BookAccess> {
-    const book = await this.books.getAsCreator(userId, bookId);
+    const book = await this.books.getAsOwner(userId, bookId);
     const [recent] = await this.db
       .select({ count: count() })
       .from(bookInvites)
@@ -133,7 +134,7 @@ export class AccessService {
 
   /** Lukker et delelink eller trækker en mail tilbage. Adgang, der er givet, bliver. */
   async revoke(userId: string, bookId: string, inviteId: string): Promise<BookAccess> {
-    await this.books.getAsCreator(userId, bookId);
+    await this.books.getAsOwner(userId, bookId);
     await this.db
       .update(bookInvites)
       .set({ revokedAt: new Date() })
@@ -141,12 +142,19 @@ export class AccessService {
     return this.overview(userId, bookId);
   }
 
-  /** Fjerner en modtagers adgang, også køberens. Skaberen kan ikke fjernes. */
+  /** Fjerner en modtagers adgang, også køberens. Ejeren kan ikke fjernes. */
   async remove(userId: string, bookId: string, personId: string): Promise<BookAccess> {
-    await this.books.getAsCreator(userId, bookId);
+    await this.books.getAsOwner(userId, bookId);
     await this.db
       .delete(bookAccess)
-      .where(and(eq(bookAccess.bookId, bookId), eq(bookAccess.userId, personId), eq(bookAccess.role, 'recipient')));
+      .where(
+        and(
+          eq(bookAccess.bookId, bookId),
+          eq(bookAccess.userId, personId),
+          eq(bookAccess.role, 'recipient'),
+          ne(bookAccess.userId, userId),
+        ),
+      );
     return this.overview(userId, bookId);
   }
 
@@ -161,6 +169,7 @@ export class AccessService {
     return {
       bookId: invite.bookId,
       title: invite.title,
+      coverColor: book.coverColor,
       fromName: invite.fromName,
       ready: book.progress.stage === 'ready',
       state: access?.role === 'creator' ? 'own' : access ? 'yours' : invite.revokedAt ? 'closed' : usedByOther(invite, userId) ? 'used' : 'open',
