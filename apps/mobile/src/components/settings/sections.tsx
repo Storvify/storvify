@@ -7,7 +7,7 @@ import {
   useUpdateDisplay,
   useUpdateLocale,
 } from '@storvify/api-client';
-import { deviceName, isAppleRelayEmail, LocaleSchema, since, type DeviceKind, type TextSize, type Theme } from '@storvify/shared';
+import { deviceName, isAppleRelayEmail, LocaleSchema, since, type DeviceKind, type TextSize } from '@storvify/shared';
 import type { User } from '@supabase/supabase-js';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
@@ -20,6 +20,7 @@ import { DeleteAccountSheet } from './delete-account-sheet';
 import { EmailSheet } from './email-sheet';
 import { NameSheet } from './name-sheet';
 import { Row, RowButton, Segmented, Switch } from './rows';
+import { ThemePicker } from './theme-picker';
 
 // Indstillingernes sektioner, som /settings/:section i apps/app. Alt gemmes i
 // profilen med det samme og gælder både i appen og på web.
@@ -217,12 +218,6 @@ function DisplayRows({ userId }: { userId: string }) {
   );
 }
 
-const themes: { value: Theme; label: 'settings.themeSystem' | 'settings.themeLight' | 'settings.themeDark' }[] = [
-  { value: 'system', label: 'settings.themeSystem' },
-  { value: 'light', label: 'settings.themeLight' },
-  { value: 'dark', label: 'settings.themeDark' },
-];
-
 function ThemeRows({ userId }: { userId: string }) {
   const { t } = useI18n();
   const { data: profile } = useProfile(userId);
@@ -232,12 +227,7 @@ function ThemeRows({ userId }: { userId: string }) {
       <Text variant="bodySm" muted>
         {update.isError ? t('settings.saveError') : t('settings.themeHint')}
       </Text>
-      <Segmented
-        label={t('settings.theme.title')}
-        value={profile?.theme ?? 'light'}
-        options={themes.map(({ value, label }) => ({ value, label: t(label) }))}
-        onChange={(value) => update.mutate({ theme: value })}
-      />
+      <ThemePicker value={profile?.theme ?? 'light'} onChange={(value) => update.mutate({ theme: value })} />
     </View>
   );
 }
