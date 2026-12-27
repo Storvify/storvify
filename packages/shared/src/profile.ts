@@ -136,7 +136,7 @@ export type UpdateLocale = z.infer<typeof UpdateLocaleSchema>;
  * Versionen af teksten til samtykke 1, fortællingen (docs/DOMAIN.md,
  * "Samtykke"). Ret den, når teksten i velkomsten ændres.
  */
-export const STORY_CONSENT_VERSION = '2026-12-26-udkast';
+export const STORY_CONSENT_VERSION = '2026-12-27-udkast';
 
 /**
  * Versionen af teksten til analyse-samtykket (docs/DOMAIN.md, "Samtykke").

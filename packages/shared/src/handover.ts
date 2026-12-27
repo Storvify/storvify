@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BookCoverColorSchema } from './book';
 
-/** Slået fra, til juristen har svaret (specs/2026-12-26-giv-bogen-videre-design.md). */
+/** Slår "giv bogen videre" til (specs/2026-12-26-giv-bogen-videre-design.md). */
 export const HANDOVER_ENABLED: boolean = true;
 
 /** Versionen af teksten ved fluebenet (`handover.consent` og `handoverDetails`). Ny tekst, ny version. */

@@ -1,7 +1,9 @@
 # Giv bogen videre: til juristen, og tekster, der venter på svaret
 
-Udkast skrevet 26. dec. 2026. Intet af det her er udgivet. Funktionen er slået
-fra (`HANDOVER_ENABLED`), til spørgsmål 1-5 er besvaret.
+**27. dec. 2026:** Marc har besluttet ikke at spørge en jurist. Funktionen er slået
+til, og teksterne i afsnit 2 er sat ind. Resten står, som det blev skrevet.
+
+Udkast skrevet 26. dec. 2026.
 
 ## 1. Brev til juristen
 

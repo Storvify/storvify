@@ -568,8 +568,8 @@ side om det, som Google Play kræver: `/slet-konto` og `/delete-account`.
 
 ## Giv bogen videre
 
-Bygget 26. dec. 2026, men **slået fra** (`HANDOVER_ENABLED` i `packages/shared`),
-til juristen har svaret (`docs/superpowers/specs/2026-12-26-giv-bogen-videre-design.md`).
+Bygget 26. dec. 2026 og **slået til** 27. dec. 2026 (`HANDOVER_ENABLED` i
+`packages/shared`) uden juristgennemgang, efter udviklerens beslutning (`docs/superpowers/specs/2026-12-26-giv-bogen-videre-design.md`).
 
 - Kan familien læse en færdig bog, vælger fortælleren pr. bog, når kontoen
   slettes: giv den videre til en bestemt person, eller slet den også. Kun et valg

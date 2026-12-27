@@ -498,9 +498,10 @@ export const content = {
         heading: `Det sletter vi efter ${ACCOUNT_REOPEN_DAYS} dage`,
         items: [
           'Din profil',
-          'Dine bøger, svar og optagelser',
+          'Dine svar og optagelser',
+          'De bøger, du ikke giver videre',
           'Din stemme',
-          'Familiens adgang til dine bøger',
+          'Familiens adgang til de slettede bøger',
           'Ubrugt kredit',
         ],
         note: 'Det kan ikke gendannes. Der kan gå op til 30 dage mere, før det også er væk i vores sikkerhedskopier.',
@@ -508,6 +509,10 @@ export const content = {
       kept: {
         heading: 'Det gemmer vi',
         items: [
+          {
+            heading: 'Bøger, du giver videre',
+            body: 'Kan familien læse en færdig bog, kan du give den til en af dem, når du sletter kontoen. Siger personen ikke ja inden 30 dage, slettes bogen.',
+          },
           {
             heading: 'Dine køb i mindst 5 år',
             body: 'Det kræver loven af vores regnskab. Vi gemmer dem uden dit navn, din mail og bogens titel.',
@@ -1023,9 +1028,10 @@ export const content = {
         heading: `What we delete after ${ACCOUNT_REOPEN_DAYS} days`,
         items: [
           'Your profile',
-          'Your books, answers and recordings',
+          'Your answers and recordings',
+          'The books you do not pass on',
           'Your voice',
-          'Your family’s access to your books',
+          'Your family’s access to the deleted books',
           'Any unused credit',
         ],
         note: 'It cannot be restored. It can take up to 30 more days before it is gone from our backups too.',
@@ -1033,6 +1039,10 @@ export const content = {
       kept: {
         heading: 'What we keep',
         items: [
+          {
+            heading: 'Books you pass on',
+            body: 'If your family can read a finished book, you can give it to one of them when you delete your account. If they do not say yes within 30 days, the book is deleted.',
+          },
           {
             heading: 'Your purchases for at least 5 years',
             body: 'The law requires this for our accounting records. We keep them without your name, your email or the book’s title.',

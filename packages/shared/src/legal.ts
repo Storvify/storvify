@@ -84,7 +84,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Dine samtykker',
           body: [
             'Nogle ting gør vi kun, fordi du har sagt ja. Hvert samtykke er et flueben for sig, og vi gemmer, hvornår du sagde ja, og til hvilken tekst.',
-            'Din fortælling: Det, du fortæller, rummer ofte personlige oplysninger, fx om helbred eller tro. Vi optager det, skriver det ned og bruger det til din bog, fordi du har givet samtykke til det, da du startede. Samtykket er påkrævet, for uden det kan bogen ikke skrives. Du trækker det tilbage ved at slette din konto. Dine svar og bøger bliver skjult med det samme og slettet, når fristen for at fortryde er gået.',
+            'Din fortælling: Det, du fortæller, rummer ofte personlige oplysninger, fx om helbred eller tro. Vi optager det, skriver det ned og bruger det til din bog, fordi du har givet samtykke til det, da du startede. Samtykket er påkrævet, for uden det kan bogen ikke skrives. Du trækker det tilbage ved at slette din konto. Dine svar og de bøger, du ikke giver videre, bliver skjult med det samme og slettet, når fristen for at fortryde er gået.',
             'Din stemme: Vil du have bogen læst op med din egen stemme, beder vi om et ekstra samtykke. Vi gemmer en kort prøve af din stemme og laver en kopi af den, som kun findes, mens oplæsningen bliver lavet. Det er frivilligt. Slår du det fra under indstillinger, sletter vi prøven med det samme.',
             'Hjælp os med at gøre Storvify bedre: Frivilligt. Hvad det dækker, står under Cookies, og du kan ændre det under indstillinger.',
           ],
@@ -109,7 +109,8 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'Hvor længe',
           body: [
-            `Så længe du har en konto. Du kan selv slette den under Indstillinger. Så lukkes den med det samme, og du har ${ACCOUNT_REOPEN_DAYS} dage til at fortryde. Derefter sletter vi din profil, dine bøger, svar og optagelser, din stemme og familiens adgang til dine bøger.`,
+            `Så længe du har en konto. Du kan selv slette den under Indstillinger. Så lukkes den med det samme, og du har ${ACCOUNT_REOPEN_DAYS} dage til at fortryde. Derefter sletter vi din profil, de bøger, du ikke giver videre, svar og optagelser, din stemme og familiens adgang til dem.`,
+            'Kan din familie læse en færdig bog, kan du vælge at give den videre til en af dem, når du sletter din konto. Så gemmer vi bogen og oplæsningen, også det personlige i den, hos den nye ejer, hvis personen siger ja, før din konto slettes. Du kan også under Del bog vælge, hvem der skal overtage bogen, hvis du dør. Så gives den videre på samme måde, når vi har set dokumentation for dødsfaldet. Den nye ejer kan dele og slette bogen, men ikke ændre den. Dine svar, optagelser og din stemmeprøve slettes altid. Er bogen givet videre, kan du skrive til support@storvify.com og få den slettet.',
             'Dine køb gemmer vi uden dit navn, din mail og bogens titel, fordi loven kræver, at vi gemmer vores regnskab i mindst 5 år. Stripe gemmer også selv oplysninger om betalingen.',
             'Har du købt en gave, gælder den stadig, når din konto er slettet. Derfor gemmer vi gavebeviset med modtagerens navn og mail, det navn, du skrev som afsender, og din hilsen.',
             `Beskeder til os, der er knyttet til din konto, sletter vi sammen med den. Andre beskeder, fx fra kontaktformularen på hjemmesiden, sletter vi ${SUPPORT_THREAD_KEEP_MONTHS} måneder efter den seneste besked i samtalen.`,
@@ -127,7 +128,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Vilkår',
-      updated: 'Senest opdateret 22. december 2026',
+      updated: 'Senest opdateret 27. december 2026',
       sections: [
         {
           heading: 'Om Storvify',
@@ -146,6 +147,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           body: [
             'Dine historier, billeder og optagelser er dine. Du giver os lov til at bruge dem til at lave og vise dine bøger, og ikke til andet.',
             'Du må kun bruge din egen stemme og kun dele indhold, du har ret til.',
+            'Giver du en bog videre, når du sletter din konto, bestemmer den nye ejer over den. Du kan fortryde, så længe du kan genåbne kontoen. Derefter kan du skrive til os og få bogen slettet. Den nye ejer må dele bogen med familien, men ikke offentliggøre bogen eller oplæsningen af den. Det samme gælder, når en bog gives videre efter et dødsfald.',
           ],
         },
         {
@@ -216,7 +218,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Your consents',
           body: [
             'Some things we only do because you said yes. Each consent is its own checkbox, and we store when you said yes and to which text.',
-            'Your story: What you tell often includes personal information, such as health or faith. We record it, transcribe it and use it for your book because you consented to this when you started. This consent is required, because the book cannot be written without it. You withdraw it by deleting your account. Your answers and books are hidden right away and deleted when the time to change your mind has passed.',
+            'Your story: What you tell often includes personal information, such as health or faith. We record it, transcribe it and use it for your book because you consented to this when you started. This consent is required, because the book cannot be written without it. You withdraw it by deleting your account. Your answers and the books you do not pass on are hidden right away and deleted when the time to change your mind has passed.',
             'Your voice: If you want the book read aloud in your own voice, we ask for a separate consent. We store a short sample of your voice and make a copy of it that only exists while the reading is being made. It is optional. If you turn it off in settings, we delete the sample right away.',
             'Help us make Storvify better: Optional. What it covers is described under Cookies, and you can change it in settings.',
           ],
@@ -241,7 +243,8 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
         {
           heading: 'How long',
           body: [
-            `For as long as you have an account. You can delete it yourself in Settings. It then closes right away, and you have ${ACCOUNT_REOPEN_DAYS} days to change your mind. After that we delete your profile, your books, answers and recordings, your voice and your family’s access to your books.`,
+            `For as long as you have an account. You can delete it yourself in Settings. It then closes right away, and you have ${ACCOUNT_REOPEN_DAYS} days to change your mind. After that we delete your profile, the books you do not pass on, answers and recordings, your voice and your family’s access to them.`,
+            'If your family can read a finished book, you can choose to pass it on to one of them when you delete your account. We then keep the book and its audiobook, including the personal parts, with the new owner if they say yes before your account is deleted. Under Share book you can also choose who takes over the book if you die. It is then passed on the same way once we have seen proof of the death. The new owner can share and delete the book, but not change it. Your answers, recordings and voice sample are always deleted. Once a book has been passed on, you can write to support@storvify.com to have it deleted.',
             'We keep your purchases without your name, your email or the book’s title, because the law requires us to keep our accounting records for at least 5 years. Stripe also keeps its own record of the payment.',
             'If you bought a gift, it is still valid after your account is deleted. That is why we keep the gift card with the recipient’s name and email, the sender name you wrote and your message.',
             `We delete messages to us that are linked to your account together with the account. We delete other messages, such as those from the contact form on our website, ${SUPPORT_THREAD_KEEP_MONTHS} months after the latest message in the conversation.`,
@@ -259,7 +262,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
     },
     terms: {
       title: 'Terms',
-      updated: 'Last updated 22 December 2026',
+      updated: 'Last updated 27 December 2026',
       sections: [
         {
           heading: 'About Storvify',
@@ -278,6 +281,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           body: [
             'Your stories, photos and recordings are yours. You let us use them to make and show your books, and for nothing else.',
             'Only use your own voice and only share content you have the right to.',
+            'If you pass a book on when you delete your account, the new owner decides over it. You can change your mind for as long as you can reopen the account. After that you can write to us and have the book deleted. The new owner may share the book with the family, but may not publish the book or its audiobook. The same applies when a book is passed on after a death.',
           ],
         },
         {
@@ -324,7 +328,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
 export const storyConsent: Record<Locale, Document> = {
   da: {
     title: 'Samtykke til din fortælling',
-    updated: 'Senest opdateret 3. december 2026',
+    updated: 'Senest opdateret 27. december 2026',
     sections: [
       {
         heading: 'Hvad du siger ja til',
@@ -346,14 +350,14 @@ export const storyConsent: Record<Locale, Document> = {
       {
         heading: 'Sådan trækker du det tilbage',
         body: [
-          'Du trækker samtykket tilbage ved at slette din konto. Så sletter vi dine svar, det, der er skrevet ned, og dine bøger.',
+          'Du trækker samtykket tilbage ved at slette din konto. Så sletter vi dine svar, det, der er skrevet ned, og dine bøger. En færdig bog bliver kun gemt, hvis du selv vælger at give den videre.',
         ],
       },
     ],
   },
   en: {
     title: 'Consent to your story',
-    updated: 'Last updated December 3, 2026',
+    updated: 'Last updated December 27, 2026',
     sections: [
       {
         heading: 'What you agree to',
@@ -375,7 +379,7 @@ export const storyConsent: Record<Locale, Document> = {
       {
         heading: 'How to withdraw it',
         body: [
-          'You withdraw your consent by deleting your account. We then delete your answers, the transcripts and your books.',
+          'You withdraw your consent by deleting your account. We then delete your answers, the transcripts and your books. A finished book is only kept if you choose to pass it on.',
         ],
       },
     ],
