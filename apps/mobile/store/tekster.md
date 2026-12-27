@@ -1,13 +1,13 @@
 # Tekster til App Store og Google Play
 
-Dansk, til Danmark. Kopiér hvert felt fra sin boks. Tallet er feltets grænse.
+Dansk og engelsk, til Danmark. Kopiér hvert felt fra sin boks. Tallet er feltets grænse. I App Store Connect er Danish det primære sprog, og English (U.K.) tilføjes i sprogmenuen.
 
-## App Store
+## App Store, dansk
 
 ### Navn (30 tegn)
 
 ```text
-Storvify: Din livshistorie
+Storvify
 ```
 
 ### Undertitel (30 tegn)
@@ -81,7 +81,83 @@ erindringer,minder,biografi,memoirer,familie,barndom,interview,slægt,bedstefor�
 
 "Hvad er nyt" findes først fra version nummer to.
 
-### Noter til Apples gennemgang (4.000 bytes, på engelsk)
+## App Store, English (U.K.)
+
+Kategori, copyright og noter til gennemgangen er fælles for begge sprog.
+
+### Name (30 tegn)
+
+```text
+Storvify
+```
+
+### Subtitle (30 tegn)
+
+```text
+Tell it, get a book and audio
+```
+
+### Promotional text (170 tegn)
+
+```text
+What do you wish you had asked your grandparents? Tell your own stories out loud and have them gathered in a book your family can read and listen to.
+```
+
+### Description (4.000 tegn)
+
+```text
+The house you grew up in. Your first job. The day you met someone you love. Those stories deserve to be kept.
+
+With Storvify you tell them out loud, and they become a book and an audiobook about your life. You don't have to write the book yourself. You talk, and AI writes it from what you have told.
+
+HOW IT WORKS
+1. Choose what the book is about.
+2. Tell. Storvify asks one question at a time, and you answer with your voice at your own pace.
+3. Check names, places and years, so the book matches what you remember.
+4. Read and hear the beginning of the book before you decide whether to buy it.
+5. Read through the chapters and correct what needs correcting. Then the book is read aloud.
+
+FOUR KINDS OF BOOKS
+• One chapter of life: one period, told in depth.
+• My whole life: from childhood until today, chapter by chapter.
+• What I want to pass on: advice, values and family stories.
+• Tell it freely: record a memory whenever it comes to mind.
+
+HEAR THE BOOK IN YOUR OWN VOICE
+If you say yes, the audiobook can be read by an AI version of your own voice. You can also choose one of our voices, Ida or Mads. Follow the text while you listen.
+
+PAUSE WHENEVER YOU LIKE
+Tell a little today and the rest another day. Your answers are saved, and you carry on where you left off. Recording continues even if the screen turns off.
+
+EASY TO READ
+You can make the text larger and turn on high contrast. The app is made for both phones and tablets.
+
+YOU DECIDE
+Your voice is only used for your own book, and only if you allow it. You can withdraw your consent, and you can delete your account in the app.
+
+PRICE
+You can download the app, create an account and start telling without paying. Once you have read and heard the beginning, you choose how long the book should be and see the price. You pay once for the book, and the audiobook is included.
+
+You must be at least 15 to use Storvify.
+
+Questions? Write to support@storvify.com.
+```
+
+### Keywords (100 bytes)
+
+```text
+memoir,biography,memories,family history,life story,childhood,interview,grandparents,voice,legacy
+```
+
+### Øvrige felter
+
+| Felt | Værdi |
+| --- | --- |
+| Support URL | `https://storvify.com/contact` |
+| Marketing URL | `https://storvify.com` |
+| Privacy Policy URL | `https://storvify.com/privacy` |
+
+## Noter til Apples gennemgang (4.000 bytes, på engelsk)
 
 Login og adgangskode skrives i felterne til login, ikke her.
 
@@ -104,14 +180,17 @@ The app is offered in Denmark only. Books are digital content, paid for once ins
 
 ACCOUNT DELETION
 Users can delete their account in the app under settings.
+
+CONSENT
+Before first use, users must accept a consent screen stating that ElevenLabs transcribes their recordings and Anthropic helps write the book.
 ```
 
-## Google Play
+## Google Play, dansk
 
 ### Appnavn (30 tegn)
 
 ```text
-Storvify: Din livshistorie
+Storvify
 ```
 
 ### Kort beskrivelse (80 tegn)
@@ -124,7 +203,25 @@ Fortæl om dit liv med stemmen, og få en bog og lydbog, familien kan gemme.
 
 Brug beskrivelsen fra App Store. Den overholder også Googles regler.
 
-### Øvrige felter
+## Google Play, English
+
+### App name (30 tegn)
+
+```text
+Storvify
+```
+
+### Short description (80 tegn)
+
+```text
+Tell your life story out loud and get a book and audiobook your family can keep.
+```
+
+### Full description (4.000 tegn)
+
+Brug den engelske beskrivelse fra App Store.
+
+## Google Play, fælles felter
 
 | Felt | Værdi |
 | --- | --- |
