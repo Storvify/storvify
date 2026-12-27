@@ -42,8 +42,8 @@ export function ExampleListen({
   let index = 0;
 
   return (
-    <div className="grid items-start gap-x-16 gap-y-10 rounded-[28px] bg-primary px-[clamp(16px,4.5vw,64px)] py-[clamp(32px,4.5vw,64px)] text-primary-content sm:rounded-[36px] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="flex flex-col gap-6">
+    <div className="grid items-start gap-x-16 gap-y-10 rounded-[28px] bg-primary px-[clamp(16px,4.5vw,64px)] py-[clamp(32px,4.5vw,64px)] text-primary-content sm:rounded-[36px] xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 xl:max-w-none">
         <h2 className={h2}>{heading}</h2>
         <p className="sv-muted">{lead}</p>
         <ExamplePlayer t={t} example={example} src={src} onTime={setTime} />
@@ -52,7 +52,7 @@ export function ExampleListen({
           <span>{consent}</span>
         </p>
       </div>
-      <article className="rounded-[6px_22px_22px_6px] bg-[#fffdf9] px-[clamp(24px,4vw,56px)] py-[clamp(32px,4vw,56px)] font-book text-base-content">
+      <article className="mx-auto w-full max-w-2xl rounded-[6px_22px_22px_6px] bg-[#fffdf9] px-[clamp(24px,4vw,56px)] py-[clamp(32px,4vw,56px)] font-book text-base-content xl:max-w-none">
         <p className="sv-muted">{example.chapter}</p>
         <h3 className="mt-2 text-[clamp(28px,2.6vw,38px)] leading-tight font-medium">
           {example.title}
