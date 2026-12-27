@@ -74,6 +74,9 @@ importers:
       country-flag-icons:
         specifier: ^1.6.20
         version: 1.6.20
+      motion:
+        specifier: ^14.14.0
+        version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -517,6 +520,9 @@ importers:
       '@fontsource/dm-sans':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/literata':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/nunito':
         specifier: ^5.3.1
         version: 5.3.1
@@ -642,6 +648,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.5.16
+        version: 0.5.16
       '@nestjs/cli':
         specifier: ^11.0.24
         version: 11.0.24(@types/node@22.20.7)(lightningcss@1.33.0)(postcss@8.5.34)(prettier@3.10.2)
@@ -657,6 +666,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      drizzle-kit:
+        specifier: ^0.31.11
+        version: 0.31.11
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -2385,6 +2397,9 @@ packages:
 
   '@fontsource/dm-sans@5.3.1':
     resolution: {integrity: sha512-qe5M3z4+aqz7XsfqUCCNnLDnjb1K/NbejQMdgtEECgT2skQLzFpStZrJFPkNRUoNhZaejt6xba57uA+FRyEzJg==}
+
+  '@fontsource/literata@5.3.1':
+    resolution: {integrity: sha512-qcxAcxa/JMLbPHHGTV759HD3peVXKTB4pnfxnegSz1BbJwFs448zv8ek46nb5xHE349Ms1W0/L2ZmB8dz4OFag==}
 
   '@fontsource/nunito@5.3.1':
     resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
@@ -10192,6 +10207,8 @@ snapshots:
       js-yaml: 4.3.3
 
   '@fontsource/dm-sans@5.3.1': {}
+
+  '@fontsource/literata@5.3.1': {}
 
   '@fontsource/nunito@5.3.1': {}
 
