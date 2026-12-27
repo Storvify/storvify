@@ -55,7 +55,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   da: {
     privacy: {
       title: 'Privatliv',
-      updated: 'Senest opdateret 22. december 2026',
+      updated: 'Senest opdateret 27. december 2026',
       sections: [
         {
           heading: 'Hvem står bag',
@@ -101,7 +101,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Cookies',
           body: [
             'Dit login gemmes i din browser, så du forbliver logget ind. I appen bruger vi ingen cookies til annoncer.',
-            'På vores hjemmeside spørger vi, om vi må bruge cookies fra Meta til markedsføring. Siger du ja, bruger vi Meta Pixel og Metas Conversions API til at måle, om vores annoncer på Facebook og Instagram virker: hvilke sider du ser, og om du går videre til at købe en gave eller starte en bog. Meta får din IP-adresse, din browser og Metas egne cookie-id\'er, aldrig din mail, dit navn eller det, du fortæller. Kommer du fra et af vores opslag, husker vi opslaget i en cookie i 30 dage, og opretter du en konto, gemmer vi på kontoen, hvilket opslag du kom fra, så vi kan se, hvilke opslag der fører til et køb. Det får Meta ikke. Det sker ud fra dit samtykke, og du kan altid ændre det under Cookies nederst på hjemmesiden. Siger du nej, hentes intet fra Meta, og vi gemmer kun dit valg.',
+            'På vores hjemmeside spørger vi, om vi må bruge cookies fra Meta til markedsføring. Siger du ja, bruger vi Meta Pixel og Metas Conversions API til at måle, om vores annoncer på Facebook og Instagram virker: hvilke sider du ser, og om du går videre til at købe en gave eller starte en bog. Meta får din IP-adresse, din browser og Metas egne cookie-id\'er, aldrig din mail, dit navn eller det, du fortæller. Kommer du fra et af vores opslag, husker vi opslaget i en cookie i 30 dage, og opretter du en konto, gemmer vi på kontoen, hvilket opslag du kom fra, så vi kan se, hvilke opslag der fører til et køb. Det får Meta ikke. Det sker ud fra dit samtykke, og du kan altid ændre det under Cookies nederst på hjemmesiden. Siger du nej, hentes intet fra Meta, og vi gemmer kun dit valg. Valget huskes i din browser i et halvt år. Siger du ja, eller trækker du et ja tilbage, noterer vi det i en log med et tilfældigt id, tidspunktet, hjemmesidens domæne og hvilken udgave af teksten du så, så vi kan dokumentere samtykket. Loggen har hverken din IP-adresse, dit navn eller din konto.',
             'På vores hjemmeside tæller vi besøgende uden cookies, og intet gemmes i din browser. Vi ser kun, hvilke sider der bliver vist, og hvor besøget kom fra. Det gør vi med PostHog i EU, som laver din IP-adresse og browser om til et id, der skifter hver dag, så vi ikke kan genkende dig. Det sker ud fra vores legitime interesse i at vide, hvor mange der besøger siden.',
             'Siger du ja til at hjælpe os med at gøre Storvify bedre, gemmer vi et id i din browser, så vi kan se, hvordan appen bruges, fx hvor folk stopper op. Det gør vi med PostHog, og data ligger i EU. Vi ser aldrig det, du fortæller: dine svar, din stemme og din bog måles ikke. Du kan altid sige nej under indstillinger.',
           ],
@@ -187,7 +187,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
   en: {
     privacy: {
       title: 'Privacy',
-      updated: 'Last updated 22 December 2026',
+      updated: 'Last updated 27 December 2026',
       sections: [
         {
           heading: 'Who we are',
@@ -233,7 +233,7 @@ export const legal: Record<Locale, Record<LegalDoc, Document>> = {
           heading: 'Cookies',
           body: [
             'Your sign-in is stored in your browser so you stay signed in. In the app we use no cookies for ads.',
-            'On our website we ask whether we may use cookies from Meta for marketing. If you say yes, we use Meta Pixel and Meta\'s Conversions API to measure whether our ads on Facebook and Instagram work: which pages you view, and whether you go on to buy a gift or start a book. Meta gets your IP address, your browser and Meta\'s own cookie ids, never your email, your name or what you tell us. If you come from one of our posts, we remember the post in a cookie for 30 days, and if you create an account, we store on the account which post you came from, so we can see which posts lead to a purchase. Meta does not get this. This is based on your consent, and you can change it anytime under Cookies at the bottom of the website. If you say no, nothing is loaded from Meta, and we only store your choice.',
+            'On our website we ask whether we may use cookies from Meta for marketing. If you say yes, we use Meta Pixel and Meta\'s Conversions API to measure whether our ads on Facebook and Instagram work: which pages you view, and whether you go on to buy a gift or start a book. Meta gets your IP address, your browser and Meta\'s own cookie ids, never your email, your name or what you tell us. If you come from one of our posts, we remember the post in a cookie for 30 days, and if you create an account, we store on the account which post you came from, so we can see which posts lead to a purchase. Meta does not get this. This is based on your consent, and you can change it anytime under Cookies at the bottom of the website. If you say no, nothing is loaded from Meta, and we only store your choice. Your choice is remembered in your browser for six months. If you say yes, or take back a yes, we record it in a log with a random id, the time, the website’s domain and which version of the text you saw, so we can document your consent. The log has neither your IP address, your name nor your account.',
             'On our website we count visitors without cookies, and nothing is stored in your browser. We only see which pages are viewed and where the visit came from. We use PostHog in the EU for this, which turns your IP address and browser into an id that changes every day, so we cannot recognize you. We do this based on our legitimate interest in knowing how many people visit the site.',
             'If you agree to help us make Storvify better, we store an id in your browser so we can see how the app is used, like where people pause. We use PostHog for this, and the data stays in the EU. We never see what you tell us: your answers, your voice and your book are not measured. You can say no anytime in settings.',
           ],
