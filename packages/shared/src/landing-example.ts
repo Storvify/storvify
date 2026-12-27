@@ -16,6 +16,11 @@ const LandingExampleTextSchema = z.object({
 export const LandingExampleSchema = z.object({
   /** Lydfilens navn i samme bucket. */
   audio: z.string().regex(/^[\w-]+\.mp3$/),
+  /**
+   * Sekundet, hver sætning begynder i lydfilen, så teksten kan følges. Passer
+   * antallet ikke med sætningerne, vises uddraget uden.
+   */
+  times: z.array(z.number().nonnegative()).optional(),
   da: LandingExampleTextSchema,
   en: LandingExampleTextSchema,
 });
