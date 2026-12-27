@@ -750,6 +750,13 @@
       "when": 1798387927762,
       "tag": "0106_account_closed_death",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798397250636,
+      "tag": "0107_handover_deleted",
+      "breakpoints": true
     }
   ]
 }
