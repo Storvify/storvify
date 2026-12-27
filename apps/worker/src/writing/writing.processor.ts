@@ -136,6 +136,9 @@ export class WritingProcessor extends WorkerHost {
       // Betalingsmuren (docs/DOMAIN.md): før købet skrives kun kapitel 1, som
       // er smagsprøven. Webhooken starter resten (BooksService.continueWriting).
       if (index > 0 && !(await this.paid(bookId))) {
+        // promptVersion er kun sat, når denne kørsel skrev kapitel 1, så et nyt
+        // forsøg ikke sender mailen igen.
+        if (promptVersion) await sendBookMail(this.db, bookId, 'sample');
         this.logger.log(`Book ${bookId} waits for payment after chapter 1`);
         return;
       }

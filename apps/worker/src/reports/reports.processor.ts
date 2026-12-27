@@ -8,6 +8,7 @@ import { ENV } from 'varlock/env';
 import { DB } from '../db/db.module';
 import { sendMail } from '../mail/mail';
 import { scheduleInProduction } from '../schedule';
+import { reportMail } from './report-mail';
 
 const DAILY_REPORT = 'daily-signups';
 const REPORT_EMAIL = 'mail@arzonic.com';
@@ -64,23 +65,27 @@ export class ReportsProcessor extends WorkerHost implements OnModuleInit, OnModu
       yesterday.start,
     );
     const kr = (ore: number) => `${new Intl.NumberFormat('da-DK').format(Math.round(ore / 100))} kr.`;
-    const line = (label: string, key: keyof DayNumbers, format: (n: number) => string = String) =>
-      `${label}: ${format(now[key])} (${format(before[key])})`;
+    const line = (label: string, key: keyof DayNumbers, format: (n: number) => string = String) => ({
+      label,
+      now: format(now[key]),
+      before: format(before[key]),
+    });
     const users = now.signups === 1 ? 'ny bruger' : 'nye brugere';
 
     await sendMail({
       to: REPORT_EMAIL,
       from: 'noreply',
-      subject: `Storvify: ${now.signups} ${users} ${date}`,
-      text: [
-        `Storvify i går, ${date}. I parentes: samme dag ugen før.`,
-        '',
-        line('Nye brugere', 'signups'),
-        line('Nye bøger', 'books'),
-        line('Betalte bøger', 'paidBooks'),
-        line('Omsætning', 'revenue', kr),
-        line('Fejlede jobs', 'failedJobs'),
-      ].join('\n'),
+      ...reportMail({
+        subject: `Storvify: ${now.signups} ${users} ${date}`,
+        date,
+        lines: [
+          line('Nye brugere', 'signups'),
+          line('Nye bøger', 'books'),
+          line('Betalte bøger', 'paidBooks'),
+          line('Omsætning', 'revenue', kr),
+          line('Fejlede jobs', 'failedJobs'),
+        ],
+      }),
     });
   }
 

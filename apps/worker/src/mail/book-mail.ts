@@ -1,22 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { books, profiles, type Db } from '@storvify/db';
-import type { Locale } from '@storvify/shared';
 import { eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { userEmail } from '../supabase/supabase';
-import da from './i18n/da.json';
-import en from './i18n/en.json';
+import { bookMailContent, type BookMail } from './book-mail-content';
 import { sendMail } from './mail';
 
-const MESSAGES: Record<Locale, Record<string, string>> = { da, en };
+export type { BookMail };
 
 const logger = new Logger('BookMail');
-
-/**
- * Bogens to mails: `written`, når bogen er skrevet og klar til at blive læst
- * igennem, og `ready`, når den er læst op og helt færdig.
- */
-export type BookMail = 'written' | 'ready';
 
 /**
  * Mail til bogens skaber på brugerens sprog (docs/BOOK_PIPELINE.md, "Næste
@@ -41,11 +33,11 @@ export async function sendBookMail(db: Db, bookId: string, mail: BookMail): Prom
     return;
   }
 
-  const messages = MESSAGES[row.locale];
-  const fill = (key: string) =>
-    (messages[key] ?? '')
-      .replaceAll('{title}', row.title)
-      .replaceAll('{name}', row.name ?? '')
-      .replaceAll('{url}', `${ENV.APP_URL}/books/${bookId}`);
-  await sendMail({ to: email, from: 'noreply', subject: fill(`${mail}.subject`), text: fill(`${mail}.text`) });
+  const content = bookMailContent(mail, {
+    locale: row.locale,
+    name: row.name,
+    title: row.title,
+    url: `${ENV.APP_URL}/books/${bookId}`,
+  });
+  await sendMail({ to: email, from: 'noreply', ...content });
 }

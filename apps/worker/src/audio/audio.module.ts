@@ -5,7 +5,7 @@ import { AudioProcessor } from './audio.processor';
 import { BookVoicing } from './book-voicing';
 
 @Module({
-  imports: [BullModule.registerQueue({ name: QUEUES.audio })],
+  imports: [BullModule.registerQueue({ name: QUEUES.audio }, { name: QUEUES.chapterRequests })],
   providers: [AudioProcessor, BookVoicing],
 })
 export class AudioModule {}
