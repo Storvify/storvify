@@ -31,7 +31,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'Which of your stories have you told to several generations of your family?',
           },
           prompts: [
-            { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+            { da: 'Hvor er vi henne?', en: 'Where are we?' },
             { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
             { da: 'Hvem fortalte du den til første gang?', en: 'Who did you first tell it to?' },
           ],
@@ -45,7 +45,7 @@ export const topicCatalog: TemplateTopic[] = [
           },
           prompts: [
             { da: 'Hvornår fortalte du den første gang?', en: 'When did you first tell it?' },
-            { da: 'Hvad er det, de griner af eller spørger ind til?', en: 'What do they laugh at or ask about?' },
+            { da: 'Hvad spørger de ind til?', en: 'What do they ask about?' },
             { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
           ],
         },
@@ -56,7 +56,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'Which story have you told the most times in your life?',
           },
           prompts: [
-            { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+            { da: 'Hvor er vi henne?', en: 'Where are we?' },
             { da: 'Hvor gammel er du på det tidspunkt?', en: 'How old are you at that time?' },
             { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
           ],
@@ -68,7 +68,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'Which story from your life do you always end up telling?',
           },
           prompts: [
-            { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+            { da: 'Hvor er vi henne?', en: 'Where are we?' },
             { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
             { da: 'Hvornår plejer du at fortælle den?', en: 'When do you usually tell it?' },
           ],
@@ -80,7 +80,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'Which story does everyone around you know because you have told it?',
           },
           prompts: [
-            { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+            { da: 'Hvor er vi henne?', en: 'Where are we?' },
             { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
             { da: 'Hvorfor bliver du ved med at fortælle den?', en: 'Why do you keep telling it?' },
           ],
@@ -108,7 +108,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'Which story from your life always makes people laugh?',
           },
           prompts: [
-            { da: 'Hvor er vi, og cirka hvilket år er det?', en: 'Where are we, and roughly what year is it?' },
+            { da: 'Hvor er vi henne?', en: 'Where are we?' },
             { da: 'Hvem er med i historien?', en: 'Who is in the story?' },
             { da: 'Hvem griner mest af den?', en: 'Who laughs at it the most?' },
           ],
@@ -346,7 +346,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'What was your first place like when you left home?',
           },
           prompts: [
-            { da: 'Hvor lå det, og hvad kostede det?', en: 'Where was it, and what did it cost?' },
+            { da: 'Hvor lå det?', en: 'Where was it?' },
             { da: 'Hvad var det første, du købte selv?', en: 'What was the first thing you bought yourself?' },
             { da: 'Boede du alene eller med nogen?', en: 'Did you live alone or with someone?' },
           ],
@@ -486,7 +486,7 @@ export const topicCatalog: TemplateTopic[] = [
           },
           prompts: [
             { da: 'Hvor gammel var du?', en: 'How old were you?' },
-            { da: 'Hvad tjente du, og hvad brugte du pengene på?', en: 'What did you earn, and what did you spend it on?' },
+            { da: 'Hvad brugte du lønnen på?', en: 'What did you spend your pay on?' },
             { da: 'Hvem var din chef?', en: 'Who was your boss?' },
           ],
         },
@@ -513,7 +513,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'Which workplace have you liked being at the most?',
           },
           prompts: [
-            { da: 'Hvor lå den, og cirka hvornår var det?', en: 'Where was it, and roughly when was it?' },
+            { da: 'Hvor lå den?', en: 'Where was it?' },
             { da: 'Hvordan så der ud?', en: 'What was it like there?' },
             { da: 'Hvad lavede I i pauserne?', en: 'What did you do on breaks?' },
           ],
@@ -635,7 +635,7 @@ export const topicCatalog: TemplateTopic[] = [
             en: 'Who is the friend you have known the longest?',
           },
           prompts: [
-            { da: 'Hvor og hvornår mødte I hinanden?', en: 'Where and when did you meet?' },
+            { da: 'Hvor mødte I hinanden?', en: 'Where did you meet?' },
             { da: 'Hvad lavede I sammen dengang?', en: 'What did you do together back then?' },
             { da: 'Hvad kan I altid grine af?', en: 'What can you always laugh about together?' },
           ],
