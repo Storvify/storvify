@@ -8,6 +8,7 @@ import {
   type ChooseStockVoice,
   type AnswerHandover,
   type CloseAccount,
+  type ChooseHeir,
   type HandoverOffer,
   type HandoverOption,
   HandoverOfferSchema,
@@ -377,6 +378,8 @@ export function createApiClient(options: ApiClientOptions) {
         request(BookAccessSchema, `/books/${encodeURIComponent(bookId)}/invites/${encodeURIComponent(inviteId)}`, { method: 'DELETE' }),
       remove: (bookId: string, userId: string): Promise<BookAccess> =>
         request(BookAccessSchema, `/books/${encodeURIComponent(bookId)}/access/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+      setHeir: (bookId: string, choice: ChooseHeir): Promise<BookAccess> =>
+        request(BookAccessSchema, `/books/${encodeURIComponent(bookId)}/heir`, { method: 'PUT', body: JSON.stringify(choice) }),
       preview: (token: string): Promise<InvitePreview> =>
         request(InvitePreviewSchema, `/invites/${encodeURIComponent(token)}`),
       accept: (token: string): Promise<AcceptInviteResult> =>

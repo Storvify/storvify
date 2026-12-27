@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   GoneException,
   HttpException,
   HttpStatus,
@@ -7,8 +8,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { bookAccess, bookInvites, books, giftCards, profiles, type Db } from '@storvify/db';
-import { type BookAccess, type InviteByEmail, type InvitePreview } from '@storvify/shared';
+import { bookAccess, bookHeirs, bookInvites, books, giftCards, profiles, type Db } from '@storvify/db';
+import { type BookAccess, type ChooseHeir, HANDOVER_ENABLED, type InviteByEmail, type InvitePreview } from '@storvify/shared';
 import { and, asc, count, desc, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { BooksService } from '../books/books.service';
@@ -50,10 +51,12 @@ export class AccessService {
           since: bookAccess.createdAt,
           name: profiles.name,
           email: authUsersWithEmail.email,
+          heir: isNotNull(bookHeirs.userId).mapWith(Boolean),
         })
         .from(bookAccess)
         .leftJoin(profiles, eq(profiles.id, bookAccess.userId))
         .leftJoin(authUsersWithEmail, eq(authUsersWithEmail.id, bookAccess.userId))
+        .leftJoin(bookHeirs, and(eq(bookHeirs.bookId, bookAccess.bookId), eq(bookHeirs.userId, bookAccess.userId)))
         // Den, bogen er givet videre til, er selv modtager.
         .where(and(eq(bookAccess.bookId, bookId), eq(bookAccess.role, 'recipient'), ne(bookAccess.userId, userId)))
         .orderBy(asc(bookAccess.createdAt)),
@@ -72,7 +75,9 @@ export class AccessService {
         email: p.email,
         giftBuyer: p.userId === gift?.buyer,
         since: p.since.toISOString(),
+        heir: p.heir,
       })),
+      canChooseHeir: HANDOVER_ENABLED,
       invites: invites
         .filter((i) => i.email !== null)
         .map((i) => ({ id: i.id, email: i.email!, sentAt: i.createdAt.toISOString() })),
@@ -155,6 +160,25 @@ export class AccessService {
           ne(bookAccess.userId, userId),
         ),
       );
+    return this.overview(userId, bookId);
+  }
+
+  /** Vælger, hvem der skal passe på bogen efter ejeren, eller ingen. Kun en, der har adgang. */
+  async setHeir(userId: string, bookId: string, choice: ChooseHeir): Promise<BookAccess> {
+    if (!HANDOVER_ENABLED) throw new NotFoundException();
+    const { people } = await this.overview(userId, bookId);
+    if (choice.userId === null) {
+      await this.db.delete(bookHeirs).where(eq(bookHeirs.bookId, bookId));
+      return this.overview(userId, bookId);
+    }
+    if (!people.some((person) => person.userId === choice.userId)) {
+      throw new BadRequestException('This person cannot read the book');
+    }
+    const heir = { userId: choice.userId, consentVersion: choice.consentVersion, createdAt: new Date() };
+    await this.db
+      .insert(bookHeirs)
+      .values({ bookId, ...heir })
+      .onConflictDoUpdate({ target: bookHeirs.bookId, set: heir });
     return this.overview(userId, bookId);
   }
 

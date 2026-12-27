@@ -729,6 +729,13 @@
       "when": 1798321767223,
       "tag": "0103_landing_bucket",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798375414783,
+      "tag": "0104_book_heirs",
+      "breakpoints": true
     }
   ]
 }

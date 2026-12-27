@@ -6,6 +6,7 @@ import { SheetHandle, useDragToClose } from '../ui/drag-to-close';
 import { FormError } from '../ui/form-error';
 import { useI18n } from '../../i18n/i18n';
 import { CheckIcon, CopyIcon, MailIcon, XIcon } from '../icons';
+import { HeirSection } from './heir-section';
 
 const softButton = 'btn h-11 shrink-0 rounded-full border-0 bg-base-200 px-5 text-base font-bold hover:bg-base-300';
 
@@ -53,6 +54,7 @@ export function ShareBookDialog({ id, title, onClose }: { id: string; title: str
         {access && (
           <>
             <People bookId={id} access={access} />
+            <HeirSection bookId={id} access={access} />
             <ShareLink bookId={id} access={access} />
           </>
         )}

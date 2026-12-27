@@ -1,8 +1,8 @@
 import { and, eq, inArray, isNull, lt } from 'drizzle-orm';
 import type { Db } from './client';
 import {
-  audioTracks, bookAccess, bookChapters, bookHandovers, bookInvites, bookOutlines, bookPayers, bookPromptChoices,
-  books, bookSetupSteps, bookWritings, chapterReports, chapterRequests, contentIdeas, followUpReports, generationJobs,
+  audioTracks, bookAccess, bookChapters, bookHandovers, bookHeirs, bookInvites, bookOutlines, bookPayers,
+  bookPromptChoices, books, bookSetupSteps, bookWritings, chapterReports, chapterRequests, contentIdeas, followUpReports, generationJobs,
   interviewSessions, marketingConsents, memoryGaps, posts, profiles, storyBibles, storyFacts, topicFollowUps,
 } from './schema';
 
@@ -16,7 +16,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
  * fortællerens.
  */
 export const HANDOVER_DELETES = [
-  audioTracks, bookHandovers, bookInvites, bookOutlines, bookPayers, bookPromptChoices, bookSetupSteps, bookWritings,
+  audioTracks, bookHandovers, bookHeirs, bookInvites, bookOutlines, bookPayers, bookPromptChoices, bookSetupSteps, bookWritings,
   contentIdeas, followUpReports, generationJobs, interviewSessions, marketingConsents, memoryGaps, posts,
   storyBibles, storyFacts, topicFollowUps,
 ];

@@ -1,7 +1,7 @@
 # Giv bogen videre: til juristen, og tekster, der venter på svaret
 
 Udkast skrevet 26. dec. 2026. Intet af det her er udgivet. Funktionen er slået
-fra (`HANDOVER_ENABLED`), til spørgsmål 1-4 er besvaret.
+fra (`HANDOVER_ENABLED`), til spørgsmål 1-5 er besvaret.
 
 ## 1. Brev til juristen
 
@@ -25,7 +25,7 @@ fra (`HANDOVER_ENABLED`), til spørgsmål 1-4 er besvaret.
 > personlige, jeg har fortalt, fx om helbred eller tro. Vil jeg senere have
 > bogen slettet, kan jeg skrive til support@storvify.com."*
 >
-> Vi har fire spørgsmål:
+> Vi har fem spørgsmål:
 >
 > 1. **Følsomme oplysninger.** Bogen kan rumme helbred og tro og handle om andre
 >    mennesker. Er fluebenet nok til, at vi må gemme bogen hos den nye ejer, når
@@ -42,10 +42,18 @@ fra (`HANDOVER_ENABLED`), til spørgsmål 1-4 er besvaret.
 >    dine svar, det, der er skrevet ned, og dine bøger." Er det nok, at vi retter
 >    teksten og spørger, når kontoen slettes, eller skal alle sige ja igen?
 >
+> 5. **Valgt på forhånd og ved dødsfald.** Når bogen deles, kan fortælleren vælge,
+>    hvem der skal passe på den bagefter, med dette flueben: *"Jeg siger ja til, at
+>    {navn} kan overtage bogen og oplæsningen af den, når min konto slettes, eller
+>    hvis jeg dør. Det gælder også, når den er læst op med en kopi af min stemme,
+>    og det personlige, jeg har fortalt, fx om helbred eller tro."* Er det nok til,
+>    at vi giver bogen til personen efter et dødsfald, og hvilken dokumentation
+>    skal vi se?
+>
 > Vi vil også gerne vide, om udkastene til teksterne nedenfor kan bruges.
 
-Dødsfald (hvem må bestemme over bogen, og hvilken dokumentation) hører til del 2
-og er spørgsmål 2 i spec'en. Det kan med fordel stilles samtidig.
+Har fortælleren ikke valgt nogen, er det stadig uafklaret, hvem der må bestemme
+over bogen efter et dødsfald (spørgsmål 2 i spec'en). Det kan stilles samtidig.
 
 ## 2. Tekster, der skal rettes
 

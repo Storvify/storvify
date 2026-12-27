@@ -31,6 +31,7 @@ import type {
   IssueGift,
   ResendGift,
   BookAccess,
+  ChooseHeir,
   InviteByEmail,
   CreateGift,
   UpdateGiftDelivery,
@@ -1420,6 +1421,7 @@ export function useChangeBookAccess(bookId: string) {
     createLink: useMutation({ mutationFn: () => api.access.createLink(bookId), onSuccess }),
     revoke: useMutation({ mutationFn: (inviteId: string) => api.access.revoke(bookId, inviteId), onSuccess }),
     remove: useMutation({ mutationFn: (userId: string) => api.access.remove(bookId, userId), onSuccess }),
+    setHeir: useMutation({ mutationFn: (choice: ChooseHeir) => api.access.setHeir(bookId, choice), onSuccess }),
   };
 }
 

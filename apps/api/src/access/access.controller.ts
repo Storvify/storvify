@@ -1,9 +1,11 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import {
+  ChooseHeirSchema,
   InviteByEmailSchema,
   InviteTokenSchema,
   type AcceptInviteResult,
   type BookAccess,
+  type ChooseHeir,
   type InviteByEmail,
   type InvitePreview,
 } from '@storvify/shared';
@@ -53,6 +55,15 @@ export class AccessController {
     @Param('userId', ParseUUIDPipe) personId: string,
   ): Promise<BookAccess> {
     return this.access.remove(userId, id, personId);
+  }
+
+  @Put('books/:id/heir')
+  setHeir(
+    @UserId() userId: string,
+    @Param('id', BookIdPipe) id: string,
+    @Body(new ZodValidationPipe(ChooseHeirSchema)) choice: ChooseHeir,
+  ): Promise<BookAccess> {
+    return this.access.setHeir(userId, id, choice);
   }
 
   @Get('invites/:token')

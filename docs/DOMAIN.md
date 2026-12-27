@@ -572,9 +572,14 @@ Bygget 26. dec. 2026, men **slået fra** (`HANDOVER_ENABLED` i `packages/shared`
 til juristen har svaret (`docs/superpowers/specs/2026-12-26-giv-bogen-videre-design.md`).
 
 - Kan familien læse en færdig bog, vælger fortælleren pr. bog, når kontoen
-  slettes: giv den videre til en bestemt person, eller slet den også. Intet er
-  valgt på forhånd, og at give videre kræver sit eget flueben
+  slettes: giv den videre til en bestemt person, eller slet den også. Kun et valg
+  fra "Del bog" er sat på forhånd, og at give videre kræver altid sit eget flueben
   (`HANDOVER_CONSENT_VERSION`).
+- **Hvem der skal passe på bogen efter ejeren** (bygget 27. dec. 2026) vælges i
+  "Del bog" blandt dem, der har adgang: højst én pr. bog (`book_heirs`), med et
+  flueben for sig (`HEIR_CONSENT_VERSION`). Den valgte får ingen besked og ingen
+  ekstra rettigheder. Valget kan altid skiftes og forsvinder med adgangen.
+  Mobilappen har ikke "Del bog", men bruger valget, når kontoen slettes.
 - Valget ligger i `book_handovers`, og intet flyttes i de 30 dage. Bogen skjules
   ikke, så familien læser videre. En genåbnet konto fjerner valget.
 - Modtageren får en mail og et kort på forsiden og skal selv sige ja. Svaret kan
@@ -589,7 +594,8 @@ til juristen har svaret (`docs/superpowers/specs/2026-12-26-giv-bogen-videre-des
   sættes i den liste eller i `HANDOVER_KEEPS`; en test fejler ellers.
 - Trinnet for en overdraget bog er altid `ready`, for det, trinnet ellers regnes
   ud af, er slettet.
-- Ikke bygget: at vælge en arving på forhånd og hjælp ved dødsfald (#129), og ny
+- Ikke bygget: at give bogen videre fra admin ved et dødsfald (#129). Teksten i
+  "Del bog" lover det, så det skal findes, før funktionen tændes. Heller ikke ny
   oplæsning med en afdøds stemme (#130).
 
 ## Gavekort

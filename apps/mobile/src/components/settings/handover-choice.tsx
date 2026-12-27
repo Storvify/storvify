@@ -5,8 +5,8 @@ import { Text } from '../ui/text';
 
 /**
  * En færdig bog, familien kan læse: giv den videre, eller slet den også. Begge
- * svar ser ens ud, og intet er valgt på forhånd (docs/DOMAIN.md, "Giv bogen
- * videre"). Samme som handover-choice.tsx på web.
+ * svar ser ens ud, og kun et valg fra "Del bog" er sat på forhånd
+ * (docs/DOMAIN.md, "Giv bogen videre"). Samme som handover-choice.tsx på web.
  */
 export function HandoverChoice({
   option: { bookId, title, people },

@@ -1,5 +1,5 @@
 import { hasStatus, useCloseAccount, useHandoverOptions, useMyCredit } from '@storvify/api-client';
-import { chosenHandovers, formatPrice, handoverReady, type HandoverChoices, SUPPORT_EMAIL } from '@storvify/shared';
+import { chosenHandovers, formatPrice, handoverReady, heirChoices, type HandoverChoices, SUPPORT_EMAIL } from '@storvify/shared';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
@@ -27,7 +27,9 @@ export function DeleteAccountSheet({ userId, onClose }: { userId: string; onClos
   const { session } = useSession();
   const [understood, setUnderstood] = useState(false);
   const { data: options, isError: optionsFailed } = useHandoverOptions(userId);
-  const [choices, setChoices] = useState<HandoverChoices>({});
+  const [changed, setChanged] = useState<HandoverChoices>({});
+  // Den, der er valgt i "Del bog", er valgt på forhånd. Fluebenet sættes altid her.
+  const choices = { ...heirChoices(options ?? []), ...changed };
   const [consent, setConsent] = useState(false);
   const [chosen, setChosen] = useState(false);
   const handovers = chosenHandovers(choices);
@@ -81,7 +83,7 @@ export function DeleteAccountSheet({ userId, onClose }: { userId: string; onClos
                   key={option.bookId}
                   option={option}
                   choices={choices}
-                  onChoose={(toUserId) => setChoices({ ...choices, [option.bookId]: toUserId })}
+                  onChoose={(toUserId) => setChanged({ ...changed, [option.bookId]: toUserId })}
                 />
               ))}
               {handovers.length > 0 ? (

@@ -1,5 +1,5 @@
 import { hasStatus, useCloseAccount, useHandoverOptions, useMyCredit } from '@storvify/api-client';
-import { chosenHandovers, formatPrice, handoverReady, type HandoverChoices, SUPPORT_EMAIL } from '@storvify/shared';
+import { chosenHandovers, formatPrice, handoverReady, heirChoices, type HandoverChoices, SUPPORT_EMAIL } from '@storvify/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
@@ -23,7 +23,9 @@ export function DeleteAccountDialog({ userId, onClose }: { userId: string; onClo
   const closeAccount = useCloseAccount();
   const [understood, setUnderstood] = useState(false);
   const { data: options, isError: optionsFailed } = useHandoverOptions(userId);
-  const [choices, setChoices] = useState<HandoverChoices>({});
+  const [changed, setChanged] = useState<HandoverChoices>({});
+  // Den, der er valgt i "Del bog", er valgt på forhånd. Fluebenet sættes altid her.
+  const choices = { ...heirChoices(options ?? []), ...changed };
   const [consent, setConsent] = useState(false);
   const [chosen, setChosen] = useState(false);
   const handovers = chosenHandovers(choices);
@@ -69,7 +71,7 @@ export function DeleteAccountDialog({ userId, onClose }: { userId: string; onClo
                   key={option.bookId}
                   option={option}
                   choices={choices}
-                  onChoose={(toUserId) => setChoices({ ...choices, [option.bookId]: toUserId })}
+                  onChoose={(toUserId) => setChanged({ ...changed, [option.bookId]: toUserId })}
                 />
               ))}
             </div>

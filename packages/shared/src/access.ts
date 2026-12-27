@@ -20,8 +20,12 @@ export const BookAccessSchema = z.object({
       // Køberen af gavekortet, bogen blev lavet med.
       giftBuyer: z.boolean(),
       since: z.iso.datetime(),
+      // Skal passe på bogen efter ejeren. Højst én.
+      heir: z.boolean().default(false),
     }),
   ),
+  // Om ejeren kan vælge det. Default, så en ny app tåler en ældre api.
+  canChooseHeir: z.boolean().default(false),
   // Mails, der ikke er brugt endnu.
   invites: z.array(z.object({ id: z.uuid(), email: z.string(), sentAt: z.iso.datetime() })),
   // Det åbne delelink, eller null.

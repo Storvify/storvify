@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { bookAccess, bookHandovers, books, profiles, type Db, type NewHandover } from '@storvify/db';
+import { bookAccess, bookHandovers, bookHeirs, books, profiles, type Db, type NewHandover } from '@storvify/db';
 import {
   accountCutoff,
   accountDeletionDate,
@@ -8,7 +8,7 @@ import {
   type HandoverOffer,
   type HandoverOption,
 } from '@storvify/shared';
-import { and, asc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
 import { authUsersWithEmail } from '../db/auth-users';
 import { DB } from '../db/db.module';
@@ -35,11 +35,13 @@ export class HandoverService {
         userId: bookAccess.userId,
         name: profiles.name,
         email: authUsersWithEmail.email,
+        heir: isNotNull(bookHeirs.userId).mapWith(Boolean),
       })
       .from(bookAccess)
       .innerJoin(books, eq(books.id, bookAccess.bookId))
       .innerJoin(profiles, and(eq(profiles.id, bookAccess.userId), isNull(profiles.closedAt)))
       .leftJoin(authUsersWithEmail, eq(authUsersWithEmail.id, bookAccess.userId))
+      .leftJoin(bookHeirs, and(eq(bookHeirs.bookId, bookAccess.bookId), eq(bookHeirs.userId, bookAccess.userId)))
       .where(and(inArray(bookAccess.bookId, ids), ne(bookAccess.userId, userId)))
       .orderBy(asc(books.createdAt), asc(bookAccess.createdAt));
     const options = new Map<string, HandoverOption>();

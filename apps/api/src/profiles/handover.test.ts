@@ -19,6 +19,7 @@ import {
   storyBibles,
   type Db,
 } from '@storvify/db';
+import { HEIR_CONSENT_VERSION } from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import { eq, getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
@@ -195,5 +196,43 @@ describe('valget og svaret', () => {
     await expect(handovers.answer(STRANGER, id, true)).rejects.toBeInstanceOf(NotFoundException);
     await handovers.answer(HEIR, id, true);
     await expect(handovers.answer(HEIR, id, false)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('hvem der skal passe på bogen efter ejeren', () => {
+  const choose = (userId: string) => ({ userId, consentVersion: HEIR_CONSENT_VERSION }) as const;
+  const heirs = async (bookId: string) =>
+    (await access.overview(USER, bookId)).people.filter((person) => person.heir).map((person) => person.userId);
+
+  it('ejeren kan vælge én, skifte og fjerne valget', async () => {
+    const id = await sharedBook();
+    await db.insert(bookAccess).values({ bookId: id, userId: STRANGER, role: 'recipient' });
+    await access.setHeir(USER, id, choose(HEIR));
+    await access.setHeir(USER, id, choose(STRANGER));
+    expect(await heirs(id)).toEqual([STRANGER]);
+    await access.setHeir(USER, id, { userId: null });
+    expect(await heirs(id)).toEqual([]);
+  });
+
+  it('kun ejeren kan vælge, og kun en, der har adgang', async () => {
+    const id = await handedOverBook(); // HEIR ejer nu bogen
+    await expect(access.setHeir(HEIR, id, choose(STRANGER))).rejects.toBeInstanceOf(BadRequestException);
+    await db.insert(bookAccess).values({ bookId: id, userId: STRANGER, role: 'recipient' });
+    await expect(access.setHeir(STRANGER, id, choose(HEIR))).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('valget forsvinder med adgangen og kommer ikke igen med en ny', async () => {
+    const id = await sharedBook();
+    await access.setHeir(USER, id, choose(HEIR));
+    await access.remove(USER, id, HEIR);
+    await db.insert(bookAccess).values({ bookId: id, userId: HEIR, role: 'recipient' });
+    expect(await heirs(id)).toEqual([]);
+  });
+
+  it('den valgte er markeret, når kontoen skal slettes', async () => {
+    const id = await handedOverBook(); // HEIR ejer nu bogen
+    await db.insert(bookAccess).values({ bookId: id, userId: STRANGER, role: 'recipient' });
+    await access.setHeir(HEIR, id, choose(STRANGER));
+    expect(await handovers.options(HEIR)).toMatchObject([{ bookId: id, people: [{ userId: STRANGER, heir: true }] }]);
   });
 });

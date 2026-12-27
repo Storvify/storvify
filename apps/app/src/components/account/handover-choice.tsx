@@ -2,8 +2,8 @@ import type { HandoverChoices, HandoverOption } from '@storvify/shared';
 import { useI18n } from '../../i18n/i18n';
 
 // En færdig bog, familien kan læse: giv den videre, eller slet den også.
-// Begge svar ser ens ud, og intet er valgt på forhånd (docs/DOMAIN.md, "Giv
-// bogen videre").
+// Begge svar ser ens ud, og kun et valg fra "Del bog" er sat på forhånd
+// (docs/DOMAIN.md, "Giv bogen videre").
 export function HandoverChoice({
   option: { bookId, title, people },
   choices,
