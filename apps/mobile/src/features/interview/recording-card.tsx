@@ -8,10 +8,12 @@ import { useI18n } from '../../i18n/i18n';
 import { levelTransition } from '../recording';
 import { MainSlot, SideSlot, Slots } from './slots';
 
-// Ulige antal, så der er én søjle i midten. Bølgen er spejlet og højest i midten.
-const BARS = 25;
+// Ulige antal, så der er én søjle i midten. Bølgen er højest i midten og spids udad.
+const BARS = 29;
 // Laveste højde, så bølgen ikke forsvinder, når man tier.
-const REST = 0.12;
+const REST = 0.08;
+// Gør søjlerne let ujævne, så det ligner en lydbølge og ikke en glat bue.
+const JAG = [0.8, 1, 0.75, 0.95, 0.85, 1, 0.7, 0.9];
 // Niveauet i dBFS, der regnes som stilhed og som fuld stemme.
 const QUIET_DB = -55;
 const LOUD_DB = -10;
@@ -104,13 +106,14 @@ export function RecordingCard({
         >
           {Array.from({ length: BARS }, (_, i) => {
             const distance = Math.abs(i - (BARS - 1) / 2) / ((BARS - 1) / 2);
-            const rest = REST + 0.35 * Math.cos((distance * Math.PI) / 2);
-            const height = Math.max(rest * 0.6, REST + (1 - REST) * loudness * (1 - distance * 0.55));
+            const shape = 0.15 + 0.85 * Math.cos((distance * Math.PI) / 2);
+            const jag = JAG[i % JAG.length]!;
+            const height = REST + shape * jag * Math.max(0.2, (1 - REST) * loudness);
             return (
               <Animated.View
                 key={i}
-                style={[{ height: `${Math.min(1, height) * 100}%` }, levelTransition('height')]}
-                className="w-1.5 rounded-full bg-accent"
+                style={[{ height: `${height * 100}%` }, levelTransition('height')]}
+                className="w-1 rounded-full bg-accent"
               />
             );
           })}
