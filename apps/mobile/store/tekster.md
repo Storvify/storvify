@@ -13,7 +13,7 @@ Storvify
 ### Undertitel (30 tegn)
 
 ```text
-Fortæl, og få bog og lydbog
+Livshistorie som bog og lydbog
 ```
 
 ### Reklametekst (170 tegn, kan ændres uden ny gennemgang)
@@ -94,7 +94,7 @@ Storvify
 ### Subtitle (30 tegn)
 
 ```text
-Tell it, get a book and audio
+Life story as book & audiobook
 ```
 
 ### Promotional text (170 tegn)
@@ -146,7 +146,7 @@ Questions? Write to support@storvify.com.
 ### Keywords (100 bytes)
 
 ```text
-memoir,biography,memories,family history,life story,childhood,interview,grandparents,voice,legacy
+memoir,biography,memories,family history,childhood,interview,grandparents,voice,legacy
 ```
 
 ### Øvrige felter
