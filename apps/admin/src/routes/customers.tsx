@@ -23,6 +23,7 @@ import {
   KeyFigure,
   SearchBox,
 } from '../components/customer-parts';
+import { DeathPanel } from '../components/death-panel';
 import { CheckIcon, CloseIcon, GiftIcon, LockIcon, RetryIcon } from '../components/icons';
 import {
   badgeClass,
@@ -255,6 +256,7 @@ export function CustomerDetail() {
   const query = useAdminCustomer(id);
   const [issuing, setIssuing] = useState(false);
   const [granting, setGranting] = useState(false);
+  const [reportingDeath, setReportingDeath] = useState(false);
   const data = query.data;
 
   const crumbs = (
@@ -330,6 +332,11 @@ export function CustomerDetail() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {data.canCloseAfterDeath && (
+            <button type="button" className={softButton} onClick={() => setReportingDeath(true)}>
+              {t('death.title')}
+            </button>
+          )}
           {data.canGrantCredit && (
             <button type="button" className={softButton} onClick={() => setGranting(true)}>
               {t('credit.title')}
@@ -380,6 +387,13 @@ export function CustomerDetail() {
             locale: customer.locale,
           }}
           onClose={() => setIssuing(false)}
+        />
+      )}
+      {reportingDeath && (
+        <DeathPanel
+          customerId={customer.id}
+          name={customer.name ?? customer.email ?? t('customers.noName')}
+          onClose={() => setReportingDeath(false)}
         />
       )}
       {granting && <GrantCreditPanel customerId={customer.id} onClose={() => setGranting(false)} />}

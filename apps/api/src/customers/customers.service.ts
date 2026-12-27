@@ -25,6 +25,8 @@ import {
   QUEUES,
   actionsInArea,
   canGrantCredit,
+  canReportDeath,
+  HANDOVER_ENABLED,
   stripeDashboardUrl,
   type AdminActionEntry,
   type AdminActionFilter,
@@ -361,6 +363,7 @@ export class CustomersService {
         storyConsentAt: profiles.storyConsentAt,
         analyticsConsentAt: profiles.analyticsConsentAt,
         analyticsConsentVersion: profiles.analyticsConsentVersion,
+        closedAt: profiles.closedAt,
       })
       .from(profiles)
       .innerJoin(users, eq(users.id, profiles.id))
@@ -372,6 +375,7 @@ export class CustomersService {
       storyConsentAt,
       analyticsConsentAt,
       analyticsConsentVersion,
+      closedAt,
       ...customer
     } = row;
 
@@ -407,6 +411,7 @@ export class CustomersService {
       threads,
       actions,
       canGrantCredit: canGrantCredit(role),
+      canCloseAfterDeath: HANDOVER_ENABLED && canReportDeath(role) && closedAt === null,
     };
   }
 

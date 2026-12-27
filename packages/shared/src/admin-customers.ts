@@ -41,6 +41,7 @@ export const AdminActionSchema = z.enum([
   'report_not_reasonable',
   'thresholds_changed',
   'audio_retried',
+  'account_closed_death',
 ]);
 export type AdminAction = z.infer<typeof AdminActionSchema>;
 
@@ -279,6 +280,7 @@ export const ADMIN_ACTION_AREA: Record<AdminAction, AdminActionArea> = {
   report_not_reasonable: 'follow_up',
   thresholds_changed: 'follow_up',
   audio_retried: 'book',
+  account_closed_death: 'book',
 };
 
 /** Handlingerne i et område, i samme rækkefølge som AdminActionSchema. */
@@ -332,6 +334,8 @@ export const AdminCustomerDetailSchema = z.object({
   actions: z.array(AdminActionEntrySchema),
   // Om den, der spørger, er superadmin og kan tildele kredit.
   canGrantCredit: z.boolean().default(false),
+  // Om kontoen kan lukkes efter et dødsfald af den, der spørger.
+  canCloseAfterDeath: z.boolean().default(false),
 });
 export type AdminCustomerDetail = z.infer<typeof AdminCustomerDetailSchema>;
 
@@ -341,6 +345,23 @@ export type AdminCustomerDetail = z.infer<typeof AdminCustomerDetailSchema>;
 export const ADMIN_NOTE_MAX = 500;
 
 const NoteSchema = z.string().trim().max(ADMIN_NOTE_MAX);
+
+/** Hvad der sker med bøgerne, hvis kontoen lukkes efter et dødsfald. */
+export const AdminDeathPreviewSchema = z.object({
+  // Færdige bøger, og den, ejeren har valgt i "Del bog". Uden en valgt kan kontoen ikke lukkes.
+  ready: z.array(z.object({ bookId: z.uuid(), title: z.string(), heir: AdminPersonSchema.nullable() })),
+  // Titlerne på de ufærdige bøger, der slettes med kontoen.
+  unfinished: z.array(z.string()),
+});
+export type AdminDeathPreview = z.infer<typeof AdminDeathPreviewSchema>;
+
+/** Der skal være en færdig bog at give videre, og alle færdige bøger skal have en valgt person. */
+export const canCloseForDeath = ({ ready }: AdminDeathPreview): boolean =>
+  ready.length > 0 && ready.every(({ heir }) => heir !== null);
+
+/** Noten siger, hvilken dokumentation vi har set. */
+export const CloseAfterDeathSchema = z.object({ note: NoteSchema.min(1) });
+export type CloseAfterDeath = z.infer<typeof CloseAfterDeathSchema>;
 
 /** Højst så mange ekstra sider på et gavekort, vi udsteder i admin. */
 export const ISSUED_GIFT_EXTRA_PAGES_MAX = 50;

@@ -92,6 +92,9 @@ import {
   type AdminOrderList,
   type CancelGift,
   type GrantCredit,
+  AdminDeathPreviewSchema,
+  type AdminDeathPreview,
+  type CloseAfterDeath,
   type IssueGift,
   type ResendGift,
   type UpdateAnalyticsConsent,
@@ -786,6 +789,11 @@ export function createApiClient(options: ApiClientOptions) {
         // Kun en superadmin (docs/DOMAIN.md, "Kredit").
         grantCredit: (id: string, input: GrantCredit): Promise<AdminCustomerDetail> =>
           request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/credit`, { method: 'POST', body: JSON.stringify(input) }),
+        // Kun en superadmin (docs/DOMAIN.md, "Giv bogen videre").
+        deathPreview: (id: string): Promise<AdminDeathPreview> =>
+          request(AdminDeathPreviewSchema, `/admin/customers/${encodeURIComponent(id)}/death`),
+        closeAfterDeath: (id: string, input: CloseAfterDeath): Promise<AdminCustomerDetail> =>
+          request(AdminCustomerDetailSchema, `/admin/customers/${encodeURIComponent(id)}/death`, { method: 'POST', body: JSON.stringify(input) }),
       },
       retryBookAudio: (bookId: string): Promise<void> =>
         request(z.undefined(), `/admin/books/${encodeURIComponent(bookId)}/audio/retry`, { method: 'POST' }),

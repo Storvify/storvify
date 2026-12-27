@@ -594,8 +594,14 @@ til juristen har svaret (`docs/superpowers/specs/2026-12-26-giv-bogen-videre-des
   sættes i den liste eller i `HANDOVER_KEEPS`; en test fejler ellers.
 - Trinnet for en overdraget bog er altid `ready`, for det, trinnet ellers regnes
   ud af, er slettet.
-- Ikke bygget: at give bogen videre fra admin ved et dødsfald (#129). Teksten i
-  "Del bog" lover det, så det skal findes, før funktionen tændes. Heller ikke ny
+- **Ved et dødsfald** (bygget 27. dec. 2026) skriver familien til os. En superadmin
+  trykker "Dødsfald" på brugeren i admin og skriver, hvilken dokumentation vi har
+  set. Kontoen lukkes som ellers, og den valgte har 30 dage til at sige ja. Hver
+  færdig bog skal have en valgt person, ellers kan kontoen ikke lukkes herfra.
+  Den lukkede konto får stadig en mail og kan åbnes igen, hvis det er en fejl.
+  Mailene har egne tekster (`account.*.death.*`).
+- Ikke bygget: at slette en overdraget bog fra admin, når fortælleren beder om
+  det. Samtykket lover det, så det skal findes, før funktionen tændes. Heller ikke ny
   oplæsning med en afdøds stemme (#130).
 
 ## Gavekort

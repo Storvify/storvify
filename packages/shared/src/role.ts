@@ -15,3 +15,6 @@ export const canApproveRefunds = (role: unknown): boolean => role === 'superadmi
 
 /** Kun en superadmin kan tildele kredit direkte på en konto. */
 export const canGrantCredit = (role: unknown): boolean => role === 'superadmin';
+
+/** Kun en superadmin kan lukke en konto efter et dødsfald (docs/DOMAIN.md, "Giv bogen videre"). */
+export const canReportDeath = (role: unknown): boolean => role === 'superadmin';

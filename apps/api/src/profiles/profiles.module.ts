@@ -11,5 +11,6 @@ import { ProfilesService } from './profiles.service';
   imports: [BooksModule, BullModule.registerQueue({ name: QUEUES.retention })],
   controllers: [ProfilesController],
   providers: [ProfilesService, AccountService, HandoverService],
+  exports: [AccountService],
 })
 export class ProfilesModule {}

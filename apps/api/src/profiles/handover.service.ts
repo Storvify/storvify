@@ -5,6 +5,7 @@ import {
   accountDeletionDate,
   HANDOVER_CONSENT_VERSION,
   HANDOVER_ENABLED,
+  type AdminDeathPreview,
   type HandoverOffer,
   type HandoverOption,
 } from '@storvify/shared';
@@ -64,6 +65,41 @@ export class HandoverService {
       throw new BadRequestException('A book cannot be handed over to this person');
     }
     return chosen.map((choice) => ({ ...choice, consentVersion: HANDOVER_CONSENT_VERSION }));
+  }
+
+  /** Bøgerne ved et dødsfald, og den, ejeren valgte i "Del bog". En lukket konto kan ikke overtage. */
+  async forDeath(userId: string): Promise<{ preview: AdminDeathPreview; given: NewHandover[] }> {
+    const readyIds = new Set(await this.books.readyBookIds(userId));
+    const rows = await this.db
+      .select({
+        bookId: books.id,
+        title: books.title,
+        heirId: profiles.id,
+        name: profiles.name,
+        email: authUsersWithEmail.email,
+        consentVersion: bookHeirs.consentVersion,
+      })
+      .from(books)
+      .leftJoin(bookHeirs, eq(bookHeirs.bookId, books.id))
+      .leftJoin(profiles, and(eq(profiles.id, bookHeirs.userId), isNull(profiles.closedAt)))
+      .leftJoin(authUsersWithEmail, eq(authUsersWithEmail.id, profiles.id))
+      .where(and(eq(books.creatorId, userId), isNull(books.deletedAt)))
+      .orderBy(asc(books.createdAt));
+    const ready = rows.filter(({ bookId }) => readyIds.has(bookId));
+    return {
+      preview: {
+        ready: ready.map(({ bookId, title, heirId, name, email }) => ({
+          bookId,
+          title,
+          heir: heirId ? { id: heirId, name, email } : null,
+        })),
+        unfinished: rows.filter(({ bookId }) => !readyIds.has(bookId)).map(({ title }) => title),
+      },
+      // Samtykket er det fra "Del bog", ikke det fra "Slet konto".
+      given: ready.flatMap(({ bookId, heirId, consentVersion }) =>
+        heirId ? [{ bookId, toUserId: heirId, consentVersion: `heir-${consentVersion}` }] : [],
+      ),
+    };
   }
 
   /** Tilbud til brugeren, der venter på et svar. */

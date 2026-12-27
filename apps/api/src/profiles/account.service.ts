@@ -1,7 +1,19 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { ForbiddenException, GoneException, Inject, Injectable, Logger } from '@nestjs/common';
-import { closeAccount, reopenAccount, type Db } from '@storvify/db';
-import { accountCutoff, JOB_NAMES, QUEUES, StaffRoleSchema, type AccountClosedJob, type CloseAccount } from '@storvify/shared';
+import { ConflictException, ForbiddenException, GoneException, Inject, Injectable, Logger } from '@nestjs/common';
+import { adminActions, closeAccount, reopenAccount, type Db } from '@storvify/db';
+import {
+  accountCutoff,
+  canCloseForDeath,
+  canReportDeath,
+  HANDOVER_ENABLED,
+  JOB_NAMES,
+  QUEUES,
+  StaffRoleSchema,
+  type AccountClosedJob,
+  type AdminDeathPreview,
+  type CloseAccount,
+  type CloseAfterDeath,
+} from '@storvify/shared';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { BooksService } from '../books/books.service';
@@ -32,6 +44,51 @@ export class AccountService {
     const sharedBookIds = (await this.books.readyBookIds(userId)).filter((id) => !kept.has(id));
     const now = new Date();
     if (!(await closeAccount(this.db, userId, now, given))) return;
+    await this.afterClose(userId, sharedBookIds, now);
+    // Kontoen er lukket, også hvis Apple siger nej.
+    if (appleCode) {
+      try {
+        await revokeApple(appleCode);
+      } catch (error) {
+        this.logger.error(`Sign in with Apple not revoked for ${userId}: ${(error as Error).message}`);
+      }
+    }
+  }
+
+  async deathPreview(role: unknown, userId: string): Promise<AdminDeathPreview> {
+    this.assertDeath(role);
+    return (await this.handovers.forDeath(userId)).preview;
+  }
+
+  /** Lukker en afdøds konto fra admin og spørger dem, fortælleren har valgt i "Del bog". */
+  async closeAfterDeath(staffId: string, role: unknown, userId: string, { note }: CloseAfterDeath): Promise<void> {
+    this.assertDeath(role);
+    const { preview, given } = await this.handovers.forDeath(userId);
+    if (!canCloseForDeath(preview)) throw new ConflictException('Every finished book needs a chosen person');
+    const now = new Date();
+    const closed = await this.db.transaction(async (tx) => {
+      if (!(await closeAccount(tx, userId, now, given))) return false;
+      // Samme tidspunkt som lukningen: sådan kender worker et dødsfald (account-retention.ts).
+      await tx.insert(adminActions).values({
+        staffId,
+        customerId: userId,
+        action: 'account_closed_death',
+        targetType: 'customer',
+        targetId: userId,
+        note,
+        createdAt: now,
+      });
+      return true;
+    });
+    if (!closed) throw new ConflictException('The account is already closed');
+    await this.afterClose(userId, [], now);
+  }
+
+  private assertDeath(role: unknown): void {
+    if (!HANDOVER_ENABLED || !canReportDeath(role)) throw new ForbiddenException('Only a superadmin can report a death');
+  }
+
+  private async afterClose(userId: string, sharedBookIds: string[], now: Date): Promise<void> {
     await this.db.delete(authSessions).where(eq(authSessions.userId, userId));
     // Kontoen er lukket, også hvis køen ikke svarer. Så mangler kun mailen.
     try {
@@ -44,14 +101,6 @@ export class AccountService {
       );
     } catch (error) {
       this.logger.error(`No mail about the closed account ${userId}: ${(error as Error).message}`);
-    }
-    // Kontoen er lukket, også hvis Apple siger nej.
-    if (appleCode) {
-      try {
-        await revokeApple(appleCode);
-      } catch (error) {
-        this.logger.error(`Sign in with Apple not revoked for ${userId}: ${(error as Error).message}`);
-      }
     }
   }
 

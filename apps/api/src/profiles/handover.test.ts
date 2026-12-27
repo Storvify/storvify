@@ -1,7 +1,8 @@
 import { PGlite } from '@electric-sql/pglite';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import * as schema from '@storvify/db';
 import {
+  adminActions,
   bookAccess,
   bookChapters,
   bookHandovers,
@@ -234,5 +235,39 @@ describe('hvem der skal passe på bogen efter ejeren', () => {
     await db.insert(bookAccess).values({ bookId: id, userId: STRANGER, role: 'recipient' });
     await access.setHeir(HEIR, id, choose(STRANGER));
     expect(await handovers.options(HEIR)).toMatchObject([{ bookId: id, people: [{ userId: STRANGER, heir: true }] }]);
+  });
+});
+
+describe('når fortælleren dør', () => {
+  // HEIR ejer den færdige bog, og STRANGER kan læse den.
+  async function finishedBook(chosen: boolean) {
+    const id = await handedOverBook();
+    await db.insert(bookAccess).values({ bookId: id, userId: STRANGER, role: 'recipient' });
+    if (chosen) await access.setHeir(HEIR, id, { userId: STRANGER, consentVersion: HEIR_CONSENT_VERSION });
+    return id;
+  }
+  const report = (role = 'superadmin') => service.closeAfterDeath(USER, role, HEIR, { note: 'Dødsattest, sag #1042' });
+  const closedAt = async () => (await db.select().from(profiles).where(eq(profiles.id, HEIR)))[0]!.closedAt;
+
+  it('den valgte spørges, og loggen siger, hvilken dokumentation vi har set', async () => {
+    const id = await finishedBook(true);
+    await report();
+    expect(await handovers.offers(STRANGER)).toMatchObject([{ bookId: id }]);
+    expect(await db.select().from(adminActions)).toMatchObject([
+      { staffId: USER, customerId: HEIR, action: 'account_closed_death', note: 'Dødsattest, sag #1042', createdAt: await closedAt() },
+    ]);
+  });
+
+  it.each(['ingen er valgt', 'den valgte har lukket sin konto'])('kontoen lukkes ikke, når %s', async (reason) => {
+    await finishedBook(reason !== 'ingen er valgt');
+    if (reason !== 'ingen er valgt') await closeAccount(db, STRANGER, CLOSED);
+    await expect(report()).rejects.toBeInstanceOf(ConflictException);
+    expect(await closedAt()).toBeNull();
+  });
+
+  it('kun en superadmin må', async () => {
+    await finishedBook(true);
+    await expect(report('admin')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(await closedAt()).toBeNull();
   });
 });

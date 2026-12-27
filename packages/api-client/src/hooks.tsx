@@ -27,6 +27,7 @@ import type {
   SocialResultsFilter,
   CancelGift,
   CloseAccount,
+  CloseAfterDeath,
   GrantCredit,
   IssueGift,
   ResendGift,
@@ -1572,6 +1573,26 @@ export function useGrantCredit(customerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: GrantCredit) => api.admin.customers.grantCredit(customerId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
+  });
+}
+
+/** Hvad der sker med bøgerne, hvis kontoen lukkes efter et dødsfald. Hentes frisk, hver gang vinduet åbnes. */
+export function useDeathPreview(customerId: string) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: [...queryKeys.admin.customers, customerId, 'death'],
+    queryFn: () => api.admin.customers.deathPreview(customerId),
+    staleTime: 0,
+  });
+}
+
+/** Luk en afdøds konto (kun superadmin). Kunderne og loggen hentes igen. */
+export function useCloseAfterDeath(customerId: string) {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CloseAfterDeath) => api.admin.customers.closeAfterDeath(customerId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.customers }),
   });
 }

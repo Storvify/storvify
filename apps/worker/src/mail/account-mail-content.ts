@@ -27,7 +27,9 @@ export type AccountMail = 'closed' | 'reminder' | 'family' | 'handover' | 'uncla
 export type AccountMailInput = {
   locale: Locale;
   deletedOn: Date;
-  // Kun til familien: den, der lukkede kontoen, og bøgerne, det gælder.
+  // Lukket af os efter et dødsfald: teksterne `death` bruges, hvor de findes.
+  death?: boolean;
+  // Den, der lukkede kontoen, og bøgerne, det gælder (kun til familien).
   name?: string | null;
   titles?: string[];
   // Kun til brugeren selv: bøger, der gives videre, og bøger, ingen vil overtage.
@@ -38,14 +40,14 @@ export type AccountMailInput = {
 /** Emne, tekst og HTML i samme ramme som de andre mails (mail-layout.ts). */
 export function accountMailContent(
   mail: AccountMail,
-  { locale, deletedOn, name, titles = [], given = [], unclaimed = [] }: AccountMailInput,
+  { locale, deletedOn, death = false, name, titles = [], given = [], unclaimed = [] }: AccountMailInput,
 ): { subject: string; text: string; html: string } {
   const messages = MESSAGES[locale];
   const tag = locale === 'da' ? 'da-DK' : 'en-GB';
   const date = new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: TIME_ZONE }).format(deletedOn);
   const list = (books: string[]) => new Intl.ListFormat(tag).format(books.map((title) => `"${title}"`));
   const fill = (key: string, books = titles) =>
-    (messages[`account.${mail}.${key}`] ?? '')
+    ((death ? messages[`account.${mail}.death.${key}`] : undefined) ?? messages[`account.${mail}.${key}`] ?? '')
       .replaceAll('{date}', () => date)
       .replaceAll('{name}', () => name ?? messages['account.someone'] ?? '')
       .replaceAll('{titles}', () => list(books))

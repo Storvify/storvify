@@ -33,7 +33,8 @@ export async function deleteExpiredBooks(db: Db, cutoff: Date): Promise<number> 
  * ikke; den afgøres af settleHandovers. False, hvis kontoen allerede er lukket.
  */
 export async function closeAccount(
-  db: Db,
+  // Også en transaktion, så loggen kan skrives sammen med lukningen.
+  db: Pick<Db, 'transaction'>,
   userId: string,
   now: Date,
   handovers: NewHandover[] = [],

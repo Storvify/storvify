@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { accountsToRemind, bookAccess, bookHandovers, books, expiredAccounts, profiles, type Db } from '@storvify/db';
+import { accountsToRemind, adminActions, bookAccess, bookHandovers, books, expiredAccounts, profiles, type Db } from '@storvify/db';
 import {
   accountCutoff,
   accountDeletionDate,
@@ -27,8 +27,9 @@ export async function mailClosedAccount(db: Db, { userId, sharedBookIds }: Accou
   if (!owner?.closedAt) return;
   const deletedOn = accountDeletionDate(owner.closedAt);
   const handovers = await handoversFrom(db, userId);
-  await mailTo(userId, 'closed', { locale: owner.locale, deletedOn, given: handovers.map(({ title }) => title) });
-  await mailOffers(handovers, owner.name, deletedOn);
+  const death = await closedAfterDeath(db, userId, owner.closedAt);
+  await mailTo(userId, 'closed', { locale: owner.locale, name: owner.name, deletedOn, death, given: handovers.map(({ title }) => title) });
+  await mailOffers(handovers, owner.name, deletedOn, death);
   await mailFamily(db, 'family', sharedBookIds, owner.name, deletedOn);
 }
 
@@ -38,17 +39,35 @@ export async function remindClosedAccounts(db: Db): Promise<void> {
     const deletedOn = accountDeletionDate(closedAt);
     const handovers = await handoversFrom(db, id);
     const unclaimed = handovers.filter((handover) => !handover.acceptedAt);
+    const death = await closedAfterDeath(db, id, closedAt);
     const sent = await mailTo(id, 'reminder', {
       locale,
+      name,
       deletedOn,
+      death,
       given: handovers.filter((handover) => handover.acceptedAt).map(({ title }) => title),
       unclaimed: unclaimed.map(({ title }) => title),
     });
     if (!sent) continue;
     await db.update(profiles).set({ closeReminderAt: new Date() }).where(eq(profiles.id, id));
-    await mailOffers(handovers, name, deletedOn);
-    await mailFamily(db, 'unclaimed', unclaimed.map(({ bookId }) => bookId), name, deletedOn);
+    await mailOffers(handovers, name, deletedOn, death);
+    await mailFamily(db, 'unclaimed', unclaimed.map(({ bookId }) => bookId), name, deletedOn, death);
   }
+}
+
+/** Lukket fra admin efter et dødsfald. Loggen har samme tidspunkt som lukningen, så en senere lukning ikke tæller med. */
+async function closedAfterDeath(db: Db, userId: string, closedAt: Date): Promise<boolean> {
+  const rows = await db
+    .select({ id: adminActions.id })
+    .from(adminActions)
+    .where(
+      and(
+        eq(adminActions.customerId, userId),
+        eq(adminActions.action, 'account_closed_death'),
+        eq(adminActions.createdAt, closedAt),
+      ),
+    );
+  return rows.length > 0;
 }
 
 type Handover = Awaited<ReturnType<typeof handoversFrom>>[number];
@@ -70,10 +89,15 @@ function handoversFrom(db: Db, userId: string) {
 }
 
 /** Spørger dem, der er valgt til at overtage en bog og ikke har svaret. */
-async function mailOffers(handovers: Handover[], name: string | null, deletedOn: Date): Promise<void> {
+async function mailOffers(
+  handovers: Handover[],
+  name: string | null,
+  deletedOn: Date,
+  death: boolean,
+): Promise<void> {
   for (const { toUserId, locale, title, acceptedAt, declinedAt } of handovers) {
     if (acceptedAt || declinedAt) continue;
-    await mailTo(toUserId, 'handover', { locale, name, titles: [title], deletedOn });
+    await mailTo(toUserId, 'handover', { locale, name, titles: [title], deletedOn, death });
   }
 }
 
@@ -84,6 +108,7 @@ async function mailFamily(
   bookIds: string[],
   name: string | null,
   deletedOn: Date,
+  death = false,
 ): Promise<void> {
   if (bookIds.length === 0) return;
   const rows = await db
@@ -109,7 +134,7 @@ async function mailFamily(
     person.titles.push(title);
     family.set(id, person);
   }
-  for (const [id, person] of family) await mailTo(id, mail, { ...person, name, deletedOn });
+  for (const [id, person] of family) await mailTo(id, mail, { ...person, name, deletedOn, death });
 }
 
 /**
