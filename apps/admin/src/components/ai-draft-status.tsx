@@ -38,7 +38,7 @@ export function AiDraftStatus() {
   return (
     <div
       role="status"
-      className="fixed right-4 bottom-4 z-40 flex items-center gap-3 rounded-box border border-base-300 bg-base-200 py-3 pr-3 pl-4 shadow-[0_18px_40px_-16px_var(--sv-shadow)]"
+      className="fixed right-4 bottom-4 z-40 flex items-center gap-3 rounded-box border border-line bg-base-200 py-3 pr-3 pl-4 shadow-(--shadow-menu)"
     >
       <SparklesIcon className="size-5 shrink-0" />
       <span className="text-[15px]">

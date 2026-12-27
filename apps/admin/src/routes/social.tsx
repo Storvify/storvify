@@ -5,7 +5,7 @@ import { Card } from '../components/card';
 import { DatePicker } from '../components/date-picker';
 import { PlusIcon } from '../components/icons';
 import { RowsSkeleton } from '../components/skeleton';
-import { SocialHeader } from '../components/social-header';
+import { SectionHeader } from '../components/section-header';
 import { badgeClass, LoadState, MutationError } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { localDay } from '../lib/dates';
@@ -48,7 +48,7 @@ export function Consents() {
 
   return (
     <div className="space-y-6">
-      <SocialHeader
+      <SectionHeader
         action={
           !adding && (
             <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -180,7 +180,7 @@ export function Consents() {
             <p className="sv-muted py-6 text-center">{t('consent.empty')}</p>
           </Card>
         ) : (
-          <ul className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-200">
+          <ul className="divide-y divide-line rounded-box border border-line bg-base-200">
             {list.data.items.map((consent) => (
               <li key={consent.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">

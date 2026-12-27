@@ -6,10 +6,12 @@ import { AdminLayout } from './routes/admin-layout';
 import { Analytics } from './routes/analytics';
 import { ContactRequests } from './routes/contact-requests';
 import { Costs } from './routes/costs';
+import { Orders } from './routes/orders';
 import { Refunds } from './routes/refunds';
 import { CustomerDetail, Customers } from './routes/customers';
 import { ActionLogPage, GiftCardDetail, GiftCards } from './routes/gift-cards';
 import { Feedback } from './routes/feedback';
+import { ChapterReports } from './routes/chapter-reports';
 import { FollowUps } from './routes/follow-ups';
 import { BrandLibrary } from './routes/library';
 import { Login } from './routes/login';
@@ -64,6 +66,11 @@ export const router = createBrowserRouter([
               { path: paths.costs, element: <Costs />, handle: { title: 'costs.title' } },
               { path: paths.questions, element: <Questions />, handle: { title: 'questions.title' } },
               { path: paths.followUps, element: <FollowUps />, handle: { title: 'followUps.title' } },
+              {
+                path: paths.chapterReports,
+                element: <ChapterReports />,
+                handle: { title: 'followUps.title' },
+              },
               { path: paths.feedback, element: <Feedback />, handle: { title: 'feedback.title' } },
               {
                 path: paths.contactRequests,
@@ -76,6 +83,7 @@ export const router = createBrowserRouter([
                 handle: { title: 'contact.title' },
               },
               { path: paths.users, element: <Customers />, handle: { title: 'customers.title' } },
+              { path: paths.orders, element: <Orders />, handle: { title: 'users.tab.orders' } },
               {
                 path: paths.giftCards,
                 element: <GiftCards />,

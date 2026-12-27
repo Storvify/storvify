@@ -1,176 +1,234 @@
+import { AnimatePresence, motion } from 'motion/react';
 import {
-  useAdminFollowUpReports,
-  useAdminRefunds,
-  usePostComments,
-  useSupportUnread,
-} from '@storvify/api-client';
-import type { SupportUnread } from '@storvify/shared';
-import type { ComponentType, SVGProps } from 'react';
-import { NavLink } from 'react-router';
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/i18n';
-import { draftsToApprove, useWeekPosts } from './social-header';
+import { duration, ease, spring } from '../lib/motion';
+import { currentPage, navGroups, waitingAt, type NavItem } from '../lib/sections';
+import { useQueues } from '../lib/use-queues';
 import { CountBadge } from './count-badge';
 import { Spaced } from './spaced';
-import {
-  AnalyticsIcon,
-  CalendarIcon,
-  CommentIcon,
-  CostsIcon,
-  CustomersIcon,
-  FeedbackIcon,
-  FlagIcon,
-  HistoryIcon,
-  ImageIcon,
-  InboxIcon,
-  MegaphoneIcon,
-  OverviewIcon,
-  QuestionsIcon,
-} from './icons';
-import { paths } from '../lib/paths';
 
-type NavItem = {
-  to: string;
-  label:
-    | 'nav.overview'
-    | 'nav.analytics'
-    | 'nav.costs'
-    | 'nav.questions'
-    | 'nav.followUps'
-    | 'nav.feedback'
-    | 'nav.contact'
-    | 'nav.customers'
-    | 'nav.log'
-    | 'nav.social'
-    | 'nav.calendar'
-    | 'nav.comments'
-    | 'nav.library';
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-  end?: boolean;
-  // Hvilken ulæst-tæller der vises ved punktet.
-  unread?: keyof SupportUnread;
-  // Det, der venter på os: refusioner, en superadmin skal godkende, eller
-  // udkast til opslag, der skal godkendes, og kommentarer, der venter på svar,
-  // eller meldinger om AI'ens spørgsmål ("Passer ikke?"), der ikke er vurderet.
-  waiting?: 'refunds' | 'social' | 'comments' | 'followUps';
-};
+type Tip = { label: string; count: number; top: number };
 
-type NavGroup = {
-  // Lille overskrift over gruppen. Den første gruppe har ingen.
-  label?: 'nav.group.customers' | 'nav.group.book' | 'nav.group.marketing' | 'nav.group.product';
-  items: NavItem[];
-  // Står i bunden af menuen, adskilt med en streg.
-  bottom?: boolean;
-};
+// Ventetiden, før navnet på et ikon vises første gang. Er ét fremme, skifter
+// det med det samme til det næste.
+const TIP_DELAY = 250;
 
-// Nye sider i admin tilføjes her og i router.tsx. Det daglige arbejde står
-// øverst; det, vi kigger på, når vi planlægger, står i bunden.
-const navGroups: NavGroup[] = [
-  {
-    items: [
-      { to: paths.overview, label: 'nav.overview', icon: OverviewIcon, end: true },
-      { to: paths.analytics, label: 'nav.analytics', icon: AnalyticsIcon },
-      { to: paths.costs, label: 'nav.costs', icon: CostsIcon },
-    ],
-  },
-  {
-    label: 'nav.group.customers',
-    items: [
-      { to: paths.contactRequests, label: 'nav.contact', icon: InboxIcon, unread: 'contact' },
-      // Gavekort og refusioner er faner under Brugere (/users/gift-cards og
-      // /users/refunds). Tallet er de refusioner, der venter på godkendelse.
-      { to: paths.users, label: 'nav.customers', icon: CustomersIcon, waiting: 'refunds' },
-    ],
-  },
-  {
-    label: 'nav.group.book',
-    items: [
-      { to: paths.questions, label: 'nav.questions', icon: QuestionsIcon },
-      // Tallet er meldingerne fra fortællerne, der venter på en vurdering.
-      { to: paths.followUps, label: 'nav.followUps', icon: FlagIcon, waiting: 'followUps' },
-    ],
-  },
-  {
-    label: 'nav.group.marketing',
-    // Opslag har fanerne til at lave opslag; Kalender har kalenderen og
-    // kampagnerne. Resultaterne står under Statistik. Kommentarer er sit eget
-    // punkt, så Opslag har få nok faner til en telefon.
-    // Tallene er udkastene, der venter på godkendelse (Denne uge), og
-    // kommentarerne, der venter på svar.
-    items: [
-      { to: paths.social, label: 'nav.social', icon: MegaphoneIcon, waiting: 'social' },
-      { to: paths.comments, label: 'nav.comments', icon: CommentIcon, waiting: 'comments' },
-      { to: paths.calendar, label: 'nav.calendar', icon: CalendarIcon },
-      { to: paths.library, label: 'nav.library', icon: ImageIcon },
-    ],
-  },
-  {
-    label: 'nav.group.product',
-    bottom: true,
-    items: [
-      { to: paths.feedback, label: 'nav.feedback', icon: FeedbackIcon, unread: 'feedback' },
-      { to: paths.log, label: 'nav.log', icon: HistoryIcon },
-    ],
-  },
-];
-
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+/**
+ * Menuen. Rækkerne er altid 13,5rem brede og bliver beskåret, når menuen foldes
+ * (index.css, .sv-menu), så intet flyder om, og ikonerne står stille.
+ */
+export function Menu({
+  collapsed = false,
+  onNavigate,
+  onTip,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+  onTip?: (tip: Tip | null) => void;
+}) {
   const { t } = useI18n();
-  const unread = useSupportUnread().data;
-  const waitingRefunds = useAdminRefunds({ status: 'requested' }).data?.waiting ?? 0;
-  const drafts = draftsToApprove(useWeekPosts().list.data?.items ?? [], new Date()).length;
-  const comments = usePostComments().data?.waiting ?? 0;
-  const followUps = useAdminFollowUpReports({ verdict: 'new' }).data?.total ?? 0;
-  const waitingFor = { refunds: waitingRefunds, social: drafts, comments, followUps };
+  const { pathname } = useLocation();
+  const { item: current } = currentPage(pathname);
+  const queues = useQueues();
+  const list = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState<number | null>(null);
+
+  // Pillen bag det valgte punkt er ét element, der glider mellem rækkerne.
+  useLayoutEffect(() => {
+    const node = list.current;
+    if (!node) return;
+    const measure = () => {
+      const row = node.querySelector<HTMLElement>('[aria-current]');
+      if (row) setTop(row.offsetTop);
+    };
+    measure();
+    // Den nederste gruppe flytter sig med vinduets højde.
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [current]);
+
+  function row(item: NavItem) {
+    const count = waitingAt(item, queues);
+    const Icon = item.icon;
+    const show = (target: HTMLElement) => {
+      if (!collapsed) return;
+      const box = target.getBoundingClientRect();
+      onTip?.({ label: t(item.label), count, top: box.top + box.height / 2 });
+    };
+    return (
+      <li key={item.to}>
+        <Link
+          to={item.to}
+          aria-current={item === current ? (pathname === item.to ? 'page' : 'true') : undefined}
+          onClick={() => {
+            onTip?.(null);
+            onNavigate?.();
+          }}
+          onPointerEnter={(event) => event.pointerType === 'mouse' && show(event.currentTarget)}
+          onPointerLeave={() => onTip?.(null)}
+          onFocus={(event) =>
+            event.currentTarget.matches(':focus-visible') && show(event.currentTarget)
+          }
+          onBlur={() => onTip?.(null)}
+          className="sv-menu-row group relative flex h-11 items-center gap-3 pl-[15px] text-[15px] text-(--muted) transition-colors hover:bg-base-300/60 hover:text-base-content aria-[current]:font-bold aria-[current]:text-base-content aria-[current]:hover:bg-transparent"
+        >
+          <Icon className="size-[18px] shrink-0 transition-[scale] duration-(--t-base) ease-(--ease-out) group-active:scale-90 group-active:duration-(--t-press)" />
+          <span className="sv-menu-text truncate pr-12">{t(item.label)}</span>
+          <CountBadge
+            count={count}
+            kind={item.queue === 'contact' || item.queue === 'feedback' ? 'unread' : 'waiting'}
+            className="sv-menu-count absolute top-1/2 right-3"
+          />
+        </Link>
+      </li>
+    );
+  }
 
   return (
     <div className="flex h-full flex-col">
-      <nav aria-label={t('nav.label')} className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
-        {navGroups.map(({ label, items, bottom }) => (
-          <div
-            key={label ?? 'top'}
-            className={bottom ? 'mt-auto border-t border-base-300 pt-4' : undefined}
-          >
-            {label && (
-              <p className="sv-muted px-3 pb-1.5 text-[12px] font-bold uppercase tracking-wider">
-                {t(label)}
-              </p>
-            )}
-            <ul className="space-y-1">
-              {items.map(({ to, label: itemLabel, icon: Icon, end, unread: counter, waiting }) => {
-                const count = waiting
-                  ? waitingFor[waiting]
-                  : counter && unread
-                    ? unread[counter]
-                    : 0;
-                return (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      end={end}
-                      onClick={onNavigate}
-                      className="flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] text-base-content/72 transition-colors hover:bg-base-300/60 hover:text-base-content aria-[current=page]:bg-base-300 aria-[current=page]:font-bold aria-[current=page]:text-base-content"
-                    >
-                      <Icon className="size-[18px] shrink-0" />
-                      <span className="truncate">{t(itemLabel)}</span>
-                      <CountBadge
-                        count={count}
-                        kind={waiting ? 'waiting' : 'unread'}
-                        className="ml-auto"
-                      />
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+      <nav
+        aria-label={t('nav.label')}
+        onScroll={() => onTip?.(null)}
+        className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 [scrollbar-width:none]"
+      >
+        <div ref={list} className="relative flex min-h-full flex-col gap-5">
+          {top !== null && (
+            <motion.span
+              aria-hidden
+              initial={false}
+              animate={{ y: top }}
+              transition={spring.snappy}
+              className="absolute inset-x-0 top-0 h-11"
+            >
+              <span className="sv-menu-row block h-full bg-base-300" />
+            </motion.span>
+          )}
+          {navGroups.map(({ label, items, bottom }) => (
+            <div key={label ?? 'top'} className={bottom ? 'mt-auto' : undefined}>
+              {label && (
+                <p className="relative pb-1.5 text-[12px] font-bold uppercase tracking-wider">
+                  <span className="sv-menu-text sv-muted block px-3">{t(label)}</span>
+                  <span
+                    aria-hidden
+                    className="sv-menu-rule absolute top-[9px] left-3 h-px w-6 bg-base-content/25"
+                  />
+                </p>
+              )}
+              <ul className="space-y-1">{items.map(row)}</ul>
+            </div>
+          ))}
+        </div>
       </nav>
-      <p className="sv-muted px-6 py-4 text-[13px]">
+      <p className="sv-muted sv-menu-text max-md:hidden px-6 py-4 text-[13px] whitespace-nowrap">
         <Spaced>
           {`© ${new Date().getFullYear()} Storvify`}
           Admin
         </Spaced>
       </p>
     </div>
+  );
+}
+
+/**
+ * Den faste menu i venstre side fra md. Foldes med knappen i topbaren eller ved
+ * at trække i kanten: menuen følger så musen og falder på plads, når man slipper.
+ */
+export function Sidebar({
+  collapsed,
+  onDrag,
+  onSettle,
+}: {
+  collapsed: boolean;
+  // Hvor langt kanten er fra sin plads, mens den trækkes (px).
+  onDrag: (offset: number) => void;
+  onSettle: (collapsed: boolean) => void;
+}) {
+  const aside = useRef<HTMLElement>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function showTip(next: Tip | null) {
+    clearTimeout(timer.current);
+    if (next && !tip) timer.current = window.setTimeout(() => setTip(next), TIP_DELAY);
+    else if (next) setTip(next);
+    // Et øjebliks nåde, så navnet kan glide videre til nabopunktet.
+    else timer.current = window.setTimeout(() => setTip(null), 60);
+  }
+
+  function grab(event: ReactPointerEvent<HTMLDivElement>) {
+    const node = aside.current;
+    if (!node || event.button !== 0) return;
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const from = event.clientX;
+    const range = node.offsetWidth * 0.7;
+    const start = collapsed ? 1 : 0;
+    let rail = start;
+    let moved = false;
+    setTip(null);
+
+    const move = ({ clientX }: PointerEvent) => {
+      if (!moved && Math.abs(clientX - from) < 4) return;
+      moved = true;
+      rail = Math.min(1, Math.max(0, start - (clientX - from) / range));
+      node.dataset.dragging = 'true';
+      node.style.setProperty('--rail', String(rail));
+      onDrag((start - rail) * range);
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      delete node.dataset.dragging;
+      // Uden træk er det et klik på kanten, som folder menuen.
+      onSettle(moved ? rail > 0.5 : !collapsed);
+      node.style.removeProperty('--rail');
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
+  return (
+    <aside
+      ref={aside}
+      data-collapsed={collapsed}
+      className="sv-menu pointer-events-none fixed top-16 bottom-0 left-0 z-30 hidden w-60 md:block"
+    >
+      <div className="sv-menu-panel pointer-events-auto h-full bg-base-200">
+        <Menu collapsed={collapsed} onTip={showTip} />
+      </div>
+      <div
+        aria-hidden
+        onPointerDown={grab}
+        className="sv-menu-edge group pointer-events-auto absolute inset-y-0 -right-1.5 w-3 cursor-ew-resize touch-none"
+      >
+        <span className="absolute inset-y-0 right-1.5 w-px bg-line transition-colors duration-(--t-fast) group-hover:bg-base-content/40 group-active:bg-base-content/60" />
+      </div>
+      <AnimatePresence>
+        {collapsed && tip && (
+          <motion.span
+            aria-hidden
+            initial={{ opacity: 0, x: -4, y: tip.top - 64 }}
+            animate={{ opacity: 1, x: 0, y: tip.top - 64 }}
+            exit={{ opacity: 0, transition: { duration: duration.press } }}
+            transition={{ duration: duration.fast, ease: ease.out, y: spring.snappy }}
+            className="absolute top-0 left-20 -mt-[18px] flex h-9 items-center gap-2 rounded-xl bg-base-content px-3 text-[14px] font-medium whitespace-nowrap text-base-100"
+          >
+            {tip.label}
+            {tip.count > 0 && <span className="tabular-nums opacity-80">{tip.count}</span>}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </aside>
   );
 }

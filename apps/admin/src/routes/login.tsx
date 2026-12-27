@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { DK, GB } from 'country-flag-icons/react/3x2';
-import logoCream from '../assets/storvify-logo-cream.svg';
 import logoLys from '../assets/storvify-logo-lys.svg';
+import logoCream from '../assets/storvify-logo-cream.svg';
 import {
   AlertIcon,
   EyeIcon,

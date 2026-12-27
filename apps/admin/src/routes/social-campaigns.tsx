@@ -7,7 +7,7 @@ import { CircleCheckIcon, CircleIcon, PlusIcon } from '../components/icons';
 import { RowsSkeleton } from '../components/skeleton';
 import { badgeClass, LoadState, MutationError, toggleChip } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
-import { CalendarHeader } from '../components/social-header';
+import { SectionHeader } from '../components/section-header';
 import { localDay } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import { Spaced } from '../components/spaced';
@@ -78,7 +78,7 @@ export function SocialCampaigns() {
 
   return (
     <div className="space-y-6">
-      <CalendarHeader
+      <SectionHeader
         action={
           !open && (
             <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
@@ -195,7 +195,7 @@ export function SocialCampaigns() {
             <p className="sv-muted py-6 text-center">{t('campaigns.empty')}</p>
           </Card>
         ) : (
-          <ul className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-200">
+          <ul className="divide-y divide-line rounded-box border border-line bg-base-200">
             {list.data.items.map((campaign) => (
               <li key={campaign.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1 space-y-1">

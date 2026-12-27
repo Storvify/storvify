@@ -167,7 +167,7 @@ export function PostPreview({
       ) : (
         <FacebookGrid slides={slides} />
       )}
-      <footer className="sv-muted mx-3 flex justify-between border-t border-base-300 py-1.5 text-[13px] font-medium whitespace-nowrap">
+      <footer className="sv-muted mx-3 flex justify-between border-t border-line py-1.5 text-[13px] font-medium whitespace-nowrap">
         <FacebookAction icon={<LikeIcon className="size-5" />} label={t('social.preview.like')} />
         <FacebookAction icon={<CommentIcon className="size-5" />} label={t('social.preview.comment')} />
         <FacebookAction icon={<ShareIcon className="size-5" />} label={t('social.preview.share')} />

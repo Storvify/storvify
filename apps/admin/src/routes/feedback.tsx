@@ -1,4 +1,9 @@
-import { useAdminFeedback, useArchiveFeedback, useFeedbackThread, useMarkFeedbackRead } from '@storvify/api-client';
+import {
+  useAdminFeedback,
+  useArchiveFeedback,
+  useFeedbackThread,
+  useMarkFeedbackRead,
+} from '@storvify/api-client';
 import {
   FeedbackTopicSchema,
   supportReplySubject,
@@ -10,9 +15,18 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Card } from '../components/card';
 import { ArchiveIcon, RestoreIcon } from '../components/icons';
+import { Meter } from '../components/meter';
 import { ReplyThread } from '../components/reply-thread';
 import { FeedbackSkeleton } from '../components/skeleton';
-import { badgeClass, FilterChips, formatDateTime, LoadState, PageHeader, Pager, UnreadDot } from '../components/support-parts';
+import {
+  badgeClass,
+  FilterChips,
+  formatDateTime,
+  LoadState,
+  PageHeader,
+  Pager,
+  UnreadDot,
+} from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { paths } from '../lib/paths';
 
@@ -58,7 +72,10 @@ export function Feedback() {
             }
             options={[
               { value: undefined, label: t('feedback.allTopics') },
-              ...FeedbackTopicSchema.options.map((value) => ({ value, label: t(`feedback.topic.${value}`) })),
+              ...FeedbackTopicSchema.options.map((value) => ({
+                value,
+                label: t(`feedback.topic.${value}`),
+              })),
               { value: 'archived' as const, label: t('feedback.archived') },
             ]}
           />
@@ -66,17 +83,27 @@ export function Feedback() {
           {list.data.items.length === 0 ? (
             <Card>
               <p className="sv-muted py-6 text-center">
-                {t(archived ? 'feedback.emptyArchived' : topic ? 'feedback.emptyFilter' : 'feedback.empty')}
+                {t(
+                  archived
+                    ? 'feedback.emptyArchived'
+                    : topic
+                      ? 'feedback.emptyFilter'
+                      : 'feedback.empty',
+                )}
               </p>
             </Card>
           ) : (
-            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
+            <ul className="divide-y divide-line overflow-hidden rounded-box border border-line bg-base-200">
               {list.data.items.map((item) => (
                 <FeedbackRow key={item.id} item={item} />
               ))}
             </ul>
           )}
-          <Pager offset={offset} total={list.data.total} onChange={(value) => setFilter('offset', value)} />
+          <Pager
+            offset={offset}
+            total={list.data.total}
+            onChange={(value) => setFilter('offset', value)}
+          />
         </>
       )}
     </div>
@@ -100,12 +127,10 @@ function Stats({ stats }: { stats: FeedbackStats }) {
           <p className="sv-muted">{t('feedback.noTopics')}</p>
         ) : (
           <ul className="grid gap-x-12 gap-y-3 text-[15px] lg:grid-cols-2">
-            {stats.topics.map(({ topic, count }) => (
+            {stats.topics.map(({ topic, count }, i) => (
               <li key={topic} className="grid grid-cols-[7.5rem_1fr_2rem] items-center gap-3">
                 <span className="truncate">{t(`feedback.topic.${topic}`)}</span>
-                <span className="h-2.5 overflow-hidden rounded-full bg-base-300">
-                  <span className="block h-full rounded-full bg-primary" style={{ width: `${(count / maxTopic) * 100}%` }} />
-                </span>
+                <Meter share={count / maxTopic} index={i} className="h-2.5" />
                 <span className="text-right tabular-nums">{count}</span>
               </li>
             ))}
@@ -119,7 +144,7 @@ function Stats({ stats }: { stats: FeedbackStats }) {
 // Et tal med forklaring under feedbackens overskrift. Ulæste får en koral prik.
 function Count({ value, label, dot = false }: { value: number; label: string; dot?: boolean }) {
   return (
-    <div className="flex items-baseline gap-3 rounded-box border border-base-300 bg-base-200 px-6 py-5">
+    <div className="flex items-baseline gap-3 rounded-box border border-line bg-base-200 px-6 py-5">
       <span className="text-4xl font-bold leading-none tabular-nums">{value}</span>
       <span className="sv-muted inline-flex items-center gap-2">
         {label}
@@ -135,7 +160,9 @@ function FeedbackRow({ item }: { item: AdminFeedback }) {
   const [open, setOpen] = useState(false);
   const markRead = useMarkFeedbackRead();
   const unread = item.readAt === null && !markRead.isSuccess;
-  const who = item.user ? (item.user.name ?? item.user.email ?? t('feedback.unknownUser')) : t('feedback.fromMail');
+  const who = item.user
+    ? (item.user.name ?? item.user.email ?? t('feedback.unknownUser'))
+    : t('feedback.fromMail');
 
   const toggle = () => {
     setOpen(!open);
@@ -213,7 +240,11 @@ function ArchiveButton({ item }: { item: AdminFeedback }) {
         onClick={() => archive.mutate({ id: item.id, archived: !archived })}
         className="btn btn-circle btn-ghost btn-sm"
       >
-        {archived ? <RestoreIcon className="size-[18px]" /> : <ArchiveIcon className="size-[18px]" />}
+        {archived ? (
+          <RestoreIcon className="size-[18px]" />
+        ) : (
+          <ArchiveIcon className="size-[18px]" />
+        )}
       </button>
     </span>
   );

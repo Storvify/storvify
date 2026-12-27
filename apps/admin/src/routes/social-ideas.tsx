@@ -9,7 +9,7 @@ import { RowsSkeleton } from '../components/skeleton';
 import { badgeClass, LoadState, MutationError, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { paths } from '../lib/paths';
-import { SocialHeader } from '../components/social-header';
+import { SectionHeader } from '../components/section-header';
 import { localDay } from '../lib/dates';
 import { formatDate } from '../lib/format';
 
@@ -54,7 +54,7 @@ export function SocialIdeas() {
 
   return (
     <div className="space-y-6">
-      <SocialHeader
+      <SectionHeader
         action={
           !adding && (
             <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -74,7 +74,7 @@ export function SocialIdeas() {
                   type="button"
                   aria-pressed={kind === option}
                   onClick={() => setKind(option)}
-                  className="h-10 rounded-full bg-base-300/60 px-4 text-[15px] text-base-content/72 transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content"
+                  className="h-10 rounded-full bg-base-300/60 px-4 text-[15px] text-(--muted) transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content"
                 >
                   {t(`ideas.kind.${option}`)}
                 </button>
@@ -145,7 +145,7 @@ export function SocialIdeas() {
             <p className="sv-muted py-6 text-center">{t('ideas.empty')}</p>
           </Card>
         ) : (
-          <ul className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-200">
+          <ul className="divide-y divide-line rounded-box border border-line bg-base-200">
             {items.map((idea) => (
               <li key={idea.id} className="flex items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1 space-y-1">

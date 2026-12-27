@@ -6,7 +6,7 @@ import { Card } from '../components/card';
 import { RefundDecision, RefundStatusBadge } from '../components/refund-parts';
 import { RowsSkeleton } from '../components/skeleton';
 import { FilterChips, formatDateTime, LoadState, Pager } from '../components/support-parts';
-import { UsersHeader } from '../components/users-header';
+import { UsersHeader } from '../components/section-header';
 import { useI18n } from '../i18n/i18n';
 import { paths } from '../lib/paths';
 import { formatMoney } from '../lib/format';
@@ -69,9 +69,14 @@ export function Refunds() {
 function RefundCard({ refund, canApprove }: { refund: Refund; canApprove: boolean }) {
   const { t, locale } = useI18n();
   const money = (amount: number) => formatMoney(amount, refund.currency, locale);
-  const what = t(refund.target.kind === 'book' ? 'customers.purchase.book' : 'customers.purchase.gift', {
-    title: refund.title,
-  });
+  const what = t(
+    refund.target.kind === 'gift'
+      ? 'customers.purchase.gift'
+      : refund.title
+        ? 'customers.purchase.book'
+        : 'customers.purchase.deletedBook',
+    { title: refund.title },
+  );
 
   return (
     <Card>

@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/i18n';
 // Skeletter, der ligner det indhold, der er på vej, i stedet for "Henter …".
 // De er dekorative; skærmlæsere hører kun teksten i Loading.
 
-function Bone({ className, style }: { className: string; style?: CSSProperties }) {
+export function Bone({ className, style }: { className: string; style?: CSSProperties }) {
   return <span aria-hidden style={style} className={`skeleton block rounded-lg bg-base-300 ${className}`} />;
 }
 
@@ -20,7 +20,7 @@ export function Loading({ children }: { children: ReactNode }) {
 }
 
 function CardBones({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-box border border-base-300 bg-base-200 p-5 sm:p-7 ${className}`}>{children}</div>;
+  return <div className={`rounded-box border border-line bg-base-200 p-5 sm:p-7 ${className}`}>{children}</div>;
 }
 
 /** Fire tal og to grafer, som på Overblik. */
@@ -65,7 +65,7 @@ export function OverviewSkeleton() {
 export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <Loading>
-      <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
+      <ul className="divide-y divide-line overflow-hidden rounded-box border border-line bg-base-200">
         {Array.from({ length: rows }, (_, i) => (
           <li key={i} className="space-y-2.5 px-4 py-4 sm:px-5">
             <div className="flex items-center justify-between gap-3">
@@ -91,7 +91,7 @@ export function PhotoGridSkeleton({ cards = 6 }: { cards?: number }) {
     <Loading>
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: cards }, (_, i) => (
-          <div key={i} className="overflow-hidden rounded-box border border-base-300 bg-base-200">
+          <div key={i} className="overflow-hidden rounded-box border border-line bg-base-200">
             <Bone className="aspect-[4/5] w-full rounded-none" />
             <div className="space-y-2 px-4 py-3">
               <Bone className="h-3.5 w-full" />
@@ -128,8 +128,8 @@ export function PostPreviewSkeleton() {
 export function ConversationSkeleton() {
   return (
     <Loading>
-      <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200">
-        <div className="shrink-0 space-y-3 border-b border-base-300 px-4 py-4 sm:px-6">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-box border border-line bg-base-200">
+        <div className="shrink-0 space-y-3 border-b border-line px-4 py-4 sm:px-6">
           <div className="flex gap-2">
             <Bone className="h-6 w-16 rounded-selector" />
             <Bone className="h-6 w-20 rounded-selector" />
@@ -142,7 +142,7 @@ export function ConversationSkeleton() {
           <Bone className="h-32 w-2/3 self-end rounded-[20px]" />
           <Bone className="h-20 w-1/2 self-start rounded-[20px]" />
         </div>
-        <div className="shrink-0 border-t border-base-300 p-3 sm:p-4">
+        <div className="shrink-0 border-t border-line p-3 sm:p-4">
           <Bone className="h-36 w-full rounded-[20px]" />
         </div>
       </div>
@@ -157,7 +157,7 @@ export function FeedbackSkeleton() {
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-baseline gap-3 rounded-box border border-base-300 bg-base-200 px-6 py-5">
+            <div key={i} className="flex items-baseline gap-3 rounded-box border border-line bg-base-200 px-6 py-5">
               <Bone className="h-9 w-10" />
               <Bone className="h-4 w-24" />
             </div>

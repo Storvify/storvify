@@ -39,7 +39,7 @@ import {
 } from '../components/support-parts';
 import { ChevronRightIcon, UserIcon } from '../components/icons';
 import { RowsSkeleton } from '../components/skeleton';
-import { UsersHeader } from '../components/users-header';
+import { UsersHeader } from '../components/section-header';
 import { useI18n } from '../i18n/i18n';
 import { Spaced } from '../components/spaced';
 import { paths } from '../lib/paths';
@@ -91,7 +91,7 @@ export function GiftCards() {
                 type="button"
                 aria-pressed={source === value}
                 onClick={() => setFilter('source', value)}
-                className="inline-flex h-10 items-center rounded-full px-4 text-[15px] text-base-content/72 transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content"
+                className="inline-flex h-10 items-center rounded-full px-4 text-[15px] text-(--muted) transition-colors hover:text-base-content aria-pressed:bg-primary/15 aria-pressed:font-medium aria-pressed:text-base-content"
               >
                 {t(value ? `giftCards.sourceTab.${value}` : 'giftCards.status.all')}
               </button>
@@ -107,7 +107,7 @@ export function GiftCards() {
           </Card>
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-box border border-base-300 bg-base-200 lg:block">
+            <div className="hidden overflow-x-auto rounded-box border border-line bg-base-200 lg:block">
               <table className="table text-[15px] tabular-nums">
                 <thead>
                   <tr className="sv-muted text-left text-[13px] uppercase tracking-[0.08em]">
@@ -157,7 +157,7 @@ export function GiftCards() {
                 </tbody>
               </table>
             </div>
-            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200 lg:hidden">
+            <ul className="divide-y divide-line overflow-hidden rounded-box border border-line bg-base-200 lg:hidden">
               {list.data.items.map((gift) => (
                 <li key={gift.id}>
                   <Link
@@ -358,7 +358,7 @@ export function GiftCardDetail() {
         </div>
       </dl>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
-        <article className="min-w-0 space-y-6 rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+        <article className="min-w-0 space-y-6 rounded-box border border-line bg-base-200 p-5 sm:p-7">
           <GiftTimeline gift={gift} />
           <Facts
             rows={[

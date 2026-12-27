@@ -1,6 +1,7 @@
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
   LuArchive,
+  LuMenu,
   LuArchiveRestore,
   LuArrowDown,
   LuArrowUp,
@@ -50,7 +51,6 @@ import {
   LuLogOut,
   LuMail,
   LuMegaphone,
-  LuMenu,
   LuMessageCircleQuestion,
   LuMessageSquareHeart,
   LuMinus,
@@ -87,10 +87,11 @@ export const PanelCloseIcon = lucide(LuPanelLeftClose);
 export const ImagePlusIcon = lucide(LuImagePlus);
 export const PanelOpenIcon = lucide(LuPanelLeftOpen);
 
+export const MenuIcon = lucide(LuMenu);
 export const OverviewIcon = lucide(LuChartNoAxesColumn);
 export const AnalyticsIcon = lucide(LuChartPie);
 export const CostsIcon = lucide(LuWallet);
-export const MenuIcon = lucide(LuMenu);
+
 export const LogoutIcon = lucide(LuLogOut);
 export const LanguageIcon = lucide(LuGlobe);
 export const SunIcon = lucide(LuSun);

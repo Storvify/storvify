@@ -104,7 +104,7 @@ function CreateFeedbackPanel({ message, onClose }: { message: SupportMessage; on
         role="dialog"
         aria-modal="true"
         aria-labelledby="feedback-from-message-title"
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-xl sm:rounded-box"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-line bg-base-200 shadow-(--shadow-sheet) sm:max-w-xl sm:rounded-box"
       >
         <header className="flex items-start justify-between gap-4 px-5 pt-6 sm:px-8 sm:pt-8">
           <div className="space-y-1">
@@ -157,7 +157,7 @@ function CreateFeedbackPanel({ message, onClose }: { message: SupportMessage; on
           )}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-base-300 px-5 py-4 sm:px-8">
+        <footer className="flex justify-end gap-2 border-t border-line px-5 py-4 sm:px-8">
           <button type="button" onClick={onClose} className="btn btn-ghost font-normal">
             {t('reply.cancel')}
           </button>

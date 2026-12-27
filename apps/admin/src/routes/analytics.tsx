@@ -3,12 +3,13 @@ import { BookTemplateIdSchema, type WeeklyCount } from '@storvify/shared';
 import { BarChart } from '../components/bar-chart';
 import { BarList } from '../components/bar-list';
 import { Card } from '../components/card';
+import { Delta } from '../components/delta';
 import { Donut } from '../components/donut';
 import { Funnel } from '../components/funnel';
 import { OverviewSkeleton } from '../components/skeleton';
-import { StatTile } from '../components/stat-tile';
+import { Figure, StatTile } from '../components/stat-tile';
 import { LoadState } from '../components/support-parts';
-import { StatsHeader } from '../components/stats-header';
+import { SectionHeader } from '../components/section-header';
 import { useI18n } from '../i18n/i18n';
 
 // Bøger, køb og gaver fra databasen via api'en (GET /admin/metrics/analytics).
@@ -19,13 +20,7 @@ export function Analytics() {
 
   const number = new Intl.NumberFormat(locale);
   const format = (n: number) => number.format(Math.round(n));
-  const money = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'DKK',
-    maximumFractionDigits: 0,
-  });
-  const change = (now: number, before: number) => (before ? (now - before) / before : undefined);
-  const header = <StatsHeader />;
+  const header = <SectionHeader />;
 
   if (!analytics.data) {
     return (
@@ -68,56 +63,43 @@ export function Analytics() {
     <div className="space-y-6">
       {header}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
+        <Card title={t('analytics.booksWeekly')} className="md:col-span-2 xl:col-span-8 xl:row-span-3">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
+              <Figure value={format(books.total)} />
+              <Delta now={books.total} before={books.previous} className="pb-0.5" />
+            </div>
+            <BarChart bars={bookBars} format={format} ariaLabel={t('analytics.booksWeekly')} height={340} />
+          </div>
+        </Card>
         <StatTile
-          label={t('analytics.started')}
-          value={format(books.total)}
-          delta={change(books.total, books.previous)}
+          label={t('analytics.revenue')}
+          value={format(revenue.total / 100)}
+          unit="kr."
+          change={revenue}
+          className="md:col-span-2 xl:col-span-4"
         />
         <StatTile
           label={t('analytics.paidBooks')}
           value={format(paidBooks.total)}
-          delta={change(paidBooks.total, paidBooks.previous)}
-        />
-        <StatTile
-          label={t('analytics.revenue')}
-          value={money.format(revenue.total / 100)}
-          delta={change(revenue.total, revenue.previous)}
+          change={paidBooks}
+          className="xl:col-span-4"
         />
         <StatTile
           label={t('analytics.giftCards')}
           value={format(giftCards.total)}
-          delta={change(giftCards.total, giftCards.previous)}
+          change={giftCards}
+          className="xl:col-span-4"
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card title={t('analytics.booksWeekly')}>
-          <BarChart bars={bookBars} format={format} ariaLabel={t('analytics.booksWeekly')} />
-        </Card>
-        <Card title={t('analytics.purchasesWeekly')}>
-          <BarChart
-            bars={purchaseBars}
-            format={format}
-            ariaLabel={t('analytics.purchasesWeekly')}
-          />
-        </Card>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card title={t('analytics.gifts')}>
-          <Funnel
-            format={format}
-            steps={[
-              { label: t('analytics.giftPaid'), value: gifts.paid },
-              { label: t('analytics.giftOpened'), value: gifts.opened },
-              { label: t('analytics.giftRedeemed'), value: gifts.redeemed },
-              { label: t('analytics.giftUsed'), value: gifts.used },
-            ]}
-          />
+      <div className="grid gap-4 xl:grid-cols-12">
+        <Card title={t('analytics.purchasesWeekly')} className="xl:col-span-7">
+          <BarChart bars={purchaseBars} format={format} ariaLabel={t('analytics.purchasesWeekly')} />
         </Card>
         {/* Kortet strækkes til tragt-kortets højde, så indholdet centreres lodret. */}
-        <Card title={t('analytics.purchase')} className="flex flex-col">
+        <Card title={t('analytics.purchase')} className="flex flex-col xl:col-span-5">
           <div className="flex flex-1 flex-col justify-center">
             <Donut
               format={format}
@@ -125,43 +107,43 @@ export function Analytics() {
               caption={t('analytics.purchaseTotal')}
               ariaLabel={t('analytics.purchase')}
               slices={[
-                {
-                  label: t('analytics.purchaseOwn'),
-                  value: purchase.own,
-                  color: 'var(--chart-series)',
-                },
-                {
-                  label: t('analytics.purchaseGift'),
-                  value: purchase.gift,
-                  color: 'var(--color-secondary)',
-                },
+                { label: t('analytics.purchaseOwn'), value: purchase.own, color: 'var(--chart-series)' },
+                { label: t('analytics.purchaseGift'), value: purchase.gift, color: 'var(--chart-now)' },
               ]}
             />
           </div>
         </Card>
+        <Card title={t('analytics.stages')} className="xl:col-span-7">
+          <p className="sv-muted mb-5 text-sm">{t('analytics.stagesHint')}</p>
+          <Funnel
+            format={format}
+            steps={stages.map((s) => ({ label: t(`stage.${s.stage}`), value: s.reached }))}
+          />
+        </Card>
+        <div className="grid content-start gap-4 xl:col-span-5">
+          <Card title={t('analytics.gifts')}>
+            <Funnel
+              format={format}
+              steps={[
+                { label: t('analytics.giftPaid'), value: gifts.paid },
+                { label: t('analytics.giftOpened'), value: gifts.opened },
+                { label: t('analytics.giftRedeemed'), value: gifts.redeemed },
+                { label: t('analytics.giftUsed'), value: gifts.used },
+              ]}
+            />
+          </Card>
+          <Card title={t('analytics.templates')}>
+            <BarList
+              format={format}
+              items={templateRows.map((row) => ({
+                label: templateName(row.template),
+                value: row.started,
+                note: t('analytics.templatePaid', { paid: format(row.paid), started: format(row.started) }),
+              }))}
+            />
+          </Card>
+        </div>
       </div>
-
-      <Card title={t('analytics.templates')}>
-        <BarList
-          format={format}
-          items={templateRows.map((row) => ({
-            label: templateName(row.template),
-            value: row.started,
-            note: t('analytics.templatePaid', {
-              paid: format(row.paid),
-              started: format(row.started),
-            }),
-          }))}
-        />
-      </Card>
-
-      <Card title={t('analytics.stages')}>
-        <p className="sv-muted mb-5 text-sm">{t('analytics.stagesHint')}</p>
-        <Funnel
-          format={format}
-          steps={stages.map((s) => ({ label: t(`stage.${s.stage}`), value: s.reached }))}
-        />
-      </Card>
     </div>
   );
 }

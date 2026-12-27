@@ -85,6 +85,7 @@ export function BrandLibrary({ kind }: { kind: BrandAssetKind }) {
   return (
     <div className="space-y-6">
       <PageHeader
+        tabs={<LibraryTabs />}
         title={t('nav.library')}
         lead={t(kind === 'logo' ? 'library.logosLead' : 'library.elementsLead')}
         action={
@@ -127,7 +128,11 @@ export function BrandLibrary({ kind }: { kind: BrandAssetKind }) {
                   onPlacement={setPlacement}
                 />
                 <div className="modal-action">
-                  <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => dialog.current?.close()}
+                  >
                     {t('library.cancel')}
                   </button>
                   <button
@@ -150,7 +155,6 @@ export function BrandLibrary({ kind }: { kind: BrandAssetKind }) {
           </>
         }
       />
-      <LibraryTabs />
       {failed && (
         <p role="alert" className="text-error">
           {t('library.uploadFailed')}
@@ -278,7 +282,11 @@ function AssetCard({ asset, drag }: { asset: AdminBrandAsset; drag: SortableProp
   return (
     <div {...(editing ? {} : drag)}>
       <Card className="space-y-3 overflow-hidden !p-0">
-        <div className={`relative flex aspect-[4/3] items-center justify-center p-6 ${checker}`}>
+        {/* Fladen har det tema, filen er lavet til, så den kan ses uanset adminens. */}
+        <div
+          data-theme={asset.background === 'any' ? undefined : asset.background}
+          className={`relative flex aspect-[4/3] items-center justify-center bg-base-200 p-6 text-base-content ${checker}`}
+        >
           <img
             src={asset.url}
             alt={asset.description}

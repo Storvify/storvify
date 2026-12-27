@@ -20,8 +20,9 @@ import {
 import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Card } from '../components/card';
+import { SectionHeader } from '../components/section-header';
 import { RowsSkeleton } from '../components/skeleton';
-import { badgeClass, FilterChips, formatDateTime, LoadState, MutationError, PageHeader, Pager } from '../components/support-parts';
+import { badgeClass, FilterChips, formatDateTime, LoadState, MutationError, Pager } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
 import { Spaced } from '../components/spaced';
 
@@ -52,7 +53,7 @@ export function FollowUps() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('followUps.title')} lead={t('followUps.lead')} />
+      <SectionHeader />
       {stats.data && <Stats stats={stats.data} />}
       {/* Nøglen er seneste ændring, så felterne starter forfra efter en gemning. */}
       {guardrails.data && (
@@ -79,7 +80,7 @@ export function FollowUps() {
               <p className="sv-muted py-6 text-center">{t('followUps.empty')}</p>
             </Card>
           ) : (
-            <ul className="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-200">
+            <ul className="divide-y divide-line overflow-hidden rounded-box border border-line bg-base-200">
               {list.data.items.map((item) => (
                 <ReportRow key={item.id} item={item} limits={limits} />
               ))}
@@ -153,7 +154,7 @@ function ReportRow({ item, limits }: { item: AdminFollowUpReport; limits: Follow
             <span className="font-medium">{item.topic}</span>
             <span className="sv-muted text-sm">{formatDateTime(item.createdAt, locale)}</span>
             <span className={`${badgeClass} bg-base-300`}>{t(`followUps.kind.${item.question.kind}`)}</span>
-            <span className={`${badgeClass} bg-secondary text-secondary-content`}>
+            <span className={`${badgeClass} bg-secondary font-medium text-secondary-content`}>
               {t(`followUps.reason.${item.reason}`)}
             </span>
             {item.verdict && (
@@ -169,7 +170,7 @@ function ReportRow({ item, limits }: { item: AdminFollowUpReport; limits: Follow
       </button>
       {open && (
         <div className="-mt-1 space-y-4 px-4 pb-5 sm:px-6">
-          <div className="rounded-box border border-base-300 bg-base-100 px-4 py-3">
+          <div className="rounded-box border border-line bg-base-100 px-4 py-3">
             <p className="sv-eyebrow mb-2">{t('followUps.answers')}</p>
             {answers.isPending ? (
               <span className="loading loading-dots loading-sm" />
@@ -257,7 +258,7 @@ function Guardrails({ guardrails }: { guardrails: AdminFollowUpGuardrails }) {
   return (
     <Card title={t('followUps.guardrails.title')}>
       <div className="space-y-5">
-        <details className="rounded-box border border-base-300 bg-base-100 px-4 py-3">
+        <details className="rounded-box border border-line bg-base-100 px-4 py-3">
           <summary className="cursor-pointer text-[15px] font-medium">
             {t('followUps.guardrails.rules', { version: guardrails.promptVersion })}
           </summary>
@@ -331,7 +332,7 @@ function Guardrails({ guardrails }: { guardrails: AdminFollowUpGuardrails }) {
         {guardrails.history.length > 0 && (
           <div>
             <p className="sv-eyebrow mb-2">{t('followUps.guardrails.history')}</p>
-            <ul className="divide-y divide-base-300 text-[15px]">
+            <ul className="divide-y divide-line text-[15px]">
               {guardrails.history.slice(0, 10).map((row) => (
                 <li key={row.changedAt} className="flex flex-wrap gap-x-4 gap-y-1 py-2 tabular-nums">
                   <span className="sv-muted">{formatDateTime(row.changedAt, locale)}</span>

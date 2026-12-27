@@ -1,61 +1,53 @@
-import type { ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router';
-import { useI18n, type Key } from '../i18n/i18n';
+import { motion } from 'motion/react';
+import { Link, useLocation } from 'react-router';
+import { spring } from '../lib/motion';
 import { CountBadge } from './count-badge';
 
-// Fanerne i admin (her, Bibliotek og Brugere). På en telefon fylder rækken
-// bredden, og fanerne deler den ligeligt, så intet skal rulles; fra sm er
-// rækken så bred som fanerne.
-export const tabRowClass = 'flex w-full rounded-full bg-base-200 p-1 sm:inline-flex sm:w-auto';
-export const tabClass =
-  'inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 text-[14px] text-base-content/72 transition-colors hover:text-base-content aria-[current=page]:bg-primary/15 aria-[current=page]:font-medium aria-[current=page]:text-base-content sm:flex-none sm:px-4 sm:text-[15px]';
-
-interface HeaderTab {
-  to: string;
-  title: Key;
-  lead: Key | null;
-  // Det, der venter på fanen (vises som tal).
-  count?: number;
+/** Pillen bag det valgte. Med samme id glider den fra det forrige valg til det nye. */
+export function Pill({ id, value }: { id: string; value: string }) {
+  return (
+    <motion.span
+      layoutId={id}
+      layoutDependency={value}
+      transition={spring.snappy}
+      className="absolute inset-0 rounded-full bg-primary/15"
+    />
+  );
 }
 
 /**
- * Toppen af en side med faner (Opslag, Kalender, Statistik): overskriften med
- * evt. en handling til højre, fanerne på deres egen linje og fanens
- * beskrivelse under dem. Fanerne har en fast plads, så de ikke flytter sig,
- * når handlingen eller beskrivelsen skifter.
+ * Fanerne under en overskrift. På en telefon fylder rækken bredden, og fanerne
+ * deler den; fra sm er rækken så bred som fanerne.
  */
-export function TabHeader({
-  title,
+export function Tabs({
+  id,
   label,
   tabs,
-  action,
 }: {
-  title: string;
+  id: string;
   // Navnet på fanerækken for skærmlæsere.
   label: string;
-  tabs: HeaderTab[];
-  action?: ReactNode;
+  tabs: { to: string; title: string; count?: number }[];
 }) {
-  const { t } = useI18n();
   const { pathname } = useLocation();
-  const current = tabs.find((tab) => tab.to === pathname) ?? tabs[0]!;
   return (
-    <header className="space-y-4">
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-4">
-        <h1 className="sv-display text-3xl sm:text-[34px]">{title}</h1>
-        {action}
+    <nav aria-label={label}>
+      <div className="flex w-full overflow-x-auto rounded-full bg-base-200 p-1 [scrollbar-width:none] sm:inline-flex sm:w-auto">
+        {tabs.map(({ to, title, count = 0 }) => (
+          <Link
+            key={to}
+            to={to}
+            aria-current={pathname === to ? 'page' : undefined}
+            className="relative inline-flex h-10 flex-auto items-center justify-center whitespace-nowrap rounded-full px-3 text-[14px] text-(--muted) transition-colors hover:text-base-content focus-visible:-outline-offset-2 aria-[current=page]:font-medium aria-[current=page]:text-base-content sm:flex-none sm:px-4 sm:text-[15px]"
+          >
+            {pathname === to && <Pill id={id} value={to} />}
+            <span className="relative flex items-center gap-2">
+              {title}
+              <CountBadge count={count} />
+            </span>
+          </Link>
+        ))}
       </div>
-      <nav aria-label={label}>
-        <div className={tabRowClass}>
-          {tabs.map((tab) => (
-            <NavLink key={tab.to} to={tab.to} end className={tabClass}>
-              {t(tab.title)}
-              <CountBadge count={tab.count ?? 0} />
-            </NavLink>
-          ))}
-        </div>
-      </nav>
-      {current.lead && <p className="sv-muted max-w-2xl">{t(current.lead)}</p>}
-    </header>
+    </nav>
   );
 }

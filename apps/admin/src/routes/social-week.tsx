@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Card } from '../components/card';
 import { CheckIcon, CloseIcon, MoonIcon, PlusIcon, SparklesIcon, SunIcon, VideoIcon, WarningIcon } from '../components/icons';
+import { Meter } from '../components/meter';
 import { PostEditor } from '../components/post-editor';
 import { usePostMenu } from '../components/post-menu';
 import { PostViewer } from '../components/post-viewer';
@@ -19,7 +20,8 @@ import { approvedInput, groupPosts, profilesOf, siblingsOf } from '../components
 import { RowsSkeleton } from '../components/skeleton';
 import { badgeClass, LoadState, MutationError, softButton } from '../components/support-parts';
 import { useI18n } from '../i18n/i18n';
-import { draftsToApprove, SocialHeader, useWeekPosts } from '../components/social-header';
+import { SectionHeader } from '../components/section-header';
+import { draftsToApprove, useWeekPosts } from '../lib/week-posts';
 import { localDay, weekNumber } from '../lib/dates';
 import { Spaced } from '../components/spaced';
 
@@ -136,7 +138,7 @@ export function SocialWeek() {
 
   return (
     <div className="space-y-6">
-      <SocialHeader
+      <SectionHeader
         action={
           <div className="flex flex-wrap gap-2">
             <button
@@ -173,11 +175,10 @@ export function SocialWeek() {
                           {t('social.goalOf', { done: done[profile], target: WEEKLY_POST_TARGET })}
                         </span>
                       </p>
-                      <progress
-                        aria-label={t(`social.profileName.${profile}`)}
-                        className={`progress w-full ${done[profile] >= WEEKLY_POST_TARGET ? 'progress-success' : 'progress-primary'}`}
-                        value={Math.min(done[profile], WEEKLY_POST_TARGET)}
-                        max={WEEKLY_POST_TARGET}
+                      <Meter
+                        label={t(`social.profileName.${profile}`)}
+                        share={done[profile] / WEEKLY_POST_TARGET}
+                        fill="bg-accent"
                       />
                     </div>
                   ))}
@@ -281,7 +282,7 @@ export function SocialWeek() {
                           setViewing(true);
                         }}
                         // På en telefon står knapperne under opslaget, så teksten får bredden.
-                        className={`flex cursor-pointer flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-start sm:gap-4 ${active ? 'border-selected bg-base-100' : 'border-transparent'}`}
+                        className={`flex cursor-pointer flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-start sm:gap-4 ${active ? 'border-base-content/40 bg-base-100' : 'border-transparent'}`}
                       >
                         <div className="flex min-w-0 flex-1 items-start gap-4">
                         {post.mediaType === 'video' ? (

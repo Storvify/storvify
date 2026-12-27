@@ -83,7 +83,7 @@ const PLATFORM_ICON = { instagram: InstagramIcon, facebook: FacebookIcon } as co
 
 // Fanerække som i tab-header: valgt fane har den tonede flade.
 const modeTab =
-  'inline-flex h-10 items-center gap-2 rounded-full px-4 text-[15px] text-base-content/72 transition-colors hover:text-base-content aria-checked:bg-primary/15 aria-checked:font-medium aria-checked:text-base-content';
+  'inline-flex h-10 items-center gap-2 rounded-full px-4 text-[15px] text-(--muted) transition-colors hover:text-base-content aria-checked:bg-primary/15 aria-checked:font-medium aria-checked:text-base-content';
 
 /** Tekst og medie til én profil. id: rækken, hvis udgaven er gemt. */
 type Draft = { id: string | null; caption: string; slides: Slide[]; status: AdminPost['status'] | null; lastError: string | null };
@@ -427,7 +427,7 @@ export function PostEditor({
   const overlayButton =
     'btn btn-circle btn-xs size-7 border-0 bg-base-100/85 backdrop-blur hover:bg-base-100 disabled:opacity-0';
   const segment =
-    'grid size-8 place-items-center rounded-full text-base-content/55 transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-base-content';
+    'grid size-8 place-items-center rounded-full text-(--muted) transition-colors hover:text-base-content aria-selected:bg-base-100 aria-selected:text-base-content';
 
   // Billederne til en udgave: miniaturer, der kan flyttes og fjernes, og et felt til at vælge flere.
   function mediaField(profile: PostProfile, label: string) {
@@ -581,7 +581,7 @@ export function PostEditor({
         role="dialog"
         aria-modal="true"
         aria-labelledby="post-title"
-        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-base-300 bg-base-200 shadow-[0_25px_50px_-12px_var(--sv-shadow)] sm:max-w-5xl sm:rounded-box"
+        className="relative flex max-h-[92dvh] w-full flex-col rounded-t-box border border-line bg-base-200 shadow-(--shadow-sheet) sm:max-w-5xl sm:rounded-box"
       >
         <header className="flex items-start justify-between gap-4 px-5 pt-6 pb-4 sm:px-8 sm:pt-8">
           <div className="space-y-1">
@@ -632,7 +632,7 @@ export function PostEditor({
               )}
 
               {isNew && mode === 'ai' && (
-                <div className="space-y-4 rounded-box border border-base-300 bg-base-100 p-4">
+                <div className="space-y-4 rounded-box border border-line bg-base-100 p-4">
                   {ai && !aiRunning && (
                     <button
                       type="button"
@@ -718,7 +718,7 @@ export function PostEditor({
               {captionField(main, t(main === 'da' ? 'social.danishText' : 'social.englishText'))}
 
               {main === 'da' && (
-                <div className="space-y-5 rounded-box border border-base-300 bg-base-100 p-4">
+                <div className="space-y-5 rounded-box border border-line bg-base-100 p-4">
                   <label className="flex cursor-pointer items-center justify-between gap-4">
                     <span className="font-medium">{t('social.alsoEnglish')}</span>
                     <input
@@ -814,7 +814,7 @@ export function PostEditor({
               </div>
               )}
 
-              <div className="border-t border-base-300 pt-4">
+              <div className="border-t border-line pt-4">
                 <button
                   type="button"
                   aria-expanded={more}
@@ -900,7 +900,7 @@ export function PostEditor({
               </div>
             </fieldset>
 
-            <aside className="space-y-3 self-start border-t border-base-300 px-5 py-6 sm:px-8 lg:sticky lg:top-0 lg:border-t-0 lg:pt-2 lg:pr-8 lg:pl-0">
+            <aside className="space-y-3 self-start border-t border-line px-5 py-6 sm:px-8 lg:sticky lg:top-0 lg:border-t-0 lg:pt-2 lg:pr-8 lg:pl-0">
               <div className="flex items-center justify-between gap-3">
                 <span className="font-medium">{t('social.preview')}</span>
                 <div className="flex gap-2">
@@ -961,7 +961,7 @@ export function PostEditor({
         </div>
 
         {!allPublished && (
-          <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-base-300 px-5 py-4 sm:px-8">
+          <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-5 py-4 sm:px-8">
             {(save.isError || (tried && !ready)) && (
               <p role="alert" className="mr-auto text-[14px] text-error">
                 {t(save.isError ? (conflict ? 'social.noConsent' : 'support.error') : 'social.incomplete')}
@@ -997,7 +997,7 @@ export function PostEditor({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="post-unsaved-title"
-            className="sv-zoom-in relative w-full max-w-md rounded-box border border-base-300 bg-base-100 p-6 shadow-[0_25px_50px_-12px_var(--sv-shadow)]"
+            className="sv-zoom-in relative w-full max-w-md rounded-box border border-line bg-base-100 p-6 shadow-(--shadow-sheet)"
           >
             <h3 id="post-unsaved-title" className="text-lg font-bold">
               {t('social.unsavedTitle')}
