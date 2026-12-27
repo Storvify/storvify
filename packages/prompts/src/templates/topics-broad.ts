@@ -189,7 +189,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
       ['Det, du gik op i', 'What you cared about'],
       ['Hvad gik du mest op i som teenager?', 'What did you care about most as a teenager?'],
       [
-        ['Hvilken musik hørte du?', 'What music did you listen to?'],
+        ['Hvilken musik og hvilket tøj kunne du lide?', 'What music and clothes did you like?'],
         ['Hvad drømte du om at blive?', 'What did you dream of becoming?'],
         ['Hvordan havde du det med dine forældre?', 'How did you get on with your parents?'],
       ],
@@ -224,7 +224,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
       ['Da du flyttede', 'When you moved out'],
       ['Hvordan var det at flytte hjemmefra?', 'What was it like to leave home?'],
       [
-        ['Hvorfor flyttede du?', 'Why did you move?'],
+        ['Hvornår og hvorfor flyttede du?', 'When and why did you move?'],
         ['Hvor boede du først?', 'Where did you live first?'],
         ['Hvad var det første, du købte selv?', 'What was the first thing you bought yourself?'],
       ],
@@ -278,7 +278,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
       [
         ['Hvilke rejser og ture husker du?', 'Which trips and journeys do you remember?'],
         [
-          'Hvilke store dage har I haft?',
+          'Hvordan var brylluppet eller en anden stor dag?',
           'What big days have you had?',
         ],
         ['Hvilken dag ville du gerne opleve igen?', 'Which day would you like to live again?'],
@@ -441,7 +441,7 @@ export const broadTopicCatalog: TemplateTopic[] = [
       ['Hvornår tog dit liv en ny retning?', 'When did your life take a new turn?'],
       [
         ['Hvordan så dit liv ud lige før?', 'What did your life look like just before?'],
-        ['Hvad fik det til at ske?', 'What made it happen?'],
+        ['Hvad skete der?', 'What happened?'],
         ['Hvad blev anderledes bagefter?', 'What changed afterwards?'],
       ],
     ],

@@ -57,7 +57,7 @@ export const oneChapterV1: BookTemplate = {
           },
         ],
         {
-          da: 'Hvor er vi henne?',
+          da: 'Hvor og hvornår var det?',
           en: 'Where are we?',
         },
         { da: 'Hvor gammel er du på det tidspunkt?', en: 'How old are you at that time?' },
@@ -187,7 +187,7 @@ export const oneChapterV3: BookTemplate = {
       followUpMinutes: OWN_PERIOD_MINUTES,
       questions: [{ da: 'Fortæl om {name}', en: 'Tell us about {name}' }],
       prompts: [
-        { da: 'Hvor er vi henne?', en: 'Where are we?' },
+        { da: 'Hvor og hvornår var det?', en: 'Where and when was it?' },
         { da: 'Hvem er med?', en: 'Who is there?' },
         { da: 'Hvorfor husker du netop den tid?', en: 'Why do you remember that time in particular?' },
       ],
