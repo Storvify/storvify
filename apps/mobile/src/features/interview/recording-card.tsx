@@ -1,7 +1,7 @@
 import { clock } from '@storvify/shared';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Icon } from '../../components/icons';
 import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
@@ -17,6 +17,12 @@ const JAG = [0.8, 1, 0.75, 0.95, 0.85, 1, 0.7, 0.9];
 // Niveauet i dBFS, der regnes som stilhed og som fuld stemme.
 const QUIET_DB = -55;
 const LOUD_DB = -10;
+// Prikken ved "Optager" ånder svagt, som pulse på web.
+const PULSE = {
+  '0%': { opacity: 1, transform: [{ scale: 1 }] },
+  '50%': { opacity: 0.5, transform: [{ scale: 0.85 }] },
+  '100%': { opacity: 1, transform: [{ scale: 1 }] },
+};
 
 /**
  * Interviewets optagelse (webbens components/recording/recording-card.tsx):
@@ -53,6 +59,7 @@ export function RecordingCard({
   onClose?: () => void;
 }) {
   const { t } = useI18n();
+  const still = useReducedMotion();
   const short = progress !== undefined && progress < 1;
   const locked = short && onResume !== undefined;
   const [hint, setHint] = useState(false);
@@ -90,12 +97,27 @@ export function RecordingCard({
         )}
         <View accessibilityLiveRegion="polite" className="items-center gap-1.5">
           <View className="flex-row items-center gap-2">
-            {paused ? <Icon name="pause" size={14} /> : <View className="h-2.5 w-2.5 rounded-full bg-accent" />}
+            {paused ? <Icon name="pause" size={14} /> : (
+              <Animated.View
+                style={
+                  still
+                    ? undefined
+                    : {
+                        animationName: PULSE,
+                        animationDuration: 2000,
+                        animationTimingFunction: 'ease-in-out',
+                        animationIterationCount: 'infinite',
+                      }
+                }
+                className="h-2.5 w-2.5 rounded-full bg-accent"
+              />
+            )}
             <Text variant="label" muted>
               {paused ? (pausedLabel ?? t('interview.paused')) : t('interview.recording')}
             </Text>
           </View>
-          <Text className="font-display text-[44px] leading-[48px]" style={{ fontVariant: ['tabular-nums'] }}>
+          {/* h1 giver Nunito, hvor tallene er lige brede, så tælleren ikke rykker sig. */}
+          <Text variant="h1" className="text-[44px] leading-[48px]">
             {clock(seconds)}
           </Text>
         </View>

@@ -170,7 +170,7 @@ export function RecordVoice({
             {recorder.notice ? <Alert message={t(`mobile.interview.${recorder.notice}`)} /> : null}
             <View className="flex-row items-center justify-center gap-3">
               <Level level={recorder.level} />
-              <Text className="font-display text-[32px] leading-[40px]" style={{ fontVariant: ['tabular-nums'] }}>
+              <Text variant="h1" className="text-[32px] leading-[40px]">
                 {clock(recorder.seconds)}
               </Text>
             </View>
