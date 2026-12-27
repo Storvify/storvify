@@ -117,7 +117,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   className="sv-fade pointer-events-none absolute inset-x-0 -bottom-px h-48 [--sv-fade-from:transparent] [--sv-fade-to:var(--color-primary)] sm:h-[70%]"
                 />
               </div>
-              <div className="relative -mt-10 grid gap-x-16 gap-y-4 px-[clamp(24px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)] sm:absolute sm:inset-x-0 sm:bottom-0 sm:mt-0 lg:relative lg:col-start-1 lg:-mt-48 lg:pr-0">
+              <div className="relative -mt-10 grid gap-x-16 gap-y-4 px-[clamp(24px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)] sm:absolute sm:inset-x-0 sm:bottom-0 sm:mt-0 lg:relative lg:col-start-1 lg:-mt-48 lg:pr-10 xl:pr-16">
                 <h2 className={h2}>{t.video.heading}</h2>
                 <p className="text-pretty">{t.video.lead}</p>
               </div>
