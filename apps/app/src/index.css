@@ -745,8 +745,9 @@ html {
 }
 
 /* Afspillerens tidslinje: et tyndt spor med koral op til knappen og en lille
-   cream knap. --progress sættes på elementet. daisyUI's range tegner fyldet
-   som en tyk pille forbi knappen, så den bruges ikke her. */
+   cream knap. --progress er 0-1 og sættes på elementet, og fyldet slutter midt
+   i knappen (14 px bred). daisyUI's range tegner fyldet som en tyk pille forbi
+   knappen, så den bruges ikke her. */
 .sv-seek {
   appearance: none;
   -webkit-appearance: none;
@@ -759,8 +760,9 @@ html {
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--color-secondary) var(--progress),
-    color-mix(in oklab, var(--color-primary-content) 20%, transparent) var(--progress)
+    var(--color-secondary) calc(7px + (100% - 14px) * var(--progress)),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent)
+      calc(7px + (100% - 14px) * var(--progress))
   );
 }
 .sv-seek::-moz-range-track {
@@ -768,8 +770,9 @@ html {
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--color-secondary) var(--progress),
-    color-mix(in oklab, var(--color-primary-content) 20%, transparent) var(--progress)
+    var(--color-secondary) calc(7px + (100% - 14px) * var(--progress)),
+    color-mix(in oklab, var(--color-primary-content) 20%, transparent)
+      calc(7px + (100% - 14px) * var(--progress))
   );
 }
 .sv-seek::-webkit-slider-thumb {

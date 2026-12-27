@@ -390,7 +390,7 @@ function VolumeButton() {
         aria-label={t('player.volume')}
         aria-valuetext={`${Math.round(level * 100)} %`}
         className="sv-seek ml-1 mr-3 w-24 shrink-0"
-        style={{ '--progress': `${level * 100}%` } as CSSProperties}
+        style={{ '--progress': level } as CSSProperties}
       />
     </div>
   );
@@ -417,7 +417,7 @@ function Progress({ controls, inline = false }: { controls: Controls; inline?: b
           total: spokenClock(controls.duration, t),
         })}
         className="sv-seek w-full min-w-0 flex-1"
-        style={{ '--progress': `${controls.duration ? Math.min(100, (controls.time / controls.duration) * 100) : 0}%` } as CSSProperties}
+        style={{ '--progress': controls.duration ? Math.min(1, controls.time / controls.duration) : 0 } as CSSProperties}
       />
       {inline ? (
         <span className="w-10">{left}</span>

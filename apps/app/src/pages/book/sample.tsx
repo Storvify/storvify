@@ -677,7 +677,7 @@ function Player({
               total: spokenClock(duration, t),
             })}
             className="sv-seek w-full min-w-0 flex-1"
-            style={{ '--progress': `${percent}%` } as CSSProperties}
+            style={{ '--progress': percent / 100 } as CSSProperties}
           />
           <span>{clock(duration)}</span>
         </div>

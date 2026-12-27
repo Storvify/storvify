@@ -306,7 +306,7 @@ function Player({ onClose }: { onClose: () => void }) {
             }}
             aria-label={t('onboarding.welcome.progress')}
             className="sv-seek min-w-0 flex-1"
-            style={{ '--progress': `${duration ? Math.min(100, (time / duration) * 100) : 0}%` } as CSSProperties}
+            style={{ '--progress': duration ? Math.min(1, time / duration) : 0 } as CSSProperties}
           />
           <span className="w-10">-{clock(Math.max(0, duration - time))}</span>
           {document.fullscreenEnabled && (
