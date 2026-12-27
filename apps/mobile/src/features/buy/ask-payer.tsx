@@ -34,7 +34,7 @@ export function AskPayer({ id, pages }: { id: string; pages: number }) {
           label={t('payer.withdraw')}
           loading={withdraw.isPending}
           onPress={() => withdraw.mutate()}
-          className="self-start px-0"
+          className="-ml-6 self-start"
         />
       </View>
     );
