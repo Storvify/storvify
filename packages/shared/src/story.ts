@@ -48,9 +48,8 @@ export const BookStorySchema = z.object({
       // opfølgende spørgsmål (OWN_PERIOD_MINUTES for brugerens egen periode).
       // Null: ingen grænse. Default, så en ny app tåler en ældre api.
       followUpMinutes: z.number().min(0).nullable().default(null),
-      // Hovedspørgsmålenes ledetråde er korte (stikord eller korte
-      // hjælpespørgsmål), så appen viser dem som mærkater under "Til
-      // inspiration". Default, så en ny app tåler en ældre api.
+      // Emnet er bredt: tre trin med korte hjælpespørgsmål
+      // (broadTopicCatalog). Default, så en ny app tåler en ældre api.
       ideas: z.boolean().default(false),
       // Måden, emnet fortælles på (TopicShape), når bogen har begge
       // emnekataloger; ellers null. En måde, appen ikke kender, bliver null.

@@ -296,7 +296,7 @@ I koden og databasen hedder de sekundære spørgsmål stadig reserver
   samme. Et sekundært spørgsmål spørger til noget konkret (en ting, en
   person, et sted, en slags begivenhed), som det primære ikke gør, så det
   kan være lettere at svare på.
-- Hvert sekundært spørgsmål har sine egne ledetråde til "Hvis du går i stå"
+- Hvert sekundært spørgsmål har sine egne ledetråde til "Går du i stå?"
   (`questions.prompts`, højst tre, uden variabler). De rettes i admin i samme
   panel, én pr. linje, og oversættes sammen med spørgsmålet i samme DeepL-kald
   (`question_translations.prompts`; `source_prompts` er kildens ledetråde ved
@@ -409,8 +409,8 @@ tæller stadig ord ved 130 i minuttet. Besluttet 2. dec. 2026. Trinnet er `follo
   der er nogle at bladre i ("Andre spørgsmål" på emnesiden). v1 skrev to og
   ét. Opus bruges ikke.
 - Fra v4 (25. nov. 2026) skriver den to-tre ledetråde til hvert spørgsmål
-  (`topic_follow_ups.prompts`), som interviewet viser under "Hvis du går i
-  stå". Ledetrådene følger spørgsmålenes regler, men Jev tjekker dem ikke.
+  (`topic_follow_ups.prompts`), som interviewet viser under "Går du i
+  stå?". Ledetrådene følger spørgsmålenes regler, men Jev tjekker dem ikke.
   Spørgsmål fra før v4 har ingen; så viser appen faste ledetråde for slagsen
   (`interview.stuck.*` i oversættelsesfilerne).
 - Spørgsmålene holder sig til stigens trin 1-3 (konkret, hvem, sanser). De

@@ -48,6 +48,39 @@ export function Ideas({ prompts }: { prompts: string[] }) {
   );
 }
 
+/** "Går du i stå?": knappen folder spørgsmålets ledetråde ud under sig. */
+export function Stuck({ prompts }: { prompts: string[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <View className="mt-6 items-start gap-3">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        className="min-h-11 flex-row items-center gap-2 rounded-field bg-base-200 px-4 active:bg-base-300"
+      >
+        <Text variant="bodySm" className="font-sans-medium">
+          {t('interview.promptsTitle')}
+        </Text>
+        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />
+      </Pressable>
+      {open && (
+        <View className="w-full gap-2 rounded-box bg-base-200 px-5 py-4">
+          {prompts.map((prompt) => (
+            <View key={prompt} className="flex-row gap-2.5">
+              <View className="mt-[9px] h-1.5 w-1.5 rounded-full bg-primary" />
+              <Text variant="body" className="flex-1 text-[17px] leading-[24px]">
+                {prompt}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 /**
  * Venstre plads i bunden: en ring, der fyldes efter, hvor meget der er
  * fortalt under emnet, med antallet af svar. Et tryk åbner det fortalte.
