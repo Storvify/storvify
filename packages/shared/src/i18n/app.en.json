@@ -839,7 +839,7 @@
   "interview.speakInstead": "Speak instead",
   "interview.writeClose": "Close",
   "interview.write": "Write",
-  "interview.toldShort": "Answers",
+  "interview.toldShort": "Your answers",
   "interview.toldNone": "No answers yet",
   "interview.toldCount": "Your answers: {count}",
   "interview.stop": "Stop recording",

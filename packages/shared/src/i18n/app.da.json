@@ -839,7 +839,7 @@
   "interview.speakInstead": "Tal i stedet",
   "interview.writeClose": "Luk",
   "interview.write": "Skriv",
-  "interview.toldShort": "Svar",
+  "interview.toldShort": "Dine svar",
   "interview.toldNone": "Ingen svar endnu",
   "interview.toldCount": "Dine svar: {count}",
   "interview.stop": "Stop optagelsen",
