@@ -16,7 +16,7 @@ export function Pill({ id, value }: { id: string; value: string }) {
 }
 
 /**
- * Fanerne under en overskrift. På en telefon fylder rækken bredden, og fanerne
+ * Fanerne i toppen af en side. På en telefon fylder rækken bredden, og fanerne
  * deler den; fra sm er rækken så bred som fanerne.
  */
 export function Tabs({
@@ -31,7 +31,7 @@ export function Tabs({
 }) {
   const { pathname } = useLocation();
   return (
-    <nav aria-label={label}>
+    <nav aria-label={label} className="w-full min-w-0 sm:w-auto">
       <div className="flex w-full overflow-x-auto rounded-full bg-base-200 p-1 [scrollbar-width:none] sm:inline-flex sm:w-auto">
         {tabs.map(({ to, title, count = 0 }) => (
           <Link
