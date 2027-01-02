@@ -79,7 +79,7 @@
   "editor.reserveNone": "Ingen",
   "editor.reserveQuestion": "Spørgsmål {n}: {text}",
   "editor.reserveHelp": "Står i interviewet under \"Et andet spørgsmål\" som alternativ til hovedspørgsmålet, og et svar tæller som svar på det.",
-  "editor.promptsHelp": "Står under \"Hvis du går i stå\", når spørgsmålet stilles. Én pr. linje, højst {max}, uden variabler.",
+  "editor.promptsHelp": "Står under \"Går du i stå?\", når spørgsmålet stilles. Én pr. linje, højst {max}, uden variabler.",
   "editor.prompts": "Ledetråde",
   "editor.save": "Gem spørgsmål",
   "editor.saveError": "Spørgsmålet kunne ikke gemmes. Prøv igen.",

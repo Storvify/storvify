@@ -39,7 +39,7 @@ import { Text } from '../../components/ui/text';
 import { useI18n } from '../../i18n/i18n';
 import { latestDraftTopic, loadDraft, audioBody, useAnswerParts, useRecorder, type Recording } from '../recording';
 import { InterviewGuide, interviewGuideSeen, TellingGuide, VoiceConsentSheet, voiceAsked } from './guides';
-import { Finished, Ideas, SavingAnswer, ToldButton } from './parts';
+import { Finished, Ideas, SavingAnswer, Stuck, ToldButton } from './parts';
 import { RecordingCard } from './recording-card';
 import { ReportSheet, ShapeSheet, TopicSheet } from './sheets';
 import { MainSlot, SideSlot, Slots } from './slots';
@@ -65,7 +65,7 @@ const STUCK_PROMPTS = {
 /**
  * Interviewet i appen: webbens pages/book/interview.tsx med samme regler (se
  * kommentarerne dér). Ét emne ad gangen: spørgsmålet stort, ledetrådene
- * under, og mikrofonen fast i bunden med det fortalte til venstre og skriv
+ * bag "Går du i stå?", og mikrofonen fast i bunden med det fortalte til venstre og skriv
  * til højre. Optagelsen, dens dele og kladderne kommer fra features/recording.
  *
  * Adressens parametre er de samme som på web: ?topic= åbner et emne,
@@ -226,7 +226,7 @@ export function InterviewScreen({
     ownPrompts.length > 0 || (!followUp && !reserveId)
       ? ownPrompts
       : STUCK_PROMPTS[followUp?.kind ?? 'reserve'].map((key) => t(key));
-  const ideas = (minimum !== null || topic?.ideas === true) && !followUp && !reserveId;
+  const ideas = minimum !== null && !followUp && !reserveId;
   const answered = answeredQuestions(told, mains.length);
   const fresh = followUp
     ? !told.some((answer) => answer.followUp?.id === followUp.id)
@@ -573,33 +573,16 @@ export function InterviewScreen({
               </>
             )}
 
-            {/* Ledetrådene er hjælp, ikke en tjekliste. */}
-            {!waitingNow && prompts.length > 0 && (
+            {/* Ledetrådene er hjælp, ikke en tjekliste. Et nyt spørgsmål (key) lukker dem igen. */}
+            {!waitingNow && prompts.length > 0 && !ideas && <Stuck key={asking} prompts={prompts} />}
+
+            {/* Stikordene til et åbent spørgsmål står altid fremme. */}
+            {!waitingNow && prompts.length > 0 && ideas && (
               <View className="-mx-4 mt-6 border-y border-base-300 bg-base-200 px-4 py-4 md:mx-0 md:rounded-box md:border md:px-[24px] md:py-[24px]">
-                {ideas ? (
-                  <>
-                    <Text variant="bodySm" muted className="mb-3 font-sans-medium">
-                      {t('interview.ideasTitle')}
-                    </Text>
-                    <Ideas key={asking} prompts={prompts} />
-                  </>
-                ) : (
-                  <>
-                    <Text variant="label" muted className="mb-3">
-                      {t('interview.promptsTitle')}
-                    </Text>
-                    <View className="gap-2">
-                      {prompts.map((prompt) => (
-                        <View key={prompt} className="flex-row gap-2.5">
-                          <View className="mt-[11px] h-1.5 w-1.5 rounded-full bg-primary" />
-                          <Text variant="body" className="flex-1 text-[17px] leading-[24px] md:text-[19px] md:leading-[28px]">
-                            {prompt}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  </>
-                )}
+                <Text variant="bodySm" muted className="mb-3 font-sans-medium">
+                  {t('interview.ideasTitle')}
+                </Text>
+                <Ideas key={asking} prompts={prompts} />
               </View>
             )}
 

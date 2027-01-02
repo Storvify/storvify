@@ -104,7 +104,7 @@ import { bookPath } from '../../lib/paths';
 
 // Interviewet i fuld skærm (designet "Ny: interviewet som ét flow" i
 // Start/StoryFlow, I2-I5). Ét emne ad gangen: emnets hovedspørgsmål stort,
-// ledetrådene under, hvis man går i stå, og mikrofonen fast i bunden. Over
+// ledetrådene bag knappen "Går du i stå?", og mikrofonen fast i bunden. Over
 // mikrofonen står bjælken med det, der er fortalt under emnet; den åbner et ark
 // med svarene, hvor man også kan tilføje mere med tekst. Under optagelsen viser et mørkt kort tid
 // og bølge; på pause vælger man forfra, fortsæt eller færdig, og "Færdig med
@@ -384,7 +384,7 @@ function InterviewScreen({
   const asking = followUp?.text ?? (reserveId ? current!.text : mainQuestion?.text);
   // Trinnets underemne i den hjælpende måde; ved et opfølgende spørgsmål intet.
   const subtopic = followUp || reserveId ? null : (mainQuestion?.subtopic ?? null);
-  // "Hvis du går i stå": spørgsmålets egne ledetråde. Har et reservespørgsmål
+  // "Går du i stå?": spørgsmålets egne ledetråde. Har et reservespørgsmål
   // eller et opfølgende spørgsmål ingen (fra før de fik dem), står der faste
   // for den slags spørgsmål.
   const ownPrompts = followUp
@@ -396,10 +396,9 @@ function InterviewScreen({
     ownPrompts.length > 0 || (!followUp && !reserveId)
       ? ownPrompts
       : STUCK_PROMPTS[followUp?.kind ?? 'reserve'].map((key) => t(key));
-  // Til et åbent spørgsmål, man fortæller frit til (followUpMinutes), og til
-  // de brede hovedspørgsmål (topic.ideas) er ledetrådene idéer til, hvad man
-  // kan fortælle om, ikke hjælp til at svare.
-  const ideas = (minimum !== null || topic?.ideas === true) && !followUp && !reserveId;
+  // Til et åbent spørgsmål, man fortæller frit til (followUpMinutes), er
+  // ledetrådene stikord til, hvad man kan fortælle om, ikke hjælp til at svare.
+  const ideas = minimum !== null && !followUp && !reserveId;
   const answered = answeredQuestions(told, mains.length);
   // Er spørgsmålet i overskriften ikke besvaret endnu, er det emnets næste,
   // og dets streg er halvt tonet. Efter de tre er det et ekstra spørgsmål.
@@ -856,35 +855,24 @@ function InterviewScreen({
               </>
             )}
 
-            {/* Ledetrådene er hjælp, ikke en tjekliste: man fortæller frit og
-                kigger herned, hvis man går i stå. En boks holder dem adskilt
-                fra spørgsmålet. På mobil går den helt ud til kanterne (-mx-4
-                ophæver sidens margen), så den ikke fylder i bredden. De skifter med spørgsmålet og hører til
-                hovedspørgsmålet, så en opfølgning står uden. */}
-            {!waitingNow && prompts.length > 0 && (
+            {/* Ledetrådene er hjælp, ikke en tjekliste. De ligger bag knappen
+                "Går du i stå?", så de ikke forveksles med spørgsmålet.
+                Knappen virker også under optagelsen, og et nyt spørgsmål
+                (key) lukker den igen. */}
+            {!waitingNow && prompts.length > 0 && !ideas && <Stuck key={asking} prompts={prompts} />}
+
+            {/* Stikordene til et åbent spørgsmål står altid fremme i en
+                boks. På mobil går den helt ud til kanterne (-mx-4 ophæver
+                sidens margen), så den ikke fylder i bredden. */}
+            {!waitingNow && prompts.length > 0 && ideas && (
               <section
                 aria-labelledby="ledetraade"
                 className="-mx-4 mt-6 border-y border-base-300 bg-base-200 px-4 py-4 sm:mx-0 sm:mt-8 sm:rounded-box sm:border sm:px-5 sm:py-5 max-sm:short:mt-4 lg:mt-10 lg:px-7 lg:py-6 lg:short:mt-6 lg:short:py-4"
               >
-                {ideas ? (
-                  <>
-                    <h2 id="ledetraade" className="mb-3 text-[15px] font-medium sv-muted">
-                      {t('interview.ideasTitle')}
-                    </h2>
-                    <Ideas key={asking} prompts={prompts} paged={mobile} />
-                  </>
-                ) : (
-                  <>
-                    <h2 id="ledetraade" className="sv-eyebrow mb-4 max-sm:short:mb-3">
-                      {t('interview.promptsTitle')}
-                    </h2>
-                    <ul className="flex list-disc flex-col gap-2 pl-5 text-[17px] leading-snug marker:text-primary max-sm:short:gap-1.5 max-sm:short:text-[15px] sm:gap-3 sm:text-[19px]">
-                      {prompts.map((prompt) => (
-                        <li key={prompt}>{prompt}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
+                <h2 id="ledetraade" className="mb-3 text-[15px] font-medium sv-muted">
+                  {t('interview.ideasTitle')}
+                </h2>
+                <Ideas key={asking} prompts={prompts} paged={mobile} />
               </section>
             )}
 
@@ -1654,6 +1642,24 @@ function Ideas({ prompts, paged }: { prompts: string[]; paged: boolean }) {
         </button>
       )}
     </div>
+  );
+}
+
+// "Går du i stå?": knappen folder spørgsmålets ledetråde ud under sig.
+function Stuck({ prompts }: { prompts: string[] }) {
+  const { t } = useI18n();
+  return (
+    <details className="group mt-6 max-sm:short:mt-4 lg:mt-8 lg:short:mt-6">
+      <summary className="btn list-none gap-2 border-0 bg-base-200 text-[15px] font-medium hover:bg-base-300 [&::-webkit-details-marker]:hidden">
+        {t('interview.promptsTitle')}
+        <ChevronDownIcon className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <ul className="mt-3 flex list-disc flex-col gap-2 rounded-box bg-base-200 py-4 pr-5 pl-10 text-[17px] leading-snug marker:text-primary max-sm:short:gap-1.5 max-sm:short:text-[15px]">
+        {prompts.map((prompt) => (
+          <li key={prompt}>{prompt}</li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
