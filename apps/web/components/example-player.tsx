@@ -17,15 +17,19 @@ export function ExamplePlayer({
   t,
   example,
   src,
+  onTime,
 }: {
   t: ExamplePlayerText;
   example: LandingExample[Locale];
   src: string;
+  onTime?: (seconds: number) => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
+
+  useEffect(() => onTime?.(time), [time, onTime]);
 
   // Browseren kan have læst længden, før React lytter efter onLoadedMetadata.
   useEffect(() => {

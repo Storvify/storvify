@@ -11,7 +11,7 @@ import { topicCatalog } from './topics';
 // - Spørgsmålet ("Hvad husker du fra dine allerførste år?") er overskriften,
 //   det, fortælleren svarer på, og det, AI'en ser over svaret.
 // - Tre korte hjælpespørgsmål ("Hvad er dit første minde?") står under
-//   spørgsmålet som mærkater. Stikord hører til det åbne katalog
+//   spørgsmålet bag knappen "Går du i stå?". Stikord hører til det åbne katalog
 //   (topics-open.ts), "Fortæl frit", der har ét spørgsmål og 6-9 stikord.
 //
 // I motoren er et trin et hovedspørgsmål med én formulering (`questions`), så

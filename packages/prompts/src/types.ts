@@ -62,8 +62,8 @@ export interface TemplateTopic {
   stages?: LifeStage[];
   followUpMinutes?: number;
   // Hovedspørgsmålenes ledetråde er korte: stikord i de åbne emner og korte
-  // hjælpespørgsmål i de brede. Appen viser dem som mærkater under "Til
-  // inspiration" i stedet for listen "Hvis du går i stå".
+  // hjælpespørgsmål i de brede. Sat for de brede emner, så appen kender dem fra
+  // kataloget med tre faste spørgsmål.
   ideas?: boolean;
   // Kun i emnekataloget: den del af livet, appen viser emnet under.
   group?: TopicGroup;

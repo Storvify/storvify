@@ -1,7 +1,7 @@
 import type { Locale } from '@storvify/shared';
-import { ExamplePlayer } from '@/components/example-player';
+import { ExampleListen } from '@/components/example-listen';
 import { HowSteps } from '@/components/how-steps';
-import { MicIcon, PlayIcon, ShieldIcon } from '@/components/icons';
+import { MicIcon, PlayIcon } from '@/components/icons';
 import { SiteHeader } from '@/components/site-header';
 import { EasySection, Faq, SubpageFinale, SubpageHero } from '@/components/subpage';
 import { Trust } from '@/components/trust';
@@ -15,8 +15,7 @@ export async function HowPage({ locale }: { locale: Locale }) {
   const t = content[locale];
   const p = t.howPage;
   // Eksemplet vises først, når lyden ligger der.
-  const landing = await landingExample();
-  const example = landing?.[locale];
+  const example = await landingExample(locale);
   const e = t.example;
 
   return (
@@ -61,30 +60,17 @@ export async function HowPage({ locale }: { locale: Locale }) {
         </section>
 
         {/* "Hør et eksempel": afspilleren og uddraget sat som en side i bogen. */}
-        {landing && example && (
+        {example && (
           <section id="listen" className={`${container} scroll-mt-24 py-8 sm:py-12`}>
-            <div className="grid items-start gap-x-16 gap-y-10 rounded-[28px] bg-primary px-[clamp(16px,4.5vw,64px)] py-[clamp(32px,4.5vw,64px)] text-primary-content sm:rounded-[36px] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-              <div className="flex flex-col gap-6">
-                <h2 className={h2}>{e.heading}</h2>
-                <p className="sv-muted">{e.lead}</p>
-                <ExamplePlayer t={e.player} example={example} src={landing.audioUrl} />
-                <p className="sv-muted flex items-start gap-3 text-base">
-                  <ShieldIcon className="mt-0.5 size-6 flex-none" />
-                  <span>{e.consent}</span>
-                </p>
-              </div>
-              <article className="rounded-[6px_22px_22px_6px] bg-[#fffdf9] px-[clamp(24px,4vw,56px)] py-[clamp(32px,4vw,56px)] font-book text-base-content">
-                <p className="sv-muted">{example.chapter}</p>
-                <h3 className="mt-2 text-[clamp(28px,2.6vw,38px)] leading-tight font-medium">
-                  {example.title}
-                </h3>
-                <div className="mt-6 flex max-w-[58ch] flex-col gap-4 text-xl leading-[1.65]">
-                  {example.paragraphs.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
-                </div>
-              </article>
-            </div>
+            <ExampleListen
+              t={e.player}
+              heading={e.heading}
+              lead={e.lead}
+              consent={e.consent}
+              example={example}
+              times={example.times}
+              src={example.audioUrl}
+            />
           </section>
         )}
 

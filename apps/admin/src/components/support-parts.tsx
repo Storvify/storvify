@@ -44,7 +44,10 @@ export function LoadState({
   );
 }
 
-/** Toppen af en side uden faner i menuen. Titlen står samme sted som i SectionHeader. */
+/**
+ * Toppen af en side uden faner i menuen. Har siden sine egne faner, står de i
+ * titlens sted ligesom i SectionHeader, og titlen er kun til skærmlæsere.
+ */
 export function PageHeader({
   title,
   lead,
@@ -58,11 +61,11 @@ export function PageHeader({
 }) {
   return (
     <header data-page-head>
+      {tabs && <h1 className="sr-only">{title}</h1>}
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-4">
-        <h1 className="sv-display text-3xl sm:text-[34px]">{title}</h1>
+        {tabs ?? <h1 className="sv-display text-3xl sm:text-[34px]">{title}</h1>}
         {action}
       </div>
-      {tabs && <div className="mt-4">{tabs}</div>}
       {lead && <div className={`sv-muted max-w-2xl ${tabs ? 'mt-4' : 'mt-2 sm:mt-1'}`}>{lead}</div>}
     </header>
   );

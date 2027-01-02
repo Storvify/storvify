@@ -415,9 +415,12 @@ login / opret konto
   emne er klaret, når det har ét svar med indhold. En tavs optagelse (tom tekst) eller et afsnit, brugeren
   har slettet, tæller ikke. Bøger fra før hovedspørgsmålene (skabelonversion 1) viser "Fortæl
   om <emne>". Under spørgsmålet står 2-3 ledetråde (`prompts` i
-  `packages/prompts/src/templates`) i en sandfarvet boks under "Hvis du går i
-  stå", som hjælp og ikke som en tjekliste, så man selv bestemmer retningen. De
-  hører til den formulering af spørgsmålet, der står, og skifter med den.
+  `packages/prompts/src/templates`) bag knappen "Går du i stå?", der folder dem
+  ud på siden, også under optagelsen. De er hjælp og ikke en tjekliste, så man
+  selv bestemmer retningen. Knappen er lukket ved hvert nyt spørgsmål, fordi
+  nogle læste ledetrådene i stedet for spørgsmålet (ændret 31. dec. 2026).
+  Stikordene til et åbent emne ("Du kan f.eks. fortælle om") står stadig
+  fremme. Ledetrådene hører til den formulering af spørgsmålet, der står, og skifter med den.
   "Et andet spørgsmål" skifter spørgsmålet med det samme, uden et ark, og
   man bliver på samme trin, så stregerne ikke rykker. Ved et hovedspørgsmål
   uden svar går knappen gennem dets formuleringer (et valg gemmes med
@@ -630,8 +633,7 @@ samme, men hvert emne har tre trin, og hvert trin har tre dele
 - et spørgsmål ("Hvad husker du fra dine allerførste år?"), der er
   overskriften og det, AI'en ser over svaret,
 - tre korte hjælpespørgsmål ("Hvad er dit første minde?", "Hvor boede I?",
-  "Hvordan var dine forældre?"), der står som mærkater under "Til
-  inspiration" (`ideas` på emnet, sendt som `topic.ideas`).
+  "Hvordan var dine forældre?"), der ligger bag knappen "Går du i stå?".
 
 Under "Da du var barn" er de tre trin "Dine allerførste år", "Da du begyndte
 i skole" og "Dine sidste år som barn". Indtil 30. nov. 2026 var overskriften

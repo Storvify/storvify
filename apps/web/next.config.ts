@@ -22,12 +22,6 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: Object.values(networkInterfaces())
     .flat()
     .flatMap((net) => (net?.family === 'IPv4' && !net.internal ? [net.address] : [])),
-  // Midlertidigt indtil lancering: landingen må ikke komme i søgemaskiner.
-  // Headeren dækker alle sider, også gavelinks og delte bøger. Fjern den ved
-  // lancering.
-  // De øvrige headers er sikkerhed og bliver: ingen indlejring i fremmede
-  // sider (clickjacking), kun HTTPS, ingen MIME-gæt og ingen fuld URL i
-  // Referer til andre sites.
   // Lydeksemplet havde før sin egen side; nu står det på "Sådan virker det".
   async redirects() {
     return [
@@ -35,18 +29,24 @@ const nextConfig: NextConfig = {
       { source: '/hear-an-example', destination: '/how-it-works#listen', permanent: true },
     ];
   },
+  // Alle sider får sikkerhedsheaders: ingen indlejring i fremmede sider
+  // (clickjacking), kun HTTPS, ingen MIME-gæt og ingen fuld URL i Referer til
+  // andre sites. Gavelinks indeholder en kode og må ikke i søgemaskiner.
   async headers() {
     return [
       {
         source: '/:path*',
         headers: [
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
+      },
+      {
+        source: '/g/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
     ];
   },

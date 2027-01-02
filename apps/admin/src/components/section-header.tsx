@@ -21,9 +21,10 @@ const leads: Partial<Record<string, Key>> = {
 };
 
 /**
- * Toppen af en side: punktets navn fra menuen med evt. en handling til højre,
- * fanerne på deres egen linje og fanens beskrivelse. Titel og faner har en fast
- * plads, så de ikke flytter sig, når man skifter fane.
+ * Toppen af en side med faner: fanerne til venstre, evt. en handling til højre
+ * og fanens beskrivelse under. Menuen og den valgte fane viser, hvor man er, så
+ * titlen er kun til skærmlæsere. Fanerne har en fast plads, så de ikke flytter
+ * sig, når man skifter.
  */
 export function SectionHeader({ title, action }: { title?: string; action?: ReactNode }) {
   const { t } = useI18n();
@@ -32,21 +33,21 @@ export function SectionHeader({ title, action }: { title?: string; action?: Reac
   const lead = leads[page.to];
   return (
     <header data-page-head className="space-y-4">
+      <h1 className="sr-only">{title ?? t(item.label)}</h1>
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-4">
-        <h1 className="sv-display text-3xl sm:text-[34px]">{title ?? t(item.label)}</h1>
+        {item.tabs && (
+          <Tabs
+            id="page"
+            label={t('nav.tabs', { title: t(item.label) })}
+            tabs={item.tabs.map(({ to, label, queue }) => ({
+              to,
+              title: t(label),
+              count: (queue && queues[queue]) ?? 0,
+            }))}
+          />
+        )}
         {action}
       </div>
-      {item.tabs && (
-        <Tabs
-          id="page"
-          label={t('nav.tabs', { title: t(item.label) })}
-          tabs={item.tabs.map(({ to, label, queue }) => ({
-            to,
-            title: t(label),
-            count: (queue && queues[queue]) ?? 0,
-          }))}
-        />
-      )}
       {lead && <p className="sv-muted max-w-2xl">{t(lead)}</p>}
     </header>
   );

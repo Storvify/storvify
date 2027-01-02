@@ -14,9 +14,10 @@ import { Trust } from '@/components/trust';
 import { VoiceWave } from '@/components/voice-wave';
 import { WaveEdge } from '@/components/wave-edge';
 import { appLinks, siteUrls } from '@/lib/app-url';
-import { content, giftSlug, pageSlug } from '@/lib/content';
+import { content, giftSlug, siteUrl } from '@/lib/content';
 import { landingExample } from '@/lib/example';
 import { container, h2 } from '@/lib/layout';
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
@@ -47,6 +48,16 @@ const questionKeys = [9, 6, 11, 7, 10, 4, 8, 5, 12].map(
   (n) => `memories.idea.${n}` as AppTextKey,
 );
 
+// Titel og beskrivelse kommer fra layoutet.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const locale = LocaleSchema.parse((await params).locale);
+  return { alternates: { canonical: siteUrl[locale], languages: siteUrl } };
+}
+
 // Appen kender ikke landingens domæne, så sproget sendes med i linket.
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const locale = LocaleSchema.parse((await params).locale);
@@ -55,7 +66,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const site = await siteUrls();
   const signupHref = (await appLinks(locale)).signup;
   const giftPageHref = `${site[locale]}/${giftSlug[locale]}`;
-  const example = await landingExample();
+  const example = await landingExample(locale);
 
   return (
     <div className="overflow-x-clip text-lg leading-relaxed">
@@ -99,11 +110,12 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
       <main>
         {/* 1. Lydbogen. På mobil er klippet højt og opløses i bordeaux, før
-            teksten begynder; fra sm ligger teksten oven på klippet. */}
+            teksten begynder; fra sm ligger teksten oven på klippet. Fra xl står
+            teksten til venstre og afspilleren til højre i klippets udtoning. */}
         <section id="listen" className={`${container} pb-20 sm:pb-32`}>
-          <div className="relative overflow-hidden rounded-[28px] bg-primary text-primary-content sm:rounded-[36px]">
-            <div className="relative">
-              <div className="relative">
+          <div className="relative overflow-hidden rounded-[28px] bg-primary text-primary-content sm:rounded-[36px] xl:grid xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:items-center">
+            <div className="relative xl:contents">
+              <div className="relative xl:col-span-2">
                 <AmbientVideo
                   className="aspect-[4/5] w-full object-cover object-[58%_50%] sm:aspect-[4/3] sm:object-center lg:aspect-[16/9]"
                   src="/videos/landing.mp4"
@@ -113,28 +125,22 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 />
                 <div
                   aria-hidden="true"
-                  className="sv-fade pointer-events-none absolute inset-x-0 bottom-0 h-48 [--sv-fade-from:transparent] [--sv-fade-to:var(--color-primary)] sm:h-[70%]"
+                  className="sv-fade pointer-events-none absolute inset-x-0 -bottom-px h-48 [--sv-fade-from:transparent] [--sv-fade-to:var(--color-primary)] sm:h-[70%]"
                 />
               </div>
-              <div className="relative -mt-10 grid gap-x-16 gap-y-4 px-[clamp(24px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)] sm:absolute sm:inset-x-0 sm:bottom-0 sm:mt-0 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+              <div className="relative -mt-10 grid gap-x-16 gap-y-4 px-[clamp(24px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)] sm:absolute sm:inset-x-0 sm:bottom-0 sm:mt-0 xl:relative xl:col-start-1 xl:-mt-48 xl:pr-16">
                 <h2 className={h2}>{t.video.heading}</h2>
                 <p className="text-pretty">{t.video.lead}</p>
               </div>
             </div>
             {/* Først når lydeksemplet ligger i Storage. */}
             {example && (
-              <div className="relative -mt-px flex flex-col gap-6 bg-primary px-[clamp(16px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)]">
+              <div className="relative -mt-px bg-primary px-[clamp(16px,4.5vw,64px)] pb-[clamp(28px,4.5vw,64px)] xl:col-start-2 xl:-mt-48 xl:bg-transparent xl:pl-0">
                 <ExamplePlayer
                   t={t.example.player}
-                  example={example[locale]}
+                  example={example}
                   src={example.audioUrl}
                 />
-                <a
-                  href={`${site[locale]}/${pageSlug.how[locale]}#listen`}
-                  className="link self-center underline-offset-4"
-                >
-                  {t.example.readLink}
-                </a>
               </div>
             )}
           </div>

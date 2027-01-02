@@ -332,7 +332,6 @@ export const content = {
       heading: 'Sådan lyder en historie, der lever videre',
       lead: 'Lyt til et uddrag af en Storvify-bog, læst op med den stemme, der fortalte det. Sådan kan børnebørnene høre historien, som den blev fortalt.',
       // Under afspilleren på forsiden, til teksten på "Sådan virker det".
-      readLink: 'Læs med i teksten',
       player: {
         play: 'Afspil uddraget',
         pause: 'Sæt på pause',
@@ -863,7 +862,6 @@ export const content = {
       heading: 'This is what a story sounds like when it lives on',
       lead: 'Listen to an excerpt from a Storvify book, read aloud by the voice that told it. This is how the grandchildren can hear the story, the way it was told.',
       // Under afspilleren på forsiden, til teksten på "Sådan virker det".
-      readLink: 'Read along (translated from Danish)',
       player: {
         play: 'Play the excerpt',
         pause: 'Pause',

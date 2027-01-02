@@ -79,7 +79,7 @@
   "editor.reserveNone": "None",
   "editor.reserveQuestion": "Question {n}: {text}",
   "editor.reserveHelp": "Shown in the interview under \"Another question\" as an alternative to the main question, and an answer counts as an answer to it.",
-  "editor.promptsHelp": "Shown under \"If you get stuck\" when the question is asked. One per line, at most {max}, without variables.",
+  "editor.promptsHelp": "Shown under \"Feeling stuck?\" when the question is asked. One per line, at most {max}, without variables.",
   "editor.prompts": "Prompts",
   "editor.save": "Save question",
   "editor.saveError": "The question couldn't be saved. Try again.",

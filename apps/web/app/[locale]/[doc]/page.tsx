@@ -54,6 +54,7 @@ export async function generateMetadata({
   return {
     title: `${legal[locale][doc].title} – Storvify`,
     alternates: {
+      canonical: `${siteUrl[locale]}/${legalSlugs[locale][doc]}`,
       languages: {
         da: `${siteUrl.da}/${legalSlugs.da[doc]}`,
         en: `${siteUrl.en}/${legalSlugs.en[doc]}`,
