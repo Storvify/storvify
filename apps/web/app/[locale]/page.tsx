@@ -14,9 +14,10 @@ import { Trust } from '@/components/trust';
 import { VoiceWave } from '@/components/voice-wave';
 import { WaveEdge } from '@/components/wave-edge';
 import { appLinks, siteUrls } from '@/lib/app-url';
-import { content, giftSlug } from '@/lib/content';
+import { content, giftSlug, siteUrl } from '@/lib/content';
 import { landingExample } from '@/lib/example';
 import { container, h2 } from '@/lib/layout';
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import appStore from '../assets/app-store.webp';
 import googlePlay from '../assets/google-play.png';
@@ -46,6 +47,16 @@ function StoreBadges({
 const questionKeys = [9, 6, 11, 7, 10, 4, 8, 5, 12].map(
   (n) => `memories.idea.${n}` as AppTextKey,
 );
+
+// Titel og beskrivelse kommer fra layoutet.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const locale = LocaleSchema.parse((await params).locale);
+  return { alternates: { canonical: siteUrl[locale], languages: siteUrl } };
+}
 
 // Appen kender ikke landingens domæne, så sproget sendes med i linket.
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {

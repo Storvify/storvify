@@ -30,7 +30,6 @@ export async function generateMetadata({
     title: t.title,
     description: t.description,
     metadataBase: new URL(siteUrl[locale]),
-    alternates: { languages: { da: siteUrl.da, en: siteUrl.en } },
   };
 }
 
